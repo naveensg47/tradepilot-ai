@@ -1,0 +1,68 @@
+# TradePilot AI - base configuration. Secrets come only from environment variables.
+spring:
+  application:
+    name: tradepilot
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/tradepilot}
+    username: ${DB_USERNAME:tradepilot}
+    password: ${DB_PASSWORD:tradepilot}
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+tradepilot:
+  exchange:
+    delta:
+      base-url: ${DELTA_BASE_URL:https://cdn-ind.testnet.deltaex.org}
+      api-key: ${DELTA_API_KEY:}
+      api-secret: ${DELTA_API_SECRET:}
+      user-agent: TradePilotAI/0.1
+      requests-per-second: 10
+      max-attempts: 3
+  marketdata:
+    enabled: true
+    symbol: BTCUSD
+    timeframe: 1h
+    backfill-days: 30
+    poll-interval: 15s
+
+logging:
+  level:
+    root: INFO
+    ai.tradepilot: INFO
+  pattern:
+    # correlationId is set per candle poll (and later per signal) to trace one flow end to end.
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [%15.15t] [%X{correlationId:-}] %-40.40logger{39} : %m%n%wEx"
+
+---
+# Local development: verbose logs for our code.
+spring:
+  config:
+    activate:
+      on-profile: local
+logging:
+  level:
+    ai.tradepilot: DEBUG
+
+---
+# Deployed environments: JSON logs for log aggregation (Boot structured logging).
+spring:
+  config:
+    activate:
+      on-profile: json-logs
+logging:
+  structured:
+    format:
+      console: ecs
