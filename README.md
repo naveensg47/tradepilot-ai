@@ -25,11 +25,13 @@ Resilience4j, ShedLock, JUnit 5, Mockito, WireMock, Testcontainers, GitHub Actio
 
 ## Quick start
 ```bash
-cp .env.example .env          # add Delta TESTNET keys (optional for market data)
+cp .env.example .env          # add Delta demo/testnet keys (optional for market data)
 docker compose up -d          # Postgres + TimescaleDB, Redis
 ./gradlew :app:bootRun --args='--spring.profiles.active=local'
 curl localhost:8080/actuator/health
 ```
+Where to get every key and what goes in `.env`: [docs/setup/credentials.md](docs/setup/credentials.md).
+
 Full walkthrough, including IntelliJ setup: [docs/learning/phase-0.md](docs/learning/phase-0.md).
 
 ## Coding standards
