@@ -9,3 +9,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0002](0002-spring-boot-4-and-restclient.md) | Spring Boot 4 and blocking RestClient on virtual threads | Accepted |
 | [0003](0003-exchange-port-and-adapter.md) | Exchange access through a port/adapter (hexagonal) | Accepted |
 | [0004](0004-candle-close-by-rest-polling.md) | Detect candle closes by REST polling in Phase 0 | Accepted |
+| [0005](0005-gradle-over-maven.md) | Gradle (Kotlin DSL) over Maven | Accepted |
