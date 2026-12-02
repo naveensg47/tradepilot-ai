@@ -1,0 +1,46 @@
+# TradePilot AI
+
+AI-assisted trading platform. The AI proposes trades; deterministic risk rules decide. v1 runs on
+**Delta Exchange India testnet** with paper money.
+
+Design documents: Business Requirements (BRD) and Technical Design (TDD) are kept in the project's Claude workspace.
+
+## Status
+**Phase 0 (foundation)**: module structure, Delta REST adapter, BTCUSD candle backfill and candle-close events, CI.
+
+## Architecture in one picture
+```
+app (Spring Boot)  ── assembles ──►  modules/*
+                                     ├─ common          domain records + ExchangeGateway port
+                                     ├─ exchange-delta  Delta adapter (signing, rate limit, retry)
+                                     ├─ marketdata      candle ingest, TimescaleDB, CandleClosedEvent
+                                     └─ analysis, signal, tracker, risk, execution, reconciliation,
+                                        notification, user, journal, api   (later phases)
+```
+A **modular monolith**: one deployable, strict module boundaries. See [docs/adr](docs/adr).
+
+## Tech
+Java 21, Spring Boot 4.1, Gradle (Kotlin DSL), PostgreSQL 16 + TimescaleDB, Redis, Flyway,
+Resilience4j, ShedLock, JUnit 5, Mockito, WireMock, Testcontainers, GitHub Actions.
+
+## Quick start
+```bash
+cp .env.example .env          # add Delta TESTNET keys (optional for market data)
+docker compose up -d          # Postgres + TimescaleDB, Redis
+./gradlew :app:bootRun --args='--spring.profiles.active=local'
+curl localhost:8080/actuator/health
+```
+Full walkthrough, including IntelliJ setup: [docs/learning/phase-0.md](docs/learning/phase-0.md).
+
+## Coding standards
+- Every class and public method has Javadoc; formatting is google-java-format (enforced by Spotless in CI).
+- Records for DTOs and events; `BigDecimal` for all prices and money; `Clock` injected, never `Instant.now()`.
+- Constructor injection only; business classes are plain Java wired by small `@Configuration` classes.
+- No business logic in controllers. Every module has its own tests.
+- Logging: DEBUG detail, INFO business milestones, WARN recoverable problems, ERROR needs attention. Never log secrets.
+- Compiler warnings fail the build (`-Werror`).
+- Significant decisions get an ADR in `docs/adr`.
+
+## Safety
+Never commit API keys. Use testnet keys with trade permission only (no withdrawal) and whitelist your IP on Delta.
+Not financial advice.

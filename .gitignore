@@ -1,0 +1,18 @@
+# Build output
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+out/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# Local secrets - never commit
+.env
+*.env.local
+
+# OS
+.DS_Store
