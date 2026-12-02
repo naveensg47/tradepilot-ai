@@ -1,0 +1,64 @@
+package ai.tradepilot.marketdata;
+
+import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Fetches candles from the exchange and stores the closed ones. A candle that is still forming is
+ * never stored, so downstream analysis only ever sees final data.
+ */
+public class CandleIngestor {
+
+  private static final Logger log = LoggerFactory.getLogger(CandleIngestor.class);
+
+  private final ExchangeGateway exchange;
+  private final CandleRepository repository;
+  private final Clock clock;
+
+  /**
+   * @param exchange source of candles
+   * @param repository candle store
+   * @param clock time source used to decide whether a candle has closed
+   */
+  public CandleIngestor(ExchangeGateway exchange, CandleRepository repository, Clock clock) {
+    this.exchange = exchange;
+    this.repository = repository;
+    this.clock = clock;
+  }
+
+  /**
+   * Loads and stores closed candles with open time in {@code [from, to)}.
+   *
+   * @param symbol instrument symbol
+   * @param timeframe resolution
+   * @param from inclusive start
+   * @param to exclusive end
+   * @return the closed candles that were stored, oldest first
+   */
+  public List<Candle> ingest(String symbol, Timeframe timeframe, Instant from, Instant to) {
+    Instant now = clock.instant();
+    List<Candle> closed =
+        exchange.getCandles(symbol, timeframe, from, to).stream()
+            .filter(candle -> timeframe.isClosed(candle.openTime(), now))
+            .toList();
+    int written = repository.upsertAll(closed);
+    if (!closed.isEmpty()) {
+      log.info(
+          "Stored {} closed {} {} candle(s) from {} to {}",
+          written,
+          symbol,
+          timeframe.code(),
+          closed.getFirst().openTime(),
+          closed.getLast().openTime());
+    } else {
+      log.debug("No closed {} {} candles in [{}, {})", symbol, timeframe.code(), from, to);
+    }
+    return closed;
+  }
+}
