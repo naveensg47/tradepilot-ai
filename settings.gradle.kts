@@ -1,0 +1,28 @@
+/*
+ * TradePilot AI - multi-module build definition.
+ *
+ * v1 is a modular monolith: every bounded context is its own Gradle subproject with a
+ * public interface, and only the `app` module assembles them into a deployable.
+ */
+rootProject.name = "tradepilot-ai"
+
+// Modules implemented in Phase 0.
+include("modules:common")
+include("modules:exchange-delta")
+include("modules:marketdata")
+
+// Modules reserved by the TDD (section 4); implemented in later phases.
+include(
+    "modules:analysis",
+    "modules:signal",
+    "modules:tracker",
+    "modules:risk",
+    "modules:execution",
+    "modules:reconciliation",
+    "modules:notification",
+    "modules:user",
+    "modules:journal",
+    "modules:api",
+)
+
+include("app")
