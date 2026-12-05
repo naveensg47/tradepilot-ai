@@ -10,6 +10,8 @@ Manager when deployed). Never in Git, never pasted into chat.** `.env` is git-ig
 |---|---|---|---|
 | Phase 0 | Local Postgres | Yes (defaults work) | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` |
 | Phase 0 | Delta India **demo/testnet** API key | Only for placing orders and the testnet smoke test. Market data works without it | `DELTA_BASE_URL`, `DELTA_API_KEY`, `DELTA_API_SECRET` |
+| Phase 1 | Local Redis (live price cache) | Yes (defaults work, no password) | `REDIS_HOST`, `REDIS_PORT` |
+| Phase 1 | Delta live price WebSocket | **No key needed**: tickers are public. Only the URL is configurable | `DELTA_WS_URL` |
 
 ## 1. Local database (Phase 0)
 Nothing to sign up for. `docker compose up -d` creates database `tradepilot` with user and password
