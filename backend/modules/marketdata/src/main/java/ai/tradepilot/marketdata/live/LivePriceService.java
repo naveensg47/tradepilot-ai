@@ -129,8 +129,11 @@ public class LivePriceService implements MarketDataListener {
 
   /**
    * Flags a ticker stale when its exchange timestamp is missing or older than {@code staleAfter}.
+   *
+   * @param ticker snapshot to check
+   * @return {@code true} if callers must not rely on it
    */
-  boolean isStale(Ticker ticker) {
+  public boolean isStale(Ticker ticker) {
     Instant at = ticker.timestamp();
     return at == null
         || Duration.between(at, clock.instant()).compareTo(properties.staleAfter()) > 0;
