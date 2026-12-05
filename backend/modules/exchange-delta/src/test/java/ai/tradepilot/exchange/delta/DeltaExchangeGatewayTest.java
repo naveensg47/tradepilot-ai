@@ -1,0 +1,294 @@
+package ai.tradepilot.exchange.delta;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.delete;
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.ExchangeOrder;
+import ai.tradepilot.common.domain.OrderRequest;
+import ai.tradepilot.common.domain.OrderSide;
+import ai.tradepilot.common.domain.OrderState;
+import ai.tradepilot.common.domain.OrderType;
+import ai.tradepilot.common.domain.Ticker;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.exchange.ExchangeAuthException;
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeRejectedException;
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Contract tests for the Delta adapter against a WireMock server: request shape, signing, envelope
+ * handling, paging, retries and error translation.
+ */
+class DeltaExchangeGatewayTest {
+
+  @RegisterExtension
+  static final WireMockExtension DELTA =
+      WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
+
+  private static final String SECRET = "test-secret";
+  private static final String PRODUCT_JSON =
+      """
+      {"success":true,"result":{"id":27,"symbol":"BTCUSD","contract_type":"perpetual_futures",
+       "tick_size":"0.5","contract_value":"0.001","state":"live","trading_status":"operational"}}
+      """;
+
+  private ExchangeGateway gateway;
+
+  @BeforeEach
+  void setUp() {
+    var properties =
+        new DeltaProperties(
+            URI.create(DELTA.baseUrl()),
+            "key-1234",
+            SECRET,
+            "TradePilotAI-test",
+            Duration.ofSeconds(2),
+            Duration.ofSeconds(2),
+            3,
+            Duration.ofMillis(1),
+            100,
+            "mark_price");
+    Clock clock = Clock.fixed(Instant.ofEpochSecond(1_700_000_000L), ZoneOffset.UTC);
+    var client =
+        new DeltaRestClient(
+            DeltaExchangeConfiguration.restClient(properties),
+            new DeltaSigner(properties.credentials(), clock),
+            JsonMapper.builder().build(),
+            DeltaExchangeConfiguration.rateLimiter(properties),
+            DeltaExchangeConfiguration.retry(properties));
+    gateway = new DeltaExchangeGateway(client, properties);
+  }
+
+  @Test
+  void loadsAndCachesInstrument() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+
+    var first = gateway.getInstrument("BTCUSD");
+    var second = gateway.getInstrument("BTCUSD");
+
+    assertThat(first.exchangeId()).isEqualTo(27L);
+    assertThat(first.tickSize()).isEqualByComparingTo("0.5");
+    assertThat(first.tradable()).isTrue();
+    assertThat(second).isSameAs(first);
+    DELTA.verify(1, getRequestedFor(urlPathEqualTo("/v2/products/BTCUSD")));
+  }
+
+  @Test
+  void publicCallsSendUserAgentAndNoSignature() {
+    DELTA.stubFor(
+        get("/v2/tickers/BTCUSD")
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":{"symbol":"BTCUSD","close":96200.5,"mark_price":"96210",
+                     "volume":1234,"timestamp":1725865012000000,
+                     "quotes":{"best_bid":"96200","best_ask":"96201"}}}
+                    """)));
+
+    Ticker ticker = gateway.getTicker("BTCUSD");
+
+    assertThat(ticker.lastPrice()).isEqualByComparingTo("96200.5");
+    assertThat(ticker.bestAsk()).isEqualByComparingTo("96201");
+    assertThat(ticker.timestamp()).isEqualTo(Instant.ofEpochSecond(1725865012L));
+    LoggedRequest request = DELTA.getAllServeEvents().getFirst().getRequest();
+    assertThat(request.getHeader("User-Agent")).isEqualTo("TradePilotAI-test");
+    assertThat(request.containsHeader("signature")).isFalse();
+  }
+
+  @Test
+  void pagesCandlesAndReturnsThemSortedAndInRange() {
+    Instant from = Instant.parse("2026-01-01T00:00:00Z");
+    Instant to = from.plus(Duration.ofHours(2001));
+    DELTA.stubFor(
+        get(urlPathEqualTo("/v2/history/candles"))
+            .withQueryParam("start", equalTo(Long.toString(from.getEpochSecond())))
+            .willReturn(okJson(candlesJson(from.plusSeconds(3600), from))));
+    Instant secondPage = from.plus(Duration.ofHours(2000));
+    DELTA.stubFor(
+        get(urlPathEqualTo("/v2/history/candles"))
+            .withQueryParam("start", equalTo(Long.toString(secondPage.getEpochSecond())))
+            .willReturn(okJson(candlesJson(secondPage, to))));
+
+    List<Candle> candles = gateway.getCandles("BTCUSD", Timeframe.H1, from, to);
+
+    assertThat(candles)
+        .extracting(Candle::openTime)
+        .containsExactly(from, from.plusSeconds(3600), secondPage);
+    DELTA.verify(
+        2,
+        getRequestedFor(urlPathEqualTo("/v2/history/candles"))
+            .withQueryParam("resolution", equalTo("1h"))
+            .withQueryParam("symbol", equalTo("BTCUSD")));
+  }
+
+  @Test
+  void placesSignedBracketOrder() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    DELTA.stubFor(
+        post("/v2/orders")
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":{"id":9001,"client_order_id":"sig-1-entry",
+                     "product_symbol":"BTCUSD","side":"buy","order_type":"limit_order","size":2,
+                     "unfilled_size":2,"limit_price":"90000","state":"open",
+                     "created_at":"1725865012000000"}}
+                    """)));
+
+    ExchangeOrder order =
+        gateway.placeOrder(
+            new OrderRequest(
+                "BTCUSD",
+                OrderSide.BUY,
+                OrderType.LIMIT,
+                2,
+                new BigDecimal("90000"),
+                "sig-1-entry",
+                new BigDecimal("89000"),
+                new BigDecimal("92000"),
+                false));
+
+    assertThat(order.exchangeOrderId()).isEqualTo(9001L);
+    assertThat(order.state()).isEqualTo(OrderState.OPEN);
+    DELTA.verify(
+        postRequestedFor(urlPathEqualTo("/v2/orders"))
+            .withHeader("api-key", equalTo("key-1234"))
+            .withHeader("timestamp", equalTo("1700000000"))
+            .withRequestBody(
+                equalToJson(
+                    """
+                    {"product_id":27,"product_symbol":"BTCUSD","size":2,"side":"buy",
+                     "order_type":"limit_order","limit_price":"90000","client_order_id":"sig-1-entry",
+                     "time_in_force":"gtc","bracket_stop_loss_price":"89000",
+                     "bracket_take_profit_price":"92000","bracket_stop_trigger_method":"mark_price"}
+                    """)));
+    LoggedRequest sent = DELTA.findAll(postRequestedFor(urlPathEqualTo("/v2/orders"))).getFirst();
+    String expectedSignature =
+        DeltaSigner.hmacSha256Hex(SECRET, "POST1700000000/v2/orders" + sent.getBodyAsString());
+    assertThat(sent.getHeader("signature")).isEqualTo(expectedSignature);
+  }
+
+  @Test
+  void orderPlacementIsNeverRetried() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    DELTA.stubFor(post("/v2/orders").willReturn(aResponse().withStatus(503)));
+
+    assertThatThrownBy(() -> gateway.placeOrder(marketOrder())).hasMessageContaining("HTTP 503");
+    DELTA.verify(1, postRequestedFor(urlPathEqualTo("/v2/orders")));
+  }
+
+  @Test
+  void cancelSendsIdAndProductId() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    DELTA.stubFor(
+        delete("/v2/orders")
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":{"id":9001,"product_symbol":"BTCUSD","side":"buy",
+                     "order_type":"limit_order","size":2,"unfilled_size":2,"state":"cancelled"}}
+                    """)));
+
+    ExchangeOrder order = gateway.cancelOrder("BTCUSD", 9001L);
+
+    assertThat(order.state()).isEqualTo(OrderState.CANCELLED);
+    DELTA.verify(
+        deleteRequestedFor(urlPathEqualTo("/v2/orders"))
+            .withRequestBody(equalToJson("{\"id\":9001,\"product_id\":27}")));
+  }
+
+  @Test
+  void retriesIdempotentCallAfterRateLimit() {
+    DELTA.stubFor(
+        get("/v2/tickers/BTCUSD")
+            .inScenario("throttle")
+            .whenScenarioStateIs(Scenario.STARTED)
+            .willReturn(aResponse().withStatus(429).withHeader("X-RATE-LIMIT-RESET", "5"))
+            .willSetStateTo("open"));
+    DELTA.stubFor(
+        get("/v2/tickers/BTCUSD")
+            .inScenario("throttle")
+            .whenScenarioStateIs("open")
+            .willReturn(
+                okJson("{\"success\":true,\"result\":{\"symbol\":\"BTCUSD\",\"close\":1}}")));
+
+    assertThat(gateway.getTicker("BTCUSD").lastPrice()).isEqualByComparingTo("1");
+    DELTA.verify(2, getRequestedFor(urlPathEqualTo("/v2/tickers/BTCUSD")));
+  }
+
+  @Test
+  void translatesAuthAndRejectionErrors() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    DELTA.stubFor(
+        post("/v2/orders")
+            .willReturn(
+                aResponse()
+                    .withStatus(400)
+                    .withBody("{\"success\":false,\"error\":{\"code\":\"insufficient_margin\"}}")));
+    assertThatThrownBy(() -> gateway.placeOrder(marketOrder()))
+        .isInstanceOfSatisfying(
+            ExchangeRejectedException.class,
+            e -> assertThat(e.errorCode()).isEqualTo("insufficient_margin"));
+
+    DELTA.stubFor(
+        delete("/v2/orders")
+            .willReturn(
+                aResponse()
+                    .withStatus(401)
+                    .withBody("{\"error\":\"SignatureExpired\",\"message\":\"expired\"}")));
+    assertThatThrownBy(() -> gateway.cancelOrder("BTCUSD", 1L))
+        .isInstanceOfSatisfying(
+            ExchangeAuthException.class,
+            e -> assertThat(e.errorCode()).isEqualTo("SignatureExpired"));
+    DELTA.verify(1, deleteRequestedFor(urlPathEqualTo("/v2/orders")));
+  }
+
+  @Test
+  void rejectsSymbolsThatCouldAlterThePath() {
+    assertThatThrownBy(() -> gateway.getTicker("../v2/orders"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  private static OrderRequest marketOrder() {
+    return new OrderRequest(
+        "BTCUSD", OrderSide.SELL, OrderType.MARKET, 1, null, "sig-2", null, null, false);
+  }
+
+  /** Builds a candle page in the given (possibly unsorted) order. */
+  private static String candlesJson(Instant... openTimes) {
+    StringBuilder json = new StringBuilder("{\"success\":true,\"result\":[");
+    for (int i = 0; i < openTimes.length; i++) {
+      json.append(i == 0 ? "" : ",")
+          .append(
+              "{\"time\":%d,\"open\":100,\"high\":110,\"low\":90,\"close\":105,\"volume\":7}"
+                  .formatted(openTimes[i].getEpochSecond()));
+    }
+    return json.append("]}").toString();
+  }
+}

@@ -1,0 +1,13 @@
+# Architecture Decision Records
+
+An ADR records one significant decision: the context, what we chose, the alternatives and the
+consequences. They are short and never edited after acceptance; a later ADR supersedes an earlier one.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-modular-monolith.md) | Modular monolith, not microservices | Accepted |
+| [0002](0002-spring-boot-4-and-restclient.md) | Spring Boot 4 and blocking RestClient on virtual threads | Accepted |
+| [0003](0003-exchange-port-and-adapter.md) | Exchange access through a port/adapter (hexagonal) | Accepted |
+| [0004](0004-candle-close-by-rest-polling.md) | Detect candle closes by REST polling in Phase 0 | Accepted |
+| [0005](0005-gradle-over-maven.md) | Gradle (Kotlin DSL) over Maven | Accepted |
+| [0006](0006-git-workflow.md) | Protected master, feature branches, reviewed PRs | Accepted |

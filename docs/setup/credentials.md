@@ -1,0 +1,76 @@
+# Credentials and keys: where to get them and where they go
+
+Rule for the whole project: **real keys live only in `.env` on your machine (or in AWS Secrets
+Manager when deployed). Never in Git, never pasted into chat.** `.env` is git-ignored; start from
+`.env.example`. This file grows with each phase that needs a new credential.
+
+## Summary
+
+| Needed from | Credential | Required? | `.env` variables |
+|---|---|---|---|
+| Phase 0 | Local Postgres | Yes (defaults work) | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` |
+| Phase 0 | Delta India **demo/testnet** API key | Only for placing orders and the testnet smoke test. Market data works without it | `DELTA_BASE_URL`, `DELTA_API_KEY`, `DELTA_API_SECRET` |
+
+## 1. Local database (Phase 0)
+Nothing to sign up for. `docker compose up -d` creates database `tradepilot` with user and password
+`tradepilot`, matching the defaults in `.env.example`. Change them in both `docker-compose.yml` and
+`.env` if you want different values. Never reuse these values in a deployed environment.
+
+## 2. Delta Exchange India demo (testnet) API key (Phase 0)
+
+### a. Create a demo account
+1. Open https://demo.delta.exchange/app/login (web only; there is no demo mobile app).
+2. Sign up. **Your normal Delta India login does not work here; demo is a separate account.**
+3. Your demo wallet is credited with virtual funds. They cannot be withdrawn.
+
+### b. Find your public IP
+Delta requires a whitelisted IP for any key with Trading permission, and **only IPs located in India
+can be whitelisted**. On the machine that will run the app, open https://api.ipify.org (or search
+"what is my IP"). Note: most home connections get a new IP now and then; if orders start failing
+with `ip_not_whitelisted_for_api_key`, update the whitelist. A static IP (VPS) comes later.
+
+### c. Create the key
+1. Logged into the **demo** site, click the profile icon in the header and choose **API Keys**.
+2. Enter a name, for example `tradepilot-local`.
+3. Paste your public IP into the **whitelisted IP** field (several IPs are allowed).
+4. Permissions: tick **Read Data** and **Trading**. Never enable anything that can move funds out.
+5. Click **Create New Key** and complete the OTP/2FA prompt. (Five wrong codes block key creation for 30 minutes.)
+6. **Copy the API key and the secret immediately. The secret is shown only once.** If you lose it, delete the key and create a new one.
+
+### d. Put it in `.env`
+```bash
+cp .env.example .env   # first time only
+```
+```
+DELTA_BASE_URL=https://cdn-ind.testnet.deltaex.org
+DELTA_API_KEY=<your demo key>
+DELTA_API_SECRET=<your demo secret>
+```
+Demo keys work **only** with the testnet URL above. Production keys (later, from the real Delta
+India account) work only with `https://api.india.delta.exchange`.
+
+In IntelliJ, load `.env` into the run configuration with the **EnvFile** plugin, or paste the
+variables under *Run > Edit Configurations > Environment variables*.
+
+### e. Check it works
+```bash
+set -a; source .env; set +a
+cd backend
+./gradlew :modules:exchange-delta:testnetSmoke
+```
+This reads BTCUSD data, places a buy limit order 30% below the market (it cannot fill) and cancels it.
+
+### Troubleshooting
+| Error | Meaning |
+|---|---|
+| `invalid_api_key` | Wrong key, or a production key used against testnet |
+| `ip_not_whitelisted_for_api_key` | Your public IP changed or is not in the whitelist |
+| `Signature Mismatch` | Wrong secret, or extra spaces copied into `.env` |
+| `SignatureExpired` | Your computer clock is off by more than 5 seconds: enable automatic time sync |
+| HTTP 403 `Request blocked by CDN` | Missing User-Agent (the app always sends one) |
+
+## Coming in later phases (details added when needed)
+- **Claude API key** (Phase 2, analysis): from the Anthropic Console.
+- **Telegram bot token** (notifications): from @BotFather in Telegram.
+- **AWS** credentials, KMS key and Secrets Manager (deployment and user key encryption).
+- **Google OAuth client** (sign-in).
