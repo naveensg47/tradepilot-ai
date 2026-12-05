@@ -5,6 +5,8 @@ plugins {
 }
 
 dependencies {
+    // Accounts and authentication (ADR-0009).
+    implementation(project(":modules:user"))
     implementation(project(":modules:common"))
     implementation(project(":modules:exchange-delta"))
     implementation(project(":modules:marketdata"))
@@ -17,9 +19,14 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation(libs.shedlock.spring)
     implementation(libs.shedlock.jdbc)
+    implementation("org.springframework.boot:spring-boot-starter-security")
+    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
     runtimeOnly("org.postgresql:postgresql")
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 
+    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
