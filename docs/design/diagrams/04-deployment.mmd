@@ -1,0 +1,37 @@
+%% Where things run: local today; AWS dev (v1) and prod (v2) as planned in the TDD.
+flowchart LR
+    subgraph local["Local development (today)"]
+        direction TB
+        vite["VS Code: frontend<br/>npm run dev (Vite :5173)<br/>proxies /api to :8080"]
+        ide["IntelliJ: backend<br/>./gradlew :app:bootRun (:8080)"]
+        subgraph compose["docker compose (repo root)"]
+            lpg[("timescale/timescaledb<br/>2.17 pg16 :5432")]
+            lrd[("redis:7.4-alpine<br/>:6379, AOF on")]
+            lapp["app container<br/>(--profile app, optional)"]
+        end
+        vite --> ide
+        ide --> lpg & lrd
+    end
+
+    subgraph ci["GitHub"]
+        gha["GitHub Actions<br/>backend: build, Spotless, tests,<br/>Testcontainers<br/>frontend: lint, typecheck,<br/>Vitest, build"]
+    end
+
+    subgraph aws["AWS ap-south-1 (planned)"]
+        direction TB
+        ec2["dev (v1): one EC2<br/>Docker Compose: app + Redis"]
+        rds[("RDS PostgreSQL<br/>(Multi-AZ in prod)")]
+        nat["static egress IP<br/>(whitelisted on Delta)"]
+        sm["Secrets Manager / KMS"]
+        ec2 --> rds
+        ec2 --> nat
+        ec2 --> sm
+    end
+
+    deltaExt[("Delta Exchange")]
+    ide -- "testnet REST + WSS" --> deltaExt
+    nat --> deltaExt
+    gha -. "image to registry,<br/>deploy (later)" .-> ec2
+
+    classDef p fill:#ffffff,stroke:#999,stroke-dasharray:4 3,color:#555
+    class ec2,rds,nat,sm p

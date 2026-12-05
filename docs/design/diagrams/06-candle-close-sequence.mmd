@@ -1,0 +1,23 @@
+%% Phase 0: detecting a closed candle and backfilling gaps (ADR-0004).
+sequenceDiagram
+    autonumber
+    participant Sch as Scheduler + ShedLock
+    participant W as CandleCloseWatcher
+    participant Repo as JdbcCandleRepository<br/>(TimescaleDB)
+    participant I as CandleIngestor
+    participant G as ExchangeGateway<br/>(DeltaExchangeGateway)
+    participant Bus as Spring events
+
+    Sch->>W: poll() every 15 s (one instance only)
+    W->>Repo: newest stored open_time (BTCUSD, 1h)
+    W->>W: expected = last boundary that has closed
+    alt already up to date
+        W-->>Sch: nothing to do
+    else gap or fresh close
+        W->>I: ingest(from, to)
+        I->>G: getCandles(symbol, 1h, from, to)
+        G-->>I: closed candles (paged, mapped to domain)
+        I->>Repo: upsert candles
+        W-)Bus: CandleClosedEvent (fresh candle only)
+        Note right of Bus: Phase 2: analysis module listens here
+    end

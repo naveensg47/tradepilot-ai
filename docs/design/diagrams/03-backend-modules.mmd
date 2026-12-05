@@ -1,0 +1,35 @@
+%% Backend Gradle modules (bounded contexts) and their compile-time dependencies.
+%% Solid = built (Phase 0-1), dashed = planned. Arrows point from user to dependency.
+flowchart TB
+    app["<b>app</b><br/>Spring Boot entry point, wires every module,<br/>Flyway migrations, application.yml"]
+
+    subgraph built["Built (Phase 0-1)"]
+        direction LR
+        api["<b>api</b><br/>REST + SSE controllers<br/>/api/v1/market"]
+        md["<b>marketdata</b><br/>candle ingest + close events,<br/>live prices (Redis)"]
+        delta["<b>exchange-delta</b><br/>Delta REST + WebSocket<br/>adapter"]
+    end
+
+    subgraph planned["Planned (Phase 2+): listen to marketdata events, use common ports"]
+        direction LR
+        analysis["analysis"] --- signal["signal"] --- tracker["tracker"] --- risk["risk"] --- execution["execution"]
+        recon["reconciliation"] --- notif["notification"] --- user["user"] --- journal["journal"]
+    end
+
+    common["<b>common</b><br/>domain records (Candle, Ticker, OrderRequest ...)<br/>ports: ExchangeGateway, MarketDataStream"]
+
+    app --> built
+    app -.-> planned
+    api --> md
+    api --> common
+    md --> common
+    delta -- "implements ports" --> common
+    planned -.-> common
+
+    classDef b fill:#1f4e79,color:#fff,stroke:#0b2545
+    classDef p fill:#ffffff,stroke:#999,stroke-dasharray:4 3,color:#555
+    classDef core fill:#c55a11,color:#fff,stroke:#7f3a0b
+    class app,api,md,delta b
+    class analysis,signal,tracker,risk,execution,recon,notif,user,journal p
+    class common core
+    linkStyle 0,1,2,3,4,5,6 stroke:#ffffff00
