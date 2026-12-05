@@ -8,7 +8,7 @@ out/
 # IDEs
 .idea/
 *.iml
-.vscode/
+/.vscode/
 *.swp
 
 # Local secrets - never commit
