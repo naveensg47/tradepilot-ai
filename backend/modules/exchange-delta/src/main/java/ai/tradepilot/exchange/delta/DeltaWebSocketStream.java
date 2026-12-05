@@ -7,6 +7,8 @@ import java.net.http.WebSocket;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executors;
@@ -89,7 +91,7 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     if (symbols.isEmpty()) {
       throw new IllegalArgumentException("at least one symbol is required");
     }
-    this.symbols = Set.copyOf(symbols);
+    this.symbols = Collections.unmodifiableSet(new LinkedHashSet<>(symbols));
     this.listener = listener;
     this.failedAttempts = 0;
     this.scheduler =

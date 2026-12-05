@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -97,6 +98,16 @@ class LivePriceServiceTest {
 
     verify(store).save(eth);
     assertThat(published).containsExactly(new TickerUpdatedEvent(eth));
+  }
+
+  @Test
+  void seedingDoesNotOverwriteAFresherStreamPrice() {
+    when(store.find("BTCUSD")).thenReturn(Optional.of(ticker("BTCUSD", NOW)));
+    when(exchange.getTicker("ETHUSD")).thenReturn(ticker("ETHUSD", NOW));
+
+    service.seedFromRest();
+
+    verify(exchange, never()).getTicker("BTCUSD");
   }
 
   private static Ticker ticker(String symbol, Instant at) {

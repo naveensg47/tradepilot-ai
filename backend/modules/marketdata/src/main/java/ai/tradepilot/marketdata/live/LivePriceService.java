@@ -87,10 +87,15 @@ public class LivePriceService implements MarketDataListener {
 
   /**
    * Fetches one REST snapshot per symbol so readers have a price before the first tick arrives.
-   * Failures are logged per symbol; the stream fills in later.
+   * Symbols that already have a fresh price (the stream was faster) are skipped, so an older REST
+   * snapshot never overwrites a newer tick. Failures are logged per symbol; the stream fills in.
    */
   public void seedFromRest() {
     for (String symbol : properties.symbols()) {
+      if (hasFreshPrice(symbol)) {
+        log.debug("Skipping REST seed of {}: stream already delivered", symbol);
+        continue;
+      }
       try {
         onTicker(exchange.getTicker(symbol));
         log.info("Seeded price of {} from REST", symbol);
@@ -137,6 +142,15 @@ public class LivePriceService implements MarketDataListener {
     Instant at = ticker.timestamp();
     return at == null
         || Duration.between(at, clock.instant()).compareTo(properties.staleAfter()) > 0;
+  }
+
+  /** Returns whether a non-stale price is cached; a cache failure counts as "no". */
+  private boolean hasFreshPrice(String symbol) {
+    try {
+      return store.find(symbol).filter(t -> !isStale(t)).isPresent();
+    } catch (DataAccessException e) {
+      return false;
+    }
   }
 
   /** Wraps a ticker with its staleness flag. */
