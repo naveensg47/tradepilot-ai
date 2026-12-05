@@ -2,6 +2,8 @@ package ai.tradepilot.user.web;
 
 import ai.tradepilot.user.auth.AuthException;
 import java.util.stream.Collectors;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -12,8 +14,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
  * Turns authentication failures into RFC 7807 problem details (TDD section 9). Scoped to {@link
- * AuthController} so it cannot change how other modules' errors look.
+ * AuthController} so it cannot change how other modules' errors look. Highest precedence so it wins
+ * over Spring Boot's generic problem-details handler (spring.mvc.problemdetails.enabled) for
+ * validation errors, keeping the {@code code} property clients rely on.
  */
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(assignableTypes = AuthController.class)
 public class AuthExceptionHandler {
 
