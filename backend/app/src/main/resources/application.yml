@@ -11,6 +11,15 @@ spring:
     password: ${DB_PASSWORD:tradepilot}
   flyway:
     enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  mvc:
+    # Errors are returned as RFC 7807 problem details (TDD section 9).
+    problemdetails:
+      enabled: true
 
 management:
   endpoints:
@@ -31,12 +40,23 @@ tradepilot:
       user-agent: TradePilotAI/0.1
       requests-per-second: 10
       max-attempts: 3
+      websocket:
+        # India testnet socket. Production: wss://socket.india.delta.exchange
+        url: ${DELTA_WS_URL:wss://socket-ind.testnet.deltaex.org}
+        heartbeat-timeout: 35s
+        initial-backoff: 1s
+        max-backoff: 30s
   marketdata:
     enabled: true
     symbol: BTCUSD
     timeframe: 1h
     backfill-days: 30
     poll-interval: 15s
+    live:
+      enabled: true
+      symbols: BTCUSD,ETHUSD
+      cache-ttl: 10m
+      stale-after: 30s
 
 logging:
   level:
