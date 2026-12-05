@@ -24,4 +24,4 @@ Sources: docs.delta.exchange (API v2, Swagger) and Delta India help-centre artic
 - Candle ordering in the response (the adapter sorts anyway) and exact `OHLCData` field types.
 - Required field combinations for `DELETE /v2/orders`.
 
-Run `./gradlew :modules:exchange-delta:testnetSmoke` with testnet keys to check the adapter against the real API.
+From `backend/`, run `./gradlew :modules:exchange-delta:testnetSmoke` with testnet keys to check the adapter against the real API.

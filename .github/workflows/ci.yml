@@ -1,10 +1,13 @@
-# Build, format check and tests (unit + WireMock + Testcontainers) on every push and pull request.
+# Backend: build, format check and tests (unit + WireMock + Testcontainers) when backend code changes.
+# A separate frontend job is added with the first frontend code.
 name: CI
 
 on:
   push:
     branches: [master]
+    paths: ["backend/**", ".github/workflows/ci.yml"]
   pull_request:
+    paths: ["backend/**", ".github/workflows/ci.yml"]
 
 permissions:
   contents: read
@@ -29,6 +32,7 @@ jobs:
 
       # Testcontainers uses the Docker daemon that GitHub-hosted runners provide.
       - name: Build and test
+        working-directory: backend
         run: ./gradlew build --no-daemon
 
       - name: Upload test reports
@@ -36,4 +40,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-reports
-          path: "**/build/reports/tests/"
+          path: "backend/**/build/reports/tests/"

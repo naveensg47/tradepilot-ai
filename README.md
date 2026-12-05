@@ -8,9 +8,17 @@ Design documents: Business Requirements (BRD) and Technical Design (TDD) are kep
 ## Status
 **Phase 0 (foundation)**: module structure, Delta REST adapter, BTCUSD candle backfill and candle-close events, CI.
 
-## Architecture in one picture
+## Repository layout
 ```
-app (Spring Boot)  ── assembles ──►  modules/*
+backend/    Java / Spring Boot (Gradle). Open this folder in IntelliJ IDEA.
+frontend/   React + TypeScript web app (starts in Phase 1). Open this folder in VS Code.
+docs/       ADRs, setup guides, per-phase learning notes (shared)
+docker-compose.yml, .env.example   local infrastructure and settings (shared)
+```
+
+## Backend architecture in one picture
+```
+backend/app (Spring Boot)  ── assembles ──►  modules/*
                                      ├─ common          domain records + ExchangeGateway port
                                      ├─ exchange-delta  Delta adapter (signing, rate limit, retry)
                                      ├─ marketdata      candle ingest, TimescaleDB, CandleClosedEvent
@@ -27,7 +35,7 @@ Resilience4j, ShedLock, JUnit 5, Mockito, WireMock, Testcontainers, GitHub Actio
 ```bash
 cp .env.example .env          # add Delta demo/testnet keys (optional for market data)
 docker compose up -d          # Postgres + TimescaleDB, Redis
-./gradlew :app:bootRun --args='--spring.profiles.active=local'
+cd backend && ./gradlew :app:bootRun --args='--spring.profiles.active=local'
 curl localhost:8080/actuator/health
 ```
 Where to get every key and what goes in `.env`: [docs/setup/credentials.md](docs/setup/credentials.md).

@@ -55,6 +55,7 @@ variables under *Run > Edit Configurations > Environment variables*.
 ### e. Check it works
 ```bash
 set -a; source .env; set +a
+cd backend
 ./gradlew :modules:exchange-delta:testnetSmoke
 ```
 This reads BTCUSD data, places a buy limit order 30% below the market (it cannot fill) and cancels it.

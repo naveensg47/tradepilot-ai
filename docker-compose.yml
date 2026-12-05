@@ -35,7 +35,7 @@ services:
 
   app:
     profiles: ["app"]
-    build: .
+    build: ./backend
     env_file:
       - path: .env
         required: false

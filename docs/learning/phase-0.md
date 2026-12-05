@@ -7,7 +7,7 @@ client, candle storage and the "a candle just closed" trigger. No AI and no real
 
 | Step | Where | What to look at |
 |---|---|---|
-| 1 | `settings.gradle.kts`, `buildSrc/`, `gradle/libs.versions.toml` | How a multi-module build is declared; one **convention plugin** gives every module the same Java version, compiler flags, formatting and test setup |
+| 1 | `backend/settings.gradle.kts`, `backend/buildSrc/`, `backend/gradle/libs.versions.toml` | How a multi-module build is declared; one **convention plugin** gives every module the same Java version, compiler flags, formatting and test setup |
 | 2 | `modules/common` | The **domain model** (`Candle`, `OrderRequest`, ...) and the **port** `ExchangeGateway` |
 | 3 | `modules/exchange-delta` | The **adapter**: `DeltaSigner` -> `DeltaRestClient` -> `DeltaExchangeGateway` |
 | 4 | `modules/marketdata` | `CandleCloseWatcher` -> `CandleIngestor` -> `JdbcCandleRepository`, then `CandleClosedEvent` |
@@ -84,7 +84,7 @@ and `DeltaProperties` mask them in `toString()`.
 JDK 21, Docker Desktop, Git. IntelliJ IDEA for the backend (VS Code is for the frontend later).
 
 ### IntelliJ IDEA
-1. **File > Open** the repo folder and choose "Open as Gradle project". IntelliJ uses the Gradle wrapper.
+1. **File > Open** the `backend` folder and choose "Open as Gradle project". IntelliJ uses the Gradle wrapper.
 2. **Settings > Build Tools > Gradle**: set Gradle JVM to 21.
 3. Install the **google-java-format** plugin and enable it, or run `./gradlew spotlessApply` before committing (CI runs `spotlessCheck`).
 4. Start infrastructure: `docker compose up -d` (Postgres + TimescaleDB on 5432, Redis on 6379).
@@ -93,13 +93,13 @@ JDK 21, Docker Desktop, Git. IntelliJ IDEA for the backend (VS Code is for the f
 7. Check http://localhost:8080/actuator/health, and watch the log: you should see the 30-day backfill, then `Candle closed: BTCUSD 1h ...` a few seconds after each hour.
 8. Inspect data: IntelliJ **Database** tool window -> PostgreSQL, `localhost:5432`, db/user/password `tradepilot`. Try `SELECT * FROM candle ORDER BY open_time DESC LIMIT 5;`
 
-### Useful commands
+### Useful commands (run from `backend/`)
 ```bash
 ./gradlew build                                  # compile, format check, all tests
 ./gradlew :modules:exchange-delta:test           # one module's tests
 ./gradlew spotlessApply                          # auto-format
 ./gradlew :modules:exchange-delta:testnetSmoke   # real testnet check (needs DELTA_API_KEY/SECRET)
-docker compose --profile app up -d --build       # run the whole stack in containers
+docker compose --profile app up -d --build       # from the repo root: run the whole stack in containers
 ```
 
 ### Exercises to cement it

@@ -1,5 +1,6 @@
-# Build output
+# Build output (backend)
 .gradle/
+.kotlin/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 out/
@@ -16,3 +17,7 @@ out/
 
 # OS
 .DS_Store
+
+# Frontend
+node_modules/
+dist/
