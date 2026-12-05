@@ -11,3 +11,5 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0004](0004-candle-close-by-rest-polling.md) | Detect candle closes by REST polling in Phase 0 | Accepted |
 | [0005](0005-gradle-over-maven.md) | Gradle (Kotlin DSL) over Maven | Accepted |
 | [0006](0006-git-workflow.md) | Protected master, feature branches, reviewed PRs | Accepted |
+| [0009](0009-spring-security-jwt.md) | Spring Security with JWT access tokens and rotating refresh tokens | Accepted |
+| [0010](0010-flyway-schema-and-table-docs.md) | Flyway owns the schema; every table documents why it exists | Accepted |

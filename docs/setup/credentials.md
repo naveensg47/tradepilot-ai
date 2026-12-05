@@ -8,6 +8,7 @@ Manager when deployed). Never in Git, never pasted into chat.** `.env` is git-ig
 
 | Needed from | Credential | Required? | `.env` variables |
 |---|---|---|---|
+| Security | JWT signing secret (you generate it, no sign-up) | Yes, except with the `local` profile | `TRADEPILOT_JWT_SECRET` |
 | Phase 0 | Local Postgres | Yes (defaults work) | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` |
 | Phase 0 | Delta India **demo/testnet** API key | Only for placing orders and the testnet smoke test. Market data works without it | `DELTA_BASE_URL`, `DELTA_API_KEY`, `DELTA_API_SECRET` |
 
@@ -68,6 +69,27 @@ This reads BTCUSD data, places a buy limit order 30% below the market (it cannot
 | `Signature Mismatch` | Wrong secret, or extra spaces copied into `.env` |
 | `SignatureExpired` | Your computer clock is off by more than 5 seconds: enable automatic time sync |
 | HTTP 403 `Request blocked by CDN` | Missing User-Agent (the app always sends one) |
+
+## 3. JWT signing secret (security baseline)
+The backend signs login tokens with a secret key. Nobody issues it: you generate it yourself.
+
+1. Generate 48 random bytes, Base64 encoded:
+   - macOS / Linux / Git Bash: `openssl rand -base64 48`
+   - PowerShell 7: `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))`
+   - Do not use a password you made up or `Get-Random`: the key must come from a secure random generator.
+2. Put it in `.env`: `TRADEPILOT_JWT_SECRET=<the value>`.
+3. In IntelliJ, add the same variable to the run configuration's *Environment variables* (or use
+   the EnvFile plugin to load `.env`).
+
+Rules: use a different secret per environment; never commit it. Changing it logs everyone out
+(existing tokens stop verifying), which is also how to react if it ever leaks.
+
+With `--spring.profiles.active=local` you can skip this: the app logs a WARN and uses a random key
+for that run, so logins reset on every restart. Without the `local` profile the app refuses to
+start without a secret, on purpose.
+
+Optional: `TRADEPILOT_SIGNUP_ENABLED=true` allows `POST /api/v1/auth/signup` outside the `local`
+profile. Leave it off on anything reachable from the internet once your account exists.
 
 ## Coming in later phases (details added when needed)
 - **Claude API key** (Phase 2, analysis): from the Anthropic Console.
