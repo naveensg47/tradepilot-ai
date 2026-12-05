@@ -1,0 +1,143 @@
+package ai.tradepilot.marketdata.live;
+
+import ai.tradepilot.common.domain.Ticker;
+import ai.tradepilot.common.exchange.ExchangeException;
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.MarketDataListener;
+import ai.tradepilot.common.exchange.StreamState;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataAccessException;
+
+/**
+ * Owns the live prices of the platform.
+ *
+ * <p>Write side: listens to the exchange stream ({@link MarketDataListener}), caches every tick in
+ * the {@link LatestPriceStore} and republishes it as a {@link TickerUpdatedEvent}, so consumers
+ * depend on this module rather than on the exchange adapter. Read side: answers "what is the price
+ * now, and can I trust it?" for the API and, later, the signal tracker.
+ */
+public class LivePriceService implements MarketDataListener {
+
+  private static final Logger log = LoggerFactory.getLogger(LivePriceService.class);
+
+  private final LatestPriceStore store;
+  private final ExchangeGateway exchange;
+  private final ApplicationEventPublisher events;
+  private final LivePriceProperties properties;
+  private final Clock clock;
+
+  private volatile PriceFeedStatus status;
+
+  /**
+   * @param store latest-price cache
+   * @param exchange REST gateway, used to seed prices before the stream delivers
+   * @param events Spring event publisher
+   * @param properties live price settings
+   * @param clock time source
+   */
+  public LivePriceService(
+      LatestPriceStore store,
+      ExchangeGateway exchange,
+      ApplicationEventPublisher events,
+      LivePriceProperties properties,
+      Clock clock) {
+    this.store = store;
+    this.exchange = exchange;
+    this.events = events;
+    this.properties = properties;
+    this.clock = clock;
+    this.status = new PriceFeedStatus(StreamState.STOPPED, clock.instant(), null);
+  }
+
+  /**
+   * Caches the tick and publishes it. A Redis failure is logged but does not stop the event, so the
+   * UI stays live even if the cache is briefly unavailable.
+   */
+  @Override
+  public void onTicker(Ticker ticker) {
+    log.debug("Tick {} last={} mark={}", ticker.symbol(), ticker.lastPrice(), ticker.markPrice());
+    try {
+      store.save(ticker);
+    } catch (DataAccessException e) {
+      log.warn("Could not cache price of {}: {}", ticker.symbol(), e.getMessage());
+    }
+    status = new PriceFeedStatus(status.state(), status.since(), clock.instant());
+    events.publishEvent(new TickerUpdatedEvent(ticker));
+  }
+
+  /** Records the new connection state and publishes it. */
+  @Override
+  public void onStateChanged(StreamState state) {
+    PriceFeedStatus next = new PriceFeedStatus(state, clock.instant(), status.lastTickAt());
+    status = next;
+    if (state == StreamState.CONNECTED || state == StreamState.STOPPED) {
+      log.info("Live price feed {}", state);
+    } else {
+      log.debug("Live price feed {}", state);
+    }
+    events.publishEvent(new PriceFeedStatusChangedEvent(next));
+  }
+
+  /**
+   * Fetches one REST snapshot per symbol so readers have a price before the first tick arrives.
+   * Failures are logged per symbol; the stream fills in later.
+   */
+  public void seedFromRest() {
+    for (String symbol : properties.symbols()) {
+      try {
+        onTicker(exchange.getTicker(symbol));
+        log.info("Seeded price of {} from REST", symbol);
+      } catch (ExchangeException e) {
+        log.warn("Could not seed price of {} from REST: {}", symbol, e.getMessage());
+      } catch (RuntimeException e) {
+        log.warn("Could not seed price of {} from REST", symbol, e);
+      }
+    }
+  }
+
+  /**
+   * Returns the latest price of one symbol.
+   *
+   * @param symbol instrument symbol
+   * @return the price with its staleness flag, or empty if nothing is cached
+   */
+  public Optional<LivePrice> latest(String symbol) {
+    return store.find(symbol).map(this::toLivePrice);
+  }
+
+  /** Returns the latest price of every followed symbol that has one, in configured order. */
+  public List<LivePrice> latestAll() {
+    return store.findAll(properties.symbols()).stream().map(this::toLivePrice).toList();
+  }
+
+  /** Returns the followed symbols. */
+  public List<String> symbols() {
+    return properties.symbols();
+  }
+
+  /** Returns the current feed status. */
+  public PriceFeedStatus status() {
+    return status;
+  }
+
+  /**
+   * Flags a ticker stale when its exchange timestamp is missing or older than {@code staleAfter}.
+   */
+  boolean isStale(Ticker ticker) {
+    Instant at = ticker.timestamp();
+    return at == null
+        || Duration.between(at, clock.instant()).compareTo(properties.staleAfter()) > 0;
+  }
+
+  /** Wraps a ticker with its staleness flag. */
+  private LivePrice toLivePrice(Ticker ticker) {
+    return new LivePrice(ticker, isStale(ticker));
+  }
+}
