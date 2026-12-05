@@ -1,0 +1,283 @@
+---
+title: "TradePilot AI"
+subtitle: "Technical Design (Low-Level Design)"
+author: "Naveen (owner) · prepared with Claude"
+date: "Version 1.0 · 5 December 2026"
+---
+
+# Document control
+
+| Field | Value |
+|---|---|
+| Document | Technical Design (low-level design) |
+| Version | 1.0 (code as of Phase 0 merged and Phase 1 in review) |
+| Owner | Naveen |
+| Status | Draft for review |
+| Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; ADRs in `docs/adr/`; learning notes in `docs/learning/`; credentials guide `docs/setup/credentials.md` |
+| Diagram sources | `docs/design/diagrams/*.mmd` (Mermaid). Regenerate with `docs/design/tools/build-docs.sh` |
+
+This document describes how the system is built: technology versions, repository layout, the design of each built module, interfaces, configuration, data, error handling, testing and delivery. Read the HLD first for the big picture.
+
+# Technology stack
+
+| Layer | Choice | Version | Why |
+|---|---|---|---|
+| Language | Java (Temurin) | 21 | Records, sealed interfaces, pattern matching, virtual threads |
+| Framework | Spring Boot (Spring Framework 7, Jackson 3) | 4.1.3 | Current supported line (ADR-0002) |
+| Build | Gradle, Kotlin DSL, version catalog, `buildSrc` convention plugin | wrapper in repo | Small module build files, incremental builds (ADR-0005) |
+| HTTP client | Spring `RestClient` on the JDK `HttpClient` | Boot-managed | Readable blocking code on virtual threads |
+| WebSocket client | JDK `java.net.http.WebSocket` | JDK 21 | No extra dependency; built-in back-pressure (ADR-0007) |
+| Resilience | Resilience4j retry and rate limiter | 2.4.0 | Client-side throttling and safe retries |
+| Scheduling | Spring `@Scheduled` + ShedLock (JDBC provider) | 7.12.0 | One runner across instances |
+| Database | PostgreSQL 16 + TimescaleDB, Flyway migrations, Spring JDBC | TimescaleDB 2.17.2 | Relational core plus time-series candles |
+| Cache | Redis via Spring Data Redis | Redis 7.4 | Latest prices with expiry, shared across instances |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, TanStack Query, Lightweight Charts | React 19, Query 5, Charts 5 | Fast dashboard; canvas charts built for financial data |
+| Frontend quality | oxlint, Prettier, Vitest, Testing Library | see `frontend/package.json` | Fast lint and tests |
+| Backend quality | Spotless (google-java-format), `-Werror`, JUnit 5, Mockito, WireMock, Testcontainers | Spotless 8.12, WireMock 3.13 | Consistent code; tests at every level |
+| CI | GitHub Actions | - | Free for this repository |
+
+# Repository and build structure
+
+```text
+tradepilot-ai/
+├── backend/                  Gradle multi-module build (IntelliJ)
+│   ├── app/                  Boot entry point, application.yml, Flyway
+│   ├── modules/
+│   │   ├── common/           domain records, ports, exceptions
+│   │   ├── exchange-delta/   Delta REST + WebSocket adapter
+│   │   ├── marketdata/       candles, close events, live prices
+│   │   ├── api/              REST + SSE controllers
+│   │   └── analysis, signal, tracker, risk, execution,
+│   │       reconciliation, notification, user, journal (later)
+│   ├── buildSrc/             tradepilot.java-conventions plugin
+│   └── gradle/               libs.versions.toml (library versions)
+├── frontend/                 React + TypeScript app (VS Code)
+├── docs/
+│   ├── adr/                  architecture decision records
+│   ├── design/               these Word documents and sources
+│   ├── learning/             per-phase learning notes
+│   └── setup/                credentials and setup guides
+├── docker-compose.yml        local Postgres + Redis (+ .env.example)
+└── .github/workflows/        backend and frontend CI
+```
+
+**Convention plugin.** `buildSrc/src/main/kotlin/tradepilot.java-conventions.gradle.kts` applies to every module: Java 21 toolchain, the Spring Boot BOM for versions, `-Werror` and `-Xlint`, Spotless formatting, and JUnit 5. A module's own `build.gradle.kts` lists only its dependencies.
+
+**Module dependency rule.** Modules depend on `common` with `api(...)` and on another module only where the HLD allows it (today `api` → `marketdata`). Gradle makes a forbidden import a compile error.
+
+# Coding standards
+
+| Topic | Rule |
+|---|---|
+| Comments | Every class and public method has Javadoc that says what it does and why; every entity/table has a comment on why it exists. |
+| Data types | Records for DTOs and events; `BigDecimal` for prices and money; `Instant` in UTC; `Clock` injected, never `Instant.now()`. |
+| Wiring | Constructor injection only. Business classes are plain Java, created by small `@Configuration` classes, so they are easy to unit-test. |
+| Layers | No business logic in controllers. Exchange JSON shapes never leave the adapter. |
+| Logging | SLF4J. DEBUG for detail, INFO for business milestones, WARN for recoverable problems, ERROR when someone must act. Never log secrets. A `correlationId` (MDC) ties together one flow. |
+| Formatting | google-java-format via Spotless; CI fails on unformatted code. |
+| Commits | Small, Conventional Commits (`feat:`, `fix:`, `docs:` ...), each pull request reviewed and merged by Naveen. |
+| Decisions | Significant choices get an ADR in `docs/adr/`. |
+
+# Module design: `common`
+
+The shared core every module depends on. It has no Spring dependency.
+
+## Domain records
+
+| Type | Purpose |
+|---|---|
+| `Instrument` | Contract specification: exchange id, symbol, contract type, tick size, contract value, tradable flag |
+| `Ticker` | Latest market snapshot of one symbol: last and mark price, best bid/ask, volume, time |
+| `Candle` | One OHLCV bar: symbol, timeframe, open time, open, high, low, close, volume |
+| `Timeframe` | Supported candle intervals (1m up to 4h and longer) with their duration and boundary maths |
+| `OrderRequest`, `OrderSide`, `OrderType` | A validated request to place an order |
+| `ExchangeOrder`, `OrderState` | An order as the exchange reports it |
+
+## Ports
+
+![Exchange ports and the Delta adapter](../diagrams/08-exchange-ports.png){width=100%}
+
+| Port | Style | Methods |
+|---|---|---|
+| `ExchangeGateway` | Request / response (pull) | `exchangeId()`, `getInstrument`, `getTicker`, `getCandles`, `placeOrder`, `cancelOrder` |
+| `MarketDataStream` | Subscription (push) | `exchangeId()`, `start(symbols, listener)`, `stop()`, `state()` |
+| `MarketDataListener` | Callback implemented by the consumer | `onTicker(Ticker)`, `onStateChanged(StreamState)` |
+
+## Exceptions
+
+| Exception | Meaning | Caller's reaction |
+|---|---|---|
+| `ExchangeException` | Base type; carries an error code and whether a retry may help | Log and decide by `retryable` |
+| `ExchangeRateLimitedException` | HTTP 429 or client-side limit reached; carries the wait time | Back off and retry later |
+| `ExchangeAuthException` | HTTP 401/403: bad key, signature, clock skew or IP not whitelisted | Do not retry; alert |
+| `ExchangeRejectedException` | The exchange refused the request (for example invalid order) | Do not retry; record the reason |
+
+# Module design: `exchange-delta`
+
+The only module that knows Delta Exchange. It implements both ports.
+
+## REST path
+
+| Class | Responsibility |
+|---|---|
+| `DeltaExchangeGateway` | Implements `ExchangeGateway`: API semantics such as paging candle history, caching instrument specs, mapping |
+| `DeltaRestClient` | Transport: builds requests, signs private calls, unwraps Delta's `{success, result}` envelope, rate limits, retries, translates HTTP errors into the exceptions above |
+| `DeltaSigner` | HMAC-SHA256 signature over `method + timestamp + path + query + body`; sent as `api-key`, `timestamp`, `signature` headers |
+| `DeltaMapper` | Converts Delta DTOs (`dto` package) into domain records; DTOs never leave the module |
+| `DeltaProperties`, `DeltaCredentials` | Typed configuration (`tradepilot.exchange.delta.*`) and keys from environment variables |
+
+**Retry policy.** GET and DELETE are retried (up to 3 attempts) on retryable failures: I/O errors, 429 and 5xx. POST (order placement) is never retried inside the adapter, because a timeout does not prove the order failed; safe retries come later through deterministic client order ids and reconciliation.
+
+**Rate limit.** A Resilience4j rate limiter allows 10 requests per second per process; if no permit is available the call fails fast with `ExchangeRateLimitedException`.
+
+## WebSocket path (Phase 1)
+
+| Class | Responsibility |
+|---|---|
+| `DeltaWebSocketStream` | Implements `MarketDataStream`: connects, enables Delta's heartbeat, subscribes to `v2/ticker`, runs the watchdog and reconnects |
+| `DeltaWsCodec` | The wire protocol as pure functions: builds subscribe and heartbeat messages, decodes frames into the sealed interface `DeltaWsMessage` |
+| `ReconnectBackoff` | Exponential backoff (1 s doubling to 30 s) with "equal jitter" |
+| `WebSocketConnector` | Small seam around the JDK client so tests can supply a fake connection |
+| `DeltaWebSocketProperties` | `url`, `heartbeat-timeout` (35 s), `initial-backoff`, `max-backoff` |
+
+![Stream state machine](../diagrams/09-websocket-states.png){width=60%}
+
+**Why a generation counter.** Each connection gets a number. A late "closed" callback from connection 3 arriving while connection 4 is healthy is ignored, which prevents reconnect storms.
+
+**Back-pressure.** The JDK WebSocket delivers the next frame only after `request(1)`, called after each message is handled, so a slow consumer slows the socket instead of filling memory.
+
+# Module design: `marketdata`
+
+## Candles (Phase 0)
+
+| Class | Responsibility |
+|---|---|
+| `CandleIngestor` | Fetches candles for a range through `ExchangeGateway`, keeps only closed ones and upserts them |
+| `CandleCloseWatcher` | Scheduled every `poll-interval` (15 s) under a ShedLock lock: computes the newest candle that should have closed, backfills any gap, publishes `CandleClosedEvent` for the fresh close only |
+| `CandleRepository` / `JdbcCandleRepository` | Port and JDBC implementation; `upsertAll` uses `INSERT ... ON CONFLICT` on the primary key |
+| `MarketDataProperties`, `MarketDataConfiguration` | `tradepilot.marketdata.*` settings and bean wiring |
+
+On startup the watcher backfills `backfill-days` (30) of history, so the first analysis has enough data.
+
+## Live prices (Phase 1)
+
+| Class | Responsibility |
+|---|---|
+| `LivePriceService` | Implements `MarketDataListener`: saves each tick to the store, publishes `TickerUpdatedEvent`, tracks feed status, answers queries, flags stale prices; seeds from REST at startup |
+| `LatestPriceStore` / `RedisLatestPriceStore` | Port and Redis implementation: key `tradepilot:ticker:<SYMBOL>`, JSON value, `PX` expiry of `cache-ttl` (10 min) |
+| `LivePriceFeed` | `SmartLifecycle`: seeds prices on a virtual thread, then starts the stream after all beans exist, and stops it cleanly on shutdown |
+| `LivePrice`, `PriceFeedStatus`, events | Read model with `stale` flag; `TickerUpdatedEvent`, `PriceFeedStatusChangedEvent` |
+
+A price older than `stale-after` (30 s) is marked `stale` for every reader, and a trading decision must never use a stale price.
+
+# Module design: `api`
+
+All endpoints are under `/api/v1` and return RFC 7807 problem details on error (`spring.mvc.problemdetails.enabled`).
+
+## Market endpoints (Phase 1)
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/api/v1/market/tickers` | Latest price of every followed symbol (`TickerView` list) |
+| GET | `/api/v1/market/tickers/{symbol}` | Latest price of one symbol; 404 problem if unknown |
+| GET | `/api/v1/market/status` | Feed status (`FeedStatusView`): stream state and last update |
+| GET | `/api/v1/market/stream` | `text/event-stream`: `status` and `ticker` events |
+
+## SSE stream protocol
+
+| Aspect | Design |
+|---|---|
+| On connect | Current `status` event, then a `ticker` event per cached price (snapshot) |
+| Live | `ticker` on every price update; `status` when the feed state changes |
+| Payload | JSON; prices as strings to keep decimal precision; `stale` flag |
+| Keep-alive | Comment line every 15 s so proxies keep the connection open |
+| Limits | Stream closes after 30 min (the browser reconnects); at most 100 open streams until authentication exists |
+| Threading | One `sse-sender` thread writes to all clients, so a slow browser never blocks the exchange feed |
+
+The full planned API (auth, profile, signals, approvals, positions, orders, journal, admin kill switch) is listed in section 9 of the original TDD and will be added module by module.
+
+# Frontend design
+
+![Frontend components and data flow](../diagrams/11-frontend.png){width=100%}
+
+| Part | Responsibility |
+|---|---|
+| `main.tsx` | Creates one TanStack Query client (caching and retries) and renders `App` |
+| `App.tsx` | Phase 1 screen: price cards for every followed instrument, chart for the selected one, feed badge |
+| `hooks/useLivePrices.ts` | Loads the REST snapshot, opens the `EventSource` to `/api/v1/market/stream`, reduces events into the price book; tracks the browser-to-backend connection state |
+| `lib/priceBook.ts` | Pure reducer: latest ticker per symbol, direction of last move (for the green/red flash), chart points at most one per second |
+| `lib/feedStatus.ts`, `lib/format.ts` | Badge state from both links (browser-backend and backend-Delta); decimal-safe number formatting |
+| `components/PriceCard`, `PriceChart`, `FeedStatusBadge` | Presentational components; the chart uses TradingView Lightweight Charts |
+| `api/marketApi.ts`, `api/types.ts` | Typed fetch helpers and response types mirroring the backend views |
+
+In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so the browser sees one origin and no CORS configuration is needed.
+
+# Database design
+
+| Migration | Table | Why the table exists |
+|---|---|---|
+| `V1__create_candle.sql` | `candle` (TimescaleDB hypertable, 30-day chunks) | Stores closed OHLCV candles so analysis can read history without calling the exchange, and so gaps can be detected and backfilled. Primary key (symbol, timeframe, open_time) makes ingestion idempotent; a check keeps `high >= low`. |
+| `V2__create_shedlock.sql` | `shedlock` | Holds the lock that guarantees a scheduled job (the candle watcher) runs on one instance at a time. |
+
+**Migration rules.** Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
+
+# Configuration reference
+
+Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets and environment-specific values come only from environment variables (see `.env.example` and `docs/setup/credentials.md`).
+
+| Property | Default | Environment variable |
+|---|---|---|
+| `spring.datasource.url` / `username` / `password` | local Postgres `tradepilot` | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` |
+| `spring.data.redis.host` / `port` | `localhost:6379` | `REDIS_HOST`, `REDIS_PORT` |
+| `tradepilot.exchange.delta.base-url` | India testnet REST | `DELTA_BASE_URL` |
+| `tradepilot.exchange.delta.api-key` / `api-secret` | empty | `DELTA_API_KEY`, `DELTA_API_SECRET` |
+| `tradepilot.exchange.delta.requests-per-second` / `max-attempts` | 10 / 3 | - |
+| `tradepilot.exchange.delta.websocket.url` | India testnet socket | `DELTA_WS_URL` |
+| `tradepilot.exchange.delta.websocket.heartbeat-timeout`, `initial-backoff`, `max-backoff` | 35 s, 1 s, 30 s | - |
+| `tradepilot.marketdata.symbol` / `timeframe` / `backfill-days` / `poll-interval` | BTCUSD / 1h / 30 / 15 s | - |
+| `tradepilot.marketdata.live.symbols` / `cache-ttl` / `stale-after` | BTCUSD,ETHUSD / 10 min / 30 s | - |
+
+**Profiles.** `local` turns on DEBUG logs for `ai.tradepilot`. `json-logs` switches console logs to structured ECS JSON for deployed environments.
+
+# Error handling and logging
+
+- **Exchange errors** are translated once, in `DeltaRestClient`, into the `common` exceptions; callers never parse HTTP codes.
+- **API errors** are returned as RFC 7807 problem details.
+- **Log pattern** includes time with offset, level, thread, `correlationId` and logger; the `correlationId` is set per candle poll today and per signal later.
+- **Never logged:** API keys, secrets, signatures, tokens.
+
+# Testing strategy
+
+| Level | Tools | Examples in the code |
+|---|---|---|
+| Unit | JUnit 5, Mockito | `DeltaSignerTest`, `DeltaMapperTest`, `TimeframeTest`, `OrderRequestTest`, `CandleCloseWatcherTest`, `ReconnectBackoffTest`, `LivePriceServiceTest` |
+| Adapter contract | WireMock | `DeltaExchangeGatewayTest` pins Delta's REST contract including 429 and auth errors |
+| Integration | Testcontainers (Postgres/Timescale, Redis) | `JdbcCandleRepositoryIT`, `RedisLatestPriceStoreIT` (run in CI, where Docker is available) |
+| Web layer | Spring MVC test support | `MarketControllerTest`, `PriceStreamBroadcasterTest` |
+| Live smoke | Delta testnet, run on a developer machine | `DeltaTestnetSmokeTest` via `./gradlew :modules:exchange-delta:testnetSmoke`; `DeltaWebSocketSmokeTest` |
+| Frontend | Vitest, Testing Library | `priceBook`, `format`, `feedStatus`, `useLivePrices`, `PriceCard` tests |
+
+Smoke tests are tagged `testnet` and excluded from the normal build, because they need real keys and network access to Delta.
+
+# Build and CI/CD
+
+| Workflow | Trigger | Steps |
+|---|---|---|
+| `ci.yml` (backend) | Push to master and pull requests that touch `backend/**` | Java 21, Gradle `build` (compile with `-Werror`, Spotless check, unit + WireMock + Testcontainers tests), upload test reports on failure |
+| `frontend.yml` (frontend, Phase 1) | Changes under `frontend/**` | `npm ci`, then `npm run check` (format, lint, type check, tests, build) |
+
+**Delivery today:** feature branch → pull request → green CI → Naveen reviews and merges into `master`. **Later:** build a Docker image (`backend/Dockerfile`), push to a registry and deploy to the AWS dev environment.
+
+# Security design (current state)
+
+- No secrets in the repository; `.env` is git-ignored, `.env.example` documents every variable.
+- Delta keys: testnet, trade permission only, IP whitelisted; signatures computed in `DeltaSigner`, keys never logged.
+- Market endpoints are public price data; the SSE stream is capped at 100 clients.
+- Actuator exposes only `health`, `info` and `prometheus`; these must be reachable from the internal network only once deployed.
+- User authentication (Spring Security, JWT, refresh tokens, TOTP 2FA) and envelope encryption of user exchange keys arrive with the `user` module; see the HLD security section.
+
+# Keeping this document current
+
+1. Change the code and, in the same pull request, the matching `.mmd` diagram and Markdown source in `docs/design/`.
+2. Run `docs/design/tools/build-docs.sh` to re-render diagrams and rebuild both Word files.
+3. Record any significant decision as a new ADR and add it to the HLD's decision table.
