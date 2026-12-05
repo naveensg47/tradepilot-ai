@@ -7,6 +7,11 @@ import java.util.Objects;
 /**
  * One OHLCV candle. Prices and volume are {@link BigDecimal}, never floating point.
  *
+ * <p><b>Table {@code candle}</b> (Flyway V1, mapped by {@code JdbcCandleRepository}). Why it
+ * exists: the analysis engine needs candle history for indicators and backtests without
+ * re-downloading it from the exchange, and the candle-close watcher compares against the latest
+ * stored candle to detect that a new one has closed.
+ *
  * @param symbol instrument symbol, for example {@code BTCUSD}
  * @param timeframe candle resolution
  * @param openTime epoch-aligned open time in UTC

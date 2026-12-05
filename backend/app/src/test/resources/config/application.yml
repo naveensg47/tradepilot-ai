@@ -1,0 +1,9 @@
+# Test-only overlay. Spring Boot loads classpath:/config/application.yml on top of
+# classpath:/application.yml, so these values apply to every @SpringBootTest in this module
+# without copying the main configuration.
+tradepilot:
+  marketdata:
+    # Keep scheduled polling and the live feed quiet: tests never call the exchange.
+    initial-delay: 1h
+    live:
+      enabled: false

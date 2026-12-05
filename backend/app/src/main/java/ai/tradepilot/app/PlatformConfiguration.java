@@ -27,6 +27,10 @@ public class PlatformConfiguration {
   /**
    * ShedLock provider using the {@code shedlock} table and database time, so that instances with
    * skewed clocks still agree on lock expiry.
+   *
+   * <p><b>Table {@code shedlock}</b> (Flyway V2). Why it exists: one row per scheduled job holds a
+   * time-limited lock, so a job such as the candle poll runs on only one instance at a time.
+   * ShedLock owns the table layout, so there is no entity class for it.
    */
   @Bean
   LockProvider lockProvider(DataSource dataSource) {
