@@ -13,4 +13,5 @@
 - A single integration branch (trunk-based development) avoids the merge pain of long-lived `develop`/`release` branches, which this project does not need.
 
 ## Enforcement
-GitHub branch protection on `master`: require a pull request with 1 approval, require the `build` check, dismiss stale approvals, block force pushes and deletion.
+- **Now (no-cost rule):** until Phase 0 is done we use only free and open-source tools. GitHub Free does not enforce branch protection on private repositories, so the workflow is followed by discipline: every change arrives as a PR with green CI, and only Naveen merges.
+- **Later (if paid plans are approved):** GitHub branch protection on `master`: require a pull request with 1 approval, require the `build` check, dismiss stale approvals, block force pushes and deletion.
