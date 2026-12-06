@@ -36,7 +36,7 @@ Resilience4j, ShedLock, JUnit 5, Mockito, WireMock, Testcontainers, GitHub Actio
 
 ## Quick start
 ```bash
-cp .env.example .env          # add Delta demo/testnet keys (optional for market data)
+cp .env.example .env          # in the repo root; the backend loads it automatically
 docker compose up -d          # Postgres + TimescaleDB, Redis
 cd backend && ./gradlew :app:bootRun --args='--spring.profiles.active=local'
 curl localhost:8080/actuator/health

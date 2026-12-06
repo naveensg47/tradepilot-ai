@@ -4,6 +4,12 @@ Rule for the whole project: **real keys live only in `.env` on your machine (or 
 Manager when deployed). Never in Git, never pasted into chat.** `.env` is git-ignored; start from
 `.env.example`. This file grows with each phase that needs a new credential.
 
+**Where `.env` goes: the repository root** (next to `docker-compose.yml` and `.env.example`),
+not `backend/`. One file serves Docker Compose and the backend. The backend loads it by itself
+(`spring.config.import` in `application.yml`) whether you start it from IntelliJ, from `backend/`
+or with `./gradlew :app:bootRun`, so no EnvFile plugin or run-configuration variables are needed.
+A variable set in the real environment (or in IntelliJ's run configuration) overrides `.env`.
+
 ## Summary
 
 | Needed from | Credential | Required? | `.env` variables |
@@ -25,8 +31,8 @@ means the app reached a *different* database on port 5432:
 1. **Another Postgres on your machine** (for example installed with the Windows installer). Check
    with `netstat -ano | findstr :5432` (Windows) or `lsof -i :5432` (macOS/Linux). Stop that
    service, or move Docker's Postgres: set `DB_PORT=5433` and
-   `DB_URL=jdbc:postgresql://localhost:5433/tradepilot` in `.env` (and in IntelliJ's run
-   configuration), then `docker compose up -d`.
+   `DB_URL=jdbc:postgresql://localhost:5433/tradepilot` in the root `.env`, then
+   `docker compose up -d`.
 2. **An old Docker volume** created with another password. Postgres sets the password only when
    the volume is first created. `docker compose down -v && docker compose up -d` recreates it
    (local data only: candles are re-downloaded, accounts must sign up again).
@@ -65,8 +71,8 @@ DELTA_API_SECRET=<your demo secret>
 Demo keys work **only** with the testnet URL above. Production keys (later, from the real Delta
 India account) work only with `https://api.india.delta.exchange`.
 
-In IntelliJ, load `.env` into the run configuration with the **EnvFile** plugin, or paste the
-variables under *Run > Edit Configurations > Environment variables*.
+The backend reads `.env` from the repository root on its own, in IntelliJ too. Only the testnet
+smoke test below reads real environment variables, hence the `source .env` line.
 
 ### e. Check it works
 ```bash
@@ -92,9 +98,8 @@ The backend signs login tokens with a secret key. Nobody issues it: you generate
    - macOS / Linux / Git Bash: `openssl rand -base64 48`
    - PowerShell 7: `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))`
    - Do not use a password you made up or `Get-Random`: the key must come from a secure random generator.
-2. Put it in `.env`: `TRADEPILOT_JWT_SECRET=<the value>`.
-3. In IntelliJ, add the same variable to the run configuration's *Environment variables* (or use
-   the EnvFile plugin to load `.env`).
+2. Put it in the root `.env`: `TRADEPILOT_JWT_SECRET=<the value>`. The backend picks it up on the
+   next start, including from IntelliJ.
 
 Rules: use a different secret per environment; never commit it. Changing it logs everyone out
 (existing tokens stop verifying), which is also how to react if it ever leaks.

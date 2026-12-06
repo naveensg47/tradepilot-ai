@@ -1,5 +1,14 @@
-# TradePilot AI - base configuration. Secrets come only from environment variables.
+# TradePilot AI - base configuration. Secrets come only from environment variables or the
+# git-ignored .env file in the repository root.
 spring:
+  config:
+    # Load the repo-root .env (KEY=value lines) when present, whether the app is started from the
+    # repo root, backend/ (IntelliJ) or backend/app (gradle bootRun). Real environment variables
+    # still win over it. Absent files are skipped, so containers and CI are unaffected.
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
   application:
     name: tradepilot
   threads:

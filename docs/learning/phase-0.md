@@ -89,7 +89,7 @@ JDK 21, Docker Desktop, Git. IntelliJ IDEA for the backend (VS Code is for the f
 2. **Settings > Build Tools > Gradle**: set Gradle JVM to 21.
 3. Install the **google-java-format** plugin and enable it, or run `./gradlew spotlessApply` before committing (CI runs `spotlessCheck`).
 4. Start infrastructure: `docker compose up -d` (Postgres + TimescaleDB on 5432, Redis on 6379).
-5. Copy `.env.example` to `.env` and add your Delta **demo/testnet** key (steps in [credentials.md](../setup/credentials.md)). Install the **EnvFile** plugin or paste the variables into the run configuration.
+5. Copy `.env.example` to `.env` **in the repository root** and add your Delta **demo/testnet** key (steps in [credentials.md](../setup/credentials.md)). The backend loads the root `.env` by itself, IntelliJ included.
 6. Run `TradePilotApplication` with active profile `local` (DEBUG logs for our code).
 7. Check http://localhost:8080/actuator/health, and watch the log: you should see the 30-day backfill, then `Candle closed: BTCUSD 1h ...` a few seconds after each hour.
 8. Inspect data: IntelliJ **Database** tool window -> PostgreSQL, `localhost:5432`, db/user/password `tradepilot`. Try `SELECT * FROM candle ORDER BY open_time DESC LIMIT 5;`
