@@ -1,7 +1,7 @@
 # Phase 1 learning guide: the first web UI
 
 The backend side of Phase 1 is in [phase-1.md](phase-1.md). This note covers `frontend/`: a React
-app that shows live Delta prices. Stack and alternatives: [ADR-0009](../adr/0009-frontend-stack.md).
+app that shows live Delta prices. Stack and alternatives: [ADR-0012](../adr/0012-frontend-stack.md).
 
 ## 1. What got built, in the order to read it
 

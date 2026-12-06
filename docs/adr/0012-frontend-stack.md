@@ -1,4 +1,4 @@
-# ADR-0009: Frontend stack and how it talks to the backend
+# ADR-0012: Frontend stack and how it talks to the backend
 
 **Status:** Accepted (Phase 1)
 
