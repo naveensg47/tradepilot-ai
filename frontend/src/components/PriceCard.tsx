@@ -1,3 +1,4 @@
+import { instrumentName } from '../lib/instruments'
 import { formatAge, formatCompact, formatPrice, formatSpread } from '../lib/format'
 import type { SymbolState } from '../lib/priceBook'
 
@@ -22,6 +23,7 @@ const directionColour = {
  */
 export function PriceCard({ state, selected, onSelect, nowMillis }: PriceCardProps) {
   const { ticker, direction, changeCount } = state
+  const name = instrumentName(ticker.symbol)
   const flash = direction === 'flat' || changeCount === 0 ? '' : `flash-${direction}`
   return (
     <button
@@ -35,7 +37,10 @@ export function PriceCard({ state, selected, onSelect, nowMillis }: PriceCardPro
       }`}
     >
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold tracking-wide">{ticker.symbol}</h2>
+        <div>
+          <h2 className="text-lg font-semibold tracking-wide">{ticker.symbol}</h2>
+          {name && <p className="text-xs text-slate-400">{name}</p>}
+        </div>
         {ticker.stale && (
           <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">
             Stale
