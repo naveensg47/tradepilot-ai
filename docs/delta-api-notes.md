@@ -33,6 +33,15 @@ Sources: docs.delta.exchange "Websocket Feed" (table of contents), the `delta-re
 PyPI (URLs). docs.delta.exchange and Delta's hosts are blocked from the cloud build environment, so
 run `./gradlew :modules:exchange-delta:testnetSmoke` locally to confirm (`DeltaWebSocketSmokeTest`).
 
+## Instruments (v1)
+| Instrument | Delta India symbol | Notes |
+|---|---|---|
+| Bitcoin | `BTCUSD` | Perpetual |
+| Gold | `XAUTUSD` | Perpetual on Tether Gold (XAUT), a token backed by physical gold, so it tracks spot gold. Delta India lists **no `XAUUSD`**; the other gold perpetual is `PAXGUSD` (PAX Gold). Contract value 0.001 XAUT, tick 0.01. Chosen by Naveen, 6 Dec 2026 |
+
+Configured in `tradepilot.marketdata.live.symbols`. The testnet smoke test subscribes to both and
+fails if either symbol sends no tick, which also proves the symbol exists on testnet.
+
 ## Still to confirm
 - Candle ordering in the response (the adapter sorts anyway) and exact `OHLCData` field types.
 - Required field combinations for `DELETE /v2/orders`.

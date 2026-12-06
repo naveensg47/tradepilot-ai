@@ -4,7 +4,7 @@
   <rect x="0" y="0" width="1280" height="56" rx="0" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
   <text x="24" y="35" font-size="18" fill="#ffffff" font-weight="bold" text-anchor="start">TradePilot AI</text>
   <rect x="380" y="12" width="420" height="32" rx="16" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
-  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, ETHUSD...)</text>
+  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, XAUTUSD...)</text>
   <rect x="860" y="15" width="120" height="26" rx="13" fill="#2d6aa3" stroke="#2d6aa3" stroke-width="1.2"/>
   <text x="920" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">TESTNET</text>
   <text x="1000" y="33" font-size="13" fill="#bbf7d0" font-weight="normal" text-anchor="start">● Live</text>
@@ -36,7 +36,7 @@
   <text x="250" y="300" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">24h volume</text>
   <text x="518" y="300" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="end">1.52K</text>
   <rect x="550" y="126" width="300" height="200" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
-  <text x="566" y="156" font-size="16" fill="#1a1a1a" font-weight="bold" text-anchor="start">ETHUSD</text>
+  <text x="566" y="156" font-size="16" fill="#1a1a1a" font-weight="bold" text-anchor="start">XAUTUSD</text>
   <text x="566" y="196" font-size="28" fill="#16a34a" font-weight="bold" text-anchor="start">3,520.4</text>
   <text x="566" y="228" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Mark</text>
   <text x="834" y="228" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="end">3,520.68</text>

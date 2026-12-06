@@ -237,7 +237,7 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.exchange.delta.websocket.url` | India testnet socket | `DELTA_WS_URL` |
 | `tradepilot.exchange.delta.websocket.heartbeat-timeout`, `initial-backoff`, `max-backoff` | 35 s, 1 s, 30 s | - |
 | `tradepilot.marketdata.symbol` / `timeframe` / `backfill-days` / `poll-interval` | BTCUSD / 1h / 30 / 15 s | - |
-| `tradepilot.marketdata.live.symbols` / `cache-ttl` / `stale-after` | BTCUSD,ETHUSD / 10 min / 30 s | - |
+| `tradepilot.marketdata.live.symbols` / `cache-ttl` / `stale-after` | BTCUSD,XAUTUSD / 10 min / 30 s | - |
 
 **Profiles.** `local` turns on DEBUG logs for `ai.tradepilot`. `json-logs` switches console logs to structured ECS JSON for deployed environments.
 

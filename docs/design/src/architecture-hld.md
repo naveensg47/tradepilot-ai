@@ -38,6 +38,7 @@ In scope for this document: the system context, the runtime containers, the back
 ## Constraints
 
 - One developer; zero spend until the foundation is done (open-source and free tiers only).
+- Instruments for v1: Bitcoin (`BTCUSD`) and gold (`XAUTUSD`, the Tether Gold perpetual, because Delta India lists no `XAUUSD`). The list is configuration (`tradepilot.marketdata.live.symbols`); more indexes come later.
 - Delta Exchange first; Zerodha later, without rewriting business logic.
 - Correctness over speed: no duplicate orders, no unchecked orders. Latency target is under 10 seconds from candle close to alert (NFR-05), not milliseconds.
 

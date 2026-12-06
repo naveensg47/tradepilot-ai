@@ -4,7 +4,7 @@
   <rect x="0" y="0" width="1280" height="56" rx="0" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
   <text x="24" y="35" font-size="18" fill="#ffffff" font-weight="bold" text-anchor="start">TradePilot AI</text>
   <rect x="380" y="12" width="420" height="32" rx="16" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
-  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, ETHUSD...)</text>
+  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, XAUTUSD...)</text>
   <rect x="860" y="15" width="120" height="26" rx="13" fill="#2d6aa3" stroke="#2d6aa3" stroke-width="1.2"/>
   <text x="920" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">TESTNET</text>
   <text x="1000" y="33" font-size="13" fill="#bbf7d0" font-weight="normal" text-anchor="start">● Live</text>
@@ -34,7 +34,7 @@
   <text x="248" y="196" font-size="15" fill="#1a1a1a" font-weight="bold" text-anchor="start">BTCUSD · Long</text>
   <text x="248" y="220" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Confidence 72% · 1h candle · 12 min ago</text>
   <rect x="234" y="254" width="330" height="72" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
-  <text x="248" y="280" font-size="15" fill="#1a1a1a" font-weight="bold" text-anchor="start">ETHUSD · Hold</text>
+  <text x="248" y="280" font-size="15" fill="#1a1a1a" font-weight="bold" text-anchor="start">XAUTUSD · Hold</text>
   <text x="248" y="304" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Confidence — · 1h candle · 1 h ago</text>
   <rect x="234" y="338" width="330" height="72" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
   <text x="248" y="364" font-size="15" fill="#1a1a1a" font-weight="bold" text-anchor="start">BTCUSD · Short</text>
