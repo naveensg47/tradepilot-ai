@@ -210,6 +210,8 @@ The full planned API (auth, profile, signals, approvals, positions, orders, jour
 | `components/PriceCard`, `PriceChart`, `FeedStatusBadge` | Presentational components; the chart uses TradingView Lightweight Charts |
 | `api/marketApi.ts`, `api/types.ts` | Typed fetch helpers and response types mirroring the backend views |
 
+The pages planned after Phase 1, their routes and wireframes are in `TradePilot-UI-Sitemap-Wireframes.docx`.
+
 In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so the browser sees one origin and no CORS configuration is needed.
 
 # Database design
