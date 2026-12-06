@@ -1,0 +1,15 @@
+%% StreamState lifecycle of DeltaWebSocketStream.
+stateDiagram-v2
+    [*] --> STOPPED
+    STOPPED --> CONNECTING : start(symbols, listener)
+    CONNECTING --> CONNECTED : socket open, heartbeat on, subscribed
+    CONNECTING --> RECONNECTING : connect failed
+    CONNECTED --> RECONNECTING : closed / error / silent > 35 s
+    RECONNECTING --> CONNECTING : after backoff (1 s, 2 s, 4 s … 30 s + jitter)
+    CONNECTED --> STOPPED : stop()
+    RECONNECTING --> STOPPED : stop()
+    CONNECTING --> STOPPED : stop()
+    note right of RECONNECTING
+        A generation counter ignores late
+        callbacks from replaced connections
+    end note

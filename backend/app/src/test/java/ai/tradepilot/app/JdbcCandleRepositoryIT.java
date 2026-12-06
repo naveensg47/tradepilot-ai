@@ -17,10 +17,15 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Integration test: boots the application against TimescaleDB, applies Flyway migrations and
- * exercises the candle repository. The scheduler is disabled so no exchange calls are made.
+ * exercises the candle repository. The scheduler and the live price feed are disabled so no
+ * exchange calls are made.
  */
 @Testcontainers(disabledWithoutDocker = true)
-@SpringBootTest(properties = "tradepilot.marketdata.initial-delay=1h")
+@SpringBootTest(
+    properties = {
+      "tradepilot.marketdata.initial-delay=1h",
+      "tradepilot.marketdata.live.enabled=false"
+    })
 @Import(PostgresTestContainer.class)
 class JdbcCandleRepositoryIT {
 

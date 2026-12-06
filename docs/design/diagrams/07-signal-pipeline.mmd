@@ -1,0 +1,24 @@
+%% Target pipeline (TDD section 5): one analysis per instrument, fan-out per user, risk has final say.
+%% Everything here is planned for Phase 2+; every branch is written to the database.
+flowchart TB
+    subgraph inst["Once per instrument per candle close"]
+        direction LR
+        cc["CandleClosedEvent"] --> snap["analysis: SnapshotBuilder<br/>(ta4j indicators)"]
+        snap --> ai["ClaudeAnalyst<br/>(JSON schema validated)"]
+        ai -->|invalid / HOLD| store1[("analysis_run")]
+        ai -->|setup found| lv["signal: LevelCalculator<br/>SL, T1-T3 computed by code"]
+        lv --> rr{"R:R ≥ 1.5?"}
+        rr -->|no| store2[("discarded,<br/>reason stored")]
+        rr -->|yes| sig[("signal")]
+        sig --> track["tracker: lifecycle<br/>on live prices"]
+    end
+    subgraph per["Once per user"]
+        direction LR
+        sig2[("signal")] --> fan["execution: fan out<br/>by user mode"] --> riskE{"risk engine<br/>9 checks"}
+        riskE -->|reject| td[("trade_decision<br/>+ reasons")]
+        riskE -->|approval mode| tgm["notification:<br/>Telegram approve / reject"]
+        riskE -->|auto| ord["ExchangeGateway.placeOrder<br/>bracket order, idempotent id"]
+        tgm -->|approved| ord
+        ord --> rec["reconciliation<br/>every 60 s"]
+    end
+    inst ~~~ per

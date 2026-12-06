@@ -1,0 +1,26 @@
+%% Phase 1: how one price travels from Delta to the browser.
+sequenceDiagram
+    autonumber
+    participant D as Delta WebSocket
+    participant S as DeltaWebSocketStream<br/>(exchange-delta)
+    participant L as LivePriceService<br/>(marketdata)
+    participant R as Redis
+    participant B as PriceStreamBroadcaster<br/>(api)
+    participant UI as Browser<br/>(useLivePrices)
+
+    Note over S,L: Startup: LivePriceFeed (SmartLifecycle) seeds prices by REST, then starts the stream
+    S->>D: connect, enable_heartbeat, subscribe v2/ticker [BTCUSD, ETHUSD]
+    UI->>B: GET /api/v1/market/stream (EventSource)
+    B-->>UI: event: status + snapshot of cached tickers
+    loop every price change
+        D-->>S: v2/ticker JSON
+        S->>S: DeltaWsCodec.decode → TickerUpdate(Ticker)
+        S->>L: onTicker(Ticker)  (MarketDataListener)
+        L->>R: SET tradepilot:ticker:BTCUSD {json} PX 600000
+        L-)B: TickerUpdatedEvent (Spring event)
+        B-->>UI: event: ticker  data: {symbol, lastPrice, ..., stale}
+    end
+    Note over S,D: No message for 35 s → watchdog reconnects with backoff 1 s … 30 s + jitter
+    S-)L: onStateChanged(RECONNECTING)
+    L-)B: PriceFeedStatusChangedEvent
+    B-->>UI: event: status (badge turns amber)

@@ -1,0 +1,13 @@
+%% Frontend (Phase 1): components, hooks and the data they use.
+flowchart TB
+    main["main.tsx<br/>QueryClientProvider"] --> appC["App.tsx<br/>price cards + chart"]
+    appC --> hook["useLivePrices()<br/>REST snapshot + EventSource"]
+    appC --> card["PriceCard<br/>last, mark, bid/ask, spread"]
+    appC --> chart["PriceChart<br/>Lightweight Charts"]
+    appC --> badge["FeedStatusBadge"]
+    hook --> book["priceBook reducer<br/>(pure functions)"]
+    hook --> api["api/marketApi.ts<br/>fetch /api/v1/market/*"]
+    badge --> fs["lib/feedStatus.ts"]
+    card --> fmt["lib/format.ts<br/>(decimal-safe formatting)"]
+    api -- "GET /tickers, /status" --> be[("Backend")]
+    hook -- "SSE /stream" --> be
