@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="Arial, Helvetica, sans-serif">
+  <title>AI insights</title>
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <rect x="0" y="0" width="1280" height="56" rx="0" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="24" y="35" font-size="18" fill="#ffffff" font-weight="bold" text-anchor="start">TradePilot AI</text>
+  <rect x="380" y="12" width="420" height="32" rx="16" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, ETHUSD...)</text>
+  <rect x="860" y="15" width="120" height="26" rx="13" fill="#2d6aa3" stroke="#2d6aa3" stroke-width="1.2"/>
+  <text x="920" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">TESTNET</text>
+  <text x="1000" y="33" font-size="13" fill="#bbf7d0" font-weight="normal" text-anchor="start">● Live</text>
+  <text x="1080" y="33" font-size="15" fill="#ffffff" font-weight="normal" text-anchor="start">🔔</text>
+  <text x="1120" y="33" font-size="14" fill="#ffffff" font-weight="normal" text-anchor="start">Naveen ▾</text>
+  <rect x="0" y="56" width="210" height="744" rx="0" fill="#f3f4f6" stroke="#f3f4f6" stroke-width="1.2"/>
+  <text x="26" y="98" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Dashboard</text>
+  <text x="26" y="142" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Markets</text>
+  <text x="26" y="186" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Trade</text>
+  <text x="26" y="230" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Positions &amp; Orders</text>
+  <rect x="10" y="252" width="190" height="34" rx="6" fill="#dbe9f6" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="26" y="274" font-size="14" fill="#1f4e79" font-weight="bold" text-anchor="start">AI Insights</text>
+  <text x="26" y="318" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Strategies &amp; Backtest</text>
+  <text x="26" y="362" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Portfolio / Reports</text>
+  <text x="26" y="406" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Settings</text>
+  <text x="26" y="776" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Feed: Delta ● connected</text>
+  <text x="234" y="98" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">AI Insights</text>
+  <rect x="980.0" y="70" width="276.0" height="26" rx="13" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="1118.0" y="88" font-size="12" fill="#1f4e79" font-weight="bold" text-anchor="middle">Phase 2 read only · Phase 5 approve</text>
+  <text x="244" y="144" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="start">New (1)</text>
+  <line x1="238" y1="154" x2="305.2" y2="154" stroke="#1f4e79" stroke-width="3"/>
+  <text x="325.2" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Approved</text>
+  <text x="414.0" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Rejected</text>
+  <text x="502.8" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Expired</text>
+  <line x1="234" y1="155" x2="574.0" y2="155" stroke="#9ca3af" stroke-width="1.0"/>
+  <rect x="234" y="170" width="330" height="72" rx="6" fill="#dbe9f6" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="248" y="196" font-size="15" fill="#1a1a1a" font-weight="bold" text-anchor="start">BTCUSD · Long</text>
+  <text x="248" y="220" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Confidence 72% · 1h candle · 12 min ago</text>
+  <rect x="234" y="254" width="330" height="72" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248" y="280" font-size="15" fill="#1a1a1a" font-weight="bold" text-anchor="start">ETHUSD · Hold</text>
+  <text x="248" y="304" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Confidence — · 1h candle · 1 h ago</text>
+  <rect x="234" y="338" width="330" height="72" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248" y="364" font-size="15" fill="#1a1a1a" font-weight="bold" text-anchor="start">BTCUSD · Short</text>
+  <text x="248" y="388" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Confidence 64% · 1h candle · Yesterday</text>
+  <rect x="580" y="126" width="676" height="654" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="594" y="150" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">BTCUSD · Long · 1h candle closed 12:00</text>
+  <text x="594" y="174" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Expires in 38 min (next candle close)</text>
+  <text x="594" y="208" font-size="13" fill="#1a1a1a" font-weight="bold" text-anchor="start">Why (from Claude)</text>
+  <text x="594" y="232" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">• Price reclaimed EMA 50 on rising volume after a higher low at 66,200.</text>
+  <text x="594" y="254" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">• RSI 14 turned up from 41; no bearish divergence on the 4h.</text>
+  <text x="594" y="276" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">• Invalidation: a close below 66,000 (prior swing low).</text>
+  <text x="594" y="316" font-size="13" fill="#1a1a1a" font-weight="bold" text-anchor="start">Levels (computed by code, not by the AI)</text>
+  <rect x="594" y="328" width="648" height="30" rx="0" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="604.0" y="348" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Entry</text>
+  <text x="712.0" y="348" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Stop-loss</text>
+  <text x="820.0" y="348" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">T1</text>
+  <text x="928.0" y="348" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">T2</text>
+  <text x="1036.0" y="348" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">T3</text>
+  <text x="1144.0" y="348" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">R:R</text>
+  <text x="604.0" y="378" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">66,950</text>
+  <text x="712.0" y="378" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">66,000</text>
+  <text x="820.0" y="378" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">67,900</text>
+  <text x="928.0" y="378" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">68,850</text>
+  <text x="1036.0" y="378" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">69,800</text>
+  <text x="1144.0" y="378" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">1 : 2.0</text>
+  <line x1="594" y1="388" x2="1242" y2="388" stroke="#9ca3af" stroke-width="1.0"/>
+  <rect x="594" y="402" width="648" height="200" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="608" y="424" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Chart with entry, stop and targets drawn</text>
+  <line x1="608" y1="578" x2="1182" y2="578" stroke="#9ca3af" stroke-width="1.0"/>
+  <line x1="1182" y1="438" x2="1182" y2="578" stroke="#9ca3af" stroke-width="1.0"/>
+  <line x1="620.0" y1="505.0" x2="620.0" y2="534.8" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="614.0" y="515.0" width="12" height="9.799999999999955" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="659.8571428571429" y1="495.2" x2="659.8571428571429" y2="534.8" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="653.8571428571429" y="505.2" width="12" height="19.599999999999966" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="699.7142857142857" y1="495.2" x2="699.7142857142857" y2="529.2" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="693.7142857142857" y="505.2" width="12" height="14.000000000000057" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="739.5714285714286" y1="484.0" x2="739.5714285714286" y2="529.2" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="733.5714285714286" y="494.0" width="12" height="25.200000000000045" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="779.4285714285714" y1="477.0" x2="779.4285714285714" y2="504.0" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="773.4285714285714" y="487.0" width="12" height="7.0" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="819.2857142857142" y1="477.0" x2="819.2857142857142" y2="511.0" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="813.2857142857142" y="487.0" width="12" height="14.0" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="859.1428571428571" y1="470.0" x2="859.1428571428571" y2="511.0" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="853.1428571428571" y="480.0" width="12" height="21.0" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="899.0" y1="470.0" x2="899.0" y2="501.2" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="893.0" y="480.0" width="12" height="11.199999999999989" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="938.8571428571429" y1="463.0" x2="938.8571428571429" y2="501.2" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="932.8571428571429" y="473.0" width="12" height="18.19999999999999" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="978.7142857142857" y1="463.0" x2="978.7142857142857" y2="494.2" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="972.7142857142857" y="473.0" width="12" height="11.199999999999989" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="1018.5714285714286" y1="474.2" x2="1018.5714285714286" y2="506.8" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="1012.5714285714286" y="484.2" width="12" height="12.600000000000023" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="1058.4285714285713" y1="478.4" x2="1058.4285714285713" y2="506.8" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="1052.4285714285713" y="488.4" width="12" height="8.400000000000034" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="1098.2857142857142" y1="467.2" x2="1098.2857142857142" y2="498.4" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="1092.2857142857142" y="477.2" width="12" height="11.199999999999989" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="1138.142857142857" y1="458.8" x2="1138.142857142857" y2="487.2" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="1132.142857142857" y="468.8" width="12" height="8.399999999999977" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <rect x="594" y="616" width="648" height="40" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="606" y="641" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Risk check: ✓ passes · size 10 · risk ₹ 950 (0.95%) of balance</text>
+  <rect x="594" y="672" width="200" height="40" rx="6" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="694.0" y="697.0" font-size="13" fill="#ffffff" font-weight="bold" text-anchor="middle">Approve and place</text>
+  <rect x="806" y="672" width="120" height="40" rx="6" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="866.0" y="697.0" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="middle">Reject</text>
+  <text x="940" y="697" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start" font-style="italic">Nothing is placed without your approval.</text>
+</svg>

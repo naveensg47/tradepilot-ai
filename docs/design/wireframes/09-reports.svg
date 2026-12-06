@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="Arial, Helvetica, sans-serif">
+  <title>Portfolio and reports</title>
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <rect x="0" y="0" width="1280" height="56" rx="0" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="24" y="35" font-size="18" fill="#ffffff" font-weight="bold" text-anchor="start">TradePilot AI</text>
+  <rect x="380" y="12" width="420" height="32" rx="16" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, ETHUSD...)</text>
+  <rect x="860" y="15" width="120" height="26" rx="13" fill="#2d6aa3" stroke="#2d6aa3" stroke-width="1.2"/>
+  <text x="920" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">TESTNET</text>
+  <text x="1000" y="33" font-size="13" fill="#bbf7d0" font-weight="normal" text-anchor="start">● Live</text>
+  <text x="1080" y="33" font-size="15" fill="#ffffff" font-weight="normal" text-anchor="start">🔔</text>
+  <text x="1120" y="33" font-size="14" fill="#ffffff" font-weight="normal" text-anchor="start">Naveen ▾</text>
+  <rect x="0" y="56" width="210" height="744" rx="0" fill="#f3f4f6" stroke="#f3f4f6" stroke-width="1.2"/>
+  <text x="26" y="98" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Dashboard</text>
+  <text x="26" y="142" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Markets</text>
+  <text x="26" y="186" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Trade</text>
+  <text x="26" y="230" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Positions &amp; Orders</text>
+  <text x="26" y="274" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">AI Insights</text>
+  <text x="26" y="318" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Strategies &amp; Backtest</text>
+  <rect x="10" y="340" width="190" height="34" rx="6" fill="#dbe9f6" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="26" y="362" font-size="14" fill="#1f4e79" font-weight="bold" text-anchor="start">Portfolio / Reports</text>
+  <text x="26" y="406" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Settings</text>
+  <text x="26" y="776" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Feed: Delta ● connected</text>
+  <text x="234" y="98" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">Portfolio / Reports</text>
+  <rect x="1181.6" y="70" width="74.4" height="26" rx="13" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="1218.8" y="88" font-size="12" fill="#1f4e79" font-weight="bold" text-anchor="middle">Phase 6</text>
+  <text x="244" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">7 days</text>
+  <text x="317.6" y="144" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="start">30 days</text>
+  <line x1="311.6" y1="154" x2="378.8" y2="154" stroke="#1f4e79" stroke-width="3"/>
+  <text x="398.8" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">90 days</text>
+  <text x="480.0" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Custom</text>
+  <line x1="234" y1="155" x2="543.6" y2="155" stroke="#9ca3af" stroke-width="1.0"/>
+  <rect x="1116" y="122" width="140" height="34" rx="6" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="1186.0" y="144.0" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="middle">Export CSV</text>
+  <rect x="234.0" y="170" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248.0" y="194" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Realised P&amp;L</text>
+  <text x="248.0" y="226" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">+₹ 6,420</text>
+  <rect x="441.6" y="170" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="455.6" y="194" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Win rate</text>
+  <text x="455.6" y="226" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">54%</text>
+  <rect x="649.2" y="170" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="663.2" y="194" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Avg R:R</text>
+  <text x="663.2" y="226" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">1 : 1.8</text>
+  <rect x="856.8" y="170" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="870.8" y="194" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Max drawdown</text>
+  <text x="870.8" y="226" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">−3.1%</text>
+  <rect x="1064.4" y="170" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="1078.4" y="194" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">AI vs manual</text>
+  <text x="1078.4" y="226" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">62% / 38%</text>
+  <rect x="234" y="272" width="1022" height="230" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248" y="294" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Cumulative P&amp;L (daily)</text>
+  <line x1="248" y1="478" x2="1196" y2="478" stroke="#9ca3af" stroke-width="1.0"/>
+  <line x1="1196" y1="308" x2="1196" y2="478" stroke="#9ca3af" stroke-width="1.0"/>
+  <polyline points="254,402 321,413 387,390 454,407 520,376 587,368 653,384 720,359 787,373 853,350 920,364 986,379 1053,369 1119,356 1186,345" fill="none" stroke="#1f4e79" stroke-width="2"/>
+  <rect x="234" y="518" width="1022" height="262" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248" y="542" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Trade journal</text>
+  <rect x="248" y="558" width="994" height="30" rx="0" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="258.0" y="578" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Closed</text>
+  <text x="382.25" y="578" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Symbol</text>
+  <text x="506.5" y="578" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Side</text>
+  <text x="630.75" y="578" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Entry → Exit</text>
+  <text x="755.0" y="578" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">P&amp;L</text>
+  <text x="879.25" y="578" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">R</text>
+  <text x="1003.5" y="578" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Source</text>
+  <text x="1127.75" y="578" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">My note</text>
+  <text x="258.0" y="608" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">05 Dec</text>
+  <text x="382.25" y="608" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">BTCUSD</text>
+  <text x="506.5" y="608" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Long</text>
+  <text x="630.75" y="608" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">66,100 → 67,300</text>
+  <text x="755.0" y="608" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">+₹ 1,200</text>
+  <text x="879.25" y="608" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">+2.1</text>
+  <text x="1003.5" y="608" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">AI #39</text>
+  <text x="1127.75" y="608" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Waited for retest ✎</text>
+  <line x1="248" y1="618" x2="1242" y2="618" stroke="#9ca3af" stroke-width="1.0"/>
+  <text x="258.0" y="638" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">04 Dec</text>
+  <text x="382.25" y="638" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">ETHUSD</text>
+  <text x="506.5" y="638" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Short</text>
+  <text x="630.75" y="638" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">3,610 → 3,640</text>
+  <text x="755.0" y="638" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">−₹ 150</text>
+  <text x="879.25" y="638" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">−1.0</text>
+  <text x="1003.5" y="638" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Manual</text>
+  <text x="1127.75" y="638" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Chased the move ✎</text>
+  <line x1="248" y1="648" x2="1242" y2="648" stroke="#9ca3af" stroke-width="1.0"/>
+  <text x="258.0" y="668" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">03 Dec</text>
+  <text x="382.25" y="668" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">BTCUSD</text>
+  <text x="506.5" y="668" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Long</text>
+  <text x="630.75" y="668" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">65,400 → 66,000</text>
+  <text x="755.0" y="668" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">+₹ 600</text>
+  <text x="879.25" y="668" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">+1.5</text>
+  <text x="1003.5" y="668" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">AI #35</text>
+  <text x="1127.75" y="668" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Add note ✎</text>
+  <line x1="248" y1="678" x2="1242" y2="678" stroke="#9ca3af" stroke-width="1.0"/>
+</svg>

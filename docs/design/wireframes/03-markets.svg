@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="Arial, Helvetica, sans-serif">
+  <title>Markets</title>
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <rect x="0" y="0" width="1280" height="56" rx="0" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="24" y="35" font-size="18" fill="#ffffff" font-weight="bold" text-anchor="start">TradePilot AI</text>
+  <rect x="380" y="12" width="420" height="32" rx="16" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, ETHUSD...)</text>
+  <rect x="860" y="15" width="120" height="26" rx="13" fill="#2d6aa3" stroke="#2d6aa3" stroke-width="1.2"/>
+  <text x="920" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">TESTNET</text>
+  <text x="1000" y="33" font-size="13" fill="#bbf7d0" font-weight="normal" text-anchor="start">● Live</text>
+  <text x="1080" y="33" font-size="15" fill="#ffffff" font-weight="normal" text-anchor="start">🔔</text>
+  <text x="1120" y="33" font-size="14" fill="#ffffff" font-weight="normal" text-anchor="start">Naveen ▾</text>
+  <rect x="0" y="56" width="210" height="744" rx="0" fill="#f3f4f6" stroke="#f3f4f6" stroke-width="1.2"/>
+  <text x="26" y="98" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Dashboard</text>
+  <rect x="10" y="120" width="190" height="34" rx="6" fill="#dbe9f6" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="26" y="142" font-size="14" fill="#1f4e79" font-weight="bold" text-anchor="start">Markets</text>
+  <text x="26" y="186" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Trade</text>
+  <text x="26" y="230" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Positions &amp; Orders</text>
+  <text x="26" y="274" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">AI Insights</text>
+  <text x="26" y="318" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Strategies &amp; Backtest</text>
+  <text x="26" y="362" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Portfolio / Reports</text>
+  <text x="26" y="406" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Settings</text>
+  <text x="26" y="776" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Feed: Delta ● connected</text>
+  <text x="234" y="98" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">Markets</text>
+  <rect x="1116.8" y="70" width="139.2" height="26" rx="13" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="1186.3999999999999" y="88" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">Built in Phase 1</text>
+  <rect x="234" y="126" width="300" height="200" rx="6" fill="#ffffff" stroke="#1f4e79" stroke-width="2"/>
+  <text x="250" y="156" font-size="16" fill="#1a1a1a" font-weight="bold" text-anchor="start">BTCUSD</text>
+  <text x="250" y="196" font-size="28" fill="#dc2626" font-weight="bold" text-anchor="start">66,999.5</text>
+  <text x="250" y="228" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Mark</text>
+  <text x="518" y="228" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="end">66,999.84</text>
+  <text x="250" y="252" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Bid / Ask</text>
+  <text x="518" y="252" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="end">…</text>
+  <text x="250" y="276" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Spread</text>
+  <text x="518" y="276" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="end">1</text>
+  <text x="250" y="300" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">24h volume</text>
+  <text x="518" y="300" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="end">1.52K</text>
+  <rect x="550" y="126" width="300" height="200" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="566" y="156" font-size="16" fill="#1a1a1a" font-weight="bold" text-anchor="start">ETHUSD</text>
+  <text x="566" y="196" font-size="28" fill="#16a34a" font-weight="bold" text-anchor="start">3,520.4</text>
+  <text x="566" y="228" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Mark</text>
+  <text x="834" y="228" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="end">3,520.68</text>
+  <text x="566" y="252" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Bid / Ask</text>
+  <text x="834" y="252" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="end">…</text>
+  <text x="566" y="276" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Spread</text>
+  <text x="834" y="276" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="end">1</text>
+  <text x="566" y="300" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">24h volume</text>
+  <text x="834" y="300" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="end">1.52K</text>
+  <rect x="866" y="126" width="180" height="200" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="956" y="230" font-size="13" fill="#1f4e79" font-weight="normal" text-anchor="middle">+ Follow instrument</text>
+  <text x="956" y="250" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="middle" font-style="italic">(Phase 2)</text>
+  <rect x="234" y="346" width="1022" height="434" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248" y="368" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">BTCUSD last price, live (since this page opened)</text>
+  <line x1="248" y1="756" x2="1196" y2="756" stroke="#9ca3af" stroke-width="1.0"/>
+  <line x1="1196" y1="382" x2="1196" y2="756" stroke="#9ca3af" stroke-width="1.0"/>
+  <polyline points="254,588 321,614 387,562 454,599 520,532 587,513 653,550 720,494 787,524 853,476 920,505 986,539 1053,517 1119,487 1186,464" fill="none" stroke="#1f4e79" stroke-width="2"/>
+  <rect x="856" y="358" width="320" height="70" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="866" y="380" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Phase 2 adds: click a card to open</text>
+  <text x="866" y="398" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Instrument detail; &#x27;+ Follow&#x27; to add</text>
+  <text x="866" y="416" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">instruments. Cards and chart stay as built.</text>
+</svg>
