@@ -13,7 +13,7 @@ date: "Version 1.0 · 5 December 2026"
 | Version | 1.0 (covers Phase 0 built, Phase 1 in review, Phases 2+ planned) |
 | Owner | Naveen |
 | Status | Draft for review |
-| Companion documents | Technical Design (low-level design): `TradePilot-Technical-Design.docx`; Business Requirements (BRD) and original Technical Design Document (TDD) v1.0 in the project workspace; decisions in `docs/adr/` |
+| Companion documents | Technical Design (low-level design): `TradePilot-Technical-Design.docx`; UI sitemap and wireframes: `TradePilot-UI-Sitemap-Wireframes.docx`; Business Requirements (BRD) and original Technical Design Document (TDD) v1.0 in the project workspace; decisions in `docs/adr/` |
 | Diagram sources | `docs/design/diagrams/*.mmd` (Mermaid). Regenerate with `docs/design/tools/build-docs.sh` |
 
 **How to read this document.** The HLD answers *what the system is made of and how the parts work together*. It stays above class level. The Technical Design document answers *how each part is built* (classes, configuration, protocols, tests). Every diagram is drawn from a text source in the repository, so diagrams change in the same pull request as the code they describe.
@@ -24,7 +24,7 @@ date: "Version 1.0 · 5 December 2026"
 
 TradePilot AI is an AI-assisted trading platform. An AI model reads the market once per closed candle and proposes trade setups; deterministic code computes stop-loss and targets, a risk engine decides, and only then can an order reach the exchange. Version 1 trades on the **Delta Exchange India testnet** with paper money.
 
-In scope for this document: the system context, the runtime containers, the backend modules, the main runtime flows, data, deployment and the cross-cutting concerns (security, reliability, observability). Out of scope: trading strategy details, UI visual design and per-class design (see the Technical Design document).
+In scope for this document: the system context, the runtime containers, the backend modules, the main runtime flows, data, deployment and the cross-cutting concerns (security, reliability, observability). Out of scope: trading strategy details, per-class design (see the Technical Design document) and the web UI's pages and wireframes (see the UI Sitemap document).
 
 # Goals, constraints and design principles
 
@@ -220,6 +220,7 @@ v1 handles a handful of instruments at 15-minute or 1-hour candles: about one an
 | 0006 | Git workflow: master, feature branches, reviewed pull requests |
 | 0007 | Live prices from Delta's WebSocket, cached in Redis (Phase 1, in review) |
 | 0008 | Server-sent events to push prices to the web UI (Phase 1, in review) |
+| 0011 | Web UI: one app shell with a left sidebar and URL routes (proposed) |
 
 Each ADR in `docs/adr/` records the context, the alternatives and the consequences.
 

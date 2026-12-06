@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="Arial, Helvetica, sans-serif">
+  <title>Sign in and sign up</title>
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <rect x="0" y="0" width="1280" height="800" rx="0" fill="#f3f4f6" stroke="#f3f4f6" stroke-width="1.2"/>
+  <text x="640.0" y="70" font-size="28" fill="#1a1a1a" font-weight="bold" text-anchor="middle">TradePilot AI</text>
+  <text x="640.0" y="98" font-size="14" fill="#6b7280" font-weight="normal" text-anchor="middle">AI-assisted trading on Delta Exchange India (testnet)</text>
+  <rect x="1181.6" y="70" width="74.4" height="26" rx="13" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="1218.8" y="88" font-size="12" fill="#1f4e79" font-weight="bold" text-anchor="middle">Phase 3</text>
+  <rect x="60" y="140" width="360" height="430" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="74" y="164" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Sign in</text>
+  <text x="84" y="204" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Email</text>
+  <rect x="84" y="210" width="312" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="94" y="232.0" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">you@example.com</text>
+  <text x="84" y="274" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Password</text>
+  <rect x="84" y="280" width="312" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="94" y="302.0" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">••••••••</text>
+  <rect x="84" y="340" width="312" height="34" rx="6" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="240.0" y="362.0" font-size="13" fill="#ffffff" font-weight="bold" text-anchor="middle">Sign in</text>
+  <text x="84" y="404" font-size="13" fill="#1f4e79" font-weight="normal" text-anchor="start">Forgot password?</text>
+  <text x="84" y="434" font-size="13" fill="#1f4e79" font-weight="normal" text-anchor="start">New here? Create an account →</text>
+  <rect x="84" y="470" width="312" height="52" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="94" y="492" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">5 wrong passwords lock the account</text>
+  <text x="94" y="510" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">for 15 minutes (security baseline).</text>
+  <rect x="460" y="140" width="360" height="430" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="474" y="164" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Create account</text>
+  <text x="484" y="204" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Name</text>
+  <rect x="484" y="210" width="312" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="484" y="274" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Email</text>
+  <rect x="484" y="280" width="312" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="484" y="344" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Password (min 12 characters)</text>
+  <rect x="484" y="350" width="312" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <rect x="484" y="402" width="16" height="16" rx="2" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="508" y="415" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="start">I understand this is testnet paper trading</text>
+  <rect x="484" y="440" width="312" height="34" rx="6" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="640.0" y="462.0" font-size="13" fill="#ffffff" font-weight="bold" text-anchor="middle">Create account</text>
+  <text x="484" y="504" font-size="13" fill="#1f4e79" font-weight="normal" text-anchor="start">Already have an account? Sign in →</text>
+  <rect x="860" y="140" width="360" height="300" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="874" y="164" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Two-factor code</text>
+  <text x="884" y="196" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Enter the 6-digit code from your</text>
+  <text x="884" y="216" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">authenticator app.</text>
+  <rect x="884" y="240" width="42" height="50" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <rect x="936" y="240" width="42" height="50" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <rect x="988" y="240" width="42" height="50" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <rect x="1040" y="240" width="42" height="50" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <rect x="1092" y="240" width="42" height="50" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <rect x="1144" y="240" width="42" height="50" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <rect x="884" y="316" width="312" height="34" rx="6" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="1040.0" y="338.0" font-size="13" fill="#ffffff" font-weight="bold" text-anchor="middle">Verify</text>
+  <text x="884" y="380" font-size="13" fill="#1f4e79" font-weight="normal" text-anchor="start">Use a backup code instead</text>
+  <text x="884" y="424" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start" font-style="italic">Later phase</text>
+  <rect x="860" y="460" width="360" height="70" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="870" y="482" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">After sign-in: go to Dashboard, or to</text>
+  <text x="870" y="500" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Settings › Exchange connections if no</text>
+  <text x="870" y="518" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Delta key is connected yet.</text>
+</svg>

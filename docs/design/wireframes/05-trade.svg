@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="Arial, Helvetica, sans-serif">
+  <title>Trade</title>
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <rect x="0" y="0" width="1280" height="56" rx="0" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="24" y="35" font-size="18" fill="#ffffff" font-weight="bold" text-anchor="start">TradePilot AI</text>
+  <rect x="380" y="12" width="420" height="32" rx="16" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, ETHUSD...)</text>
+  <rect x="860" y="15" width="120" height="26" rx="13" fill="#2d6aa3" stroke="#2d6aa3" stroke-width="1.2"/>
+  <text x="920" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">TESTNET</text>
+  <text x="1000" y="33" font-size="13" fill="#bbf7d0" font-weight="normal" text-anchor="start">● Live</text>
+  <text x="1080" y="33" font-size="15" fill="#ffffff" font-weight="normal" text-anchor="start">🔔</text>
+  <text x="1120" y="33" font-size="14" fill="#ffffff" font-weight="normal" text-anchor="start">Naveen ▾</text>
+  <rect x="0" y="56" width="210" height="744" rx="0" fill="#f3f4f6" stroke="#f3f4f6" stroke-width="1.2"/>
+  <text x="26" y="98" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Dashboard</text>
+  <text x="26" y="142" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Markets</text>
+  <rect x="10" y="164" width="190" height="34" rx="6" fill="#dbe9f6" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="26" y="186" font-size="14" fill="#1f4e79" font-weight="bold" text-anchor="start">Trade</text>
+  <text x="26" y="230" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Positions &amp; Orders</text>
+  <text x="26" y="274" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">AI Insights</text>
+  <text x="26" y="318" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Strategies &amp; Backtest</text>
+  <text x="26" y="362" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Portfolio / Reports</text>
+  <text x="26" y="406" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Settings</text>
+  <text x="26" y="776" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Feed: Delta ● connected</text>
+  <text x="234" y="98" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">Trade</text>
+  <rect x="1181.6" y="70" width="74.4" height="26" rx="13" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="1218.8" y="88" font-size="12" fill="#1f4e79" font-weight="bold" text-anchor="middle">Phase 5</text>
+  <rect x="234" y="126" width="592.76" height="360" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248" y="148" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">BTCUSD · 15m</text>
+  <line x1="248" y1="462" x2="766.76" y2="462" stroke="#9ca3af" stroke-width="1.0"/>
+  <line x1="766.76" y1="162" x2="766.76" y2="462" stroke="#9ca3af" stroke-width="1.0"/>
+  <line x1="260.0" y1="317.0" x2="260.0" y2="358.0" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="254.0" y="327.0" width="12" height="21.0" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="295.9114285714286" y1="296.0" x2="295.9114285714286" y2="358.0" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="289.9114285714286" y="306.0" width="12" height="42.0" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="331.8228571428572" y1="296.0" x2="331.8228571428572" y2="346.0" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="325.8228571428572" y="306.0" width="12" height="30.0" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="367.7342857142857" y1="272.0" x2="367.7342857142857" y2="346.0" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="361.7342857142857" y="282.0" width="12" height="54.0" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="403.6457142857143" y1="257.0" x2="403.6457142857143" y2="292.0" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="397.6457142857143" y="267.0" width="12" height="15.0" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="439.5571428571429" y1="257.0" x2="439.5571428571429" y2="307.0" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="433.5571428571429" y="267.0" width="12" height="30.0" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="475.4685714285714" y1="242.0" x2="475.4685714285714" y2="307.0" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="469.4685714285714" y="252.0" width="12" height="45.0" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="511.38" y1="242.0" x2="511.38" y2="286.0" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="505.38" y="252.0" width="12" height="24.0" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="547.2914285714286" y1="227.0" x2="547.2914285714286" y2="286.0" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="541.2914285714286" y="237.0" width="12" height="39.0" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="583.2028571428572" y1="227.0" x2="583.2028571428572" y2="271.0" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="577.2028571428572" y="237.0" width="12" height="24.0" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="619.1142857142858" y1="251.0" x2="619.1142857142858" y2="298.0" stroke="#dc2626" stroke-width="1.0"/>
+  <rect x="613.1142857142858" y="261.0" width="12" height="27.0" rx="1" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <line x1="655.0257142857142" y1="260.0" x2="655.0257142857142" y2="298.0" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="649.0257142857142" y="270.0" width="12" height="18.0" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="690.9371428571428" y1="236.0" x2="690.9371428571428" y2="280.0" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="684.9371428571428" y="246.0" width="12" height="24.0" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <line x1="726.8485714285714" y1="218.0" x2="726.8485714285714" y2="256.0" stroke="#16a34a" stroke-width="1.0"/>
+  <rect x="720.8485714285714" y="228.0" width="12" height="18.0" rx="1" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <rect x="234" y="502" width="592.76" height="278" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248" y="526" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Open orders · BTCUSD</text>
+  <rect x="248" y="542" width="564.76" height="30" rx="0" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="258.0" y="562" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Type</text>
+  <text x="352.12666666666667" y="562" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Side</text>
+  <text x="446.25333333333333" y="562" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Size</text>
+  <text x="540.38" y="562" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Price</text>
+  <text x="634.5066666666667" y="562" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Status</text>
+  <text x="728.6333333333333" y="562" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start"></text>
+  <text x="258.0" y="592" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Limit</text>
+  <text x="352.12666666666667" y="592" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Buy</text>
+  <text x="446.25333333333333" y="592" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">5</text>
+  <text x="540.38" y="592" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">66,500</text>
+  <text x="634.5066666666667" y="592" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Open</text>
+  <text x="728.6333333333333" y="592" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Cancel</text>
+  <line x1="248" y1="602" x2="812.76" y2="602" stroke="#9ca3af" stroke-width="1.0"/>
+  <text x="258.0" y="622" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Stop-loss</text>
+  <text x="352.12666666666667" y="622" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Sell</text>
+  <text x="446.25333333333333" y="622" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">10</text>
+  <text x="540.38" y="622" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">66,000</text>
+  <text x="634.5066666666667" y="622" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Waiting</text>
+  <text x="728.6333333333333" y="622" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Cancel</text>
+  <line x1="248" y1="632" x2="812.76" y2="632" stroke="#9ca3af" stroke-width="1.0"/>
+  <rect x="842.76" y="126" width="413.24" height="654" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="856.76" y="150" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Order ticket</text>
+  <text x="858.76" y="182" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Instrument</text>
+  <rect x="858.76" y="188" width="381.24" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="868.76" y="210.0" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">BTCUSD ▾</text>
+  <rect x="858.76" y="236" width="186.62" height="36" rx="6" fill="#16a34a" stroke="#16a34a" stroke-width="1.2"/>
+  <text x="952.0699999999999" y="259" font-size="13" fill="#ffffff" font-weight="bold" text-anchor="middle">Buy / Long</text>
+  <rect x="1053.38" y="236" width="186.62" height="36" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1.2"/>
+  <text x="1146.69" y="259" font-size="13" fill="#dc2626" font-weight="bold" text-anchor="middle">Sell / Short</text>
+  <text x="868.76" y="302" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Market</text>
+  <text x="942.36" y="302" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="start">Limit</text>
+  <line x1="936.36" y1="312" x2="988.36" y2="312" stroke="#1f4e79" stroke-width="3"/>
+  <text x="1008.36" y="302" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Stop-loss</text>
+  <line x1="858.76" y1="313" x2="1094.76" y2="313" stroke="#9ca3af" stroke-width="1.0"/>
+  <text x="858.76" y="338" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Size (contracts)</text>
+  <rect x="858.76" y="344" width="186.62" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="868.76" y="366.0" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">10</text>
+  <text x="1053.38" y="338" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Limit price</text>
+  <rect x="1053.38" y="344" width="186.62" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="1063.38" y="366.0" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">66,500</text>
+  <text x="858.76" y="400" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Stop-loss</text>
+  <rect x="858.76" y="406" width="186.62" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="868.76" y="428.0" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">66,000</text>
+  <text x="1053.38" y="400" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Take profit</text>
+  <rect x="1053.38" y="406" width="186.62" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="1063.38" y="428.0" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">68,000</text>
+  <rect x="858.76" y="456" width="381.24" height="120" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="870.76" y="478" font-size="13" fill="#1a1a1a" font-weight="bold" text-anchor="start">Risk check (live)</text>
+  <text x="870.76" y="502" font-size="12" fill="#166534" font-weight="normal" text-anchor="start">✓ Size within max position (20)</text>
+  <text x="870.76" y="522" font-size="12" fill="#166534" font-weight="normal" text-anchor="start">✓ Daily loss limit: ₹ 2,460 left</text>
+  <text x="870.76" y="542" font-size="12" fill="#166534" font-weight="normal" text-anchor="start">✓ Risk if stopped: ₹ 500 (0.5%)</text>
+  <text x="870.76" y="562" font-size="12" fill="#1a1a1a" font-weight="normal" text-anchor="start">R:R 1 : 3.0</text>
+  <rect x="858.76" y="592" width="381.24" height="40" rx="6" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="1049.38" y="617.0" font-size="13" fill="#ffffff" font-weight="bold" text-anchor="middle">Review order</text>
+  <rect x="858.76" y="646" width="381.24" height="70" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="868.76" y="668" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Review shows a confirm dialog with</text>
+  <text x="868.76" y="686" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">the exact order. A failed check</text>
+  <text x="868.76" y="704" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">disables the button and says why.</text>
+</svg>
