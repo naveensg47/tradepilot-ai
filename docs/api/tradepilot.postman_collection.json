@@ -1,0 +1,563 @@
+{
+  "info": {
+    "_postman_id": "6f1d3c2a-7b0e-4f5e-9a51-2c8f3d1e0a01",
+    "name": "TradePilot API",
+    "description": "Every backend endpoint so far. Import together with `tradepilot-local.postman_environment.json` and pick the **TradePilot local** environment. How-to: `docs/api/README.md`.\n\nAuth is set once on the collection (Bearer `{{accessToken}}`) and inherited by every request; public requests override it with *No Auth*. A collection pre-request script refreshes an expired access token automatically.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs before EVERY request in this collection.",
+          "// If the saved access token has expired (they live 15 minutes) and we still",
+          "// have a refresh token, swap it for a fresh pair first. The login/refresh/",
+          "// signup/logout requests opt out because they manage tokens themselves.",
+          "const tokenRequests = [\"Sign up\", \"Log in\", \"Refresh tokens\", \"Log out\"];",
+          "if (tokenRequests.includes(pm.info.requestName)) { return; }",
+          "",
+          "const expiresAt = pm.environment.get(\"accessTokenExpiresAt\");",
+          "const refreshToken = pm.environment.get(\"refreshToken\");",
+          "if (!expiresAt || !refreshToken) { return; }",
+          "",
+          "// Refresh 30 seconds early so the token does not expire mid-flight.",
+          "if (Date.parse(expiresAt) - 30000 > Date.now()) { return; }",
+          "",
+          "pm.sendRequest({",
+          "    url: pm.environment.get(\"baseUrl\") + \"/api/v1/auth/refresh\",",
+          "    method: \"POST\",",
+          "    header: { \"Content-Type\": \"application/json\" },",
+          "    body: { mode: \"raw\", raw: JSON.stringify({ refreshToken: refreshToken }) }",
+          "}, function (err, res) {",
+          "    if (err || res.code !== 200) {",
+          "        console.warn(\"Auto-refresh failed; run 'Log in' again.\", err || res.code);",
+          "        return;",
+          "    }",
+          "    const body = res.json();",
+          "    pm.environment.set(\"accessToken\", body.accessToken);",
+          "    pm.environment.set(\"accessTokenExpiresAt\", body.accessTokenExpiresAt);",
+          "    pm.environment.set(\"refreshToken\", body.refreshToken);",
+          "    console.info(\"Access token refreshed automatically.\");",
+          "});"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Account and token endpoints (`/api/v1/auth`). Run **Sign up** once, then **Log in**. Login saves the tokens into the environment; every other request then sends `Authorization: Bearer {{accessToken}}` by itself.",
+      "item": [
+        {
+          "name": "Sign up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "Creates an account. Enabled by default only with the `local` profile (`TRADEPILOT_SIGNUP_ENABLED`). Password: 12 to 72 characters. Returns 409 if the email is taken, 403 if sign-up is disabled.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created (409 means the account already exists: just log in)\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Logs in with `{{email}}` / `{{password}}`. The test script stores `accessToken`, `accessTokenExpiresAt` and `refreshToken` in the active environment. Wrong passwords return 401; too many in a row return 429 with `Retry-After`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Save the new token pair so every later request sends it automatically.",
+                  "pm.test(\"200 OK with a token pair\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.tokenType).to.eql(\"Bearer\");",
+                  "    pm.expect(body.accessToken).to.be.a(\"string\");",
+                  "    pm.expect(body.refreshToken).to.be.a(\"string\");",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    pm.environment.set(\"accessToken\", body.accessToken);",
+                  "    pm.environment.set(\"accessTokenExpiresAt\", body.accessTokenExpiresAt);",
+                  "    pm.environment.set(\"refreshToken\", body.refreshToken);",
+                  "    console.info(\"Saved access token, valid until \" + body.accessTokenExpiresAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Who am I",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Needs a valid access token (sent automatically from the collection's Bearer auth). Returns 401 without one: try it before logging in to see the difference."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with my account\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().email).to.eql(pm.environment.get(\"email\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refresh tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Swaps the saved refresh token for a new pair. Refresh tokens rotate: the old one stops working, and re-using an old one revokes the whole session (reuse detection). Send this request twice with an old token to see the 401.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Save the new token pair so every later request sends it automatically.",
+                  "pm.test(\"200 OK with a token pair\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.tokenType).to.eql(\"Bearer\");",
+                  "    pm.expect(body.accessToken).to.be.a(\"string\");",
+                  "    pm.expect(body.refreshToken).to.be.a(\"string\");",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const body = pm.response.json();",
+                  "    pm.environment.set(\"accessToken\", body.accessToken);",
+                  "    pm.environment.set(\"accessTokenExpiresAt\", body.accessTokenExpiresAt);",
+                  "    pm.environment.set(\"refreshToken\", body.refreshToken);",
+                  "    console.info(\"Saved access token, valid until \" + body.accessTokenExpiresAt);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Revokes the session the refresh token belongs to (always 204). The script then clears the saved tokens.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204 No Content\", function () { pm.response.to.have.status(204); });",
+                  "[\"accessToken\", \"accessTokenExpiresAt\", \"refreshToken\"].forEach(function (k) { pm.environment.unset(k); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Market",
+      "description": "Live prices (`/api/v1/market`), public: no token needed. Data exists only while the Delta WebSocket feed is running (`tradepilot.market-data.live.enabled`) and has received a tick. Instruments: `BTCUSD`, `XAUTUSD`.",
+      "auth": {
+        "type": "noauth"
+      },
+      "item": [
+        {
+          "name": "All tickers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/tickers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "tickers"
+              ]
+            },
+            "description": "Latest price of every followed instrument, in configured order. Instruments with no price yet are left out, so an empty list right after start-up is normal."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with a list\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ticker by symbol",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/tickers/{{symbol}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "tickers",
+                "{{symbol}}"
+              ]
+            },
+            "description": "Latest price of one instrument (case-insensitive). Change `symbol` in the environment to `XAUTUSD` for gold. 404 problem details if no price is cached."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK for the requested symbol\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().symbol).to.eql(pm.environment.get(\"symbol\").toUpperCase());",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Feed status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "status"
+              ]
+            },
+            "description": "Health of the live feed and the list of followed symbols."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Price stream (SSE)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/stream",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "stream"
+              ]
+            },
+            "description": "Server-sent events: one `status` and one `ticker` event per instrument straight away, then every update. Postman shows events as they arrive; press **Cancel** to close the stream. From a terminal: `curl -N {{baseUrl}}/api/v1/market/stream`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Actuator",
+      "description": "Spring Boot operational endpoints. `health` and `info` are public; everything else needs a token.",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "UP when the app and its dependencies (Postgres, Redis) are reachable; 503 DOWN otherwise.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is UP\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().status).to.eql(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "info"
+              ]
+            },
+            "description": "Build/app info.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Prometheus metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/prometheus",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "prometheus"
+              ]
+            },
+            "description": "Metrics in Prometheus text format. Not public: shows the collection's Bearer token at work (401 before Log in, 200 after)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Logged in: 200. Logged out: 401, proving the endpoint is protected.",
+                  "const loggedIn = !!pm.environment.get(\"accessToken\");",
+                  "pm.test(loggedIn ? \"200 OK with a token\" : \"401 without a token\", function () {",
+                  "    pm.response.to.have.status(loggedIn ? 200 : 401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
