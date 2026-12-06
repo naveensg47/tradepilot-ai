@@ -8,11 +8,14 @@ import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
 
 /**
  * Fetches candles from the exchange and stores the closed ones. A candle that is still forming is
  * never stored, so downstream analysis only ever sees final data.
  */
+@Service
+@ConditionalOnMarketDataEnabled
 public class CandleIngestor {
 
   private static final Logger log = LoggerFactory.getLogger(CandleIngestor.class);

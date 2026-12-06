@@ -1,19 +1,24 @@
 package ai.tradepilot.api.market;
 
+import ai.tradepilot.marketdata.live.ConditionalOnLivePricesEnabled;
 import ai.tradepilot.marketdata.live.LivePriceService;
 import ai.tradepilot.marketdata.live.PriceFeedStatusChangedEvent;
 import ai.tradepilot.marketdata.live.TickerUpdatedEvent;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -28,7 +33,15 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <p>All writes go through one single-threaded executor. This keeps the exchange's I/O thread free
  * (a slow browser can never delay the price feed) and keeps events in order per client.
  */
+@Component
+@ConditionalOnLivePricesEnabled
 public class PriceStreamBroadcaster implements AutoCloseable {
+
+  /**
+   * Streams stay open for 30 minutes; the browser's EventSource then reconnects by itself and gets
+   * a fresh snapshot, which also cleans up streams whose client vanished silently.
+   */
+  static final Duration STREAM_TIMEOUT = Duration.ofMinutes(30);
 
   /** Upper bound on open streams; protects the server until authentication arrives. */
   static final int MAX_SUBSCRIBERS = 100;
@@ -41,6 +54,23 @@ public class PriceStreamBroadcaster implements AutoCloseable {
   private final Set<SseEmitter> emitters = ConcurrentHashMap.newKeySet();
 
   /**
+   * Spring constructor: 30-minute emitters and one daemon sender thread, closed on shutdown by
+   * {@link #close()} (Spring calls it because the class is {@link AutoCloseable}).
+   *
+   * @param prices live price service, for the initial snapshot and staleness
+   */
+  @Autowired
+  public PriceStreamBroadcaster(LivePriceService prices) {
+    this(
+        prices,
+        () -> new SseEmitter(STREAM_TIMEOUT.toMillis()),
+        Executors.newSingleThreadExecutor(
+            runnable -> Thread.ofPlatform().name("sse-sender").daemon().unstarted(runnable)));
+  }
+
+  /**
+   * Explicit constructor, used by tests.
+   *
    * @param prices live price service, for the initial snapshot and staleness
    * @param emitterFactory creates one emitter per subscriber (with its timeout)
    * @param sender single-threaded executor that performs all writes

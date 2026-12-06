@@ -5,12 +5,15 @@ import java.util.LinkedHashSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
+import org.springframework.stereotype.Component;
 
 /**
  * Starts the exchange stream when the application is ready and stops it on shutdown. Using {@link
  * SmartLifecycle} (rather than starting in a constructor) means no network traffic happens until
  * every bean exists, and the socket is closed cleanly before the context goes away.
  */
+@Component
+@ConditionalOnLivePricesEnabled
 public class LivePriceFeed implements SmartLifecycle {
 
   private static final Logger log = LoggerFactory.getLogger(LivePriceFeed.class);

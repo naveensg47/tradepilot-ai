@@ -1,9 +1,9 @@
 package ai.tradepilot.api.market;
 
+import ai.tradepilot.marketdata.live.ConditionalOnLivePricesEnabled;
 import ai.tradepilot.marketdata.live.LivePriceService;
 import java.util.List;
 import java.util.Locale;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,11 +22,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <p>Unauthenticated in Phase 1 because prices are public data; JWT arrives with user accounts.
  */
 @RestController
-@ConditionalOnProperty(
-    prefix = "tradepilot.marketdata.live",
-    name = "enabled",
-    havingValue = "true",
-    matchIfMissing = true)
+@ConditionalOnLivePricesEnabled
 @RequestMapping("/api/v1/market")
 public class MarketController {
 
