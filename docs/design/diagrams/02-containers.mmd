@@ -1,0 +1,29 @@
+%% C4 level 2: deployable/runtime containers and how they connect.
+flowchart LR
+    user(["👤 Trader"])
+    subgraph TP["TradePilot AI"]
+        direction LR
+        spa["<b>Web app</b><br/>React 19 + TypeScript, Vite<br/>TanStack Query, Lightweight Charts"]
+        app["<b>Backend</b><br/>Spring Boot 4.1, Java 21<br/>modular monolith, one JAR"]
+        pg[("<b>PostgreSQL 16</b><br/>+ TimescaleDB<br/>candles, signals, orders, audit<br/>schema by Flyway")]
+        redis[("<b>Redis 7</b><br/>latest prices (TTL)<br/>locks, rate limits")]
+    end
+    delta[("Delta Exchange<br/>REST /v2 + WebSocket")]
+    claude[("Claude API")]
+    tg[("Telegram")]
+
+    user -- "HTTPS" --> spa
+    spa -- "REST /api/v1 (JSON)<br/>SSE /api/v1/market/stream" --> app
+    app -- "JDBC" --> pg
+    app -- "RESP" --> redis
+    app -- "HTTPS (HMAC-signed)" --> delta
+    delta -- "WSS v2/ticker" --> app
+    app -. "HTTPS (planned)" .-> claude
+    app -. "Bot API (planned)" .-> tg
+
+    classDef c fill:#1f4e79,color:#fff,stroke:#0b2545
+    classDef db fill:#2e75b6,color:#fff,stroke:#0b2545
+    classDef ext fill:#eeeeee,stroke:#666
+    class spa,app c
+    class pg,redis db
+    class delta,claude,tg ext

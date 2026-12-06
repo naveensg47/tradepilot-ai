@@ -1,0 +1,27 @@
+%% C4 level 1: who and what TradePilot AI talks to.
+flowchart LR
+    trader(["👤 Trader<br/>(web browser, Telegram)"])
+    admin(["👤 Admin<br/>(kill switch, pause)"])
+    tp["<b>TradePilot AI</b><br/>Analyses the market, proposes trades,<br/>applies risk rules, places orders"]
+    delta[("Delta Exchange India<br/>REST + WebSocket<br/>testnet in v1")]
+    claude[("Claude API<br/>setup classification<br/>and reasoning")]
+    tg[("Telegram Bot API<br/>alerts and approvals")]
+    zerodha[("Zerodha Kite<br/>(later)")]
+
+    trader -- "HTTPS: dashboard, settings, live prices" --> tp
+    admin -- "HTTPS: admin actions" --> tp
+    tp -- "market data, signed orders" --> delta
+    delta -- "ticker push (WebSocket)" --> tp
+    tp -- "one call per candle close" --> claude
+    tp -- "alerts, approve/reject buttons" --> tg
+    tg -- "messages" --> trader
+    tp -. "future adapter" .-> zerodha
+
+    classDef sys fill:#1f4e79,color:#fff,stroke:#0b2545
+    classDef ext fill:#eeeeee,stroke:#666
+    classDef later fill:#fafafa,stroke:#aaa,stroke-dasharray:4 3,color:#777
+    classDef person fill:#dbe9f6,stroke:#1f4e79
+    class tp sys
+    class delta,claude,tg ext
+    class zerodha later
+    class trader,admin person

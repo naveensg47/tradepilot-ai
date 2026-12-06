@@ -3,7 +3,7 @@
 AI-assisted trading platform. The AI proposes trades; deterministic risk rules decide. v1 runs on
 **Delta Exchange India testnet** with paper money.
 
-Design documents: Business Requirements (BRD) and Technical Design (TDD) are kept in the project's Claude workspace.
+Design documents: Architecture/HLD and Technical Design as Word files in [docs/design](docs/design) (diagrams included). Business Requirements (BRD) and the original TDD are kept in the project's Claude workspace.
 
 ## Status
 **Phase 0 (foundation)**: module structure, Delta REST adapter, BTCUSD candle backfill and candle-close events, CI.

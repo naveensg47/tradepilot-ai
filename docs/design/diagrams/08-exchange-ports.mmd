@@ -1,0 +1,54 @@
+%% Hexagonal architecture: ports in common, adapter in exchange-delta (ADR-0003, ADR-0007).
+classDiagram
+    direction LR
+    class ExchangeGateway {
+        <<interface>>
+        +exchangeId() String
+        +getInstrument(symbol) Instrument
+        +getTicker(symbol) Ticker
+        +getCandles(symbol, timeframe, from, to) List~Candle~
+        +placeOrder(OrderRequest) ExchangeOrder
+        +cancelOrder(symbol, exchangeOrderId) ExchangeOrder
+    }
+    class MarketDataStream {
+        <<interface>>
+        +exchangeId() String
+        +start(symbols, MarketDataListener)
+        +stop()
+        +state() StreamState
+    }
+    class MarketDataListener {
+        <<interface>>
+        +onTicker(Ticker)
+        +onStateChanged(StreamState)
+    }
+    class DeltaExchangeGateway {
+        paging, caching, mapping
+    }
+    class DeltaRestClient {
+        signing, rate limit, retry,
+        error translation
+    }
+    class DeltaSigner {
+        HMAC-SHA256
+    }
+    class DeltaMapper
+    class DeltaWebSocketStream {
+        heartbeat watchdog,
+        reconnect, generation counter
+    }
+    class DeltaWsCodec
+    class ReconnectBackoff
+    class LivePriceService
+    class CandleIngestor
+
+    ExchangeGateway <|.. DeltaExchangeGateway
+    MarketDataStream <|.. DeltaWebSocketStream
+    MarketDataListener <|.. LivePriceService
+    DeltaExchangeGateway --> DeltaRestClient
+    DeltaExchangeGateway --> DeltaMapper
+    DeltaRestClient --> DeltaSigner
+    DeltaWebSocketStream --> DeltaWsCodec
+    DeltaWebSocketStream --> ReconnectBackoff
+    CandleIngestor --> ExchangeGateway : uses port only
+    LivePriceService --> MarketDataStream : uses port only
