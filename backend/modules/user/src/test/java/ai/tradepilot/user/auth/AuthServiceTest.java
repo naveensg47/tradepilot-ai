@@ -55,8 +55,8 @@ class AuthServiceTest {
         users,
         tokens,
         encoder,
-        new AccessTokenIssuer(new NimbusJwtEncoder(new ImmutableSecret<>(key)), jwtSettings, clock),
-        new LoginAttemptLimiter(props.login(), clock),
+        new AccessTokenIssuer(new NimbusJwtEncoder(new ImmutableSecret<>(key)), props, clock),
+        new LoginAttemptLimiter(props, clock),
         props,
         clock);
   }

@@ -10,11 +10,13 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.stereotype.Component;
 
 /**
  * Mints signed JWT access tokens. The token carries who the user is ({@code sub}) and their roles,
  * so every request is authorised without a database lookup.
  */
+@Component
 public class AccessTokenIssuer {
 
   /** Claim holding the user's roles; read back by the resource server's authority converter. */
@@ -26,12 +28,12 @@ public class AccessTokenIssuer {
 
   /**
    * @param encoder signs tokens with the shared HMAC key
-   * @param settings issuer and lifetime
+   * @param properties security settings (issuer and token lifetime)
    * @param clock time source
    */
-  public AccessTokenIssuer(JwtEncoder encoder, SecurityProperties.Jwt settings, Clock clock) {
+  public AccessTokenIssuer(JwtEncoder encoder, SecurityProperties properties, Clock clock) {
     this.encoder = encoder;
-    this.settings = settings;
+    this.settings = properties.jwt();
     this.clock = clock;
   }
 

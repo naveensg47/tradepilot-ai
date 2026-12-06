@@ -9,11 +9,13 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
 
 /**
  * PostgreSQL implementation of {@link UserRepository} on table {@code app_user}. Why that table
  * exists is documented on {@link AppUser} and in its database comment (Flyway V4).
  */
+@Repository
 public class JdbcUserRepository implements UserRepository {
 
   private static final Logger log = LoggerFactory.getLogger(JdbcUserRepository.class);

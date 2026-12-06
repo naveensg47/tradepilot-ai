@@ -1,19 +1,9 @@
-package ai.tradepilot.user;
+package ai.tradepilot.user.auth;
 
-import ai.tradepilot.user.auth.AccessTokenIssuer;
-import ai.tradepilot.user.auth.AuthService;
-import ai.tradepilot.user.auth.JdbcRefreshTokenRepository;
-import ai.tradepilot.user.auth.JwtKeys;
-import ai.tradepilot.user.auth.LoginAttemptLimiter;
-import ai.tradepilot.user.auth.RefreshTokenRepository;
-import ai.tradepilot.user.auth.SecurityProperties;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
-import java.time.Clock;
 import javax.crypto.SecretKey;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -26,15 +16,16 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 
 /**
- * Wires the user module. Plain classes stay framework-free; Spring only sees them here.
+ * Beans for third-party security objects that need configuring before use (ADR-0013). Our own
+ * classes ({@link AuthService}, {@link AccessTokenIssuer}, the repositories) are stereotype
+ * components found by component scanning; only objects we cannot annotate are created here.
  *
  * <p>This module both issues tokens ({@link JwtEncoder}) and verifies them ({@link JwtDecoder}),
  * with one shared HMAC key. Spring Boot's resource-server support picks up the decoder and verifies
  * the {@code Authorization: Bearer} header on every request.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(SecurityProperties.class)
-public class UserConfiguration {
+public class AuthConfiguration {
 
   /** HMAC key for signing and verifying access tokens; fails startup when misconfigured. */
   @Bean
@@ -78,50 +69,5 @@ public class UserConfiguration {
     JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
     converter.setJwtGrantedAuthoritiesConverter(authorities);
     return converter;
-  }
-
-  /** Account storage on table {@code app_user}. */
-  @Bean
-  UserRepository userRepository(JdbcClient jdbcClient) {
-    return new JdbcUserRepository(jdbcClient);
-  }
-
-  /** Refresh token storage on table {@code refresh_token}. */
-  @Bean
-  RefreshTokenRepository refreshTokenRepository(JdbcClient jdbcClient) {
-    return new JdbcRefreshTokenRepository(jdbcClient);
-  }
-
-  /** Mints access tokens. */
-  @Bean
-  AccessTokenIssuer accessTokenIssuer(
-      JwtEncoder jwtEncoder, SecurityProperties properties, Clock clock) {
-    return new AccessTokenIssuer(jwtEncoder, properties.jwt(), clock);
-  }
-
-  /** Login brute-force protection. */
-  @Bean
-  LoginAttemptLimiter loginAttemptLimiter(SecurityProperties properties, Clock clock) {
-    return new LoginAttemptLimiter(properties.login(), clock);
-  }
-
-  /** Sign-up, login, refresh and logout use cases. */
-  @Bean
-  AuthService authService(
-      UserRepository users,
-      RefreshTokenRepository refreshTokens,
-      PasswordEncoder passwordEncoder,
-      AccessTokenIssuer accessTokenIssuer,
-      LoginAttemptLimiter loginAttemptLimiter,
-      SecurityProperties properties,
-      Clock clock) {
-    return new AuthService(
-        users,
-        refreshTokens,
-        passwordEncoder,
-        accessTokenIssuer,
-        loginAttemptLimiter,
-        properties,
-        clock);
   }
 }
