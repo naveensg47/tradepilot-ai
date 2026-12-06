@@ -11,6 +11,15 @@ spring:
     password: ${DB_PASSWORD:tradepilot}
   flyway:
     enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  mvc:
+    # Errors are returned as RFC 7807 problem details (TDD section 9).
+    problemdetails:
+      enabled: true
 
 management:
   endpoints:
@@ -23,6 +32,18 @@ management:
         enabled: true
 
 tradepilot:
+  security:
+    jwt:
+      # Base64 key of >= 32 bytes. Never commit it: set TRADEPILOT_JWT_SECRET (docs/setup/credentials.md).
+      secret: ${TRADEPILOT_JWT_SECRET:}
+      issuer: tradepilot
+      access-token-ttl: 15m
+    refresh-token-ttl: 14d
+    # Off by default so a deployed instance is not open to anyone; on in the local profile.
+    signup-enabled: ${TRADEPILOT_SIGNUP_ENABLED:false}
+    login:
+      max-failures: 5
+      lockout: 15m
   exchange:
     delta:
       base-url: ${DELTA_BASE_URL:https://cdn-ind.testnet.deltaex.org}
@@ -31,12 +52,23 @@ tradepilot:
       user-agent: TradePilotAI/0.1
       requests-per-second: 10
       max-attempts: 3
+      websocket:
+        # India testnet socket. Production: wss://socket.india.delta.exchange
+        url: ${DELTA_WS_URL:wss://socket-ind.testnet.deltaex.org}
+        heartbeat-timeout: 35s
+        initial-backoff: 1s
+        max-backoff: 30s
   marketdata:
     enabled: true
     symbol: BTCUSD
     timeframe: 1h
     backfill-days: 30
     poll-interval: 15s
+    live:
+      enabled: true
+      symbols: BTCUSD,ETHUSD
+      cache-ttl: 10m
+      stale-after: 30s
 
 logging:
   level:
@@ -52,6 +84,12 @@ spring:
   config:
     activate:
       on-profile: local
+tradepilot:
+  security:
+    signup-enabled: ${TRADEPILOT_SIGNUP_ENABLED:true}
+    jwt:
+      # Without TRADEPILOT_JWT_SECRET, use a random key per run (logins reset on restart).
+      allow-ephemeral-secret: true
 logging:
   level:
     ai.tradepilot: DEBUG

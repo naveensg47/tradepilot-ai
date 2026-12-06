@@ -7,6 +7,7 @@ Design documents: Architecture/HLD and Technical Design as Word files in [docs/d
 
 ## Status
 **Phase 0 (foundation)**: module structure, Delta REST adapter, BTCUSD candle backfill and candle-close events, CI.
+**Phase 1 (live prices)**: Delta WebSocket ticker stream, Redis price cache, `/api/v1/market` REST + SSE stream, first web UI.
 
 ## Repository layout
 ```
@@ -21,9 +22,11 @@ docker-compose.yml, .env.example   local infrastructure and settings (shared)
 backend/app (Spring Boot)  ── assembles ──►  modules/*
                                      ├─ common          domain records + ExchangeGateway port
                                      ├─ exchange-delta  Delta adapter (signing, rate limit, retry)
-                                     ├─ marketdata      candle ingest, TimescaleDB, CandleClosedEvent
+                                     ├─ marketdata      candle ingest, TimescaleDB, CandleClosedEvent,
+                                     │                  live prices -> Redis, TickerUpdatedEvent
+                                     ├─ api             /api/v1/market REST + SSE price stream
                                      └─ analysis, signal, tracker, risk, execution, reconciliation,
-                                        notification, user, journal, api   (later phases)
+                                        notification, user, journal   (later phases)
 ```
 A **modular monolith**: one deployable, strict module boundaries. See [docs/adr](docs/adr).
 
@@ -37,10 +40,12 @@ cp .env.example .env          # add Delta demo/testnet keys (optional for market
 docker compose up -d          # Postgres + TimescaleDB, Redis
 cd backend && ./gradlew :app:bootRun --args='--spring.profiles.active=local'
 curl localhost:8080/actuator/health
+curl localhost:8080/api/v1/market/tickers   # live prices (Phase 1)
 ```
 Where to get every key and what goes in `.env`: [docs/setup/credentials.md](docs/setup/credentials.md).
 
 Full walkthrough, including IntelliJ setup: [docs/learning/phase-0.md](docs/learning/phase-0.md).
+Live prices: [docs/learning/phase-1.md](docs/learning/phase-1.md).
 
 ## Coding standards
 - Every class and public method has Javadoc; formatting is google-java-format (enforced by Spotless in CI).

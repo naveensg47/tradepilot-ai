@@ -41,6 +41,7 @@ services:
         required: false
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/tradepilot
+      REDIS_HOST: redis
       SPRING_PROFILES_ACTIVE: json-logs
     ports:
       - "8080:8080"

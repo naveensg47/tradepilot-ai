@@ -8,7 +8,7 @@ out/
 # IDEs
 .idea/
 *.iml
-.vscode/
+/.vscode/
 *.swp
 
 # Local secrets - never commit
@@ -21,3 +21,6 @@ out/
 # Frontend
 node_modules/
 dist/
+
+# Redis snapshot files from running redis-server locally
+*.rdb
