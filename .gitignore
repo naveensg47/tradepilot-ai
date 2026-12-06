@@ -21,3 +21,6 @@ out/
 # Frontend
 node_modules/
 dist/
+
+# Redis snapshot files from running redis-server locally
+*.rdb

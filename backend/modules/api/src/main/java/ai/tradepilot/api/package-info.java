@@ -1,6 +1,5 @@
 /**
- * API: REST controllers under /api/v1, DTOs and security configuration.
- *
- * <p>Placeholder created in Phase 0 so module boundaries exist from day one; no code yet.
+ * API: REST controllers under {@code /api/v1}, response DTOs and (later) security configuration.
+ * Controllers only translate HTTP to service calls; business rules stay in the owning module.
  */
 package ai.tradepilot.api;
