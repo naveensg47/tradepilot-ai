@@ -19,8 +19,21 @@ Sources: docs.delta.exchange (API v2, Swagger) and Delta India help-centre artic
 | Errors | `{"success":false,"error":{"code":"insufficient_margin"}}` or gateway form `{"error":"SignatureExpired","message":"..."}` |
 | Timestamps | Order timestamps are microsecond strings; the mapper accepts s/ms/µs/ISO |
 
-## Still to confirm (Phase 1)
-- India WebSocket URLs (production and testnet) and channel names.
+## WebSocket (Phase 1)
+| Topic | Value |
+|---|---|
+| Testnet | `wss://socket-ind.testnet.deltaex.org` (some clients use `wss://socket-ind-pub.testnet.deltaex.org` for public data) |
+| Production | `wss://socket.india.delta.exchange` (public-only variant: `wss://public-socket.india.delta.exchange`) |
+| Subscribe | `{"type":"subscribe","payload":{"channels":[{"name":"v2/ticker","symbols":["BTCUSD"]}]}}`, answered by `{"type":"subscriptions",...}` |
+| Ticker | `{"type":"v2/ticker","symbol":"BTCUSD","close":..,"mark_price":"..","quotes":{"best_bid":"..","best_ask":".."},"volume":..,"timestamp":<microseconds>}`; numbers can be JSON numbers or strings |
+| Heartbeat | send `{"type":"enable_heartbeat"}`; server sends `{"type":"heartbeat"}` every 30 s; reconnect if none for ~35 s |
+| Auth | not needed for tickers (public); private channels (own orders) need `key-auth`, Phase 3+ |
+
+Sources: docs.delta.exchange "Websocket Feed" (table of contents), the `delta-rest-ws` client on
+PyPI (URLs). docs.delta.exchange and Delta's hosts are blocked from the cloud build environment, so
+run `./gradlew :modules:exchange-delta:testnetSmoke` locally to confirm (`DeltaWebSocketSmokeTest`).
+
+## Still to confirm
 - Candle ordering in the response (the adapter sorts anyway) and exact `OHLCData` field types.
 - Required field combinations for `DELETE /v2/orders`.
 

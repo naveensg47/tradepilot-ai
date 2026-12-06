@@ -34,6 +34,9 @@ import org.slf4j.LoggerFactory;
  */
 public class DeltaExchangeGateway implements ExchangeGateway {
 
+  /** Venue identifier shared by the REST gateway and the WebSocket stream. */
+  static final String EXCHANGE_ID = "delta-india";
+
   /** Delta returns at most this many candles per request. */
   static final int MAX_CANDLES_PER_REQUEST = 2000;
 
@@ -56,7 +59,7 @@ public class DeltaExchangeGateway implements ExchangeGateway {
   /** {@inheritDoc} */
   @Override
   public String exchangeId() {
-    return "delta-india";
+    return EXCHANGE_ID;
   }
 
   /** {@inheritDoc} Results are cached for the lifetime of the process. */
