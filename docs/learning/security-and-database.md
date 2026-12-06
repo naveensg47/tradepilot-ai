@@ -12,7 +12,7 @@ explain why it exists. Decisions and alternatives: [ADR-0009](../adr/0009-spring
 | 2 | `modules/user/.../AppUser.java`, `auth/RefreshToken.java` | The "Table ... Why it exists" Javadoc on each mapped record |
 | 3 | `JdbcUserRepository`, `JdbcRefreshTokenRepository` | `JdbcClient` with named parameters; the atomic `UPDATE ... WHERE revoked_at IS NULL` |
 | 4 | `auth/AuthService.java` | Login, refresh rotation and reuse detection, logout |
-| 5 | `auth/JwtKeys`, `auth/AccessTokenIssuer`, `UserConfiguration` | How a JWT is signed and how Spring verifies it |
+| 5 | `auth/JwtKeys`, `auth/AccessTokenIssuer`, `auth/AuthConfiguration` | How a JWT is signed and how Spring verifies it |
 | 6 | `app/.../security/SecurityConfiguration.java` | The filter chain: what is public, what needs a token |
 | 7 | `user/web/AuthController`, `AuthExceptionHandler` | HTTP contract and RFC 7807 errors |
 | 8 | Tests: `AuthServiceTest`, `SecurityConfigurationTest`, `AuthFlowIT`, `SchemaDocumentationIT` | One test per layer |
@@ -54,7 +54,7 @@ any new `V<n>__*.sql` in order, once. Never edit an applied file: Flyway checks 
 refuses to start. A change is always a new migration (that is why V3 adds comments to V1's table).
 
 ## 3. Patterns used
-- **Composition root**: modules expose plain classes; `UserConfiguration` and `SecurityConfiguration` wire them.
+- **Stereotypes + component scanning** (ADR-0013): `AuthService` is a `@Service`, the JDBC classes are `@Repository`; `AuthConfiguration` and `SecurityConfiguration` only build third-party objects.
 - **Repository pattern** and **fakes in tests**: `InMemoryStores` lets `AuthServiceTest` check rotation logic without a database.
 - **Fail fast**: `JwtKeys` stops startup on a missing or short key instead of running insecurely.
 - **Uniform errors**: one vague message for every login failure so attackers learn nothing.
