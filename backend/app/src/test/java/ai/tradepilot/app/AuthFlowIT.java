@@ -87,7 +87,11 @@ class AuthFlowIT {
   @Test
   void protectedEndpointsRejectAnonymousCalls() throws Exception {
     mvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
-    mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+    // Health is public. Its status code depends on Redis, which this test does not start, so
+    // only assert that security let the call through.
+    mvc.perform(get("/actuator/health"))
+        .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotIn(401, 403));
+    mvc.perform(get("/actuator/info")).andExpect(status().isOk());
     mvc.perform(get("/actuator/prometheus")).andExpect(status().isUnauthorized());
   }
 
