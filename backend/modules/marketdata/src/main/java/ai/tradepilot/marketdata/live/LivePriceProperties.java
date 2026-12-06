@@ -18,7 +18,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("tradepilot.marketdata.live")
 public record LivePriceProperties(
     @DefaultValue("true") boolean enabled,
-    @DefaultValue({"BTCUSD", "ETHUSD"}) List<String> symbols,
+    @DefaultValue({"BTCUSD", "XAUTUSD"}) List<String> symbols,
     @DefaultValue("10m") Duration cacheTtl,
     @DefaultValue("30s") Duration staleAfter) {
 

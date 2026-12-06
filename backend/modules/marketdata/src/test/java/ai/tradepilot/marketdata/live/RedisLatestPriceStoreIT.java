@@ -77,9 +77,9 @@ class RedisLatestPriceStoreIT {
   void latestWriteWinsAndMissingSymbolsAreSkipped() {
     store.save(ticker("BTCUSD", "1"));
     store.save(ticker("BTCUSD", "2"));
-    store.save(ticker("ETHUSD", "3"));
+    store.save(ticker("XAUTUSD", "3"));
 
-    assertThat(store.findAll(List.of("ETHUSD", "SOLUSD", "BTCUSD")))
+    assertThat(store.findAll(List.of("XAUTUSD", "SOLUSD", "BTCUSD")))
         .extracting(Ticker::lastPrice)
         .containsExactly(new BigDecimal("3"), new BigDecimal("2"));
     assertThat(store.find("SOLUSD")).isEmpty();

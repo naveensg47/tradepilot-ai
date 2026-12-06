@@ -66,7 +66,9 @@ tradepilot:
     poll-interval: 15s
     live:
       enabled: true
-      symbols: BTCUSD,ETHUSD
+      # v1 follows Bitcoin and gold. Delta India has no XAUUSD; XAUTUSD (Tether Gold perpetual) tracks
+      # spot gold. Add more comma-separated Delta symbols here; nothing else needs to change.
+      symbols: BTCUSD,XAUTUSD
       cache-ttl: 10m
       stale-after: 30s
 

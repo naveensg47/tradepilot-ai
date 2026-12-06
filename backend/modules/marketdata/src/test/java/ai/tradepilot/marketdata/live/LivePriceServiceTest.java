@@ -35,13 +35,13 @@ class LivePriceServiceTest {
   private final ApplicationEventPublisher events = published::add;
   private final LivePriceProperties properties =
       new LivePriceProperties(
-          true, List.of("btcusd", "ETHUSD"), Duration.ofMinutes(10), Duration.ofSeconds(30));
+          true, List.of("btcusd", "XAUTUSD"), Duration.ofMinutes(10), Duration.ofSeconds(30));
   private final LivePriceService service =
       new LivePriceService(store, exchange, events, properties, Clock.fixed(NOW, ZoneOffset.UTC));
 
   @Test
   void normalisesConfiguredSymbols() {
-    assertThat(service.symbols()).containsExactly("BTCUSD", "ETHUSD");
+    assertThat(service.symbols()).containsExactly("BTCUSD", "XAUTUSD");
   }
 
   @Test
@@ -78,32 +78,32 @@ class LivePriceServiceTest {
   @Test
   void flagsOldOrUndatedPricesAsStale() {
     when(store.find("BTCUSD")).thenReturn(Optional.of(ticker("BTCUSD", NOW.minusSeconds(10))));
-    when(store.find("ETHUSD")).thenReturn(Optional.of(ticker("ETHUSD", NOW.minusSeconds(31))));
+    when(store.find("XAUTUSD")).thenReturn(Optional.of(ticker("XAUTUSD", NOW.minusSeconds(31))));
     when(store.find("XRPUSD")).thenReturn(Optional.of(ticker("XRPUSD", null)));
 
     assertThat(service.latest("BTCUSD")).get().extracting(LivePrice::stale).isEqualTo(false);
-    assertThat(service.latest("ETHUSD")).get().extracting(LivePrice::stale).isEqualTo(true);
+    assertThat(service.latest("XAUTUSD")).get().extracting(LivePrice::stale).isEqualTo(true);
     assertThat(service.latest("XRPUSD")).get().extracting(LivePrice::stale).isEqualTo(true);
     assertThat(service.latest("SOLUSD")).isEmpty();
   }
 
   @Test
   void seedingSkipsSymbolsThatFail() {
-    Ticker eth = ticker("ETHUSD", NOW);
+    Ticker gold = ticker("XAUTUSD", NOW);
     when(exchange.getTicker("BTCUSD"))
         .thenThrow(new ExchangeException("boom", "timeout", true, null));
-    when(exchange.getTicker("ETHUSD")).thenReturn(eth);
+    when(exchange.getTicker("XAUTUSD")).thenReturn(gold);
 
     service.seedFromRest();
 
-    verify(store).save(eth);
-    assertThat(published).containsExactly(new TickerUpdatedEvent(eth));
+    verify(store).save(gold);
+    assertThat(published).containsExactly(new TickerUpdatedEvent(gold));
   }
 
   @Test
   void seedingDoesNotOverwriteAFresherStreamPrice() {
     when(store.find("BTCUSD")).thenReturn(Optional.of(ticker("BTCUSD", NOW)));
-    when(exchange.getTicker("ETHUSD")).thenReturn(ticker("ETHUSD", NOW));
+    when(exchange.getTicker("XAUTUSD")).thenReturn(ticker("XAUTUSD", NOW));
 
     service.seedFromRest();
 

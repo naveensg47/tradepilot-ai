@@ -45,12 +45,12 @@ class MarketControllerTest {
 
   @Test
   void looksUpOneSymbolCaseInsensitively() throws Exception {
-    when(prices.latest("ETHUSD"))
-        .thenReturn(Optional.of(new LivePrice(ticker("ETHUSD", "3500"), true)));
+    when(prices.latest("XAUTUSD"))
+        .thenReturn(Optional.of(new LivePrice(ticker("XAUTUSD", "3650"), true)));
 
-    mvc.perform(get("/api/v1/market/tickers/ethusd"))
+    mvc.perform(get("/api/v1/market/tickers/xautusd"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.symbol").value("ETHUSD"))
+        .andExpect(jsonPath("$.symbol").value("XAUTUSD"))
         .andExpect(jsonPath("$.stale").value(true));
   }
 
