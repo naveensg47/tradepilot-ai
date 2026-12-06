@@ -15,8 +15,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Delta Exchange implementation of {@link MarketDataStream}: one WebSocket subscribed to the {@code
@@ -37,6 +41,7 @@ import org.slf4j.LoggerFactory;
  * <p>Threads: the JDK client delivers socket events on its own pool; reconnects and the watchdog
  * run on one daemon scheduler thread owned by this class.
  */
+@Component
 public final class DeltaWebSocketStream implements MarketDataStream {
 
   private static final Logger log = LoggerFactory.getLogger(DeltaWebSocketStream.class);
@@ -57,6 +62,38 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   private volatile int failedAttempts;
 
   /**
+   * Spring constructor: connects with the JDK WebSocket client. The stream does not connect until a
+   * caller starts it.
+   *
+   * @param properties REST adapter settings (for the User-Agent)
+   * @param webSocketProperties endpoint, timeouts and backoff
+   * @param jsonMapper application JSON mapper
+   * @param clock time source for the heartbeat watchdog
+   */
+  @Autowired
+  public DeltaWebSocketStream(
+      DeltaProperties properties,
+      DeltaWebSocketProperties webSocketProperties,
+      JsonMapper jsonMapper,
+      Clock clock) {
+    this(
+        WebSocketConnector.jdk(webSocketProperties.connectTimeout(), properties.userAgent()),
+        webSocketProperties,
+        new DeltaWsCodec(jsonMapper),
+        new ReconnectBackoff(
+            webSocketProperties.initialBackoff(),
+            webSocketProperties.maxBackoff(),
+            RandomGenerator.getDefault()),
+        clock);
+    log.info(
+        "Delta price stream configured: url={}, heartbeatTimeout={}",
+        webSocketProperties.url(),
+        webSocketProperties.heartbeatTimeout());
+  }
+
+  /**
+   * Explicit constructor, used by tests with fake sockets.
+   *
    * @param connector opens connections
    * @param properties endpoint, timeouts and backoff
    * @param codec message encoder and decoder

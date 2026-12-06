@@ -50,11 +50,11 @@ class DeltaTestnetSmokeTest {
             "mark_price");
     var client =
         new DeltaRestClient(
-            DeltaExchangeConfiguration.restClient(properties),
+            DeltaHttpPolicies.restClient(properties),
             new DeltaSigner(properties.credentials(), Clock.systemUTC()),
             JsonMapper.builder().build(),
-            DeltaExchangeConfiguration.rateLimiter(properties),
-            DeltaExchangeConfiguration.retry(properties));
+            DeltaHttpPolicies.rateLimiter(properties),
+            DeltaHttpPolicies.retry(properties));
     var gateway = new DeltaExchangeGateway(client, properties);
 
     Instrument btc = gateway.getInstrument("BTCUSD");

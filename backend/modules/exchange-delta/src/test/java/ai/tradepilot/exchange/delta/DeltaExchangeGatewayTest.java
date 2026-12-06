@@ -77,11 +77,11 @@ class DeltaExchangeGatewayTest {
     Clock clock = Clock.fixed(Instant.ofEpochSecond(1_700_000_000L), ZoneOffset.UTC);
     var client =
         new DeltaRestClient(
-            DeltaExchangeConfiguration.restClient(properties),
+            DeltaHttpPolicies.restClient(properties),
             new DeltaSigner(properties.credentials(), clock),
             JsonMapper.builder().build(),
-            DeltaExchangeConfiguration.rateLimiter(properties),
-            DeltaExchangeConfiguration.retry(properties));
+            DeltaHttpPolicies.rateLimiter(properties),
+            DeltaHttpPolicies.retry(properties));
     gateway = new DeltaExchangeGateway(client, properties);
   }
 

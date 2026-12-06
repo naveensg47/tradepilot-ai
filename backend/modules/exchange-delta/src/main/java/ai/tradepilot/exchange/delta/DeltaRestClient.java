@@ -11,6 +11,7 @@ import io.github.resilience4j.ratelimiter.RequestNotPermitted;
 import io.github.resilience4j.retry.Retry;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -18,8 +19,10 @@ import java.util.StringJoiner;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
 import org.springframework.util.StreamUtils;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -39,6 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
  * never retried here, because a timeout does not prove the order was rejected; the execution module
  * handles that through client order ids and reconciliation.
  */
+@Component
 public class DeltaRestClient {
 
   private static final Logger log = LoggerFactory.getLogger(DeltaRestClient.class);
@@ -51,6 +55,32 @@ public class DeltaRestClient {
   private final Retry retry;
 
   /**
+   * Spring constructor: builds the HTTP client, signer, rate limiter and retry policy from the
+   * adapter settings.
+   *
+   * @param properties adapter configuration
+   * @param jsonMapper application JSON mapper
+   * @param clock application clock, used for request signatures
+   */
+  @Autowired
+  public DeltaRestClient(DeltaProperties properties, JsonMapper jsonMapper, Clock clock) {
+    this(
+        DeltaHttpPolicies.restClient(properties),
+        new DeltaSigner(properties.credentials(), clock),
+        jsonMapper,
+        DeltaHttpPolicies.rateLimiter(properties),
+        DeltaHttpPolicies.retry(properties));
+    DeltaCredentials credentials = properties.credentials();
+    log.info(
+        "Delta adapter configured: baseUrl={}, apiKey={}, signedCalls={}",
+        properties.baseUrl(),
+        credentials.maskedApiKey(),
+        credentials.isConfigured() ? "enabled" : "disabled");
+  }
+
+  /**
+   * Explicit constructor, used by tests to plug in their own collaborators.
+   *
    * @param restClient HTTP client already configured with base URL, timeouts and User-Agent
    * @param signer request signer
    * @param jsonMapper JSON mapper for bodies and envelopes
