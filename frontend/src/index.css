@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+/* Short colour flash when a price ticks up or down. */
+@keyframes flash-up {
+  from {
+    background-color: rgb(16 185 129 / 0.25);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+@keyframes flash-down {
+  from {
+    background-color: rgb(244 63 94 / 0.25);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+.flash-up {
+  animation: flash-up 0.8s ease-out;
+}
+
+.flash-down {
+  animation: flash-down 0.8s ease-out;
+}

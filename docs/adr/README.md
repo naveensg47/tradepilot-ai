@@ -13,3 +13,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0006](0006-git-workflow.md) | Protected master, feature branches, reviewed PRs | Accepted |
 | [0007](0007-delta-websocket-live-prices.md) | Live prices from Delta's WebSocket, cached in Redis | Accepted |
 | [0008](0008-sse-price-stream-to-ui.md) | Server-sent events to push prices to the web UI | Accepted |
+| [0012](0012-frontend-stack.md) | Frontend stack (React, Vite, TanStack Query, Lightweight Charts) and dev proxy | Accepted |
