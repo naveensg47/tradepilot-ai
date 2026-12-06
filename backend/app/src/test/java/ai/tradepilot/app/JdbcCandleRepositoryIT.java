@@ -56,18 +56,18 @@ class JdbcCandleRepositoryIT {
     // Re-ingesting the same key overwrites rather than duplicating.
     repository.upsertAll(List.of(candle(T0, "96201.0")));
 
-    List<Candle> stored = repository.findRange("ETHUSD", Timeframe.H1, T0, T0.plusSeconds(7200));
+    List<Candle> stored = repository.findRange("XAUTUSD", Timeframe.H1, T0, T0.plusSeconds(7200));
 
     assertThat(stored).extracting(Candle::openTime).containsExactly(T0, T0.plusSeconds(3600));
     assertThat(stored.getFirst().close()).isEqualByComparingTo("96201.0");
-    assertThat(repository.findLatestOpenTime("ETHUSD", Timeframe.H1))
+    assertThat(repository.findLatestOpenTime("XAUTUSD", Timeframe.H1))
         .contains(T0.plusSeconds(3600));
-    assertThat(repository.findLatestOpenTime("ETHUSD", Timeframe.M15)).isEmpty();
+    assertThat(repository.findLatestOpenTime("XAUTUSD", Timeframe.M15)).isEmpty();
   }
 
   private static Candle candle(Instant openTime, String close) {
     return new Candle(
-        "ETHUSD",
+        "XAUTUSD",
         Timeframe.H1,
         openTime,
         new BigDecimal("96000"),

@@ -88,7 +88,7 @@ exchange thread returns immediately, whatever the browsers do.
 | `RedisLatestPriceStoreIT` | Integration (Testcontainers Redis) | Exact decimals survive the round trip, TTL set, `MGET` ordering, corrupt entries skipped |
 | `MarketControllerTest` | Web layer (standalone MockMvc) | JSON shape, 404 as problem details, case-insensitive symbols |
 | `PriceStreamBroadcasterTest` | Unit | Snapshot then updates, dead clients removed, subscriber cap |
-| `DeltaWebSocketSmokeTest` | End-to-end (opt-in, no key) | Real Delta socket delivers BTCUSD ticks |
+| `DeltaWebSocketSmokeTest` | End-to-end (opt-in, no key) | Real Delta socket delivers BTCUSD and XAUTUSD (gold) ticks |
 
 ## 5. Run and explore it
 
@@ -108,14 +108,14 @@ exchange thread returns immediately, whatever the browsers do.
    `GET tradepilot:ticker:BTCUSD`, `TTL tradepilot:ticker:BTCUSD`.
 5. Prove the real socket works (no key needed): from `backend/`,
    `./gradlew :modules:exchange-delta:testnetSmoke --tests '*WebSocketSmoke*' -i` and look for
-   `Received N ticks from wss://...`.
+   `Received N ticks from wss://...` followed by one line each for BTCUSD and XAUTUSD.
 
 ### Exercises to cement it
 1. Turn Wi-Fi off for a minute, then on. Watch `disconnected ... reconnect attempt N in X ms` and
    `reconnected after N attempt(s)`. Notice the growing delays.
 2. `docker compose stop redis` while running: ticks still stream to `curl -N` (WARN `Could not cache
    price`), but `/tickers` fails. Start Redis again and it recovers. Why is that the right trade-off?
-3. Add `SOLUSD` to `tradepilot.marketdata.live.symbols` and restart.
+3. Add `PAXGUSD` (the other gold perpetual) to `tradepilot.marketdata.live.symbols` and restart. Compare it with `XAUTUSD`: why are two gold tokens not exactly the same price?
 4. Set a breakpoint in `DeltaWebSocketStream.onDisconnected` and close the connection by stopping
    your network: step through the generation check and the backoff.
 5. Write a test in `DeltaWsCodecTest` for a ticker with `"close": null`. What should happen?

@@ -4,7 +4,7 @@
   <rect x="0" y="0" width="1280" height="56" rx="0" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
   <text x="24" y="35" font-size="18" fill="#ffffff" font-weight="bold" text-anchor="start">TradePilot AI</text>
   <rect x="380" y="12" width="420" height="32" rx="16" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
-  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, ETHUSD...)</text>
+  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, XAUTUSD...)</text>
   <rect x="860" y="15" width="120" height="26" rx="13" fill="#2d6aa3" stroke="#2d6aa3" stroke-width="1.2"/>
   <text x="920" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">TESTNET</text>
   <text x="1000" y="33" font-size="13" fill="#bbf7d0" font-weight="normal" text-anchor="start">● Live</text>
@@ -56,7 +56,7 @@
   <text x="661.76" y="322" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">67,010</text>
   <text x="762.7" y="322" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">+₹ 840</text>
   <line x1="248" y1="332" x2="853.64" y2="332" stroke="#9ca3af" stroke-width="1.0"/>
-  <text x="258.0" y="352" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">ETHUSD</text>
+  <text x="258.0" y="352" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">XAUTUSD</text>
   <text x="358.94" y="352" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Short</text>
   <text x="459.88" y="352" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">5</text>
   <text x="560.8199999999999" y="352" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">3,540</text>
@@ -72,7 +72,7 @@
   <rect x="1150.0" y="290" width="80" height="32" rx="6" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2"/>
   <text x="1190.0" y="311.0" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="middle">Review</text>
   <rect x="897.64" y="350" width="344.36" height="62" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
-  <text x="909.64" y="374" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">ETHUSD · Hold</text>
+  <text x="909.64" y="374" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">XAUTUSD · Hold</text>
   <text x="909.64" y="396" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Confidence — · 1 h ago</text>
   <rect x="1150.0" y="364" width="80" height="32" rx="6" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2"/>
   <text x="1190.0" y="385.0" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="middle">Review</text>
@@ -83,7 +83,7 @@
   <text x="262" y="564" font-size="13" fill="#1a1a1a" font-weight="bold" text-anchor="start">BTCUSD</text>
   <text x="262" y="586" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">67,010.5   +0.8%</text>
   <rect x="548" y="538" width="280" height="60" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
-  <text x="562" y="564" font-size="13" fill="#1a1a1a" font-weight="bold" text-anchor="start">ETHUSD</text>
+  <text x="562" y="564" font-size="13" fill="#1a1a1a" font-weight="bold" text-anchor="start">XAUTUSD</text>
   <text x="562" y="586" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">3,520.4   −0.3%</text>
   <text x="874" y="574" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start" font-style="italic">Click a symbol → Instrument detail</text>
 </svg>

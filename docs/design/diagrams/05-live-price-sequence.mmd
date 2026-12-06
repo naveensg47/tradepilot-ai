@@ -9,7 +9,7 @@ sequenceDiagram
     participant UI as Browser<br/>(useLivePrices)
 
     Note over S,L: Startup: LivePriceFeed (SmartLifecycle) seeds prices by REST, then starts the stream
-    S->>D: connect, enable_heartbeat, subscribe v2/ticker [BTCUSD, ETHUSD]
+    S->>D: connect, enable_heartbeat, subscribe v2/ticker [BTCUSD, XAUTUSD]
     UI->>B: GET /api/v1/market/stream (EventSource)
     B-->>UI: event: status + snapshot of cached tickers
     loop every price change

@@ -19,12 +19,12 @@ class DeltaWsCodecTest {
   void buildsSubscribeAndHeartbeatMessages() {
     assertThat(jsonMapper.readTree(codec.enableHeartbeat()))
         .isEqualTo(jsonMapper.readTree("{\"type\":\"enable_heartbeat\"}"));
-    assertThat(jsonMapper.readTree(codec.subscribeTickers(List.of("BTCUSD", "ETHUSD"))))
+    assertThat(jsonMapper.readTree(codec.subscribeTickers(List.of("BTCUSD", "XAUTUSD"))))
         .isEqualTo(
             jsonMapper.readTree(
                 """
                 {"type":"subscribe","payload":{"channels":[
-                  {"name":"v2/ticker","symbols":["BTCUSD","ETHUSD"]}]}}
+                  {"name":"v2/ticker","symbols":["BTCUSD","XAUTUSD"]}]}}
                 """));
   }
 
@@ -53,10 +53,10 @@ class DeltaWsCodecTest {
   void decodesTickerWithNumericPricesAndNoQuotes() {
     DeltaWsMessage message =
         codec.decode(
-            "{\"type\":\"v2/ticker\",\"symbol\":\"ETHUSD\",\"close\":3500.1,\"mark_price\":3500}");
+            "{\"type\":\"v2/ticker\",\"symbol\":\"XAUTUSD\",\"close\":3650.1,\"mark_price\":3650}");
 
     Ticker ticker = ((DeltaWsMessage.TickerUpdate) message).ticker();
-    assertThat(ticker.lastPrice()).isEqualByComparingTo("3500.1");
+    assertThat(ticker.lastPrice()).isEqualByComparingTo("3650.1");
     assertThat(ticker.bestBid()).isNull();
     assertThat(ticker.timestamp()).isNull();
   }

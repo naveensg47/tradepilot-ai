@@ -172,7 +172,7 @@ class Canvas:
         self.rect(0, 0, WIDTH, TOP_BAR_H, fill=ACCENT, stroke=ACCENT, rx=0)
         self.text(24, 35, "TradePilot AI", size=18, color="#ffffff", weight="bold")
         self.rect(380, 12, 420, 32, fill="#ffffff", stroke="#ffffff", rx=16)
-        self.text(398, 33, "Search instruments (BTCUSD, ETHUSD...)", size=13, color=MUTED)
+        self.text(398, 33, "Search instruments (BTCUSD, XAUTUSD...)", size=13, color=MUTED)
         self.rect(860, 15, 120, 26, fill="#2d6aa3", stroke="#2d6aa3", rx=13)
         self.text(920, 33, "TESTNET", size=12, color="#ffffff", weight="bold", anchor="middle")
         self.text(1000, 33, "● Live", size=13, color="#bbf7d0")
@@ -263,13 +263,13 @@ def dashboard() -> Canvas:
     c.panel(CONTENT_X, y, lw, 250, "Open positions")
     c.table(CONTENT_X + 14, y + 40, lw - 28, ["Symbol", "Side", "Size", "Entry", "Mark", "P&L"],
             [["BTCUSD", "Long", "10", "66,800", "67,010", "+₹ 840"],
-             ["ETHUSD", "Short", "5", "3,540", "3,521", "+₹ 410"]])
+             ["XAUTUSD", "Short", "5", "3,540", "3,521", "+₹ 410"]])
     c.text(CONTENT_X + 14, y + 230, "View all in Positions & Orders →", size=13, color=ACCENT)
     rx = CONTENT_X + lw + 16
     rw = CONTENT_W - lw - 16
     c.panel(rx, y, rw, 250, "Latest AI signals")
     for i, (sym, side, conf, ago) in enumerate([("BTCUSD", "Long", "72%", "12 min ago"),
-                                                 ("ETHUSD", "Hold", "—", "1 h ago")]):
+                                                 ("XAUTUSD", "Hold", "—", "1 h ago")]):
         yy = y + 44 + i * 74
         c.rect(rx + 14, yy, rw - 28, 62, fill=FILL)
         c.text(rx + 26, yy + 24, f"{sym} · {side}", size=14, weight="bold")
@@ -278,7 +278,7 @@ def dashboard() -> Canvas:
     c.text(rx + 14, y + 230, "All signals in AI Insights →", size=13, color=ACCENT)
     y += 266
     c.panel(CONTENT_X, y, CONTENT_W, HEIGHT - y - 20, "Watchlist (live)")
-    for i, (sym, px, ch) in enumerate([("BTCUSD", "67,010.5", "+0.8%"), ("ETHUSD", "3,520.4", "−0.3%")]):
+    for i, (sym, px, ch) in enumerate([("BTCUSD", "67,010.5", "+0.8%"), ("XAUTUSD", "3,520.4", "−0.3%")]):
         x = CONTENT_X + 14 + i * 300
         c.rect(x, y + 40, 280, 60, fill=FILL)
         c.text(x + 14, y + 66, sym, size=13, weight="bold")
@@ -293,7 +293,7 @@ def markets() -> Canvas:
     c.shell("markets", "Markets")
     c.phase_badge("Built in Phase 1", built=True)
     cw = 300
-    for i, (sym, px, mark) in enumerate([("BTCUSD", "66,999.5", "66,999.84"), ("ETHUSD", "3,520.4", "3,520.68")]):
+    for i, (sym, px, mark) in enumerate([("BTCUSD", "66,999.5", "66,999.84"), ("XAUTUSD", "3,520.4", "3,520.68")]):
         x = CONTENT_X + i * (cw + 16)
         c.rect(x, TOP, cw, 200, fill="#ffffff", stroke=ACCENT if i == 0 else LINE, width=2 if i == 0 else 1.2)
         c.text(x + 16, TOP + 30, sym, size=16, weight="bold")
@@ -385,7 +385,7 @@ def positions() -> Canvas:
     c.table(CONTENT_X + 14, TOP + 58, CONTENT_W - 28,
             ["Symbol", "Side", "Size", "Entry", "Mark", "Liq. price", "SL / TP", "Unrealised P&L", ""],
             [["BTCUSD", "Long", "10", "66,800", "67,010", "60,120", "66,000 / 68,000", "+₹ 840", "Close"],
-             ["ETHUSD", "Short", "5", "3,540", "3,521", "3,900", "3,600 / 3,400", "+₹ 410", "Close"]])
+             ["XAUTUSD", "Short", "5", "3,540", "3,521", "3,900", "3,600 / 3,400", "+₹ 410", "Close"]])
     c.text(CONTENT_X + 14, TOP + 224, "Source of truth: Delta. Reconciled every 60 s · last sync 12:04:10",
            size=12, color=MUTED, italic=True)
     c.text(CONTENT_X, TOP + 290, "Order history (preview of the third tab)", size=14, weight="bold")
@@ -393,7 +393,7 @@ def positions() -> Canvas:
     c.table(CONTENT_X + 14, TOP + 318, CONTENT_W - 28,
             ["Time", "Symbol", "Type", "Side", "Size", "Price", "Status", "From"],
             [["12:01", "BTCUSD", "Limit", "Buy", "10", "66,800", "Filled", "AI signal #41"],
-             ["11:40", "ETHUSD", "Market", "Sell", "5", "3,540", "Filled", "Manual"],
+             ["11:40", "XAUTUSD", "Market", "Sell", "5", "3,540", "Filled", "Manual"],
              ["10:15", "BTCUSD", "Stop-loss", "Sell", "8", "65,900", "Cancelled", "Manual"],
              ["09:30", "BTCUSD", "Limit", "Buy", "8", "66,100", "Rejected (risk)", "AI signal #39"]])
     c.note(CONTENT_X + CONTENT_W - 380, HEIGHT - 110, 370,
@@ -409,7 +409,7 @@ def ai_insights() -> Canvas:
     lw = 330
     c.tabs(CONTENT_X, TOP, ["New (1)", "Approved", "Rejected", "Expired"], active=0)
     for i, (sym, side, conf, ago, sel) in enumerate([("BTCUSD", "Long", "72%", "12 min ago", True),
-                                                      ("ETHUSD", "Hold", "—", "1 h ago", False),
+                                                      ("XAUTUSD", "Hold", "—", "1 h ago", False),
                                                       ("BTCUSD", "Short", "64%", "Yesterday", False)]):
         y = TOP + 44 + i * 84
         c.rect(CONTENT_X, y, lw, 72, fill=ACCENT_LIGHT if sel else "#ffffff", stroke=ACCENT if sel else LINE)
@@ -484,7 +484,7 @@ def reports() -> Canvas:
     c.table(CONTENT_X + 14, TOP + 432, CONTENT_W - 28,
             ["Closed", "Symbol", "Side", "Entry → Exit", "P&L", "R", "Source", "My note"],
             [["05 Dec", "BTCUSD", "Long", "66,100 → 67,300", "+₹ 1,200", "+2.1", "AI #39", "Waited for retest ✎"],
-             ["04 Dec", "ETHUSD", "Short", "3,610 → 3,640", "−₹ 150", "−1.0", "Manual", "Chased the move ✎"],
+             ["04 Dec", "XAUTUSD", "Short", "3,610 → 3,640", "−₹ 150", "−1.0", "Manual", "Chased the move ✎"],
              ["03 Dec", "BTCUSD", "Long", "65,400 → 66,000", "+₹ 600", "+1.5", "AI #35", "Add note ✎"]])
     return c
 

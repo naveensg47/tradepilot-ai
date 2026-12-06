@@ -4,7 +4,7 @@
   <rect x="0" y="0" width="1280" height="56" rx="0" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
   <text x="24" y="35" font-size="18" fill="#ffffff" font-weight="bold" text-anchor="start">TradePilot AI</text>
   <rect x="380" y="12" width="420" height="32" rx="16" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
-  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, ETHUSD...)</text>
+  <text x="398" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, XAUTUSD...)</text>
   <rect x="860" y="15" width="120" height="26" rx="13" fill="#2d6aa3" stroke="#2d6aa3" stroke-width="1.2"/>
   <text x="920" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">TESTNET</text>
   <text x="1000" y="33" font-size="13" fill="#bbf7d0" font-weight="normal" text-anchor="start">● Live</text>
@@ -50,7 +50,7 @@
   <text x="1031.111111111111" y="234" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">+₹ 840</text>
   <text x="1141.5555555555557" y="234" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Close</text>
   <line x1="248" y1="244" x2="1242" y2="244" stroke="#9ca3af" stroke-width="1.0"/>
-  <text x="258.0" y="264" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">ETHUSD</text>
+  <text x="258.0" y="264" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">XAUTUSD</text>
   <text x="368.44444444444446" y="264" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Short</text>
   <text x="478.8888888888889" y="264" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">5</text>
   <text x="589.3333333333333" y="264" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">3,540</text>
@@ -82,7 +82,7 @@
   <text x="1127.75" y="494" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">AI signal #41</text>
   <line x1="248" y1="504" x2="1242" y2="504" stroke="#9ca3af" stroke-width="1.0"/>
   <text x="258.0" y="524" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">11:40</text>
-  <text x="382.25" y="524" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">ETHUSD</text>
+  <text x="382.25" y="524" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">XAUTUSD</text>
   <text x="506.5" y="524" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Market</text>
   <text x="630.75" y="524" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Sell</text>
   <text x="755.0" y="524" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">5</text>

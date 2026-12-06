@@ -16,15 +16,16 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * End-to-end check of the live price stream against the real Delta WebSocket. Needs no API key
- * (tickers are public) but needs network access to Delta, so it only runs with {@code ./gradlew
+ * End-to-end check of the live price stream against the real Delta WebSocket, for the v1
+ * instruments Bitcoin ({@code BTCUSD}) and gold ({@code XAUTUSD}). Needs no API key (tickers are
+ * public) but needs network access to Delta, so it only runs with {@code ./gradlew
  * :modules:exchange-delta:testnetSmoke}. Override the endpoint with {@code DELTA_WS_URL}.
  */
 @Tag("testnet")
 class DeltaWebSocketSmokeTest {
 
   @Test
-  void receivesLiveBtcTicks() {
+  void receivesLiveTicksForBitcoinAndGold() {
     URI url =
         URI.create(
             System.getenv().getOrDefault("DELTA_WS_URL", "wss://socket-ind.testnet.deltaex.org"));
@@ -45,24 +46,24 @@ class DeltaWebSocketSmokeTest {
             Clock.systemUTC());
     var ticks = new CopyOnWriteArrayList<Ticker>();
     try {
-      stream.start(Set.of("BTCUSD"), ticks::add);
-      await().atMost(Duration.ofSeconds(30)).until(() -> ticks.size() >= 2);
+      stream.start(Set.of("BTCUSD", "XAUTUSD"), ticks::add);
+      await()
+          .atMost(Duration.ofSeconds(30))
+          .until(() -> ticks.stream().map(Ticker::symbol).distinct().count() == 2);
     } finally {
       stream.stop();
     }
 
-    Ticker first = ticks.getFirst();
-    System.out.printf(
-        "Received %d ticks from %s, first: last=%s mark=%s bid=%s ask=%s at %s%n",
-        ticks.size(),
-        url,
-        first.lastPrice(),
-        first.markPrice(),
-        first.bestBid(),
-        first.bestAsk(),
-        first.timestamp());
-    assertThat(first.symbol()).isEqualTo("BTCUSD");
-    assertThat(first.markPrice()).isPositive();
+    System.out.printf("Received %d ticks from %s%n", ticks.size(), url);
+    ticks.stream()
+        .collect(java.util.stream.Collectors.toMap(Ticker::symbol, t -> t, (a, b) -> b))
+        .values()
+        .forEach(t ->
+            System.out.printf(
+                "  %s last=%s mark=%s bid=%s ask=%s at %s%n",
+                t.symbol(), t.lastPrice(), t.markPrice(), t.bestBid(), t.bestAsk(), t.timestamp()));
+    assertThat(ticks).extracting(Ticker::symbol).contains("BTCUSD", "XAUTUSD");
+    assertThat(ticks).allSatisfy(t -> assertThat(t.markPrice()).isPositive());
     assertThat(stream.state()).isEqualTo(StreamState.STOPPED);
   }
 }
