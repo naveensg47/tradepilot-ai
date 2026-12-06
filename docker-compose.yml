@@ -9,7 +9,8 @@ services:
       POSTGRES_USER: tradepilot
       POSTGRES_PASSWORD: tradepilot
     ports:
-      - "5432:5432"
+      # Host port: set DB_PORT (and DB_URL) if another Postgres already uses 5432 on your machine.
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

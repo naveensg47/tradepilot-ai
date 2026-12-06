@@ -19,6 +19,19 @@ Nothing to sign up for. `docker compose up -d` creates database `tradepilot` wit
 `tradepilot`, matching the defaults in `.env.example`. Change them in both `docker-compose.yml` and
 `.env` if you want different values. Never reuse these values in a deployed environment.
 
+### Troubleshooting: `password authentication failed for user "tradepilot"`
+The app and `docker-compose.yml` both use user `tradepilot`, password `tradepilot`, so this error
+means the app reached a *different* database on port 5432:
+1. **Another Postgres on your machine** (for example installed with the Windows installer). Check
+   with `netstat -ano | findstr :5432` (Windows) or `lsof -i :5432` (macOS/Linux). Stop that
+   service, or move Docker's Postgres: set `DB_PORT=5433` and
+   `DB_URL=jdbc:postgresql://localhost:5433/tradepilot` in `.env` (and in IntelliJ's run
+   configuration), then `docker compose up -d`.
+2. **An old Docker volume** created with another password. Postgres sets the password only when
+   the volume is first created. `docker compose down -v && docker compose up -d` recreates it
+   (local data only: candles are re-downloaded, accounts must sign up again).
+3. **A `DB_PASSWORD` set in IntelliJ's run configuration** that differs from the compose file.
+
 ## 2. Delta Exchange India demo (testnet) API key (Phase 0)
 
 ### a. Create a demo account
