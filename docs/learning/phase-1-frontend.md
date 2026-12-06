@@ -9,7 +9,7 @@ app that shows live Delta prices. Stack and alternatives: [ADR-0012](../adr/0012
 |---|---|---|
 | 1 | `package.json`, `vite.config.ts`, `tsconfig.app.json` | Scripts, the `/api` dev proxy, test setup, strict TypeScript |
 | 2 | `src/api/types.ts`, `src/api/marketApi.ts` | Types that mirror the backend's JSON; a tiny typed `fetch` wrapper |
-| 3 | `src/lib/priceBook.ts` | Pure state updates: direction, change counter, chart history |
+| 3 | `src/lib/priceBook.ts`, `src/lib/instruments.ts` | Pure state updates: direction, change counter, chart history; display names (Bitcoin, Gold) for symbols |
 | 4 | `src/hooks/useLivePrices.ts` | REST snapshot (TanStack Query) + live stream (`EventSource`) |
 | 5 | `src/components/*.tsx`, `src/App.tsx` | Presentational components and the page |
 | 6 | `*.test.ts(x)` next to each file | How each layer is tested |

@@ -24,6 +24,7 @@ describe('PriceCard', () => {
     render(<PriceCard state={state} selected={false} onSelect={() => {}} nowMillis={NOW} />)
 
     expect(screen.getByTestId('last-price')).toHaveTextContent('67,000.5')
+    expect(screen.getByText('Bitcoin')).toBeInTheDocument()
     expect(screen.getByText('67,001.25')).toBeInTheDocument()
     expect(screen.getByText('67,000 / 67,001')).toBeInTheDocument()
     expect(screen.getByText('1')).toBeInTheDocument()
@@ -37,6 +38,19 @@ describe('PriceCard', () => {
 
     expect(screen.getByTestId('last-price')).toHaveClass('text-emerald-400', 'flash-up')
     expect(screen.getByText('Stale')).toBeInTheDocument()
+  })
+
+  it('labels gold and shows an unknown symbol without a name', () => {
+    const gold = applyTicker({}, { ...base, symbol: 'XAUTUSD', lastPrice: '3650.12' }).XAUTUSD
+    const { rerender } = render(
+      <PriceCard state={gold} selected={false} onSelect={() => {}} nowMillis={NOW} />,
+    )
+    expect(screen.getByText('Gold (Tether Gold)')).toBeInTheDocument()
+    expect(screen.getByTestId('last-price')).toHaveTextContent('3,650.12')
+
+    const other = applyTicker({}, { ...base, symbol: 'SOLUSD' }).SOLUSD
+    rerender(<PriceCard state={other} selected={false} onSelect={() => {}} nowMillis={NOW} />)
+    expect(screen.getByText('SOLUSD')).toBeInTheDocument()
   })
 
   it('reports clicks with its symbol', async () => {
