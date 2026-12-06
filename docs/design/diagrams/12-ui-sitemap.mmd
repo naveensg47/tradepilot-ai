@@ -1,0 +1,30 @@
+%% UI sitemap: every page of the web app as a tree, with the phase each page lands in.
+%% Dark blue = built. Dashed grey = planned (phase in the label). Cross-page journeys are in 13 and 14.
+flowchart TB
+    subgraph pub["Before sign-in (public)"]
+        direction LR
+        signup["Sign up<br/><i>Phase 3</i>"] --> login["Sign in<br/><i>Phase 3</i>"] --> twofa["Two-factor code<br/><i>later</i>"]
+    end
+
+    pub --> shell["App shell: top bar + left sidebar<br/><i>Phase 2</i>"]
+
+    shell --> dash["1 · Dashboard<br/>home page<br/><i>Phase 3, grows<br/>each phase</i>"]
+    shell --> markets["2 · Markets<br/>price cards +<br/>live chart<br/><b>Built (Phase 1)</b>"]
+    shell --> trade["3 · Trade<br/>market, limit,<br/>stop-loss<br/><i>Phase 5</i>"]
+    shell --> pos["4 · Positions<br/>&amp; Orders<br/><i>Phase 5</i>"]
+    shell --> ai["5 · AI Insights<br/><i>Phase 2 read only<br/>Phase 5 approve</i>"]
+    shell --> strat["6 · Strategies<br/>&amp; Backtest<br/><i>after v1</i>"]
+    shell --> rep["7 · Portfolio /<br/>Reports<br/><i>Phase 6</i>"]
+    shell --> set["8 · Settings<br/><i>Phase 3</i>"]
+
+    markets --> detail["Instrument detail<br/>candles, order book<br/><i>Phase 2</i>"]
+    pos --> posTabs["Positions<br/>Open orders<br/>Order history"]
+    ai --> aiDetail["Signal detail<br/>reasoning, levels,<br/>Approve / Reject"]
+    strat --> bt["Backtest results"]
+    rep --> journal["P&amp;L over time<br/>Trade journal"]
+    set --> setTabs["Profile <i>(3)</i><br/>Exchange connections <i>(3)</i><br/>Risk limits <i>(4)</i><br/>Notifications <i>(5)</i><br/>Security <i>(3; 2FA later)</i>"]
+
+    classDef built fill:#1f4e79,color:#fff,stroke:#0b2545
+    classDef planned fill:#ffffff,stroke:#999,stroke-dasharray:4 3,color:#333
+    class markets built
+    class signup,login,twofa,shell,dash,detail,trade,pos,ai,strat,rep,set,posTabs,aiDetail,bt,journal,setTabs planned
