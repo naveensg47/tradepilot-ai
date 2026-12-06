@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import ai.tradepilot.user.UserConfiguration;
+import ai.tradepilot.user.auth.AuthConfiguration;
 import ai.tradepilot.user.auth.AuthException;
 import ai.tradepilot.user.auth.AuthService;
 import ai.tradepilot.user.auth.AuthTokens;
@@ -48,7 +48,7 @@ import org.springframework.web.bind.annotation.RestController;
 @WebMvcTest(controllers = {AuthController.class, SecurityConfigurationTest.ProbeController.class})
 @Import({
   SecurityConfiguration.class,
-  UserConfiguration.class,
+  AuthConfiguration.class,
   AuthExceptionHandler.class,
   SecurityConfigurationTest.Probes.class,
   SecurityConfigurationTest.ProbeController.class
@@ -62,7 +62,6 @@ class SecurityConfigurationTest {
   @Autowired private MockMvc mvc;
   @Autowired private JwtEncoder jwtEncoder;
   @MockitoBean private AuthService authService;
-  @MockitoBean private org.springframework.jdbc.core.simple.JdbcClient jdbcClient;
 
   @Test
   void protectedEndpointNeedsAToken() throws Exception {
@@ -192,6 +191,8 @@ class SecurityConfigurationTest {
 
   /** Beans the user module expects from the app module. */
   @TestConfiguration(proxyBeanMethods = false)
+  @org.springframework.boot.context.properties.EnableConfigurationProperties(
+      ai.tradepilot.user.auth.SecurityProperties.class)
   static class Probes {
     /** Test clock. */
     @Bean

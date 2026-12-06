@@ -12,7 +12,13 @@ class LoginAttemptLimiterTest {
 
   private final MutableClock clock = new MutableClock(Instant.parse("2026-12-05T10:00:00Z"));
   private final LoginAttemptLimiter limiter =
-      new LoginAttemptLimiter(new SecurityProperties.Login(3, Duration.ofMinutes(15)), clock);
+      new LoginAttemptLimiter(
+          new SecurityProperties(
+              new SecurityProperties.Jwt("", "tradepilot", Duration.ofMinutes(15), true),
+              Duration.ofDays(14),
+              false,
+              new SecurityProperties.Login(3, Duration.ofMinutes(15))),
+          clock);
 
   @Test
   void locksAfterMaxFailuresAndUnlocksAfterLockout() {

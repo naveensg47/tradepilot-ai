@@ -8,7 +8,9 @@ import java.util.Objects;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Repository;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -19,6 +21,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>JSON rather than a Redis hash keeps the value readable in {@code redis-cli} and lets the whole
  * snapshot be replaced atomically with one {@code SET ... PX}.
  */
+@Repository
+@ConditionalOnLivePricesEnabled
 public class RedisLatestPriceStore implements LatestPriceStore {
 
   /** Key prefix; namespaced so the shared Redis can hold other data later. */
@@ -31,6 +35,21 @@ public class RedisLatestPriceStore implements LatestPriceStore {
   private final Duration ttl;
 
   /**
+   * Spring constructor: takes the expiry from the live price settings.
+   *
+   * @param redis Redis template with string keys and values
+   * @param jsonMapper application JSON mapper
+   * @param properties live price settings ({@code cache-ttl})
+   */
+  @Autowired
+  public RedisLatestPriceStore(
+      StringRedisTemplate redis, JsonMapper jsonMapper, LivePriceProperties properties) {
+    this(redis, jsonMapper, properties.cacheTtl());
+  }
+
+  /**
+   * Explicit constructor, used by tests.
+   *
    * @param redis Redis template with string keys and values
    * @param jsonMapper application JSON mapper
    * @param ttl expiry applied on every write

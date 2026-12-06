@@ -17,3 +17,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0010](0010-flyway-schema-and-table-docs.md) | Flyway owns the schema; every table documents why it exists | Accepted |
 | [0011](0011-ui-app-shell-and-routes.md) | Web UI: one app shell with left sidebar, URL routes (React Router) | Proposed |
 | [0012](0012-frontend-stack.md) | Frontend stack (React, Vite, TanStack Query, Lightweight Charts) and dev proxy | Accepted |
+| [0013](0013-stereotype-annotations-over-bean-methods.md) | Stereotype annotations over `@Bean` factory methods | Accepted |

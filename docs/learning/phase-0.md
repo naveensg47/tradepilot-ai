@@ -26,8 +26,9 @@ port, which is why `CandleCloseWatcherTest` can use a Mockito mock instead of De
 
 **Dependency inversion and constructor injection.** Classes receive collaborators through their
 constructor (`CandleIngestor(ExchangeGateway, CandleRepository, Clock)`). No `new` of collaborators,
-no field injection. Spring wiring lives in small `@Configuration` classes, so plain classes stay
-framework-free and easy to unit test.
+no field injection. (Phase 0 wired these with small `@Configuration` classes; since ADR-0013 they
+are `@Service`/`@Repository`/`@Component` classes found by component scanning.) Tests still call
+the constructor directly, so classes stay easy to unit test without starting Spring.
 
 **Repository pattern.** `CandleRepository` hides SQL behind an interface. `JdbcCandleRepository`
 uses plain JDBC with batch upserts: simple, fast for time-series inserts, and the SQL is visible.

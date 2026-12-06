@@ -8,11 +8,13 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
 
 /**
  * PostgreSQL implementation of {@link RefreshTokenRepository} on table {@code refresh_token}. Why
  * that table exists is documented on {@link RefreshToken} and in its database comment (Flyway V4).
  */
+@Repository
 public class JdbcRefreshTokenRepository implements RefreshTokenRepository {
 
   private static final String COLUMNS =

@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
 
 /**
  * Detects candle closes and keeps the candle table gap-free.
@@ -25,6 +26,8 @@ import org.springframework.scheduling.annotation.Scheduled;
  * and publishes a {@link CandleClosedEvent} for the freshly closed candle only, never for
  * historical backfill. ShedLock makes sure only one instance polls when several are running.
  */
+@Component
+@ConditionalOnMarketDataEnabled
 public class CandleCloseWatcher {
 
   private static final Logger log = LoggerFactory.getLogger(CandleCloseWatcher.class);

@@ -14,6 +14,7 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
 
 /**
  * PostgreSQL/TimescaleDB implementation of {@link CandleRepository}. Plain JDBC keeps batch inserts
@@ -22,6 +23,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * <p>Reads and writes table {@code candle}. Why that table exists is documented on {@link
  * ai.tradepilot.common.domain.Candle} and in the table's database comment (Flyway V3).
  */
+@Repository
+@ConditionalOnMarketDataEnabled
 public class JdbcCandleRepository implements CandleRepository {
 
   private static final Logger log = LoggerFactory.getLogger(JdbcCandleRepository.class);

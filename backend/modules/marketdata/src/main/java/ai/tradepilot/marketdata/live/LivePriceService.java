@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
+import org.springframework.stereotype.Service;
 
 /**
  * Owns the live prices of the platform.
@@ -23,6 +24,8 @@ import org.springframework.dao.DataAccessException;
  * depend on this module rather than on the exchange adapter. Read side: answers "what is the price
  * now, and can I trust it?" for the API and, later, the signal tracker.
  */
+@Service
+@ConditionalOnLivePricesEnabled
 public class LivePriceService implements MarketDataListener {
 
   private static final Logger log = LoggerFactory.getLogger(LivePriceService.class);

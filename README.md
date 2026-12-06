@@ -50,7 +50,7 @@ Live prices: [docs/learning/phase-1.md](docs/learning/phase-1.md).
 ## Coding standards
 - Every class and public method has Javadoc; formatting is google-java-format (enforced by Spotless in CI).
 - Records for DTOs and events; `BigDecimal` for all prices and money; `Clock` injected, never `Instant.now()`.
-- Constructor injection only; business classes are plain Java wired by small `@Configuration` classes.
+- Constructor injection only; our classes are Spring stereotypes (`@Service`, `@Repository`, `@Component`), with `@Bean` only for third-party objects ([ADR-0013](docs/adr/0013-stereotype-annotations-over-bean-methods.md)).
 - No business logic in controllers. Every module has its own tests.
 - Logging: DEBUG detail, INFO business milestones, WARN recoverable problems, ERROR needs attention. Never log secrets.
 - Compiler warnings fail the build (`-Werror`).

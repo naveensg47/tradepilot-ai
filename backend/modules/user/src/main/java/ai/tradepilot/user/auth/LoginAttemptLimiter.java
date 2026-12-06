@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
 /**
  * Brute-force protection: after {@code maxFailures} failed logins for one email within the lockout
@@ -15,6 +16,7 @@ import org.slf4j.LoggerFactory;
  * <p>State is in memory, which is enough for one backend instance. With several instances this
  * moves to Redis so all instances share the counters (noted in ADR-0009).
  */
+@Component
 public class LoginAttemptLimiter {
 
   private static final Logger log = LoggerFactory.getLogger(LoginAttemptLimiter.class);
@@ -28,10 +30,11 @@ public class LoginAttemptLimiter {
   private final Map<String, Attempts> attempts = new ConcurrentHashMap<>();
 
   /**
-   * @param settings failure limit and lockout duration
+   * @param properties security settings (failure limit and lockout duration)
    * @param clock time source
    */
-  public LoginAttemptLimiter(SecurityProperties.Login settings, Clock clock) {
+  public LoginAttemptLimiter(SecurityProperties properties, Clock clock) {
+    SecurityProperties.Login settings = properties.login();
     if (settings.maxFailures() < 1) {
       throw new IllegalArgumentException("maxFailures must be >= 1");
     }

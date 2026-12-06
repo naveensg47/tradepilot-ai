@@ -71,7 +71,7 @@ tradepilot-ai/
 |---|---|
 | Comments | Every class and public method has Javadoc that says what it does and why; every entity/table has a comment on why it exists. |
 | Data types | Records for DTOs and events; `BigDecimal` for prices and money; `Instant` in UTC; `Clock` injected, never `Instant.now()`. |
-| Wiring | Constructor injection only. Business classes are plain Java, created by small `@Configuration` classes, so they are easy to unit-test. |
+| Wiring | Constructor injection only. Our own classes are Spring stereotypes (`@Service`, `@Repository`, `@Component`, `@RestController`) found by component scanning; `@Bean` methods only for third-party objects that need configuring (clock, JWT encoder/decoder, password encoder, security filter chain, ShedLock). Feature switches are composed annotations such as `@ConditionalOnLivePricesEnabled`. See ADR-0013. |
 | Layers | No business logic in controllers. Exchange JSON shapes never leave the adapter. |
 | Logging | SLF4J. DEBUG for detail, INFO for business milestones, WARN for recoverable problems, ERROR when someone must act. Never log secrets. A `correlationId` (MDC) ties together one flow. |
 | Formatting | google-java-format via Spotless; CI fails on unformatted code. |
@@ -155,7 +155,7 @@ The only module that knows Delta Exchange. It implements both ports.
 | `CandleIngestor` | Fetches candles for a range through `ExchangeGateway`, keeps only closed ones and upserts them |
 | `CandleCloseWatcher` | Scheduled every `poll-interval` (15 s) under a ShedLock lock: computes the newest candle that should have closed, backfills any gap, publishes `CandleClosedEvent` for the fresh close only |
 | `CandleRepository` / `JdbcCandleRepository` | Port and JDBC implementation; `upsertAll` uses `INSERT ... ON CONFLICT` on the primary key |
-| `MarketDataProperties`, `MarketDataConfiguration` | `tradepilot.marketdata.*` settings and bean wiring |
+| `MarketDataProperties`, `@ConditionalOnMarketDataEnabled` | `tradepilot.marketdata.*` settings and the switch that turns the module's components on or off |
 
 On startup the watcher backfills `backfill-days` (30) of history, so the first analysis has enough data.
 

@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
 /**
  * {@link ExchangeGateway} adapter for Delta Exchange India (Adapter pattern).
@@ -32,6 +33,7 @@ import org.slf4j.LoggerFactory;
  * <p>Market data endpoints are public; order endpoints are signed. Contract specifications are
  * cached per symbol because they rarely change and every order needs the product id.
  */
+@Component
 public class DeltaExchangeGateway implements ExchangeGateway {
 
   /** Venue identifier shared by the REST gateway and the WebSocket stream. */
