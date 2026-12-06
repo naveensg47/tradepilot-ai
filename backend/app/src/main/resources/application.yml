@@ -32,6 +32,18 @@ management:
         enabled: true
 
 tradepilot:
+  security:
+    jwt:
+      # Base64 key of >= 32 bytes. Never commit it: set TRADEPILOT_JWT_SECRET (docs/setup/credentials.md).
+      secret: ${TRADEPILOT_JWT_SECRET:}
+      issuer: tradepilot
+      access-token-ttl: 15m
+    refresh-token-ttl: 14d
+    # Off by default so a deployed instance is not open to anyone; on in the local profile.
+    signup-enabled: ${TRADEPILOT_SIGNUP_ENABLED:false}
+    login:
+      max-failures: 5
+      lockout: 15m
   exchange:
     delta:
       base-url: ${DELTA_BASE_URL:https://cdn-ind.testnet.deltaex.org}
@@ -72,6 +84,12 @@ spring:
   config:
     activate:
       on-profile: local
+tradepilot:
+  security:
+    signup-enabled: ${TRADEPILOT_SIGNUP_ENABLED:true}
+    jwt:
+      # Without TRADEPILOT_JWT_SECRET, use a random key per run (logins reset on restart).
+      allow-ephemeral-secret: true
 logging:
   level:
     ai.tradepilot: DEBUG
