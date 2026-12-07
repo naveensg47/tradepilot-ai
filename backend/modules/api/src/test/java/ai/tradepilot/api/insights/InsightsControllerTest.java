@@ -42,6 +42,8 @@ class InsightsControllerTest {
         .andExpect(jsonPath("$[0].outcome").value("SKIPPED"))
         .andExpect(jsonPath("$[0].skipReason").value("NO_SETUP"))
         .andExpect(jsonPath("$[0].headline").value("Price is extended."))
+        .andExpect(jsonPath("$[0].aiSummary").value("Staying out: the price already ran too far."))
+        .andExpect(jsonPath("$[0].resultUsd").doesNotExist())
         .andExpect(jsonPath("$[0].regime").value("RANGING"));
   }
 
@@ -53,6 +55,8 @@ class InsightsControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.summary.id").value(5))
         .andExpect(jsonPath("$.judgement.reasoning").value("Price is extended."))
+        .andExpect(
+            jsonPath("$.judgement.summary").value("Staying out: the price already ran too far."))
         .andExpect(jsonPath("$.plan").doesNotExist())
         .andExpect(jsonPath("$.tracker").isEmpty());
   }
@@ -82,7 +86,14 @@ class InsightsControllerTest {
         SkipReason.NO_SETUP,
         "Price is extended.",
         new SetupJudgement(
-            false, null, SetupType.NONE, 1, "A pullback", "Price is extended.", List.of()),
+            false,
+            null,
+            SetupType.NONE,
+            1,
+            "A pullback",
+            "Price is extended.",
+            List.of(),
+            "Staying out: the price already ran too far."),
         null,
         "setup-judge-v1",
         null);
