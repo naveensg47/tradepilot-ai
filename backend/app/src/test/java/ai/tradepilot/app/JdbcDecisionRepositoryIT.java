@@ -15,6 +15,7 @@ import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
+import ai.tradepilot.signal.decision.SignalTracking;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.decision.TradeSignal;
 import ai.tradepilot.signal.levels.TradeLevels;
@@ -116,7 +117,7 @@ class JdbcDecisionRepositoryIT {
                 bd("98000")),
             new PositionSize(83, bd("49.80"), bd("7968.00"), bd("0.80"), false),
             bd("10000"),
-            "NEW");
+            SignalTracking.created());
     return new Decision(
         null,
         symbol,

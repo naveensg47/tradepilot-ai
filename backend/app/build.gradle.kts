@@ -16,6 +16,8 @@ dependencies {
     implementation(project(":modules:analysis"))
     implementation(project(":modules:risk"))
     implementation(project(":modules:signal"))
+    // Phase 2a signal tracker (ADR-0019).
+    implementation(project(":modules:tracker"))
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
