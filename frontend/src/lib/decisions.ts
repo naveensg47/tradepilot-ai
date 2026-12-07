@@ -1,4 +1,10 @@
-import type { DecisionSummary, MarketRegime, TradeDirection } from '../api/insightsTypes'
+import type {
+  DecisionSummary,
+  MarketRegime,
+  SignalStatus,
+  TrackerEvent,
+  TradeDirection,
+} from '../api/insightsTypes'
 import type { ChartTimeframe } from '../api/types'
 import { bucketStart, type ChartLevel, type ChartMarker } from './candles'
 
@@ -78,4 +84,44 @@ export function decisionLevels(d: DecisionSummary): ChartLevel[] {
   return lines
     .filter(([price]) => price != null && Number.isFinite(Number(price)))
     .map(([price, title, kind]) => ({ price: Number(price), title: `${title} #${d.id}`, kind }))
+}
+
+/** Plain-words label of each tracker state. */
+export const SIGNAL_STATUS_LABELS: Readonly<Record<SignalStatus, string>> = {
+  NEW: 'Waiting for entry',
+  ACTIVE: 'Active',
+  EXPIRED: 'Expired (entry not reached)',
+  STOPPED: 'Stopped',
+  TARGET_HIT: 'Target 3 hit',
+  TIMED_OUT: 'Timed out',
+}
+
+/** Plain-words label of each tracker step. */
+export const TRACKER_EVENT_LABELS: Readonly<Record<TrackerEvent['type'], string>> = {
+  ACTIVATED: 'Entry reached',
+  TARGET1: 'Target 1 reached',
+  TARGET2: 'Target 2 reached',
+  TARGET3: 'Target 3 reached',
+  STOPPED: 'Stop hit',
+  EXPIRED: 'Expired',
+  TIMED_OUT: 'Time stop',
+}
+
+/**
+ * Short outcome of a signal's paper trade, for example "Stopped · -1R" or "Active".
+ *
+ * @param status tracker state, or null for a skip
+ * @param resultR result in R once closed
+ * @returns the text, or null for a skip
+ */
+export function signalOutcome(status: SignalStatus | null, resultR: string | null): string | null {
+  if (!status) {
+    return null
+  }
+  const label = SIGNAL_STATUS_LABELS[status]
+  if (resultR == null || status === 'EXPIRED') {
+    return label
+  }
+  const r = Number(resultR)
+  return `${label} · ${r > 0 ? '+' : ''}${r}R`
 }

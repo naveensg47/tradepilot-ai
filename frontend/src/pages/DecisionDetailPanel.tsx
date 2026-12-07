@@ -3,14 +3,26 @@ import { useMemo, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/http'
 import { fetchDecision } from '../api/insightsApi'
-import type { DecisionDetail, IndicatorSnapshot } from '../api/insightsTypes'
+import type {
+  DecisionDetail,
+  IndicatorSnapshot,
+  TradePlan,
+  TrackerEvent,
+} from '../api/insightsTypes'
 import type { ChartTimeframe } from '../api/types'
 import { CandleChart } from '../components/CandleChart'
 import { MarketContextPanel } from '../components/MarketContextPanel'
 import { RegimeBadge } from '../components/RegimeBadge'
 import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
-import { decisionLevels, decisionMarkers, directionLabel, SKIP_LABELS } from '../lib/decisions'
+import {
+  decisionLevels,
+  decisionMarkers,
+  directionLabel,
+  signalOutcome,
+  SKIP_LABELS,
+  TRACKER_EVENT_LABELS,
+} from '../lib/decisions'
 import { formatNumber, formatPriceToTick } from '../lib/format'
 
 /**
@@ -136,11 +148,13 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
           </div>
           <p className="mt-2 text-xs text-slate-400">
             Risk {plan.riskAmount} USD of a {plan.referenceEquity} USD reference account, notional{' '}
-            {plan.notional} USD at {plan.leverage}x. Status {plan.status.toLowerCase()}. Orders are
-            placed from Phase 2c, as one bracket order with the stop on the exchange.
+            {plan.notional} USD at {plan.leverage}x. Orders are placed from Phase 2c, as one bracket
+            order with the stop on the exchange.
           </p>
         </section>
       )}
+
+      {plan && <PaperTrade plan={plan} events={detail.tracker} price={price} />}
 
       <DecisionChart detail={detail} tickSize={tickSize} />
 
@@ -165,6 +179,50 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
         </Link>
       </p>
     </Panel>
+  )
+}
+
+/**
+ * How the signal played out as a paper trade (ADR-0019): its state and result, how far the price
+ * went for and against it, and each step with its time.
+ */
+function PaperTrade({
+  plan,
+  events,
+  price,
+}: {
+  plan: TradePlan
+  events: readonly TrackerEvent[]
+  price: (value: string | null | undefined) => string
+}) {
+  return (
+    <section>
+      <h3 className="mb-2 font-medium">Paper trade: {signalOutcome(plan.status, plan.resultR)}</h3>
+      {plan.maxFavourableR != null && (
+        <p className="mb-2 text-sm text-slate-400">
+          Best {plan.maxFavourableR}R in favour, worst {plan.maxAdverseR}R against
+          {plan.bestTarget > 0 ? ` · reached target ${plan.bestTarget}` : ''}
+        </p>
+      )}
+      {events.length === 0 ? (
+        <p className="text-sm text-slate-400">
+          Waiting for the price to reach the entry before the next candle close.
+        </p>
+      ) : (
+        <ol className="space-y-1 text-sm">
+          {events.map((e) => (
+            <li key={`${e.type}-${e.at}`} className="flex gap-3">
+              <span className="w-40 text-slate-400">{new Date(e.at).toLocaleString()}</span>
+              <span>{TRACKER_EVENT_LABELS[e.type]}</span>
+              <span className="font-mono">{price(e.price)}</span>
+              {e.source === 'CANDLE_REPLAY' && (
+                <span className="text-xs text-slate-500">rebuilt from candles</span>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   )
 }
 

@@ -6,7 +6,7 @@ import type { DecisionOutcome } from '../api/insightsTypes'
 import { RegimeBadge } from '../components/RegimeBadge'
 import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
-import { decisionTitle } from '../lib/decisions'
+import { decisionTitle, signalOutcome } from '../lib/decisions'
 import { formatAge } from '../lib/format'
 
 /** List filter tabs. Vetoed decisions arrive with the discipline layer in Phase 2b. */
@@ -108,8 +108,15 @@ export function InsightsPage() {
                       : ''}
                     {d.headline ?? ''}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {d.timeframe} · {formatAge(d.decidedAt, now)}
+                  <p className="mt-1 flex justify-between text-xs text-slate-500">
+                    <span>
+                      {d.timeframe} · {formatAge(d.decidedAt, now)}
+                    </span>
+                    {d.signalStatus && (
+                      <span className="text-slate-300">
+                        {signalOutcome(d.signalStatus, d.resultR)}
+                      </span>
+                    )}
                   </p>
                 </NavLink>
               </li>
