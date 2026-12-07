@@ -32,7 +32,8 @@
   <line x1="311.6" y1="154" x2="378.8" y2="154" stroke="#1f4e79" stroke-width="3"/>
   <text x="398.8" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">90 days</text>
   <text x="480.0" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Custom</text>
-  <line x1="234" y1="155" x2="543.6" y2="155" stroke="#9ca3af" stroke-width="1.0"/>
+  <text x="553.6" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">You vs AI (shadow)</text>
+  <line x1="234" y1="155" x2="708.4" y2="155" stroke="#9ca3af" stroke-width="1.0"/>
   <rect x="1116" y="122" width="140" height="34" rx="6" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2"/>
   <text x="1186.0" y="144.0" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="middle">Export CSV</text>
   <rect x="234.0" y="170" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>

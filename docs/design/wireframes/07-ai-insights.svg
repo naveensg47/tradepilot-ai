@@ -47,7 +47,7 @@
   <text x="248" y="472" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Event blackout: US CPI · 3 h ago</text>
   <rect x="580" y="126" width="676" height="654" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
   <text x="594" y="150" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">BTCUSD · Long · 1h candle closed 12:00</text>
-  <text x="594" y="174" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Strategy v3 · inputs: candles, RSI/EMA/ATR, funding +0.01%, OI rising</text>
+  <text x="594" y="174" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Strategy v3 · regime TRENDING UP (ADX 31) · inputs: RSI/EMA/ATR, funding +0.01%, OI rising</text>
   <text x="594" y="208" font-size="13" fill="#1a1a1a" font-weight="bold" text-anchor="start">Why (from Claude)</text>
   <text x="594" y="232" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">• Price reclaimed EMA 50 on rising volume after a higher low at 66,200.</text>
   <text x="594" y="254" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">• Open interest rising with price; funding neutral, so the long side is not crowded.</text>

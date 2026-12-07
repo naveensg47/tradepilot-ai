@@ -13,14 +13,14 @@ date: "Version 1.1 · 7 December 2026"
 | Version | 1.1 (Markets built in Phase 1; pages re-planned for the autopilot, ADR-0014) |
 | Owner | Naveen |
 | Status | Draft for review |
-| Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation) and ADR-0014 (autonomous trading) in `docs/adr/` |
+| Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation), ADR-0014 (autonomous trading) and ADR-0015 (regime, tilt, debrief, shadow mode) in `docs/adr/` |
 | Sources | Text: `docs/design/src/ui-design.md`. Diagrams: `docs/design/diagrams/12-14*.mmd` (Mermaid; 15 and 16 are shared with the HLD). Wireframes: `docs/design/tools/make_wireframes.py` → `docs/design/wireframes/*.svg`. Regenerate everything with `docs/design/tools/build-docs.sh` |
 
 **How to read this document.** Section 3 is the map of every page. Section 5 shows how a user moves between pages for the two journeys that matter most. Section 6 has one wireframe per page. Section 7 says which phase builds what, so the UI grows side by side with the backend.
 
 **Legend.** In diagrams, dark blue boxes are built and dashed grey boxes are planned. On each wireframe, the badge in the top-right corner names the phase that builds the page: a filled badge means built, a dashed badge means planned. Yellow sticky notes describe behaviour a still picture cannot show.
 
-**Phase numbers.** Phase 1 is built. Later phase numbers follow the HLD roadmap as re-sequenced on 7 December 2026 (ADR-0014): 2 signals and paper autopilot, 3 news, sentiment and backtesting, 4 users, alerts and approval mode, 5 journal, reports and go-live gate, 6 deployment and live trading. If that plan changes, the badges change with it.
+**Phase numbers.** Phase 1 is built. Later phase numbers follow the HLD roadmap as re-sequenced on 7 December 2026 (ADR-0014): 2 signals and paper autopilot, 3 news, sentiment, backtesting and daily debrief, 4 users, alerts, approval mode and tilt detector, 5 journal, reports, go-live gate and shadow mode, 6 deployment and live trading. If that plan changes, the badges change with it.
 
 # Purpose and scope
 
@@ -34,6 +34,7 @@ In scope: the list of pages and their routes, the app shell (top bar and sidebar
 |---|---|
 | Safety is visible | A **TESTNET** (or **LIVE**) badge and the **kill switch** are always in the top bar. The discipline state (active, cooldown, locked) is shown wherever a trade can start. |
 | Discipline over impulse | No screen offers a way around a limit. Loosening a limit shows as "pending until 00:00"; a vetoed trade shows the rule that stopped it. |
+| Coach, don't scold | The tilt pause and the daily debrief speak calmly and name the behaviour or the fact, never blame. The goal is a trader who learns, not one who fights the app. |
 | Show the patience | Skipped and vetoed decisions are listed next to taken ones, so the user sees the system *not* trading, which is most of what discipline looks like. |
 | One click to the market | Search in the top bar jumps to any instrument. Every price, position and signal links to its instrument. |
 | Explain every decision | AI Insights shows the reasoning, the inputs, the levels and size (computed by code) and the discipline result for every decision, never only a verdict. |
@@ -54,13 +55,14 @@ In scope: the list of pages and their routes, the app shell (top bar and sidebar
 | Two-factor code | `/login/2fa` | Enter an authenticator code | 2FA verify endpoint | 4 |
 | Dashboard | `/` | See balance, today's P&L, autopilot state, open positions, latest decisions, watchlist | account summary, positions, decisions, tickers | 4, grows each phase (until then `/` opens Autopilot) |
 | Autopilot | `/autopilot` | See mode and discipline state, limits used today, managed trades and the decision feed; switch mode; kill switch | autopilot status, discipline state, managed trades, decisions (SSE) | 2 |
+| Daily debrief | `/autopilot/debrief/:date` | Read the evening AI summary: what happened, why, and observations offered as proposals to backtest | daily debrief | 3 |
 | Markets | `/markets` | Watch live prices of followed instruments | `/api/v1/market/tickers`, SSE `/stream` | **1 (built)** |
 | Instrument detail | `/markets/:symbol` | Candle chart with decisions marked, order book, funding and open interest; news from Phase 3 | candles, order book, context | 2 |
 | AI Insights | `/insights`, `/insights/:decisionId` | Read every decision (taken, skipped, vetoed) with reasoning, levels, size and discipline result; approve or reject in approval mode | decisions; approve / reject (Phase 4) | 2, approve mode 4 |
 | Positions & Orders | `/positions` | Follow managed trades (stop now, plan state), close a position, read order history | positions, orders (reconciled with Delta) | 2 |
-| Trade | `/trade?symbol=` | Place a manual order; it passes the same discipline layer as the autopilot | discipline pre-check, orders | 4 |
+| Trade | `/trade?symbol=` | Place a manual order; it passes the same discipline layer as the autopilot, and the tilt detector can pause manual trading | discipline pre-check, tilt state, orders | 4 |
 | Strategies & Backtest | `/strategies`, `/strategies/:id` | Strategy versions, backtest results, comparison with a rule-based baseline | strategy versions, backtest runs | 3 |
-| Portfolio / Reports | `/reports` | P&L over time, performance scorecard, go-live readiness, trade journal with notes, CSV export | journal, P&L series, scorecard | 5 |
+| Portfolio / Reports | `/reports` | P&L over time, performance scorecard, go-live readiness, You vs AI (shadow mode), trade journal with notes, CSV export | journal, P&L series, scorecard, shadow trades | 5 |
 | Settings | `/settings/:tab` | Discipline limits, event calendar (admin), exchange connections, notifications, profile, security | discipline profile, pending changes, events, credentials | 2 (exchange keys and notifications 4) |
 
 Routes are real URLs, so the browser Back button works, a page can be bookmarked, and a link in a Telegram alert can open the exact signal (`/insights/41`).
@@ -133,7 +135,16 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 - The page a user checks first. Five tiles: mode, discipline state (with the next reset time), today's P&L, share of the daily loss limit used, trades today and losses in a row.
 - Managed trades shows each trade's current stop and plan state (open, partial, trailing) and the next planned step. Close is always allowed, because it lowers risk.
 - The decision feed lists every candle-close decision with its outcome (taken, skipped, vetoed) and reason, updated live over SSE.
+- Every decision and the Instrument detail header show the market regime (trending up or down, ranging, chaotic). In a chaotic market the feed shows "stayed out" instead of a trade.
+- A "Daily debrief" link opens the evening summary (Phase 3).
 - Controls: mode (Off, Signals only, Autopilot) and the kill switch. Switching to a riskier mode, and resuming after a kill or lockout, takes effect at the next daily reset.
+
+## Daily debrief
+
+![Daily debrief: the evening AI summary and its proposals](../wireframes/12-daily-debrief.png){width=100%}
+
+- Phase 3 in the app, Phase 4 also on Telegram. Written once a day (default 21:00 IST) by one Claude call over the day's stored facts; every number comes from the journal.
+- Observations are proposals. "Send proposal to backtest" creates a draft strategy version; nothing changes in live trading until that version passes backtest and paper trading (ADR-0015).
 
 ## Markets (built in Phase 1)
 
@@ -154,6 +165,7 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 ![Trade with order ticket and live risk check](../wireframes/05-trade.png){width=100%}
 
 - Phase 4. Manual trading stays possible, but through the same discipline layer: during a cooldown or lockout the ticket is disabled and says until when.
+- Tilt detector: revenge patterns in manual trading (an entry soon after a loss, size up after a loss, rising trade rate, a widened stop) pause manual trading for 30 minutes with a calm message naming the behaviour. The autopilot keeps managing open trades.
 - Order types: market, limit and stop-loss; a stop-loss is required. The check panel is computed by the backend as the form changes; Review opens a confirm dialog with the exact order.
 
 ## Positions & Orders
@@ -179,7 +191,8 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 
 ![Portfolio and reports](../wireframes/09-reports.png){width=100%}
 
-- Phase 5. Statistics for a chosen period (expectancy, win rate, average R, maximum drawdown), cumulative P&L, the go-live readiness checklist (HLD section "Go-live gate"), and the trade journal where the user adds a note to each closed trade. CSV export.
+- Phase 5. The **You vs AI** tab compares the user's own trades with shadow mode: the AI trading a simulated copy of the account on the same live prices, never placing orders. Same metrics side by side, plus the trades where the two disagreed.
+- Statistics for a chosen period (expectancy, win rate, average R, maximum drawdown), cumulative P&L, the go-live readiness checklist (HLD section "Go-live gate"), and the trade journal where the user adds a note to each closed trade. CSV export.
 
 ## Settings
 
@@ -200,9 +213,10 @@ Each phase builds its pages side by side with the backend that feeds them, as se
 | 2a | App shell and routing; Sign in; Instrument detail; AI Insights (decisions, read only); "+ Follow" on Markets | Auth (built), candles and context API, decisions API and SSE events |
 | 2b | Settings › Discipline and Event calendar; kill switch in the top bar; discipline state badge | Discipline profile, pending changes, events, kill switch endpoints |
 | 2c | Autopilot page; Positions & Orders | Autopilot status, managed trades, positions and orders (reconciled), decision feed (SSE) |
-| 3 | Strategies & Backtest; news and sentiment on Instrument detail and AI Insights | Backtest runs, strategy versions, news and sentiment |
-| 4 | Sign up, two-factor, Dashboard, Trade, approve mode on AI Insights, Settings › Exchange connections and Notifications | Multi-user, encrypted keys, approvals, Telegram link, manual orders |
-| 5 | Portfolio / Reports, trade journal, go-live readiness | Journal, P&L series, scorecard |
+| 2a (addition) | Regime label on Instrument detail, AI Insights and the decision feed | Regime on each analysis run |
+| 3 | Strategies & Backtest (with regime playbooks); news and sentiment on Instrument detail and AI Insights; Daily debrief | Backtest runs, strategy versions, news and sentiment, daily debrief |
+| 4 | Sign up, two-factor, Dashboard, Trade with the tilt pause, approve mode on AI Insights, Settings › Exchange connections and Notifications | Multi-user, encrypted keys, approvals, Telegram link and debrief, manual orders, tilt detector |
+| 5 | Portfolio / Reports, trade journal, go-live readiness, You vs AI | Journal, P&L series, scorecard, shadow trades |
 | 6 | LIVE badge and live-mode confirmations | Live trading switch behind the go-live gate |
 
 # Concepts used
@@ -216,6 +230,8 @@ Each phase builds its pages side by side with the backend that feeds them, as se
 | Client-side routing | The browser URL selects which page component renders, without a full page reload. Planned with React Router (ADR-0011). |
 | Protected route | A route that redirects to sign-in when there is no valid session. |
 | Kill switch | One control that stops all trading at once: cancels orders, closes positions and locks trading until the next reset. |
+| Market regime | The kind of market right now (trending, ranging, chaotic); shown as a label wherever decisions appear. |
+| Tilt pause | A short, unskippable break in manual trading when revenge patterns are detected. |
 | Decision feed | A live list of what the autopilot decided at each candle close and why, including skips and vetoes. |
 
 To explore: open any `docs/design/wireframes/*.svg` on GitHub to see a page; change a page in `tools/make_wireframes.py` and run `tools/render-wireframes.sh` to see the effect.

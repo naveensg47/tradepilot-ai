@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="Arial, Helvetica, sans-serif">
+  <title>Daily debrief</title>
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <rect x="0" y="0" width="1280" height="56" rx="0" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="24" y="35" font-size="18" fill="#ffffff" font-weight="bold" text-anchor="start">TradePilot AI</text>
+  <rect x="300" y="12" width="400" height="32" rx="16" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="318" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, XAUTUSD...)</text>
+  <rect x="716" y="13" width="130" height="30" rx="15" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <text x="781" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">■ Kill switch</text>
+  <rect x="860" y="15" width="120" height="26" rx="13" fill="#2d6aa3" stroke="#2d6aa3" stroke-width="1.2"/>
+  <text x="920" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">TESTNET</text>
+  <text x="1000" y="33" font-size="13" fill="#bbf7d0" font-weight="normal" text-anchor="start">● Live</text>
+  <text x="1080" y="33" font-size="15" fill="#ffffff" font-weight="normal" text-anchor="start">🔔</text>
+  <text x="1120" y="33" font-size="14" fill="#ffffff" font-weight="normal" text-anchor="start">Naveen ▾</text>
+  <rect x="0" y="56" width="210" height="744" rx="0" fill="#f3f4f6" stroke="#f3f4f6" stroke-width="1.2"/>
+  <text x="26" y="98" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Dashboard</text>
+  <rect x="10" y="120" width="190" height="34" rx="6" fill="#dbe9f6" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="26" y="142" font-size="14" fill="#1f4e79" font-weight="bold" text-anchor="start">Autopilot</text>
+  <text x="26" y="186" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Markets</text>
+  <text x="26" y="230" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">AI Insights</text>
+  <text x="26" y="274" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Positions &amp; Orders</text>
+  <text x="26" y="318" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Trade</text>
+  <text x="26" y="362" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Strategies &amp; Backtest</text>
+  <text x="26" y="406" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Portfolio / Reports</text>
+  <text x="26" y="450" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Settings</text>
+  <text x="26" y="776" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Feed: Delta ● connected</text>
+  <text x="234" y="98" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">Autopilot › Daily debrief</text>
+  <rect x="1044.8" y="70" width="211.20000000000002" height="26" rx="13" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="1150.3999999999999" y="88" font-size="12" fill="#1f4e79" font-weight="bold" text-anchor="middle">Phase 3 (Telegram Phase 4)</text>
+  <text x="244" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Sun 06 Dec</text>
+  <text x="348.0" y="144" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="start">Mon 07 Dec</text>
+  <line x1="342.0" y1="154" x2="432.0" y2="154" stroke="#1f4e79" stroke-width="3"/>
+  <text x="452.0" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Today</text>
+  <line x1="234" y1="155" x2="508.0" y2="155" stroke="#9ca3af" stroke-width="1.0"/>
+  <rect x="234.0" y="170" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248.0" y="194" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Day P&amp;L</text>
+  <text x="248.0" y="226" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">+₹ 840</text>
+  <text x="248.0" y="246" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">+0.84%</text>
+  <rect x="441.6" y="170" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="455.6" y="194" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Taken</text>
+  <text x="455.6" y="226" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">2</text>
+  <text x="455.6" y="246" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">1 win · 1 loss</text>
+  <rect x="649.2" y="170" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="663.2" y="194" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Skipped / vetoed</text>
+  <text x="663.2" y="226" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">9 / 2</text>
+  <text x="663.2" y="246" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">4 chaotic, 3 no setup</text>
+  <rect x="856.8" y="170" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="870.8" y="194" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Regime</text>
+  <text x="870.8" y="226" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">Trend → range</text>
+  <text x="870.8" y="246" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">BTCUSD at 15:00</text>
+  <rect x="1064.4" y="170" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="1078.4" y="194" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Discipline</text>
+  <text x="1078.4" y="226" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">No trips</text>
+  <text x="1078.4" y="246" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">loss limit 22% used</text>
+  <rect x="234" y="276" width="633.64" height="504" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248" y="300" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">What happened and why (written by Claude from stored facts)</text>
+  <text x="248" y="340" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">• BTCUSD long at 10:00 in a clean uptrend reached T1, then trailed out at +1.8R.</text>
+  <text x="248" y="366" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">• XAUTUSD short at 13:00 was stopped (−1R) when US data moved gold sharply;</text>
+  <text x="260" y="392" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">the blackout window ended 30 min before the spike.</text>
+  <text x="248" y="418" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">• From 15:00 BTCUSD went sideways; the regime switched to RANGING and</text>
+  <text x="260" y="444" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">three setups were skipped for R:R below 1.5.</text>
+  <text x="248" y="470" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">• Four XAUTUSD candles were CHAOTIC (ATR above the 95th percentile): stayed out.</text>
+  <rect x="248" y="516" width="605.64" height="52" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="258" y="538" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Every number comes from the journal, not from the AI.</text>
+  <text x="258" y="556" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Sections: what happened · why · observations.</text>
+  <rect x="883.64" y="276" width="372.36" height="504" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="897.64" y="300" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Observations (proposals only)</text>
+  <text x="897.64" y="340" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Gold losses cluster within 1 h of US</text>
+  <text x="897.64" y="362" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">data. Proposal: widen blackout to 60 min.</text>
+  <text x="897.64" y="384" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start"></text>
+  <text x="897.64" y="406" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">Skipped range setups would have won</text>
+  <text x="897.64" y="428" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">4 of 6 this week. Proposal: test the</text>
+  <text x="897.64" y="450" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">mean-reversion playbook (Phase 3).</text>
+  <rect x="897.64" y="486" width="344.36" height="34" rx="6" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="1069.82" y="508.0" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="middle">Send proposal to backtest</text>
+  <rect x="897.64" y="536" width="344.36" height="70" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="907.64" y="558" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Nothing changes by itself: a proposal</text>
+  <text x="907.64" y="576" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">becomes a new strategy version that</text>
+  <text x="907.64" y="594" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">must pass backtest and paper trading.</text>
+</svg>

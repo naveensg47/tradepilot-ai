@@ -13,20 +13,21 @@ flowchart TB
     shell --> markets["3 · Markets<br/>price cards +<br/>live chart<br/><b>Built (Phase 1)</b>"]
     shell --> ai["4 · AI Insights<br/><i>Phase 2 taken + skipped<br/>Phase 4 approve mode</i>"]
     shell --> pos["5 · Positions<br/>&amp; Orders<br/><i>Phase 2</i>"]
-    shell --> trade["6 · Trade<br/>manual orders,<br/>same discipline<br/><i>Phase 4</i>"]
+    shell --> trade["6 · Trade<br/>manual orders,<br/>same discipline,<br/>tilt detector<br/><i>Phase 4</i>"]
     shell --> strat["7 · Strategies<br/>&amp; Backtest<br/><i>Phase 3</i>"]
     shell --> rep["8 · Portfolio /<br/>Reports<br/><i>Phase 5</i>"]
     shell --> set["9 · Settings<br/><i>Phase 2</i>"]
 
     auto --> autoParts["Discipline meters<br/>Managed trades<br/>Decision feed"]
+    auto --> debrief["Daily debrief<br/><i>Phase 3</i>"]
     markets --> detail["Instrument detail<br/>candles, order book<br/><i>Phase 2 (news: 3)</i>"]
     ai --> aiDetail["Decision detail<br/>reasoning, levels,<br/>discipline result"]
     pos --> posTabs["Positions<br/>Open orders<br/>Order history"]
     strat --> bt["Backtest results<br/>strategy versions"]
-    rep --> journal["P&amp;L, scorecard<br/>Trade journal<br/>Go-live readiness"]
+    rep --> journal["P&amp;L, scorecard<br/>Trade journal<br/>Go-live readiness<br/>You vs AI (shadow)"]
     set --> setTabs["Discipline <i>(2)</i><br/>Profile, Security <i>(2; 2FA 4)</i><br/>Event calendar <i>(2, admin)</i><br/>Exchange connections <i>(4)</i><br/>Notifications <i>(4)</i>"]
 
     classDef built fill:#1f4e79,color:#fff,stroke:#0b2545
     classDef planned fill:#ffffff,stroke:#999,stroke-dasharray:4 3,color:#333
     class markets built
-    class signup,login,twofa,shell,dash,auto,autoParts,detail,trade,pos,ai,strat,rep,set,posTabs,aiDetail,bt,journal,setTabs planned
+    class signup,login,twofa,shell,dash,auto,autoParts,debrief,detail,trade,pos,ai,strat,rep,set,posTabs,aiDetail,bt,journal,setTabs planned

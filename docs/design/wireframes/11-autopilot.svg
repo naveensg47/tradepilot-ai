@@ -81,7 +81,7 @@
   <text x="248" y="504" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">12:00</text>
   <text x="304" y="504" font-size="13" fill="#166534" font-weight="normal" text-anchor="start">BTCUSD long TAKEN · conviction 72% · R:R 2.0 · size 10 (0.5%)</text>
   <text x="248" y="538" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">11:00</text>
-  <text x="304" y="538" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">XAUTUSD SKIPPED · no setup (range, low volume)</text>
+  <text x="304" y="538" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">XAUTUSD SKIPPED · regime CHAOTIC (ATR 97th percentile)</text>
   <text x="248" y="572" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">10:00</text>
   <text x="304" y="572" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">BTCUSD SKIPPED · R:R 1.2 below 1.5</text>
   <text x="248" y="606" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">09:00</text>
