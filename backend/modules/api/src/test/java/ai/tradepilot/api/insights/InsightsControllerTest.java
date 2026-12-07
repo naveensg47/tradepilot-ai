@@ -14,6 +14,7 @@ import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.signal.decision.SkipReason;
+import ai.tradepilot.tracker.SignalTrackingRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -27,8 +28,9 @@ class InsightsControllerTest {
 
   private static final Instant OPEN = Instant.parse("2026-12-07T09:00:00Z");
   private final DecisionRepository repository = mock(DecisionRepository.class);
+  private final SignalTrackingRepository tracking = mock(SignalTrackingRepository.class);
   private final MockMvc mvc =
-      MockMvcBuilders.standaloneSetup(new InsightsController(repository)).build();
+      MockMvcBuilders.standaloneSetup(new InsightsController(repository, tracking)).build();
 
   @Test
   void listsSkippedDecisionsWithTheirReason() throws Exception {
@@ -51,7 +53,8 @@ class InsightsControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.summary.id").value(5))
         .andExpect(jsonPath("$.judgement.reasoning").value("Price is extended."))
-        .andExpect(jsonPath("$.plan").doesNotExist());
+        .andExpect(jsonPath("$.plan").doesNotExist())
+        .andExpect(jsonPath("$.tracker").isEmpty());
   }
 
   @Test

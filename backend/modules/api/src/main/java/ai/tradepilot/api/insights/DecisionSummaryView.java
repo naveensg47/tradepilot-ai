@@ -25,6 +25,8 @@ import java.time.Instant;
  * @param target2 second target of a signal
  * @param target3 third target of a signal
  * @param rewardToRisk reward-to-risk of a signal
+ * @param signalStatus tracker state of a signal (NEW, ACTIVE, STOPPED...)
+ * @param resultR result in R once the signal's paper trade closed
  */
 public record DecisionSummaryView(
     long id,
@@ -43,7 +45,9 @@ public record DecisionSummaryView(
     String target1,
     String target2,
     String target3,
-    String rewardToRisk) {
+    String rewardToRisk,
+    String signalStatus,
+    String resultR) {
 
   /** Converts a decision. */
   public static DecisionSummaryView from(Decision d) {
@@ -69,6 +73,8 @@ public record DecisionSummaryView(
         s == null ? null : Decimals.text(s.levels().target1()),
         s == null ? null : Decimals.text(s.levels().target2()),
         s == null ? null : Decimals.text(s.levels().target3()),
-        s == null ? null : Decimals.text(s.levels().rewardToRisk()));
+        s == null ? null : Decimals.text(s.levels().rewardToRisk()),
+        s == null ? null : s.tracking().status().name(),
+        s == null ? null : Decimals.text(s.tracking().resultR()));
   }
 }

@@ -6,7 +6,11 @@ import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.api.market.Decimals;
 import ai.tradepilot.api.market.MarketContextView;
 import ai.tradepilot.signal.decision.Decision;
+import ai.tradepilot.signal.decision.SignalTracking;
 import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.tracker.SignalEvent;
+import java.time.Instant;
+import java.util.List;
 
 /**
  * Everything about one decision for the AI Insights detail panel: what the system saw (regime,
@@ -22,6 +26,7 @@ import ai.tradepilot.signal.decision.TradeSignal;
  * @param ai model, tokens and latency of the AI call
  * @param promptVersion version of the AI prompt
  * @param plan the trade plan of a signal
+ * @param tracker steps of the signal's paper trade, oldest first (empty for a skip)
  */
 public record DecisionDetailView(
     DecisionSummaryView summary,
@@ -33,10 +38,16 @@ public record DecisionDetailView(
     SetupJudgement judgement,
     AiCallInfo ai,
     String promptVersion,
-    PlanView plan) {
+    PlanView plan,
+    List<TrackerEventView> tracker) {
 
-  /** Converts a decision. */
-  public static DecisionDetailView from(Decision d) {
+  /**
+   * Converts a decision.
+   *
+   * @param d the decision
+   * @param events its signal's tracker steps
+   */
+  public static DecisionDetailView from(Decision d, List<SignalEvent> events) {
     return new DecisionDetailView(
         DecisionSummaryView.from(d),
         d.regimeReason(),
@@ -47,7 +58,25 @@ public record DecisionDetailView(
         d.judgement(),
         d.aiCall(),
         d.promptVersion(),
-        d.signal() == null ? null : PlanView.from(d.signal()));
+        d.signal() == null ? null : PlanView.from(d.signal()),
+        events.stream().map(TrackerEventView::from).toList());
+  }
+
+  /**
+   * One step of the signal's paper trade.
+   *
+   * @param type ACTIVATED, TARGET1-3, STOPPED, EXPIRED or TIMED_OUT
+   * @param price price of the step
+   * @param at when it happened
+   * @param source LIVE or CANDLE_REPLAY
+   */
+  public record TrackerEventView(String type, String price, Instant at, String source) {
+
+    /** Converts a stored event. */
+    static TrackerEventView from(SignalEvent e) {
+      return new TrackerEventView(
+          e.type().name(), Decimals.text(e.price()), e.at(), e.source().name());
+    }
   }
 
   /**
@@ -68,7 +97,14 @@ public record DecisionDetailView(
    * @param notional position value
    * @param leverage notional over equity
    * @param referenceEquity equity the size was computed for
-   * @param status lifecycle state
+   * @param status tracker state: NEW, ACTIVE, EXPIRED, STOPPED, TARGET_HIT or TIMED_OUT
+   * @param bestTarget highest target reached (0-3)
+   * @param activatedAt when the price reached the entry
+   * @param closedAt when the paper trade ended
+   * @param exitPrice price it ended at
+   * @param resultR result in R
+   * @param maxFavourableR furthest favourable move in R
+   * @param maxAdverseR furthest adverse move in R
    */
   public record PlanView(
       String direction,
@@ -86,10 +122,18 @@ public record DecisionDetailView(
       String notional,
       String leverage,
       String referenceEquity,
-      String status) {
+      String status,
+      int bestTarget,
+      Instant activatedAt,
+      Instant closedAt,
+      String exitPrice,
+      String resultR,
+      String maxFavourableR,
+      String maxAdverseR) {
 
     /** Converts a signal. */
     static PlanView from(TradeSignal s) {
+      SignalTracking t = s.tracking();
       return new PlanView(
           s.direction().name(),
           s.setupType().name(),
@@ -106,7 +150,14 @@ public record DecisionDetailView(
           Decimals.text(s.size().notional()),
           Decimals.text(s.size().leverage()),
           Decimals.text(s.referenceEquity()),
-          s.status());
+          t.status().name(),
+          t.bestTarget(),
+          t.activatedAt(),
+          t.closedAt(),
+          Decimals.text(t.exitPrice()),
+          Decimals.text(t.resultR()),
+          Decimals.text(t.maxFavourableR()),
+          Decimals.text(t.maxAdverseR()));
     }
   }
 }
