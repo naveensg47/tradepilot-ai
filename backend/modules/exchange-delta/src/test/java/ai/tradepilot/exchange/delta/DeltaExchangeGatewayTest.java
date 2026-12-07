@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.OrderSide;
@@ -119,6 +120,41 @@ class DeltaExchangeGatewayTest {
     LoggedRequest request = DELTA.getAllServeEvents().getFirst().getRequest();
     assertThat(request.getHeader("User-Agent")).isEqualTo("TradePilotAI-test");
     assertThat(request.containsHeader("signature")).isFalse();
+  }
+
+  @Test
+  void derivativesStatsComeFromThePublicTicker() {
+    DELTA.stubFor(
+        get("/v2/tickers/XAUTUSD")
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":{"symbol":"XAUTUSD","close":2650.5,"mark_price":"2650.7",
+                     "timestamp":1725865012000000,"funding_rate":"0.0125","oi_contracts":"18000",
+                     "oi_value_usd":"4771260","oi_change_usd_6h":"-120000.5"}}
+                    """)));
+
+    DerivativesStats stats = gateway.getDerivativesStats("XAUTUSD");
+
+    assertThat(stats.fundingRatePct()).isEqualByComparingTo("0.0125");
+    assertThat(stats.openInterestContracts()).isEqualByComparingTo("18000");
+    assertThat(stats.openInterestUsd()).isEqualByComparingTo("4771260");
+    assertThat(stats.openInterestChangeUsd6h()).isEqualByComparingTo("-120000.5");
+    assertThat(stats.timestamp()).isEqualTo(Instant.ofEpochSecond(1725865012L));
+  }
+
+  @Test
+  void derivativesStatsToleratesMissingFields() {
+    DELTA.stubFor(
+        get("/v2/tickers/BTCUSD")
+            .willReturn(
+                okJson("{\"success\":true,\"result\":{\"symbol\":\"BTCUSD\",\"close\":1}}")));
+
+    DerivativesStats stats = gateway.getDerivativesStats("BTCUSD");
+
+    assertThat(stats.symbol()).isEqualTo("BTCUSD");
+    assertThat(stats.fundingRatePct()).isNull();
+    assertThat(stats.openInterestUsd()).isNull();
   }
 
   @Test
