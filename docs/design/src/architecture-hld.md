@@ -120,11 +120,11 @@ Modules publish domain events such as `CandleClosedEvent`, `TickerUpdatedEvent` 
 | `exchange-delta` | Delta adapter: REST client (signing, rate limit, retry, error translation), WebSocket stream (heartbeat, reconnect), mapping Delta JSON to domain records | Built (REST Phase 0, WebSocket Phase 1) |
 | `marketdata` | Candle backfill and candle-close detection, `CandleClosedEvent`; live price cache in Redis, `TickerUpdatedEvent`, feed status | Built |
 | `api` | REST controllers and the SSE price stream under `/api/v1`; later all user-facing endpoints | Built (market and auth endpoints) |
-| `context` | Market context for each decision: funding rate and open interest (Phase 2), news, sentiment and the economic calendar behind swappable ports (Phase 3) | Phase 2-3 |
-| `analysis` | Indicators (ta4j), market regime classifier, market snapshot plus context, Claude call, output validation; also re-judges open trades at each candle close; regime playbooks (Phase 3) | Phase 2a |
-| `signal` | Entry, stop-loss and targets by code, reward-to-risk filter, confidence, signal creation; stores skipped setups with the reason | Phase 2a |
+| `context` | Market context for each decision: funding rate and open interest (Phase 2), news, sentiment and the economic calendar behind swappable ports (Phase 3) | Funding and OI built (2a); rest Phase 3 |
+| `analysis` | Indicators (ta4j), market regime classifier, market snapshot plus context, Claude call, output validation; also re-judges open trades at each candle close; regime playbooks (Phase 3) | Built (2a); trade re-judging 2c, playbooks 3 |
+| `signal` | Entry, stop-loss and targets by code, reward-to-risk filter, confidence, signal creation; stores skipped setups with the reason | Built (2a) |
 | `tracker` | Moves each signal through its lifecycle using live prices | Phase 2a |
-| `risk` | Discipline layer (daily loss lockout, trade caps, cooldown, no size-up after a loss, event blackout, delayed loosening), pre-trade checks, position sizing, kill switch; tilt detector for manual trades (Phase 4) | Phase 2b |
+| `risk` | Discipline layer (daily loss lockout, trade caps, cooldown, no size-up after a loss, event blackout, delayed loosening), pre-trade checks, position sizing, kill switch; tilt detector for manual trades (Phase 4) | Position sizing built (2a); rest 2b |
 | `execution` | Autopilot: fan-out by trading mode, bracket orders, idempotent client order ids; trade manager (partial exit, break-even, ATR trailing stop, time stop, early exit); optional approvals | Phase 2c (approvals Phase 4) |
 | `reconciliation` | Syncs orders and positions with the exchange every minute and at startup; a mismatch pauses the account | Phase 2c |
 | `backtest` | Replays stored candles through the same signal, discipline and trade-manager code with simulated fills and fees; strategy versions and their results; the simulated broker is reused by shadow mode | Phase 3 |
@@ -154,6 +154,10 @@ At startup the backend seeds prices over REST, then opens one WebSocket to Delta
 One analysis runs per instrument per candle close and is shared by every account. It first labels the market regime; a chaotic market is skipped without an AI call, so AI cost stays flat as users grow. A valid setup becomes a signal with code-computed levels. Each account then handles the signal according to its trading mode; in `AUTOPILOT` the discipline layer and the pre-trade risk checks run with the live price, and only then is a bracket order placed. Every branch, including "no setup", "R:R too low" and every veto, is written to the database with its reason, so any outcome can be explained on the AI Insights and Autopilot pages.
 
 ![Autopilot decision pipeline](../diagrams/07-signal-pipeline.png){width=100%}
+
+**Built in Phase 2a (ADR-0016).** `DecisionPipeline` listens to `CandleClosedEvent` on a virtual thread, so the candle watcher never waits for Claude. It loads the last 300 or more closed candles, computes the ta4j indicator snapshot, classifies the regime, reads funding and open interest (an outage only drops them from the prompt), asks the `SetupJudge` port (Claude, with a validated JSON schema and a daily call budget), then computes stop, targets, reward-to-risk and size in code. The run and any signal are stored in one transaction in `analysis_run` and `signal`; a unique key on symbol, timeframe and candle open time makes a replayed candle a no-op. `SignalCreatedEvent` is published after the commit.
+
+**Orders reach Delta immediately (requirement, built in 2c).** Every trade the application decides to take is sent to Delta at once as a bracket order: the entry together with its stop-loss (and take-profit) on the exchange, never a local queue or a stop held only in memory. The 2c `execution` module handles `SignalCreatedEvent` straight away, runs the discipline and pre-trade checks with the live price, and places the bracket in the same flow. If the exchange rejects the order, nothing is retried silently: the rejection is logged, shown on the Autopilot page, and the signal is marked as not taken.
 
 ## Discipline layer (Phase 2)
 
@@ -222,7 +226,8 @@ The autopilot is disciplined by construction; the person using it is not. These 
 | PostgreSQL (TimescaleDB hypertable) | `candle`: OHLCV per symbol, timeframe, open time | Permanent | Time-series queries with plain SQL; automatic time partitioning (30-day chunks) |
 | PostgreSQL | `shedlock`: lock rows for scheduled jobs | Short | Single runner across instances, no extra infrastructure |
 | PostgreSQL | `app_user`, `refresh_token` (security baseline) | Permanent | Accounts and sessions |
-| PostgreSQL (planned) | Credentials (encrypted), discipline profiles and events (including tilt), pending setting changes, economic events, market context, analysis runs (with regime), signals, decisions, managed trades, orders, fills, notifications, positions, strategy versions, backtest runs, daily debriefs, shadow trades | Permanent, audit tables append-only | Transactions and constraints (for example unique client order id) |
+| PostgreSQL | `analysis_run` (one row per symbol, timeframe and closed candle: regime, indicators, AI verdict, outcome and skip reason) and `signal` (code-computed entry, stop, targets, size) (Phase 2a) | Permanent, append-only | Explains every decision on the AI Insights page; idempotent per candle |
+| PostgreSQL (planned) | Credentials (encrypted), discipline profiles and events (including tilt), pending setting changes, economic events, market context, account decisions, managed trades, orders, fills, notifications, positions, strategy versions, backtest runs, daily debriefs, shadow trades | Permanent, audit tables append-only | Transactions and constraints (for example unique client order id) |
 | Redis | `tradepilot:ticker:<SYMBOL>`: latest ticker as JSON | 10-minute expiry | Fast shared read; the expiry means an outage can never serve hours-old prices |
 
 ## Data model
@@ -288,7 +293,7 @@ The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014
 |---|---|---|
 | 0: Foundation | Module structure, Delta REST adapter, candle backfill and close events, CI | Done (PR 1) |
 | 1: Live prices | Delta WebSocket, Redis cache, REST + SSE API; first web UI with live price cards and chart; security baseline (JWT sign-in) | Done (PRs 2-6, 8-10) |
-| 2: Signals and paper autopilot (testnet) | **2a Signals:** ta4j indicators, market regime classifier (stay out when chaotic), funding rate and open interest, Claude decision with schema validation, code-computed levels, signals and skipped setups, tracker. UI: app shell and routes, sign-in, Instrument detail, AI Insights. **2b Discipline:** discipline layer and pre-trade checks, position sizing, manual event calendar, kill switch, delayed loosening. UI: Settings › Discipline. **2c Autopilot:** trading modes, bracket orders on the testnet, trade manager, reconciliation, audit log. UI: Autopilot page, Positions & Orders. | Next |
+| 2: Signals and paper autopilot (testnet) | **2a Signals:** ta4j indicators, market regime classifier (stay out when chaotic), funding rate and open interest, Claude decision with schema validation, code-computed levels, signals and skipped setups, tracker. UI: app shell and routes, sign-in, Instrument detail, AI Insights. **2b Discipline:** discipline layer and pre-trade checks, position sizing, manual event calendar, kill switch, delayed loosening. UI: Settings › Discipline. **2c Autopilot:** trading modes, bracket orders on the testnet, trade manager, reconciliation, audit log. UI: Autopilot page, Positions & Orders. | In progress: 2a decision pipeline built (ADR-0016); tracker and 2a UI next |
 | 3: News, sentiment, backtesting and debrief | News and sentiment feeds and an automatic economic calendar behind ports, added to the AI's context; backtest engine with simulated fills and fees; strategy versions; **regime playbooks** (trend-following, mean reversion, stay out) proven per regime; **daily AI debrief**. UI: Strategies & Backtest, news on Instrument detail, Daily debrief page. | Planned |
 | 4: Users, alerts and approval mode | Sign-up, encrypted per-user exchange keys, per-user fan-out, Telegram alerts and kill switch command, optional approve-each-trade mode (web and Telegram), manual Trade page behind the same discipline checks, **tilt detector** for manual trades, debrief on Telegram, Dashboard, 2FA. | Planned |
 | 5: Journal, reports and go-live gate | Trade journal with notes, P&L, performance scorecard (expectancy, win rate, profit factor, maximum drawdown, discipline record), go-live readiness check; **shadow mode** (AI's simulated twin compared with the user's own trades). UI: Portfolio / Reports with a You vs AI tab. | Planned |
@@ -329,6 +334,7 @@ Going live starts at a quarter of the normal risk per trade for the first two we
 | 0013 | Stereotype annotations over `@Bean` factory methods |
 | 0014 | Autonomous trading (autopilot) behind a non-overridable discipline layer; proof ladder before live |
 | 0015 | Market regime switch, tilt detector, daily AI debrief and shadow mode |
+| 0016 | Phase 2a decision pipeline: ta4j indicators, code regime classifier, Claude judges via the SDK with structured output, code sets levels and size |
 
 Each ADR in `docs/adr/` records the context, the alternatives and the consequences.
 

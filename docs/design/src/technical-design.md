@@ -34,6 +34,8 @@ This document describes how the system is built: technology versions, repository
 | Frontend | React, TypeScript, Vite, Tailwind CSS, TanStack Query, Lightweight Charts | React 19, Query 5, Charts 5 | Fast dashboard; canvas charts built for financial data |
 | Frontend quality | oxlint, Prettier, Vitest, Testing Library | see `frontend/package.json` | Fast lint and tests |
 | Backend quality | Spotless (google-java-format), `-Werror`, JUnit 5, Mockito, WireMock, Testcontainers | Spotless 8.12, WireMock 3.13 | Consistent code; tests at every level |
+| Indicators | ta4j (`DoubleNumFactory`) | 0.22.6 (0.22.7+ needs Java 25) | Mature, tested indicator library (ADR-0016) |
+| AI | Anthropic Java SDK (`com.anthropic:anthropic-java`), structured output | 3.17.0, model `claude-opus-5-5` | Typed schema-validated verdicts, retries and timeouts built in (ADR-0016) |
 | CI | GitHub Actions | - | Free for this repository |
 
 # Repository and build structure
@@ -93,6 +95,8 @@ The shared core every module depends on. It has no Spring dependency.
 | `Timeframe` | Supported candle intervals (1m up to 4h and longer) with their duration and boundary maths |
 | `OrderRequest`, `OrderSide`, `OrderType` | A validated request to place an order |
 | `ExchangeOrder`, `OrderState` | An order as the exchange reports it |
+| `DerivativesStats` | Funding rate (%), open interest (contracts and USD), 6-hour OI change, mark price (Phase 2a) |
+| `Direction` | `LONG` or `SHORT`, with entry side, exit side and sign (Phase 2a) |
 
 ## Ports
 
@@ -100,7 +104,7 @@ The shared core every module depends on. It has no Spring dependency.
 
 | Port | Style | Methods |
 |---|---|---|
-| `ExchangeGateway` | Request / response (pull) | `exchangeId()`, `getInstrument`, `getTicker`, `getCandles`, `placeOrder`, `cancelOrder` |
+| `ExchangeGateway` | Request / response (pull) | `exchangeId()`, `getInstrument`, `getTicker`, `getCandles`, `getDerivativesStats`, `placeOrder`, `cancelOrder` |
 | `MarketDataStream` | Subscription (push) | `exchangeId()`, `start(symbols, listener)`, `stop()`, `state()` |
 | `MarketDataListener` | Callback implemented by the consumer | `onTicker(Ticker)`, `onStateChanged(StreamState)` |
 
@@ -154,11 +158,13 @@ The only module that knows Delta Exchange. It implements both ports.
 | Class | Responsibility |
 |---|---|
 | `CandleIngestor` | Fetches candles for a range through `ExchangeGateway`, keeps only closed ones and upserts them |
-| `CandleCloseWatcher` | Scheduled every `poll-interval` (15 s) under a ShedLock lock: computes the newest candle that should have closed, backfills any gap, publishes `CandleClosedEvent` for the fresh close only |
+| `CandleCloseWatcher` | Scheduled every `poll-interval` (15 s) under a ShedLock lock: for each symbol in `symbols`, computes the newest candle that should have closed, backfills any gap, publishes `CandleClosedEvent` for the fresh close only. One failing symbol never blocks the others; older history is topped up once per symbol |
 | `CandleRepository` / `JdbcCandleRepository` | Port and JDBC implementation; `upsertAll` uses `INSERT ... ON CONFLICT` on the primary key |
+| `InstrumentCatalog` | Contract specifications (tick size) of the followed symbols, cached for an hour (Phase 2a) |
+| `CandleQueryService` | Chart candles: the stored timeframe from the database, other timeframes from the exchange with a 30-second cache, at most 1,000 bars (Phase 2a) |
 | `MarketDataProperties`, `@ConditionalOnMarketDataEnabled` | `tradepilot.marketdata.*` settings and the switch that turns the module's components on or off |
 
-On startup the watcher backfills `backfill-days` (30) of history, so the first analysis has enough data.
+On startup the watcher backfills `backfill-days` (90) of history per symbol, so the first analysis has enough data.
 
 ## Live prices (Phase 1)
 
@@ -170,6 +176,37 @@ On startup the watcher backfills `backfill-days` (30) of history, so the first a
 | `LivePrice`, `PriceFeedStatus`, events | Read model with `stale` flag; `TickerUpdatedEvent`, `PriceFeedStatusChangedEvent` |
 
 A price older than `stale-after` (30 s) is marked `stale` for every reader, and a trading decision must never use a stale price.
+
+# Module design: `context` (Phase 2a)
+
+| Class | Responsibility |
+|---|---|
+| `MarketContextService` | `derivatives(symbol)`: funding rate and open interest from `ExchangeGateway`, cached for one minute; an exchange error returns empty so a decision runs without them instead of failing |
+
+News, sentiment and the economic calendar join this module in Phase 3 behind their own ports.
+
+# Module design: `analysis` (Phase 2a)
+
+| Package | Classes | Responsibility |
+|---|---|---|
+| `indicator` | `IndicatorCalculator`, `IndicatorSeries`, `IndicatorSnapshot`, `IndicatorSettings` | ta4j series from stored candles; EMA 20/50/200, RSI 14, MACD 12/26/9, ADX 14 with +DI/-DI, ATR 14, Bollinger 20/2 (bandwidth, %B), volume SMA 20, swing high/low; ATR and bandwidth percentiles over 90 days. Needs at least `min-bars` (300) candles |
+| `regime` | `RegimeClassifier`, `MarketRegime`, `RegimeAssessment`, `RegimeSettings` | Labels each candle `TRENDING_UP`, `TRENDING_DOWN`, `RANGING` or `CHAOTIC` from ADX, EMA slope, band width and ATR percentile. Replays the last 48 bars with hysteresis, and keeps a cooldown after chaos, so the label does not flicker |
+| `judge` | `SetupJudge` (port), `SetupRequest`, `SetupJudgement`, sealed `JudgeResult` (`Judged` / `Unavailable`), `AiCallInfo` | What the AI is asked and what it may answer: take or skip, side, setup kind, conviction 1-5, invalidation level, reasons. It never sends prices for entry, stop or size |
+| `judge.claude` | `ClaudeSetupJudge`, `SetupPromptBuilder`, `ClaudeVerdict`, `ClaudeSettings`, `DailyCallBudget` | Claude adapter: fixed system prompt (`setup-judge-v1`), deterministic user message, structured output validated against the `ClaudeVerdict` schema, daily call budget. Every failure becomes an `Unavailable` code (`AI_DISABLED`, `AI_BUDGET_EXHAUSTED`, `AI_RATE_LIMITED`, `AI_AUTH_FAILED`, `AI_UNREACHABLE`, `AI_INVALID_OUTPUT`, `AI_REFUSED`, `AI_ERROR`) |
+
+# Module design: `signal` (Phase 2a)
+
+| Class | Responsibility |
+|---|---|
+| `DecisionPipeline` | `@Async` listener for `CandleClosedEvent`: candles, indicators, regime, context, judge, levels, size, store, then publish `DecisionRecordedEvent` and `SignalCreatedEvent` after the commit. Skips a candle already decided |
+| `SetupEvaluator` | Pure rules: stay out when `CHAOTIC`, require conviction of at least `min-conviction`, compute levels, require reward-to-risk of at least `min-reward-to-risk`; returns a sealed `Evaluation` (signal or skip with `SkipReason`) |
+| `LevelCalculator`, `TradeLevels` | Stop beyond the swing level by 0.25 ATR, clamped to 1-3 ATR from entry; targets at 1R, 2R, 3R; reward-to-risk to the opposing swing level; every price rounded to the tick size |
+| `DecisionRepository` / `JdbcDecisionRepository` | Stores `analysis_run` and `signal` in one transaction; JSONB for indicators and reasons; recent decisions for AI Insights |
+| `SignalSettings` | `tradepilot.signal.*`; refuses risk above 1% or leverage above 5x at startup |
+
+The `risk` module adds `PositionSizer` (fixed-fractional: `risk-pct` of equity at risk, leverage capped, contracts rounded down). Until accounts trade (2c), the size is shown for `reference-equity`.
+
+**Orders go to Delta immediately (2c).** `SignalCreatedEvent` documents the rule that the execution module handles it straight away and sends one bracket order (entry with stop-loss and take-profit on the exchange), never a local queue.
 
 # Module design: `api`
 
@@ -184,6 +221,16 @@ All endpoints are under `/api/v1` and return RFC 7807 problem details on error (
 | GET | `/api/v1/market/status` | Feed status (`FeedStatusView`): stream state and last update |
 | GET | `/api/v1/market/stream` | `text/event-stream`: `status` and `ticker` events |
 
+## Market data and AI Insights endpoints (Phase 2a)
+
+| Method | Path | Access | Returns |
+|---|---|---|---|
+| GET | `/api/v1/market/instruments` | Public | Followed instruments with tick size and contract value |
+| GET | `/api/v1/market/candles/{symbol}?timeframe=1h&limit=300` | Public | Chart candles (time in Unix seconds, prices as strings); timeframes 5m, 15m, 1h, 4h, 1d |
+| GET | `/api/v1/market/context/{symbol}` | Public | Funding rate and open interest |
+| GET | `/api/v1/insights/decisions?symbol=&outcome=&limit=` | Signed in | Recent decisions, newest first (limit at most 500) |
+| GET | `/api/v1/insights/decisions/{id}` | Signed in | One decision with indicators, AI reasons, cost and the trade plan |
+
 ## SSE stream protocol
 
 | Aspect | Design |
@@ -195,7 +242,7 @@ All endpoints are under `/api/v1` and return RFC 7807 problem details on error (
 | Limits | Stream closes after 30 min (the browser reconnects); at most 100 open streams until authentication exists |
 | Threading | One `sse-sender` thread writes to all clients, so a slow browser never blocks the exchange feed |
 
-The full planned API (auth, profile, signals, approvals, positions, orders, journal, admin kill switch) is listed in section 9 of the original TDD and will be added module by module. ADR-0014 adds, in Phase 2: `GET /api/v1/decisions` and decision SSE events, `GET/PUT /api/v1/discipline` (a looser value returns `202` with the time it applies), `POST /api/v1/autopilot/mode`, `POST /api/v1/autopilot/kill`, `GET /api/v1/autopilot/status` and `GET /api/v1/trades/managed`.
+The full planned API (auth, profile, signals, approvals, positions, orders, journal, admin kill switch) is listed in section 9 of the original TDD and will be added module by module. ADR-0014 adds, in Phase 2: decision SSE events, `GET/PUT /api/v1/discipline` (a looser value returns `202` with the time it applies), `POST /api/v1/autopilot/mode`, `POST /api/v1/autopilot/kill`, `GET /api/v1/autopilot/status` and `GET /api/v1/trades/managed`.
 
 # Frontend design
 
@@ -221,6 +268,9 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 |---|---|---|
 | `V1__create_candle.sql` | `candle` (TimescaleDB hypertable, 30-day chunks) | Stores closed OHLCV candles so analysis can read history without calling the exchange, and so gaps can be detected and backfilled. Primary key (symbol, timeframe, open_time) makes ingestion idempotent; a check keeps `high >= low`. |
 | `V2__create_shedlock.sql` | `shedlock` | Holds the lock that guarantees a scheduled job (the candle watcher) runs on one instance at a time. |
+| `V3__comment_existing_tables.sql`, `V4__create_app_user_and_refresh_token.sql` | `app_user`, `refresh_token` | Accounts and rotating refresh tokens (security baseline). |
+| `V5__create_analysis_run_and_signal.sql` | `analysis_run` | One row per symbol, timeframe and closed candle: regime, indicator snapshot (JSONB), AI verdict, cost and model, outcome and skip reason. The unique key on (symbol, timeframe, candle_open_time) makes a replayed candle a no-op. Explains every decision. |
+| | `signal` | A taken setup with code-computed entry, stop, three targets, reward-to-risk and size; one per `analysis_run`. The input to the tracker (2a) and execution (2c). |
 
 **Migration rules.** Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 
@@ -237,8 +287,12 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.exchange.delta.requests-per-second` / `max-attempts` | 10 / 3 | - |
 | `tradepilot.exchange.delta.websocket.url` | India testnet socket | `DELTA_WS_URL` |
 | `tradepilot.exchange.delta.websocket.heartbeat-timeout`, `initial-backoff`, `max-backoff` | 35 s, 1 s, 30 s | - |
-| `tradepilot.marketdata.symbol` / `timeframe` / `backfill-days` / `poll-interval` | BTCUSD / 1h / 30 / 15 s | - |
-| `tradepilot.marketdata.live.symbols` / `cache-ttl` / `stale-after` | BTCUSD,XAUTUSD / 10 min / 30 s | - |
+| `tradepilot.marketdata.symbols` / `timeframe` / `backfill-days` / `poll-interval` | BTCUSD,XAUTUSD / 1h / 90 / 15 s | - |
+| `tradepilot.marketdata.live.symbols` / `cache-ttl` / `stale-after` | same as `marketdata.symbols` / 10 min / 30 s | - |
+| `tradepilot.analysis.ai.api-key` | empty (AI off: decisions stored as `AI_UNAVAILABLE`) | `ANTHROPIC_API_KEY` |
+| `tradepilot.analysis.ai.model` / `effort` / `max-tokens` / `timeout` / `max-calls-per-day` | claude-opus-5-5 / medium / 8000 / 90 s / 60 | `TRADEPILOT_AI_MODEL` |
+| `tradepilot.analysis.indicators.*`, `tradepilot.analysis.regime.*` | see `application.yml` | - |
+| `tradepilot.signal.min-conviction` / `min-reward-to-risk` / `reference-equity` / `risk-pct` / `max-leverage` | 3 / 1.5 / 10000 / 0.5 (max 1) / 5 (max 5) | - |
 
 **Profiles.** `local` turns on DEBUG logs for `ai.tradepilot`. `json-logs` switches console logs to structured ECS JSON for deployed environments.
 
