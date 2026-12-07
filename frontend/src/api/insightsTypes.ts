@@ -34,6 +34,22 @@ export interface DecisionSummary {
   target2: string | null
   target3: string | null
   rewardToRisk: string | null
+  /** Tracker state of a signal's paper trade (ADR-0019); null for a skip. */
+  signalStatus: SignalStatus | null
+  /** Result in R once the paper trade closed. */
+  resultR: string | null
+}
+
+/** Where a signal's paper trade stands: waiting, active, or one of the closed states. */
+export type SignalStatus = 'NEW' | 'ACTIVE' | 'EXPIRED' | 'STOPPED' | 'TARGET_HIT' | 'TIMED_OUT'
+
+/** One step of a signal's paper trade (TrackerEventView). */
+export interface TrackerEvent {
+  type: 'ACTIVATED' | 'TARGET1' | 'TARGET2' | 'TARGET3' | 'STOPPED' | 'EXPIRED' | 'TIMED_OUT'
+  price: string
+  at: string
+  /** LIVE from streamed prices, CANDLE_REPLAY when rebuilt after downtime. */
+  source: 'LIVE' | 'CANDLE_REPLAY'
 }
 
 /** The indicator snapshot the decision used (IndicatorSnapshot); plain floats, display only. */
@@ -99,7 +115,14 @@ export interface TradePlan {
   notional: string
   leverage: string
   referenceEquity: string
-  status: string
+  status: SignalStatus
+  bestTarget: number
+  activatedAt: string | null
+  closedAt: string | null
+  exitPrice: string | null
+  resultR: string | null
+  maxFavourableR: string | null
+  maxAdverseR: string | null
 }
 
 /** Everything about one decision (DecisionDetailView). */
@@ -114,4 +137,6 @@ export interface DecisionDetail {
   ai: AiCallInfo | null
   promptVersion: string | null
   plan: TradePlan | null
+  /** Steps of the signal's paper trade, oldest first; empty for a skip. */
+  tracker: TrackerEvent[]
 }

@@ -67,6 +67,8 @@ const SIGNAL: DecisionSummary = {
   target2: '68000',
   target3: '68500',
   rewardToRisk: '2.4',
+  signalStatus: 'STOPPED',
+  resultR: '-1.00',
 }
 
 const SKIPPED: DecisionSummary = {
@@ -78,6 +80,8 @@ const SKIPPED: DecisionSummary = {
   headline: 'ATR in its 97th percentile',
   direction: null,
   conviction: null,
+  signalStatus: null,
+  resultR: null,
 }
 
 const DETAIL: DecisionDetail = {
@@ -114,8 +118,20 @@ const DETAIL: DecisionDetail = {
     notional: '670',
     leverage: '0.07',
     referenceEquity: '10000',
-    status: 'NEW',
+    status: 'STOPPED',
+    bestTarget: 1,
+    activatedAt: '2026-12-07T11:02:00Z',
+    closedAt: '2026-12-07T13:40:00Z',
+    exitPrice: '66500.5',
+    resultR: '-1.00',
+    maxFavourableR: '1.20',
+    maxAdverseR: '-1.05',
   },
+  tracker: [
+    { type: 'ACTIVATED', price: '67000.5', at: '2026-12-07T11:02:00Z', source: 'LIVE' },
+    { type: 'TARGET1', price: '67500', at: '2026-12-07T12:10:00Z', source: 'LIVE' },
+    { type: 'STOPPED', price: '66500.5', at: '2026-12-07T13:40:00Z', source: 'CANDLE_REPLAY' },
+  ],
 }
 
 /** Answers the app's API calls from fixtures, by URL. */
@@ -199,6 +215,7 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: 'AI Insights' })).toBeInTheDocument()
     expect(await screen.findByText('BTCUSD · Long · Taken')).toBeInTheDocument()
+    expect(screen.getByText('Stopped · -1R')).toBeInTheDocument()
     expect(screen.getByText('BTCUSD · Stayed out: chaotic market')).toBeInTheDocument()
     expect(screen.getByText('naveen@example.com')).toBeInTheDocument()
   })
@@ -219,8 +236,11 @@ describe('App', () => {
     expect(
       screen.getByText('Levels and size (computed by code, not by the AI)'),
     ).toBeInTheDocument()
-    expect(await screen.findByText('66,500.5')).toBeInTheDocument()
+    expect(await screen.findAllByText('66,500.5')).toHaveLength(2) // stop in the plan and the stop step
     expect(screen.getByText('10 contracts')).toBeInTheDocument()
+    expect(screen.getByText('Paper trade: Stopped · -1R')).toBeInTheDocument()
+    expect(screen.getByText('Target 1 reached')).toBeInTheDocument()
+    expect(screen.getByText('rebuilt from candles')).toBeInTheDocument()
   })
 
   it('shows the instrument page with price, funding and recent decisions', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DecisionSummary } from '../api/insightsTypes'
-import { decisionLevels, decisionMarkers, decisionTitle } from './decisions'
+import { decisionLevels, decisionMarkers, decisionTitle, signalOutcome } from './decisions'
 
 const signal: DecisionSummary = {
   id: 7,
@@ -20,6 +20,8 @@ const signal: DecisionSummary = {
   target2: '68000',
   target3: '68500',
   rewardToRisk: '2.4',
+  signalStatus: 'NEW',
+  resultR: null,
 }
 
 const skipped: DecisionSummary = {
@@ -34,6 +36,7 @@ const skipped: DecisionSummary = {
   target1: null,
   target2: null,
   target3: null,
+  signalStatus: null,
 }
 
 describe('decision helpers', () => {
@@ -65,5 +68,15 @@ describe('decision helpers', () => {
       ['T3 #7', 68500, 'target'],
     ])
     expect(decisionLevels(skipped)).toEqual([])
+  })
+})
+
+describe('signalOutcome', () => {
+  it('describes the paper trade in plain words', () => {
+    expect(signalOutcome(null, null)).toBeNull()
+    expect(signalOutcome('ACTIVE', null)).toBe('Active')
+    expect(signalOutcome('STOPPED', '-1.00')).toBe('Stopped · -1R')
+    expect(signalOutcome('TARGET_HIT', '3.00')).toBe('Target 3 hit · +3R')
+    expect(signalOutcome('EXPIRED', '0')).toBe('Expired (entry not reached)')
   })
 })

@@ -12,7 +12,7 @@ import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
 import { EMA_LINES } from '../lib/candles'
-import { decisionLevels, decisionMarkers, decisionTitle } from '../lib/decisions'
+import { decisionLevels, decisionMarkers, decisionTitle, signalOutcome } from '../lib/decisions'
 import { formatAge, formatPriceToTick } from '../lib/format'
 import { instrumentName } from '../lib/instruments'
 
@@ -136,7 +136,15 @@ export function InstrumentDetailPage() {
                   to={`/insights/${d.id}`}
                   className="flex items-center justify-between gap-3 py-2 text-sm hover:bg-slate-800/50"
                 >
-                  <span>{decisionTitle(d)}</span>
+                  <span>
+                    {decisionTitle(d)}
+                    {d.signalStatus && (
+                      <span className="text-slate-400">
+                        {' '}
+                        · {signalOutcome(d.signalStatus, d.resultR)}
+                      </span>
+                    )}
+                  </span>
                   <span className="flex items-center gap-2 text-slate-400">
                     <RegimeBadge regime={d.regime} />
                     {formatAge(d.decidedAt)}
