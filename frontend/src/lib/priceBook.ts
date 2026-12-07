@@ -9,6 +9,11 @@ export interface SymbolState {
   direction: Direction
   /** Increments whenever the last price changes; used as a React key to replay the flash. */
   changeCount: number
+  /**
+   * Milliseconds from the exchange's timestamp to this browser receiving the live update, or null
+   * when unknown (no timestamp, or the price came from the REST snapshot, which is not live).
+   */
+  delayMs: number | null
 }
 
 /** Live state of all instruments, keyed by symbol. */
@@ -20,9 +25,11 @@ export type PriceBook = Readonly<Record<string, SymbolState>>
  *
  * @param book current state
  * @param ticker the update
+ * @param receivedAt when a live update arrived (epoch ms); omit for REST snapshots, which keep the
+ *   last measured delay
  * @returns the next state
  */
-export function applyTicker(book: PriceBook, ticker: Ticker): PriceBook {
+export function applyTicker(book: PriceBook, ticker: Ticker, receivedAt?: number): PriceBook {
   const previous = book[ticker.symbol]
   const price = Number(ticker.lastPrice)
   const previousPrice = previous ? Number(previous.ticker.lastPrice) : price
@@ -38,6 +45,8 @@ export function applyTicker(book: PriceBook, ticker: Ticker): PriceBook {
       ticker,
       direction,
       changeCount: (previous?.changeCount ?? 0) + (changed ? 1 : 0),
+      delayMs:
+        receivedAt === undefined ? (previous?.delayMs ?? null) : measureDelay(ticker, receivedAt),
     },
   }
 }
@@ -50,4 +59,13 @@ export function applyTicker(book: PriceBook, ticker: Ticker): PriceBook {
  */
 export function applyTickers(book: PriceBook, tickers: readonly Ticker[]): PriceBook {
   return tickers.reduce((next, ticker) => applyTicker(next, ticker), book)
+}
+
+/**
+ * Exchange-to-browser delay of one live update. Clamped at zero, because a browser clock a little
+ * behind the exchange's would otherwise show a negative delay.
+ */
+function measureDelay(ticker: Ticker, receivedAt: number): number | null {
+  const at = ticker.timestamp ? Date.parse(ticker.timestamp) : Number.NaN
+  return Number.isNaN(at) ? null : Math.max(0, receivedAt - at)
 }

@@ -1,5 +1,11 @@
 import { instrumentName } from '../lib/instruments'
-import { formatAge, formatCompact, formatPriceToTick, formatSpread } from '../lib/format'
+import {
+  formatAge,
+  formatCompact,
+  formatDelay,
+  formatPriceToTick,
+  formatSpread,
+} from '../lib/format'
 import type { SymbolState } from '../lib/priceBook'
 
 /** Props of {@link PriceCard}. */
@@ -21,11 +27,12 @@ const directionColour = {
 
 /**
  * One instrument: big last price that flashes green or red on each change, then mark price, best
- * bid and ask, spread and 24h volume. Clicking selects it for the chart.
+ * bid and ask, spread, 24h volume, how long ago it updated and the feed delay (exchange to this
+ * screen). Clicking selects it for the chart.
  */
 export function PriceCard({ state, selected, onSelect, nowMillis, tickSize }: PriceCardProps) {
   const price = (value: string | null) => formatPriceToTick(value, tickSize)
-  const { ticker, direction, changeCount } = state
+  const { ticker, direction, changeCount, delayMs } = state
   const name = instrumentName(ticker.symbol)
   const flash = direction === 'flat' || changeCount === 0 ? '' : `flash-${direction}`
   return (
@@ -78,6 +85,12 @@ export function PriceCard({ state, selected, onSelect, nowMillis, tickSize }: Pr
         </dd>
         <dt className="text-slate-400">Updated</dt>
         <dd className="text-right">{formatAge(ticker.timestamp, nowMillis)}</dd>
+        <dt className="text-slate-400" title="Time from the exchange to your screen">
+          Delay
+        </dt>
+        <dd className="text-right font-mono tabular-nums" data-testid="feed-delay">
+          {formatDelay(delayMs)}
+        </dd>
       </dl>
     </button>
   )
