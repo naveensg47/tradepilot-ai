@@ -12,6 +12,9 @@ include("modules:exchange-delta")
 include("modules:marketdata")
 
 // Modules reserved by the TDD (section 4); implemented in later phases.
+// Phase 2: market context for decisions (ADR-0014).
+include("modules:context")
+
 include(
     "modules:analysis",
     "modules:signal",
