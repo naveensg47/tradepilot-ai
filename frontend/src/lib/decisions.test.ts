@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { DecisionSummary } from '../api/insightsTypes'
-import { decisionLevels, decisionMarkers, decisionTitle, signalOutcome } from './decisions'
+import {
+  assetName,
+  confidenceLabel,
+  decisionLevels,
+  decisionMarkers,
+  decisionTitle,
+  plainHeadline,
+  plainResult,
+  signalOutcome,
+} from './decisions'
 
 const signal: DecisionSummary = {
   id: 7,
@@ -22,6 +31,8 @@ const signal: DecisionSummary = {
   rewardToRisk: '2.4',
   signalStatus: 'NEW',
   resultR: null,
+  aiSummary: 'Buying: a dip in a steady uptrend.',
+  resultUsd: null,
 }
 
 const skipped: DecisionSummary = {
@@ -41,9 +52,45 @@ const skipped: DecisionSummary = {
 
 describe('decision helpers', () => {
   it('titles decisions in plain words', () => {
-    expect(decisionTitle(signal)).toBe('Long · Taken')
-    expect(decisionTitle(skipped)).toBe('Stayed out: chaotic market')
-    expect(decisionTitle({ ...skipped, skipReason: 'SOMETHING_NEW' })).toBe('SOMETHING_NEW')
+    expect(decisionTitle(signal)).toBe('Buy')
+    expect(decisionTitle({ ...signal, direction: 'SHORT' })).toBe('Sell')
+    expect(decisionTitle(skipped)).toBe('No trade')
+  })
+
+  it('names instruments in everyday words', () => {
+    expect(assetName('BTCUSD')).toBe('Bitcoin')
+    expect(assetName('XAUTUSD')).toBe('Gold')
+    expect(assetName('SOLUSD')).toBe('SOLUSD')
+  })
+
+  it('writes a one-line plan a beginner can act on', () => {
+    const price = (value: string | null) => value ?? '-'
+    expect(plainHeadline(signal, price)).toBe(
+      'Buy Bitcoin at 67000. Stop-loss 66500. Take profit 67500 to 68500.',
+    )
+    expect(plainHeadline(skipped, price)).toBe(
+      'The market is too jumpy right now, so it stayed out.',
+    )
+    expect(plainHeadline({ ...skipped, skipReason: 'SOMETHING_NEW' }, price)).toBe('No trade.')
+  })
+
+  it('states results in money, not R', () => {
+    expect(plainResult(null, null)).toBeNull()
+    expect(plainResult('NEW', null)?.text).toBe('Waiting for the price to reach the entry')
+    expect(plainResult('STOPPED', '-49.8')).toEqual({
+      text: 'Stop-loss hit · lost $49.80',
+      tone: 'loss',
+    })
+    expect(plainResult('TARGET_HIT', '149.40')).toEqual({
+      text: 'All profit targets hit · won $149.40',
+      tone: 'gain',
+    })
+    expect(plainResult('TIMED_OUT', '0')?.text).toBe('Closed after the time limit · broke even')
+  })
+
+  it('turns conviction into a word', () => {
+    expect(confidenceLabel(4)).toBe('High')
+    expect(confidenceLabel(null)).toBeNull()
   })
 
   it('marks signals, and skipped candles only when asked, on the chart timeframe', () => {

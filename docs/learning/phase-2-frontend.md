@@ -131,6 +131,38 @@ fresh enough. Decision events over SSE come with the Autopilot page (Phase 2c).
 4. Why does `applyTick` open a new candle at the previous close instead of the first tick's price?
    What does the one-minute history reload fix?
 
-## 7. What comes next
+## 7. Writing the UI for everyday traders
+
+[ADR-0020](../adr/0020-plain-language-insights.md). AI Insights now has two layers: what a
+beginner needs to act, and a "Details for learning" fold with everything technical.
+
+| Where | What to look at |
+|---|---|
+| `lib/decisions.ts` | `plainHeadline`, `plainResult`, `SKIP_LABELS`, `assetName`, `confidenceLabel`: every plain sentence, as pure functions with tests |
+| `components/DecisionPill.tsx` | Green Buy, red Sell, grey No trade: colour tells the story before any word is read |
+| `pages/InsightsPage.tsx` | Card = asset + pill, the plan in one line, the AI's sentence, the result in money |
+| `pages/DecisionDetailPanel.tsx` | `DecisionView` (plain) vs `TechnicalDetails` (inside a native `<details>`) |
+
+**Progressive disclosure.** Show the few things everyone needs, and let the curious open the
+rest. A native `<details>`/`<summary>` element does this with no state, no JavaScript and full
+keyboard and screen-reader support.
+
+**Words live in one place.** Every user-facing phrase is a pure function or a table in
+`lib/decisions.ts`, not inline in JSX. The tests read like a style guide, and changing a phrase
+touches one file.
+
+**Money beats ratios for beginners.** "-1R" is precise but needs a lesson. "Lost $49.80" needs
+none. The backend sends both. The plain layer uses money, and Details keeps R for comparing
+instruments.
+
+**Code writes the numbers, AI writes the why.** The headline is built from stored prices, rounded
+to the tick. The AI contributes only the sentence after it.
+
+### Exercises
+1. `plainResult` returns `{ text, tone }` instead of a JSX element. What does that buy you in tests?
+2. Add a "Show plain view only" setting that hides the Details fold. Where would you keep it so it
+   survives a reload?
+
+## 8. What comes next
 - 2b: Settings › Discipline and the kill switch in the top bar.
 - 2c: the Autopilot page with decision events over SSE, and Positions & Orders.

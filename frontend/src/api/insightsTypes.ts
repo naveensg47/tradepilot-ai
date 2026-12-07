@@ -38,6 +38,13 @@ export interface DecisionSummary {
   signalStatus: SignalStatus | null
   /** Result in R once the paper trade closed. */
   resultR: string | null
+  /**
+   * The AI's one-sentence plain-language summary (prompt setup-judge-v2). Null when the AI was not
+   * asked or for decisions made before v2.
+   */
+  aiSummary: string | null
+  /** Money won or lost on the reference account once the paper trade closed. */
+  resultUsd: string | null
 }
 
 /** Where a signal's paper trade stands: waiting, active, or one of the closed states. */
@@ -88,6 +95,8 @@ export interface SetupJudgement {
   invalidation: string | null
   reasoning: string
   keyFactors: string[]
+  /** One jargon-free sentence for everyday traders; null before prompt setup-judge-v2. */
+  summary: string | null
 }
 
 /** Model, tokens and latency of the AI call (AiCallInfo). */

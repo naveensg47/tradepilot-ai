@@ -15,21 +15,29 @@ import { MarketContextPanel } from '../components/MarketContextPanel'
 import { RegimeBadge } from '../components/RegimeBadge'
 import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
+import { DecisionPill } from '../components/DecisionPill'
 import {
+  assetName,
+  confidenceLabel,
   decisionLevels,
   decisionMarkers,
   directionLabel,
+  formatUsd,
+  plainHeadline,
+  plainResult,
+  RESULT_TONE_CLASS,
   signalOutcome,
-  SKIP_LABELS,
   TRACKER_EVENT_LABELS,
+  type ResultTone,
 } from '../lib/decisions'
 import { formatNumber, formatPriceToTick } from '../lib/format'
 
 /**
- * One decision in full (/insights/:decisionId): what the market looked like (regime, indicators,
- * funding and open interest), what Claude said and why, and for a signal the levels and size that
- * code computed, drawn on the chart. Every number shown here is what the backend stored when it
- * decided, so the page explains the decision as it was made.
+ * One decision in full (/insights/:decisionId). The top reads like a note from a trading friend:
+ * buy, sell or no trade, the three prices that matter, one plain sentence of why and the result in
+ * money. Everything technical (regime, Claude's full reasoning, R multiples, indicators, funding
+ * and open interest) sits under "Details for learning" (ADR-0020). Every number is what the backend
+ * stored when it decided, so the page explains the decision as it was made.
  */
 export function DecisionDetailPanel() {
   const id = Number(useParams().decisionId)
@@ -59,44 +67,132 @@ function Panel({ children }: { children: ReactNode }) {
   )
 }
 
-/** The loaded decision. */
+/** The loaded decision: the plain story first, every technical number under Details. */
 function DecisionView({ detail }: { detail: DecisionDetail }) {
-  const { summary, judgement, plan, indicators, ai } = detail
+  const { summary, judgement, plan } = detail
   const tickSize = useInstruments()[summary.symbol]?.tickSize
   const price = (value: string | null | undefined) => formatPriceToTick(value, tickSize)
-  const closedAt = new Date(Date.parse(summary.candleOpenTime)).toLocaleString()
+  const decidedAt = new Date(Date.parse(summary.decidedAt)).toLocaleString()
+  const result = plainResult(summary.signalStatus, summary.resultUsd)
+  const confidence = confidenceLabel(judgement?.conviction ?? null)
 
   return (
     <Panel>
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold">
+          <h2 className="text-lg font-semibold">{assetName(summary.symbol)}</h2>
+          <DecisionPill decision={summary} />
+        </div>
+        <p className="text-sm text-slate-400">Decided {decidedAt}</p>
+      </header>
+
+      <section aria-label="In short" className="space-y-2">
+        <p className="text-base text-slate-100">{plainHeadline(summary, price)}</p>
+        {judgement?.summary && <p className="text-sm text-slate-300">{judgement.summary}</p>}
+        {summary.outcome === 'SIGNAL' && confidence && (
+          <p className="text-sm text-slate-400">AI confidence: {confidence}</p>
+        )}
+      </section>
+
+      {plan && (
+        <section aria-label="Trade plan" className="space-y-2">
+          <dl className="grid grid-cols-3 gap-3 text-sm">
+            <PlainLevel label="Get in at" value={price(plan.entry)} />
+            <PlainLevel label="Stop-loss (cut the loss)" value={price(plan.stop)} tone="loss" />
+            <PlainLevel
+              label="Take profit"
+              value={`${price(plan.target1)} – ${price(plan.target3)}`}
+              tone="gain"
+            />
+          </dl>
+          <p className="text-sm text-slate-400">
+            Risks {formatUsd(Number(plan.riskAmount))} of a{' '}
+            {formatUsd(Number(plan.referenceEquity))} practice account.
+          </p>
+          {result && (
+            <p className={`text-sm font-medium ${RESULT_TONE_CLASS[result.tone]}`}>
+              {`Result: ${result.text}`}
+            </p>
+          )}
+        </section>
+      )}
+
+      <DecisionChart detail={detail} tickSize={tickSize} />
+
+      <details className="group rounded-lg border border-slate-800 bg-slate-950/40 p-3">
+        <summary className="cursor-pointer text-sm font-medium text-slate-300">
+          Details for learning: AI reasoning, indicators and exact numbers
+        </summary>
+        <div className="mt-4 space-y-5">
+          <TechnicalDetails detail={detail} price={price} />
+        </div>
+      </details>
+
+      <p className="text-sm">
+        <Link to={`/markets/${summary.symbol}`} className="text-sky-300 hover:underline">
+          Open {assetName(summary.symbol)} chart →
+        </Link>
+      </p>
+    </Panel>
+  )
+}
+
+/** One of the three plan numbers: get in, stop-loss, take profit. */
+function PlainLevel({
+  label,
+  value,
+  tone = 'neutral',
+}: {
+  label: string
+  value: string
+  tone?: ResultTone
+}) {
+  return (
+    <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-2">
+      <dt className="text-xs text-slate-400">{label}</dt>
+      <dd className={`font-mono ${RESULT_TONE_CLASS[tone]}`}>{value}</dd>
+    </div>
+  )
+}
+
+/**
+ * The full technical record, unchanged from Phase 2a: regime, Claude's reasoning and key factors,
+ * the code-computed plan with R multiples and size, the paper-trade steps, indicators, funding and
+ * open interest, and the AI call. Hidden by default; there for learning and auditing.
+ */
+function TechnicalDetails({
+  detail,
+  price,
+}: {
+  detail: DecisionDetail
+  price: (value: string | null | undefined) => string
+}) {
+  const { summary, judgement, plan, indicators, ai } = detail
+  const closedAt = new Date(Date.parse(summary.candleOpenTime)).toLocaleString()
+  return (
+    <>
+      <section className="space-y-1 text-sm text-slate-400">
+        <p className="flex flex-wrap items-center gap-2">
+          <span className="text-slate-200">
             #{summary.id} {summary.symbol} ·{' '}
             {summary.outcome === 'SIGNAL'
               ? `${directionLabel(summary.direction)} · Taken`
-              : 'Skipped'}
-          </h2>
+              : `Skipped (${summary.skipReason ?? 'unknown'})`}
+          </span>
           <RegimeBadge regime={summary.regime} />
-        </div>
-        <p className="text-sm text-slate-400">
+        </p>
+        <p>
           {summary.timeframe} candle opened {closedAt} · close {price(detail.closePrice)}
           {detail.promptVersion ? ` · prompt ${detail.promptVersion}` : ''}
         </p>
-        {detail.regimeReason && (
-          <p className="text-sm text-slate-400">Regime: {detail.regimeReason}</p>
+        {summary.regime && (
+          <p>
+            Regime {summary.regime}
+            {detail.regimeReason ? `: ${detail.regimeReason}` : ''}
+          </p>
         )}
-      </header>
-
-      {summary.outcome === 'SKIPPED' && (
-        <div className="rounded-lg border border-slate-700 bg-slate-950/60 p-3 text-sm">
-          <span className="font-medium">
-            {summary.skipReason
-              ? (SKIP_LABELS[summary.skipReason] ?? summary.skipReason)
-              : 'Skipped'}
-          </span>
-          {detail.skipDetail && <span className="text-slate-400"> · {detail.skipDetail}</span>}
-        </div>
-      )}
+        {detail.skipDetail && <p>Skip detail: {detail.skipDetail}</p>}
+      </section>
 
       {judgement && (
         <section>
@@ -156,8 +252,6 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
 
       {plan && <PaperTrade plan={plan} events={detail.tracker} price={price} />}
 
-      <DecisionChart detail={detail} tickSize={tickSize} />
-
       <div className="grid gap-4 md:grid-cols-2">
         {indicators && <IndicatorTable snapshot={indicators} />}
         {detail.context ? (
@@ -173,12 +267,7 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
           {(ai.latencyMillis / 1000).toFixed(1)} s
         </p>
       )}
-      <p className="text-sm">
-        <Link to={`/markets/${summary.symbol}`} className="text-sky-300 hover:underline">
-          Open {summary.symbol} chart →
-        </Link>
-      </p>
-    </Panel>
+    </>
   )
 }
 
