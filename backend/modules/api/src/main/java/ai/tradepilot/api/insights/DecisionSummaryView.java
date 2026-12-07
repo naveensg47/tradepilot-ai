@@ -1,0 +1,74 @@
+package ai.tradepilot.api.insights;
+
+import ai.tradepilot.api.market.Decimals;
+import ai.tradepilot.signal.decision.Decision;
+import ai.tradepilot.signal.decision.TradeSignal;
+import java.time.Instant;
+
+/**
+ * One row of the decision list on AI Insights, and a marker on the Instrument detail chart.
+ *
+ * @param id decision id
+ * @param symbol instrument symbol
+ * @param timeframe candle timeframe code
+ * @param candleOpenTime open time of the analysed candle
+ * @param decidedAt when the decision was made
+ * @param outcome SIGNAL or SKIPPED
+ * @param regime regime label, may be null
+ * @param skipReason why it was skipped, null for a signal
+ * @param headline one line for the list: the AI's reasoning or the skip detail
+ * @param direction LONG or SHORT for a signal
+ * @param conviction AI conviction 1-5, when the AI judged
+ * @param entry entry price of a signal
+ * @param stop stop-loss of a signal
+ * @param target1 first target of a signal
+ * @param target2 second target of a signal
+ * @param target3 third target of a signal
+ * @param rewardToRisk reward-to-risk of a signal
+ */
+public record DecisionSummaryView(
+    long id,
+    String symbol,
+    String timeframe,
+    Instant candleOpenTime,
+    Instant decidedAt,
+    String outcome,
+    String regime,
+    String skipReason,
+    String headline,
+    String direction,
+    Integer conviction,
+    String entry,
+    String stop,
+    String target1,
+    String target2,
+    String target3,
+    String rewardToRisk) {
+
+  /** Converts a decision. */
+  public static DecisionSummaryView from(Decision d) {
+    TradeSignal s = d.signal();
+    String headline =
+        d.judgement() != null && (s != null || d.skipDetail() == null)
+            ? d.judgement().reasoning()
+            : d.skipDetail();
+    return new DecisionSummaryView(
+        d.id(),
+        d.symbol(),
+        d.timeframe().code(),
+        d.candleOpenTime(),
+        d.decidedAt(),
+        d.outcome().name(),
+        d.regime() == null ? null : d.regime().name(),
+        d.skipReason() == null ? null : d.skipReason().name(),
+        headline,
+        s == null ? null : s.direction().name(),
+        d.judgement() == null ? null : d.judgement().conviction(),
+        s == null ? null : Decimals.text(s.levels().entry()),
+        s == null ? null : Decimals.text(s.levels().stop()),
+        s == null ? null : Decimals.text(s.levels().target1()),
+        s == null ? null : Decimals.text(s.levels().target2()),
+        s == null ? null : Decimals.text(s.levels().target3()),
+        s == null ? null : Decimals.text(s.levels().rewardToRisk()));
+  }
+}

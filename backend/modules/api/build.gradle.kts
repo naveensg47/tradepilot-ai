@@ -4,6 +4,8 @@ plugins { id("tradepilot.java-conventions") }
 dependencies {
     api(project(":modules:common"))
     implementation(project(":modules:marketdata"))
+    implementation(project(":modules:context"))
+    implementation(project(":modules:signal"))
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.springframework:spring-webmvc")
     implementation("jakarta.servlet:jakarta.servlet-api")
