@@ -1,0 +1,47 @@
+package ai.tradepilot.signal.decision;
+
+import ai.tradepilot.common.domain.Timeframe;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+/** Persistence port for decisions and their signals (Repository pattern). */
+public interface DecisionRepository {
+
+  /**
+   * Tells whether a decision already exists for this candle, so a repeated event never analyses (or
+   * calls the AI) twice.
+   *
+   * @param symbol instrument symbol
+   * @param timeframe candle timeframe
+   * @param candleOpenTime candle open time
+   * @return {@code true} if one exists
+   */
+  boolean exists(String symbol, Timeframe timeframe, Instant candleOpenTime);
+
+  /**
+   * Stores a decision and, for a signal, its plan, in one transaction.
+   *
+   * @param decision the decision without an id
+   * @return the decision with its id
+   */
+  Decision save(Decision decision);
+
+  /**
+   * Loads one decision.
+   *
+   * @param id decision id
+   * @return the decision, if it exists
+   */
+  Optional<Decision> findById(long id);
+
+  /**
+   * Loads the newest decisions, newest first.
+   *
+   * @param symbol only this instrument, or {@code null} for all
+   * @param outcome only this outcome, or {@code null} for both
+   * @param limit maximum rows
+   * @return decisions, newest first
+   */
+  List<Decision> findRecent(String symbol, DecisionOutcome outcome, int limit);
+}

@@ -1,0 +1,150 @@
+package ai.tradepilot.app;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
+import ai.tradepilot.analysis.judge.AiCallInfo;
+import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.analysis.regime.MarketRegime;
+import ai.tradepilot.common.domain.DerivativesStats;
+import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.risk.sizing.PositionSize;
+import ai.tradepilot.signal.decision.Decision;
+import ai.tradepilot.signal.decision.DecisionOutcome;
+import ai.tradepilot.signal.decision.DecisionRepository;
+import ai.tradepilot.signal.decision.SkipReason;
+import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.levels.TradeLevels;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DuplicateKeyException;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/**
+ * Integration test: Flyway V5 tables and the decision repository against a real database, including
+ * the JSONB round trip and the one-decision-per-candle rule.
+ */
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest
+@Import(PostgresTestContainer.class)
+class JdbcDecisionRepositoryIT {
+
+  private static final Instant OPEN = Instant.parse("2026-12-07T09:00:00Z");
+
+  @Autowired private DecisionRepository repository;
+
+  @Test
+  void storesAndReadsASignalWithItsPlan() {
+    Decision saved = repository.save(signal("BTCUSD", OPEN));
+
+    Decision loaded = repository.findById(saved.id()).orElseThrow();
+
+    assertThat(loaded.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
+    assertThat(loaded.regime()).isEqualTo(MarketRegime.TRENDING_UP);
+    assertThat(loaded.indicators().adx14()).isEqualTo(30);
+    assertThat(loaded.derivatives().fundingRatePct()).isEqualByComparingTo("0.01");
+    assertThat(loaded.judgement().keyFactors()).containsExactly("ADX 30");
+    assertThat(loaded.aiCall().model()).isEqualTo("claude-opus-5-5");
+    assertThat(loaded.signal().levels().stop()).isEqualByComparingTo("95400");
+    assertThat(loaded.signal().size().contracts()).isEqualTo(83);
+    assertThat(repository.exists("BTCUSD", Timeframe.H1, OPEN)).isTrue();
+  }
+
+  @Test
+  void storesASkipAndFiltersByOutcome() {
+    Instant open = OPEN.plusSeconds(3600);
+    repository.save(
+        new Decision(
+            null,
+            "XAUTUSD",
+            Timeframe.H1,
+            open,
+            open.plusSeconds(3605),
+            new BigDecimal("2650.5"),
+            MarketRegime.CHAOTIC,
+            "shock",
+            null,
+            null,
+            DecisionOutcome.SKIPPED,
+            SkipReason.REGIME_CHAOTIC,
+            "Regime chaotic",
+            null,
+            null,
+            null,
+            null));
+
+    List<Decision> skipped = repository.findRecent("XAUTUSD", DecisionOutcome.SKIPPED, 10);
+
+    assertThat(skipped).extracting(Decision::skipReason).contains(SkipReason.REGIME_CHAOTIC);
+  }
+
+  @Test
+  void oneDecisionPerCandle() {
+    Instant open = OPEN.plusSeconds(7200);
+    repository.save(signal("BTCUSD", open));
+
+    assertThatThrownBy(() -> repository.save(signal("BTCUSD", open)))
+        .isInstanceOf(DuplicateKeyException.class);
+  }
+
+  private static Decision signal(String symbol, Instant open) {
+    IndicatorSnapshot indicators =
+        new IndicatorSnapshot(
+            96000, 95800, 95000, 90000, 0.4, 58, 120, 100, 20, 30, 28, 14, 400, 0.42, 55, 2.1, 40,
+            0.7, 1.3, 98000, 95500, 1.1, 0.1);
+    TradeSignal plan =
+        new TradeSignal(
+            Direction.LONG,
+            SetupType.TREND_PULLBACK,
+            4,
+            new TradeLevels(
+                bd("96000"),
+                bd("95400"),
+                bd("96600"),
+                bd("97200"),
+                bd("97800"),
+                bd("600"),
+                bd("3.0"),
+                bd("98000")),
+            new PositionSize(83, bd("49.80"), bd("7968.00"), bd("0.80"), false),
+            bd("10000"),
+            "NEW");
+    return new Decision(
+        null,
+        symbol,
+        Timeframe.H1,
+        open,
+        open.plusSeconds(3605),
+        bd("96000"),
+        MarketRegime.TRENDING_UP,
+        "ADX 30",
+        indicators,
+        new DerivativesStats(symbol, bd("0.01"), bd("1000"), null, null, null, null),
+        DecisionOutcome.SIGNAL,
+        null,
+        null,
+        new SetupJudgement(
+            true,
+            Direction.LONG,
+            SetupType.TREND_PULLBACK,
+            4,
+            "Below EMA 50",
+            "Pullback in an uptrend.",
+            List.of("ADX 30")),
+        new AiCallInfo("claude-opus-5-5", 1500, 400, 3000),
+        "setup-judge-v1",
+        plan);
+  }
+
+  private static BigDecimal bd(String value) {
+    return new BigDecimal(value);
+  }
+}

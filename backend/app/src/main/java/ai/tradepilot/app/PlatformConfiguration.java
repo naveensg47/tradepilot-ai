@@ -8,10 +8,16 @@ import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-/** Cross-cutting infrastructure shared by all modules: clock, scheduling and distributed locks. */
+/**
+ * Cross-cutting infrastructure shared by all modules: clock, scheduling, asynchronous event
+ * listeners and distributed locks. With virtual threads enabled, Spring Boot's task executor runs
+ * each {@code @Async} call (for example one analysis per closed candle) on its own virtual thread.
+ */
 @Configuration(proxyBeanMethods = false)
+@EnableAsync
 @EnableScheduling
 @EnableSchedulerLock(defaultLockAtMostFor = "PT5M")
 public class PlatformConfiguration {

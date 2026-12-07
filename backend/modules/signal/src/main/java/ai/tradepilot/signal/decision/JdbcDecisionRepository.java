@@ -1,0 +1,273 @@
+package ai.tradepilot.signal.decision;
+
+import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
+import ai.tradepilot.analysis.judge.AiCallInfo;
+import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.analysis.regime.MarketRegime;
+import ai.tradepilot.common.domain.DerivativesStats;
+import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.risk.sizing.PositionSize;
+import ai.tradepilot.signal.levels.TradeLevels;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * PostgreSQL implementation of {@link DecisionRepository} with plain JDBC, like the rest of the
+ * platform (ADR-0010). Nested values (indicators, market context, AI verdict) are JSONB columns:
+ * they are read whole and never queried field by field, so separate tables would add joins and no
+ * value. Why each table exists is documented on {@link Decision} and {@link TradeSignal}.
+ */
+@Repository
+public class JdbcDecisionRepository implements DecisionRepository {
+
+  private static final Logger log = LoggerFactory.getLogger(JdbcDecisionRepository.class);
+
+  private static final String INSERT_RUN =
+      """
+      INSERT INTO analysis_run (symbol, timeframe, candle_open_time, decided_at, close_price,
+        regime, regime_reason, indicators, market_context, outcome, skip_reason, skip_detail,
+        ai_judgement, ai_model, ai_input_tokens, ai_output_tokens, ai_latency_ms, prompt_version)
+      VALUES (:symbol, :timeframe, :candleOpenTime, :decidedAt, :closePrice,
+        :regime, :regimeReason, CAST(:indicators AS JSONB), CAST(:context AS JSONB), :outcome,
+        :skipReason, :skipDetail, CAST(:judgement AS JSONB), :aiModel, :aiIn, :aiOut, :aiLatency,
+        :promptVersion)
+      """;
+
+  private static final String INSERT_SIGNAL =
+      """
+      INSERT INTO signal (analysis_run_id, symbol, timeframe, direction, setup_type, conviction,
+        entry_price, stop_price, target1_price, target2_price, target3_price, risk_per_unit,
+        reward_to_risk, opposing_level, size_contracts, risk_amount, notional, leverage,
+        capped_by_leverage, reference_equity, status, created_at)
+      VALUES (:runId, :symbol, :timeframe, :direction, :setupType, :conviction,
+        :entry, :stop, :t1, :t2, :t3, :risk, :rr, :opposing, :contracts, :riskAmount, :notional,
+        :leverage, :capped, :equity, :status, :createdAt)
+      """;
+
+  private static final String SELECT =
+      """
+      SELECT r.*, s.direction, s.setup_type, s.conviction, s.entry_price, s.stop_price,
+        s.target1_price, s.target2_price, s.target3_price, s.risk_per_unit, s.reward_to_risk,
+        s.opposing_level, s.size_contracts, s.risk_amount, s.notional, s.leverage,
+        s.capped_by_leverage, s.reference_equity, s.status
+      FROM analysis_run r LEFT JOIN signal s ON s.analysis_run_id = r.id
+      """;
+
+  private final NamedParameterJdbcTemplate jdbc;
+  private final JsonMapper json;
+
+  /**
+   * @param jdbc named-parameter JDBC template
+   * @param json JSON mapper for the JSONB columns
+   */
+  public JdbcDecisionRepository(NamedParameterJdbcTemplate jdbc, JsonMapper json) {
+    this.jdbc = jdbc;
+    this.json = json;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public boolean exists(String symbol, Timeframe timeframe, Instant candleOpenTime) {
+    Integer count =
+        jdbc.queryForObject(
+            "SELECT count(*) FROM analysis_run WHERE symbol = :symbol AND timeframe = :timeframe"
+                + " AND candle_open_time = :openTime",
+            new MapSqlParameterSource()
+                .addValue("symbol", symbol)
+                .addValue("timeframe", timeframe.code())
+                .addValue("openTime", utc(candleOpenTime)),
+            Integer.class);
+    return count != null && count > 0;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  @Transactional
+  public Decision save(Decision d) {
+    var keys = new GeneratedKeyHolder();
+    jdbc.update(INSERT_RUN, runParams(d), keys, new String[] {"id"});
+    Number id = keys.getKey();
+    if (id == null) {
+      throw new IllegalStateException("No id returned for analysis_run");
+    }
+    if (d.signal() != null) {
+      jdbc.update(INSERT_SIGNAL, signalParams(id.longValue(), d));
+    }
+    log.debug("Stored decision {} for {} {}", id, d.symbol(), d.candleOpenTime());
+    return d.withId(id.longValue());
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<Decision> findById(long id) {
+    List<Decision> rows =
+        jdbc.query(SELECT + " WHERE r.id = :id", new MapSqlParameterSource("id", id), this::map);
+    return rows.stream().findFirst();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<Decision> findRecent(String symbol, DecisionOutcome outcome, int limit) {
+    List<String> where = new ArrayList<>();
+    var params = new MapSqlParameterSource("limit", limit);
+    if (symbol != null) {
+      where.add("r.symbol = :symbol");
+      params.addValue("symbol", symbol);
+    }
+    if (outcome != null) {
+      where.add("r.outcome = :outcome");
+      params.addValue("outcome", outcome.name());
+    }
+    String sql =
+        SELECT
+            + (where.isEmpty() ? "" : " WHERE " + String.join(" AND ", where))
+            + " ORDER BY r.candle_open_time DESC, r.id DESC LIMIT :limit";
+    return jdbc.query(sql, params, this::map);
+  }
+
+  /** Binds the analysis_run columns. */
+  private MapSqlParameterSource runParams(Decision d) {
+    AiCallInfo ai = d.aiCall();
+    return new MapSqlParameterSource()
+        .addValue("symbol", d.symbol())
+        .addValue("timeframe", d.timeframe().code())
+        .addValue("candleOpenTime", utc(d.candleOpenTime()))
+        .addValue("decidedAt", utc(d.decidedAt()))
+        .addValue("closePrice", d.closePrice())
+        .addValue("regime", d.regime() == null ? null : d.regime().name(), Types.VARCHAR)
+        .addValue("regimeReason", d.regimeReason(), Types.VARCHAR)
+        .addValue("indicators", toJson(d.indicators()), Types.VARCHAR)
+        .addValue("context", toJson(d.derivatives()), Types.VARCHAR)
+        .addValue("outcome", d.outcome().name())
+        .addValue(
+            "skipReason", d.skipReason() == null ? null : d.skipReason().name(), Types.VARCHAR)
+        .addValue("skipDetail", d.skipDetail(), Types.VARCHAR)
+        .addValue("judgement", toJson(d.judgement()), Types.VARCHAR)
+        .addValue("aiModel", ai == null ? null : ai.model(), Types.VARCHAR)
+        .addValue("aiIn", ai == null ? null : (int) ai.inputTokens(), Types.INTEGER)
+        .addValue("aiOut", ai == null ? null : (int) ai.outputTokens(), Types.INTEGER)
+        .addValue("aiLatency", ai == null ? null : (int) ai.latencyMillis(), Types.INTEGER)
+        .addValue("promptVersion", d.promptVersion(), Types.VARCHAR);
+  }
+
+  /** Binds the signal columns. */
+  private static MapSqlParameterSource signalParams(long runId, Decision d) {
+    TradeSignal s = d.signal();
+    TradeLevels l = s.levels();
+    PositionSize size = s.size();
+    return new MapSqlParameterSource()
+        .addValue("runId", runId)
+        .addValue("symbol", d.symbol())
+        .addValue("timeframe", d.timeframe().code())
+        .addValue("direction", s.direction().name())
+        .addValue("setupType", s.setupType().name())
+        .addValue("conviction", s.conviction())
+        .addValue("entry", l.entry())
+        .addValue("stop", l.stop())
+        .addValue("t1", l.target1())
+        .addValue("t2", l.target2())
+        .addValue("t3", l.target3())
+        .addValue("risk", l.riskPerUnit())
+        .addValue("rr", l.rewardToRisk())
+        .addValue("opposing", l.opposingLevel(), Types.NUMERIC)
+        .addValue("contracts", size.contracts())
+        .addValue("riskAmount", size.riskAmount())
+        .addValue("notional", size.notional())
+        .addValue("leverage", size.leverage())
+        .addValue("capped", size.cappedByLeverage())
+        .addValue("equity", s.referenceEquity())
+        .addValue("status", s.status())
+        .addValue("createdAt", utc(d.decidedAt()));
+  }
+
+  /** Maps one joined row to a decision. */
+  private Decision map(ResultSet rs, int rowNum) throws SQLException {
+    String outcome = rs.getString("outcome");
+    String regime = rs.getString("regime");
+    String skip = rs.getString("skip_reason");
+    String model = rs.getString("ai_model");
+    AiCallInfo ai =
+        model == null
+            ? null
+            : new AiCallInfo(
+                model,
+                rs.getLong("ai_input_tokens"),
+                rs.getLong("ai_output_tokens"),
+                rs.getLong("ai_latency_ms"));
+    TradeSignal signal = null;
+    if (rs.getString("direction") != null) {
+      signal =
+          new TradeSignal(
+              Direction.valueOf(rs.getString("direction")),
+              SetupType.valueOf(rs.getString("setup_type")),
+              rs.getInt("conviction"),
+              new TradeLevels(
+                  rs.getBigDecimal("entry_price"),
+                  rs.getBigDecimal("stop_price"),
+                  rs.getBigDecimal("target1_price"),
+                  rs.getBigDecimal("target2_price"),
+                  rs.getBigDecimal("target3_price"),
+                  rs.getBigDecimal("risk_per_unit"),
+                  rs.getBigDecimal("reward_to_risk"),
+                  rs.getBigDecimal("opposing_level")),
+              new PositionSize(
+                  rs.getLong("size_contracts"),
+                  rs.getBigDecimal("risk_amount"),
+                  rs.getBigDecimal("notional"),
+                  rs.getBigDecimal("leverage"),
+                  rs.getBoolean("capped_by_leverage")),
+              rs.getBigDecimal("reference_equity"),
+              rs.getString("status"));
+    }
+    return new Decision(
+        rs.getLong("id"),
+        rs.getString("symbol"),
+        Timeframe.fromCode(rs.getString("timeframe")),
+        rs.getObject("candle_open_time", OffsetDateTime.class).toInstant(),
+        rs.getObject("decided_at", OffsetDateTime.class).toInstant(),
+        rs.getBigDecimal("close_price"),
+        regime == null ? null : MarketRegime.valueOf(regime),
+        rs.getString("regime_reason"),
+        fromJson(rs.getString("indicators"), IndicatorSnapshot.class),
+        fromJson(rs.getString("market_context"), DerivativesStats.class),
+        DecisionOutcome.valueOf(outcome),
+        skip == null ? null : SkipReason.valueOf(skip),
+        rs.getString("skip_detail"),
+        fromJson(rs.getString("ai_judgement"), SetupJudgement.class),
+        ai,
+        rs.getString("prompt_version"),
+        signal);
+  }
+
+  /** Serialises a value for a JSONB column; {@code null} stays SQL NULL. */
+  private String toJson(Object value) {
+    return value == null ? null : json.writeValueAsString(value);
+  }
+
+  /** Reads a JSONB column; SQL NULL stays {@code null}. */
+  private <T> T fromJson(String text, Class<T> type) {
+    return text == null ? null : json.readValue(text, type);
+  }
+
+  /** Converts an instant for TIMESTAMPTZ columns. */
+  private static OffsetDateTime utc(Instant instant) {
+    return instant.atOffset(ZoneOffset.UTC);
+  }
+}

@@ -1,0 +1,210 @@
+package ai.tradepilot.signal.pipeline;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import ai.tradepilot.analysis.indicator.IndicatorCalculator;
+import ai.tradepilot.analysis.indicator.IndicatorSettings;
+import ai.tradepilot.analysis.judge.AiCallInfo;
+import ai.tradepilot.analysis.judge.JudgeResult;
+import ai.tradepilot.analysis.judge.SetupJudge;
+import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.analysis.regime.MarketRegime;
+import ai.tradepilot.analysis.regime.RegimeAssessment;
+import ai.tradepilot.analysis.regime.RegimeClassifier;
+import ai.tradepilot.analysis.regime.RegimeSettings;
+import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.context.MarketContextService;
+import ai.tradepilot.marketdata.CandleClosedEvent;
+import ai.tradepilot.marketdata.CandleRepository;
+import ai.tradepilot.marketdata.InstrumentCatalog;
+import ai.tradepilot.risk.sizing.PositionSizer;
+import ai.tradepilot.signal.Fixtures;
+import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.decision.Decision;
+import ai.tradepilot.signal.decision.DecisionOutcome;
+import ai.tradepilot.signal.decision.DecisionRecordedEvent;
+import ai.tradepilot.signal.decision.DecisionRepository;
+import ai.tradepilot.signal.decision.SetupEvaluator;
+import ai.tradepilot.signal.decision.SignalCreatedEvent;
+import ai.tradepilot.signal.decision.SkipReason;
+import ai.tradepilot.signal.levels.LevelCalculator;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
+
+/** Tests the pipeline's branches with real indicator and rule code and mocked I/O. */
+class DecisionPipelineTest {
+
+  private static final Instant START = Instant.parse("2026-09-01T00:00:00Z");
+
+  private final CandleRepository candles = mock(CandleRepository.class);
+  private final RegimeClassifier regimes = mock(RegimeClassifier.class);
+  private final MarketContextService context = mock(MarketContextService.class);
+  private final SetupJudge judge = mock(SetupJudge.class);
+  private final InstrumentCatalog instruments = mock(InstrumentCatalog.class);
+  private final DecisionRepository decisions = mock(DecisionRepository.class);
+  private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+  private final SignalSettings settings = SignalSettings.defaults();
+  private DecisionPipeline pipeline;
+  private List<Candle> history;
+
+  @BeforeEach
+  void setUp() {
+    pipeline =
+        new DecisionPipeline(
+            candles,
+            new IndicatorCalculator(IndicatorSettings.defaults()),
+            regimes,
+            context,
+            judge,
+            new SetupEvaluator(settings, new LevelCalculator(settings), new PositionSizer()),
+            instruments,
+            decisions,
+            events,
+            settings,
+            Clock.fixed(Instant.parse("2026-12-07T10:00:05Z"), ZoneOffset.UTC));
+    history = risingHistory(400);
+    when(candles.findLatest(eq("BTCUSD"), eq(Timeframe.H1), any(), anyInt())).thenReturn(history);
+    when(decisions.save(any())).thenAnswer(inv -> inv.<Decision>getArgument(0).withId(7));
+    when(context.derivatives("BTCUSD")).thenReturn(Optional.empty());
+    when(instruments.get("BTCUSD")).thenReturn(Fixtures.BTC);
+  }
+
+  @Test
+  void chaoticMarketIsSkippedWithoutAskingTheAi() {
+    regime(MarketRegime.CHAOTIC);
+
+    Decision decision = pipeline.decide(history.getLast()).orElseThrow();
+
+    assertThat(decision.skipReason()).isEqualTo(SkipReason.REGIME_CHAOTIC);
+    verifyNoInteractions(judge);
+    verify(events).publishEvent(new DecisionRecordedEvent(decision));
+  }
+
+  @Test
+  void aiOutageIsRecordedAsASkip() {
+    regime(MarketRegime.TRENDING_UP);
+    when(judge.judge(any())).thenReturn(new JudgeResult.Unavailable("AI_DISABLED", "No key", null));
+
+    Decision decision = pipeline.decide(history.getLast()).orElseThrow();
+
+    assertThat(decision.outcome()).isEqualTo(DecisionOutcome.SKIPPED);
+    assertThat(decision.skipReason()).isEqualTo(SkipReason.AI_UNAVAILABLE);
+    assertThat(decision.skipDetail()).startsWith("AI_DISABLED");
+    assertThat(decision.indicators()).isNotNull();
+  }
+
+  @Test
+  void validLongBecomesASignalAndIsAnnounced() {
+    regime(MarketRegime.TRENDING_UP);
+    when(judge.judge(any()))
+        .thenReturn(
+            new JudgeResult.Judged(
+                new SetupJudgement(
+                    true,
+                    Direction.LONG,
+                    SetupType.BREAKOUT,
+                    4,
+                    "Back below 120",
+                    "Breakout.",
+                    List.of()),
+                new AiCallInfo("claude-opus-5-5", 1500, 400, 3000)));
+
+    Decision decision = pipeline.decide(history.getLast()).orElseThrow();
+
+    assertThat(decision.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
+    assertThat(decision.signal().levels().stop()).isLessThan(decision.closePrice());
+    assertThat(decision.promptVersion()).isEqualTo("setup-judge-v1");
+    verify(events).publishEvent(new SignalCreatedEvent(decision));
+  }
+
+  @Test
+  void tooLittleHistoryIsSkipped() {
+    when(candles.findLatest(any(), any(), any(), anyInt())).thenReturn(history.subList(0, 100));
+
+    Decision decision = pipeline.decide(history.getLast()).orElseThrow();
+
+    assertThat(decision.skipReason()).isEqualTo(SkipReason.INSUFFICIENT_HISTORY);
+    verifyNoInteractions(judge, regimes);
+  }
+
+  @Test
+  void repeatedEventIsIgnored() {
+    Candle last = history.getLast();
+    when(decisions.exists("BTCUSD", Timeframe.H1, last.openTime())).thenReturn(true);
+
+    pipeline.onCandleClosed(new CandleClosedEvent(last, Instant.now()));
+
+    verify(decisions, never()).save(any());
+    verifyNoInteractions(judge);
+  }
+
+  @Test
+  void realClassifierRunsEndToEnd() {
+    pipeline =
+        new DecisionPipeline(
+            candles,
+            new IndicatorCalculator(IndicatorSettings.defaults()),
+            new RegimeClassifier(RegimeSettings.defaults()),
+            context,
+            judge,
+            new SetupEvaluator(settings, new LevelCalculator(settings), new PositionSizer()),
+            instruments,
+            decisions,
+            events,
+            settings,
+            Clock.systemUTC());
+    when(judge.judge(any())).thenReturn(new JudgeResult.Unavailable("AI_DISABLED", "No key", null));
+
+    Decision decision = pipeline.decide(history.getLast()).orElseThrow();
+
+    assertThat(decision.regime()).isEqualTo(MarketRegime.TRENDING_UP);
+  }
+
+  private void regime(MarketRegime regime) {
+    when(regimes.classify(any())).thenReturn(new RegimeAssessment(regime, "test", 5));
+  }
+
+  /** A steadily rising hourly market. */
+  private static List<Candle> risingHistory(int count) {
+    List<Candle> list = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      double close = 100 * Math.pow(1.002, i) * (1 + 0.001 * Math.sin(i));
+      double open = i == 0 ? close : list.get(i - 1).close().doubleValue();
+      list.add(
+          new Candle(
+              "BTCUSD",
+              Timeframe.H1,
+              START.plusSeconds(3600L * i),
+              bd(open),
+              bd(Math.max(open, close) * 1.001),
+              bd(Math.min(open, close) * 0.999),
+              bd(close),
+              bd(1000)));
+    }
+    return list;
+  }
+
+  private static BigDecimal bd(double value) {
+    return BigDecimal.valueOf(value).setScale(1, RoundingMode.HALF_UP);
+  }
+}
