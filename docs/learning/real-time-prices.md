@@ -3,7 +3,7 @@
 Prices in the UI moved about every 6 seconds. For a trading app every second counts, so this note
 walks through how the delay was found, why it was where it was, and how it was fixed without
 touching the rest of the app. Decision and alternatives:
-[ADR-0020](../adr/0020-real-time-prices-fast-channels.md).
+[ADR-0021](../adr/0021-real-time-prices-fast-channels.md).
 
 ## 1. Debugging latency: walk the pipeline hop by hop
 

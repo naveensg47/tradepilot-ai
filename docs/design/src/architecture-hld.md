@@ -75,7 +75,7 @@ The context view shows TradePilot AI as one box and everything it talks to. User
 
 | External system | Why we use it | Interface | From |
 |---|---|---|---|
-| Delta Exchange India | Market data and order execution | REST `/v2` (HMAC-SHA256 signed for private calls) and WebSocket `v2/ticker` + `l1_orderbook` + `all_trades`, merged into one ticker (ADR-0020) | Phase 0 (REST), Phase 1 (WebSocket), Phase 2 (fast channels) |
+| Delta Exchange India | Market data and order execution | REST `/v2` (HMAC-SHA256 signed for private calls) and WebSocket `v2/ticker` + `l1_orderbook` + `all_trades`, merged into one ticker (ADR-0021) | Phase 0 (REST), Phase 1 (WebSocket), Phase 2 (fast channels) |
 | Delta Exchange India (derivatives data) | Funding rate and open interest as market context | Part of the `v2/ticker` payload and REST tickers already used | Phase 2 |
 | Claude API | Judge the setup (direction, conviction, invalidation) and explain it, including for open trades | HTTPS, JSON output validated against a schema | Phase 2 |
 | News and sentiment feeds | Headlines, per-coin news sentiment, market-wide fear and greed | HTTPS behind a `NewsSource` port; free providers first, chosen by ADR in Phase 3 | Phase 3 |

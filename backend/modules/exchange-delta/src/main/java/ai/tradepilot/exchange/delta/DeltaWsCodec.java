@@ -20,7 +20,7 @@ import tools.jackson.databind.node.ObjectNode;
  * server answers with a {@code subscriptions} acknowledgement, then pushes channel updates and a
  * {@code heartbeat} every 30 seconds.
  *
- * <p>Three channels are combined because no single one is both complete and fast (ADR-0020):
+ * <p>Three channels are combined because no single one is both complete and fast (ADR-0021):
  *
  * <ul>
  *   <li>{@code v2/ticker}: everything (last, mark, bid/ask, volume) but only every 5 seconds.

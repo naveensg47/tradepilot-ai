@@ -26,7 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>It listens for {@code SMOKE_SECONDS} (default 30) and prints, per symbol: updates per second,
  * the longest gap between two updates, and the median and 95th percentile delay from Delta's
- * exchange timestamp to our receipt. Before ADR-0020 the longest gap was about 5 seconds (the
+ * exchange timestamp to our receipt. Before ADR-0021 the longest gap was about 5 seconds (the
  * {@code v2/ticker} interval); with the fast channels it should be well under a second for BTCUSD
  * whenever the book is active. The delay includes the clock difference between Delta and this
  * machine, so keep the system clock synced.

@@ -35,7 +35,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <p>All writes go through one single-threaded executor. This keeps the exchange's I/O thread free
  * (a slow browser can never delay the price feed) and keeps events in order per client.
  *
- * <p>Conflation ("latest value wins"): prices can now arrive many times per second (ADR-0020).
+ * <p>Conflation ("latest value wins"): prices can now arrive many times per second (ADR-0021).
  * Ticks wait in a one-slot-per-symbol mailbox until the sender thread is free. When the sender
  * keeps up, every tick goes out at once with no added delay; when it falls behind, older ticks of a
  * symbol are replaced by the newest instead of queueing up, so the browser never sees a backlog of

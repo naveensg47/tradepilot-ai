@@ -12,7 +12,7 @@ import java.util.Optional;
  * <p>Why: {@code v2/ticker} is complete but arrives only every 5 seconds; {@code l1_orderbook} and
  * {@code all_trades} arrive within milliseconds but carry only part of the picture. Each fast
  * update patches the fields it knows onto the last full ticker, so listeners still receive a whole
- * {@link Ticker}, just far more often (ADR-0020).
+ * {@link Ticker}, just far more often (ADR-0021).
  *
  * <p>Ordering rule: every field group remembers the exchange time it was last set at. An update
  * older than that is not applied to the group, so a 5-second ticker snapshot can never move the

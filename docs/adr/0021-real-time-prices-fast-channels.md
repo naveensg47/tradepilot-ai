@@ -1,4 +1,4 @@
-# ADR-0020: Real-time prices from Delta's fast channels; trading reacts to the in-process event
+# ADR-0021: Real-time prices from Delta's fast channels; trading reacts to the in-process event
 
 **Status:** Accepted (Phase 2, follows ADR-0007 and ADR-0008)
 
