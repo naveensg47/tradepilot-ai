@@ -24,3 +24,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0017](0017-tradingview-style-chart.md) | TradingView-style chart on Lightweight Charts with our own candles and AI overlays (vs embed widget, Advanced Charts) | Accepted |
 | [0018](0018-browser-session-handling.md) | Browser session: access token in memory, refresh token in localStorage, single-flight refresh | Accepted |
 | [0019](0019-signal-tracker-paper-trades.md) | Signal tracker: every signal followed as a paper trade on live prices, results in R, candle replay after downtime | Accepted |
+| [0020](0020-plain-language-insights.md) | Plain language first on AI Insights (AI-written 25-word summary, results in money), technical detail behind a fold | Accepted |

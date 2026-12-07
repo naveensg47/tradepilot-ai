@@ -4,7 +4,7 @@ Two files let you call every backend endpoint from Postman without typing URLs o
 
 | File | What it is |
 |------|------------|
-| `tradepilot.postman_collection.json` | The requests, grouped into **Auth**, **Market** and **Actuator**, each with a description and a small test. |
+| `tradepilot.postman_collection.json` | The requests, grouped into **Auth**, **Market**, **Insights** and **Actuator**, each with a description and a small test. |
 | `tradepilot-local.postman_environment.json` | Variables for your local backend: `baseUrl`, the login `email`/`password`, the `symbol` to look up, and empty slots the scripts fill with tokens. |
 
 Format: Postman Collection v2.1, which Postman, Insomnia, Bruno and the `newman` CLI all import.
@@ -23,6 +23,7 @@ Format: Postman Collection v2.1, which Postman, Insomnia, Bruno and the `newman`
 3. **Auth → Who am I**: works now, because the collection sends `Authorization: Bearer {{accessToken}}` on every request. Run it before logging in to see the 401.
 4. **Market**: prices for `BTCUSD` and `XAUTUSD`. Set `symbol` to `XAUTUSD` for gold. Empty lists or 404 right after start-up mean the live feed has not received a tick yet.
 5. **Market → Price stream (SSE)**: Postman shows events as they arrive; press **Cancel** to stop. Same thing in a terminal: `curl -N localhost:8080/api/v1/market/stream`.
+6. **Insights → Recent decisions**: the AI's decisions, newest first, with the plain `aiSummary` and the paper-trade `resultUsd`. Its test saves the first id, so **One decision** then shows the full technical record. Needs a login (step 2).
 
 To run everything at once: right-click the collection → **Run collection**. Untick **Price stream (SSE)** first: a stream never ends, so the runner would wait on it forever.
 

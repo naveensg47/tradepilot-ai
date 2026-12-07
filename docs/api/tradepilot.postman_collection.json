@@ -454,6 +454,108 @@
       ]
     },
     {
+      "name": "Insights",
+      "description": "AI decisions, taken or skipped (Phase 2a). Needs a signed-in user: run **Auth → Log in** first. Every decision has a plain layer (`aiSummary`, `resultUsd`, ADR-0020) and the full technical record.",
+      "item": [
+        {
+          "name": "Recent decisions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/decisions?limit=20&symbol=&outcome=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "decisions"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "1 to 200, default 50"
+                },
+                {
+                  "key": "symbol",
+                  "value": "",
+                  "description": "Optional, e.g. BTCUSD",
+                  "disabled": true
+                },
+                {
+                  "key": "outcome",
+                  "value": "",
+                  "description": "Optional: SIGNAL or SKIPPED",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Newest first. `aiSummary` is the AI's plain sentence (null before prompt setup-judge-v2 or when the AI was not asked); `resultUsd` is the paper-trade result in USD once closed. Saves the first id as `decisionId` for the next request."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with a list\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});",
+                  "const list = pm.response.json();",
+                  "if (list.length > 0) {",
+                  "    pm.collectionVariables.set(\"decisionId\", list[0].id);",
+                  "    pm.test(\"has the plain-language fields\", function () {",
+                  "        pm.expect(list[0]).to.have.property(\"aiSummary\");",
+                  "        pm.expect(list[0]).to.have.property(\"resultUsd\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One decision",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/decisions/{{decisionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "decisions",
+                "{{decisionId}}"
+              ]
+            },
+            "description": "Everything about one decision: `judgement.summary` (plain), `judgement.reasoning` and `keyFactors` (technical), indicators, funding and open interest, the plan and its paper-trade steps. Run **Recent decisions** first to fill `decisionId`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with a summary\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.have.property(\"summary\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Actuator",
       "description": "Spring Boot operational endpoints. `health` and `info` are public; everything else needs a token.",
       "item": [
@@ -558,6 +660,12 @@
           ]
         }
       ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "decisionId",
+      "value": "1"
     }
   ]
 }

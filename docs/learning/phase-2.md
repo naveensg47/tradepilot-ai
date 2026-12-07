@@ -189,6 +189,39 @@ price instead of being lost.
 4. Exercise: in `PaperTradeRulesTest`, write a short signal that gaps straight through its stop.
    What fill price does the tracker record, and is that realistic?
 
-## 7. What comes next
+## 7. Explaining decisions to everyday traders
+
+[ADR-0020](../adr/0020-plain-language-insights.md). AI Insights now leads with plain words and
+keeps the technical record behind a fold. On the backend that took two small changes.
+
+| Step | Where | What to look at |
+|---|---|---|
+| 1 | `analysis/.../claude/ClaudeVerdict.java` | The new `summary` field and its `@JsonPropertyDescription`: the description *is* the instruction, because it goes into the JSON schema Claude must answer in |
+| 2 | `analysis/.../claude/SetupPromptBuilder.java` | The extra rule in the system prompt and the version bump to `setup-judge-v2` |
+| 3 | `api/.../insights/DecisionSummaryView.java` | `aiSummary`, and `resultUsd` = result in R × money at risk |
+
+**Field order is prompt design.** With structured outputs the model writes the JSON fields in
+schema order. `summary` is last, so Claude has already written its reasoning and key factors and
+only has to condense them. Put it first and the model would commit to a summary before thinking.
+
+**Audience-specific output from one call.** One answer carries two texts for two readers: the
+technical `reasoning` for learning and audit, and the `summary` for a beginner. A second call to
+"translate" would double cost and latency.
+
+**Schema evolution without a migration.** The verdict is stored as JSONB. Old rows simply lack
+`summary`, Jackson reads it as `null`, and the UI falls back to the code-built headline. Adding a
+nullable field is a backward-compatible change. Renaming or removing one would not be.
+
+**Version the prompt.** Any prompt change can change trading behaviour, so it gets a new version
+stored with each decision. You can then compare v1 and v2 decisions side by side.
+
+### Try it
+1. With `ANTHROPIC_API_KEY` set, wait for a candle close, then
+   `SELECT ai_judgement->>'summary', prompt_version FROM analysis_run ORDER BY id DESC LIMIT 5;`.
+2. `GET /api/v1/insights/decisions` (Postman, Insights folder): look at `aiSummary` and `resultUsd`.
+3. Exercise: write a test that fails if `summary` contains "EMA", "RSI" or "ADX". Should it reject
+   the decision, or only log a warning? Why?
+
+## 8. What comes next
 Phase 2b adds the discipline layer and kill switch; 2c places bracket orders on the testnet
 straight away and manages the open trade, while the tracker keeps measuring the plan.
