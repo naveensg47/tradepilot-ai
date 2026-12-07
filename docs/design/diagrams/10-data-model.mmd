@@ -1,4 +1,4 @@
-%% Data model: built tables plus the main planned ones (TDD section 6).
+%% Data model: built tables plus the main planned ones (TDD section 6, autopilot tables from ADR-0014).
 erDiagram
     CANDLE {
         text symbol PK
@@ -16,15 +16,30 @@ erDiagram
         timestamptz locked_at
         varchar locked_by
     }
-    APP_USER ||--o| RISK_PROFILE : has
+    APP_USER {
+        uuid id PK
+        text email
+        text password_hash
+        text role
+        text status
+    }
+    APP_USER ||--o{ REFRESH_TOKEN : "signs in with"
+    APP_USER ||--o| DISCIPLINE_PROFILE : "has limits"
+    APP_USER ||--o{ PENDING_SETTING_CHANGE : "loosens tomorrow"
+    APP_USER ||--o{ DISCIPLINE_EVENT : "trips, vetoes, lockouts"
     APP_USER ||--o{ EXCHANGE_CREDENTIAL : stores
     APP_USER ||--o| ALERT_PREFERENCE : sets
     ANALYSIS_RUN ||--o| SIGNAL : produces
     SIGNAL ||--o{ SIGNAL_EVENT : "moves through"
     SIGNAL ||--o{ TRADE_DECISION : "decided per user"
     APP_USER ||--o{ TRADE_DECISION : receives
-    SIGNAL ||--o{ EXCHANGE_ORDER : "executed as"
+    TRADE_DECISION ||--o| MANAGED_TRADE : "taken as"
+    MANAGED_TRADE ||--o{ EXCHANGE_ORDER : "entry, stop, exits"
     APP_USER ||--o{ EXCHANGE_ORDER : owns
     EXCHANGE_ORDER ||--o{ FILL : "filled by"
     APP_USER ||--o{ NOTIFICATION_LOG : notified
     APP_USER ||--o{ POSITION_SNAPSHOT : reconciled
+    STRATEGY_VERSION ||--o{ ANALYSIS_RUN : "decided by"
+    STRATEGY_VERSION ||--o{ BACKTEST_RUN : "proven by"
+    ECONOMIC_EVENT }o--o{ DISCIPLINE_EVENT : "blackout from"
+    NEWS_ITEM }o--o{ ANALYSIS_RUN : "context for"

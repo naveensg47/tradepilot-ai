@@ -1,0 +1,14 @@
+%% Lifecycle of a trade the autopilot manages (Phase 2, ADR-0014). Stops only move in the trade's favour.
+stateDiagram-v2
+    direction LR
+    [*] --> ENTRY_PENDING: bracket order placed<br/>(stop on the exchange)
+    ENTRY_PENDING --> CANCELLED: not filled by next candle close
+    ENTRY_PENDING --> OPEN: entry filled
+    OPEN --> PARTIAL: target 1 hit:<br/>close half, stop to break-even
+    PARTIAL --> TRAILING: price moves on:<br/>ATR trailing stop
+    OPEN --> CLOSED: stop-loss hit
+    OPEN --> CLOSED: time stop / AI invalidation /<br/>kill switch
+    PARTIAL --> CLOSED: break-even stop hit
+    TRAILING --> CLOSED: trailing stop or target 3 hit,<br/>AI invalidation, kill switch
+    CANCELLED --> [*]
+    CLOSED --> [*]: result to journal<br/>and discipline counters

@@ -2,7 +2,7 @@
 title: "TradePilot AI"
 subtitle: "Architecture and High-Level Design (HLD)"
 author: "Naveen (owner) · prepared with Claude"
-date: "Version 1.0 · 5 December 2026"
+date: "Version 1.1 · 7 December 2026"
 ---
 
 # Document control
@@ -10,7 +10,7 @@ date: "Version 1.0 · 5 December 2026"
 | Field | Value |
 |---|---|
 | Document | Architecture and High-Level Design (HLD) |
-| Version | 1.0 (covers Phase 0 built, Phase 1 in review, Phases 2+ planned) |
+| Version | 1.1 (Phases 0 and 1 built; roadmap re-sequenced for autonomous trading, ADR-0014) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Technical Design (low-level design): `TradePilot-Technical-Design.docx`; UI sitemap and wireframes: `TradePilot-UI-Sitemap-Wireframes.docx`; Business Requirements (BRD) and original Technical Design Document (TDD) v1.0 in the project workspace; decisions in `docs/adr/` |
@@ -22,7 +22,9 @@ date: "Version 1.0 · 5 December 2026"
 
 # Purpose and scope
 
-TradePilot AI is an AI-assisted trading platform. An AI model reads the market once per closed candle and proposes trade setups; deterministic code computes stop-loss and targets, a risk engine decides, and only then can an order reach the exchange. Version 1 trades on the **Delta Exchange India testnet** with paper money.
+TradePilot AI is an **autonomous, discipline-first trading platform**. Once per closed candle an AI model reads the market (candles and indicators, funding rate, open interest, and from Phase 3 news, sentiment and the economic calendar) and judges whether there is a setup. Deterministic code computes the entry, stop-loss, targets and size; a **discipline layer the user cannot override in the moment** decides whether the trade is allowed; then the **autopilot** places the trade and manages it to the end (partial exits, break-even, trailing stop, close). Approving each trade by hand remains available as an optional mode.
+
+The product exists to remove what blows most retail accounts: revenge trades, random entries, size increases after a loss and trading blind into news. It promises **discipline and transparency, not daily profit**. Every strategy proves itself on the **Delta Exchange India testnet** with paper money before real money is allowed (go-live gate, section "Phase roadmap and status"). See ADR-0014.
 
 In scope for this document: the system context, the runtime containers, the backend modules, the main runtime flows, data, deployment and the cross-cutting concerns (security, reliability, observability). Out of scope: trading strategy details, per-class design (see the Technical Design document) and the web UI's pages and wireframes (see the UI Sitemap document).
 
@@ -30,9 +32,12 @@ In scope for this document: the system context, the runtime containers, the back
 
 ## Goals
 
-- Show live prices and a clear view of the market (Phase 1).
-- Produce explainable trade signals once per candle close per instrument (Phase 2).
-- Execute only trades that pass every risk rule, with a full audit trail (later phases).
+- Show live prices and a clear view of the market (Phase 1, built).
+- Produce explainable trade decisions once per candle close per instrument, including why a trade was *skipped* (Phase 2).
+- Trade autonomously on the testnet: place bracket orders and manage each trade to its exit, with no human click needed (Phase 2).
+- Enforce discipline in code: daily loss limit, trade caps, cooldowns, no size increase after a loss, event blackouts and a kill switch; none can be loosened in the moment (Phase 2).
+- Read news, sentiment and the event calendar, and prove every strategy version by backtest and paper trading before live money (Phases 3 to 6).
+- Keep a full audit trail of every input, decision, veto and order.
 - Be a learning project: every part is small, documented and testable.
 
 ## Constraints
@@ -40,14 +45,19 @@ In scope for this document: the system context, the runtime containers, the back
 - One developer; zero spend until the foundation is done (open-source and free tiers only).
 - Instruments for v1: Bitcoin (`BTCUSD`) and gold (`XAUTUSD`, the Tether Gold perpetual, because Delta India lists no `XAUUSD`). The list is configuration (`tradepilot.marketdata.live.symbols`); more indexes come later.
 - Delta Exchange first; Zerodha later, without rewriting business logic.
-- Correctness over speed: no duplicate orders, no unchecked orders. Latency target is under 10 seconds from candle close to alert (NFR-05), not milliseconds.
+- Correctness over speed: no duplicate orders, no unchecked orders. Latency target is under 10 seconds from candle close to order, not milliseconds. This is a swing and intraday system on 15-minute and 1-hour candles, not high-frequency trading.
+- Live (real-money) trading is a separate switch, off by default, and opens only after the go-live gate passes.
 
 ## Design principles
 
 | Principle | What it means in practice |
 |---|---|
-| Risk engine has the final say | The AI proposes; deterministic code decides. No path to the exchange bypasses risk checks. |
-| AI for judgment, code for numbers | Claude classifies the setup and explains it; stop-loss and targets are calculated by code. |
+| Discipline has the final say | The AI proposes; the discipline layer and risk checks decide. No path to the exchange bypasses them, manual orders included. |
+| Tighten now, loosen tomorrow | Stricter limits and the kill switch apply at once; looser limits, and resuming after a lockout, apply only at the next daily reset. There is no "just this once" button. |
+| AI for judgment, code for numbers | Claude classifies the setup and explains it; entry, stop-loss, targets and size are calculated by code. The AI never sets size. |
+| Stops only move in the trade's favour | Every entry is a bracket order with its stop on the exchange. The trade manager may tighten a stop or exit early; it may never widen a stop or add to a losing trade. |
+| Proof before real money | Backtest, then paper autopilot on the testnet, then live at reduced size, then normal size. A changed strategy starts the ladder again. |
+| Skipping is a decision | A skipped setup is stored with its reason, exactly like a taken one, so the user sees the system being patient. |
 | Analyse per instrument, fan out per user | One AI call per candle close per instrument, shared by all users, so AI cost stays flat as users grow. |
 | The exchange is the source of truth | Local orders and positions are reconciled to the exchange; the exchange wins. |
 | Idempotent by default | Every order has a deterministic client order id, so a retry never trades twice. |
@@ -63,8 +73,11 @@ The context view shows TradePilot AI as one box and everything it talks to. User
 | External system | Why we use it | Interface | From |
 |---|---|---|---|
 | Delta Exchange India | Market data and order execution | REST `/v2` (HMAC-SHA256 signed for private calls) and WebSocket `v2/ticker` | Phase 0 (REST), Phase 1 (WebSocket) |
-| Claude API | Classify the market setup and explain it | HTTPS, JSON output validated against a schema | Planned |
-| Telegram Bot API | Alerts and approve/reject buttons | HTTPS Bot API | Planned |
+| Delta Exchange India (derivatives data) | Funding rate and open interest as market context | Part of the `v2/ticker` payload and REST tickers already used | Phase 2 |
+| Claude API | Judge the setup (direction, conviction, invalidation) and explain it, including for open trades | HTTPS, JSON output validated against a schema | Phase 2 |
+| News and sentiment feeds | Headlines, per-coin news sentiment, market-wide fear and greed | HTTPS behind a `NewsSource` port; free providers first, chosen by ADR in Phase 3 | Phase 3 |
+| Economic calendar | High-impact events (CPI, FOMC, jobs data) for trading blackouts | Phase 2: events entered by the owner; Phase 3: automatic feed behind an `EventCalendar` port | Phase 2 manual, Phase 3 feed |
+| Telegram Bot API | Trade and lockout alerts, kill switch command, optional approve/reject buttons | HTTPS Bot API | Phase 4 |
 | Zerodha Kite | Indian equities and F&O (future) | Another adapter behind the same port | Later |
 
 # Architecture style
@@ -87,8 +100,8 @@ Modules publish domain events such as `CandleClosedEvent`, `TickerUpdatedEvent` 
 
 | Container | Technology | Responsibility |
 |---|---|---|
-| Web app | React 19, TypeScript, Vite, Tailwind, TanStack Query, TradingView Lightweight Charts | Shows live prices and charts now; later signals, settings, approvals and journal. Talks only to the backend's `/api/v1`. |
-| Backend | Java 21, Spring Boot 4.1 (Spring MVC on virtual threads), Gradle | All business logic: market data, analysis, signals, risk, execution, notifications, users. Exposes REST and a server-sent event (SSE) stream. |
+| Web app | React 19, TypeScript, Vite, Tailwind, TanStack Query, TradingView Lightweight Charts | Shows live prices and charts now; next the autopilot status and kill switch, AI decisions, positions, discipline settings, then reports. Talks only to the backend's `/api/v1`. |
+| Backend | Java 21, Spring Boot 4.1 (Spring MVC on virtual threads), Gradle | All business logic: market data, market context, analysis, signals, discipline and risk, autopilot execution and trade management, notifications, users. Exposes REST and a server-sent event (SSE) stream. |
 | PostgreSQL 16 + TimescaleDB | Relational database with time-series extension; schema managed by Flyway | System of record: candles (hypertable), and later users, signals, decisions, orders, fills and the audit log. |
 | Redis 7 | In-memory key-value store with append-only persistence | Short-lived shared state: latest price per symbol (with expiry), later locks and rate-limit counters. |
 
@@ -103,19 +116,21 @@ Modules publish domain events such as `CandleClosedEvent`, `TickerUpdatedEvent` 
 | `common` | Exchange-neutral domain records (`Candle`, `Ticker`, `Instrument`, `OrderRequest`, `ExchangeOrder`), the ports `ExchangeGateway` and `MarketDataStream`, exchange exceptions | Built |
 | `exchange-delta` | Delta adapter: REST client (signing, rate limit, retry, error translation), WebSocket stream (heartbeat, reconnect), mapping Delta JSON to domain records | Built (REST Phase 0, WebSocket Phase 1) |
 | `marketdata` | Candle backfill and candle-close detection, `CandleClosedEvent`; live price cache in Redis, `TickerUpdatedEvent`, feed status | Built |
-| `api` | REST controllers and the SSE price stream under `/api/v1`; later all user-facing endpoints and security configuration | Built (market endpoints) |
-| `analysis` | Indicators (ta4j), market snapshot, Claude call, output validation | Planned |
-| `signal` | Stop-loss and targets by code, reward-to-risk filter, confidence, signal creation | Planned |
-| `tracker` | Moves each signal through its lifecycle using live prices | Planned |
-| `risk` | Platform and per-user limits, pre-trade checks, daily loss lockout, kill switch | Planned |
-| `execution` | Per-user fan-out by mode, approvals, bracket orders, idempotent client order ids | Planned |
-| `reconciliation` | Syncs orders and positions with the exchange every minute and at startup | Planned |
-| `notification` | Telegram bot, in-app notifications; preferences, quiet hours, caps | Planned |
-| `user` | Accounts, authentication, 2FA, encrypted exchange keys, preferences | Planned |
-| `journal` | Immutable audit log, trade journal, P&L | Planned |
+| `api` | REST controllers and the SSE price stream under `/api/v1`; later all user-facing endpoints | Built (market and auth endpoints) |
+| `context` | Market context for each decision: funding rate and open interest (Phase 2), news, sentiment and the economic calendar behind swappable ports (Phase 3) | Phase 2-3 |
+| `analysis` | Indicators (ta4j), market snapshot plus context, Claude call, output validation; also re-judges open trades at each candle close | Phase 2a |
+| `signal` | Entry, stop-loss and targets by code, reward-to-risk filter, confidence, signal creation; stores skipped setups with the reason | Phase 2a |
+| `tracker` | Moves each signal through its lifecycle using live prices | Phase 2a |
+| `risk` | Discipline layer (daily loss lockout, trade caps, cooldown, no size-up after a loss, event blackout, delayed loosening), pre-trade checks, position sizing, kill switch | Phase 2b |
+| `execution` | Autopilot: fan-out by trading mode, bracket orders, idempotent client order ids; trade manager (partial exit, break-even, ATR trailing stop, time stop, early exit); optional approvals | Phase 2c (approvals Phase 4) |
+| `reconciliation` | Syncs orders and positions with the exchange every minute and at startup; a mismatch pauses the account | Phase 2c |
+| `backtest` | Replays stored candles through the same signal, discipline and trade-manager code with simulated fills and fees; strategy versions and their results | Phase 3 |
+| `notification` | Telegram bot (alerts, kill switch command, optional approvals), in-app notifications; preferences, quiet hours | Phase 4 |
+| `user` | Accounts, authentication (built in the security baseline), 2FA, encrypted exchange keys, preferences | Auth built; rest Phase 4 |
+| `journal` | Immutable audit log (from Phase 2), trade journal, P&L, performance scorecard and go-live gate | Audit Phase 2; reports Phase 5 |
 | `app` | Spring Boot entry point; wires all modules; holds `application.yml` and Flyway migrations | Built |
 
-**Dependency rules.** Every module may depend on `common`. A module may depend on another module's public interfaces and events, never on its implementation classes. Only `exchange-delta` talks to the exchange. Only `app` knows about every module.
+**Dependency rules.** Every module may depend on `common`. `risk` depends on no trading module, so nothing can bypass it by calling around it: `execution` must call `risk` before every order, and an architecture test enforces that the order-placing port is only used from `execution`. A module may depend on another module's public interfaces and events, never on its implementation classes. Only `exchange-delta` talks to the exchange. Only `app` knows about every module.
 
 # Key runtime flows
 
@@ -131,11 +146,47 @@ At startup the backend seeds prices over REST, then opens one WebSocket to Delta
 
 ![Live price flow](../diagrams/05-live-price-sequence.png){width=100%}
 
-## Signal pipeline (target design, planned)
+## Autopilot decision pipeline (Phase 2)
 
-One analysis runs per instrument per candle close. A valid setup becomes a signal with code-computed levels; the signal then fans out to every user and each user's order must pass the risk engine. Every branch, including rejections, is written to the database so any outcome can be explained.
+One analysis runs per instrument per candle close and is shared by every account, so AI cost stays flat as users grow. A valid setup becomes a signal with code-computed levels. Each account then handles the signal according to its trading mode; in `AUTOPILOT` the discipline layer and the pre-trade risk checks run with the live price, and only then is a bracket order placed. Every branch, including "no setup", "R:R too low" and every veto, is written to the database with its reason, so any outcome can be explained on the AI Insights and Autopilot pages.
 
-![Signal pipeline (planned)](../diagrams/07-signal-pipeline.png){width=100%}
+![Autopilot decision pipeline](../diagrams/07-signal-pipeline.png){width=100%}
+
+## Discipline layer (Phase 2)
+
+The discipline layer is a small state machine per account, evaluated before every order and after every closed trade. It exists for the moments a human would break their own rules: after a loss, after a string of losses, before big news and late in a bad day.
+
+![Discipline states of one account](../diagrams/15-discipline-states.png){width=100%}
+
+| Rule | Default (testnet) | When it trips |
+|---|---|---|
+| Daily loss limit | 3% of equity at the daily reset | No new trades; locked until the next reset |
+| Maximum trades per day | 4 | No new trades until the next reset |
+| Maximum open positions | 2 (one per instrument) | New entries wait |
+| Cooldown after consecutive losses | 2 losses, then 60 minutes | No new trades until the cooldown ends |
+| No size increase after a loss | Next trade risk ≤ previous trade risk until a winning day | Size is capped, never raised |
+| Risk per trade | 0.5% of equity (hard cap 1%) | Size is computed from the stop distance |
+| Leverage cap | 5x | Size is reduced to fit |
+| Event blackout | 30 minutes before to 30 minutes after a high-impact event | No new entries in the window |
+| Data health | Price older than 30 s, feed down, AI unavailable | No new entries until healthy |
+| Kill switch | User or admin, one click plus a confirmation | Cancels open orders, closes positions, locks until the next reset |
+
+**Changing the limits.** A change that tightens a limit applies immediately. A change that loosens one is stored as a pending change and applies at the next daily reset; the Settings page shows it with its time. Resuming after a lockout or a kill switch works the same way. Every trip, veto and change is written to `discipline_event`.
+
+## Managing an open trade (Phase 2)
+
+After the entry fills, the trade manager owns the trade until it closes. It reacts to live prices between candles and asks the AI at each candle close whether the setup is still valid. It can only reduce risk.
+
+![Lifecycle of a managed trade](../diagrams/16-managed-trade-states.png){width=100%}
+
+| Step | What happens |
+|---|---|
+| Entry | Bracket order: entry plus a stop-loss on the exchange; idempotent client order id |
+| Target 1 | Close half; move the stop to break-even (plus fees) |
+| Trailing | Stop trails at a multiple of ATR behind the best price, moved only in the trade's favour |
+| Time stop | Close if the trade has not reached target 1 within a set number of candles |
+| Early exit | Close if the AI reports the setup invalidated, or the kill switch fires |
+| Exit | Stop, target 3, time stop, early exit or kill switch; result goes to the journal and the discipline counters |
 
 # Data architecture
 
@@ -145,7 +196,8 @@ One analysis runs per instrument per candle close. A valid setup becomes a signa
 |---|---|---|---|
 | PostgreSQL (TimescaleDB hypertable) | `candle`: OHLCV per symbol, timeframe, open time | Permanent | Time-series queries with plain SQL; automatic time partitioning (30-day chunks) |
 | PostgreSQL | `shedlock`: lock rows for scheduled jobs | Short | Single runner across instances, no extra infrastructure |
-| PostgreSQL (planned) | Users, credentials (encrypted), risk profiles, analysis runs, signals, decisions, orders, fills, notifications, positions | Permanent, audit tables append-only | Transactions and constraints (for example unique client order id) |
+| PostgreSQL | `app_user`, `refresh_token` (security baseline) | Permanent | Accounts and sessions |
+| PostgreSQL (planned) | Credentials (encrypted), discipline profiles and events, pending setting changes, economic events, market context, analysis runs, signals, decisions, managed trades, orders, fills, notifications, positions, strategy versions, backtest runs | Permanent, audit tables append-only | Transactions and constraints (for example unique client order id) |
 | Redis | `tradepilot:ticker:<SYMBOL>`: latest ticker as JSON | 10-minute expiry | Fast shared read; the expiry means an outage can never serve hours-old prices |
 
 ## Data model
@@ -162,8 +214,8 @@ One analysis runs per instrument per candle close. A valid setup becomes a signa
 |---|---|---|---|---|
 | local | Development | Delta testnet, WireMock in tests | Docker Compose at repo root (TimescaleDB, Redis, optional app container); backend from IntelliJ, frontend from VS Code with Vite proxy | In use |
 | CI | Build and test every pull request | WireMock; Testcontainers for Postgres and Redis | GitHub Actions (separate backend and frontend workflows, run only when their folder changes) | In use |
-| dev | Integration and paper trading | Delta testnet | AWS ap-south-1: one EC2 with Docker Compose, RDS PostgreSQL | Planned |
-| prod (v2) | Live users | Delta production | AWS ap-south-1: static egress IP (whitelisted on Delta), Multi-AZ RDS, ElastiCache, Secrets Manager / KMS | Planned |
+| dev | Paper autopilot running around the clock | Delta testnet | AWS ap-south-1: one EC2 with Docker Compose, RDS PostgreSQL | Phase 6 (until then, Naveen's machine) |
+| prod | Live trading after the go-live gate | Delta production, reduced size first | AWS ap-south-1: static egress IP (whitelisted on Delta), Multi-AZ RDS, ElastiCache, Secrets Manager / KMS | Phase 6 |
 
 # Cross-cutting concerns
 
@@ -173,7 +225,8 @@ One analysis runs per instrument per candle close. A valid setup becomes a signa
 |---|---|
 | Secrets | Never in the repository. Local: `.env` (git-ignored). Deployed: AWS Secrets Manager, injected as environment variables. Logs never contain keys, tokens or signatures. |
 | Exchange keys | Trade-permission keys only (no withdrawal) and IP whitelisting on Delta. User keys will be envelope-encrypted (AWS KMS data key, AES-256-GCM) and decrypted in memory only at order time. |
-| User access | Spring Security with short-lived JWT access tokens, rotating refresh tokens, TOTP 2FA and rate-limited login (arrives with the `user` module). Market data endpoints are public until then; the SSE stream is capped at 100 connections. |
+| User access | Spring Security with short-lived JWT access tokens, rotating refresh tokens and login lockout (built, ADR-0009); TOTP 2FA later. Market data reads are public; everything that can trade, including the kill switch and discipline settings, needs a signed-in user. |
+| Live trading | Off unless `tradepilot.trading.live-enabled=true` **and** the strategy version has passed the go-live gate. The UI and every alert show TESTNET or LIVE. |
 | Transport | HTTPS everywhere outside the host; Delta private calls signed with HMAC-SHA256 over method, timestamp, path, query and body. |
 | Supply chain | Compiler warnings fail the build today. Planned: Dependabot updates and OWASP dependency check in CI. |
 
@@ -184,12 +237,13 @@ One analysis runs per instrument per candle close. A valid setup becomes a signa
 - **Reconciliation:** every 60 seconds and on startup; mismatches alert and pause that user's trading.
 - **Self-healing data:** candle gaps are backfilled on the next poll; the WebSocket reconnects with backoff, and a generation counter ignores callbacks from replaced connections.
 - **Fail safe:** on stale data, exchange errors or AI outage the system stops opening new trades; bracket orders already on the exchange keep protecting open positions.
+- **Restart safety:** on startup the autopilot reconciles first and trades second; discipline counters are rebuilt from the database, so a restart never resets a lockout.
 
 ## Observability
 
 - **Logs:** levelled (DEBUG detail, INFO milestones, WARN recoverable, ERROR needs attention), with a `correlationId` per flow; JSON (ECS) format in deployed environments via the `json-logs` profile.
 - **Metrics and health:** Spring Actuator (`/actuator/health`, `/actuator/prometheus`) with Micrometer; dashboards and alerts in Prometheus/Grafana later.
-- **Business health (later):** AI cost per day, signals created, risk rejections by reason, WebSocket reconnects, reconciliation mismatches.
+- **Business health:** AI cost per day, decisions taken and skipped by reason, discipline vetoes and lockouts, open managed trades, WebSocket reconnects, reconciliation mismatches.
 
 ## Performance and scale
 
@@ -203,11 +257,33 @@ v1 handles a handful of instruments at 15-minute or 1-hour candles: about one an
 
 # Phase roadmap and status
 
+The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014). Every feature in the earlier plan is still here; the autopilot and discipline layer move forward, and approving each trade becomes an optional mode. Each phase ships backend and frontend side by side as separate pull requests, with ADRs and a learning note.
+
 | Phase | Scope | Status |
 |---|---|---|
-| 0: Foundation | Module structure, Delta REST adapter, candle backfill and close events, CI | Done (PR 1 merged) |
-| 1: Live prices | Delta WebSocket, Redis cache, REST + SSE API; first web UI with live price cards and chart | In review (PR 2 backend, PR 3 frontend) |
-| 2 and later | Analysis and signals (indicators, Claude, levels, tracker), then users and security, risk engine, approvals, execution, reconciliation, journal and AWS deployment. Order and scope follow the phase plan. | Planned |
+| 0: Foundation | Module structure, Delta REST adapter, candle backfill and close events, CI | Done (PR 1) |
+| 1: Live prices | Delta WebSocket, Redis cache, REST + SSE API; first web UI with live price cards and chart; security baseline (JWT sign-in) | Done (PRs 2-6, 8-10) |
+| 2: Signals and paper autopilot (testnet) | **2a Signals:** ta4j indicators, funding rate and open interest, Claude decision with schema validation, code-computed levels, signals and skipped setups, tracker. UI: app shell and routes, sign-in, Instrument detail, AI Insights. **2b Discipline:** discipline layer and pre-trade checks, position sizing, manual event calendar, kill switch, delayed loosening. UI: Settings › Discipline. **2c Autopilot:** trading modes, bracket orders on the testnet, trade manager, reconciliation, audit log. UI: Autopilot page, Positions & Orders. | Next |
+| 3: News, sentiment and backtesting | News and sentiment feeds and an automatic economic calendar behind ports, added to the AI's context; backtest engine with simulated fills and fees; strategy versions. UI: Strategies & Backtest, news on Instrument detail. | Planned |
+| 4: Users, alerts and approval mode | Sign-up, encrypted per-user exchange keys, per-user fan-out, Telegram alerts and kill switch command, optional approve-each-trade mode (web and Telegram), manual Trade page behind the same discipline checks, Dashboard, 2FA. | Planned |
+| 5: Journal, reports and go-live gate | Trade journal with notes, P&L, performance scorecard (expectancy, win rate, profit factor, maximum drawdown, discipline record), go-live readiness check. UI: Portfolio / Reports. | Planned |
+| 6: Deploy and go live | AWS ap-south-1 (EC2, RDS, Secrets Manager/KMS, static IP), monitoring and alerting, paper autopilot around the clock, then live trading at reduced size once the gate passes. | Planned |
+| Later | Zerodha adapter, more instruments and indexes, visual strategy builder, splitting services if load demands. | Later |
+
+## Go-live gate
+
+A strategy version may trade real money only when all of these hold on the testnet. The scorecard is computed from the journal (Phase 5) and checked by code, not by eye.
+
+| Check | Threshold (default) |
+|---|---|
+| Time and sample | At least 4 weeks and 50 closed trades on the testnet with this version |
+| Expectancy | Positive average result per trade after fees and funding |
+| Maximum drawdown | Within the configured limit (default 10% of starting equity) |
+| Backtest agreement | Testnet results within the range the backtest predicted |
+| Discipline | Zero rule violations; every lockout honoured |
+| Operations | Zero unresolved reconciliation mismatches; no unprotected position at any time |
+
+Going live starts at a quarter of the normal risk per trade for the first two weeks. Any change to prompts, indicators, levels or management rules creates a new strategy version that climbs the ladder again.
 
 # Architecture decisions
 
@@ -219,9 +295,14 @@ v1 handles a handful of instruments at 15-minute or 1-hour candles: about one an
 | 0004 | Detect candle closes by REST polling |
 | 0005 | Gradle (Kotlin DSL) over Maven |
 | 0006 | Git workflow: master, feature branches, reviewed pull requests |
-| 0007 | Live prices from Delta's WebSocket, cached in Redis (Phase 1, in review) |
-| 0008 | Server-sent events to push prices to the web UI (Phase 1, in review) |
+| 0007 | Live prices from Delta's WebSocket, cached in Redis |
+| 0008 | Server-sent events to push prices to the web UI |
+| 0009 | Spring Security with JWT access tokens and rotating refresh tokens |
+| 0010 | Flyway owns the schema; every table documents why it exists |
 | 0011 | Web UI: one app shell with a left sidebar and URL routes (proposed) |
+| 0012 | Frontend stack and dev proxy |
+| 0013 | Stereotype annotations over `@Bean` factory methods |
+| 0014 | Autonomous trading (autopilot) behind a non-overridable discipline layer; proof ladder before live |
 
 Each ADR in `docs/adr/` records the context, the alternatives and the consequences.
 
@@ -230,6 +311,14 @@ Each ADR in `docs/adr/` records the context, the alternatives and the consequenc
 | Term | Meaning |
 |---|---|
 | ADR | Architecture Decision Record: a short note on one significant decision and why |
+| ATR | Average true range: the average size of recent candles; used to place and trail stops at a distance that fits current volatility |
+| Autopilot | Trading mode in which the system places and manages trades without a click from the user |
+| Bracket order | An entry order sent together with its stop-loss (and target), so the exchange protects the position even if the backend stops |
+| Discipline layer | Rules in code that can veto any trade and cannot be loosened until the next daily reset |
+| Drawdown | Fall from the highest equity to the lowest point after it |
+| Expectancy | Average profit or loss per trade, after costs; must be positive for a strategy to make money over time |
+| Funding rate | Periodic payment between long and short holders of a perpetual future; extreme values show a crowded side |
+| Open interest | Number of open contracts; rising with price shows new money behind the move |
 | Adapter / port | Port: an interface the business code depends on. Adapter: a class that implements it for one technology (here, Delta) |
 | Bounded context | A business area with its own model and language; here, one Gradle module |
 | C4 model | A way to draw architecture at zoom levels: context, containers, components, code |
@@ -237,4 +326,5 @@ Each ADR in `docs/adr/` records the context, the alternatives and the consequenc
 | Hypertable | TimescaleDB table automatically partitioned by time |
 | R:R | Reward-to-risk ratio: distance to target divided by distance to stop-loss |
 | SSE | Server-sent events: a one-way stream of events over a long-lived HTTP response |
+| Paper trading | Trading with test money, here on the Delta testnet, to prove a strategy without risk |
 | Stale price | A price older than 30 seconds; never used for a trading decision |

@@ -1,20 +1,24 @@
 %% C4 level 1: who and what TradePilot AI talks to.
 flowchart LR
     trader(["👤 Trader<br/>(web browser, Telegram)"])
-    admin(["👤 Admin<br/>(kill switch, pause)"])
-    tp["<b>TradePilot AI</b><br/>Analyses the market, proposes trades,<br/>applies risk rules, places orders"]
-    delta[("Delta Exchange India<br/>REST + WebSocket<br/>testnet in v1")]
-    claude[("Claude API<br/>setup classification<br/>and reasoning")]
-    tg[("Telegram Bot API<br/>alerts and approvals")]
+    admin(["👤 Admin<br/>(platform kill switch, pause)"])
+    tp["<b>TradePilot AI</b><br/>Reads market, news and sentiment,<br/>trades autonomously inside<br/>discipline rules, manages every trade"]
+    delta[("Delta Exchange India<br/>REST + WebSocket<br/>prices, funding, open interest,<br/>orders · testnet first")]
+    claude[("Claude API<br/>setup judgment<br/>and reasoning")]
+    news[("News and sentiment feeds<br/>(Phase 3)")]
+    cal[("Economic calendar<br/>(manual Phase 2, feed Phase 3)")]
+    tg[("Telegram Bot API<br/>alerts, kill switch,<br/>optional approvals (Phase 4)")]
     zerodha[("Zerodha Kite<br/>(later)")]
 
-    trader -- "HTTPS: dashboard, settings, live prices" --> tp
+    trader -- "HTTPS: autopilot, discipline settings, live prices" --> tp
     admin -- "HTTPS: admin actions" --> tp
-    tp -- "market data, signed orders" --> delta
+    tp -- "market data, signed bracket orders" --> delta
     delta -- "ticker push (WebSocket)" --> tp
     tp -- "one call per candle close" --> claude
-    tp -- "alerts, approve/reject buttons" --> tg
-    tg -- "messages" --> trader
+    news -. "headlines, sentiment" .-> tp
+    cal -. "high-impact events" .-> tp
+    tp -. "alerts, lockouts" .-> tg
+    tg -. "messages" .-> trader
     tp -. "future adapter" .-> zerodha
 
     classDef sys fill:#1f4e79,color:#fff,stroke:#0b2545
@@ -22,6 +26,6 @@ flowchart LR
     classDef later fill:#fafafa,stroke:#aaa,stroke-dasharray:4 3,color:#777
     classDef person fill:#dbe9f6,stroke:#1f4e79
     class tp sys
-    class delta,claude,tg ext
-    class zerodha later
+    class delta,claude ext
+    class news,cal,tg,zerodha later
     class trader,admin person

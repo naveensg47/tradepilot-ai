@@ -5,11 +5,12 @@ flowchart LR
         direction LR
         spa["<b>Web app</b><br/>React 19 + TypeScript, Vite<br/>TanStack Query, Lightweight Charts"]
         app["<b>Backend</b><br/>Spring Boot 4.1, Java 21<br/>modular monolith, one JAR"]
-        pg[("<b>PostgreSQL 16</b><br/>+ TimescaleDB<br/>candles, signals, orders, audit<br/>schema by Flyway")]
+        pg[("<b>PostgreSQL 16</b><br/>+ TimescaleDB<br/>candles, decisions, trades,<br/>discipline events, audit<br/>schema by Flyway")]
         redis[("<b>Redis 7</b><br/>latest prices (TTL)<br/>locks, rate limits")]
     end
     delta[("Delta Exchange<br/>REST /v2 + WebSocket")]
     claude[("Claude API")]
+    news[("News, sentiment,<br/>economic calendar")]
     tg[("Telegram")]
 
     user -- "HTTPS" --> spa
@@ -18,12 +19,13 @@ flowchart LR
     app -- "RESP" --> redis
     app -- "HTTPS (HMAC-signed)" --> delta
     delta -- "WSS v2/ticker" --> app
-    app -. "HTTPS (planned)" .-> claude
-    app -. "Bot API (planned)" .-> tg
+    app -. "HTTPS (Phase 2)" .-> claude
+    app -. "HTTPS (Phase 3)" .-> news
+    app -. "Bot API (Phase 4)" .-> tg
 
     classDef c fill:#1f4e79,color:#fff,stroke:#0b2545
     classDef db fill:#2e75b6,color:#fff,stroke:#0b2545
     classDef ext fill:#eeeeee,stroke:#666
     class spa,app c
     class pg,redis db
-    class delta,claude,tg ext
+    class delta,claude,news,tg ext
