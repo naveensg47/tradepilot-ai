@@ -20,3 +20,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0013](0013-stereotype-annotations-over-bean-methods.md) | Stereotype annotations over `@Bean` factory methods | Accepted |
 | [0014](0014-autonomous-trading-with-discipline-guardrails.md) | Autonomous trading (autopilot) behind a non-overridable discipline layer; proof ladder before live | Accepted |
 | [0015](0015-regime-tilt-debrief-shadow.md) | Market regime switch, tilt detector, daily AI debrief and shadow mode | Accepted |
+| [0016](0016-phase-2a-decision-pipeline.md) | Phase 2a decision pipeline: ta4j, Claude as setup judge (structured outputs), code for every number; orders reach Delta at once | Accepted |

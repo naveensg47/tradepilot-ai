@@ -1,6 +1,7 @@
 package ai.tradepilot.exchange.delta;
 
 import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.OrderRequest;
@@ -47,6 +48,18 @@ final class DeltaMapper {
         bid,
         ask,
         dto.volume(),
+        parseTimestamp(dto.timestamp()));
+  }
+
+  /** Maps the derivatives fields of a ticker; Delta omits them for some products. */
+  static DerivativesStats toDerivativesStats(DeltaTickerDto dto) {
+    return new DerivativesStats(
+        dto.symbol(),
+        dto.fundingRate(),
+        dto.oiContracts(),
+        dto.oiValueUsd(),
+        dto.oiChangeUsd6h(),
+        dto.markPrice(),
         parseTimestamp(dto.timestamp()));
   }
 

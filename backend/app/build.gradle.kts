@@ -11,6 +11,11 @@ dependencies {
     implementation(project(":modules:exchange-delta"))
     implementation(project(":modules:marketdata"))
     implementation(project(":modules:api"))
+    // Phase 2a decision pipeline (ADR-0016).
+    implementation(project(":modules:context"))
+    implementation(project(":modules:analysis"))
+    implementation(project(":modules:risk"))
+    implementation(project(":modules:signal"))
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")

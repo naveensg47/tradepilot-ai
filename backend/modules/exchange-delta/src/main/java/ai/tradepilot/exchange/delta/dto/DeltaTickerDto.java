@@ -13,6 +13,10 @@ import java.math.BigDecimal;
  * @param volume 24h volume
  * @param timestamp exchange timestamp (unit varies, normalised by the mapper)
  * @param quotes best bid and ask
+ * @param fundingRate funding rate in percent per funding interval
+ * @param oiContracts open interest in contracts
+ * @param oiValueUsd open interest in US dollars
+ * @param oiChangeUsd6h change of open interest in US dollars over 6 hours
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record DeltaTickerDto(
@@ -21,7 +25,11 @@ public record DeltaTickerDto(
     @JsonProperty("mark_price") BigDecimal markPrice,
     BigDecimal volume,
     String timestamp,
-    Quotes quotes) {
+    Quotes quotes,
+    @JsonProperty("funding_rate") BigDecimal fundingRate,
+    @JsonProperty("oi_contracts") BigDecimal oiContracts,
+    @JsonProperty("oi_value_usd") BigDecimal oiValueUsd,
+    @JsonProperty("oi_change_usd_6h") BigDecimal oiChangeUsd6h) {
 
   /**
    * Top of book.

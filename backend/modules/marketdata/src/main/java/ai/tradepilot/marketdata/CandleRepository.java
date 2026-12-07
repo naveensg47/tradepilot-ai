@@ -27,6 +27,26 @@ public interface CandleRepository {
   Optional<Instant> findLatestOpenTime(String symbol, Timeframe timeframe);
 
   /**
+   * Returns the open time of the oldest stored candle.
+   *
+   * @param symbol instrument symbol
+   * @param timeframe resolution
+   * @return the oldest open time, or empty when nothing is stored
+   */
+  Optional<Instant> findEarliestOpenTime(String symbol, Timeframe timeframe);
+
+  /**
+   * Loads the newest {@code limit} candles that opened before {@code before}, oldest first.
+   *
+   * @param symbol instrument symbol
+   * @param timeframe resolution
+   * @param before exclusive upper bound on open time
+   * @param limit maximum number of candles
+   * @return candles in ascending order
+   */
+  List<Candle> findLatest(String symbol, Timeframe timeframe, Instant before, int limit);
+
+  /**
    * Loads candles with open time in {@code [from, to)}, oldest first.
    *
    * @param symbol instrument symbol

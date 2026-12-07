@@ -1,7 +1,11 @@
 /**
- * Signal: computes stop loss and T1/T2/T3, applies the R:R filter and confidence scoring, creates
- * signals.
+ * Signal: the decision stage of the autopilot pipeline (HLD "Autopilot decision pipeline").
  *
- * <p>Placeholder created in Phase 0 so module boundaries exist from day one; no code yet.
+ * <ul>
+ *   <li>{@code levels}: entry, stop-loss and targets computed by code from ATR and swing levels.
+ *   <li>{@code decision}: the {@code Decision} record (taken or skipped, always with the reason),
+ *       the rules that turn an AI verdict into a signal, and their storage.
+ *   <li>{@code pipeline}: runs once per instrument per candle close and records the outcome.
+ * </ul>
  */
 package ai.tradepilot.signal;

@@ -1,0 +1,237 @@
+package ai.tradepilot.analysis.judge.claude;
+
+import ai.tradepilot.analysis.judge.AiCallInfo;
+import ai.tradepilot.analysis.judge.JudgeResult;
+import ai.tradepilot.analysis.judge.SetupJudge;
+import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupRequest;
+import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.common.domain.Direction;
+import com.anthropic.client.AnthropicClient;
+import com.anthropic.client.okhttp.AnthropicOkHttpClient;
+import com.anthropic.core.JsonSchemaLocalValidation;
+import com.anthropic.errors.AnthropicIoException;
+import com.anthropic.errors.AnthropicServiceException;
+import com.anthropic.errors.RateLimitException;
+import com.anthropic.errors.UnauthorizedException;
+import com.anthropic.models.beta.AnthropicBeta;
+import com.anthropic.models.beta.messages.BetaOutputConfig;
+import com.anthropic.models.beta.messages.BetaStopReason;
+import com.anthropic.models.beta.messages.MessageCreateParams;
+import com.anthropic.models.beta.messages.StructuredMessage;
+import com.anthropic.models.beta.messages.StructuredMessageCreateParams;
+import com.anthropic.models.beta.messages.StructuredOutputConfig;
+import jakarta.annotation.PreDestroy;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/**
+ * {@link SetupJudge} backed by the Claude API (Adapter pattern).
+ *
+ * <p>One call per instrument per candle close. The answer is constrained to the {@link
+ * ClaudeVerdict} JSON schema by the API (structured outputs) and then checked against the business
+ * rules in {@link SetupJudgement}. Server-side refusal fallbacks are on, so a rare safety refusal
+ * is retried on a fallback model. Any failure (no key, budget used up, network, rate limit,
+ * refusal, invalid answer) becomes {@link JudgeResult.Unavailable}: without a valid verdict nothing
+ * trades.
+ */
+@Component
+public class ClaudeSetupJudge implements SetupJudge {
+
+  private static final Logger log = LoggerFactory.getLogger(ClaudeSetupJudge.class);
+
+  private final ClaudeSettings settings;
+  private final SetupPromptBuilder prompts;
+  private final DailyCallBudget budget;
+  private final Clock clock;
+  private final AnthropicClient client;
+
+  /**
+   * @param settings model, key and limits
+   * @param prompts prompt builder
+   * @param clock time source for the daily budget and latency
+   */
+  public ClaudeSetupJudge(ClaudeSettings settings, SetupPromptBuilder prompts, Clock clock) {
+    this.settings = settings;
+    this.prompts = prompts;
+    this.clock = clock;
+    this.budget = new DailyCallBudget(settings.maxCallsPerDay(), clock);
+    this.client =
+        settings.enabled()
+            ? AnthropicOkHttpClient.builder()
+                .apiKey(settings.apiKey())
+                .timeout(settings.timeout())
+                .maxRetries(2)
+                .build()
+            : null;
+    if (client == null) {
+      log.warn(
+          "ANTHROPIC_API_KEY is not set: the AI setup judge is off and every setup will be skipped"
+              + " (docs/setup/credentials.md)");
+    } else {
+      log.info("AI setup judge ready: {}", settings);
+    }
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public JudgeResult judge(SetupRequest request) {
+    if (client == null) {
+      return new JudgeResult.Unavailable(
+          "AI_DISABLED", "No Claude API key configured (ANTHROPIC_API_KEY)", null);
+    }
+    if (!budget.tryAcquire()) {
+      log.warn("Daily AI call budget of {} used up; skipping {}", budget.limit(), request.symbol());
+      return new JudgeResult.Unavailable(
+          "AI_BUDGET_EXHAUSTED",
+          "Daily limit of %d AI calls reached".formatted(budget.limit()),
+          null);
+    }
+    long started = clock.millis();
+    try {
+      StructuredMessage<ClaudeVerdict> message = client.beta().messages().create(params(request));
+      AiCallInfo call =
+          new AiCallInfo(
+              message.model().asString(),
+              message.usage().inputTokens(),
+              message.usage().outputTokens(),
+              clock.millis() - started);
+      log.info(
+          "Claude judged {} in {} ms ({} in / {} out tokens, model {})",
+          request.symbol(),
+          call.latencyMillis(),
+          call.inputTokens(),
+          call.outputTokens(),
+          call.model());
+      return interpret(message, call);
+    } catch (RateLimitException e) {
+      return failure("AI_RATE_LIMITED", "Claude API rate limit: " + e.getMessage(), started, e);
+    } catch (UnauthorizedException e) {
+      return failure("AI_AUTH_FAILED", "Claude API key rejected", started, e);
+    } catch (AnthropicServiceException e) {
+      return failure("AI_ERROR", "Claude API error " + e.statusCode(), started, e);
+    } catch (AnthropicIoException e) {
+      return failure("AI_UNREACHABLE", "Claude API unreachable: " + e.getMessage(), started, e);
+    } catch (RuntimeException e) {
+      return failure("AI_INVALID_OUTPUT", "Could not read Claude's answer: " + e, started, e);
+    }
+  }
+
+  /** Builds the request: fixed system prompt, one user message, schema-constrained output. */
+  StructuredMessageCreateParams<ClaudeVerdict> params(SetupRequest request) {
+    return MessageCreateParams.builder()
+        .model(settings.model())
+        .maxTokens(settings.maxTokens())
+        .system(prompts.systemPrompt())
+        .addUserMessage(prompts.userMessage(request))
+        .outputConfig(
+            StructuredOutputConfig.<ClaudeVerdict>builder()
+                .format(ClaudeVerdict.class, JsonSchemaLocalValidation.YES)
+                .effort(effort())
+                .build())
+        .fallbacksDefault()
+        .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
+        .build();
+  }
+
+  /** Maps the configured effort name to the SDK value. */
+  private BetaOutputConfig.Effort effort() {
+    return BetaOutputConfig.Effort.of(settings.effort().toLowerCase(Locale.ROOT));
+  }
+
+  /** Checks the stop reason and turns the structured answer into a validated judgement. */
+  private JudgeResult interpret(StructuredMessage<ClaudeVerdict> message, AiCallInfo call) {
+    Optional<BetaStopReason> stop = message.stopReason();
+    if (stop.isPresent() && stop.get().equals(BetaStopReason.REFUSAL)) {
+      log.warn("Claude declined to judge: {}", message.stopDetails());
+      return new JudgeResult.Unavailable("AI_REFUSED", "Claude declined to answer", call);
+    }
+    if (stop.isPresent() && stop.get().equals(BetaStopReason.MAX_TOKENS)) {
+      log.warn("Claude answer cut off at {} tokens", settings.maxTokens());
+      return new JudgeResult.Unavailable(
+          "AI_INVALID_OUTPUT", "Answer cut off at the token limit", call);
+    }
+    Optional<ClaudeVerdict> verdict =
+        message.content().stream()
+            .flatMap(block -> block.text().stream())
+            .map(text -> text.text())
+            .findFirst();
+    if (verdict.isEmpty()) {
+      return new JudgeResult.Unavailable("AI_INVALID_OUTPUT", "Answer had no JSON verdict", call);
+    }
+    try {
+      return new JudgeResult.Judged(toJudgement(verdict.get()), call);
+    } catch (IllegalArgumentException | NullPointerException e) {
+      log.warn("Claude verdict broke a business rule: {} ({})", e.getMessage(), verdict.get());
+      return new JudgeResult.Unavailable("AI_INVALID_OUTPUT", e.getMessage(), call);
+    }
+  }
+
+  /**
+   * Converts the API answer into the domain verdict; the {@link SetupJudgement} constructor rejects
+   * inconsistent answers (for example TRADE without a direction).
+   *
+   * @param verdict Claude's structured answer
+   * @return the validated judgement
+   * @throws IllegalArgumentException when the answer breaks a rule
+   */
+  static SetupJudgement toJudgement(ClaudeVerdict verdict) {
+    boolean trade = verdict.decision() == ClaudeVerdict.Decision.TRADE;
+    Direction direction =
+        switch (verdict.direction()) {
+          case LONG -> Direction.LONG;
+          case SHORT -> Direction.SHORT;
+          case NONE -> null;
+        };
+    SetupType type = SetupType.valueOf(verdict.setupType().name());
+    int conviction = trade ? verdict.conviction() : Math.max(1, Math.min(5, verdict.conviction()));
+    List<String> factors =
+        verdict.keyFactors() == null
+            ? List.of()
+            : verdict.keyFactors().stream().limit(5).map(f -> clip(f, 200)).toList();
+    return new SetupJudgement(
+        trade,
+        direction,
+        trade ? type : SetupType.NONE,
+        conviction,
+        clip(verdict.invalidation(), 500),
+        clip(verdict.reasoning(), 1500),
+        factors);
+  }
+
+  /** Builds an unavailable result and logs it at the right level. */
+  private JudgeResult failure(String code, String detail, long started, Exception e) {
+    long latency = clock.millis() - started;
+    log.error("Claude call failed after {} ms ({}): {}", latency, code, e.getMessage());
+    log.debug("Claude failure detail", e);
+    return new JudgeResult.Unavailable(
+        code, detail, new AiCallInfo(settings.model(), 0, 0, latency));
+  }
+
+  /** Cuts overly long model text so storage and UI stay tidy. */
+  private static String clip(String text, int max) {
+    if (text == null) {
+      return "";
+    }
+    return text.length() <= max ? text : text.substring(0, max - 1) + "…";
+  }
+
+  /** Releases the HTTP client's threads and connections on shutdown. */
+  @PreDestroy
+  void close() {
+    if (client != null) {
+      client.close();
+    }
+  }
+
+  /** Returns the configured per-call timeout, for diagnostics. */
+  Duration timeout() {
+    return settings.timeout();
+  }
+}

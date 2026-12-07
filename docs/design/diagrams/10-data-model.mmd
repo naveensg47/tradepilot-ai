@@ -44,7 +44,25 @@ erDiagram
     ECONOMIC_EVENT }o--o{ DISCIPLINE_EVENT : "blackout from"
     NEWS_ITEM }o--o{ ANALYSIS_RUN : "context for"
     ANALYSIS_RUN {
+        bigserial id PK
+        text symbol UK
+        text timeframe UK
+        timestamptz candle_open_time UK
         text regime "TRENDING_UP, TRENDING_DOWN, RANGING, CHAOTIC"
+        jsonb indicators
+        jsonb ai_judgement
+        text outcome "SIGNAL or SKIPPED"
+        text skip_reason
+    }
+    SIGNAL {
+        bigserial id PK
+        bigint analysis_run_id FK
+        text direction
+        numeric entry_price
+        numeric stop_price
+        numeric reward_to_risk
+        bigint size_contracts
+        text status
     }
     APP_USER ||--o{ DAILY_DEBRIEF : "reads each evening"
     APP_USER ||--o{ SHADOW_TRADE : "compared with"

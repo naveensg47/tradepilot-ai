@@ -69,17 +69,43 @@ tradepilot:
         max-backoff: 30s
   marketdata:
     enabled: true
-    symbol: BTCUSD
+    # v1 follows Bitcoin and gold. Delta India has no XAUUSD; XAUTUSD (Tether Gold perpetual) tracks
+    # spot gold. Add more comma-separated Delta symbols here; candles, analysis and live prices all
+    # follow this one list.
+    symbols: BTCUSD,XAUTUSD
     timeframe: 1h
-    backfill-days: 30
+    # The regime classifier compares volatility with ~90 days of candles; shorter stored history is
+    # topped up once at startup.
+    backfill-days: 90
     poll-interval: 15s
     live:
       enabled: true
-      # v1 follows Bitcoin and gold. Delta India has no XAUUSD; XAUTUSD (Tether Gold perpetual) tracks
-      # spot gold. Add more comma-separated Delta symbols here; nothing else needs to change.
-      symbols: BTCUSD,XAUTUSD
+      symbols: ${tradepilot.marketdata.symbols}
       cache-ttl: 10m
       stale-after: 30s
+
+  analysis:
+    ai:
+      # Claude judges each setup. Never commit the key: set ANTHROPIC_API_KEY in the repo-root .env
+      # (docs/setup/credentials.md). Without it every setup is skipped with AI_DISABLED.
+      api-key: ${ANTHROPIC_API_KEY:}
+      model: ${TRADEPILOT_AI_MODEL:claude-opus-5-5}
+      effort: medium
+      max-tokens: 8000
+      timeout: 90s
+      # Cost guard: 2 instruments x 24 hourly closes = 48 calls on a busy day.
+      max-calls-per-day: 60
+    regime:
+      adx-trend: 25
+      adx-range: 20
+      chaotic-atr-percentile: 95
+  signal:
+    min-conviction: 3
+    min-reward-to-risk: 1.5
+    # Size shown on each signal until accounts trade with their own equity (Phase 2b/2c).
+    reference-equity: 10000
+    risk-pct: 0.5
+    max-leverage: 5
 
 logging:
   level:

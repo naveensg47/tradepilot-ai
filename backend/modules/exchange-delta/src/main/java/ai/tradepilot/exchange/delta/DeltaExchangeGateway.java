@@ -1,6 +1,7 @@
 package ai.tradepilot.exchange.delta;
 
 import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.OrderRequest;
@@ -92,6 +93,24 @@ public class DeltaExchangeGateway implements ExchangeGateway {
     DeltaTickerDto dto =
         client.get("/v2/tickers/" + checked, Map.of(), false, client.typeOf(DeltaTickerDto.class));
     return DeltaMapper.toTicker(dto);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Delta reports funding and open interest on the same public ticker as prices, so this is one
+   * unsigned call.
+   */
+  @Override
+  public DerivativesStats getDerivativesStats(String symbol) {
+    String checked = requireValidSymbol(symbol);
+    DeltaTickerDto dto =
+        client.get("/v2/tickers/" + checked, Map.of(), false, client.typeOf(DeltaTickerDto.class));
+    DerivativesStats stats = DeltaMapper.toDerivativesStats(dto);
+    log.debug(
+        "Derivatives stats {}: funding={}% oi={} contracts (${})",
+        checked, stats.fundingRatePct(), stats.openInterestContracts(), stats.openInterestUsd());
+    return stats;
   }
 
   /**

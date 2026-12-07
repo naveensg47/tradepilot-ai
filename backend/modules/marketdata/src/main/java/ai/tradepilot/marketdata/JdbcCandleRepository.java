@@ -41,6 +41,19 @@ public class JdbcCandleRepository implements CandleRepository {
   private static final String LATEST_SQL =
       "SELECT max(open_time) FROM candle WHERE symbol = ? AND timeframe = ?";
 
+  private static final String EARLIEST_SQL =
+      "SELECT min(open_time) FROM candle WHERE symbol = ? AND timeframe = ?";
+
+  /** Newest N candles before a time, re-sorted oldest first by the outer query. */
+  private static final String LATEST_N_SQL =
+      """
+      SELECT * FROM (
+        SELECT symbol, timeframe, open_time, open, high, low, close, volume FROM candle
+        WHERE symbol = ? AND timeframe = ? AND open_time < ?
+        ORDER BY open_time DESC LIMIT ?
+      ) newest ORDER BY open_time
+      """;
+
   private static final String RANGE_SQL =
       """
       SELECT symbol, timeframe, open_time, open, high, low, close, volume FROM candle
@@ -76,6 +89,21 @@ public class JdbcCandleRepository implements CandleRepository {
     OffsetDateTime latest =
         jdbcTemplate.queryForObject(LATEST_SQL, OffsetDateTime.class, symbol, timeframe.code());
     return Optional.ofNullable(latest).map(OffsetDateTime::toInstant);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<Instant> findEarliestOpenTime(String symbol, Timeframe timeframe) {
+    OffsetDateTime earliest =
+        jdbcTemplate.queryForObject(EARLIEST_SQL, OffsetDateTime.class, symbol, timeframe.code());
+    return Optional.ofNullable(earliest).map(OffsetDateTime::toInstant);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<Candle> findLatest(String symbol, Timeframe timeframe, Instant before, int limit) {
+    return jdbcTemplate.query(
+        LATEST_N_SQL, JdbcCandleRepository::mapRow, symbol, timeframe.code(), utc(before), limit);
   }
 
   /** {@inheritDoc} */

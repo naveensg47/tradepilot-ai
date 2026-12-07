@@ -1,6 +1,7 @@
 package ai.tradepilot.common.exchange;
 
 import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.OrderRequest;
@@ -37,6 +38,14 @@ public interface ExchangeGateway {
    * @return the latest ticker
    */
   Ticker getTicker(String symbol);
+
+  /**
+   * Fetches funding rate and open interest for one perpetual contract (Phase 2a market context).
+   *
+   * @param symbol instrument symbol
+   * @return the latest derivatives statistics; fields the exchange does not report are null
+   */
+  DerivativesStats getDerivativesStats(String symbol);
 
   /**
    * Fetches historical candles whose open time lies in {@code [from, to)}, oldest first.

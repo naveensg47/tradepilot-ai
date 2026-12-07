@@ -5,6 +5,9 @@ resilience4j = "2.4.0"
 shedlock = "7.12.0"
 wiremock = "3.13.2"
 spotless = "8.12.0"
+# 0.22.6 is the newest ta4j built for Java 21; 0.22.7+ need Java 25 (ADR-0016).
+ta4j = "0.22.6"
+anthropic = "3.17.0"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -12,6 +15,8 @@ resilience4j-retry = { module = "io.github.resilience4j:resilience4j-retry", ver
 resilience4j-ratelimiter = { module = "io.github.resilience4j:resilience4j-ratelimiter", version.ref = "resilience4j" }
 shedlock-spring = { module = "net.javacrumbs.shedlock:shedlock-spring", version.ref = "shedlock" }
 shedlock-jdbc = { module = "net.javacrumbs.shedlock:shedlock-provider-jdbc-template", version.ref = "shedlock" }
+ta4j-core = { module = "org.ta4j:ta4j-core", version.ref = "ta4j" }
+anthropic-java = { module = "com.anthropic:anthropic-java", version.ref = "anthropic" }
 wiremock = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
 
 [plugins]

@@ -7,9 +7,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,12 +22,14 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Detects candle closes and keeps the candle table gap-free.
+ * Detects candle closes and keeps the candle table gap-free, for every configured instrument.
  *
- * <p>On every poll it compares the newest stored candle with the newest candle that should have
- * closed by now. If it is behind, it backfills the gap (or the configured history on first start)
- * and publishes a {@link CandleClosedEvent} for the freshly closed candle only, never for
- * historical backfill. ShedLock makes sure only one instance polls when several are running.
+ * <p>On every poll, and for each symbol, it compares the newest stored candle with the newest
+ * candle that should have closed by now. If it is behind, it backfills the gap (or the configured
+ * history on first start) and publishes a {@link CandleClosedEvent} for the freshly closed candle
+ * only, never for historical backfill. Once per symbol after startup it also tops up older history
+ * when less than {@code backfillDays} is stored, because the regime classifier compares today's
+ * volatility with about 90 days of candles. ShedLock makes sure only one instance polls.
  */
 @Component
 @ConditionalOnMarketDataEnabled
@@ -38,6 +43,9 @@ public class CandleCloseWatcher {
   private final ApplicationEventPublisher events;
   private final MarketDataProperties properties;
   private final Clock clock;
+
+  /** Symbols whose older history was already checked since startup. */
+  private final Set<String> historyChecked = ConcurrentHashMap.newKeySet();
 
   /**
    * @param ingestor fetches and stores candles
@@ -59,7 +67,7 @@ public class CandleCloseWatcher {
     this.clock = clock;
   }
 
-  /** Scheduled entry point; exchange failures are logged and retried on the next poll. */
+  /** Scheduled entry point; failures are logged per symbol and retried on the next poll. */
   @Scheduled(
       fixedDelayString = "${tradepilot.marketdata.poll-interval:15s}",
       initialDelayString = "${tradepilot.marketdata.initial-delay:5s}")
@@ -67,24 +75,44 @@ public class CandleCloseWatcher {
   public void poll() {
     MDC.put(CORRELATION_ID, UUID.randomUUID().toString());
     try {
-      checkForClosedCandle();
-    } catch (ExchangeException e) {
-      log.error(
-          "Candle poll failed ({}), will retry next interval: {}", e.errorCode(), e.getMessage());
-    } catch (RuntimeException e) {
-      log.error("Unexpected error in candle poll, will retry next interval", e);
+      checkForClosedCandles();
     } finally {
       MDC.remove(CORRELATION_ID);
     }
   }
 
   /**
-   * Performs one check. Package-private so tests can call it without the scheduler.
+   * Checks every configured symbol. A failure on one symbol never blocks the others.
+   * Package-private so tests can call it without the scheduler.
    *
+   * @return the candles announced in this check, at most one per symbol
+   */
+  List<Candle> checkForClosedCandles() {
+    List<Candle> announced = new ArrayList<>();
+    for (String symbol : properties.symbols()) {
+      try {
+        checkForClosedCandle(symbol).ifPresent(announced::add);
+        topUpHistoryOnce(symbol);
+      } catch (ExchangeException e) {
+        log.error(
+            "Candle poll for {} failed ({}), will retry next interval: {}",
+            symbol,
+            e.errorCode(),
+            e.getMessage());
+      } catch (RuntimeException e) {
+        log.error("Unexpected error in candle poll for {}, will retry next interval", symbol, e);
+      }
+    }
+    return announced;
+  }
+
+  /**
+   * Performs one check for one symbol.
+   *
+   * @param symbol instrument symbol
    * @return the candle announced in this check, if any
    */
-  Optional<Candle> checkForClosedCandle() {
-    String symbol = properties.symbol();
+  Optional<Candle> checkForClosedCandle(String symbol) {
     Timeframe timeframe = properties.resolvedTimeframe();
     Instant now = clock.instant();
     Instant expected = timeframe.lastClosedOpenTime(now);
@@ -97,11 +125,9 @@ public class CandleCloseWatcher {
     }
 
     Instant from =
-        latest
-            .map(open -> open.plus(timeframe.duration()))
-            .orElseGet(
-                () -> timeframe.floor(now.minus(properties.backfillDays(), ChronoUnit.DAYS)));
+        latest.map(open -> open.plus(timeframe.duration())).orElseGet(this::historyStart);
     if (latest.isEmpty()) {
+      historyChecked.add(symbol);
       log.info(
           "No {} {} candles stored; backfilling {} day(s) from {}",
           symbol,
@@ -131,6 +157,35 @@ public class CandleCloseWatcher {
     return fresh;
   }
 
+  /**
+   * Loads older candles once per symbol when the stored history starts later than {@code
+   * backfillDays} ago, for example after raising the setting from 30 to 90 days.
+   */
+  private void topUpHistoryOnce(String symbol) {
+    if (!historyChecked.add(symbol)) {
+      return;
+    }
+    Timeframe timeframe = properties.resolvedTimeframe();
+    Instant wanted = historyStart();
+    Optional<Instant> earliest = repository.findEarliestOpenTime(symbol, timeframe);
+    if (earliest.isPresent() && earliest.get().isAfter(wanted)) {
+      log.info(
+          "Topping up {} {} history: stored from {}, want from {}",
+          symbol,
+          timeframe.code(),
+          earliest.get(),
+          wanted);
+      ingestor.ingest(symbol, timeframe, wanted, earliest.get());
+    }
+  }
+
+  /** Returns the open time of the oldest candle that should be stored. */
+  private Instant historyStart() {
+    return properties
+        .resolvedTimeframe()
+        .floor(clock.instant().minus(properties.backfillDays(), ChronoUnit.DAYS));
+  }
+
   /** Logs at WARN when the exchange has not delivered a candle for too long (TDD 10.3). */
   private void warnIfStale(
       String symbol, Timeframe timeframe, Instant latest, Instant expected, Instant now) {
@@ -144,7 +199,7 @@ public class CandleCloseWatcher {
           lag,
           latest);
     } else {
-      log.debug("Candle {} not available yet from exchange; will retry", expected);
+      log.debug("Candle {} {} not available yet from exchange; will retry", symbol, expected);
     }
   }
 }
