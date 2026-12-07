@@ -65,12 +65,15 @@ class ClaudeSetupJudgeTest {
                 4,
                 "Close below EMA 50",
                 "Pullback to EMA 20 in an uptrend.",
-                List.of("ADX 31", "RSI 52")));
+                List.of("ADX 31", "RSI 52"),
+                "  Buying: the price dipped in a steady uptrend and buyers are back.  "));
 
     assertThat(judgement.trade()).isTrue();
     assertThat(judgement.direction()).isEqualTo(Direction.LONG);
     assertThat(judgement.setupType()).isEqualTo(SetupType.TREND_PULLBACK);
     assertThat(judgement.conviction()).isEqualTo(4);
+    assertThat(judgement.summary())
+        .isEqualTo("Buying: the price dipped in a steady uptrend and buyers are back.");
   }
 
   @Test
@@ -84,12 +87,14 @@ class ClaudeSetupJudgeTest {
                 0,
                 "A pullback to EMA 20",
                 "Price is extended.",
-                null));
+                null,
+                " "));
 
     assertThat(judgement.trade()).isFalse();
     assertThat(judgement.direction()).isNull();
     assertThat(judgement.conviction()).isEqualTo(1);
     assertThat(judgement.keyFactors()).isEmpty();
+    assertThat(judgement.summary()).as("blank summary is stored as missing").isNull();
   }
 
   @Test
@@ -103,7 +108,8 @@ class ClaudeSetupJudgeTest {
                     4,
                     "x",
                     "y",
-                    List.of())))
+                    List.of(),
+                    "z")))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

@@ -17,6 +17,7 @@ import ai.tradepilot.analysis.judge.JudgeResult;
 import ai.tradepilot.analysis.judge.SetupJudge;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.analysis.judge.claude.SetupPromptBuilder;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.analysis.regime.RegimeAssessment;
 import ai.tradepilot.analysis.regime.RegimeClassifier;
@@ -126,14 +127,15 @@ class DecisionPipelineTest {
                     4,
                     "Back below 120",
                     "Breakout.",
-                    List.of()),
+                    List.of(),
+                    "Buying: the price broke out of its range."),
                 new AiCallInfo("claude-opus-5-5", 1500, 400, 3000)));
 
     Decision decision = pipeline.decide(history.getLast()).orElseThrow();
 
     assertThat(decision.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
     assertThat(decision.signal().levels().stop()).isLessThan(decision.closePrice());
-    assertThat(decision.promptVersion()).isEqualTo("setup-judge-v1");
+    assertThat(decision.promptVersion()).isEqualTo(SetupPromptBuilder.PROMPT_VERSION);
     verify(events).publishEvent(new SignalCreatedEvent(decision));
   }
 
