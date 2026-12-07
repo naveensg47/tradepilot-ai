@@ -69,15 +69,18 @@ tradepilot:
         max-backoff: 30s
   marketdata:
     enabled: true
-    symbol: BTCUSD
+    # v1 follows Bitcoin and gold. Delta India has no XAUUSD; XAUTUSD (Tether Gold perpetual) tracks
+    # spot gold. Add more comma-separated Delta symbols here; candles, analysis and live prices all
+    # follow this one list.
+    symbols: BTCUSD,XAUTUSD
     timeframe: 1h
-    backfill-days: 30
+    # The regime classifier compares volatility with ~90 days of candles; shorter stored history is
+    # topped up once at startup.
+    backfill-days: 90
     poll-interval: 15s
     live:
       enabled: true
-      # v1 follows Bitcoin and gold. Delta India has no XAUUSD; XAUTUSD (Tether Gold perpetual) tracks
-      # spot gold. Add more comma-separated Delta symbols here; nothing else needs to change.
-      symbols: BTCUSD,XAUTUSD
+      symbols: ${tradepilot.marketdata.symbols}
       cache-ttl: 10m
       stale-after: 30s
 
