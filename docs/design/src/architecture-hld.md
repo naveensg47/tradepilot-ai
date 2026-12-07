@@ -103,7 +103,7 @@ Modules publish domain events such as `CandleClosedEvent`, `TickerUpdatedEvent` 
 
 | Container | Technology | Responsibility |
 |---|---|---|
-| Web app | React 19, TypeScript, Vite, Tailwind, TanStack Query, TradingView Lightweight Charts | Shows live prices and charts now; next the autopilot status and kill switch, AI decisions, positions, discipline settings, then reports. Talks only to the backend's `/api/v1`. |
+| Web app | React 19, TypeScript, Vite, Tailwind, TanStack Query, React Router, TradingView Lightweight Charts | Sign-in, live prices, candle charts with AI overlays and AI Insights now; next the autopilot status and kill switch, AI decisions, positions, discipline settings, then reports. Talks only to the backend's `/api/v1`. |
 | Backend | Java 21, Spring Boot 4.1 (Spring MVC on virtual threads), Gradle | All business logic: market data, market context, analysis, signals, discipline and risk, autopilot execution and trade management, notifications, users. Exposes REST and a server-sent event (SSE) stream. |
 | PostgreSQL 16 + TimescaleDB | Relational database with time-series extension; schema managed by Flyway | System of record: candles (hypertable), and later users, signals, decisions, orders, fills and the audit log. |
 | Redis 7 | In-memory key-value store with append-only persistence | Short-lived shared state: latest price per symbol (with expiry), later locks and rate-limit counters. |
@@ -293,7 +293,7 @@ The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014
 |---|---|---|
 | 0: Foundation | Module structure, Delta REST adapter, candle backfill and close events, CI | Done (PR 1) |
 | 1: Live prices | Delta WebSocket, Redis cache, REST + SSE API; first web UI with live price cards and chart; security baseline (JWT sign-in) | Done (PRs 2-6, 8-10) |
-| 2: Signals and paper autopilot (testnet) | **2a Signals:** ta4j indicators, market regime classifier (stay out when chaotic), funding rate and open interest, Claude decision with schema validation, code-computed levels, signals and skipped setups, tracker. UI: app shell and routes, sign-in, Instrument detail, AI Insights. **2b Discipline:** discipline layer and pre-trade checks, position sizing, manual event calendar, kill switch, delayed loosening. UI: Settings › Discipline. **2c Autopilot:** trading modes, bracket orders on the testnet, trade manager, reconciliation, audit log. UI: Autopilot page, Positions & Orders. | In progress: 2a decision pipeline built (ADR-0016); tracker and 2a UI next |
+| 2: Signals and paper autopilot (testnet) | **2a Signals:** ta4j indicators, market regime classifier (stay out when chaotic), funding rate and open interest, Claude decision with schema validation, code-computed levels, signals and skipped setups, tracker. UI: app shell and routes, sign-in, Instrument detail, AI Insights. **2b Discipline:** discipline layer and pre-trade checks, position sizing, manual event calendar, kill switch, delayed loosening. UI: Settings › Discipline. **2c Autopilot:** trading modes, bracket orders on the testnet, trade manager, reconciliation, audit log. UI: Autopilot page, Positions & Orders. | In progress: 2a decision pipeline (ADR-0016) and 2a UI (ADR-0017, ADR-0018) built; tracker next |
 | 3: News, sentiment, backtesting and debrief | News and sentiment feeds and an automatic economic calendar behind ports, added to the AI's context; backtest engine with simulated fills and fees; strategy versions; **regime playbooks** (trend-following, mean reversion, stay out) proven per regime; **daily AI debrief**. UI: Strategies & Backtest, news on Instrument detail, Daily debrief page. | Planned |
 | 4: Users, alerts and approval mode | Sign-up, encrypted per-user exchange keys, per-user fan-out, Telegram alerts and kill switch command, optional approve-each-trade mode (web and Telegram), manual Trade page behind the same discipline checks, **tilt detector** for manual trades, debrief on Telegram, Dashboard, 2FA. | Planned |
 | 5: Journal, reports and go-live gate | Trade journal with notes, P&L, performance scorecard (expectancy, win rate, profit factor, maximum drawdown, discipline record), go-live readiness check; **shadow mode** (AI's simulated twin compared with the user's own trades). UI: Portfolio / Reports with a You vs AI tab. | Planned |
@@ -329,12 +329,14 @@ Going live starts at a quarter of the normal risk per trade for the first two we
 | 0008 | Server-sent events to push prices to the web UI |
 | 0009 | Spring Security with JWT access tokens and rotating refresh tokens |
 | 0010 | Flyway owns the schema; every table documents why it exists |
-| 0011 | Web UI: one app shell with a left sidebar and URL routes (proposed) |
+| 0011 | Web UI: one app shell with a left sidebar and URL routes |
 | 0012 | Frontend stack and dev proxy |
 | 0013 | Stereotype annotations over `@Bean` factory methods |
 | 0014 | Autonomous trading (autopilot) behind a non-overridable discipline layer; proof ladder before live |
 | 0015 | Market regime switch, tilt detector, daily AI debrief and shadow mode |
 | 0016 | Phase 2a decision pipeline: ta4j indicators, code regime classifier, Claude judges via the SDK with structured output, code sets levels and size |
+| 0017 | TradingView-style chart on Lightweight Charts with our own candles and AI overlays |
+| 0018 | Browser session: access token in memory, refresh token in localStorage, single-flight refresh |
 
 Each ADR in `docs/adr/` records the context, the alternatives and the consequences.
 

@@ -15,9 +15,11 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0008](0008-sse-price-stream-to-ui.md) | Server-sent events to push prices to the web UI | Accepted |
 | [0009](0009-spring-security-jwt.md) | Spring Security with JWT access tokens and rotating refresh tokens | Accepted |
 | [0010](0010-flyway-schema-and-table-docs.md) | Flyway owns the schema; every table documents why it exists | Accepted |
-| [0011](0011-ui-app-shell-and-routes.md) | Web UI: one app shell with left sidebar, URL routes (React Router) | Proposed |
+| [0011](0011-ui-app-shell-and-routes.md) | Web UI: one app shell with left sidebar, URL routes (React Router) | Accepted |
 | [0012](0012-frontend-stack.md) | Frontend stack (React, Vite, TanStack Query, Lightweight Charts) and dev proxy | Accepted |
 | [0013](0013-stereotype-annotations-over-bean-methods.md) | Stereotype annotations over `@Bean` factory methods | Accepted |
 | [0014](0014-autonomous-trading-with-discipline-guardrails.md) | Autonomous trading (autopilot) behind a non-overridable discipline layer; proof ladder before live | Accepted |
 | [0015](0015-regime-tilt-debrief-shadow.md) | Market regime switch, tilt detector, daily AI debrief and shadow mode | Accepted |
 | [0016](0016-phase-2a-decision-pipeline.md) | Phase 2a decision pipeline: ta4j, Claude as setup judge (structured outputs), code for every number; orders reach Delta at once | Accepted |
+| [0017](0017-tradingview-style-chart.md) | TradingView-style chart on Lightweight Charts with our own candles and AI overlays (vs embed widget, Advanced Charts) | Accepted |
+| [0018](0018-browser-session-handling.md) | Browser session: access token in memory, refresh token in localStorage, single-flight refresh | Accepted |
