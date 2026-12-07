@@ -39,7 +39,7 @@ class SetupEvaluatorTest {
               assertThat(a.signal().direction()).isEqualTo(Direction.LONG);
               // 0.5% of 10,000 = 50; 600 risk x 0.001 = 0.6 per contract -> 83 contracts.
               assertThat(a.signal().size().contracts()).isEqualTo(83);
-              assertThat(a.signal().status()).isEqualTo("NEW");
+              assertThat(a.signal().tracking().status()).isEqualTo(SignalStatus.NEW);
             });
   }
 
