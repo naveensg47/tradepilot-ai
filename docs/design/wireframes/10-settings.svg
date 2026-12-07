@@ -35,7 +35,7 @@
   <text x="789.1999999999999" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Profile</text>
   <text x="870.3999999999999" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Security</text>
   <line x1="234" y1="155" x2="949.1999999999998" y2="155" stroke="#9ca3af" stroke-width="1.0"/>
-  <rect x="234" y="174" width="503.0" height="470" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <rect x="234" y="174" width="503.0" height="528" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
   <text x="248" y="198" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Discipline limits</text>
   <text x="250" y="234" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Trading mode</text>
   <rect x="250" y="240" width="471.0" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
@@ -58,13 +58,19 @@
   <text x="491.5" y="420" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Event blackout (min)</text>
   <rect x="491.5" y="426" width="229.5" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
   <text x="501.5" y="448.0" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">30 / 30</text>
-  <text x="250" y="490" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Always on: no size increase after a loss · stop on the exchange</text>
-  <rect x="250" y="510" width="120" height="34" rx="6" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
-  <text x="310.0" y="532.0" font-size="13" fill="#ffffff" font-weight="bold" text-anchor="middle">Save</text>
-  <rect x="250" y="560" width="471.0" height="66" rx="6" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
-  <text x="262" y="584" font-size="13" fill="#5c4a00" font-weight="bold" text-anchor="start">Pending: daily loss limit 3% → 4% (looser)</text>
-  <text x="262" y="606" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Applies at the next reset, 00:00 IST · Cancel</text>
-  <rect x="753.0" y="174" width="503.0" height="470" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="250" y="482" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Minimum checklist score (2b)</text>
+  <rect x="250" y="488" width="229.5" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="260" y="510.0" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">60</text>
+  <text x="491.5" y="482" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Sleep mode (Phase 4)</text>
+  <rect x="491.5" y="488" width="229.5" height="34" rx="4" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="501.5" y="510.0" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">23:30 → 07:00 IST</text>
+  <text x="250" y="552" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Always on: no size increase after a loss · stop on the exchange · latency watchdog</text>
+  <rect x="250" y="572" width="120" height="34" rx="6" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="310.0" y="594.0" font-size="13" fill="#ffffff" font-weight="bold" text-anchor="middle">Save</text>
+  <rect x="250" y="620" width="471.0" height="66" rx="6" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="262" y="644" font-size="13" fill="#5c4a00" font-weight="bold" text-anchor="start">Pending: daily loss limit 3% → 4% (looser)</text>
+  <text x="262" y="666" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Applies at the next reset, 00:00 IST · Cancel</text>
+  <rect x="753.0" y="174" width="503.0" height="528" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
   <text x="767.0" y="198" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Today</text>
   <text x="769.0" y="230" font-size="16" fill="#166534" font-weight="bold" text-anchor="start">State: ACTIVE</text>
   <text x="769.0" y="270" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Loss limit used</text>
@@ -75,14 +81,16 @@
   <text x="1240.0" y="330" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="end">1 of 2</text>
   <text x="769.0" y="360" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Next high-impact event</text>
   <text x="1240.0" y="360" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="end">US CPI 19:00 IST</text>
-  <text x="769.0" y="390" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Daily reset</text>
-  <text x="1240.0" y="390" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="end">00:00 IST</text>
-  <rect x="769.0" y="444" width="471.0" height="88" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
-  <text x="779.0" y="466" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Tighten now, loosen tomorrow: a stricter limit</text>
-  <text x="779.0" y="484" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">applies at once; a looser one waits for the</text>
-  <text x="779.0" y="502" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">next daily reset. There is no override button.</text>
-  <text x="779.0" y="520" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Every change is logged.</text>
-  <rect x="234" y="660" width="1022" height="52" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
-  <text x="244" y="682" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Other tabs: Event calendar (admin adds high-impact events; automatic feed Phase 3) · Exchange connections</text>
-  <text x="244" y="700" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">(Phase 2 uses the testnet key in .env; per-user encrypted keys Phase 4) · Notifications (Telegram, Phase 4).</text>
+  <text x="769.0" y="390" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Feed lag (p95, 10 s)</text>
+  <text x="1240.0" y="390" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="end">180 ms</text>
+  <text x="769.0" y="420" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Daily reset</text>
+  <text x="1240.0" y="420" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="end">00:00 IST</text>
+  <rect x="769.0" y="474" width="471.0" height="88" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="779.0" y="496" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Tighten now, loosen tomorrow: a stricter limit</text>
+  <text x="779.0" y="514" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">applies at once; a looser one waits for the</text>
+  <text x="779.0" y="532" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">next daily reset. There is no override button.</text>
+  <text x="779.0" y="550" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Every change is logged.</text>
+  <rect x="234" y="718" width="1022" height="52" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="244" y="740" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Other tabs: Event calendar (admin adds high-impact events; automatic feed Phase 3) · Exchange connections</text>
+  <text x="244" y="758" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">(Phase 2 uses the testnet key in .env; per-user encrypted keys Phase 4) · Notifications (Telegram, Phase 4).</text>
 </svg>
