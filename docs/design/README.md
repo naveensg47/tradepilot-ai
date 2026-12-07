@@ -4,7 +4,7 @@
 |---|---|
 | [TradePilot-Architecture-HLD.docx](TradePilot-Architecture-HLD.docx) | Architecture and high-level design: context, containers, modules, runtime flows, data, deployment, security, reliability, observability, evolution path |
 | [TradePilot-Technical-Design.docx](TradePilot-Technical-Design.docx) | Low-level design: tech stack, repository layout, coding standards, each module's classes, API and SSE protocol, frontend, database, configuration, testing, CI/CD |
-| [TradePilot-UI-Sitemap-Wireframes.docx](TradePilot-UI-Sitemap-Wireframes.docx) | Web UI: sitemap and routes, app shell, first-run and signal-approval journeys, a wireframe per page, which phase builds each page |
+| [TradePilot-UI-Sitemap-Wireframes.docx](TradePilot-UI-Sitemap-Wireframes.docx) | Web UI: sitemap and routes, app shell, first-run and autopilot journeys, a wireframe per page, which phase builds each page |
 
 Open the `.docx` files in Word, LibreOffice or Google Docs. Read the HLD first.
 
@@ -55,16 +55,18 @@ covers every diagram type used here (flowchart, sequence, class, state, ER).
 | `04-deployment.mmd` | Local, CI and planned AWS environments | HLD |
 | `05-live-price-sequence.mmd` | Delta WebSocket -> Redis -> SSE -> browser | HLD |
 | `06-candle-close-sequence.mmd` | Candle-close detection and backfill | HLD |
-| `07-signal-pipeline.mmd` | Planned analysis -> signal -> risk -> order pipeline | HLD |
+| `07-signal-pipeline.mmd` | Autopilot decision pipeline: regime classifier -> analysis -> signal -> trading mode -> discipline layer -> order -> trade manager | HLD |
 | `08-exchange-ports.mmd` | Ports in `common` and the Delta adapter classes | Technical Design |
 | `09-websocket-states.mmd` | `StreamState` lifecycle of the WebSocket stream | Technical Design |
 | `10-data-model.mmd` | Built tables and planned tables | HLD |
 | `11-frontend.mmd` | React components, hooks and data flow | Technical Design |
 | `12-ui-sitemap.mmd` | Every page of the web app and the phase it lands in | UI Sitemap |
-| `13-first-run-flow.mmd` | New user: sign up, connect Delta key, first testnet trade | UI Sitemap |
-| `14-signal-approval-flow.mmd` | Approving or rejecting an AI signal, with the risk re-check | UI Sitemap |
+| `13-first-run-flow.mmd` | New user: sign in, set discipline limits, turn on the autopilot | UI Sitemap |
+| `14-signal-approval-flow.mmd` | Optional approve-each-trade mode, with the discipline re-check | UI Sitemap |
+| `15-discipline-states.mmd` | Discipline states of one account (active, cooldown, blackout, locked, paused, killed) | HLD, UI Sitemap |
+| `16-managed-trade-states.mmd` | Lifecycle of a trade the autopilot manages | HLD, UI Sitemap |
 
-Wireframes (`wireframes/01-login` to `10-settings`) are drawn by `tools/make_wireframes.py`, which defines the shared app
+Wireframes (`wireframes/01-login` to `12-daily-debrief`) are drawn by `tools/make_wireframes.py`, which defines the shared app
 shell once; edit the script, not the SVG files. Why a script and not a drawing tool: ADR-0011.
 
 ADRs (`docs/adr/`) and learning notes (`docs/learning/`) stay Markdown: they are short, read on GitHub and change often.

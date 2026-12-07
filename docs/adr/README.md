@@ -18,3 +18,5 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0011](0011-ui-app-shell-and-routes.md) | Web UI: one app shell with left sidebar, URL routes (React Router) | Proposed |
 | [0012](0012-frontend-stack.md) | Frontend stack (React, Vite, TanStack Query, Lightweight Charts) and dev proxy | Accepted |
 | [0013](0013-stereotype-annotations-over-bean-methods.md) | Stereotype annotations over `@Bean` factory methods | Accepted |
+| [0014](0014-autonomous-trading-with-discipline-guardrails.md) | Autonomous trading (autopilot) behind a non-overridable discipline layer; proof ladder before live | Accepted |
+| [0015](0015-regime-tilt-debrief-shadow.md) | Market regime switch, tilt detector, daily AI debrief and shadow mode | Accepted |

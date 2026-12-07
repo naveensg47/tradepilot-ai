@@ -1,30 +1,33 @@
-%% UI sitemap: every page of the web app as a tree, with the phase each page lands in.
+%% UI sitemap: every page of the web app as a tree, with the phase each page lands in (roadmap: ADR-0014).
 %% Dark blue = built. Dashed grey = planned (phase in the label). Cross-page journeys are in 13 and 14.
 flowchart TB
     subgraph pub["Before sign-in (public)"]
         direction LR
-        signup["Sign up<br/><i>Phase 3</i>"] --> login["Sign in<br/><i>Phase 3</i>"] --> twofa["Two-factor code<br/><i>later</i>"]
+        login["Sign in<br/><i>Phase 2</i>"] --> signup["Sign up<br/><i>Phase 4</i>"] --> twofa["Two-factor code<br/><i>Phase 4</i>"]
     end
 
-    pub --> shell["App shell: top bar + left sidebar<br/><i>Phase 2</i>"]
+    pub --> shell["App shell: top bar + left sidebar<br/>TESTNET / LIVE badge, kill switch<br/><i>Phase 2</i>"]
 
-    shell --> dash["1 · Dashboard<br/>home page<br/><i>Phase 3, grows<br/>each phase</i>"]
-    shell --> markets["2 · Markets<br/>price cards +<br/>live chart<br/><b>Built (Phase 1)</b>"]
-    shell --> trade["3 · Trade<br/>market, limit,<br/>stop-loss<br/><i>Phase 5</i>"]
-    shell --> pos["4 · Positions<br/>&amp; Orders<br/><i>Phase 5</i>"]
-    shell --> ai["5 · AI Insights<br/><i>Phase 2 read only<br/>Phase 5 approve</i>"]
-    shell --> strat["6 · Strategies<br/>&amp; Backtest<br/><i>after v1</i>"]
-    shell --> rep["7 · Portfolio /<br/>Reports<br/><i>Phase 6</i>"]
-    shell --> set["8 · Settings<br/><i>Phase 3</i>"]
+    shell --> dash["1 · Dashboard<br/>home page<br/><i>Phase 4, grows<br/>each phase</i>"]
+    shell --> auto["2 · Autopilot<br/>status, discipline,<br/>kill switch,<br/>decision feed<br/><i>Phase 2</i>"]
+    shell --> markets["3 · Markets<br/>price cards +<br/>live chart<br/><b>Built (Phase 1)</b>"]
+    shell --> ai["4 · AI Insights<br/><i>Phase 2 taken + skipped<br/>Phase 4 approve mode</i>"]
+    shell --> pos["5 · Positions<br/>&amp; Orders<br/><i>Phase 2</i>"]
+    shell --> trade["6 · Trade<br/>manual orders,<br/>same discipline,<br/>tilt detector<br/><i>Phase 4</i>"]
+    shell --> strat["7 · Strategies<br/>&amp; Backtest<br/><i>Phase 3</i>"]
+    shell --> rep["8 · Portfolio /<br/>Reports<br/><i>Phase 5</i>"]
+    shell --> set["9 · Settings<br/><i>Phase 2</i>"]
 
-    markets --> detail["Instrument detail<br/>candles, order book<br/><i>Phase 2</i>"]
+    auto --> autoParts["Discipline meters<br/>Managed trades<br/>Decision feed"]
+    auto --> debrief["Daily debrief<br/><i>Phase 3</i>"]
+    markets --> detail["Instrument detail<br/>candles, order book<br/><i>Phase 2 (news: 3)</i>"]
+    ai --> aiDetail["Decision detail<br/>reasoning, levels,<br/>discipline result"]
     pos --> posTabs["Positions<br/>Open orders<br/>Order history"]
-    ai --> aiDetail["Signal detail<br/>reasoning, levels,<br/>Approve / Reject"]
-    strat --> bt["Backtest results"]
-    rep --> journal["P&amp;L over time<br/>Trade journal"]
-    set --> setTabs["Profile <i>(3)</i><br/>Exchange connections <i>(3)</i><br/>Risk limits <i>(4)</i><br/>Notifications <i>(5)</i><br/>Security <i>(3; 2FA later)</i>"]
+    strat --> bt["Backtest results<br/>strategy versions"]
+    rep --> journal["P&amp;L, scorecard<br/>Trade journal<br/>Go-live readiness<br/>You vs AI (shadow)"]
+    set --> setTabs["Discipline <i>(2)</i><br/>Profile, Security <i>(2; 2FA 4)</i><br/>Event calendar <i>(2, admin)</i><br/>Exchange connections <i>(4)</i><br/>Notifications <i>(4)</i>"]
 
     classDef built fill:#1f4e79,color:#fff,stroke:#0b2545
     classDef planned fill:#ffffff,stroke:#999,stroke-dasharray:4 3,color:#333
     class markets built
-    class signup,login,twofa,shell,dash,detail,trade,pos,ai,strat,rep,set,posTabs,aiDetail,bt,journal,setTabs planned
+    class signup,login,twofa,shell,dash,auto,autoParts,debrief,detail,trade,pos,ai,strat,rep,set,posTabs,aiDetail,bt,journal,setTabs planned

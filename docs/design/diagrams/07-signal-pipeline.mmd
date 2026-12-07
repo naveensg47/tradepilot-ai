@@ -1,24 +1,29 @@
-%% Target pipeline (TDD section 5): one analysis per instrument, fan-out per user, risk has final say.
-%% Everything here is planned for Phase 2+; every branch is written to the database.
+%% Autopilot decision pipeline (Phase 2, ADR-0014): one analysis per instrument, handled per account
+%% by trading mode; the discipline layer has the final say. Every branch is written to the database.
 flowchart TB
     subgraph inst["Once per instrument per candle close"]
         direction LR
-        cc["CandleClosedEvent"] --> snap["analysis: SnapshotBuilder<br/>(ta4j indicators)"]
-        snap --> ai["ClaudeAnalyst<br/>(JSON schema validated)"]
-        ai -->|invalid / HOLD| store1[("analysis_run")]
-        ai -->|setup found| lv["signal: LevelCalculator<br/>SL, T1-T3 computed by code"]
+        cc["CandleClosedEvent"] --> reg{"regime classifier<br/>(code: ADX, EMA slope,<br/>BB width, ATR pct)"}
+        reg -->|CHAOTIC| store0[("skipped:<br/>regime chaotic")]
+        reg -->|trending / ranging| snap["analysis: snapshot<br/>ta4j indicators + regime +<br/>context: funding, OI<br/>(news, sentiment: Phase 3)"]
+        snap --> ai["Claude decision<br/>(JSON schema validated)"]
+        ai -->|invalid / no setup| store1[("analysis_run<br/>skipped + reason")]
+        ai -->|setup found| lv["signal: levels by code<br/>entry, SL, T1-T3<br/>(regime playbook: Phase 3)"]
         lv --> rr{"R:R ≥ 1.5?"}
-        rr -->|no| store2[("discarded,<br/>reason stored")]
+        rr -->|no| store2[("skipped,<br/>reason stored")]
         rr -->|yes| sig[("signal")]
         sig --> track["tracker: lifecycle<br/>on live prices"]
     end
-    subgraph per["Once per user"]
+    subgraph per["Once per account"]
         direction LR
-        sig2[("signal")] --> fan["execution: fan out<br/>by user mode"] --> riskE{"risk engine<br/>9 checks"}
-        riskE -->|reject| td[("trade_decision<br/>+ reasons")]
-        riskE -->|approval mode| tgm["notification:<br/>Telegram approve / reject"]
-        riskE -->|auto| ord["ExchangeGateway.placeOrder<br/>bracket order, idempotent id"]
-        tgm -->|approved| ord
-        ord --> rec["reconciliation<br/>every 60 s"]
+        sig2[("signal")] --> mode{"trading mode"}
+        mode -->|SIGNALS_ONLY| alert["alert only"]
+        mode -->|APPROVE_EACH<br/>Phase 4| appr["user approves"] --> disc
+        mode -->|AUTOPILOT| disc{"discipline layer<br/>+ pre-trade risk<br/>(live price)"}
+        disc -->|veto| td[("trade_decision<br/>+ reason")]
+        disc -->|allowed| size["size from stop distance<br/>(risk % of equity)"]
+        size --> ord["ExchangeGateway.placeOrder<br/>bracket order, idempotent id"]
+        ord --> mgr["trade manager:<br/>partials, trailing stop,<br/>time stop, early exit"]
+        mgr --> rec["reconciliation<br/>every 60 s"]
     end
     inst ~~~ per

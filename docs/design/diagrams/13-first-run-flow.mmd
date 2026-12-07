@@ -1,22 +1,22 @@
-%% First-run journey of a new user: from sign-up to a first trade on the Delta testnet.
+%% First-run journey: from first sign-in to the autopilot trading on the Delta testnet (ADR-0014).
 flowchart TB
     subgraph setup["1. Set up (once)"]
         direction LR
-        a(["Open app"]) --> b["Sign up<br/>email + password"] --> c["Sign in"] --> d{"Delta key<br/>connected?"}
-        d -- "no" --> e["Settings › Exchange connections<br/>paste demo API key + secret"] --> f{"Test<br/>connection"}
+        a(["Open app"]) --> c["Sign in<br/>(sign-up: Phase 4)"] --> d{"Delta testnet<br/>key connected?"}
+        d -- "no" --> e["Phase 2: key in .env<br/>Phase 4: Settings ›<br/>Exchange connections"] --> f{"Test<br/>connection"}
         f -- "fails: message shown" --> e
-        f -- "ok" --> g["Settings › Risk limits<br/>max loss per day,<br/>max position size"]
-        d -- "yes" --> ready(["Ready"])
-        g --> ready
+        f -- "ok" --> g["Settings › Discipline<br/>daily loss limit, max trades,<br/>risk per trade, cooldown"]
+        d -- "yes" --> g
+        g --> ready(["Ready"])
     end
-    subgraph first["2. First trade"]
+    subgraph first["2. Turn on the autopilot"]
         direction LR
-        h["Markets<br/>live prices"] --> i["Instrument detail<br/>BTCUSD"] --> j["Trade<br/>order ticket"] --> k{"Risk check<br/>passes?"}
-        k -- "no: reason shown" --> j
-        k -- "yes" --> l["Confirm"] --> m["Positions &amp; Orders<br/>see the fill"] --> n(["Dashboard<br/>shows P&amp;L"])
+        h["Autopilot page<br/>mode: Signals only"] --> i["Watch decisions<br/>in AI Insights<br/>(taken and skipped)"] --> j["Switch mode<br/>to Autopilot"] --> k{"Discipline state<br/>ACTIVE and<br/>data healthy?"}
+        k -- "no: reason shown" --> h
+        k -- "yes" --> l["Next candle close:<br/>trade placed and managed"] --> m["Positions &amp; Orders<br/>see the fill and stop"] --> n(["Autopilot page<br/>shows P&amp;L and limits used"])
     end
     setup --> first
     classDef step fill:#e8f0f8,stroke:#1f4e79
     classDef gate fill:#fff4d6,stroke:#c9a227
-    class b,c,e,g,h,i,j,l,m step
+    class c,e,g,h,i,j,l,m step
     class d,f,k gate

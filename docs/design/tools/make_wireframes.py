@@ -37,10 +37,11 @@ NOTE_LINE = "#c9a227"
 
 NAV_ITEMS = [
     ("dashboard", "Dashboard"),
+    ("autopilot", "Autopilot"),
     ("markets", "Markets"),
-    ("trade", "Trade"),
-    ("positions", "Positions & Orders"),
     ("ai", "AI Insights"),
+    ("positions", "Positions & Orders"),
+    ("trade", "Trade"),
     ("strategies", "Strategies & Backtest"),
     ("reports", "Portfolio / Reports"),
     ("settings", "Settings"),
@@ -171,8 +172,11 @@ class Canvas:
         """Draws the signed-in app shell: top bar, left sidebar with the active page, page heading."""
         self.rect(0, 0, WIDTH, TOP_BAR_H, fill=ACCENT, stroke=ACCENT, rx=0)
         self.text(24, 35, "TradePilot AI", size=18, color="#ffffff", weight="bold")
-        self.rect(380, 12, 420, 32, fill="#ffffff", stroke="#ffffff", rx=16)
-        self.text(398, 33, "Search instruments (BTCUSD, XAUTUSD...)", size=13, color=MUTED)
+        self.rect(300, 12, 400, 32, fill="#ffffff", stroke="#ffffff", rx=16)
+        self.text(318, 33, "Search instruments (BTCUSD, XAUTUSD...)", size=13, color=MUTED)
+        # Kill switch is on every page (ADR-0014): one click plus a confirmation.
+        self.rect(716, 13, 130, 30, fill="#dc2626", stroke="#dc2626", rx=15)
+        self.text(781, 33, "■ Kill switch", size=12, color="#ffffff", weight="bold", anchor="middle")
         self.rect(860, 15, 120, 26, fill="#2d6aa3", stroke="#2d6aa3", rx=13)
         self.text(920, 33, "TESTNET", size=12, color="#ffffff", weight="bold", anchor="middle")
         self.text(1000, 33, "● Live", size=13, color="#bbf7d0")
@@ -209,8 +213,8 @@ def login() -> Canvas:
     c = Canvas("Sign in and sign up")
     c.rect(0, 0, WIDTH, HEIGHT, fill=FILL, stroke=FILL, rx=0)
     c.text(WIDTH / 2, 70, "TradePilot AI", size=28, weight="bold", anchor="middle")
-    c.text(WIDTH / 2, 98, "AI-assisted trading on Delta Exchange India (testnet)", size=14, color=MUTED, anchor="middle")
-    c.phase_badge("Phase 3")
+    c.text(WIDTH / 2, 98, "Disciplined AI autopilot trading on Delta Exchange India (testnet)", size=14, color=MUTED, anchor="middle")
+    c.phase_badge("Sign in Phase 2 · sign up Phase 4")
     w, y = 360, 140
     # Sign in
     x = 60
@@ -249,7 +253,7 @@ def dashboard() -> Canvas:
     """Home page: account summary, open positions, latest AI signals, watchlist."""
     c = Canvas("Dashboard")
     c.shell("dashboard", "Dashboard")
-    c.phase_badge("Phase 3, grows each phase")
+    c.phase_badge("Phase 4, grows each phase")
     tw = (CONTENT_W - 3 * 16) / 4
     for i, (label, value, sub) in enumerate([
         ("Balance (testnet)", "₹ 1,00,000.00", "Available ₹ 82,400"),
@@ -317,13 +321,14 @@ def instrument() -> Canvas:
     c.shell("markets", "Markets › BTCUSD")
     c.phase_badge("Phase 2")
     c.text(CONTENT_X, TOP + 6, "66,999.5", size=26, weight="bold")
-    c.text(CONTENT_X + 150, TOP + 6, "+0.8% 24h · Mark 66,999.84 · Funding 0.01%", size=13, color=MUTED)
+    c.text(CONTENT_X + 150, TOP + 6, "+0.8% 24h · Funding 0.01% · Regime: TRENDING UP", size=13, color=MUTED)
     c.button(WIDTH - 24 - 220, TOP - 14, 100, "Buy / Long", primary=True)
     c.button(WIDTH - 24 - 110, TOP - 14, 110, "Sell / Short")
     cw = CONTENT_W * 0.68
     c.tabs(CONTENT_X, TOP + 20, ["1m", "5m", "15m", "1h", "4h", "1D"], active=3)
     c.chart(CONTENT_X, TOP + 60, cw, 420, "Candles (closed + live) · AI signal markers", candles=True)
-    c.panel(CONTENT_X, TOP + 496, cw, HEIGHT - TOP - 516, "Indicators (Phase 2): RSI 14 · EMA 20/50 · ATR")
+    c.panel(CONTENT_X, TOP + 496, cw, HEIGHT - TOP - 516,
+            "Indicators and context (Phase 2): RSI 14 · EMA 20/50 · ATR · open interest · news (Phase 3)")
     rx = CONTENT_X + cw + 16
     rw = CONTENT_W - cw - 16
     c.panel(rx, TOP + 20, rw, 330, "Order book")
@@ -344,7 +349,7 @@ def trade() -> Canvas:
     """Trade: order ticket with a live risk check, and the open orders for the symbol."""
     c = Canvas("Trade")
     c.shell("trade", "Trade")
-    c.phase_badge("Phase 5")
+    c.phase_badge("Phase 4")
     lw = CONTENT_W * 0.58
     c.chart(CONTENT_X, TOP, lw, 360, "BTCUSD · 15m", candles=True)
     c.panel(CONTENT_X, TOP + 376, lw, HEIGHT - TOP - 396, "Open orders · BTCUSD")
@@ -366,12 +371,16 @@ def trade() -> Canvas:
     c.field(rx + 16, TOP + 280, half, "Stop-loss", "66,000")
     c.field(rx + 24 + half, TOP + 280, half, "Take profit", "68,000")
     c.rect(rx + 16, TOP + 330, rw - 32, 120, fill=FILL)
-    c.text(rx + 28, TOP + 352, "Risk check (live)", size=13, weight="bold")
-    for i, s in enumerate(["✓ Size within max position (20)", "✓ Daily loss limit: ₹ 2,460 left",
+    c.text(rx + 28, TOP + 352, "Discipline check (live)", size=13, weight="bold")
+    for i, s in enumerate(["✓ Discipline: ACTIVE · trade 3 of 4 today", "✓ Daily loss limit: ₹ 2,460 left",
                            "✓ Risk if stopped: ₹ 500 (0.5%)", "R:R 1 : 3.0"]):
         c.text(rx + 28, TOP + 376 + i * 20, s, size=12, color="#166534" if s.startswith("✓") else INK)
     c.button(rx + 16, TOP + 466, rw - 32, "Review order", primary=True, h=40)
-    c.note(rx + 16, TOP + 520, rw - 32, ["Review shows a confirm dialog with", "the exact order. A failed check", "disables the button and says why."])
+    c.rect(rx + 16, TOP + 520, rw - 32, 96, fill="#fde8e8", stroke="#dc2626", dash=True)
+    c.text(rx + 28, TOP + 544, "Tilt detector (example of a pause)", size=13, weight="bold", color="#991b1b")
+    c.text(rx + 28, TOP + 566, "New entry 6 min after a loss, size up 2x.", size=12, color="#991b1b")
+    c.text(rx + 28, TOP + 586, "Manual trading paused 30 min. Breathe;", size=12, color="#991b1b")
+    c.text(rx + 28, TOP + 604, "the autopilot keeps managing open trades.", size=12, color="#991b1b")
     return c
 
 
@@ -379,60 +388,64 @@ def positions() -> Canvas:
     """Positions & Orders: tabs for open positions, pending orders and history."""
     c = Canvas("Positions and orders")
     c.shell("positions", "Positions & Orders")
-    c.phase_badge("Phase 5")
+    c.phase_badge("Phase 2")
     c.tabs(CONTENT_X, TOP, ["Positions (2)", "Open orders (2)", "Order history"], active=0)
     c.panel(CONTENT_X, TOP + 44, CONTENT_W, 200)
     c.table(CONTENT_X + 14, TOP + 58, CONTENT_W - 28,
-            ["Symbol", "Side", "Size", "Entry", "Mark", "Liq. price", "SL / TP", "Unrealised P&L", ""],
-            [["BTCUSD", "Long", "10", "66,800", "67,010", "60,120", "66,000 / 68,000", "+₹ 840", "Close"],
-             ["XAUTUSD", "Short", "5", "3,540", "3,521", "3,900", "3,600 / 3,400", "+₹ 410", "Close"]])
+            ["Symbol", "Side", "Size", "Entry", "Mark", "Stop now", "Plan state", "Unrealised P&L", ""],
+            [["BTCUSD", "Long", "5 of 10", "66,800", "67,410", "66,830 (BE)", "Trailing", "+₹ 1,040", "Close"],
+             ["XAUTUSD", "Short", "5", "3,540", "3,521", "3,600", "Open", "+₹ 410", "Close"]])
     c.text(CONTENT_X + 14, TOP + 224, "Source of truth: Delta. Reconciled every 60 s · last sync 12:04:10",
            size=12, color=MUTED, italic=True)
     c.text(CONTENT_X, TOP + 290, "Order history (preview of the third tab)", size=14, weight="bold")
     c.panel(CONTENT_X, TOP + 304, CONTENT_W, HEIGHT - TOP - 324)
     c.table(CONTENT_X + 14, TOP + 318, CONTENT_W - 28,
             ["Time", "Symbol", "Type", "Side", "Size", "Price", "Status", "From"],
-            [["12:01", "BTCUSD", "Limit", "Buy", "10", "66,800", "Filled", "AI signal #41"],
-             ["11:40", "XAUTUSD", "Market", "Sell", "5", "3,540", "Filled", "Manual"],
-             ["10:15", "BTCUSD", "Stop-loss", "Sell", "8", "65,900", "Cancelled", "Manual"],
-             ["09:30", "BTCUSD", "Limit", "Buy", "8", "66,100", "Rejected (risk)", "AI signal #39"]])
+            [["13:20", "BTCUSD", "Limit", "Sell", "5", "67,900", "Filled (T1)", "Autopilot #41"],
+             ["12:01", "BTCUSD", "Bracket", "Buy", "10", "66,800", "Filled", "Autopilot #41"],
+             ["11:40", "XAUTUSD", "Bracket", "Sell", "5", "3,540", "Filled", "Autopilot #40"],
+             ["09:30", "BTCUSD", "—", "Buy", "—", "—", "Vetoed (cooldown)", "Autopilot #39"]])
     c.note(CONTENT_X + CONTENT_W - 380, HEIGHT - 110, 370,
-           ["Filters: date range, symbol, status. 'From' links", "back to the AI signal that started the order."])
+           ["Close is always allowed (it lowers risk). 'From'", "links back to the decision that started the order."])
     return c
 
 
 def ai_insights() -> Canvas:
-    """AI Insights: list of signals and the selected signal's reasoning, levels and approval."""
+    """AI Insights: every decision (taken and skipped) with reasoning, levels and the discipline result."""
     c = Canvas("AI insights")
     c.shell("ai", "AI Insights")
-    c.phase_badge("Phase 2 read only · Phase 5 approve")
+    c.phase_badge("Phase 2 · approve mode Phase 4")
     lw = 330
-    c.tabs(CONTENT_X, TOP, ["New (1)", "Approved", "Rejected", "Expired"], active=0)
-    for i, (sym, side, conf, ago, sel) in enumerate([("BTCUSD", "Long", "72%", "12 min ago", True),
-                                                      ("XAUTUSD", "Hold", "—", "1 h ago", False),
-                                                      ("BTCUSD", "Short", "64%", "Yesterday", False)]):
+    c.tabs(CONTENT_X, TOP, ["All", "Taken (1)", "Skipped (2)", "Vetoed"], active=0)
+    for i, (head, sub, sel) in enumerate([("BTCUSD · Long · Taken", "Conviction 72% · 1h · 12 min ago", True),
+                                          ("XAUTUSD · Skipped", "No setup: range, low volume · 1 h ago", False),
+                                          ("BTCUSD · Short · Skipped", "R:R 1.2 below 1.5 · 2 h ago", False),
+                                          ("XAUTUSD · Long · Vetoed", "Event blackout: US CPI · 3 h ago", False)]):
         y = TOP + 44 + i * 84
         c.rect(CONTENT_X, y, lw, 72, fill=ACCENT_LIGHT if sel else "#ffffff", stroke=ACCENT if sel else LINE)
-        c.text(CONTENT_X + 14, y + 26, f"{sym} · {side}", size=15, weight="bold")
-        c.text(CONTENT_X + 14, y + 50, f"Confidence {conf} · 1h candle · {ago}", size=12, color=MUTED)
+        c.text(CONTENT_X + 14, y + 26, head, size=15, weight="bold")
+        c.text(CONTENT_X + 14, y + 50, sub, size=12, color=MUTED)
     rx = CONTENT_X + lw + 16
     rw = CONTENT_W - lw - 16
     c.panel(rx, TOP, rw, HEIGHT - TOP - 20, "BTCUSD · Long · 1h candle closed 12:00")
-    c.text(rx + 14, TOP + 48, "Expires in 38 min (next candle close)", size=12, color=MUTED)
+    c.text(rx + 14, TOP + 48, "Strategy v3 · regime TRENDING UP (ADX 31) · inputs: RSI/EMA/ATR, funding +0.01%, OI rising", size=12, color=MUTED)
     c.text(rx + 14, TOP + 82, "Why (from Claude)", size=13, weight="bold")
     for i, s in enumerate(["Price reclaimed EMA 50 on rising volume after a higher low at 66,200.",
-                           "RSI 14 turned up from 41; no bearish divergence on the 4h.",
+                           "Open interest rising with price; funding neutral, so the long side is not crowded.",
                            "Invalidation: a close below 66,000 (prior swing low)."]):
         c.text(rx + 14, TOP + 106 + i * 22, "• " + s, size=13)
-    c.text(rx + 14, TOP + 190, "Levels (computed by code, not by the AI)", size=13, weight="bold")
-    c.table(rx + 14, TOP + 202, rw - 28, ["Entry", "Stop-loss", "T1", "T2", "T3", "R:R"],
-            [["66,950", "66,000", "67,900", "68,850", "69,800", "1 : 2.0"]])
+    c.text(rx + 14, TOP + 190, "Levels and size (computed by code, not by the AI)", size=13, weight="bold")
+    c.table(rx + 14, TOP + 202, rw - 28, ["Entry", "Stop-loss", "T1", "T2", "T3", "R:R", "Size"],
+            [["66,950", "66,000", "67,900", "68,850", "69,800", "1 : 2.0", "10 (0.5%)"]])
     c.chart(rx + 14, TOP + 276, rw - 28, 200, "Chart with entry, stop and targets drawn", candles=True)
-    c.rect(rx + 14, TOP + 490, rw - 28, 40, fill=FILL)
-    c.text(rx + 26, TOP + 515, "Risk check: ✓ passes · size 10 · risk ₹ 950 (0.95%) of balance", size=13)
-    c.button(rx + 14, TOP + 546, 200, "Approve and place", primary=True, h=40)
-    c.button(rx + 226, TOP + 546, 120, "Reject", h=40)
-    c.text(rx + 360, TOP + 571, "Nothing is placed without your approval.", size=12, color=MUTED, italic=True)
+    c.rect(rx + 14, TOP + 490, rw - 28, 40, fill="#dcfce7", stroke="#16a34a")
+    c.text(rx + 26, TOP + 515, "Discipline: ✓ ACTIVE · trade 2 of 4 · loss limit 18% used · no event in 30 min",
+           size=13, color="#166534")
+    c.text(rx + 14, TOP + 560, "Decision: taken by Autopilot at 12:00:07 · bracket order filled → Positions & Orders",
+           size=13, color=ACCENT)
+    c.rect(rx + 14, TOP + 576, rw - 28, 36, fill="#ffffff", dash=True)
+    c.text(rx + 26, TOP + 599, "Approve-each-trade mode (optional, Phase 4): Approve and place · Reject",
+           size=12, color=MUTED, italic=True)
     return c
 
 
@@ -440,17 +453,17 @@ def strategies() -> Canvas:
     """Strategies & Backtest: rule builder and backtest results."""
     c = Canvas("Strategies and backtest")
     c.shell("strategies", "Strategies & Backtest")
-    c.phase_badge("After v1")
+    c.phase_badge("Phase 3 (rule builder later)")
     lw = 260
     c.panel(CONTENT_X, TOP, lw, HEIGHT - TOP - 20, "My strategies")
-    for i, s in enumerate(["EMA trend follow", "RSI mean reversion", "+ New strategy"]):
+    for i, s in enumerate(["Autopilot v3 (testnet)", "Rule baseline: EMA trend", "+ New version"]):
         y = TOP + 44 + i * 50
         c.rect(CONTENT_X + 14, y, lw - 28, 40, fill=ACCENT_LIGHT if i == 0 else "#ffffff",
                stroke=ACCENT if i == 0 else LINE, dash=(i == 2))
         c.text(CONTENT_X + 26, y + 25, s, size=13, color=ACCENT if i == 2 else INK)
     rx = CONTENT_X + lw + 16
     rw = CONTENT_W - lw - 16
-    c.panel(rx, TOP, rw, 210, "Rules · EMA trend follow")
+    c.panel(rx, TOP, rw, 210, "Rule baseline: EMA trend (compared with the AI autopilot)")
     for i, s in enumerate(["WHEN  EMA(20) crosses above EMA(50)   AND   RSI(14) > 50",
                            "THEN  Buy / Long   size: 1% risk of balance",
                            "EXIT  stop-loss 1.5 × ATR(14)   take profit 3 × ATR(14)"]):
@@ -462,7 +475,7 @@ def strategies() -> Canvas:
     c.field(rx + 298, TOP + 262, 260, "", "01 Jun 2026 → 30 Nov 2026")
     c.button(rx + rw - 164, TOP + 262, 150, "Run backtest", primary=True)
     tw = (rw - 3 * 12) / 4
-    for i, (k, v) in enumerate([("Net P&L", "+18.4%"), ("Win rate", "46%"), ("Max drawdown", "−7.9%"), ("Trades", "52")]):
+    for i, (k, v) in enumerate([("Expectancy", "+0.31 R"), ("Win rate", "46%"), ("Max drawdown", "−7.9%"), ("Trades", "52")]):
         c.tile(rx + i * (tw + 12), TOP + 322, tw, k, v)
     c.chart(rx, TOP + 424, rw, HEIGHT - TOP - 444, "Equity curve")
     return c
@@ -472,54 +485,143 @@ def reports() -> Canvas:
     """Portfolio / Reports: P&L over time, summary stats and the trade journal."""
     c = Canvas("Portfolio and reports")
     c.shell("reports", "Portfolio / Reports")
-    c.phase_badge("Phase 6")
-    c.tabs(CONTENT_X, TOP, ["7 days", "30 days", "90 days", "Custom"], active=1)
+    c.phase_badge("Phase 5")
+    c.tabs(CONTENT_X, TOP, ["7 days", "30 days", "90 days", "Custom", "You vs AI (shadow)"], active=1)
     c.button(WIDTH - 24 - 140, TOP - 4, 140, "Export CSV")
     tw = (CONTENT_W - 4 * 16) / 5
     for i, (k, v) in enumerate([("Realised P&L", "+₹ 6,420"), ("Win rate", "54%"), ("Avg R:R", "1 : 1.8"),
-                                ("Max drawdown", "−3.1%"), ("AI vs manual", "62% / 38%")]):
+                                ("Max drawdown", "−3.1%"), ("Go-live gate", "4 of 6 ✓")]):
         c.tile(CONTENT_X + i * (tw + 16), TOP + 44, tw, k, v)
     c.chart(CONTENT_X, TOP + 146, CONTENT_W, 230, "Cumulative P&L (daily)")
     c.panel(CONTENT_X, TOP + 392, CONTENT_W, HEIGHT - TOP - 412, "Trade journal")
     c.table(CONTENT_X + 14, TOP + 432, CONTENT_W - 28,
             ["Closed", "Symbol", "Side", "Entry → Exit", "P&L", "R", "Source", "My note"],
-            [["05 Dec", "BTCUSD", "Long", "66,100 → 67,300", "+₹ 1,200", "+2.1", "AI #39", "Waited for retest ✎"],
-             ["04 Dec", "XAUTUSD", "Short", "3,610 → 3,640", "−₹ 150", "−1.0", "Manual", "Chased the move ✎"],
-             ["03 Dec", "BTCUSD", "Long", "65,400 → 66,000", "+₹ 600", "+1.5", "AI #35", "Add note ✎"]])
+            [["05 Dec", "BTCUSD", "Long", "66,100 → 67,300", "+₹ 1,200", "+2.1", "Autopilot #39", "Trailed to +2.1R ✎"],
+             ["04 Dec", "XAUTUSD", "Short", "3,610 → 3,640", "−₹ 150", "−1.0", "Autopilot #37", "Stopped, cooldown ✎"],
+             ["03 Dec", "BTCUSD", "Long", "65,400 → 66,000", "+₹ 600", "+1.5", "Autopilot #35", "Add note ✎"]])
     return c
 
 
 def settings() -> Canvas:
-    """Settings: tabbed; shows Exchange connections (Delta key) and Risk limits."""
+    """Settings: tabbed; shows the Discipline tab with delayed loosening, and the exchange connection."""
     c = Canvas("Settings")
     c.shell("settings", "Settings")
-    c.phase_badge("Phase 3 (risk limits Phase 4)")
-    c.tabs(CONTENT_X, TOP, ["Profile", "Exchange connections", "Risk limits", "Notifications", "Security"], active=1)
+    c.phase_badge("Phase 2 (exchange keys per user Phase 4)")
+    c.tabs(CONTENT_X, TOP, ["Discipline", "Event calendar", "Exchange connections", "Notifications", "Profile",
+                            "Security"], active=0)
     half = (CONTENT_W - 16) / 2
     y = TOP + 48
-    c.panel(CONTENT_X, y, half, 400, "Delta Exchange India · Testnet")
-    c.rect(CONTENT_X + half - 120, y + 10, 104, 24, fill="#dcfce7", stroke="#16a34a", rx=12)
-    c.text(CONTENT_X + half - 68, y + 27, "Connected", size=12, color="#166534", weight="bold", anchor="middle")
-    c.field(CONTENT_X + 16, y + 70, half - 32, "API key", "a1b2••••••••••••9f3c")
-    c.field(CONTENT_X + 16, y + 136, half - 32, "API secret (shown once on Delta, stored encrypted)", "••••••••••••••••")
-    c.text(CONTENT_X + 16, y + 200, "Permissions found: Read data ✓  Trading ✓", size=13)
-    c.text(CONTENT_X + 16, y + 222, "Whitelisted IP must match the server's IP.", size=12, color=MUTED)
-    c.button(CONTENT_X + 16, y + 244, 150, "Test connection", primary=True)
-    c.button(CONTENT_X + 178, y + 244, 120, "Replace key")
-    c.text(CONTENT_X + 16, y + 310, "How to create a demo key →", size=13, color=ACCENT)
-    c.text(CONTENT_X + 16, y + 332, "(opens docs/setup/credentials.md)", size=12, color=MUTED)
-    c.rect(CONTENT_X + 16, y + 350, half - 32, 34, fill=FILL, dash=True)
-    c.text(CONTENT_X + 30, y + 372, "Zerodha Kite: coming later", size=13, color=MUTED, italic=True)
+    c.panel(CONTENT_X, y, half, 470, "Discipline limits")
+    c.field(CONTENT_X + 16, y + 66, half - 32, "Trading mode", "Autopilot (testnet) ▾")
+    c.field(CONTENT_X + 16, y + 128, (half - 44) / 2, "Daily loss limit (% equity)", "3.0")
+    c.field(CONTENT_X + 28 + (half - 44) / 2, y + 128, (half - 44) / 2, "Max trades per day", "4")
+    c.field(CONTENT_X + 16, y + 190, (half - 44) / 2, "Risk per trade (%, max 1)", "0.5")
+    c.field(CONTENT_X + 28 + (half - 44) / 2, y + 190, (half - 44) / 2, "Max open positions", "2")
+    c.field(CONTENT_X + 16, y + 252, (half - 44) / 2, "Cooldown after losses in a row", "2 → 60 min")
+    c.field(CONTENT_X + 28 + (half - 44) / 2, y + 252, (half - 44) / 2, "Event blackout (min)", "30 / 30")
+    c.text(CONTENT_X + 16, y + 316, "Always on: no size increase after a loss · stop on the exchange", size=12,
+           color=MUTED)
+    c.button(CONTENT_X + 16, y + 336, 120, "Save", primary=True)
+    c.rect(CONTENT_X + 16, y + 386, half - 32, 66, fill=NOTE_FILL, stroke=NOTE_LINE)
+    c.text(CONTENT_X + 28, y + 410, "Pending: daily loss limit 3% → 4% (looser)", size=13, weight="bold", color="#5c4a00")
+    c.text(CONTENT_X + 28, y + 432, "Applies at the next reset, 00:00 IST · Cancel", size=12, color="#5c4a00")
     rx = CONTENT_X + half + 16
-    c.panel(rx, y, half, 400, "Risk limits (preview of the Risk limits tab)", dash=True)
-    c.field(rx + 16, y + 70, half - 32, "Max loss per day (₹); trading pauses when hit", "3,000")
-    c.field(rx + 16, y + 136, half - 32, "Max position size (contracts per instrument)", "20")
-    c.field(rx + 16, y + 202, half - 32, "Risk per trade (% of balance)", "1.0")
-    c.field(rx + 16, y + 268, half - 32, "Trading mode", "Approve every trade ▾")
-    c.button(rx + 16, y + 326, 120, "Save", primary=True)
-    c.note(CONTENT_X, y + 416, CONTENT_W, [
-        "Other tabs: Profile (name, email, time zone) · Notifications (Telegram link code, which alerts) · "
-        "Security (password, active sessions, 2FA later)."])
+    c.panel(rx, y, half, 470, "Today")
+    c.text(rx + 16, y + 56, "State: ACTIVE", size=16, weight="bold", color="#166534")
+    for i, (k, v) in enumerate([("Loss limit used", "18% of 3%"), ("Trades", "2 of 4"), ("Losses in a row", "1 of 2"),
+                                ("Next high-impact event", "US CPI 19:00 IST"), ("Daily reset", "00:00 IST")]):
+        c.text(rx + 16, y + 96 + i * 30, k, size=13, color=MUTED)
+        c.text(rx + half - 16, y + 96 + i * 30, v, size=13, anchor="end")
+    c.note(rx + 16, y + 270, half - 32, ["Tighten now, loosen tomorrow: a stricter limit",
+                                          "applies at once; a looser one waits for the",
+                                          "next daily reset. There is no override button.",
+                                          "Every change is logged."])
+    c.note(CONTENT_X, y + 486, CONTENT_W, [
+        "Other tabs: Event calendar (admin adds high-impact events; automatic feed Phase 3) · Exchange connections",
+        "(Phase 2 uses the testnet key in .env; per-user encrypted keys Phase 4) · Notifications (Telegram, Phase 4)."])
+    return c
+
+
+def autopilot() -> Canvas:
+    """Autopilot: status, discipline meters, kill switch, managed trades and the decision feed."""
+    c = Canvas("Autopilot")
+    c.shell("autopilot", "Autopilot")
+    c.phase_badge("Phase 2")
+    tw = (CONTENT_W - 4 * 16) / 5
+    for i, (label, value, sub) in enumerate([
+        ("Mode", "AUTOPILOT", "Testnet · strategy v3"),
+        ("Discipline state", "ACTIVE", "Resets 00:00 IST"),
+        ("Today's P&L", "+₹ 1,250", "+1.25%"),
+        ("Loss limit used", "18%", "of 3% (₹ 3,000)"),
+        ("Trades today", "2 of 4", "Losses in a row: 1 of 2"),
+    ]):
+        c.tile(CONTENT_X + i * (tw + 16), TOP, tw, label, value, sub)
+    y = TOP + 106
+    c.panel(CONTENT_X, y, CONTENT_W, 190, "Managed trades")
+    c.table(CONTENT_X + 14, y + 40, CONTENT_W - 28,
+            ["Symbol", "Side", "Entry", "Stop now", "Plan state", "Next step", "Unrealised", ""],
+            [["BTCUSD", "Long", "66,800", "66,830 (break-even)", "Trailing", "Trail 1.5 × ATR", "+₹ 1,040", "Close"],
+             ["XAUTUSD", "Short", "3,540", "3,600", "Open", "T1 3,480: half", "+₹ 410", "Close"]])
+    y += 206
+    lw = CONTENT_W * 0.64
+    c.panel(CONTENT_X, y, lw, HEIGHT - y - 20, "Decision feed (every candle close)")
+    for i, (t, s, col) in enumerate([
+        ("12:00", "BTCUSD long TAKEN · conviction 72% · R:R 2.0 · size 10 (0.5%)", "#166534"),
+        ("11:00", "XAUTUSD SKIPPED · regime CHAOTIC (ATR 97th percentile)", MUTED),
+        ("10:00", "BTCUSD SKIPPED · R:R 1.2 below 1.5", MUTED),
+        ("09:00", "XAUTUSD VETOED · event blackout: US CPI 09:30", "#b45309"),
+        ("08:00", "BTCUSD VETOED · cooldown after 2 losses (until 08:40)", "#b45309"),
+    ]):
+        c.text(CONTENT_X + 14, y + 66 + i * 34, t, size=13, color=MUTED)
+        c.text(CONTENT_X + 70, y + 66 + i * 34, s, size=13, color=col)
+    rx = CONTENT_X + lw + 16
+    rw = CONTENT_W - lw - 16
+    c.panel(rx, y, rw, HEIGHT - y - 20, "Controls")
+    c.button(rx + 16, y + 44, rw - 32, "Mode: Off · Signals only · Autopilot ▾")
+    c.rect(rx + 16, y + 92, rw - 32, 44, fill="#dc2626", stroke="#dc2626", rx=6)
+    c.text(rx + rw / 2, y + 120, "■ Kill switch: stop and close all", size=14, color="#ffffff", weight="bold",
+           anchor="middle")
+    c.note(rx + 16, y + 152, rw - 32, ["Kill switch: cancel orders, close", "positions, lock until 00:00 IST.",
+                                        "Resuming also waits for the reset."])
+    return c
+
+
+def debrief() -> Canvas:
+    """Daily debrief: the evening AI summary of what the autopilot did, why, and what it noticed."""
+    c = Canvas("Daily debrief")
+    c.shell("autopilot", "Autopilot › Daily debrief")
+    c.phase_badge("Phase 3 (Telegram Phase 4)")
+    c.tabs(CONTENT_X, TOP, ["Sun 06 Dec", "Mon 07 Dec", "Today"], active=1)
+    tw = (CONTENT_W - 4 * 16) / 5
+    for i, (k, v, sub) in enumerate([("Day P&L", "+₹ 840", "+0.84%"), ("Taken", "2", "1 win · 1 loss"),
+                                     ("Skipped / vetoed", "9 / 2", "4 chaotic, 3 no setup"),
+                                     ("Regime", "Trend → range", "BTCUSD at 15:00"), ("Discipline", "No trips", "loss limit 22% used")]):
+        c.tile(CONTENT_X + i * (tw + 16), TOP + 44, tw, k, v, sub)
+    y = TOP + 150
+    lw = CONTENT_W * 0.62
+    c.panel(CONTENT_X, y, lw, HEIGHT - y - 20, "What happened and why (written by Claude from stored facts)")
+    for i, line in enumerate([
+        "• BTCUSD long at 10:00 in a clean uptrend reached T1, then trailed out at +1.8R.",
+        "• XAUTUSD short at 13:00 was stopped (−1R) when US data moved gold sharply;",
+        "  the blackout window ended 30 min before the spike.",
+        "• From 15:00 BTCUSD went sideways; the regime switched to RANGING and",
+        "  three setups were skipped for R:R below 1.5.",
+        "• Four XAUTUSD candles were CHAOTIC (ATR above the 95th percentile): stayed out.",
+    ]):
+        indent = 12 if line.startswith("  ") else 0  # SVG collapses leading spaces; indent continuation lines
+        c.text(CONTENT_X + 14 + indent, y + 64 + i * 26, line.strip(), size=13)
+    c.note(CONTENT_X + 14, y + 240, lw - 28, ["Every number comes from the journal, not from the AI.",
+                                               "Sections: what happened · why · observations."])
+    rx = CONTENT_X + lw + 16
+    rw = CONTENT_W - lw - 16
+    c.panel(rx, y, rw, HEIGHT - y - 20, "Observations (proposals only)")
+    for i, line in enumerate(["Gold losses cluster within 1 h of US", "data. Proposal: widen blackout to 60 min.",
+                              "", "Skipped range setups would have won", "4 of 6 this week. Proposal: test the",
+                              "mean-reversion playbook (Phase 3)."]):
+        c.text(rx + 14, y + 64 + i * 22, line, size=13)
+    c.button(rx + 14, y + 210, rw - 28, "Send proposal to backtest")
+    c.note(rx + 14, y + 260, rw - 28, ["Nothing changes by itself: a proposal", "becomes a new strategy version that",
+                                        "must pass backtest and paper trading."])
     return c
 
 
@@ -534,6 +636,8 @@ PAGES = {
     "08-strategies-backtest": strategies,
     "09-reports": reports,
     "10-settings": settings,
+    "11-autopilot": autopilot,
+    "12-daily-debrief": debrief,
 }
 
 

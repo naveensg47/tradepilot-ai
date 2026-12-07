@@ -1,0 +1,18 @@
+%% Discipline states of one account (Phase 2, ADR-0014). Only ACTIVE may open new trades.
+%% Open trades keep their exchange stops and stay managed in every state except KILLED (flattened).
+stateDiagram-v2
+    direction LR
+    [*] --> ACTIVE
+    ACTIVE --> COOLDOWN: 2 losses in a row
+    COOLDOWN --> ACTIVE: cooldown over (60 min)
+    ACTIVE --> BLACKOUT: high-impact event within 30 min
+    BLACKOUT --> ACTIVE: event + 30 min passed
+    ACTIVE --> LOCKED_FOR_DAY: daily loss limit or max trades hit
+    COOLDOWN --> LOCKED_FOR_DAY: daily loss limit hit
+    ACTIVE --> PAUSED: stale data, AI outage,<br/>reconciliation mismatch
+    PAUSED --> ACTIVE: healthy again
+    ACTIVE --> KILLED: kill switch
+    COOLDOWN --> KILLED: kill switch
+    LOCKED_FOR_DAY --> KILLED: kill switch
+    LOCKED_FOR_DAY --> ACTIVE: next daily reset
+    KILLED --> ACTIVE: next daily reset<br/>(resume requested)

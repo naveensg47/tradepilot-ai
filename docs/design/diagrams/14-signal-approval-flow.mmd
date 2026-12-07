@@ -1,24 +1,25 @@
-%% How a user acts on an AI suggestion. Nothing reaches the exchange without approval and a risk check.
+%% Optional approve-each-trade mode (Phase 4). In AUTOPILOT mode the same flow runs without the user step.
+%% Either way, nothing reaches the exchange without the discipline layer and a live risk check.
 sequenceDiagram
     autonumber
     actor U as User
-    participant W as Web app (AI Insights)
+    participant W as Web app (AI Insights) or Telegram
     participant B as Backend
     participant D as Delta testnet
-    B-->>W: new signal (SSE): BTCUSD long, entry, SL, T1-T3, reasoning
+    B-->>W: new signal (SSE / Telegram): BTCUSD long, entry, SL, T1-T3, reasoning
     W-->>U: badge on AI Insights + card at top of list
     U->>W: open signal, read reasoning and levels
     alt Approve
         U->>W: Approve and place
         W->>B: POST /api/v1/signals/{id}/approve
-        B->>B: risk engine re-checks limits with live price
-        alt risk passes
+        B->>B: discipline layer + risk engine re-check with live price
+        alt allowed
             B->>D: place bracket order (idempotent client id)
             D-->>B: order accepted
-            B-->>W: order event (SSE)
+            B-->>W: order event (SSE), trade manager takes over
             W-->>U: toast "Order placed" + link to Positions & Orders
-        else risk rejects
-            B-->>W: 409 with reasons
+        else vetoed
+            B-->>W: 409 with reasons (for example "cooldown until 14:30")
             W-->>U: show reasons, nothing placed
         end
     else Reject or let it expire

@@ -2,7 +2,7 @@
 title: "TradePilot AI"
 subtitle: "Technical Design (Low-Level Design)"
 author: "Naveen (owner) · prepared with Claude"
-date: "Version 1.0 · 5 December 2026"
+date: "Version 1.1 · 7 December 2026"
 ---
 
 # Document control
@@ -10,7 +10,7 @@ date: "Version 1.0 · 5 December 2026"
 | Field | Value |
 |---|---|
 | Document | Technical Design (low-level design) |
-| Version | 1.0 (code as of Phase 0 merged and Phase 1 in review) |
+| Version | 1.1 (code as of Phases 0 and 1; planned modules and API follow the autopilot roadmap, ADR-0014) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; ADRs in `docs/adr/`; learning notes in `docs/learning/`; credentials guide `docs/setup/credentials.md` |
@@ -47,8 +47,9 @@ tradepilot-ai/
 │   │   ├── exchange-delta/   Delta REST + WebSocket adapter
 │   │   ├── marketdata/       candles, close events, live prices
 │   │   ├── api/              REST + SSE controllers
-│   │   └── analysis, signal, tracker, risk, execution,
-│   │       reconciliation, notification, user, journal (later)
+│   │   └── user (auth built); analysis, signal, tracker, risk,
+│   │       execution, reconciliation, journal (Phase 2);
+│   │       context (Phase 2-3), backtest (3), notification (4)
 │   ├── buildSrc/             tradepilot.java-conventions plugin
 │   └── gradle/               libs.versions.toml (library versions)
 ├── frontend/                 React + TypeScript app (VS Code)
@@ -194,7 +195,7 @@ All endpoints are under `/api/v1` and return RFC 7807 problem details on error (
 | Limits | Stream closes after 30 min (the browser reconnects); at most 100 open streams until authentication exists |
 | Threading | One `sse-sender` thread writes to all clients, so a slow browser never blocks the exchange feed |
 
-The full planned API (auth, profile, signals, approvals, positions, orders, journal, admin kill switch) is listed in section 9 of the original TDD and will be added module by module.
+The full planned API (auth, profile, signals, approvals, positions, orders, journal, admin kill switch) is listed in section 9 of the original TDD and will be added module by module. ADR-0014 adds, in Phase 2: `GET /api/v1/decisions` and decision SSE events, `GET/PUT /api/v1/discipline` (a looser value returns `202` with the time it applies), `POST /api/v1/autopilot/mode`, `POST /api/v1/autopilot/kill`, `GET /api/v1/autopilot/status` and `GET /api/v1/trades/managed`.
 
 # Frontend design
 
