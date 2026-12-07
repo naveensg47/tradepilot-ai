@@ -9,4 +9,5 @@ dependencies {
     implementation("org.slf4j:slf4j-api")
     implementation(libs.ta4j.core)
     implementation(libs.anthropic.java)
+    implementation("jakarta.annotation:jakarta.annotation-api")
 }

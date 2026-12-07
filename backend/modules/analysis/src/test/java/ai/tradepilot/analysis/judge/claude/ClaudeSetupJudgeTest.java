@@ -1,0 +1,159 @@
+package ai.tradepilot.analysis.judge.claude;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import ai.tradepilot.analysis.TestCandles;
+import ai.tradepilot.analysis.indicator.IndicatorCalculator;
+import ai.tradepilot.analysis.indicator.IndicatorSeries;
+import ai.tradepilot.analysis.indicator.IndicatorSettings;
+import ai.tradepilot.analysis.judge.JudgeResult;
+import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupRequest;
+import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.analysis.regime.MarketRegime;
+import ai.tradepilot.analysis.regime.RegimeAssessment;
+import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.DerivativesStats;
+import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.Timeframe;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** Unit tests for the Claude adapter that need no network. */
+class ClaudeSetupJudgeTest {
+
+  private static final Clock CLOCK =
+      Clock.fixed(Instant.parse("2026-12-07T10:00:00Z"), ZoneOffset.UTC);
+
+  @Test
+  void withoutAKeyEverySetupIsSkippedAsDisabled() {
+    var judge = new ClaudeSetupJudge(settings(""), new SetupPromptBuilder(), CLOCK);
+
+    JudgeResult result = judge.judge(request());
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            JudgeResult.Unavailable.class, u -> assertThat(u.code()).isEqualTo("AI_DISABLED"));
+  }
+
+  @Test
+  void requestCarriesSchemaFallbacksAndPrompt() {
+    var judge = new ClaudeSetupJudge(settings("test-key"), new SetupPromptBuilder(), CLOCK);
+
+    var params = judge.params(request());
+
+    assertThat(params.rawParams().model().asString()).isEqualTo("claude-opus-5-5");
+    assertThat(params.rawParams().outputConfig()).isPresent();
+    assertThat(params.rawParams().fallbacks()).isPresent();
+    judge.close();
+  }
+
+  @Test
+  void tradeVerdictMapsToTheDomain() {
+    SetupJudgement judgement =
+        ClaudeSetupJudge.toJudgement(
+            new ClaudeVerdict(
+                ClaudeVerdict.Decision.TRADE,
+                ClaudeVerdict.Side.LONG,
+                ClaudeVerdict.Kind.TREND_PULLBACK,
+                4,
+                "Close below EMA 50",
+                "Pullback to EMA 20 in an uptrend.",
+                List.of("ADX 31", "RSI 52")));
+
+    assertThat(judgement.trade()).isTrue();
+    assertThat(judgement.direction()).isEqualTo(Direction.LONG);
+    assertThat(judgement.setupType()).isEqualTo(SetupType.TREND_PULLBACK);
+    assertThat(judgement.conviction()).isEqualTo(4);
+  }
+
+  @Test
+  void noTradeVerdictDropsDirectionAndType() {
+    SetupJudgement judgement =
+        ClaudeSetupJudge.toJudgement(
+            new ClaudeVerdict(
+                ClaudeVerdict.Decision.NO_TRADE,
+                ClaudeVerdict.Side.NONE,
+                ClaudeVerdict.Kind.NONE,
+                0,
+                "A pullback to EMA 20",
+                "Price is extended.",
+                null));
+
+    assertThat(judgement.trade()).isFalse();
+    assertThat(judgement.direction()).isNull();
+    assertThat(judgement.conviction()).isEqualTo(1);
+    assertThat(judgement.keyFactors()).isEmpty();
+  }
+
+  @Test
+  void inconsistentTradeVerdictIsRejected() {
+    assertThatThrownBy(() ->
+            ClaudeSetupJudge.toJudgement(
+                new ClaudeVerdict(
+                    ClaudeVerdict.Decision.TRADE,
+                    ClaudeVerdict.Side.NONE,
+                    ClaudeVerdict.Kind.BREAKOUT,
+                    4,
+                    "x",
+                    "y",
+                    List.of())))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void dailyBudgetResetsAtUtcMidnight() {
+    var clock =
+        new java.util.concurrent.atomic.AtomicReference<>(Instant.parse("2026-12-07T23:59:00Z"));
+    Clock moving =
+        new Clock() {
+          @Override
+          public java.time.ZoneId getZone() {
+            return ZoneOffset.UTC;
+          }
+
+          @Override
+          public Clock withZone(java.time.ZoneId zone) {
+            return this;
+          }
+
+          @Override
+          public Instant instant() {
+            return clock.get();
+          }
+        };
+    DailyCallBudget budget = new DailyCallBudget(2, moving);
+
+    assertThat(budget.tryAcquire()).isTrue();
+    assertThat(budget.tryAcquire()).isTrue();
+    assertThat(budget.tryAcquire()).isFalse();
+    clock.set(Instant.parse("2026-12-08T00:00:01Z"));
+    assertThat(budget.tryAcquire()).isTrue();
+  }
+
+  /** Builds a realistic request from synthetic candles. */
+  static SetupRequest request() {
+    List<Candle> candles = TestCandles.fromPath(400, i -> 100 + i * 0.5, 0.1);
+    IndicatorSeries series =
+        new IndicatorCalculator(IndicatorSettings.defaults()).calculate(candles);
+    return new SetupRequest(
+        "BTCUSD",
+        Timeframe.H1,
+        candles.getLast().openTime(),
+        new RegimeAssessment(MarketRegime.TRENDING_UP, "ADX 30 >= 25 and EMA 50 rising", 12),
+        series.snapshotAt(series.lastIndex()),
+        new DerivativesStats(
+            "BTCUSD", new BigDecimal("0.01"), new BigDecimal("1000"), null, null, null, null),
+        candles.subList(candles.size() - 5, candles.size()));
+  }
+
+  private static ClaudeSettings settings(String key) {
+    return new ClaudeSettings(key, "claude-opus-5-5", "medium", 8000, Duration.ofSeconds(30), 60);
+  }
+}
