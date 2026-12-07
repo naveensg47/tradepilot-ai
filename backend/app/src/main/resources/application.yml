@@ -106,6 +106,12 @@ tradepilot:
     reference-equity: 10000
     risk-pct: 0.5
     max-leverage: 5
+  # Paper-trade tracking of every signal on live prices (ADR-0019).
+  tracker:
+    # Candles after the signal's close in which the price may reach the entry, else EXPIRED.
+    entry-window-bars: 1
+    # Candles after the signal's close before an active paper trade is closed (time stop).
+    max-hold-bars: 24
 
 logging:
   level:

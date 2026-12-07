@@ -66,7 +66,8 @@ public class JdbcDecisionRepository implements DecisionRepository {
       SELECT r.*, s.direction, s.setup_type, s.conviction, s.entry_price, s.stop_price,
         s.target1_price, s.target2_price, s.target3_price, s.risk_per_unit, s.reward_to_risk,
         s.opposing_level, s.size_contracts, s.risk_amount, s.notional, s.leverage,
-        s.capped_by_leverage, s.reference_equity, s.status
+        s.capped_by_leverage, s.reference_equity, s.status, s.best_target, s.activated_at,
+        s.closed_at, s.exit_price, s.result_r, s.max_favourable_r, s.max_adverse_r
       FROM analysis_run r LEFT JOIN signal s ON s.analysis_run_id = r.id
       """;
 
@@ -193,7 +194,7 @@ public class JdbcDecisionRepository implements DecisionRepository {
         .addValue("leverage", size.leverage())
         .addValue("capped", size.cappedByLeverage())
         .addValue("equity", s.referenceEquity())
-        .addValue("status", s.status())
+        .addValue("status", s.tracking().status().name())
         .addValue("createdAt", utc(d.decidedAt()));
   }
 
@@ -234,7 +235,15 @@ public class JdbcDecisionRepository implements DecisionRepository {
                   rs.getBigDecimal("leverage"),
                   rs.getBoolean("capped_by_leverage")),
               rs.getBigDecimal("reference_equity"),
-              rs.getString("status"));
+              new SignalTracking(
+                  SignalStatus.valueOf(rs.getString("status")),
+                  rs.getInt("best_target"),
+                  instant(rs, "activated_at"),
+                  instant(rs, "closed_at"),
+                  rs.getBigDecimal("exit_price"),
+                  rs.getBigDecimal("result_r"),
+                  rs.getBigDecimal("max_favourable_r"),
+                  rs.getBigDecimal("max_adverse_r")));
     }
     return new Decision(
         rs.getLong("id"),
@@ -254,6 +263,12 @@ public class JdbcDecisionRepository implements DecisionRepository {
         ai,
         rs.getString("prompt_version"),
         signal);
+  }
+
+  /** Reads a nullable TIMESTAMPTZ column as an instant. */
+  private static Instant instant(ResultSet rs, String column) throws SQLException {
+    OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
+    return value == null ? null : value.toInstant();
   }
 
   /** Serialises a value for a JSONB column; {@code null} stays SQL NULL. */

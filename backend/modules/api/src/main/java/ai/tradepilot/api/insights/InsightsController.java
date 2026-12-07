@@ -2,6 +2,7 @@ package ai.tradepilot.api.insights;
 
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
+import ai.tradepilot.tracker.SignalTrackingRepository;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.http.HttpStatus;
@@ -23,12 +24,15 @@ public class InsightsController {
   private static final int MAX_LIMIT = 500;
 
   private final DecisionRepository decisions;
+  private final SignalTrackingRepository tracking;
 
   /**
    * @param decisions decision store
+   * @param tracking tracker steps of each signal
    */
-  public InsightsController(DecisionRepository decisions) {
+  public InsightsController(DecisionRepository decisions, SignalTrackingRepository tracking) {
     this.decisions = decisions;
+    this.tracking = tracking;
   }
 
   /**
@@ -74,7 +78,8 @@ public class InsightsController {
   public DecisionDetailView decision(@PathVariable long id) {
     return decisions
         .findById(id)
-        .map(DecisionDetailView::from)
+        .map(d ->
+            DecisionDetailView.from(d, d.signal() == null ? List.of() : tracking.findEvents(id)))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No decision " + id));
   }
 }

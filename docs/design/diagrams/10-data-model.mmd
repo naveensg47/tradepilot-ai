@@ -62,7 +62,17 @@ erDiagram
         numeric stop_price
         numeric reward_to_risk
         bigint size_contracts
-        text status
+        text status "NEW, ACTIVE, EXPIRED, STOPPED, TARGET_HIT, TIMED_OUT"
+        smallint best_target
+        numeric result_r
+    }
+    SIGNAL_EVENT {
+        bigserial id PK
+        bigint signal_id FK
+        text event_type
+        numeric price
+        timestamptz occurred_at
+        text source "LIVE or CANDLE_REPLAY"
     }
     APP_USER ||--o{ DAILY_DEBRIEF : "reads each evening"
     APP_USER ||--o{ SHADOW_TRADE : "compared with"

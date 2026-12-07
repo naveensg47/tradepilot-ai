@@ -19,7 +19,7 @@ import java.math.BigDecimal;
  * @param levels entry, stop and targets
  * @param size position size for the reference equity
  * @param referenceEquity equity the size was computed for
- * @param status lifecycle state; {@code NEW} until the tracker or the autopilot moves it
+ * @param tracking how the paper trade has played out; {@link SignalTracking#created()} when new
  */
 public record TradeSignal(
     Direction direction,
@@ -28,4 +28,4 @@ public record TradeSignal(
     TradeLevels levels,
     PositionSize size,
     BigDecimal referenceEquity,
-    String status) {}
+    SignalTracking tracking) {}

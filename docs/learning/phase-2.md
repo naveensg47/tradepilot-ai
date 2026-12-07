@@ -139,7 +139,56 @@ dies with our process; a stop on the exchange does not.
    rounded *away* from entry (FLOOR for a long, CEILING for a short)?
 5. Read `SetupPromptBuilder`. Which numbers does Claude see, and which does it never see? Why?
 
-## 6. What comes next
-The signal **tracker** (2a) follows each signal on live prices (triggered, target hit, stopped,
-expired). Phase 2b adds the discipline layer and kill switch; 2c places bracket orders on the
-testnet straight away and manages the open trade.
+## 6. The signal tracker: did the signal work?
+
+[ADR-0019](../adr/0019-signal-tracker-paper-trades.md). Each signal is followed as a **paper trade** on live prices, so we
+learn whether the AI's setups work before any money (even testnet money) is involved.
+
+| Step | Where (under `backend/modules/tracker/`) | What to look at |
+|---|---|---|
+| 1 | `PaperTradeRules.java` | Every rule as a pure function: limit entry, expiry, stop, targets, time stop, R maths, candle replay |
+| 2 | `TrackedSignal.java`, `SignalEvent.java` | Immutable state; each step makes a new copy |
+| 3 | `SignalTracker.java` | Startup catch-up, new signals, live ticks; one lock; writes only on change |
+| 4 | `JdbcSignalTrackingRepository.java`, `app/.../V6__signal_tracking.sql` | State on `signal`, history in `signal_event`, one transaction |
+
+```
+NEW ──price reaches entry──▶ ACTIVE ──stop touched──▶ STOPPED (-1R)
+ │                            ├──T1, T2 recorded──▶ (still ACTIVE)
+ │                            ├──T3 reached──────▶ TARGET_HIT (+3R)
+ │                            └──24 candles──────▶ TIMED_OUT (R at the last price)
+ └──next candle close passes──▶ EXPIRED (0R)
+```
+
+**Functional core, imperative shell.** `PaperTradeRules` decides; `SignalTracker` does the I/O
+(events, memory, database). The core has no clock, database or Spring, so its tests read like the
+rules themselves (`PaperTradeRulesTest`).
+
+**Measure in R.** "+150 USD" means nothing without the risk taken. "+1.5R" means the trade won one
+and a half times what it risked, on any instrument and any size. Expectancy (the average R per
+trade) is the number the go-live gate will check.
+
+**MFE and MAE.** Maximum favourable and adverse excursion: how far the price went for and against
+the trade while it was open. A signal stopped at -1R after reaching +1.8R tells a different story
+than one that never moved: the setup was right and the management (2c) could have kept profit.
+
+**Pessimistic replay.** A candle says the high and the low, not which came first. When both the
+stop and a target sit inside one candle, the replay assumes the stop came first. When you cannot
+know, choose the assumption that cannot flatter the strategy.
+
+**Write on change, not on tick.** Ticks are applied in memory; the database sees a few rows per
+signal. If a write fails, the in-memory state stays as it was, so the step is retried on the next
+price instead of being lost.
+
+### Try it
+1. With live prices on, watch the log for `Tracking signal ...`, then `ACTIVATED`, `TARGET1` or
+   `STOPPED` lines.
+2. `SELECT status, best_target, result_r, max_favourable_r, max_adverse_r FROM signal;` and
+   `SELECT * FROM signal_event ORDER BY id;`.
+3. Stop the app for a few hours and start it again: look for `Replayed N candle(s)` and events with
+   source `CANDLE_REPLAY`.
+4. Exercise: in `PaperTradeRulesTest`, write a short signal that gaps straight through its stop.
+   What fill price does the tracker record, and is that realistic?
+
+## 7. What comes next
+Phase 2b adds the discipline layer and kill switch; 2c places bracket orders on the testnet
+straight away and manages the open trade, while the tracker keeps measuring the plan.

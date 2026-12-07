@@ -6,6 +6,7 @@ dependencies {
     implementation(project(":modules:marketdata"))
     implementation(project(":modules:context"))
     implementation(project(":modules:signal"))
+    implementation(project(":modules:tracker"))
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.springframework:spring-webmvc")
     implementation("jakarta.servlet:jakarta.servlet-api")
