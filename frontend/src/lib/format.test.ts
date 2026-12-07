@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { formatAge, formatCompact, formatPrice, formatSpread } from './format'
+import {
+  formatAge,
+  formatCompact,
+  formatNumber,
+  formatPrice,
+  formatPriceToTick,
+  formatSpread,
+  tickDecimals,
+} from './format'
 
 describe('formatPrice', () => {
   it('groups thousands and keeps every decimal exactly', () => {
@@ -30,5 +38,26 @@ describe('other formatters', () => {
     expect(formatAge('2026-12-05T11:59:57Z', now)).toBe('3 s ago')
     expect(formatAge('2026-12-05T11:55:00Z', now)).toBe('5 min ago')
     expect(formatAge(null, now)).toBe('—')
+  })
+})
+
+describe('formatPriceToTick', () => {
+  it('rounds raw mark prices to the tick size', () => {
+    expect(formatPriceToTick('46460.57075073', '0.5')).toBe('46,460.5')
+    expect(formatPriceToTick('46460.80', '0.5')).toBe('46,461.0')
+    expect(formatPriceToTick('2650.456', '0.01')).toBe('2,650.46')
+    expect(formatPriceToTick('2650.4', '1')).toBe('2,650')
+  })
+
+  it('keeps the exact digits when the tick size is unknown', () => {
+    expect(formatPriceToTick('46460.57075073', undefined)).toBe('46,460.57075073')
+    expect(formatPriceToTick(null, '0.5')).toBe('—')
+  })
+
+  it('counts tick decimals and formats floats', () => {
+    expect(tickDecimals('0.50')).toBe(1)
+    expect(tickDecimals('1')).toBe(0)
+    expect(formatNumber(1234.567, 1)).toBe('1,234.6')
+    expect(formatNumber(Number.NaN)).toBe('—')
   })
 })

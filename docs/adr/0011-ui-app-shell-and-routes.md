@@ -1,6 +1,6 @@
 # ADR-0011: Web UI navigation: one app shell with a left sidebar and URL routes
 
-**Status:** Proposed (planning; first built in Phase 2)
+**Status:** Accepted (built in Phase 2a: React Router, shell with sidebar, protected routes)
 
 ## Context
 Phase 1 built a single page (live prices). The product needs about ten pages (sitemap in

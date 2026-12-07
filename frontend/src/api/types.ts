@@ -30,3 +30,37 @@ export interface FeedStatus {
   lastTickAt: string | null
   symbols: string[]
 }
+
+/** Contract specification of a followed instrument (InstrumentView). */
+export interface InstrumentInfo {
+  symbol: string
+  contractType: string
+  /** Minimum price step, for example "0.5"; prices are shown rounded to it. */
+  tickSize: string
+  contractValue: string
+  tradable: boolean
+}
+
+/** Candle sizes the chart offers; the backend stores 1h and fetches the others from Delta. */
+export type ChartTimeframe = '5m' | '15m' | '1h' | '4h' | '1d'
+
+/** One closed candle (CandleView): open time in Unix seconds, prices as decimal strings. */
+export interface CandleBar {
+  time: number
+  open: string
+  high: string
+  low: string
+  close: string
+  volume: string
+}
+
+/** Funding rate and open interest (MarketContextView); available is false during an outage. */
+export interface MarketContext {
+  symbol: string
+  available: boolean
+  fundingRatePct: string | null
+  openInterestContracts: string | null
+  openInterestUsd: string | null
+  openInterestChangeUsd6h: string | null
+  timestamp: string | null
+}

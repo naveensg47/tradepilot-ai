@@ -32,6 +32,20 @@ describe('PriceCard', () => {
     expect(screen.queryByText('Stale')).not.toBeInTheDocument()
   })
 
+  it('rounds prices to the tick size', () => {
+    const state = applyTicker({}, { ...base, markPrice: '46460.57075073' }).BTCUSD
+    render(
+      <PriceCard
+        state={state}
+        selected={false}
+        onSelect={() => {}}
+        nowMillis={NOW}
+        tickSize="0.5"
+      />,
+    )
+    expect(screen.getByText('46,460.5')).toBeInTheDocument()
+  })
+
   it('colours and flashes a rising price and marks stale data', () => {
     const book = applyTicker(applyTicker({}, base), { ...base, lastPrice: '67010', stale: true })
     render(<PriceCard state={book.BTCUSD} selected onSelect={() => {}} nowMillis={NOW} />)

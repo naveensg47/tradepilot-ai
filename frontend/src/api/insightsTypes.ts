@@ -1,0 +1,117 @@
+/**
+ * Shapes returned by /api/v1/insights. They mirror the Java records DecisionSummaryView and
+ * DecisionDetailView in backend/modules/api/insights.
+ */
+import type { MarketContext } from './types'
+
+/** Whether a candle close produced a signal or was skipped. */
+export type DecisionOutcome = 'SIGNAL' | 'SKIPPED'
+
+/** Market regime label from the code classifier (ADR-0015). */
+export type MarketRegime = 'TRENDING_UP' | 'TRENDING_DOWN' | 'RANGING' | 'CHAOTIC'
+
+/** Trade direction. */
+export type TradeDirection = 'LONG' | 'SHORT'
+
+/** One decision in the list. Prices are decimal strings; levels are present only for signals. */
+export interface DecisionSummary {
+  id: number
+  symbol: string
+  timeframe: string
+  candleOpenTime: string
+  decidedAt: string
+  outcome: DecisionOutcome
+  regime: MarketRegime | null
+  /** Why it was skipped, for example REGIME_CHAOTIC, NO_SETUP, LOW_REWARD_TO_RISK. */
+  skipReason: string | null
+  /** Claude's reasoning, or the skip detail when the AI was not asked. */
+  headline: string | null
+  direction: TradeDirection | null
+  conviction: number | null
+  entry: string | null
+  stop: string | null
+  target1: string | null
+  target2: string | null
+  target3: string | null
+  rewardToRisk: string | null
+}
+
+/** The indicator snapshot the decision used (IndicatorSnapshot); plain floats, display only. */
+export interface IndicatorSnapshot {
+  close: number
+  ema20: number
+  ema50: number
+  ema200: number
+  ema50SlopePct: number
+  rsi14: number
+  macd: number
+  macdSignal: number
+  macdHistogram: number
+  adx14: number
+  plusDi14: number
+  minusDi14: number
+  atr14: number
+  atrPct: number
+  atrPercentile: number
+  bbWidth: number
+  bbWidthPercentile: number
+  bbPercentB: number
+  volumeRatio: number
+  swingHigh: number
+  swingLow: number
+  rangeAtr: number
+  gapAtr: number
+}
+
+/** What Claude answered (SetupJudgement). It never contains prices for entry, stop or size. */
+export interface SetupJudgement {
+  trade: boolean
+  direction: TradeDirection | null
+  setupType: string | null
+  conviction: number
+  invalidation: string | null
+  reasoning: string
+  keyFactors: string[]
+}
+
+/** Model, tokens and latency of the AI call (AiCallInfo). */
+export interface AiCallInfo {
+  model: string
+  inputTokens: number
+  outputTokens: number
+  latencyMillis: number
+}
+
+/** Levels and size computed by code for a signal (PlanView). */
+export interface TradePlan {
+  direction: TradeDirection
+  setupType: string
+  entry: string
+  stop: string
+  target1: string
+  target2: string
+  target3: string
+  riskPerUnit: string
+  rewardToRisk: string
+  opposingLevel: string | null
+  contracts: number
+  riskAmount: string
+  notional: string
+  leverage: string
+  referenceEquity: string
+  status: string
+}
+
+/** Everything about one decision (DecisionDetailView). */
+export interface DecisionDetail {
+  summary: DecisionSummary
+  regimeReason: string | null
+  skipDetail: string | null
+  closePrice: string
+  indicators: IndicatorSnapshot | null
+  context: MarketContext | null
+  judgement: SetupJudgement | null
+  ai: AiCallInfo | null
+  promptVersion: string | null
+  plan: TradePlan | null
+}

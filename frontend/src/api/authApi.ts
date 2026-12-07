@@ -1,0 +1,118 @@
+/**
+ * Calls to the backend's /api/v1/auth endpoints (built in the security baseline, ADR-0009).
+ * They use plain fetch rather than {@link requestJson} because they manage the tokens themselves.
+ */
+
+/** Tokens returned by login and refresh; mirrors the backend's TokenResponse. */
+export interface TokenResponse {
+  tokenType: string
+  accessToken: string
+  /** ISO-8601 expiry of the access token (15 minutes after issue). */
+  accessTokenExpiresAt: string
+  /** Single-use token that buys a new pair; rotates on every refresh. */
+  refreshToken: string
+  refreshTokenExpiresAt: string
+}
+
+/** The signed-in account; mirrors the backend's UserResponse. */
+export interface CurrentUser {
+  id: string
+  email: string
+  roles: string[]
+}
+
+/** Why a sign-in failed, in terms the page can show. */
+export type LoginFailure = 'invalid' | 'locked' | 'unavailable'
+
+/** Error thrown by {@link login}. */
+export class LoginError extends Error {
+  readonly reason: LoginFailure
+
+  /** @param reason what went wrong */
+  constructor(reason: LoginFailure) {
+    super(`Sign-in failed: ${reason}`)
+    this.name = 'LoginError'
+    this.reason = reason
+  }
+}
+
+const AUTH_API = '/api/v1/auth'
+
+/**
+ * POSTs JSON to an auth endpoint.
+ *
+ * @param path endpoint below /api/v1/auth
+ * @param body request body
+ */
+function post(path: string, body: unknown, token?: string): Promise<Response> {
+  return fetch(`${AUTH_API}${path}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  })
+}
+
+/**
+ * Signs in with email and password.
+ *
+ * @throws LoginError invalid credentials (401), locked after repeated failures (423 or 429), or
+ *     anything else
+ */
+export async function login(email: string, password: string): Promise<TokenResponse> {
+  let response: Response
+  try {
+    response = await post('/login', { email, password })
+  } catch {
+    throw new LoginError('unavailable')
+  }
+  if (response.ok) {
+    return (await response.json()) as TokenResponse
+  }
+  if (response.status === 401 || response.status === 400) {
+    throw new LoginError('invalid')
+  }
+  if (response.status === 423 || response.status === 429) {
+    throw new LoginError('locked')
+  }
+  throw new LoginError('unavailable')
+}
+
+/**
+ * Exchanges a refresh token for a new pair. Returns null when the server refuses it (expired,
+ * revoked or already used), so the caller signs the user out.
+ *
+ * @param refreshToken the current refresh token
+ */
+export async function refresh(refreshToken: string): Promise<TokenResponse | null> {
+  const response = await post('/refresh', { refreshToken })
+  return response.ok ? ((await response.json()) as TokenResponse) : null
+}
+
+/**
+ * Revokes the session on the server. Errors are ignored: the browser forgets the tokens anyway.
+ *
+ * @param refreshToken the current refresh token
+ */
+export async function logout(refreshToken: string): Promise<void> {
+  try {
+    await post('/logout', { refreshToken })
+  } catch {
+    // Signing out locally is what matters; the token expires on the server by itself.
+  }
+}
+
+/**
+ * Reads who the access token belongs to.
+ *
+ * @param accessToken a valid access token
+ */
+export async function fetchMe(accessToken: string): Promise<CurrentUser | null> {
+  const response = await fetch(`${AUTH_API}/me`, {
+    headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
+  })
+  return response.ok ? ((await response.json()) as CurrentUser) : null
+}

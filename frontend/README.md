@@ -31,12 +31,18 @@ Set `BACKEND_URL` to proxy elsewhere, for example `BACKEND_URL=http://localhost:
 ## Layout
 
 ```
-src/api/        types mirroring the backend's JSON, fetch functions
-src/lib/        pure logic: price book (state updates), formatting, badge wording
-src/hooks/      useLivePrices: REST snapshot + server-sent event stream
-src/components/ PriceCard, FeedStatusBadge, PriceChart
-src/App.tsx     the page
+src/api/        types mirroring the backend's JSON; http client (token refresh), auth, market, insights calls
+src/auth/       session (tokens), AuthProvider, useAuth, RequireAuth (protected routes)
+src/lib/        pure logic: price book, candles and EMA, decision labels and chart overlays, formatting
+src/hooks/      live prices (shared by the shell), chart candles, instruments, clock
+src/components/ AppShell, CandleChart, PriceCard, badges and panels
+src/pages/      Login, Markets, Instrument detail, AI Insights (list + decision detail)
+src/App.tsx     routes (React Router, ADR-0011)
 ```
 
+Sign in with an account created through `POST /api/v1/auth/signup` (see `docs/api/` or the
+learning guide).
+
 Branches for frontend work: `frontend/<phase>-<topic>`. See [ADR-0006](../docs/adr/0006-git-workflow.md)
-and the learning guide [docs/learning/phase-1-frontend.md](../docs/learning/phase-1-frontend.md).
+and the learning guides [phase-1-frontend.md](../docs/learning/phase-1-frontend.md) and
+[phase-2-frontend.md](../docs/learning/phase-2-frontend.md).

@@ -1,0 +1,77 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { fetchMe, login, logout, type CurrentUser } from '../api/authApi'
+import { AuthContext, type AuthStatus } from './authContext'
+import { session as defaultSession, type Session } from './session'
+
+/** Props of {@link AuthProvider}. */
+interface AuthProviderProps {
+  children: ReactNode
+  /** Session to use; tests pass their own. */
+  session?: Session
+}
+
+/**
+ * Owns the signed-in user for the whole app.
+ *
+ * On start it tries to resume a session from the stored refresh token (a reload stays signed in).
+ * Whenever the session is cleared, for example because a refresh was refused, it switches to
+ * signed out, and the protected routes send the user to the sign-in page.
+ */
+export function AuthProvider({ children, session = defaultSession }: AuthProviderProps) {
+  const [user, setUser] = useState<CurrentUser | null>(null)
+  const [status, setStatus] = useState<AuthStatus>(() =>
+    session.hasSession() ? 'checking' : 'signedOut',
+  )
+
+  // Resume a stored session once at start.
+  useEffect(() => {
+    if (!session.hasSession()) {
+      return
+    }
+    let cancelled = false
+    void (async () => {
+      const token = await session.accessToken()
+      const me = token ? await fetchMe(token).catch(() => null) : null
+      if (!cancelled) {
+        setUser(me)
+        setStatus(me ? 'signedIn' : 'signedOut')
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [session])
+
+  // Follow sign-outs that happen anywhere (a refused refresh, another component).
+  useEffect(
+    () =>
+      session.subscribe(() => {
+        if (!session.hasSession()) {
+          setUser(null)
+          setStatus('signedOut')
+        }
+      }),
+    [session],
+  )
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const tokens = await login(email, password)
+      session.setTokens(tokens)
+      setUser(await fetchMe(tokens.accessToken).catch(() => null))
+      setStatus('signedIn')
+    },
+    [session],
+  )
+
+  const signOut = useCallback(async () => {
+    const token = session.refreshToken()
+    session.clear()
+    if (token) {
+      await logout(token)
+    }
+  }, [session])
+
+  const value = useMemo(() => ({ status, user, signIn, signOut }), [status, user, signIn, signOut])
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}

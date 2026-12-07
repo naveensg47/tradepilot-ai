@@ -1,0 +1,34 @@
+import { getAuthJson } from './http'
+import type { DecisionDetail, DecisionOutcome, DecisionSummary } from './insightsTypes'
+
+const INSIGHTS_API = '/api/v1/insights'
+
+/** Filters of {@link fetchDecisions}. */
+export interface DecisionFilter {
+  symbol?: string
+  outcome?: DecisionOutcome
+  /** Newest first; the backend allows at most 500. */
+  limit?: number
+}
+
+/**
+ * Fetches recent decisions, newest first. Needs a signed-in user.
+ *
+ * @param filter optional symbol, outcome and limit
+ */
+export function fetchDecisions(filter: DecisionFilter = {}): Promise<DecisionSummary[]> {
+  const query = new URLSearchParams()
+  if (filter.symbol) query.set('symbol', filter.symbol)
+  if (filter.outcome) query.set('outcome', filter.outcome)
+  query.set('limit', String(filter.limit ?? 100))
+  return getAuthJson<DecisionSummary[]>(`${INSIGHTS_API}/decisions?${query}`)
+}
+
+/**
+ * Fetches one decision with its inputs, reasoning and plan.
+ *
+ * @param id decision id
+ */
+export function fetchDecision(id: number): Promise<DecisionDetail> {
+  return getAuthJson<DecisionDetail>(`${INSIGHTS_API}/decisions/${id}`)
+}

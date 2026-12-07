@@ -250,15 +250,16 @@ The full planned API (auth, profile, signals, approvals, positions, orders, jour
 
 | Part | Responsibility |
 |---|---|
-| `main.tsx` | Creates one TanStack Query client (caching and retries) and renders `App` |
-| `App.tsx` | Phase 1 screen: price cards for every followed instrument, chart for the selected one, feed badge |
-| `hooks/useLivePrices.ts` | Loads the REST snapshot, opens the `EventSource` to `/api/v1/market/stream`, reduces events into the price book; tracks the browser-to-backend connection state |
-| `lib/priceBook.ts` | Pure reducer: latest ticker per symbol, direction of last move (for the green/red flash), chart points at most one per second |
-| `lib/feedStatus.ts`, `lib/format.ts` | Badge state from both links (browser-backend and backend-Delta); decimal-safe number formatting |
-| `components/PriceCard`, `PriceChart`, `FeedStatusBadge` | Presentational components; the chart uses TradingView Lightweight Charts |
-| `api/marketApi.ts`, `api/types.ts` | Typed fetch helpers and response types mirroring the backend views |
+| `main.tsx`, `App.tsx` | One TanStack Query client, the router and the auth provider; routes per ADR-0011. `/login` is public; everything else sits behind `RequireAuth` inside `AppShell`; pages load lazily |
+| `auth/` | `session` keeps the access token in memory and the refresh token in localStorage, refreshes 30 s early and single-flight (ADR-0018); `AuthProvider`/`useAuth` expose the user; `RequireAuth` redirects to `/login` and back |
+| `api/` | `http.ts` adds the bearer token, refreshes once after a 401 and signs out if that fails; typed calls for auth, market (tickers, instruments, candles, context) and insights; types mirror the backend views |
+| `components/AppShell` | Top bar (TESTNET badge, feed status, user, sign out) and sidebar with the built pages only |
+| `components/CandleChart` | TradingView-style chart on Lightweight Charts (ADR-0017): candles, volume pane, EMA 20/50/200, decision markers, entry/stop/target lines, tick-size precision; a live tick updates only the newest bar |
+| `hooks/` | `LivePricesProvider` (one SSE stream for the app), `useChartBars` (candle history reloaded every minute plus live ticks), `useInstruments` (tick sizes), `useNow` |
+| `lib/` | Pure logic: `priceBook`, `candles` (bars, ticks, EMA), `decisions` (labels, markers, levels), `format` (tick rounding), `feedStatus`, `instruments` |
+| `pages/` | Login, Markets (cards + 24 h of 5m candles), Instrument detail (timeframes, indicators, decisions, funding and OI), AI Insights (list and decision detail) |
 
-The pages planned after Phase 1, their routes and wireframes are in `TradePilot-UI-Sitemap-Wireframes.docx`.
+The pages planned next, their routes and wireframes are in `TradePilot-UI-Sitemap-Wireframes.docx`.
 
 In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so the browser sees one origin and no CORS configuration is needed.
 
