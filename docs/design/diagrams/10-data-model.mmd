@@ -26,7 +26,7 @@ erDiagram
     APP_USER ||--o{ REFRESH_TOKEN : "signs in with"
     APP_USER ||--o| DISCIPLINE_PROFILE : "has limits"
     APP_USER ||--o{ PENDING_SETTING_CHANGE : "loosens tomorrow"
-    APP_USER ||--o{ DISCIPLINE_EVENT : "trips, vetoes, lockouts"
+    APP_USER ||--o{ DISCIPLINE_EVENT : "trips, vetoes, lockouts, tilt"
     APP_USER ||--o{ EXCHANGE_CREDENTIAL : stores
     APP_USER ||--o| ALERT_PREFERENCE : sets
     ANALYSIS_RUN ||--o| SIGNAL : produces
@@ -43,3 +43,9 @@ erDiagram
     STRATEGY_VERSION ||--o{ BACKTEST_RUN : "proven by"
     ECONOMIC_EVENT }o--o{ DISCIPLINE_EVENT : "blackout from"
     NEWS_ITEM }o--o{ ANALYSIS_RUN : "context for"
+    ANALYSIS_RUN {
+        text regime "TRENDING_UP, TRENDING_DOWN, RANGING, CHAOTIC"
+    }
+    APP_USER ||--o{ DAILY_DEBRIEF : "reads each evening"
+    APP_USER ||--o{ SHADOW_TRADE : "compared with"
+    TRADE_DECISION ||--o| SHADOW_TRADE : "simulated as"

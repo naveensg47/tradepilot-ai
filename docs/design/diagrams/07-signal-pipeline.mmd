@@ -3,10 +3,12 @@
 flowchart TB
     subgraph inst["Once per instrument per candle close"]
         direction LR
-        cc["CandleClosedEvent"] --> snap["analysis: snapshot<br/>ta4j indicators +<br/>context: funding, OI<br/>(news, sentiment: Phase 3)"]
+        cc["CandleClosedEvent"] --> reg{"regime classifier<br/>(code: ADX, EMA slope,<br/>BB width, ATR pct)"}
+        reg -->|CHAOTIC| store0[("skipped:<br/>regime chaotic")]
+        reg -->|trending / ranging| snap["analysis: snapshot<br/>ta4j indicators + regime +<br/>context: funding, OI<br/>(news, sentiment: Phase 3)"]
         snap --> ai["Claude decision<br/>(JSON schema validated)"]
         ai -->|invalid / no setup| store1[("analysis_run<br/>skipped + reason")]
-        ai -->|setup found| lv["signal: levels by code<br/>entry, SL, T1-T3"]
+        ai -->|setup found| lv["signal: levels by code<br/>entry, SL, T1-T3<br/>(regime playbook: Phase 3)"]
         lv --> rr{"R:R ≥ 1.5?"}
         rr -->|no| store2[("skipped,<br/>reason stored")]
         rr -->|yes| sig[("signal")]
