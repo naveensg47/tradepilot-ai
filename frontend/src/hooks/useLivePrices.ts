@@ -47,7 +47,7 @@ function bookReducer(book: PriceBook, action: BookAction): PriceBook {
  * 1. Loads the current prices and feed status over REST with TanStack Query (fast first paint,
  *    cached, retried).
  * 2. Opens a server-sent event stream and applies every `ticker` and `status` event as it arrives
- *    (several per second per instrument since ADR-0020), recording each update's delay.
+ *    (several per second per instrument since ADR-0021), recording each update's delay.
  * 3. While the stream is down, falls back to polling REST every 10 seconds. The browser's
  *    EventSource reconnects on its own; the backend then resends a full snapshot.
  *
