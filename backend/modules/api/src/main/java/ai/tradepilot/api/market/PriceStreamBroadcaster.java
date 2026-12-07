@@ -37,10 +37,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  *
  * <p>Conflation ("latest value wins"): prices can now arrive many times per second (ADR-0020).
  * Ticks wait in a one-slot-per-symbol mailbox until the sender thread is free. When the sender
- * keeps up, every tick goes out at once with no added delay; when it falls behind, older ticks of
- * a symbol are replaced by the newest instead of queueing up, so the browser never sees a backlog
- * of outdated prices. Trading code does not use this path: it listens to {@link
- * TickerUpdatedEvent} directly.
+ * keeps up, every tick goes out at once with no added delay; when it falls behind, older ticks of a
+ * symbol are replaced by the newest instead of queueing up, so the browser never sees a backlog of
+ * outdated prices. Trading code does not use this path: it listens to {@link TickerUpdatedEvent}
+ * directly.
  */
 @Component
 @ConditionalOnLivePricesEnabled

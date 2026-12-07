@@ -66,8 +66,12 @@ public class LivePriceService implements MarketDataListener {
    */
   @Override
   public void onTicker(Ticker ticker) {
-    log.trace("Tick {} last={} bid={} ask={}", ticker.symbol(), ticker.lastPrice(),
-        ticker.bestBid(), ticker.bestAsk());
+    log.trace(
+        "Tick {} last={} bid={} ask={}",
+        ticker.symbol(),
+        ticker.lastPrice(),
+        ticker.bestBid(),
+        ticker.bestAsk());
     status = new PriceFeedStatus(status.state(), status.since(), clock.instant());
     events.publishEvent(new TickerUpdatedEvent(ticker));
     try {

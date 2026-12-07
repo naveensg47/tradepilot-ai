@@ -70,7 +70,8 @@ class DeltaWebSocketSmokeTest {
             clock);
     var received = new CopyOnWriteArrayList<Received>();
     try {
-      stream.start(Set.of("BTCUSD", "XAUTUSD"), t -> received.add(new Received(t, clock.instant())));
+      stream.start(
+          Set.of("BTCUSD", "XAUTUSD"), t -> received.add(new Received(t, clock.instant())));
       Thread.sleep(Duration.ofSeconds(seconds));
     } finally {
       stream.stop();
@@ -79,7 +80,8 @@ class DeltaWebSocketSmokeTest {
     System.out.printf("%nDelta live price report: %s, %d s%n", url, seconds);
     Map<String, List<Received>> bySymbol =
         received.stream()
-            .collect(Collectors.groupingBy(r -> r.ticker().symbol(), TreeMap::new, Collectors.toList()));
+            .collect(
+                Collectors.groupingBy(r -> r.ticker().symbol(), TreeMap::new, Collectors.toList()));
     bySymbol.forEach((symbol, updates) -> report(symbol, updates, seconds));
 
     assertThat(bySymbol).containsKeys("BTCUSD", "XAUTUSD");

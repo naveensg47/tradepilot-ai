@@ -27,8 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
  * Delta Exchange implementation of {@link MarketDataStream}: one WebSocket subscribed to the {@code
  * v2/ticker}, {@code l1_orderbook} and {@code all_trades} channels, kept alive on its own. The fast
  * channels are merged onto the full ticker by a {@link TickerAssembler}, so a listener gets a new
- * {@link Ticker} within milliseconds of a quote change or trade
- * instead of every 5 seconds (ADR-0020).
+ * {@link Ticker} within milliseconds of a quote change or trade instead of every 5 seconds
+ * (ADR-0020).
  *
  * <p>Resilience, as required by TDD section 10:
  *

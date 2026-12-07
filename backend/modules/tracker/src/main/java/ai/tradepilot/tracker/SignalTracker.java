@@ -27,8 +27,8 @@ import org.springframework.stereotype.Service;
  *   <li><b>At startup</b> it loads the open signals and replays the stored candles since each was
  *       last checked, so a stop or target hit while the application was down is not missed.
  *   <li><b>On {@link SignalCreatedEvent}</b> it starts following the new signal.
- *   <li><b>On every {@link TickerUpdatedEvent}</b> (several a second per instrument) it applies
- *       the price in memory and writes to the database only when a signal changes state.
+ *   <li><b>On every {@link TickerUpdatedEvent}</b> (several a second per instrument) it applies the
+ *       price in memory and writes to the database only when a signal changes state.
  * </ul>
  *
  * <p>All methods are {@code synchronized}: ticks arrive on the exchange thread and new signals on

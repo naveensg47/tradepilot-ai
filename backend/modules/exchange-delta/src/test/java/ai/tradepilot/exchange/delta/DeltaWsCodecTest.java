@@ -114,7 +114,8 @@ class DeltaWsCodecTest {
         .isInstanceOf(DeltaWsMessage.Ignored.class);
     assertThat(codec.decode("{\"type\":\"all_trades\",\"symbol\":\"BTCUSD\",\"price\":\"x\"}"))
         .isInstanceOf(DeltaWsMessage.Ignored.class);
-    assertThat(codec.decode("{\"type\":\"all_trades_snapshot\",\"symbol\":\"BTCUSD\",\"trades\":[]}"))
+    assertThat(
+            codec.decode("{\"type\":\"all_trades_snapshot\",\"symbol\":\"BTCUSD\",\"trades\":[]}"))
         .isEqualTo(new DeltaWsMessage.Ignored("all_trades_snapshot"));
   }
 
