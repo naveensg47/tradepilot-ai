@@ -23,6 +23,55 @@ export function formatPrice(value: string | null | undefined): string {
 }
 
 /**
+ * Number of decimal places a tick size allows: "0.5" gives 1, "0.01" gives 2, "1" gives 0.
+ *
+ * @param tickSize the instrument's minimum price step as a decimal string
+ */
+export function tickDecimals(tickSize: string): number {
+  const fraction = tickSize.trim().split('.')[1] ?? ''
+  return fraction.replace(/0+$/, '').length
+}
+
+/**
+ * Rounds a price to the instrument's tick size and formats it with thousands separators, so a mark
+ * price such as "46460.57075073" on a 0.5 tick shows as "46,460.5". Display only: the rounding uses
+ * floating point, which is exact enough at these magnitudes, and the stored value never changes.
+ * Without a tick size the exact digits are shown, as {@link formatPrice} does.
+ *
+ * @param value decimal string, or null
+ * @param tickSize minimum price step, or undefined while instruments are loading
+ * @returns formatted text, or a dash when unknown
+ */
+export function formatPriceToTick(
+  value: string | null | undefined,
+  tickSize: string | undefined,
+): string {
+  const tick = tickSize ? Number(tickSize) : Number.NaN
+  if (value == null || !(tick > 0) || Number.isNaN(Number(value))) {
+    return formatPrice(value)
+  }
+  const rounded = Math.round(Number(value) / tick) * tick
+  return formatPrice(rounded.toFixed(tickDecimals(tickSize!)))
+}
+
+/**
+ * Formats a number that is already a float (an indicator value, a percentage) with a fixed number
+ * of decimals and thousands separators.
+ *
+ * @param value the number, or null
+ * @param decimals digits after the point
+ */
+export function formatNumber(value: number | null | undefined, decimals = 2): string {
+  if (value == null || !Number.isFinite(value)) {
+    return PLACEHOLDER
+  }
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value)
+}
+
+/**
  * Formats a large quantity compactly, for example "1.5K". Display only, so float maths is fine.
  *
  * @param value decimal string, or null
