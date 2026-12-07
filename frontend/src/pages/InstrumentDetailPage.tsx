@@ -1,0 +1,176 @@
+import { useQuery } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { fetchDecisions } from '../api/insightsApi'
+import { fetchMarketContext } from '../api/marketApi'
+import type { ChartTimeframe } from '../api/types'
+import { CandleChart } from '../components/CandleChart'
+import { MarketContextPanel } from '../components/MarketContextPanel'
+import { RegimeBadge } from '../components/RegimeBadge'
+import { TimeframeTabs } from '../components/TimeframeTabs'
+import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
+import { useChartBars } from '../hooks/useChartBars'
+import { useInstruments } from '../hooks/useInstruments'
+import { EMA_LINES } from '../lib/candles'
+import { decisionLevels, decisionMarkers, decisionTitle } from '../lib/decisions'
+import { formatAge, formatPriceToTick } from '../lib/format'
+import { instrumentName } from '../lib/instruments'
+
+/** Decisions are made once per candle close, so polling every minute is fresh enough until SSE. */
+const DECISION_POLL_MS = 60_000
+
+/**
+ * Instrument detail (/markets/:symbol): a TradingView-style candle chart (ADR-0017) with a timeframe
+ * switch, volume, EMA lines, the AI's decisions marked on their candles and the latest signal's
+ * entry, stop and targets drawn as lines; plus funding and open interest, and the recent
+ * decisions for this instrument.
+ */
+export function InstrumentDetailPage() {
+  const symbol = (useParams().symbol ?? '').toUpperCase()
+  const { book } = useSharedLivePrices()
+  const tickSize = useInstruments()[symbol]?.tickSize
+  const ticker = book[symbol]?.ticker
+  const [timeframe, setTimeframe] = useState<ChartTimeframe>('1h')
+  const [emas, setEmas] = useState<number[]>([20, 50])
+  const [showVolume, setShowVolume] = useState(true)
+  const [showSkipped, setShowSkipped] = useState(false)
+  const [showLevels, setShowLevels] = useState(true)
+
+  const { bars, loading, error } = useChartBars(symbol, timeframe, ticker)
+  const context = useQuery({
+    queryKey: ['market', 'context', symbol],
+    queryFn: () => fetchMarketContext(symbol),
+    refetchInterval: 60_000,
+  })
+  const decisions = useQuery({
+    queryKey: ['insights', 'decisions', { symbol }],
+    queryFn: () => fetchDecisions({ symbol, limit: 200 }),
+    refetchInterval: DECISION_POLL_MS,
+  })
+
+  const list = useMemo(() => decisions.data ?? [], [decisions.data])
+  const latest = list[0]
+  const latestSignal = list.find((d) => d.outcome === 'SIGNAL')
+  const markers = useMemo(
+    () => decisionMarkers(list, timeframe, showSkipped),
+    [list, timeframe, showSkipped],
+  )
+  const levels = useMemo(
+    () => (showLevels && latestSignal ? decisionLevels(latestSignal) : []),
+    [showLevels, latestSignal],
+  )
+
+  /** Adds or removes one EMA period. */
+  const toggleEma = (period: number) =>
+    setEmas((current) =>
+      current.includes(period) ? current.filter((p) => p !== period) : [...current, period],
+    )
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm text-slate-400">
+            <Link to="/markets" className="hover:underline">
+              Markets
+            </Link>{' '}
+            › {instrumentName(symbol) ?? symbol}
+          </p>
+          <h1 className="text-2xl font-bold">{symbol}</h1>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-3xl tabular-nums" data-testid="detail-price">
+            {formatPriceToTick(ticker?.lastPrice ?? lastClose(bars), tickSize)}
+          </span>
+          {latest && <RegimeBadge regime={latest.regime} />}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TimeframeTabs value={timeframe} onChange={setTimeframe} />
+        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-300">
+          {EMA_LINES.map((line) => (
+            <label key={line.period} className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={emas.includes(line.period)}
+                onChange={() => toggleEma(line.period)}
+              />
+              <span style={{ color: line.color }}>EMA {line.period}</span>
+            </label>
+          ))}
+          <Toggle label="Volume" checked={showVolume} onChange={setShowVolume} />
+          <Toggle label="Skipped candles" checked={showSkipped} onChange={setShowSkipped} />
+          <Toggle label="Latest signal levels" checked={showLevels} onChange={setShowLevels} />
+        </div>
+      </div>
+
+      <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+        {error && <p className="text-sm text-rose-300">Could not load candles: {error.message}</p>}
+        {loading && <p className="text-sm text-slate-400">Loading candles…</p>}
+        <CandleChart
+          bars={bars}
+          tickSize={tickSize}
+          emas={emas}
+          showVolume={showVolume}
+          markers={markers}
+          levels={levels}
+          resetKey={`${symbol}:${timeframe}`}
+        />
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
+        <MarketContextPanel context={context.data} />
+        <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+          <h2 className="mb-3 text-sm font-medium text-slate-400">Recent AI decisions</h2>
+          {decisions.error && <p className="text-sm text-rose-300">Could not load decisions.</p>}
+          {!decisions.error && list.length === 0 && (
+            <p className="text-sm text-slate-400">
+              No decisions yet. One is made at every 1h candle close.
+            </p>
+          )}
+          <ul className="divide-y divide-slate-800">
+            {list.slice(0, 8).map((d) => (
+              <li key={d.id}>
+                <Link
+                  to={`/insights/${d.id}`}
+                  className="flex items-center justify-between gap-3 py-2 text-sm hover:bg-slate-800/50"
+                >
+                  <span>{decisionTitle(d)}</span>
+                  <span className="flex items-center gap-2 text-slate-400">
+                    <RegimeBadge regime={d.regime} />
+                    {formatAge(d.decidedAt)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>
+  )
+}
+
+/** Close of the newest candle as text, shown while no live price has arrived. */
+function lastClose(bars: readonly { close: number }[]): string | undefined {
+  const last = bars.at(-1)
+  return last ? String(last.close) : undefined
+}
+
+/** Labelled checkbox. */
+function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  onChange: (value: boolean) => void
+}) {
+  return (
+    <label className="flex items-center gap-1">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      {label}
+    </label>
+  )
+}

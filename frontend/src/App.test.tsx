@@ -1,0 +1,239 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TokenResponse } from './api/authApi'
+import type { DecisionDetail, DecisionSummary } from './api/insightsTypes'
+import App from './App'
+import { AuthProvider } from './auth/AuthProvider'
+import { REFRESH_TOKEN_KEY, Session, type TokenStorage } from './auth/session'
+import { applyTickers } from './lib/priceBook'
+
+// The chart draws on a canvas, which jsdom lacks; its maths is tested in lib/candles.test.ts.
+vi.mock('./components/CandleChart', () => ({
+  CandleChart: () => <div data-testid="candle-chart" />,
+}))
+
+// The live price stream needs EventSource; pages get a fixed snapshot instead.
+vi.mock('./hooks/useLivePrices', () => ({
+  useLivePrices: () => ({
+    book: applyTickers({}, [
+      {
+        symbol: 'BTCUSD',
+        lastPrice: '67000.5',
+        markPrice: '46460.57075073',
+        bestBid: '67000',
+        bestAsk: '67001',
+        volume24h: '1520',
+        timestamp: '2026-12-07T11:59:58Z',
+        stale: false,
+      },
+    ]),
+    status: {
+      state: 'CONNECTED',
+      since: '2026-12-07T10:00:00Z',
+      lastTickAt: null,
+      symbols: ['BTCUSD'],
+    },
+    connection: 'open',
+    loadError: null,
+  }),
+}))
+
+const TOKENS: TokenResponse = {
+  tokenType: 'Bearer',
+  accessToken: 'access',
+  accessTokenExpiresAt: '2099-01-01T00:00:00Z',
+  refreshToken: 'refresh-2',
+  refreshTokenExpiresAt: '2099-01-14T00:00:00Z',
+}
+
+const SIGNAL: DecisionSummary = {
+  id: 7,
+  symbol: 'BTCUSD',
+  timeframe: '1h',
+  candleOpenTime: '2026-12-07T10:00:00Z',
+  decidedAt: '2026-12-07T11:00:05Z',
+  outcome: 'SIGNAL',
+  regime: 'TRENDING_UP',
+  skipReason: null,
+  headline: 'Pullback to EMA 20 in an uptrend',
+  direction: 'LONG',
+  conviction: 4,
+  entry: '67000.5',
+  stop: '66500.5',
+  target1: '67500',
+  target2: '68000',
+  target3: '68500',
+  rewardToRisk: '2.4',
+}
+
+const SKIPPED: DecisionSummary = {
+  ...SIGNAL,
+  id: 6,
+  outcome: 'SKIPPED',
+  regime: 'CHAOTIC',
+  skipReason: 'REGIME_CHAOTIC',
+  headline: 'ATR in its 97th percentile',
+  direction: null,
+  conviction: null,
+}
+
+const DETAIL: DecisionDetail = {
+  summary: SIGNAL,
+  regimeReason: 'ADX 31 with EMA 50 rising',
+  skipDetail: null,
+  closePrice: '67010.123',
+  indicators: null,
+  context: null,
+  judgement: {
+    trade: true,
+    direction: 'LONG',
+    setupType: 'TREND_PULLBACK',
+    conviction: 4,
+    invalidation: 'A close below the swing low',
+    reasoning: 'Price pulled back to EMA 20 and held.',
+    keyFactors: ['Open interest rising with price'],
+  },
+  ai: { model: 'claude-opus-5-5', inputTokens: 1800, outputTokens: 300, latencyMillis: 9100 },
+  promptVersion: 'setup-judge-v1',
+  plan: {
+    direction: 'LONG',
+    setupType: 'TREND_PULLBACK',
+    entry: '67000.5',
+    stop: '66500.5',
+    target1: '67500',
+    target2: '68000',
+    target3: '68500',
+    riskPerUnit: '500',
+    rewardToRisk: '2.4',
+    opposingLevel: '68200',
+    contracts: 10,
+    riskAmount: '50',
+    notional: '670',
+    leverage: '0.07',
+    referenceEquity: '10000',
+    status: 'NEW',
+  },
+}
+
+/** Answers the app's API calls from fixtures, by URL. */
+function api(url: string, init?: RequestInit): Response {
+  const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+  if (url === '/api/v1/auth/login') {
+    const { password } = JSON.parse(String(init?.body)) as { password: string }
+    return password === 'correct horse battery' ? ok(TOKENS) : new Response('{}', { status: 401 })
+  }
+  if (url === '/api/v1/auth/me')
+    return ok({ id: 'u1', email: 'naveen@example.com', roles: ['USER'] })
+  if (url.startsWith('/api/v1/insights/decisions/7')) return ok(DETAIL)
+  if (url.startsWith('/api/v1/insights/decisions')) return ok([SIGNAL, SKIPPED])
+  if (url.startsWith('/api/v1/market/instruments'))
+    return ok([
+      {
+        symbol: 'BTCUSD',
+        contractType: 'perpetual_futures',
+        tickSize: '0.5',
+        contractValue: '0.001',
+        tradable: true,
+      },
+    ])
+  if (url.startsWith('/api/v1/market/candles')) return ok([])
+  if (url.startsWith('/api/v1/market/context'))
+    return ok({
+      symbol: 'BTCUSD',
+      available: true,
+      fundingRatePct: '0.01',
+      openInterestContracts: '120000',
+      openInterestUsd: '8040000',
+      openInterestChangeUsd6h: '-250000',
+      timestamp: '2026-12-07T11:59:00Z',
+    })
+  return new Response('{}', { status: 404 })
+}
+
+/** In-memory token storage, optionally already holding a refresh token. */
+function storage(signedIn: boolean): TokenStorage {
+  const data = new Map<string, string>(signedIn ? [[REFRESH_TOKEN_KEY, 'refresh-1']] : [])
+  return {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => void data.set(k, v),
+    removeItem: (k) => void data.delete(k),
+  }
+}
+
+/** Renders the app at a URL with a fresh query cache. */
+function renderAt(path: string, signedIn: boolean) {
+  const session = new Session(storage(signedIn), async () => TOKENS)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <AuthProvider session={session}>
+          <App />
+        </AuthProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('App', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => api(String(input), init)),
+    )
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('sends a signed-out user to sign in, then back to the page they asked for', async () => {
+    renderAt('/insights', false)
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Email'), 'naveen@example.com')
+    await user.type(screen.getByLabelText('Password'), 'correct horse battery')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('heading', { name: 'AI Insights' })).toBeInTheDocument()
+    expect(await screen.findByText('BTCUSD · Long · Taken')).toBeInTheDocument()
+    expect(screen.getByText('BTCUSD · Stayed out: chaotic market')).toBeInTheDocument()
+    expect(screen.getByText('naveen@example.com')).toBeInTheDocument()
+  })
+
+  it('says why a sign-in failed', async () => {
+    renderAt('/login', false)
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Email'), 'naveen@example.com')
+    await user.type(screen.getByLabelText('Password'), 'wrong password!!')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email or password is not right.')
+  })
+
+  it('explains one decision with code-computed levels rounded to the tick', async () => {
+    renderAt('/insights/7', true)
+    expect(await screen.findByText('Why (from Claude)')).toBeInTheDocument()
+    expect(screen.getByText('Price pulled back to EMA 20 and held.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Levels and size (computed by code, not by the AI)'),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('66,500.5')).toBeInTheDocument()
+    expect(screen.getByText('10 contracts')).toBeInTheDocument()
+  })
+
+  it('shows the instrument page with price, funding and recent decisions', async () => {
+    renderAt('/markets/btcusd', true)
+    expect(await screen.findByRole('heading', { name: 'BTCUSD' })).toBeInTheDocument()
+    expect(await screen.findByText('+0.0100%')).toBeInTheDocument()
+    expect(await screen.findByText('Long · Taken')).toBeInTheDocument()
+    expect(screen.getByTestId('candle-chart')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1h' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('rounds the Markets card prices to the tick size', async () => {
+    renderAt('/markets', true)
+    expect(await screen.findByText('46,460.5')).toBeInTheDocument()
+  })
+})

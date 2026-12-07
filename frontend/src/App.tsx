@@ -1,66 +1,55 @@
-import { useEffect, useState } from 'react'
-import { FeedStatusBadge } from './components/FeedStatusBadge'
-import { PriceCard } from './components/PriceCard'
-import { PriceChart } from './components/PriceChart'
-import { useLivePrices } from './hooks/useLivePrices'
+import { lazy } from 'react'
+import { Navigate, Route, Routes } from 'react-router'
+import { RequireAuth } from './auth/RequireAuth'
+import { AppShell } from './components/AppShell'
+import { LivePricesProvider } from './hooks/LivePricesProvider'
+import { LoginPage } from './pages/LoginPage'
+
+// Pages load on first visit (code splitting). The chart library is the largest dependency, so the
+// sign-in page stays small and each page downloads only what it uses.
+const MarketsPage = lazy(() =>
+  import('./pages/MarketsPage').then((m) => ({ default: m.MarketsPage })),
+)
+const InstrumentDetailPage = lazy(() =>
+  import('./pages/InstrumentDetailPage').then((m) => ({ default: m.InstrumentDetailPage })),
+)
+const InsightsPage = lazy(() =>
+  import('./pages/InsightsPage').then((m) => ({ default: m.InsightsPage })),
+)
+const NoDecisionSelected = lazy(() =>
+  import('./pages/InsightsPage').then((m) => ({ default: m.NoDecisionSelected })),
+)
+const DecisionDetailPanel = lazy(() =>
+  import('./pages/DecisionDetailPanel').then((m) => ({ default: m.DecisionDetailPanel })),
+)
 
 /**
- * Returns the current time and refreshes it every second, so "updated 3 s ago" labels move even
- * when no price arrives.
+ * Routes of the web app (ADR-0011). /login is public and has no shell; every other page needs a
+ * signed-in user and renders inside the app shell, which also opens the shared live price stream.
+ * Until the Autopilot page exists (Phase 2c), / opens Markets.
  */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(id)
-  }, [])
-  return now
-}
-
-/** Phase 1 screen: live price cards for every followed instrument and a chart for the selected one. */
 export default function App() {
-  const { book, status, connection, loadError } = useLivePrices()
-  const now = useNow()
-  const symbols = status?.symbols.filter((symbol) => book[symbol]) ?? Object.keys(book)
-  const [chosen, setChosen] = useState<string>()
-  const selected = chosen && book[chosen] ? chosen : symbols[0]
-
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">TradePilot AI</h1>
-          <p className="text-sm text-slate-400">Live prices from Delta Exchange India (testnet)</p>
-        </div>
-        <FeedStatusBadge status={status} connection={connection} />
-      </header>
-
-      {loadError && symbols.length === 0 && (
-        <p className="rounded-lg border border-rose-800 bg-rose-950/40 p-4 text-rose-200">
-          Cannot reach the backend. Is it running on port 8080? ({loadError.message})
-        </p>
-      )}
-
-      {!loadError && symbols.length === 0 && (
-        <p className="text-slate-400">Waiting for the first prices…</p>
-      )}
-
-      <main className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {symbols.map((symbol) => (
-            <PriceCard
-              key={symbol}
-              state={book[symbol]}
-              selected={symbol === selected}
-              onSelect={setChosen}
-              nowMillis={now}
-            />
-          ))}
-        </div>
-        {selected && book[selected] && (
-          <PriceChart symbol={selected} points={book[selected].history} />
-        )}
-      </main>
-    </div>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        element={
+          <RequireAuth>
+            <LivePricesProvider>
+              <AppShell />
+            </LivePricesProvider>
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Navigate to="/markets" replace />} />
+        <Route path="markets" element={<MarketsPage />} />
+        <Route path="markets/:symbol" element={<InstrumentDetailPage />} />
+        <Route path="insights" element={<InsightsPage />}>
+          <Route index element={<NoDecisionSelected />} />
+          <Route path=":decisionId" element={<DecisionDetailPanel />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/markets" replace />} />
+      </Route>
+    </Routes>
   )
 }

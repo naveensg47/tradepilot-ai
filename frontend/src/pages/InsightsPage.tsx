@@ -1,0 +1,134 @@
+import { useQuery } from '@tanstack/react-query'
+import { Suspense, useState } from 'react'
+import { NavLink, Outlet, useParams } from 'react-router'
+import { fetchDecisions } from '../api/insightsApi'
+import type { DecisionOutcome } from '../api/insightsTypes'
+import { RegimeBadge } from '../components/RegimeBadge'
+import { useInstruments } from '../hooks/useInstruments'
+import { useNow } from '../hooks/useNow'
+import { decisionTitle } from '../lib/decisions'
+import { formatAge } from '../lib/format'
+
+/** List filter tabs. Vetoed decisions arrive with the discipline layer in Phase 2b. */
+const TABS: { label: string; outcome?: DecisionOutcome }[] = [
+  { label: 'All' },
+  { label: 'Taken', outcome: 'SIGNAL' },
+  { label: 'Skipped', outcome: 'SKIPPED' },
+]
+
+/**
+ * AI Insights (/insights and /insights/:decisionId): every decision, taken or skipped, newest first
+ * on the left; the selected one in full on the right. Read only; approve and reject arrive with the
+ * optional approval mode in Phase 4. The list refreshes every minute until decision events are
+ * pushed over SSE.
+ */
+export function InsightsPage() {
+  const [tab, setTab] = useState(0)
+  const [symbol, setSymbol] = useState('')
+  const outcome = TABS[tab].outcome
+  const now = useNow(30_000)
+  const symbols = Object.keys(useInstruments())
+  const selectedId = Number(useParams().decisionId)
+  const decisions = useQuery({
+    queryKey: ['insights', 'decisions', { symbol, outcome }],
+    queryFn: () => fetchDecisions({ symbol: symbol || undefined, outcome, limit: 200 }),
+    refetchInterval: 60_000,
+  })
+  const list = decisions.data ?? []
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">AI Insights</h1>
+      <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
+        <section aria-label="Decisions" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div role="tablist" className="flex gap-1">
+              {TABS.map((t, i) => (
+                <button
+                  key={t.label}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === tab}
+                  onClick={() => setTab(i)}
+                  className={`rounded-md px-2.5 py-1 text-sm ${
+                    i === tab ? 'bg-sky-500/20 text-sky-200' : 'text-slate-400 hover:bg-slate-800'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <select
+              aria-label="Instrument"
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value)}
+              className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-sm"
+            >
+              <option value="">All instruments</option>
+              {symbols.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {decisions.isPending && <p className="text-sm text-slate-400">Loading decisions…</p>}
+          {decisions.error && (
+            <p className="text-sm text-rose-300">
+              Could not load decisions: {decisions.error.message}
+            </p>
+          )}
+          {decisions.isSuccess && list.length === 0 && (
+            <p className="text-sm text-slate-400">
+              No decisions yet. The AI looks at each instrument at every 1h candle close.
+            </p>
+          )}
+
+          <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
+            {list.map((d) => (
+              <li key={d.id}>
+                <NavLink
+                  to={`/insights/${d.id}`}
+                  className={`block rounded-lg border p-3 ${
+                    d.id === selectedId
+                      ? 'border-sky-500 bg-slate-900'
+                      : 'border-slate-800 bg-slate-900/60 hover:border-slate-600'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">
+                      {d.symbol} · {decisionTitle(d)}
+                    </span>
+                    <RegimeBadge regime={d.regime} />
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-sm text-slate-400">
+                    {d.outcome === 'SIGNAL' && d.conviction != null
+                      ? `Conviction ${d.conviction}/5 · R:R ${d.rewardToRisk} · `
+                      : ''}
+                    {d.headline ?? ''}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {d.timeframe} · {formatAge(d.decidedAt, now)}
+                  </p>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
+      </div>
+    </div>
+  )
+}
+
+/** Right-hand placeholder on /insights before a decision is chosen. */
+export function NoDecisionSelected() {
+  return (
+    <section className="flex items-center justify-center rounded-xl border border-dashed border-slate-800 p-8 text-slate-400">
+      Choose a decision to see why the AI took it or stayed out.
+    </section>
+  )
+}
