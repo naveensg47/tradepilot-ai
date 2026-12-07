@@ -23,3 +23,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0016](0016-phase-2a-decision-pipeline.md) | Phase 2a decision pipeline: ta4j, Claude as setup judge (structured outputs), code for every number; orders reach Delta at once | Accepted |
 | [0017](0017-tradingview-style-chart.md) | TradingView-style chart on Lightweight Charts with our own candles and AI overlays (vs embed widget, Advanced Charts) | Accepted |
 | [0018](0018-browser-session-handling.md) | Browser session: access token in memory, refresh token in localStorage, single-flight refresh | Accepted |
+| [0019](0019-signal-tracker-paper-trades.md) | Signal tracker: every signal followed as a paper trade on live prices, results in R, candle replay after downtime | Accepted |

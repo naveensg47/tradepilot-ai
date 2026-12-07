@@ -208,6 +208,15 @@ The `risk` module adds `PositionSizer` (fixed-fractional: `risk-pct` of equity a
 
 **Orders go to Delta immediately (2c).** `SignalCreatedEvent` documents the rule that the execution module handles it straight away and sends one bracket order (entry with stop-loss and take-profit on the exchange), never a local queue.
 
+# Module design: `tracker` (Phase 2a)
+
+| Class | Responsibility |
+|---|---|
+| `PaperTradeRules` | Pure rules (ADR-0019): limit entry within `entry-window-bars`, else `EXPIRED`; `STOPPED` at -1R; targets 1-2 recorded, target 3 closes as `TARGET_HIT`; `TIMED_OUT` after `max-hold-bars`; MFE/MAE in R; candle replay tests the adverse extreme first |
+| `SignalTracker` | `@ConditionalOnLivePricesEnabled`. Loads open signals at startup and replays stored candles since their last step; follows new signals from `SignalCreatedEvent`; applies each `TickerUpdatedEvent` in memory and writes only on a state change |
+| `SignalTrackingRepository` / `JdbcSignalTrackingRepository` | Open signals keyed by decision id; state on `signal` and steps in `signal_event` in one transaction; steps for AI Insights |
+| `TrackedSignal`, `SignalEvent`, `TrackerSettings` | Immutable state, one step, `tradepilot.tracker.*` |
+
 # Module design: `api`
 
 All endpoints are under `/api/v1` and return RFC 7807 problem details on error (`spring.mvc.problemdetails.enabled`).
@@ -229,7 +238,7 @@ All endpoints are under `/api/v1` and return RFC 7807 problem details on error (
 | GET | `/api/v1/market/candles/{symbol}?timeframe=1h&limit=300` | Public | Chart candles (time in Unix seconds, prices as strings); timeframes 5m, 15m, 1h, 4h, 1d |
 | GET | `/api/v1/market/context/{symbol}` | Public | Funding rate and open interest |
 | GET | `/api/v1/insights/decisions?symbol=&outcome=&limit=` | Signed in | Recent decisions, newest first (limit at most 500) |
-| GET | `/api/v1/insights/decisions/{id}` | Signed in | One decision with indicators, AI reasons, cost and the trade plan |
+| GET | `/api/v1/insights/decisions/{id}` | Signed in | One decision with indicators, AI reasons, cost, the trade plan with its paper-trade state, and the tracker steps |
 
 ## SSE stream protocol
 
@@ -272,6 +281,7 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | `V3__comment_existing_tables.sql`, `V4__create_app_user_and_refresh_token.sql` | `app_user`, `refresh_token` | Accounts and rotating refresh tokens (security baseline). |
 | `V5__create_analysis_run_and_signal.sql` | `analysis_run` | One row per symbol, timeframe and closed candle: regime, indicator snapshot (JSONB), AI verdict, cost and model, outcome and skip reason. The unique key on (symbol, timeframe, candle_open_time) makes a replayed candle a no-op. Explains every decision. |
 | | `signal` | A taken setup with code-computed entry, stop, three targets, reward-to-risk and size; one per `analysis_run`. The input to the tracker (2a) and execution (2c). |
+| `V6__signal_tracking.sql` | `signal` (columns), `signal_event` | Tracking state on `signal` (best target, activation and close time, exit, result and MFE/MAE in R, status check) and an append-only history of every paper-trade step with its price source (live or candle replay). |
 
 **Migration rules.** Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 
@@ -293,6 +303,7 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.analysis.ai.api-key` | empty (AI off: decisions stored as `AI_UNAVAILABLE`) | `ANTHROPIC_API_KEY` |
 | `tradepilot.analysis.ai.model` / `effort` / `max-tokens` / `timeout` / `max-calls-per-day` | claude-opus-5-5 / medium / 8000 / 90 s / 60 | `TRADEPILOT_AI_MODEL` |
 | `tradepilot.analysis.indicators.*`, `tradepilot.analysis.regime.*` | see `application.yml` | - |
+| `tradepilot.tracker.entry-window-bars` / `max-hold-bars` | 1 / 24 | - |
 | `tradepilot.signal.min-conviction` / `min-reward-to-risk` / `reference-equity` / `risk-pct` / `max-leverage` | 3 / 1.5 / 10000 / 0.5 (max 1) / 5 (max 5) | - |
 
 **Profiles.** `local` turns on DEBUG logs for `ai.tradepilot`. `json-logs` switches console logs to structured ECS JSON for deployed environments.

@@ -123,7 +123,7 @@ Modules publish domain events such as `CandleClosedEvent`, `TickerUpdatedEvent` 
 | `context` | Market context for each decision: funding rate and open interest (Phase 2), news, sentiment and the economic calendar behind swappable ports (Phase 3) | Funding and OI built (2a); rest Phase 3 |
 | `analysis` | Indicators (ta4j), market regime classifier, market snapshot plus context, Claude call, output validation; also re-judges open trades at each candle close; regime playbooks (Phase 3) | Built (2a); trade re-judging 2c, playbooks 3 |
 | `signal` | Entry, stop-loss and targets by code, reward-to-risk filter, confidence, signal creation; stores skipped setups with the reason | Built (2a) |
-| `tracker` | Moves each signal through its lifecycle using live prices | Phase 2a |
+| `tracker` | Follows each signal as a paper trade on live prices (entry window, targets, stop, time stop), results in R, candle replay after downtime (ADR-0019) | Built (2a) |
 | `risk` | Discipline layer (daily loss lockout, trade caps, cooldown, no size-up after a loss, event blackout, delayed loosening), pre-trade checks, position sizing, kill switch; tilt detector for manual trades (Phase 4) | Position sizing built (2a); rest 2b |
 | `execution` | Autopilot: fan-out by trading mode, bracket orders, idempotent client order ids; trade manager (partial exit, break-even, ATR trailing stop, time stop, early exit); optional approvals | Phase 2c (approvals Phase 4) |
 | `reconciliation` | Syncs orders and positions with the exchange every minute and at startup; a mismatch pauses the account | Phase 2c |
@@ -227,6 +227,7 @@ The autopilot is disciplined by construction; the person using it is not. These 
 | PostgreSQL | `shedlock`: lock rows for scheduled jobs | Short | Single runner across instances, no extra infrastructure |
 | PostgreSQL | `app_user`, `refresh_token` (security baseline) | Permanent | Accounts and sessions |
 | PostgreSQL | `analysis_run` (one row per symbol, timeframe and closed candle: regime, indicators, AI verdict, outcome and skip reason) and `signal` (code-computed entry, stop, targets, size) (Phase 2a) | Permanent, append-only | Explains every decision on the AI Insights page; idempotent per candle |
+| PostgreSQL | `signal_event`: each step of a signal's paper trade (entry, targets, stop, expiry, time stop) with price, time and source; tracking columns on `signal` (Phase 2a) | Permanent, append-only | Measures signal quality in R before any order exists |
 | PostgreSQL (planned) | Credentials (encrypted), discipline profiles and events (including tilt), pending setting changes, economic events, market context, account decisions, managed trades, orders, fills, notifications, positions, strategy versions, backtest runs, daily debriefs, shadow trades | Permanent, audit tables append-only | Transactions and constraints (for example unique client order id) |
 | Redis | `tradepilot:ticker:<SYMBOL>`: latest ticker as JSON | 10-minute expiry | Fast shared read; the expiry means an outage can never serve hours-old prices |
 
@@ -293,7 +294,7 @@ The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014
 |---|---|---|
 | 0: Foundation | Module structure, Delta REST adapter, candle backfill and close events, CI | Done (PR 1) |
 | 1: Live prices | Delta WebSocket, Redis cache, REST + SSE API; first web UI with live price cards and chart; security baseline (JWT sign-in) | Done (PRs 2-6, 8-10) |
-| 2: Signals and paper autopilot (testnet) | **2a Signals:** ta4j indicators, market regime classifier (stay out when chaotic), funding rate and open interest, Claude decision with schema validation, code-computed levels, signals and skipped setups, tracker. UI: app shell and routes, sign-in, Instrument detail, AI Insights. **2b Discipline:** discipline layer and pre-trade checks, position sizing, manual event calendar, kill switch, delayed loosening. UI: Settings › Discipline. **2c Autopilot:** trading modes, bracket orders on the testnet, trade manager, reconciliation, audit log. UI: Autopilot page, Positions & Orders. | In progress: 2a decision pipeline (ADR-0016) and 2a UI (ADR-0017, ADR-0018) built; tracker next |
+| 2: Signals and paper autopilot (testnet) | **2a Signals:** ta4j indicators, market regime classifier (stay out when chaotic), funding rate and open interest, Claude decision with schema validation, code-computed levels, signals and skipped setups, tracker. UI: app shell and routes, sign-in, Instrument detail, AI Insights. **2b Discipline:** discipline layer and pre-trade checks, position sizing, manual event calendar, kill switch, delayed loosening. UI: Settings › Discipline. **2c Autopilot:** trading modes, bracket orders on the testnet, trade manager, reconciliation, audit log. UI: Autopilot page, Positions & Orders. | 2a done (ADR-0016 to ADR-0019); 2b next |
 | 3: News, sentiment, backtesting and debrief | News and sentiment feeds and an automatic economic calendar behind ports, added to the AI's context; backtest engine with simulated fills and fees; strategy versions; **regime playbooks** (trend-following, mean reversion, stay out) proven per regime; **daily AI debrief**. UI: Strategies & Backtest, news on Instrument detail, Daily debrief page. | Planned |
 | 4: Users, alerts and approval mode | Sign-up, encrypted per-user exchange keys, per-user fan-out, Telegram alerts and kill switch command, optional approve-each-trade mode (web and Telegram), manual Trade page behind the same discipline checks, **tilt detector** for manual trades, debrief on Telegram, Dashboard, 2FA. | Planned |
 | 5: Journal, reports and go-live gate | Trade journal with notes, P&L, performance scorecard (expectancy, win rate, profit factor, maximum drawdown, discipline record), go-live readiness check; **shadow mode** (AI's simulated twin compared with the user's own trades). UI: Portfolio / Reports with a You vs AI tab. | Planned |
@@ -337,6 +338,7 @@ Going live starts at a quarter of the normal risk per trade for the first two we
 | 0016 | Phase 2a decision pipeline: ta4j indicators, code regime classifier, Claude judges via the SDK with structured output, code sets levels and size |
 | 0017 | TradingView-style chart on Lightweight Charts with our own candles and AI overlays |
 | 0018 | Browser session: access token in memory, refresh token in localStorage, single-flight refresh |
+| 0019 | Signal tracker: every signal followed as a paper trade, results in R |
 
 Each ADR in `docs/adr/` records the context, the alternatives and the consequences.
 
