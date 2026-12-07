@@ -1,5 +1,5 @@
 import { instrumentName } from '../lib/instruments'
-import { formatAge, formatCompact, formatPrice, formatSpread } from '../lib/format'
+import { formatAge, formatCompact, formatPriceToTick, formatSpread } from '../lib/format'
 import type { SymbolState } from '../lib/priceBook'
 
 /** Props of {@link PriceCard}. */
@@ -9,6 +9,8 @@ interface PriceCardProps {
   onSelect: (symbol: string) => void
   /** Current time, passed in so the "updated" age re-renders on a timer and is testable. */
   nowMillis: number
+  /** Instrument tick size; prices are rounded to it. Exact digits are shown while unknown. */
+  tickSize?: string
 }
 
 const directionColour = {
@@ -21,7 +23,8 @@ const directionColour = {
  * One instrument: big last price that flashes green or red on each change, then mark price, best
  * bid and ask, spread and 24h volume. Clicking selects it for the chart.
  */
-export function PriceCard({ state, selected, onSelect, nowMillis }: PriceCardProps) {
+export function PriceCard({ state, selected, onSelect, nowMillis, tickSize }: PriceCardProps) {
+  const price = (value: string | null) => formatPriceToTick(value, tickSize)
   const { ticker, direction, changeCount } = state
   const name = instrumentName(ticker.symbol)
   const flash = direction === 'flat' || changeCount === 0 ? '' : `flash-${direction}`
@@ -53,17 +56,17 @@ export function PriceCard({ state, selected, onSelect, nowMillis }: PriceCardPro
         data-testid="last-price"
         className={`mt-2 rounded font-mono text-3xl tabular-nums ${directionColour[direction]} ${flash}`}
       >
-        {formatPrice(ticker.lastPrice)}
+        {price(ticker.lastPrice)}
       </p>
 
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-slate-400">Mark</dt>
         <dd className="text-right font-mono whitespace-nowrap tabular-nums">
-          {formatPrice(ticker.markPrice)}
+          {price(ticker.markPrice)}
         </dd>
         <dt className="text-slate-400">Bid / Ask</dt>
         <dd className="text-right font-mono whitespace-nowrap tabular-nums">
-          {formatPrice(ticker.bestBid)} / {formatPrice(ticker.bestAsk)}
+          {price(ticker.bestBid)} / {price(ticker.bestAsk)}
         </dd>
         <dt className="text-slate-400">Spread</dt>
         <dd className="text-right font-mono whitespace-nowrap tabular-nums">
