@@ -46,6 +46,7 @@ Where to get every key and what goes in `.env`: [docs/setup/credentials.md](docs
 
 Full walkthrough, including IntelliJ setup: [docs/learning/phase-0.md](docs/learning/phase-0.md).
 Live prices: [docs/learning/phase-1.md](docs/learning/phase-1.md).
+Try every endpoint from Postman: [docs/api/README.md](docs/api/README.md).
 
 ## Coding standards
 - Every class and public method has Javadoc; formatting is google-java-format (enforced by Spotless in CI).
@@ -55,6 +56,7 @@ Live prices: [docs/learning/phase-1.md](docs/learning/phase-1.md).
 - Logging: DEBUG detail, INFO business milestones, WARN recoverable problems, ERROR needs attention. Never log secrets.
 - Compiler warnings fail the build (`-Werror`).
 - Significant decisions get an ADR in `docs/adr`.
+- A PR that adds or changes an endpoint updates the Postman collection in `docs/api` in the same PR.
 
 ## Safety
 Never commit API keys. Use testnet keys with trade permission only (no withdrawal) and whitelist your IP on Delta.
