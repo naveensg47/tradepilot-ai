@@ -19,6 +19,7 @@ A variable set in the real environment (or in IntelliJ's run configuration) over
 | Phase 0 | Delta India **demo/testnet** API key | Only for placing orders and the testnet smoke test. Market data works without it | `DELTA_BASE_URL`, `DELTA_API_KEY`, `DELTA_API_SECRET` |
 | Phase 1 | Local Redis (live price cache) | Yes (defaults work, no password) | `REDIS_HOST`, `REDIS_PORT` |
 | Phase 1 | Delta live price WebSocket | **No key needed**: tickers are public. Only the URL is configurable | `DELTA_WS_URL` |
+| Phase 2a | Claude API key (the AI setup judge) | No: without it every setup is skipped as `AI_DISABLED`, the rest runs | `ANTHROPIC_API_KEY` (optional `TRADEPILOT_AI_MODEL`) |
 
 ## 1. Local database (Phase 0)
 Nothing to sign up for. `docker compose up -d` creates database `tradepilot` with user and password
@@ -111,8 +112,39 @@ start without a secret, on purpose.
 Optional: `TRADEPILOT_SIGNUP_ENABLED=true` allows `POST /api/v1/auth/signup` outside the `local`
 profile. Leave it off on anything reachable from the internet once your account exists.
 
+## 4. Claude API key (Phase 2a, AI setup judge)
+The backend asks Claude to judge each setup once per instrument per candle close. The key is a
+paid API key from the **Claude Console**, which is separate from a claude.ai subscription.
+
+1. Open https://console.anthropic.com and sign in (or create an account; it can use the same
+   email as claude.ai, but billing is separate).
+2. **Add credits:** Settings › Billing › add a small prepaid amount (for example 10 USD). Calls
+   fail with a billing error until there is credit.
+3. **Cap the spend:** Settings › Limits › set a monthly spend limit (for example 20 USD). This is
+   a second guard next to the app's own `max-calls-per-day: 60`.
+4. **Create the key:** Settings › API Keys › Create Key, name it `tradepilot-local`. Copy it now:
+   it is shown only once. It starts with `sk-ant-`.
+5. Put it in the root `.env`:
+   ```
+   ANTHROPIC_API_KEY=sk-ant-...
+   # Optional: a cheaper model, e.g. claude-sonnet-5-5 (about half the cost). Default claude-opus-5-5.
+   # TRADEPILOT_AI_MODEL=claude-opus-5-5
+   ```
+6. Restart the backend. The log shows `AI setup judge ready: ClaudeSettings[model=..., key=set]`
+   instead of the `ANTHROPIC_API_KEY is not set` warning. After the next hourly candle close,
+   `GET /api/v1/insights/decisions` shows decisions with `judgement` filled in.
+
+**What it costs (default settings):** about 2,000 input and up to 1,000 output tokens per call,
+roughly 2 cents with Claude Opus 5.5. Two instruments on 1h candles make at most 48 calls a day
+(chaotic hours make none), so at most about 1 USD a day. Check usage under Console › Usage.
+
+**Troubleshooting:** `AI_AUTH_FAILED` = wrong or revoked key; `AI_ERROR ... 400` with a billing
+message = no credit; `AI_RATE_LIMITED` = new accounts have low rate limits, it recovers by
+itself; `AI_BUDGET_EXHAUSTED` = the app's daily cap was reached (resets at 00:00 UTC). Every case
+is shown as a skipped decision with that reason on AI Insights. If the key ever leaks, delete it
+in the Console (API Keys) and create a new one.
+
 ## Coming in later phases (details added when needed)
-- **Claude API key** (Phase 2, analysis): from the Anthropic Console.
 - **Telegram bot token** (notifications): from @BotFather in Telegram.
 - **AWS** credentials, KMS key and Secrets Manager (deployment and user key encryption).
 - **Google OAuth client** (sign-in).
