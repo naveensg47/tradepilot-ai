@@ -15,6 +15,8 @@ import java.util.Objects;
  * @param invalidation what would prove the idea wrong, in words
  * @param reasoning short explanation shown on AI Insights
  * @param keyFactors the few facts that mattered most
+ * @param summary one plain-language sentence for everyday traders, shown first on AI Insights;
+ *     {@code null} for decisions made before prompt {@code setup-judge-v2}
  */
 public record SetupJudgement(
     boolean trade,
@@ -23,13 +25,15 @@ public record SetupJudgement(
     int conviction,
     String invalidation,
     String reasoning,
-    List<String> keyFactors) {
+    List<String> keyFactors,
+    String summary) {
 
   /** Enforces internal consistency, so an invalid verdict can never reach the signal stage. */
   public SetupJudgement {
     Objects.requireNonNull(setupType, "setupType");
     Objects.requireNonNull(reasoning, "reasoning");
     keyFactors = keyFactors == null ? List.of() : List.copyOf(keyFactors);
+    summary = summary == null || summary.isBlank() ? null : summary.strip();
     if (conviction < 1 || conviction > 5) {
       throw new IllegalArgumentException("conviction must be 1-5, was " + conviction);
     }

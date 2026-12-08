@@ -19,7 +19,7 @@ flowchart TB
         sig2[("signal")] --> mode{"trading mode"}
         mode -->|SIGNALS_ONLY| alert["alert only"]
         mode -->|APPROVE_EACH<br/>Phase 4| appr["user approves"] --> disc
-        mode -->|AUTOPILOT| disc{"discipline layer<br/>+ pre-trade risk<br/>(live price)"}
+        mode -->|AUTOPILOT| disc{"discipline layer<br/>+ checklist score ≥ 60<br/>+ latency watchdog<br/>+ pre-trade risk (live price)"}
         disc -->|veto| td[("trade_decision<br/>+ reason")]
         disc -->|allowed| size["size from stop distance<br/>(risk % of equity)"]
         size --> ord["ExchangeGateway.placeOrder<br/>bracket order, idempotent id"]

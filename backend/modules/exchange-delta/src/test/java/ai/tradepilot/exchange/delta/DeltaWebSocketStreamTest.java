@@ -48,13 +48,44 @@ class DeltaWebSocketStreamTest {
     assertThat(socket.sent)
         .containsExactly(
             "{\"type\":\"enable_heartbeat\"}",
-            "{\"type\":\"subscribe\",\"payload\":{\"channels\":[{\"name\":\"v2/ticker\",\"symbols\":[\"BTCUSD\"]}]}}");
+            "{\"type\":\"subscribe\",\"payload\":{\"channels\":["
+                + "{\"name\":\"v2/ticker\",\"symbols\":[\"BTCUSD\"]},"
+                + "{\"name\":\"l1_orderbook\",\"symbols\":[\"BTCUSD\"]},"
+                + "{\"name\":\"all_trades\",\"symbols\":[\"BTCUSD\"]}]}}");
 
     socket.receive(TICK);
 
     assertThat(listener.tickers).singleElement().extracting(Ticker::symbol).isEqualTo("BTCUSD");
     assertThat(stream.state()).isEqualTo(StreamState.CONNECTED);
     assertThat(listener.states).containsExactly(StreamState.CONNECTING, StreamState.CONNECTED);
+  }
+
+  @Test
+  void deliversFastQuoteAndTradeUpdatesMergedOntoTheTicker() {
+    start(Duration.ofSeconds(30));
+    FakeSocket socket = connector.awaitConnection(1);
+    socket.receive(TICK);
+
+    socket.receive(
+        "{\"type\":\"l1_orderbook\",\"symbol\":\"BTCUSD\",\"best_bid\":\"67010\",\"best_ask\":\"67011\"}");
+    socket.receive("{\"type\":\"all_trades\",\"symbol\":\"BTCUSD\",\"price\":\"67011\"}");
+
+    assertThat(listener.tickers).hasSize(3);
+    Ticker latest = listener.tickers.getLast();
+    assertThat(latest.lastPrice()).isEqualByComparingTo("67011");
+    assertThat(latest.bestBid()).isEqualByComparingTo("67010");
+    assertThat(latest.markPrice()).isEqualByComparingTo("67001");
+  }
+
+  @Test
+  void holdsFastUpdatesUntilTheFirstFullTicker() {
+    start(Duration.ofSeconds(30));
+    FakeSocket socket = connector.awaitConnection(1);
+
+    socket.receive("{\"type\":\"all_trades\",\"symbol\":\"BTCUSD\",\"price\":\"67011\"}");
+
+    assertThat(listener.tickers).isEmpty();
+    assertThat(stream.state()).isEqualTo(StreamState.CONNECTED);
   }
 
   @Test

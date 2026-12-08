@@ -31,13 +31,14 @@ export interface LivePrices {
 }
 
 /** Actions understood by the price book reducer. */
-type BookAction = { type: 'snapshot'; tickers: Ticker[] } | { type: 'tick'; ticker: Ticker }
+type BookAction =
+  { type: 'snapshot'; tickers: Ticker[] } | { type: 'tick'; ticker: Ticker; receivedAt: number }
 
 /** Reducer that keeps the price book; pure, so React can replay it safely. */
 function bookReducer(book: PriceBook, action: BookAction): PriceBook {
   return action.type === 'snapshot'
     ? applyTickers(book, action.tickers)
-    : applyTicker(book, action.ticker)
+    : applyTicker(book, action.ticker, action.receivedAt)
 }
 
 /**
@@ -45,7 +46,8 @@ function bookReducer(book: PriceBook, action: BookAction): PriceBook {
  *
  * 1. Loads the current prices and feed status over REST with TanStack Query (fast first paint,
  *    cached, retried).
- * 2. Opens a server-sent event stream and applies every `ticker` and `status` event as it arrives.
+ * 2. Opens a server-sent event stream and applies every `ticker` and `status` event as it arrives
+ *    (several per second per instrument since ADR-0021), recording each update's delay.
  * 3. While the stream is down, falls back to polling REST every 10 seconds. The browser's
  *    EventSource reconnects on its own; the backend then resends a full snapshot.
  *
@@ -81,7 +83,8 @@ export function useLivePrices(
     source.onopen = () => setConnection('open')
     source.onerror = () => setConnection('error')
     source.addEventListener('ticker', (event) => {
-      dispatch({ type: 'tick', ticker: JSON.parse(event.data) as Ticker })
+      // Stamp the arrival time here, not in the reducer, so it measures the network and not React.
+      dispatch({ type: 'tick', ticker: JSON.parse(event.data) as Ticker, receivedAt: Date.now() })
     })
     source.addEventListener('status', (event) => {
       setStreamStatus(JSON.parse(event.data) as FeedStatus)

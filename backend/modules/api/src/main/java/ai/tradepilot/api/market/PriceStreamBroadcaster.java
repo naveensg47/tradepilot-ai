@@ -6,10 +6,12 @@ import ai.tradepilot.marketdata.live.PriceFeedStatusChangedEvent;
 import ai.tradepilot.marketdata.live.TickerUpdatedEvent;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +34,13 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  *
  * <p>All writes go through one single-threaded executor. This keeps the exchange's I/O thread free
  * (a slow browser can never delay the price feed) and keeps events in order per client.
+ *
+ * <p>Conflation ("latest value wins"): prices can now arrive many times per second (ADR-0021).
+ * Ticks wait in a one-slot-per-symbol mailbox until the sender thread is free. When the sender
+ * keeps up, every tick goes out at once with no added delay; when it falls behind, older ticks of a
+ * symbol are replaced by the newest instead of queueing up, so the browser never sees a backlog of
+ * outdated prices. Trading code does not use this path: it listens to {@link TickerUpdatedEvent}
+ * directly.
  */
 @Component
 @ConditionalOnLivePricesEnabled
@@ -52,6 +61,8 @@ public class PriceStreamBroadcaster implements AutoCloseable {
   private final Supplier<SseEmitter> emitterFactory;
   private final ExecutorService sender;
   private final Set<SseEmitter> emitters = ConcurrentHashMap.newKeySet();
+  private final Map<String, TickerView> pendingTicks = new ConcurrentHashMap<>();
+  private final AtomicBoolean drainQueued = new AtomicBoolean();
 
   /**
    * Spring constructor: 30-minute emitters and one daemon sender thread, closed on shutdown by
@@ -105,7 +116,7 @@ public class PriceStreamBroadcaster implements AutoCloseable {
   }
 
   /**
-   * Forwards a price update to every subscriber.
+   * Queues a price update for every subscriber, replacing a not-yet-sent update of the same symbol.
    *
    * @param event the update
    */
@@ -115,7 +126,10 @@ public class PriceStreamBroadcaster implements AutoCloseable {
       return;
     }
     TickerView view = TickerView.from(event.ticker(), prices.isStale(event.ticker()));
-    sender.execute(() -> broadcast("ticker", view));
+    pendingTicks.put(view.symbol(), view);
+    if (drainQueued.compareAndSet(false, true)) {
+      sender.execute(this::drainTicks);
+    }
   }
 
   /**
@@ -152,6 +166,20 @@ public class PriceStreamBroadcaster implements AutoCloseable {
     emitters.forEach(SseEmitter::complete);
     emitters.clear();
     sender.shutdownNow();
+  }
+
+  /**
+   * Sends the newest pending tick of every symbol. Runs on the sender thread. The flag is cleared
+   * first, so a tick that arrives while this runs schedules another drain rather than being lost.
+   */
+  private void drainTicks() {
+    drainQueued.set(false);
+    for (String symbol : pendingTicks.keySet()) {
+      TickerView view = pendingTicks.remove(symbol);
+      if (view != null) {
+        broadcast("ticker", view);
+      }
+    }
   }
 
   /** Sends the status and every cached price to one new subscriber. */

@@ -34,7 +34,7 @@
   <rect x="441.6" y="126" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
   <text x="455.6" y="150" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Discipline state</text>
   <text x="455.6" y="182" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">ACTIVE</text>
-  <text x="455.6" y="202" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">Resets 00:00 IST</text>
+  <text x="455.6" y="202" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">Feed lag 180 ms · reset 00:00</text>
   <rect x="649.2" y="126" width="191.6" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
   <text x="663.2" y="150" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Today&#x27;s P&amp;L</text>
   <text x="663.2" y="182" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">+₹ 1,250</text>
@@ -79,7 +79,7 @@
   <rect x="234" y="438" width="654.08" height="342" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
   <text x="248" y="462" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Decision feed (every candle close)</text>
   <text x="248" y="504" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">12:00</text>
-  <text x="304" y="504" font-size="13" fill="#166534" font-weight="normal" text-anchor="start">BTCUSD long TAKEN · conviction 72% · R:R 2.0 · size 10 (0.5%)</text>
+  <text x="304" y="504" font-size="13" fill="#166534" font-weight="normal" text-anchor="start">BTCUSD long TAKEN · score 78 · R:R 2.0 · size 10 (0.5%)</text>
   <text x="248" y="538" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">11:00</text>
   <text x="304" y="538" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">XAUTUSD SKIPPED · regime CHAOTIC (ATR 97th percentile)</text>
   <text x="248" y="572" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">10:00</text>

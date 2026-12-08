@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 public class SetupPromptBuilder {
 
   /** Version tag of the prompt below; stored with each decision. */
-  public static final String PROMPT_VERSION = "setup-judge-v1";
+  public static final String PROMPT_VERSION = "setup-judge-v2";
 
   private static final String SYSTEM_PROMPT =
       """
@@ -33,6 +33,12 @@ public class SetupPromptBuilder {
       - Code rejects trades below 1.5 reward-to-risk, conviction below 3, and trades against a
         trending regime, and a separate discipline layer can veto any trade.
       - Every answer, including NO_TRADE, is shown to the user with your reasoning.
+      - The summary is the first and often the only thing the user reads, and the user may be a
+        beginner. Write it like you would explain it to a friend: everyday words, at most 25
+        words, no indicator names (EMA, RSI, ADX, ATR, MACD, Bollinger), no "R", no regime
+        labels, no prices. Start with what you are doing: "Buying:", "Selling:" or
+        "Staying out:". Example: "Buying: the price dipped in a steady uptrend and buyers are
+        stepping back in." The reasoning and key factors keep the technical detail.
 
       Judging rules:
       - Most candles do not offer a setup. NO_TRADE is the normal, correct answer when the

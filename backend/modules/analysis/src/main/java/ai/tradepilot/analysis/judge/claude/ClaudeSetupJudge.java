@@ -202,7 +202,8 @@ public class ClaudeSetupJudge implements SetupJudge {
         conviction,
         clip(verdict.invalidation(), 500),
         clip(verdict.reasoning(), 1500),
-        factors);
+        factors,
+        verdict.summary() == null ? null : clip(verdict.summary(), 250));
   }
 
   /** Builds an unavailable result and logs it at the right level. */

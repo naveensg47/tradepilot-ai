@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="Arial, Helvetica, sans-serif">
+  <title>Panic button on the phone</title>
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <rect x="0" y="0" width="1280" height="800" rx="0" fill="#f3f4f6" stroke="#f3f4f6" stroke-width="1.2"/>
+  <text x="40" y="50" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">Panic button: one tap from the phone (Phase 4)</text>
+  <rect x="987.2" y="70" width="268.8" height="26" rx="13" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="1121.6000000000001" y="88" font-size="12" fill="#1f4e79" font-weight="bold" text-anchor="middle">Phase 4 (web kill switch Phase 2b)</text>
+  <rect x="80" y="110" width="320" height="640" rx="36" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+  <text x="240.0" y="150" font-size="14" fill="#6b7280" font-weight="normal" text-anchor="middle">TradePilot · /panic</text>
+  <rect x="104" y="170" width="272" height="26" rx="13" fill="#2d6aa3" stroke="#2d6aa3" stroke-width="1.2"/>
+  <text x="240.0" y="188" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">TESTNET · AUTOPILOT ON</text>
+  <text x="108" y="236" font-size="14" fill="#6b7280" font-weight="normal" text-anchor="start">Open positions</text>
+  <text x="372" y="236" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="end">2</text>
+  <text x="108" y="266" font-size="14" fill="#6b7280" font-weight="normal" text-anchor="start">Open orders</text>
+  <text x="372" y="266" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="end">3</text>
+  <text x="108" y="296" font-size="14" fill="#6b7280" font-weight="normal" text-anchor="start">Unrealised P&amp;L</text>
+  <text x="372" y="296" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="end">+₹ 1,450</text>
+  <text x="108" y="326" font-size="14" fill="#6b7280" font-weight="normal" text-anchor="start">At risk if stops hit</text>
+  <text x="372" y="326" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="end">₹ 980</text>
+  <rect x="120" y="380" width="240" height="240" rx="120" fill="#dc2626" stroke="#991b1b" stroke-width="3"/>
+  <text x="240.0" y="500" font-size="34" fill="#ffffff" font-weight="bold" text-anchor="middle">PANIC</text>
+  <text x="240.0" y="530" font-size="13" fill="#ffffff" font-weight="normal" text-anchor="middle">close all · stop autopilot</text>
+  <text x="240.0" y="660" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="middle">Tap, then hold 2 s to confirm</text>
+  <text x="240.0" y="686" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="middle">Locks trading until 00:00 IST</text>
+  <rect x="480" y="110" width="320" height="640" rx="36" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+  <text x="640.0" y="150" font-size="14" fill="#6b7280" font-weight="normal" text-anchor="middle">Telegram · TradePilot bot</text>
+  <rect x="672" y="180" width="100" height="34" rx="14" fill="#dbe9f6" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="722" y="202" font-size="14" fill="#1f4e79" font-weight="bold" text-anchor="middle">/panic</text>
+  <rect x="504" y="232" width="240" height="120" rx="14" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="520" y="262" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Close 2 positions, cancel 3</text>
+  <text x="520" y="286" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">orders and stop the autopilot</text>
+  <text x="520" y="310" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">until 00:00 IST?</text>
+  <rect x="504" y="362" width="240" height="40" rx="10" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <text x="624.0" y="388" font-size="14" fill="#ffffff" font-weight="bold" text-anchor="middle">Yes, close everything</text>
+  <text x="520" y="422" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Button expires in 60 s</text>
+  <rect x="504" y="446" width="240" height="120" rx="14" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="520" y="474" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Done in 2.4 s:</text>
+  <text x="520" y="496" font-size="14" fill="#166534" font-weight="normal" text-anchor="start">✓ 3 orders cancelled</text>
+  <text x="520" y="518" font-size="14" fill="#166534" font-weight="normal" text-anchor="start">✓ 2 positions closed</text>
+  <text x="520" y="540" font-size="14" fill="#166534" font-weight="normal" text-anchor="start">Autopilot KILLED until 00:00</text>
+  <rect x="880" y="120" width="360" height="70" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="890" y="142" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Same idempotent endpoint as the web kill</text>
+  <text x="890" y="160" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">switch: POST /api/v1/autopilot/kill.</text>
+  <text x="890" y="178" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Pressing twice is safe.</text>
+  <rect x="880" y="210" width="360" height="70" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="890" y="232" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Phone page: installable to the home screen</text>
+  <text x="890" y="250" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">(PWA), needs a signed-in session, shows</text>
+  <text x="890" y="268" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">exposure first so the tap is informed.</text>
+  <rect x="880" y="300" width="360" height="70" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="890" y="322" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Telegram: only the linked chat and user id</text>
+  <text x="890" y="340" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">are accepted. The reply lists what was</text>
+  <text x="890" y="358" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">cancelled and closed, or what failed.</text>
+  <rect x="880" y="390" width="360" height="70" rx="4" fill="#fff4d6" stroke="#c9a227" stroke-width="1.2"/>
+  <text x="890" y="412" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">Sleep mode alerts (Phase 4) end with a</text>
+  <text x="890" y="430" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">&#x27;/panic&#x27; hint, so the button is one tap</text>
+  <text x="890" y="448" font-size="12" fill="#5c4a00" font-weight="normal" text-anchor="start">away when something unusual happens.</text>
+</svg>

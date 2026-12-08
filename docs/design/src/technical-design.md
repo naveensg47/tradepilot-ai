@@ -139,7 +139,8 @@ The only module that knows Delta Exchange. It implements both ports.
 
 | Class | Responsibility |
 |---|---|
-| `DeltaWebSocketStream` | Implements `MarketDataStream`: connects, enables Delta's heartbeat, subscribes to `v2/ticker`, runs the watchdog and reconnects |
+| `DeltaWebSocketStream` | Implements `MarketDataStream`: connects, enables Delta's heartbeat, subscribes to `v2/ticker`, `l1_orderbook` and `all_trades`, runs the watchdog and reconnects |
+| `TickerAssembler` | Merges the fast channels onto the last full ticker per symbol; an older snapshot never rolls a fresher bid, ask or last price back (ADR-0021) |
 | `DeltaWsCodec` | The wire protocol as pure functions: builds subscribe and heartbeat messages, decodes frames into the sealed interface `DeltaWsMessage` |
 | `ReconnectBackoff` | Exponential backoff (1 s doubling to 30 s) with "equal jitter" |
 | `WebSocketConnector` | Small seam around the JDK client so tests can supply a fake connection |
@@ -192,7 +193,7 @@ News, sentiment and the economic calendar join this module in Phase 3 behind the
 | `indicator` | `IndicatorCalculator`, `IndicatorSeries`, `IndicatorSnapshot`, `IndicatorSettings` | ta4j series from stored candles; EMA 20/50/200, RSI 14, MACD 12/26/9, ADX 14 with +DI/-DI, ATR 14, Bollinger 20/2 (bandwidth, %B), volume SMA 20, swing high/low; ATR and bandwidth percentiles over 90 days. Needs at least `min-bars` (300) candles |
 | `regime` | `RegimeClassifier`, `MarketRegime`, `RegimeAssessment`, `RegimeSettings` | Labels each candle `TRENDING_UP`, `TRENDING_DOWN`, `RANGING` or `CHAOTIC` from ADX, EMA slope, band width and ATR percentile. Replays the last 48 bars with hysteresis, and keeps a cooldown after chaos, so the label does not flicker |
 | `judge` | `SetupJudge` (port), `SetupRequest`, `SetupJudgement`, sealed `JudgeResult` (`Judged` / `Unavailable`), `AiCallInfo` | What the AI is asked and what it may answer: take or skip, side, setup kind, conviction 1-5, invalidation level, reasons. It never sends prices for entry, stop or size |
-| `judge.claude` | `ClaudeSetupJudge`, `SetupPromptBuilder`, `ClaudeVerdict`, `ClaudeSettings`, `DailyCallBudget` | Claude adapter: fixed system prompt (`setup-judge-v1`), deterministic user message, structured output validated against the `ClaudeVerdict` schema, daily call budget. Every failure becomes an `Unavailable` code (`AI_DISABLED`, `AI_BUDGET_EXHAUSTED`, `AI_RATE_LIMITED`, `AI_AUTH_FAILED`, `AI_UNREACHABLE`, `AI_INVALID_OUTPUT`, `AI_REFUSED`, `AI_ERROR`) |
+| `judge.claude` | `ClaudeSetupJudge`, `SetupPromptBuilder`, `ClaudeVerdict`, `ClaudeSettings`, `DailyCallBudget` | Claude adapter: fixed system prompt (`setup-judge-v2`; v2 adds a jargon-free `summary`, ADR-0020), deterministic user message, structured output validated against the `ClaudeVerdict` schema, daily call budget. Every failure becomes an `Unavailable` code (`AI_DISABLED`, `AI_BUDGET_EXHAUSTED`, `AI_RATE_LIMITED`, `AI_AUTH_FAILED`, `AI_UNREACHABLE`, `AI_INVALID_OUTPUT`, `AI_REFUSED`, `AI_ERROR`) |
 
 # Module design: `signal` (Phase 2a)
 
@@ -251,7 +252,7 @@ All endpoints are under `/api/v1` and return RFC 7807 problem details on error (
 | Limits | Stream closes after 30 min (the browser reconnects); at most 100 open streams until authentication exists |
 | Threading | One `sse-sender` thread writes to all clients, so a slow browser never blocks the exchange feed |
 
-The full planned API (auth, profile, signals, approvals, positions, orders, journal, admin kill switch) is listed in section 9 of the original TDD and will be added module by module. ADR-0014 adds, in Phase 2: decision SSE events, `GET/PUT /api/v1/discipline` (a looser value returns `202` with the time it applies), `POST /api/v1/autopilot/mode`, `POST /api/v1/autopilot/kill`, `GET /api/v1/autopilot/status` and `GET /api/v1/trades/managed`.
+The full planned API (auth, profile, signals, approvals, positions, orders, journal, admin kill switch) is listed in section 9 of the original TDD and will be added module by module. ADR-0014 adds, in Phase 2: decision SSE events, `GET/PUT /api/v1/discipline` (a looser value returns `202` with the time it applies), `POST /api/v1/autopilot/mode`, `POST /api/v1/autopilot/kill`, `GET /api/v1/autopilot/status` and `GET /api/v1/trades/managed`. ADR-0020 adds to Phase 2b: `checklistScore` and `checklist` (items with `PASS`, `FAIL` or `NA`) on every decision and signal response; `latency` (`p95Ms`, `lastTickAgeMs`, `state`) in `GET /api/v1/autopilot/status`; and a kill switch response that lists cancelled orders, closed positions and failures (`POST /api/v1/autopilot/kill` is idempotent). Phase 3 adds `GET /api/v1/what-if/{week}`. Phase 4 adds `/api/v1/sleep` (start, schedule, status) and the Telegram `/panic` command.
 
 # Frontend design
 

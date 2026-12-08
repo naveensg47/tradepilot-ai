@@ -10,10 +10,10 @@ date: "Version 1.1 · 7 December 2026"
 | Field | Value |
 |---|---|
 | Document | UI sitemap, navigation flows and page wireframes |
-| Version | 1.1 (Markets built in Phase 1; pages re-planned for the autopilot, ADR-0014) |
+| Version | 1.2 (Markets built in Phase 1; pages re-planned for the autopilot, ADR-0014, ADR-0015, ADR-0020) |
 | Owner | Naveen |
 | Status | Draft for review |
-| Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation), ADR-0014 (autonomous trading) and ADR-0015 (regime, tilt, debrief, shadow mode) in `docs/adr/` |
+| Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation), ADR-0014 (autonomous trading), ADR-0015 (regime, tilt, debrief, shadow mode) and ADR-0020 (checklist score, latency watchdog, panic button, sleep mode, what-if report) in `docs/adr/` |
 | Sources | Text: `docs/design/src/ui-design.md`. Diagrams: `docs/design/diagrams/12-14*.mmd` (Mermaid; 15 and 16 are shared with the HLD). Wireframes: `docs/design/tools/make_wireframes.py` → `docs/design/wireframes/*.svg`. Regenerate everything with `docs/design/tools/build-docs.sh` |
 
 **How to read this document.** Section 3 is the map of every page. Section 5 shows how a user moves between pages for the two journeys that matter most. Section 6 has one wireframe per page. Section 7 says which phase builds what, so the UI grows side by side with the backend.
@@ -61,9 +61,10 @@ In scope: the list of pages and their routes, the app shell (top bar and sidebar
 | AI Insights | `/insights`, `/insights/:decisionId` | Read every decision (taken, skipped, vetoed) with reasoning, levels, size and discipline result; approve or reject in approval mode | decisions; approve / reject (Phase 4) | 2, approve mode 4 |
 | Positions & Orders | `/positions` | Follow managed trades (stop now, plan state), close a position, read order history | positions, orders (reconciled with Delta) | 2 |
 | Trade | `/trade?symbol=` | Place a manual order; it passes the same discipline layer as the autopilot, and the tilt detector can pause manual trading | discipline pre-check, tilt state, orders | 4 |
-| Strategies & Backtest | `/strategies`, `/strategies/:id` | Strategy versions, backtest results, comparison with a rule-based baseline | strategy versions, backtest runs | 3 |
+| Strategies & Backtest | `/strategies`, `/strategies/:id`, `/strategies/what-if` | Strategy versions, backtest results, comparison with a rule-based baseline, weekly what-if report | strategy versions, backtest runs | 3 |
 | Portfolio / Reports | `/reports` | P&L over time, performance scorecard, go-live readiness, You vs AI (shadow mode), trade journal with notes, CSV export | journal, P&L series, scorecard, shadow trades | 5 |
 | Settings | `/settings/:tab` | Discipline limits, event calendar (admin), exchange connections, notifications, profile, security | discipline profile, pending changes, events, credentials | 2 (exchange keys and notifications 4) |
+| Panic (phone) | `/panic` | One large button that closes everything and stops the autopilot, with exposure shown first; installable to the phone home screen | kill switch endpoint, autopilot status | 4 |
 
 Routes are real URLs, so the browser Back button works, a page can be bookmarked, and a link in a Telegram alert can open the exact signal (`/insights/41`).
 
@@ -84,7 +85,7 @@ Every signed-in page shares one layout (see any wireframe in section 6):
 
 - **Signed-out users** reach only Sign up and Sign in. Any other URL sends them to `/login` and back to the URL they asked for after sign-in.
 - **First run:** after the first sign-in the app opens Settings › Discipline, so limits are set before the autopilot can be switched on. The autopilot starts in Signals only mode.
-- **Kill switch:** from any page, one click plus a confirmation dialog that names what will happen (cancel orders, close positions, lock until the next reset). Telegram gets the same command in Phase 4.
+- **Kill switch:** from any page, one click plus a confirmation dialog; on the phone, the `/panic` page or Telegram `/panic` (Phase 4) that names what will happen (cancel orders, close positions, lock until the next reset). Telegram gets the same command in Phase 4.
 - **Cross-links:** Dashboard tiles open their page; any symbol opens Instrument detail; a taken decision links to its trade in Positions & Orders; history rows link back to the decision that started them; a veto links to the rule in Settings › Discipline.
 - **Screen sizes:** desktop first (1280 px and wider). Below 1024 px the sidebar collapses to icons. A phone layout is not planned for v1; alerts reach the phone through Telegram.
 
@@ -132,9 +133,9 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 
 ![Autopilot: status, discipline meters, managed trades, decision feed and kill switch](../wireframes/11-autopilot.png){width=100%}
 
-- The page a user checks first. Five tiles: mode, discipline state (with the next reset time), today's P&L, share of the daily loss limit used, trades today and losses in a row.
+- The page a user checks first. Five tiles: mode, discipline state (with feed lag and the next reset time), today's P&L, share of the daily loss limit used, trades today and losses in a row.
 - Managed trades shows each trade's current stop and plan state (open, partial, trailing) and the next planned step. Close is always allowed, because it lowers risk.
-- The decision feed lists every candle-close decision with its outcome (taken, skipped, vetoed) and reason, updated live over SSE.
+- The decision feed lists every candle-close decision with its outcome (taken, skipped, vetoed), its checklist score and reason, updated live over SSE. A latency pause shows as "paused: feed lag 1.4 s" and clears by itself.
 - Every decision and the Instrument detail header show the market regime (trending up or down, ranging, chaotic). In a chaotic market the feed shows "stayed out" instead of a trade.
 - A "Daily debrief" link opens the evening summary (Phase 3).
 - Controls: mode (Off, Signals only, Autopilot) and the kill switch. Switching to a riskier mode, and resuming after a kill or lockout, takes effect at the next daily reset.
@@ -185,7 +186,10 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 
 ![Strategies and backtest](../wireframes/08-strategies-backtest.png){width=100%}
 
+![What if: the week's decisions replayed under other rules](../wireframes/14-what-if.png){width=100%}
+
 - Phase 3. Strategy versions (prompt, indicators, level and management rules) and their backtests on stored candles, compared with a rule-based baseline. A new version must pass a backtest before it may run on the testnet. The visual rule builder in plain words (when, then, exit) comes later.
+- What if tab (Phase 3, weekly on Sunday 20:00 IST; on Telegram from Phase 4): the week's recorded decisions that had a plan, replayed with the simulated broker and trade manager under four rules (actual, every signal, high score only, none) and a sweep of minimum scores. No AI calls. Findings are proposals that become a new strategy version only through the proof ladder.
 
 ## Portfolio / Reports
 
@@ -198,10 +202,20 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 
 ![Settings: discipline limits, pending changes and today's state](../wireframes/10-settings.png){width=100%}
 
-- Discipline (Phase 2): trading mode, daily loss limit, maximum trades per day, risk per trade (hard cap 1%), maximum open positions, cooldown after losses, event blackout window. A stricter value saves at once; a looser one is shown as pending until the next daily reset and can be cancelled. "No size increase after a loss" and "stop on the exchange" are always on.
+- Discipline (Phase 2): trading mode, daily loss limit, maximum trades per day, risk per trade (hard cap 1%), maximum open positions, cooldown after losses, event blackout window. A stricter value saves at once; a looser one is shown as pending until the next daily reset and can be cancelled. "No size increase after a loss", "stop on the exchange" and the latency watchdog are always on.
+- Minimum checklist score (Phase 2b, default 60): signals below it are skipped. Raising it is immediate; lowering it waits for the reset.
+- Sleep mode (Phase 4): a schedule (default 23:30-07:00 IST) or "away until". While it runs, risk is halved, one position at most and the minimum score is 15 higher; Telegram reports only unusual events. It ends at its planned end, not earlier. The Today panel shows the feed lag.
 - Event calendar (Phase 2, admin): add high-impact events by hand; an automatic feed replaces this in Phase 3.
 - Exchange connections: Phase 2 uses the owner's testnet key from `.env` (`docs/setup/credentials.md`). Phase 4 adds per-user keys pasted here, stored encrypted, with a test-connection button. Zerodha appears later.
 - Other tabs: Notifications (Telegram link code, Phase 4), Profile, Security (password, active sessions, two-factor in Phase 4).
+
+## Panic button on the phone
+
+![Panic button: the phone page and the Telegram command](../wireframes/13-panic-phone.png){width=100%}
+
+- Phase 4; the web kill switch it builds on arrives in Phase 2b. This is the only page designed phone-first.
+- The page shows exposure first (positions, orders, money at risk), then one large button that needs a 2-second hold, so a pocket tap does nothing.
+- Telegram `/panic` asks once with a button that expires in 60 seconds. Both report exactly what was cancelled and closed.
 
 # Delivery by phase
 
@@ -211,11 +225,11 @@ Each phase builds its pages side by side with the backend that feeds them, as se
 |---|---|---|
 | 1 (built) | Markets: price cards, live chart, feed badge | Live prices API and SSE stream |
 | 2a | App shell and routing; Sign in; Instrument detail; AI Insights (decisions, read only); "+ Follow" on Markets | Auth (built), candles and context API, decisions API and SSE events |
-| 2b | Settings › Discipline and Event calendar; kill switch in the top bar; discipline state badge | Discipline profile, pending changes, events, kill switch endpoints |
+| 2b | Settings › Discipline (with minimum checklist score) and Event calendar; kill switch in the top bar with result summary; discipline state badge; checklist score line on AI Insights; feed lag on Settings › Today | Discipline profile, pending changes, events, kill switch endpoint, checklist score, latency watchdog state |
 | 2c | Autopilot page; Positions & Orders | Autopilot status, managed trades, positions and orders (reconciled), decision feed (SSE) |
 | 2a (addition) | Regime label on Instrument detail, AI Insights and the decision feed | Regime on each analysis run |
-| 3 | Strategies & Backtest (with regime playbooks); news and sentiment on Instrument detail and AI Insights; Daily debrief | Backtest runs, strategy versions, news and sentiment, daily debrief |
-| 4 | Sign up, two-factor, Dashboard, Trade with the tilt pause, approve mode on AI Insights, Settings › Exchange connections and Notifications | Multi-user, encrypted keys, approvals, Telegram link and debrief, manual orders, tilt detector |
+| 3 | Strategies & Backtest (with regime playbooks and the What if tab); news and sentiment on Instrument detail and AI Insights; Daily debrief | Backtest runs, strategy versions, news and sentiment, daily debrief, what-if reports |
+| 4 | Sign up, two-factor, Dashboard, phone `/panic` page (PWA), Sleep mode in Settings, Trade with the tilt pause, approve mode on AI Insights, Settings › Exchange connections and Notifications | Multi-user, encrypted keys, approvals, Telegram link, debrief, what-if and `/panic`, sleep sessions, manual orders, tilt detector |
 | 5 | Portfolio / Reports, trade journal, go-live readiness, You vs AI | Journal, P&L series, scorecard, shadow trades |
 | 6 | LIVE badge and live-mode confirmations | Live trading switch behind the go-live gate |
 
@@ -232,6 +246,8 @@ Each phase builds its pages side by side with the backend that feeds them, as se
 | Kill switch | One control that stops all trading at once: cancels orders, closes positions and locks trading until the next reset. |
 | Market regime | The kind of market right now (trending, ranging, chaotic); shown as a label wherever decisions appear. |
 | Tilt pause | A short, unskippable break in manual trading when revenge patterns are detected. |
+| Checklist score | A 0-100 score per signal from pass/fail checks, shown with ✓ and ✗ so it reads at a glance. |
+| PWA | Progressive web app: a web page that can be installed on a phone's home screen like an app. |
 | Decision feed | A live list of what the autopilot decided at each candle close and why, including skips and vetoes. |
 
 To explore: open any `docs/design/wireframes/*.svg` on GitHub to see a page; change a page in `tools/make_wireframes.py` and run `tools/render-wireframes.sh` to see the effect.
