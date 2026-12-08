@@ -35,6 +35,12 @@ final class DeltaWsCodec {
   /** Message types carrying the best bid and ask. */
   static final Set<String> TOP_OF_BOOK_TYPES = Set.of("l1_orderbook", "ob_l1");
 
+  /**
+   * Message type of the full order book snapshot. Used only for its first level, as a fallback
+   * where the top-of-book channels are refused.
+   */
+  static final String L2_TYPE = "l2_orderbook";
+
   /** Message types carrying one trade. */
   static final Set<String> TRADE_TYPES = Set.of("all_trades", "trades");
 
@@ -61,10 +67,24 @@ final class DeltaWsCodec {
    * @return JSON text to send
    */
   String subscribe(String channel, Collection<String> symbols) {
+    return subscribe(List.of(channel), symbols);
+  }
+
+  /**
+   * Builds one subscribe request for several channels. Only for names Delta already accepted on
+   * this host; an unknown name would make Delta refuse the whole message.
+   *
+   * @param channels channel names
+   * @param symbols instrument symbols
+   * @return JSON text to send
+   */
+  String subscribe(List<String> channels, Collection<String> symbols) {
     ObjectNode message = jsonMapper.createObjectNode().put("type", "subscribe");
-    ObjectNode entry = message.putObject("payload").putArray("channels").addObject();
-    entry.put("name", channel);
-    symbols.forEach(entry.putArray("symbols")::add);
+    var array = message.putObject("payload").putArray("channels");
+    for (String channel : channels) {
+      ObjectNode entry = array.addObject().put("name", channel);
+      symbols.forEach(entry.putArray("symbols")::add);
+    }
     return message.toString();
   }
 
@@ -91,6 +111,9 @@ final class DeltaWsCodec {
     }
     if (TRADE_TYPES.contains(type)) {
       return decodeTrade(root);
+    }
+    if (L2_TYPE.equals(type)) {
+      return decodeOrderBookTop(root);
     }
     return switch (type) {
       case "heartbeat" -> new DeltaWsMessage.Heartbeat();
@@ -143,6 +166,34 @@ final class DeltaWsCodec {
         decimal(root.path("best_bid")),
         decimal(root.path("best_ask")),
         DeltaMapper.parseTimestamp(root.path("timestamp").asString(null)));
+  }
+
+  /**
+   * Takes the best bid and ask from an {@code l2_orderbook} snapshot: the first entry of {@code
+   * buy} and {@code sell} (each {@code {"limit_price":..., "size":...}}). Also accepts {@code
+   * bids}/{@code asks} with {@code [price, size]} pairs, in case a host uses that shape.
+   */
+  private DeltaWsMessage decodeOrderBookTop(JsonNode root) {
+    String symbol = root.path("symbol").asString(null);
+    if (symbol == null) {
+      return new DeltaWsMessage.Ignored("order book without symbol");
+    }
+    BigDecimal bid = firstLevelPrice(root.has("buy") ? root.path("buy") : root.path("bids"));
+    BigDecimal ask = firstLevelPrice(root.has("sell") ? root.path("sell") : root.path("asks"));
+    if (bid == null && ask == null) {
+      return new DeltaWsMessage.Ignored("order book without levels");
+    }
+    return new DeltaWsMessage.TopOfBook(
+        symbol, bid, ask, DeltaMapper.parseTimestamp(root.path("timestamp").asString(null)));
+  }
+
+  /** Returns the price of the first level of one book side, or {@code null}. */
+  private static BigDecimal firstLevelPrice(JsonNode side) {
+    JsonNode first = side.path(0);
+    if (first.isArray()) {
+      return decimal(first.path(0));
+    }
+    return decimal(first.has("limit_price") ? first.path("limit_price") : first.path("price"));
   }
 
   /** Maps an {@code all_trades} payload; a trade without symbol or price is ignored. */

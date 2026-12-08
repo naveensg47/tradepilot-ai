@@ -21,6 +21,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param topOfBookChannels channel names for the best bid and ask, tried in order
  * @param tradeChannels channel names for trades, tried in order
  * @param subscribeTimeout how long to wait for Delta to answer one subscribe request
+ * @param dataTimeout reconnect when the connection is alive (heartbeats) but no price data arrived
+ *     for this long; the full ticker alone arrives every 5 s, so silence means a lost subscription
  */
 @ConfigurationProperties("tradepilot.exchange.delta.websocket")
 public record DeltaWebSocketProperties(
@@ -30,9 +32,10 @@ public record DeltaWebSocketProperties(
     @DefaultValue("1s") Duration initialBackoff,
     @DefaultValue("30s") Duration maxBackoff,
     @DefaultValue({"v2/ticker", "ticker"}) List<String> tickerChannels,
-    @DefaultValue({"ob_l1", "l1_orderbook"}) List<String> topOfBookChannels,
+    @DefaultValue({"ob_l1", "l1_orderbook", "l2_orderbook"}) List<String> topOfBookChannels,
     @DefaultValue({"trades", "all_trades"}) List<String> tradeChannels,
-    @DefaultValue("3s") Duration subscribeTimeout) {
+    @DefaultValue("3s") Duration subscribeTimeout,
+    @DefaultValue("30s") Duration dataTimeout) {
 
   /**
    * Settings with the default channel names and subscribe timeout; used by tests and the smoke
@@ -57,9 +60,10 @@ public record DeltaWebSocketProperties(
         initialBackoff,
         maxBackoff,
         List.of("v2/ticker", "ticker"),
-        List.of("ob_l1", "l1_orderbook"),
+        List.of("ob_l1", "l1_orderbook", "l2_orderbook"),
         List.of("trades", "all_trades"),
-        Duration.ofSeconds(3));
+        Duration.ofSeconds(3),
+        Duration.ofSeconds(30));
   }
 
   /**
@@ -81,5 +85,8 @@ public record DeltaWebSocketProperties(
     topOfBookChannels = topOfBookChannels == null ? List.of() : List.copyOf(topOfBookChannels);
     tradeChannels = tradeChannels == null ? List.of() : List.copyOf(tradeChannels);
     tickerChannels = List.copyOf(tickerChannels);
+    if (dataTimeout == null || dataTimeout.isNegative() || dataTimeout.isZero()) {
+      throw new IllegalArgumentException("dataTimeout must be positive");
+    }
   }
 }

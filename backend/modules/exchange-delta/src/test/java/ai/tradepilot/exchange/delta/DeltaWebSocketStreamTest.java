@@ -91,32 +91,92 @@ class DeltaWebSocketStreamTest {
   }
 
   @Test
-  void aChannelWithNoAnswerIsAssumedAcceptedSoTheFeedKeepsGoing() {
+  void aChannelWithNoAnswerIsAssumedAccepted() {
     start(Duration.ofSeconds(30), Duration.ofMillis(100));
-    FakeSocket socket = connector.awaitConnection(1);
+    FakeSocket probe = connector.awaitConnection(1);
 
-    await()
-        .atMost(Duration.ofSeconds(2))
-        .until(() -> socket.sent.contains(subscribe("all_trades")));
-    assertThat(socket.sent).doesNotContain(subscribe("ob_l1"), subscribe("trades"));
+    FakeSocket clean = connector.awaitConnection(2);
+    assertThat(probe.sent).doesNotContain(subscribe("ob_l1"), subscribe("trades"));
+    assertThat(clean.sent).last().isEqualTo(subscribe("v2/ticker", "l1_orderbook", "all_trades"));
+  }
+
+  @Test
+  void afterProbingReconnectsAndSubscribesOnlyAcceptedNamesInOneMessage() {
+    start(Duration.ofSeconds(30));
+    FakeSocket probe = connector.awaitConnection(1);
+    probe.receive(ack("v2/ticker"));
+    probe.receive(refusal("l1_orderbook"));
+    probe.receive(refusal("ob_l1"));
+    probe.receive(ack("v2/ticker", "all_trades"));
+
+    // Delta may drop a socket's subscriptions when it refuses one, so prices come from a new one.
+    FakeSocket clean = connector.awaitConnection(2);
+    assertThat(probe.aborted).isTrue();
+    assertThat(clean.sent)
+        .containsExactly("{\"type\":\"enable_heartbeat\"}", subscribe("v2/ticker", "all_trades"));
+
+    clean.receive(ack("v2/ticker", "all_trades"));
+    clean.receive(TICK);
+    assertThat(listener.tickers).hasSize(1);
     assertThat(stream.state()).isEqualTo(StreamState.CONNECTED);
   }
 
   @Test
   void pricesKeepFlowingWhenEveryFastChannelIsRefused() {
     start(Duration.ofSeconds(30));
-    FakeSocket socket = connector.awaitConnection(1);
-    socket.receive(ack("v2/ticker"));
-    socket.receive(refusal("l1_orderbook"));
-    socket.receive(refusal("ob_l1"));
-    socket.receive(refusal("all_trades"));
-    socket.receive(refusal("trades"));
+    FakeSocket probe = connector.awaitConnection(1);
+    probe.receive(ack("v2/ticker"));
+    probe.receive(refusal("l1_orderbook"));
+    probe.receive(refusal("ob_l1"));
+    probe.receive(refusal("all_trades"));
+    probe.receive(refusal("trades"));
 
-    socket.receive(TICK);
+    FakeSocket clean = connector.awaitConnection(2);
+    assertThat(clean.sent).last().isEqualTo(subscribe("v2/ticker"));
+    clean.receive(TICK);
 
-    assertThat(socket.sent).hasSize(6);
     assertThat(listener.tickers).hasSize(1);
     assertThat(stream.state()).isEqualTo(StreamState.CONNECTED);
+  }
+
+  @Test
+  void reconnectsWhenHeartbeatsArriveButPricesStop() {
+    start(Duration.ofSeconds(30), Duration.ofSeconds(30), Duration.ofMillis(300));
+    FakeSocket probe = connector.awaitConnection(1);
+    probe.receive(ack("v2/ticker"));
+    probe.receive(refusal("l1_orderbook"));
+    probe.receive(refusal("ob_l1"));
+    probe.receive(refusal("all_trades"));
+    probe.receive(refusal("trades"));
+    FakeSocket clean = connector.awaitConnection(2);
+    clean.receive(TICK);
+
+    // Only heartbeats from now on: the socket is alive but the subscription is gone.
+    for (int i = 0; i < 10 && connector.connections.size() < 3; i++) {
+      clean.receive("{\"type\":\"heartbeat\"}");
+      sleep(100);
+    }
+
+    FakeSocket third = connector.awaitConnection(3);
+    assertThat(clean.aborted).isTrue();
+    assertThat(third.sent).last().isEqualTo(subscribe("v2/ticker"));
+  }
+
+  @Test
+  void probesAgainWhenKnownNamesAreRefused() {
+    start(Duration.ofSeconds(30));
+    FakeSocket probe = connector.awaitConnection(1);
+    probe.receive(ack("v2/ticker"));
+    probe.receive(refusal("l1_orderbook"));
+    probe.receive(refusal("ob_l1"));
+    probe.receive(ack("v2/ticker", "all_trades"));
+    FakeSocket clean = connector.awaitConnection(2);
+
+    clean.receive(
+        "{\"message\":\"Subscription forbidden: Invalid channel array\",\"type\":\"error\"}");
+
+    FakeSocket again = connector.awaitConnection(3);
+    assertThat(again.sent).last().isEqualTo(subscribe("v2/ticker"));
   }
 
   @Test
@@ -236,11 +296,25 @@ class DeltaWebSocketStreamTest {
     start(heartbeatTimeout, Duration.ofSeconds(30));
   }
 
-  /** Builds the subscribe message the stream sends for one channel. */
-  private static String subscribe(String channel) {
-    return "{\"type\":\"subscribe\",\"payload\":{\"channels\":[{\"name\":\""
-        + channel
-        + "\",\"symbols\":[\"BTCUSD\"]}]}}";
+  /** Builds the subscribe message the stream sends for the given channels. */
+  private static String subscribe(String... channels) {
+    StringBuilder json = new StringBuilder("{\"type\":\"subscribe\",\"payload\":{\"channels\":[");
+    for (int i = 0; i < channels.length; i++) {
+      json.append(i == 0 ? "" : ",")
+          .append("{\"name\":\"")
+          .append(channels[i])
+          .append("\",\"symbols\":[\"BTCUSD\"]}");
+    }
+    return json.append("]}}").toString();
+  }
+
+  /** Sleeps without a checked exception. */
+  private static void sleep(long millis) {
+    try {
+      Thread.sleep(millis);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   /** Builds Delta's acknowledgement listing the given channels as subscribed. */
@@ -260,6 +334,10 @@ class DeltaWebSocketStreamTest {
   }
 
   private void start(Duration heartbeatTimeout, Duration subscribeTimeout) {
+    start(heartbeatTimeout, subscribeTimeout, Duration.ofSeconds(30));
+  }
+
+  private void start(Duration heartbeatTimeout, Duration subscribeTimeout, Duration dataTimeout) {
     DeltaWebSocketProperties properties =
         new DeltaWebSocketProperties(
             URI.create("wss://example.test"),
@@ -270,7 +348,8 @@ class DeltaWebSocketStreamTest {
             List.of("v2/ticker", "ticker"),
             List.of("l1_orderbook", "ob_l1"),
             List.of("all_trades", "trades"),
-            subscribeTimeout);
+            subscribeTimeout,
+            dataTimeout);
     stream =
         new DeltaWebSocketStream(
             connector,
