@@ -27,6 +27,8 @@ import java.util.List;
  * @param promptVersion version of the AI prompt
  * @param plan the trade plan of a signal
  * @param tracker steps of the signal's paper trade, oldest first (empty for a skip)
+ * @param checklist the signal's pre-trade checklist with every item (Phase 2b); null for a skip or
+ *     a signal made before the score existed
  */
 public record DecisionDetailView(
     DecisionSummaryView summary,
@@ -39,7 +41,8 @@ public record DecisionDetailView(
     AiCallInfo ai,
     String promptVersion,
     PlanView plan,
-    List<TrackerEventView> tracker) {
+    List<TrackerEventView> tracker,
+    ChecklistView checklist) {
 
   /**
    * Converts a decision.
@@ -59,7 +62,10 @@ public record DecisionDetailView(
         d.aiCall(),
         d.promptVersion(),
         d.signal() == null ? null : PlanView.from(d.signal()),
-        events.stream().map(TrackerEventView::from).toList());
+        events.stream().map(TrackerEventView::from).toList(),
+        d.signal() == null || d.signal().checklist() == null
+            ? null
+            : ChecklistView.from(d.signal().checklist()));
   }
 
   /**

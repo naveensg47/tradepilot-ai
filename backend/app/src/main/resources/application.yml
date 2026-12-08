@@ -83,6 +83,16 @@ tradepilot:
       symbols: ${tradepilot.marketdata.symbols}
       cache-ttl: 10m
       stale-after: 30s
+    # Latency watchdog (ADR-0020): pause new entries when prices lag; resume after 30 s healthy.
+    # Needs a time-synced clock (docs/setup/credentials.md, "Clock sync").
+    health:
+      max-lag-p95: 1000ms
+      window: 10s
+      max-silence: 5s
+      max-clock-ahead: 500ms
+      slow-ack: 3s
+      max-slow-acks-per-hour: 3
+      recover-after: 30s
 
   analysis:
     ai:
@@ -106,6 +116,16 @@ tradepilot:
     reference-equity: 10000
     risk-pct: 0.5
     max-leverage: 5
+  # Discipline layer (ADR-0014, ADR-0022). The limits themselves live per account in the database
+  # (Settings > Discipline): tighten now, loosen at the next reset.
+  discipline:
+    # Daily counters restart, lockouts end and waiting loosenings apply at 00:00 in this zone.
+    reset-zone: Asia/Kolkata
+    # An entry is not taken when the signal is older than this since its candle closed.
+    max-decision-age: 60s
+    # An instrument with no live price for this long cannot be entered.
+    max-tick-age: 5s
+    evaluate-every: 15s
   # Paper-trade tracking of every signal on live prices (ADR-0019).
   tracker:
     # Candles after the signal's close in which the price may reach the entry, else EXPIRED.

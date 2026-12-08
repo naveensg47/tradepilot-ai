@@ -1,0 +1,114 @@
+package ai.tradepilot.api.autopilot;
+
+import ai.tradepilot.execution.precheck.PreTradeCheckRepository;
+import ai.tradepilot.risk.discipline.DisciplineEngine;
+import ai.tradepilot.risk.discipline.DisciplineRepository;
+import ai.tradepilot.risk.discipline.KillSummary;
+import ai.tradepilot.risk.discipline.KillSwitch;
+import java.security.Principal;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * The Autopilot page: status and meters, the decision feed, the kill switch and the resume request
+ * (ADR-0014, ADR-0020). There is deliberately no endpoint that unlocks, ends a cooldown, or applies
+ * a resume early.
+ */
+@RestController
+@RequestMapping("/api/v1/autopilot")
+public class AutopilotController {
+
+  private static final int EVENTS_SHOWN = 10;
+  private static final int MAX_CHECKS = 200;
+
+  private final DisciplineEngine engine;
+  private final DisciplineRepository discipline;
+  private final KillSwitch killSwitch;
+  private final PreTradeCheckRepository checks;
+
+  /**
+   * @param engine discipline state
+   * @param discipline event log
+   * @param killSwitch the panic button
+   * @param checks pre-trade verdicts
+   */
+  public AutopilotController(
+      DisciplineEngine engine,
+      DisciplineRepository discipline,
+      KillSwitch killSwitch,
+      PreTradeCheckRepository checks) {
+    this.engine = engine;
+    this.discipline = discipline;
+    this.killSwitch = killSwitch;
+    this.checks = checks;
+  }
+
+  /**
+   * Where the account stands now.
+   *
+   * @param principal signed-in user
+   * @return status, meters, latency and newest events
+   */
+  @GetMapping("/status")
+  public AutopilotStatusView status(Principal principal) {
+    UUID user = Accounts.of(principal);
+    return AutopilotStatusView.from(
+        engine.evaluate(user), discipline.recentEvents(user, EVENTS_SHOWN));
+  }
+
+  /**
+   * The kill switch: closes positions, cancels orders and stops trading until a resume takes effect
+   * at the next daily reset. Safe to call twice.
+   *
+   * @param principal signed-in user
+   * @return what was closed, cancelled and any failure
+   */
+  @PostMapping("/kill")
+  public KillSummary kill(Principal principal) {
+    return killSwitch.kill(Accounts.of(principal));
+  }
+
+  /**
+   * Asks to trade again after a kill; it takes effect at the next daily reset.
+   *
+   * @param principal signed-in user
+   * @return the status with the resume time
+   * @throws ResponseStatusException 409 when the kill switch is not on
+   */
+  @PostMapping("/resume")
+  public AutopilotStatusView resume(Principal principal) {
+    UUID user = Accounts.of(principal);
+    try {
+      return AutopilotStatusView.from(
+          killSwitch.requestResume(user), discipline.recentEvents(user, EVENTS_SHOWN));
+    } catch (IllegalStateException e) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
+    }
+  }
+
+  /**
+   * The decision feed: each signal and whether the discipline layer let it through.
+   *
+   * @param principal signed-in user
+   * @param limit maximum rows, 1 to 200
+   * @return checks, newest first
+   */
+  @GetMapping("/checks")
+  public List<PreTradeCheckView> checks(
+      Principal principal, @RequestParam(defaultValue = "50") int limit) {
+    if (limit < 1 || limit > MAX_CHECKS) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "limit must be between 1 and " + MAX_CHECKS);
+    }
+    return checks.recent(Accounts.of(principal), limit).stream()
+        .map(PreTradeCheckView::from)
+        .toList();
+  }
+}

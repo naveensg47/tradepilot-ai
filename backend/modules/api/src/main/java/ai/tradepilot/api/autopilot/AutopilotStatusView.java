@@ -1,0 +1,86 @@
+package ai.tradepilot.api.autopilot;
+
+import ai.tradepilot.marketdata.health.FeedHealth;
+import ai.tradepilot.risk.discipline.DisciplineEvent;
+import ai.tradepilot.risk.discipline.DisciplineStatus;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The Autopilot page header: where the account stands, why, until when, and today's meters.
+ *
+ * @param mode {@code PAPER} in Phase 2b (signals are checked, nothing is sent to the exchange);
+ *     {@code AUTOPILOT} and {@code SIGNALS_ONLY} arrive in Phase 2c
+ * @param state ACTIVE, COOLDOWN, BLACKOUT, PAUSED, LOCKED_FOR_DAY or KILLED
+ * @param reasons every reason new trades are blocked, plain words; empty when active
+ * @param until when the state is expected to end; null when open-ended
+ * @param meters today's counters against their limits
+ * @param latency feed health from the latency watchdog
+ * @param killedAt when the kill switch was pressed; null when not killed
+ * @param resumeAt when trading resumes after a kill; null until a resume is requested
+ * @param nextReset next daily reset (00:00 IST)
+ * @param recentEvents newest discipline events, newest first
+ */
+public record AutopilotStatusView(
+    String mode,
+    String state,
+    List<String> reasons,
+    Instant until,
+    DisciplineStatus.Meters meters,
+    LatencyView latency,
+    Instant killedAt,
+    Instant resumeAt,
+    Instant nextReset,
+    List<EventView> recentEvents) {
+
+  /** Converts a status and the newest events. */
+  static AutopilotStatusView from(DisciplineStatus s, List<DisciplineEvent> events) {
+    return new AutopilotStatusView(
+        "PAPER",
+        s.state().name(),
+        s.reasons(),
+        s.until(),
+        s.meters(),
+        LatencyView.from(s.feed()),
+        s.killedAt(),
+        s.resumeAt(),
+        s.nextReset(),
+        events.stream().map(EventView::from).toList());
+  }
+
+  /**
+   * Latency watchdog snapshot (ADR-0020).
+   *
+   * @param state HEALTHY or PAUSED
+   * @param reason why it is paused, null when healthy
+   * @param p95Ms 95th percentile lag over the last 10 s, null when no prices arrived
+   * @param lastTickAgeMs per symbol, milliseconds since its last price
+   * @param resumesAt when entries resume if it stays healthy, null unless recovering
+   */
+  public record LatencyView(
+      String state, String reason, Long p95Ms, Map<String, Long> lastTickAgeMs, Instant resumesAt) {
+
+    /** Converts a watchdog snapshot. */
+    static LatencyView from(FeedHealth h) {
+      return new LatencyView(
+          h.state().name(), h.reason(), h.p95LagMs(), h.lastTickAgeMs(), h.resumesAt());
+    }
+  }
+
+  /**
+   * One discipline event.
+   *
+   * @param type STATE_CHANGED, KILL, RESUME_REQUESTED, RESUMED or a SETTING_* type
+   * @param reason state entered or setting key
+   * @param detail plain-language explanation
+   * @param at when it happened
+   */
+  public record EventView(String type, String reason, String detail, Instant at) {
+
+    /** Converts an event. */
+    static EventView from(DisciplineEvent e) {
+      return new EventView(e.type().name(), e.reason(), e.detail(), e.occurredAt());
+    }
+  }
+}

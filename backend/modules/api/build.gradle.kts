@@ -1,4 +1,5 @@
 // Web API: REST controllers under /api/v1 and the server-sent price stream for the web UI.
+// Controllers stay thin: they translate HTTP to module calls and never hold business rules.
 plugins { id("tradepilot.java-conventions") }
 
 dependencies {
@@ -7,6 +8,9 @@ dependencies {
     implementation(project(":modules:context"))
     implementation(project(":modules:signal"))
     implementation(project(":modules:tracker"))
+    // Phase 2b: discipline layer, pre-trade checks and the event calendar (ADR-0022).
+    implementation(project(":modules:risk"))
+    implementation(project(":modules:execution"))
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.springframework:spring-webmvc")
     implementation("jakarta.servlet:jakarta.servlet-api")
