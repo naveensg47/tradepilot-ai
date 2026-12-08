@@ -60,19 +60,25 @@ public class LivePriceService implements MarketDataListener {
   }
 
   /**
-   * Caches the tick and publishes it. A Redis failure is logged but does not stop the event, so the
-   * UI stays live even if the cache is briefly unavailable.
+   * Publishes the tick, then caches it. Publishing first means in-process consumers (the trade
+   * manager later, the UI stream now) never wait for the Redis round trip. A Redis failure is
+   * logged but does not stop the feed, so the app stays live even if the cache is briefly down.
    */
   @Override
   public void onTicker(Ticker ticker) {
-    log.debug("Tick {} last={} mark={}", ticker.symbol(), ticker.lastPrice(), ticker.markPrice());
+    log.trace(
+        "Tick {} last={} bid={} ask={}",
+        ticker.symbol(),
+        ticker.lastPrice(),
+        ticker.bestBid(),
+        ticker.bestAsk());
+    status = new PriceFeedStatus(status.state(), status.since(), clock.instant());
+    events.publishEvent(new TickerUpdatedEvent(ticker));
     try {
       store.save(ticker);
     } catch (DataAccessException e) {
       log.warn("Could not cache price of {}: {}", ticker.symbol(), e.getMessage());
     }
-    status = new PriceFeedStatus(status.state(), status.since(), clock.instant());
-    events.publishEvent(new TickerUpdatedEvent(ticker));
   }
 
   /** Records the new connection state and publishes it. */

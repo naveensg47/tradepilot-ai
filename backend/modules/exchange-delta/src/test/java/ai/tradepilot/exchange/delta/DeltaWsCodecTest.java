@@ -19,12 +19,14 @@ class DeltaWsCodecTest {
   void buildsSubscribeAndHeartbeatMessages() {
     assertThat(jsonMapper.readTree(codec.enableHeartbeat()))
         .isEqualTo(jsonMapper.readTree("{\"type\":\"enable_heartbeat\"}"));
-    assertThat(jsonMapper.readTree(codec.subscribeTickers(List.of("BTCUSD", "XAUTUSD"))))
+    assertThat(jsonMapper.readTree(codec.subscribeMarketData(List.of("BTCUSD", "XAUTUSD"))))
         .isEqualTo(
             jsonMapper.readTree(
                 """
                 {"type":"subscribe","payload":{"channels":[
-                  {"name":"v2/ticker","symbols":["BTCUSD","XAUTUSD"]}]}}
+                  {"name":"v2/ticker","symbols":["BTCUSD","XAUTUSD"]},
+                  {"name":"l1_orderbook","symbols":["BTCUSD","XAUTUSD"]},
+                  {"name":"all_trades","symbols":["BTCUSD","XAUTUSD"]}]}}
                 """));
   }
 
@@ -59,6 +61,62 @@ class DeltaWsCodecTest {
     assertThat(ticker.lastPrice()).isEqualByComparingTo("3650.1");
     assertThat(ticker.bestBid()).isNull();
     assertThat(ticker.timestamp()).isNull();
+  }
+
+  @Test
+  void decodesTopOfBook() {
+    DeltaWsMessage message =
+        codec.decode(
+            """
+            {"type":"l1_orderbook","symbol":"BTCUSD","product_id":27,"best_bid":"67000.5",
+             "bid_qty":"772","best_ask":"67001","ask_qty":"839",
+             "last_sequence_no":1733400000123000,"timestamp":1733400000123456}
+            """);
+
+    assertThat(message)
+        .isEqualTo(
+            new DeltaWsMessage.TopOfBook(
+                "BTCUSD",
+                new BigDecimal("67000.5"),
+                new BigDecimal("67001"),
+                Instant.parse("2024-12-05T12:00:00.123456Z")));
+  }
+
+  @Test
+  void decodesTopOfBookWithEmptySide() {
+    DeltaWsMessage message =
+        codec.decode("{\"type\":\"l1_orderbook\",\"symbol\":\"XAUTUSD\",\"best_ask\":3650.5}");
+
+    var book = (DeltaWsMessage.TopOfBook) message;
+    assertThat(book.bestBid()).isNull();
+    assertThat(book.bestAsk()).isEqualByComparingTo("3650.5");
+    assertThat(book.timestamp()).isNull();
+  }
+
+  @Test
+  void decodesTrade() {
+    DeltaWsMessage message =
+        codec.decode(
+            """
+            {"type":"all_trades","symbol":"BTCUSD","price":"67002.5","size":100,
+             "buyer_role":"taker","seller_role":"maker","timestamp":1733400000500000}
+            """);
+
+    assertThat(message)
+        .isEqualTo(
+            new DeltaWsMessage.Trade(
+                "BTCUSD", new BigDecimal("67002.5"), Instant.parse("2024-12-05T12:00:00.5Z")));
+  }
+
+  @Test
+  void ignoresIncompleteFastUpdatesAndTradeSnapshot() {
+    assertThat(codec.decode("{\"type\":\"l1_orderbook\",\"best_bid\":\"1\"}"))
+        .isInstanceOf(DeltaWsMessage.Ignored.class);
+    assertThat(codec.decode("{\"type\":\"all_trades\",\"symbol\":\"BTCUSD\",\"price\":\"x\"}"))
+        .isInstanceOf(DeltaWsMessage.Ignored.class);
+    assertThat(
+            codec.decode("{\"type\":\"all_trades_snapshot\",\"symbol\":\"BTCUSD\",\"trades\":[]}"))
+        .isEqualTo(new DeltaWsMessage.Ignored("all_trades_snapshot"));
   }
 
   @Test
