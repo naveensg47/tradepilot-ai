@@ -3,6 +3,7 @@ package ai.tradepilot.signal.decision;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.risk.sizing.PositionSize;
+import ai.tradepilot.signal.checklist.Checklist;
 import ai.tradepilot.signal.levels.TradeLevels;
 import java.math.BigDecimal;
 
@@ -20,6 +21,8 @@ import java.math.BigDecimal;
  * @param size position size for the reference equity
  * @param referenceEquity equity the size was computed for
  * @param tracking how the paper trade has played out; {@link SignalTracking#created()} when new
+ * @param checklist pre-trade checklist score (Phase 2b, ADR-0020); {@code null} for signals made
+ *     before it existed
  */
 public record TradeSignal(
     Direction direction,
@@ -28,4 +31,17 @@ public record TradeSignal(
     TradeLevels levels,
     PositionSize size,
     BigDecimal referenceEquity,
-    SignalTracking tracking) {}
+    SignalTracking tracking,
+    Checklist checklist) {
+
+  /**
+   * Returns a copy carrying the checklist score.
+   *
+   * @param scored the checklist
+   * @return the same plan with the checklist
+   */
+  public TradeSignal withChecklist(Checklist scored) {
+    return new TradeSignal(
+        direction, setupType, conviction, levels, size, referenceEquity, tracking, scored);
+  }
+}

@@ -26,12 +26,18 @@ import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.context.MarketContextService;
+import ai.tradepilot.context.calendar.EconomicEvent;
+import ai.tradepilot.context.calendar.EventCalendar;
+import ai.tradepilot.context.calendar.EventImpact;
 import ai.tradepilot.marketdata.CandleClosedEvent;
 import ai.tradepilot.marketdata.CandleRepository;
 import ai.tradepilot.marketdata.InstrumentCatalog;
 import ai.tradepilot.risk.sizing.PositionSizer;
 import ai.tradepilot.signal.Fixtures;
 import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.checklist.CheckStatus;
+import ai.tradepilot.signal.checklist.ChecklistItem;
+import ai.tradepilot.signal.checklist.ChecklistScorer;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRecordedEvent;
@@ -62,6 +68,7 @@ class DecisionPipelineTest {
   private final MarketContextService context = mock(MarketContextService.class);
   private final SetupJudge judge = mock(SetupJudge.class);
   private final InstrumentCatalog instruments = mock(InstrumentCatalog.class);
+  private final EventCalendar calendar = mock(EventCalendar.class);
   private final DecisionRepository decisions = mock(DecisionRepository.class);
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final SignalSettings settings = SignalSettings.defaults();
@@ -78,6 +85,8 @@ class DecisionPipelineTest {
             context,
             judge,
             new SetupEvaluator(settings, new LevelCalculator(settings), new PositionSizer()),
+            new ChecklistScorer(),
+            calendar,
             instruments,
             decisions,
             events,
@@ -136,7 +145,47 @@ class DecisionPipelineTest {
     assertThat(decision.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
     assertThat(decision.signal().levels().stop()).isLessThan(decision.closePrice());
     assertThat(decision.promptVersion()).isEqualTo(SetupPromptBuilder.PROMPT_VERSION);
+    assertThat(decision.signal().checklist()).isNotNull();
+    assertThat(decision.signal().checklist().items()).hasSize(9);
     verify(events).publishEvent(new SignalCreatedEvent(decision));
+  }
+
+  @Test
+  void highImpactEventSoonFailsTheEventItem() {
+    regime(MarketRegime.TRENDING_UP);
+    when(calendar.highImpactBetween(any(), any()))
+        .thenReturn(
+            List.of(
+                new EconomicEvent(
+                    1L,
+                    "US CPI",
+                    Instant.parse("2026-12-07T11:00:00Z"),
+                    EventImpact.HIGH,
+                    "MANUAL",
+                    null,
+                    Instant.parse("2026-12-01T00:00:00Z"))));
+    when(judge.judge(any()))
+        .thenReturn(
+            new JudgeResult.Judged(
+                new SetupJudgement(
+                    true,
+                    Direction.LONG,
+                    SetupType.BREAKOUT,
+                    4,
+                    "Back below 120",
+                    "Breakout.",
+                    List.of(),
+                    "Buying."),
+                new AiCallInfo("claude-opus-5-5", 1500, 400, 3000)));
+
+    Decision decision = pipeline.decide(history.getLast()).orElseThrow();
+
+    assertThat(decision.signal().checklist().items())
+        .anySatisfy(e -> {
+          assertThat(e.item()).isEqualTo(ChecklistItem.EVENT_CLEAR);
+          assertThat(e.status()).isEqualTo(CheckStatus.FAIL);
+          assertThat(e.detail()).contains("US CPI");
+        });
   }
 
   @Test
@@ -170,6 +219,8 @@ class DecisionPipelineTest {
             context,
             judge,
             new SetupEvaluator(settings, new LevelCalculator(settings), new PositionSizer()),
+            new ChecklistScorer(),
+            calendar,
             instruments,
             decisions,
             events,
