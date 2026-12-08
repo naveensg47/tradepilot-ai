@@ -136,17 +136,26 @@ public class DisciplineEngine {
     return status;
   }
 
+  /**
+   * Every account with a profile, creating default profiles for active users that have none.
+   *
+   * @return the accounts' profiles
+   */
+  public List<DisciplineProfile> accounts() {
+    int created = repository.ensureProfiles(DisciplineSettings.defaults(), clock.instant());
+    if (created > 0) {
+      log.info("Created {} discipline profile(s) with default limits", created);
+    }
+    return repository.findAll();
+  }
+
   /** Evaluates every account, so trips and resets are logged without anyone watching. */
   @Scheduled(
       fixedDelayString = "${tradepilot.discipline.evaluate-every:15s}",
       initialDelayString = "${tradepilot.discipline.evaluate-every:15s}")
   public void evaluateAll() {
     try {
-      int created = repository.ensureProfiles(DisciplineSettings.defaults(), clock.instant());
-      if (created > 0) {
-        log.info("Created {} discipline profile(s) with default limits", created);
-      }
-      for (DisciplineProfile p : repository.findAll()) {
+      for (DisciplineProfile p : accounts()) {
         evaluate(p.userId());
       }
     } catch (RuntimeException e) {

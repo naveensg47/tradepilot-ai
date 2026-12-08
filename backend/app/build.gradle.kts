@@ -18,6 +18,8 @@ dependencies {
     implementation(project(":modules:signal"))
     // Phase 2a signal tracker (ADR-0019).
     implementation(project(":modules:tracker"))
+    // Phase 2b pre-trade checks and the paper ledger (ADR-0022).
+    implementation(project(":modules:execution"))
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
