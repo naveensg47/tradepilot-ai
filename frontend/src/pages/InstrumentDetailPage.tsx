@@ -7,12 +7,13 @@ import type { ChartTimeframe } from '../api/types'
 import { CandleChart } from '../components/CandleChart'
 import { MarketContextPanel } from '../components/MarketContextPanel'
 import { RegimeBadge } from '../components/RegimeBadge'
+import { DecisionPill } from '../components/DecisionPill'
 import { TimeframeTabs } from '../components/TimeframeTabs'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
 import { EMA_LINES } from '../lib/candles'
-import { decisionLevels, decisionMarkers, decisionTitle, signalOutcome } from '../lib/decisions'
+import { decisionLevels, decisionMarkers, plainResult, SKIP_LABELS } from '../lib/decisions'
 import { formatAge, formatPriceToTick } from '../lib/format'
 import { instrumentName } from '../lib/instruments'
 
@@ -136,19 +137,15 @@ export function InstrumentDetailPage() {
                   to={`/insights/${d.id}`}
                   className="flex items-center justify-between gap-3 py-2 text-sm hover:bg-slate-800/50"
                 >
-                  <span>
-                    {decisionTitle(d)}
-                    {d.signalStatus && (
-                      <span className="text-slate-400">
-                        {' '}
-                        · {signalOutcome(d.signalStatus, d.resultR)}
-                      </span>
-                    )}
+                  <span className="flex items-center gap-2">
+                    <DecisionPill decision={d} />
+                    <span className="text-slate-400">
+                      {d.outcome === 'SIGNAL'
+                        ? plainResult(d.signalStatus, d.resultUsd)?.text
+                        : d.skipReason && SKIP_LABELS[d.skipReason]}
+                    </span>
                   </span>
-                  <span className="flex items-center gap-2 text-slate-400">
-                    <RegimeBadge regime={d.regime} />
-                    {formatAge(d.decidedAt)}
-                  </span>
+                  <span className="text-slate-400">{formatAge(d.decidedAt)}</span>
                 </Link>
               </li>
             ))}

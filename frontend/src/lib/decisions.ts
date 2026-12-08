@@ -7,42 +7,148 @@ import type {
 } from '../api/insightsTypes'
 import type { ChartTimeframe } from '../api/types'
 import { bucketStart, type ChartLevel, type ChartMarker } from './candles'
+import { instrumentName } from './instruments'
 
-/** Plain-words label of each regime. */
+/** Everyday word for each regime: how the price has been moving. */
 export const REGIME_LABELS: Readonly<Record<MarketRegime, string>> = {
-  TRENDING_UP: 'Trending up',
-  TRENDING_DOWN: 'Trending down',
-  RANGING: 'Ranging',
-  CHAOTIC: 'Chaotic (stay out)',
-}
-
-/** Plain-words label of each skip reason (SkipReason in the signal module). */
-export const SKIP_LABELS: Readonly<Record<string, string>> = {
-  INSUFFICIENT_HISTORY: 'Not enough history',
-  REGIME_CHAOTIC: 'Stayed out: chaotic market',
-  AI_UNAVAILABLE: 'AI unavailable',
-  NO_SETUP: 'No setup',
-  LOW_CONVICTION: 'Conviction too low',
-  COUNTER_TREND: 'Against the trend',
-  LOW_REWARD_TO_RISK: 'Reward-to-risk too low',
-  SIZE_TOO_SMALL: 'Size below one contract',
+  TRENDING_UP: 'Rising',
+  TRENDING_DOWN: 'Falling',
+  RANGING: 'Sideways',
+  CHAOTIC: 'Jumpy',
 }
 
 /**
- * Short title of a decision, for example "Long · Taken" or "Stayed out: chaotic market".
+ * Why the AI did not trade, in words a beginner understands (SkipReason in the signal module).
+ * The exact code and detail stay in the Details section.
+ */
+export const SKIP_LABELS: Readonly<Record<string, string>> = {
+  INSUFFICIENT_HISTORY: 'Still collecting price history.',
+  REGIME_CHAOTIC: 'The market is too jumpy right now, so it stayed out.',
+  AI_UNAVAILABLE: 'The AI was offline, so no trade was considered.',
+  NO_SETUP: 'No good trade right now.',
+  LOW_CONVICTION: 'A possible trade, but not convincing enough.',
+  COUNTER_TREND: 'The trade would go against the main direction of the market.',
+  LOW_REWARD_TO_RISK: 'The possible profit was too small for the risk.',
+  SIZE_TOO_SMALL: 'The trade was too small for the account size.',
+  INSTRUMENT_UNAVAILABLE: 'Could not load the contract details from the exchange.',
+}
+
+/**
+ * Everyday name of an instrument, for example "Bitcoin" for BTCUSD; "Gold" for both gold contracts
+ * (the contract detail stays in Details). An unknown symbol is shown as it is.
+ *
+ * @param symbol exchange symbol
+ */
+export function assetName(symbol: string): string {
+  const name = instrumentName(symbol)
+  return name ? name.replace(/ \(.*\)$/, '') : symbol
+}
+
+/**
+ * What the AI did, in one word: "Buy", "Sell" or "No trade".
  *
  * @param d the decision
  */
 export function decisionTitle(d: DecisionSummary): string {
   if (d.outcome === 'SIGNAL') {
-    return `${directionLabel(d.direction)} · Taken`
+    return d.direction === 'SHORT' ? 'Sell' : 'Buy'
   }
-  return d.skipReason ? (SKIP_LABELS[d.skipReason] ?? d.skipReason) : 'Skipped'
+  return 'No trade'
 }
 
-/** "Long" or "Short", or an empty string. */
+/** "Long" or "Short", or an empty string (used on chart markers and in Details). */
 export function directionLabel(direction: TradeDirection | null): string {
   return direction === 'LONG' ? 'Long' : direction === 'SHORT' ? 'Short' : ''
+}
+
+/**
+ * The one line a trader reads first. For a trade: where to get in, where the loss is cut and where
+ * profit is taken, for example "Buy Bitcoin at 67,000. Stop-loss 66,500. Take profit 67,500 to
+ * 68,500." For no trade: the reason in everyday words.
+ *
+ * @param d the decision
+ * @param price formats a price for display (rounded to the instrument's tick)
+ */
+export function plainHeadline(d: DecisionSummary, price: (value: string | null) => string): string {
+  if (d.outcome === 'SIGNAL') {
+    const action = `${decisionTitle(d)} ${assetName(d.symbol)} at ${price(d.entry)}.`
+    const profit =
+      d.target3 && d.target3 !== d.target1
+        ? `${price(d.target1)} to ${price(d.target3)}`
+        : price(d.target1)
+    return `${action} Stop-loss ${price(d.stop)}. Take profit ${profit}.`
+  }
+  return d.skipReason ? (SKIP_LABELS[d.skipReason] ?? 'No trade.') : 'No trade.'
+}
+
+/** Colour of a result line: green for a gain, red for a loss, neutral otherwise. */
+export type ResultTone = 'gain' | 'loss' | 'neutral'
+
+/** Tailwind text colour for each result tone. */
+export const RESULT_TONE_CLASS: Readonly<Record<ResultTone, string>> = {
+  gain: 'text-emerald-300',
+  loss: 'text-rose-300',
+  neutral: 'text-slate-300',
+}
+
+/**
+ * How a trade turned out, in everyday words and money, for example "Stop-loss hit · lost $49.80".
+ * The result in R stays in Details ({@link signalOutcome}).
+ *
+ * @param status tracker state, or null for no trade
+ * @param resultUsd money won or lost once closed
+ * @returns text and tone, or null when there was no trade
+ */
+export function plainResult(
+  status: SignalStatus | null,
+  resultUsd: string | null,
+): { text: string; tone: ResultTone } | null {
+  if (!status) {
+    return null
+  }
+  switch (status) {
+    case 'NEW':
+      return { text: 'Waiting for the price to reach the entry', tone: 'neutral' }
+    case 'ACTIVE':
+      return { text: 'Trade is open', tone: 'neutral' }
+    case 'EXPIRED':
+      return { text: 'Price never reached the entry, so no trade', tone: 'neutral' }
+  }
+  const how: Record<'STOPPED' | 'TARGET_HIT' | 'TIMED_OUT', string> = {
+    STOPPED: 'Stop-loss hit',
+    TARGET_HIT: 'All profit targets hit',
+    TIMED_OUT: 'Closed after the time limit',
+  }
+  const money = Number(resultUsd)
+  if (resultUsd == null || !Number.isFinite(money)) {
+    return { text: how[status], tone: 'neutral' }
+  }
+  if (money === 0) {
+    return { text: `${how[status]} · broke even`, tone: 'neutral' }
+  }
+  const amount = formatUsd(Math.abs(money))
+  return money > 0
+    ? { text: `${how[status]} · won ${amount}`, tone: 'gain' }
+    : { text: `${how[status]} · lost ${amount}`, tone: 'loss' }
+}
+
+/**
+ * Formats a dollar amount, for example "$1,234.50".
+ *
+ * @param value amount in USD
+ */
+export function formatUsd(value: number): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value)
+}
+
+/**
+ * How sure the AI was, in a word (conviction 1-5).
+ *
+ * @param conviction AI conviction, or null
+ */
+export function confidenceLabel(conviction: number | null): string | null {
+  const words = ['Very low', 'Low', 'Medium', 'High', 'Very high']
+  return conviction == null ? null : (words[conviction - 1] ?? null)
 }
 
 /**
@@ -86,7 +192,7 @@ export function decisionLevels(d: DecisionSummary): ChartLevel[] {
     .map(([price, title, kind]) => ({ price: Number(price), title: `${title} #${d.id}`, kind }))
 }
 
-/** Plain-words label of each tracker state. */
+/** Label of each tracker state, used with the result in R in Details. */
 export const SIGNAL_STATUS_LABELS: Readonly<Record<SignalStatus, string>> = {
   NEW: 'Waiting for entry',
   ACTIVE: 'Active',

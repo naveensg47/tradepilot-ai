@@ -69,6 +69,8 @@ const SIGNAL: DecisionSummary = {
   rewardToRisk: '2.4',
   signalStatus: 'STOPPED',
   resultR: '-1.00',
+  aiSummary: 'Buying: the price dipped in a steady uptrend and buyers are back.',
+  resultUsd: '-50.00',
 }
 
 const SKIPPED: DecisionSummary = {
@@ -99,6 +101,7 @@ const DETAIL: DecisionDetail = {
     invalidation: 'A close below the swing low',
     reasoning: 'Price pulled back to EMA 20 and held.',
     keyFactors: ['Open interest rising with price'],
+    summary: 'Buying: the price dipped in a steady uptrend and buyers are back.',
   },
   ai: { model: 'claude-opus-5-5', inputTokens: 1800, outputTokens: 300, latencyMillis: 9100 },
   promptVersion: 'setup-judge-v1',
@@ -214,9 +217,16 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(await screen.findByRole('heading', { name: 'AI Insights' })).toBeInTheDocument()
-    expect(await screen.findByText('BTCUSD · Long · Taken')).toBeInTheDocument()
-    expect(screen.getByText('Stopped · -1R')).toBeInTheDocument()
-    expect(screen.getByText('BTCUSD · Stayed out: chaotic market')).toBeInTheDocument()
+    expect(await screen.findByText('Buy')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Buy Bitcoin at 67,000.5. Stop-loss 66,500.5. Take profit 67,500.0 to 68,500.0.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Stop-loss hit · lost $50.00')).toBeInTheDocument()
+    expect(
+      screen.getByText('The market is too jumpy right now, so it stayed out.'),
+    ).toBeInTheDocument()
     expect(screen.getByText('naveen@example.com')).toBeInTheDocument()
   })
 
@@ -231,12 +241,26 @@ describe('App', () => {
 
   it('explains one decision with code-computed levels rounded to the tick', async () => {
     renderAt('/insights/7', true)
-    expect(await screen.findByText('Why (from Claude)')).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        'Buy Bitcoin at 67,000.5. Stop-loss 66,500.5. Take profit 67,500.0 to 68,500.0.',
+      ),
+    ).toBeInTheDocument()
+    // in the list card and in the panel
+    expect(
+      screen.getAllByText('Buying: the price dipped in a steady uptrend and buyers are back.'),
+    ).not.toHaveLength(0)
+    expect(await screen.findByText('Result: Stop-loss hit · lost $50.00')).toBeInTheDocument()
+    expect(screen.getByText('AI confidence: High')).toBeInTheDocument()
+    // The technical record is still there, folded under Details.
+    expect(screen.getByText(/Details for learning/)).toBeInTheDocument()
+    expect(screen.getByText('Why (from Claude)')).toBeInTheDocument()
     expect(screen.getByText('Price pulled back to EMA 20 and held.')).toBeInTheDocument()
     expect(
       screen.getByText('Levels and size (computed by code, not by the AI)'),
     ).toBeInTheDocument()
-    expect(await screen.findAllByText('66,500.5')).toHaveLength(2) // stop in the plan and the stop step
+    // stop in the plain plan, the Details table and the stop step
+    expect(await screen.findAllByText('66,500.5')).toHaveLength(3)
     expect(screen.getByText('10 contracts')).toBeInTheDocument()
     expect(screen.getByText('Paper trade: Stopped · -1R')).toBeInTheDocument()
     expect(screen.getByText('Target 1 reached')).toBeInTheDocument()
@@ -247,7 +271,7 @@ describe('App', () => {
     renderAt('/markets/btcusd', true)
     expect(await screen.findByRole('heading', { name: 'BTCUSD' })).toBeInTheDocument()
     expect(await screen.findByText('+0.0100%')).toBeInTheDocument()
-    expect(await screen.findByText('Long · Taken')).toBeInTheDocument()
+    expect(await screen.findByText('Stop-loss hit · lost $50.00')).toBeInTheDocument()
     expect(screen.getByTestId('candle-chart')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '1h' })).toHaveAttribute('aria-pressed', 'true')
   })

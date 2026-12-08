@@ -3,22 +3,24 @@ import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useParams } from 'react-router'
 import { fetchDecisions } from '../api/insightsApi'
 import type { DecisionOutcome } from '../api/insightsTypes'
-import { RegimeBadge } from '../components/RegimeBadge'
+import { DecisionPill } from '../components/DecisionPill'
 import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
-import { decisionTitle, signalOutcome } from '../lib/decisions'
-import { formatAge } from '../lib/format'
+import { assetName, plainHeadline, plainResult, RESULT_TONE_CLASS } from '../lib/decisions'
+import { formatAge, formatPriceToTick } from '../lib/format'
 
 /** List filter tabs. Vetoed decisions arrive with the discipline layer in Phase 2b. */
 const TABS: { label: string; outcome?: DecisionOutcome }[] = [
   { label: 'All' },
-  { label: 'Taken', outcome: 'SIGNAL' },
-  { label: 'Skipped', outcome: 'SKIPPED' },
+  { label: 'Trades', outcome: 'SIGNAL' },
+  { label: 'No trade', outcome: 'SKIPPED' },
 ]
 
 /**
  * AI Insights (/insights and /insights/:decisionId): every decision, taken or skipped, newest first
- * on the left; the selected one in full on the right. Read only; approve and reject arrive with the
+ * on the left; the selected one in full on the right. Each card is written for an everyday trader:
+ * what the AI did, the prices to act on, one plain sentence of why, and the result in money. The
+ * technical detail lives behind "Details" in the panel (ADR-0020). Read only; approve and reject arrive with the
  * optional approval mode in Phase 4. The list refreshes every minute until decision events are
  * pushed over SSE.
  */
@@ -27,7 +29,8 @@ export function InsightsPage() {
   const [symbol, setSymbol] = useState('')
   const outcome = TABS[tab].outcome
   const now = useNow(30_000)
-  const symbols = Object.keys(useInstruments())
+  const instruments = useInstruments()
+  const symbols = Object.keys(instruments)
   const selectedId = Number(useParams().decisionId)
   const decisions = useQuery({
     queryKey: ['insights', 'decisions', { symbol, outcome }],
@@ -81,46 +84,45 @@ export function InsightsPage() {
           )}
           {decisions.isSuccess && list.length === 0 && (
             <p className="text-sm text-slate-400">
-              No decisions yet. The AI looks at each instrument at every 1h candle close.
+              No decisions yet. The AI checks each market once an hour.
             </p>
           )}
 
           <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
-            {list.map((d) => (
-              <li key={d.id}>
-                <NavLink
-                  to={`/insights/${d.id}`}
-                  className={`block rounded-lg border p-3 ${
-                    d.id === selectedId
-                      ? 'border-sky-500 bg-slate-900'
-                      : 'border-slate-800 bg-slate-900/60 hover:border-slate-600'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">
-                      {d.symbol} · {decisionTitle(d)}
-                    </span>
-                    <RegimeBadge regime={d.regime} />
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-sm text-slate-400">
-                    {d.outcome === 'SIGNAL' && d.conviction != null
-                      ? `Conviction ${d.conviction}/5 · R:R ${d.rewardToRisk} · `
-                      : ''}
-                    {d.headline ?? ''}
-                  </p>
-                  <p className="mt-1 flex justify-between text-xs text-slate-500">
-                    <span>
-                      {d.timeframe} · {formatAge(d.decidedAt, now)}
-                    </span>
-                    {d.signalStatus && (
-                      <span className="text-slate-300">
-                        {signalOutcome(d.signalStatus, d.resultR)}
+            {list.map((d) => {
+              const price = (value: string | null) =>
+                formatPriceToTick(value, instruments[d.symbol]?.tickSize)
+              const result = plainResult(d.signalStatus, d.resultUsd)
+              return (
+                <li key={d.id}>
+                  <NavLink
+                    to={`/insights/${d.id}`}
+                    className={`block rounded-lg border p-3 ${
+                      d.id === selectedId
+                        ? 'border-sky-500 bg-slate-900'
+                        : 'border-slate-800 bg-slate-900/60 hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 font-medium">
+                        {assetName(d.symbol)}
+                        <DecisionPill decision={d} />
                       </span>
+                      <span className="text-xs text-slate-500">{formatAge(d.decidedAt, now)}</span>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-200">{plainHeadline(d, price)}</p>
+                    {d.aiSummary && (
+                      <p className="mt-1 line-clamp-2 text-sm text-slate-400">{d.aiSummary}</p>
                     )}
-                  </p>
-                </NavLink>
-              </li>
-            ))}
+                    {result && (
+                      <p className={`mt-1 text-xs ${RESULT_TONE_CLASS[result.tone]}`}>
+                        {result.text}
+                      </p>
+                    )}
+                  </NavLink>
+                </li>
+              )
+            })}
           </ul>
         </section>
         <Suspense fallback={null}>
@@ -135,7 +137,7 @@ export function InsightsPage() {
 export function NoDecisionSelected() {
   return (
     <section className="flex items-center justify-center rounded-xl border border-dashed border-slate-800 p-8 text-slate-400">
-      Choose a decision to see why the AI took it or stayed out.
+      Choose a decision to see what the AI did and why.
     </section>
   )
 }
