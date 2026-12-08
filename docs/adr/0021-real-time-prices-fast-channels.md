@@ -77,3 +77,32 @@ than on production. `DeltaWebSocketSmokeTest` prints the same numbers against th
   liquidation and margin decisions are not taken on the UI.
 - Later (Phase 2c), the order execution path should also use Delta's private `orders` and
   `positions` channels so fills and stop triggers are pushed, not polled.
+
+## Amendment (2026-12-08): one channel per subscribe, with fallback names
+**What went wrong.** On the India testnet the first version subscribed to `v2/ticker`,
+`l1_orderbook` and `all_trades` in one message. Delta answered `Subscription forbidden: Invalid
+channel array` and refused the *whole* message, so even the ticker was lost: no live prices at
+all, cards went Stale and the feed stayed "Connecting". Delta's channel names differ between hosts
+and API versions (the India API documents `ob_l1` and `trades`; older docs use `l1_orderbook`
+and `all_trades`), and the cloud build environment cannot reach Delta to check.
+
+**Decision.**
+- `ChannelSubscriptionPlan` subscribes **one channel per message** and waits for the answer
+  before the next, so a refused channel can never take the others down.
+- Each feed has a list of **candidate names**, tried in order until one is accepted, configurable
+  as `tradepilot.exchange.delta.websocket.ticker-channels`, `top-of-book-channels`,
+  `trade-channels` (empty list switches a fast feed off). Defaults: `v2/ticker,ticker`,
+  `ob_l1,l1_orderbook`, `trades,all_trades`. The decoder accepts every known name.
+- Delta's generic error names no channel, so it is not acted on immediately (it could arrive
+  after the next request went out). The pending channel is decided when its answer arrives, or
+  after `subscribe-timeout` (3 s): refused if a subscription error came meanwhile, accepted if
+  not (a quiet channel may legitimately send nothing).
+- The feed reports `CONNECTED` as soon as the full ticker is accepted. A missing fast feed is a
+  WARN ("prices still update with the full ticker"); a missing ticker is an ERROR.
+- The log shows the first raw message of each data kind once per run and a summary line
+  `Delta live feeds: [full ticker=..., best bid/ask=..., trades=...]`, so the real names and
+  payloads can be checked without debug logging.
+
+**Alternatives.** *Hard-code the new names*: unverifiable from the build environment and breaks
+again if a host differs. *One socket per channel*: isolates failures too, but triples
+connections, heartbeats and reconnect logic.
