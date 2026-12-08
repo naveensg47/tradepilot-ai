@@ -19,6 +19,12 @@ const InsightsPage = lazy(() =>
 const NoDecisionSelected = lazy(() =>
   import('./pages/InsightsPage').then((m) => ({ default: m.NoDecisionSelected })),
 )
+const AutopilotPage = lazy(() =>
+  import('./pages/AutopilotPage').then((m) => ({ default: m.AutopilotPage })),
+)
+const DisciplineSettingsPage = lazy(() =>
+  import('./pages/DisciplineSettingsPage').then((m) => ({ default: m.DisciplineSettingsPage })),
+)
 const DecisionDetailPanel = lazy(() =>
   import('./pages/DecisionDetailPanel').then((m) => ({ default: m.DecisionDetailPanel })),
 )
@@ -26,7 +32,7 @@ const DecisionDetailPanel = lazy(() =>
 /**
  * Routes of the web app (ADR-0011). /login is public and has no shell; every other page needs a
  * signed-in user and renders inside the app shell, which also opens the shared live price stream.
- * Until the Autopilot page exists (Phase 2c), / opens Markets.
+ * / opens Markets; the Autopilot page (Phase 2b) is one click away and its status is in the top bar.
  */
 export default function App() {
   return (
@@ -42,12 +48,15 @@ export default function App() {
         }
       >
         <Route index element={<Navigate to="/markets" replace />} />
+        <Route path="autopilot" element={<AutopilotPage />} />
         <Route path="markets" element={<MarketsPage />} />
         <Route path="markets/:symbol" element={<InstrumentDetailPage />} />
         <Route path="insights" element={<InsightsPage />}>
           <Route index element={<NoDecisionSelected />} />
           <Route path=":decisionId" element={<DecisionDetailPanel />} />
         </Route>
+        <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
+        <Route path="settings" element={<Navigate to="/settings/discipline" replace />} />
         <Route path="*" element={<Navigate to="/markets" replace />} />
       </Route>
     </Routes>

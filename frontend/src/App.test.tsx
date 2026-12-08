@@ -4,6 +4,12 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TokenResponse } from './api/authApi'
+import type {
+  AutopilotStatus,
+  DisciplineSettingsResponse,
+  KillSummary,
+  PreTradeCheck,
+} from './api/autopilotTypes'
 import type { DecisionDetail, DecisionSummary } from './api/insightsTypes'
 import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
@@ -71,6 +77,8 @@ const SIGNAL: DecisionSummary = {
   resultR: '-1.00',
   aiSummary: 'Buying: the price dipped in a steady uptrend and buyers are back.',
   resultUsd: '-50.00',
+  checklistScore: 78,
+  checklistLine: 'Score 78 · trend ✓ R:R ✓ AI ✓ volume ✓ RSI ✓ funding ✓ OI ✗ event ✓ news n/a',
 }
 
 const SKIPPED: DecisionSummary = {
@@ -84,6 +92,8 @@ const SKIPPED: DecisionSummary = {
   conviction: null,
   signalStatus: null,
   resultR: null,
+  checklistScore: null,
+  checklistLine: null,
 }
 
 const DETAIL: DecisionDetail = {
@@ -135,6 +145,92 @@ const DETAIL: DecisionDetail = {
     { type: 'TARGET1', price: '67500', at: '2026-12-07T12:10:00Z', source: 'LIVE' },
     { type: 'STOPPED', price: '66500.5', at: '2026-12-07T13:40:00Z', source: 'CANDLE_REPLAY' },
   ],
+  checklist: {
+    score: 78,
+    line: 'Score 78',
+    items: [
+      { item: 'TREND', label: 'trend', weight: 20, status: 'PASS', detail: 'Goes with the market' },
+      {
+        item: 'OPEN_INTEREST',
+        label: 'OI',
+        weight: 10,
+        status: 'FAIL',
+        detail: 'No new money behind the move',
+      },
+      { item: 'NEWS', label: 'news', weight: 10, status: 'NA', detail: 'News arrives in Phase 3' },
+    ],
+  },
+}
+
+const STATUS: AutopilotStatus = {
+  mode: 'PAPER',
+  state: 'LOCKED_FOR_DAY',
+  reasons: ["Today's loss reached your limit of $300.00. Trading restarts at midnight."],
+  until: '2026-12-08T18:30:00Z',
+  meters: {
+    equityAtReset: 10000,
+    pnlToday: -310,
+    lossLimit: 300,
+    tradesToday: 3,
+    maxTrades: 4,
+    openPositions: 0,
+    maxOpenPositions: 2,
+    lossStreak: 2,
+    lossStreakLimit: 2,
+    cooldownUntil: null,
+    nextEvent: null,
+  },
+  latency: { state: 'HEALTHY', reason: null, p95Ms: 180, lastTickAgeMs: {}, resumesAt: null },
+  killedAt: null,
+  resumeAt: null,
+  nextReset: '2026-12-08T18:30:00Z',
+  recentEvents: [
+    {
+      type: 'STATE_CHANGED',
+      reason: 'LOCKED_FOR_DAY',
+      detail: 'Daily loss limit reached',
+      at: '2026-12-08T09:00:00Z',
+    },
+  ],
+}
+
+const CHECKS: PreTradeCheck[] = [
+  {
+    decisionId: 7,
+    symbol: 'BTCUSD',
+    direction: 'LONG',
+    checklistScore: 55,
+    taken: false,
+    state: 'ACTIVE',
+    vetoes: [{ code: 'LOW_SCORE', message: 'Score 55 is below your minimum of 60.' }],
+    riskPct: '0.5',
+    checkedAt: '2026-12-08T09:00:00Z',
+  },
+]
+
+const KILLED: KillSummary = {
+  killedAt: '2026-12-08T09:30:00Z',
+  closedPositions: ['BTCUSD long 3 contracts'],
+  cancelledOrders: ['BTCUSD order 9001'],
+  failures: [],
+  resumeInfo: 'Trading stays off. Ask to resume and it restarts at midnight.',
+}
+
+const SETTINGS: DisciplineSettingsResponse = {
+  settings: [
+    {
+      key: 'maxTradesPerDay',
+      label: 'Trades per day',
+      value: '4',
+      min: '1',
+      max: '20',
+      stricter: 'LOWER',
+      pendingValue: null,
+      pendingAppliesAt: null,
+    },
+  ],
+  tightened: [],
+  nextReset: '2026-12-08T18:30:00Z',
 }
 
 /** Answers the app's API calls from fixtures, by URL. */
@@ -146,6 +242,11 @@ function api(url: string, init?: RequestInit): Response {
   }
   if (url === '/api/v1/auth/me')
     return ok({ id: 'u1', email: 'naveen@example.com', roles: ['USER'] })
+  if (url === '/api/v1/autopilot/status') return ok(STATUS)
+  if (url.startsWith('/api/v1/autopilot/checks')) return ok(CHECKS)
+  if (url === '/api/v1/autopilot/kill') return ok(KILLED)
+  if (url === '/api/v1/discipline') return ok(SETTINGS)
+  if (url.startsWith('/api/v1/calendar/events')) return ok([])
   if (url.startsWith('/api/v1/insights/decisions/7')) return ok(DETAIL)
   if (url.startsWith('/api/v1/insights/decisions')) return ok([SIGNAL, SKIPPED])
   if (url.startsWith('/api/v1/market/instruments'))
@@ -274,6 +375,54 @@ describe('App', () => {
     expect(await screen.findByText('Stop-loss hit · lost $50.00')).toBeInTheDocument()
     expect(screen.getByTestId('candle-chart')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '1h' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('shows why the autopilot is not trading and what each signal met', async () => {
+    renderAt('/autopilot', true)
+    expect(await screen.findByRole('heading', { name: 'Autopilot' })).toBeInTheDocument()
+    // in the top bar and on the status card
+    expect(await screen.findAllByText('Done for today')).toHaveLength(2)
+    expect(
+      screen.getByText("Today's loss reached your limit of $300.00. Trading restarts at midnight."),
+    ).toBeInTheDocument()
+    expect(screen.getByText('$310.00 of $300.00')).toBeInTheDocument()
+    expect(screen.getByRole('meter', { name: 'Loss today' })).toHaveAttribute(
+      'aria-valuenow',
+      '100',
+    )
+    expect(await screen.findByText('Score 55 is below your minimum of 60.')).toBeInTheDocument()
+    expect(screen.getByText('Blocked')).toBeInTheDocument()
+  })
+
+  it('asks before the kill switch and then says what it closed', async () => {
+    renderAt('/markets', true)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Stop everything' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('closes all open trades')
+    await user.click(screen.getByRole('button', { name: 'Yes, stop everything' }))
+    expect(await screen.findByText('Autopilot stopped.')).toBeInTheDocument()
+    expect(screen.getByText('Closed: BTCUSD long 3 contracts.')).toBeInTheDocument()
+    expect(screen.getByText('Cancelled: BTCUSD order 9001.')).toBeInTheDocument()
+  })
+
+  it('tells the user a looser limit waits until midnight', async () => {
+    renderAt('/settings/discipline', true)
+    const user = userEvent.setup()
+    const input = await screen.findByLabelText(/Trades per day/)
+    await user.clear(input)
+    await user.type(input, '6')
+    expect(screen.getByText('Looser: applies at midnight')).toBeInTheDocument()
+    await user.clear(input)
+    await user.type(input, '3')
+    expect(screen.getByText('Stricter: applies now')).toBeInTheDocument()
+  })
+
+  it('shows the trade checklist with its score on a signal', async () => {
+    renderAt('/insights/7', true)
+    expect(await screen.findByRole('heading', { name: 'Trade checklist' })).toBeInTheDocument()
+    expect(screen.getByText('No new money behind the move')).toBeInTheDocument()
+    // list card and checklist panel
+    expect(screen.getAllByText('Score 78')).toHaveLength(2)
   })
 
   it('rounds the Markets card prices to the tick size', async () => {
