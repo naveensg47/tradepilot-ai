@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -79,10 +80,11 @@ public class AutopilotController {
    * Asks to trade again after a kill; it takes effect at the next daily reset.
    *
    * @param principal signed-in user
-   * @return the status with the resume time
+   * @return the status with the resume time (202: accepted now, applied at the reset)
    * @throws ResponseStatusException 409 when the kill switch is not on
    */
   @PostMapping("/resume")
+  @ResponseStatus(HttpStatus.ACCEPTED)
   public AutopilotStatusView resume(Principal principal) {
     UUID user = Accounts.of(principal);
     try {

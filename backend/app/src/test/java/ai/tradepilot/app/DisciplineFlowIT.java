@@ -74,7 +74,7 @@ class DisciplineFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.failures.length()").value(2));
     mvc.perform(post("/api/v1/autopilot/resume").header("Authorization", bearer))
-        .andExpect(status().isOk())
+        .andExpect(status().isAccepted())
         .andExpect(jsonPath("$.state").value("KILLED"))
         .andExpect(jsonPath("$.resumeAt").isNotEmpty());
 
