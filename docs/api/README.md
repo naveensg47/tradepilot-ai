@@ -4,8 +4,8 @@ Two files let you call every backend endpoint from Postman without typing URLs o
 
 | File | What it is |
 |------|------------|
-| `tradepilot.postman_collection.json` | The requests, grouped into **Auth**, **Market** and **Actuator**, each with a description and a small test. |
-| `tradepilot-local.postman_environment.json` | Variables for your local backend: `baseUrl`, the login `email`/`password`, the `symbol` to look up, and empty slots the scripts fill with tokens. |
+| `tradepilot.postman_collection.json` | The requests, grouped into **Auth**, **Market**, **Insights** and **Actuator**, each with a description and a small test. |
+| `tradepilot-local.postman_environment.json` | Variables for your local backend: `baseUrl`, the login `email`/`password`, the `symbol` to look up, the `decisionId` to open, and empty slots the scripts fill with tokens. |
 
 Format: Postman Collection v2.1, which Postman, Insomnia, Bruno and the `newman` CLI all import.
 
@@ -21,12 +21,20 @@ Format: Postman Collection v2.1, which Postman, Insomnia, Bruno and the `newman`
 1. **Auth → Sign up**: creates the account (201). A 409 means it already exists, which is fine. Sign-up is on by default only with the `local` profile.
 2. **Auth → Log in**: the test script saves `accessToken`, `accessTokenExpiresAt` and `refreshToken` into the environment (look at the environment's eye icon to see them).
 3. **Auth → Who am I**: works now, because the collection sends `Authorization: Bearer {{accessToken}}` on every request. Run it before logging in to see the 401.
-4. **Market**: prices for `BTCUSD` and `XAUTUSD`. Set `symbol` to `XAUTUSD` for gold. Empty lists or 404 right after start-up mean the live feed has not received a tick yet.
-5. **Market → Price stream (SSE)**: Postman shows events as they arrive; press **Cancel** to stop. Same thing in a terminal: `curl -N localhost:8080/api/v1/market/stream`.
+4. **Market**: prices for `BTCUSD` and `XAUTUSD`. Set `symbol` to `XAUTUSD` for gold. Empty lists or 404 right after start-up mean the live feed has not received a tick yet. **Instruments**, **Candles** and **Market context** come from Delta's REST API, so they answer as soon as the app is up. Change the `timeframe` query param on **Candles** to see other chart timeframes.
+5. **Insights → Decisions**: the AI's decisions, newest first, with optional `symbol`, `outcome` (SIGNAL or SKIPPED) and `limit` filters. Its test saves the newest id as `decisionId`, so **Decision by id** then opens it with the indicators, Claude's judgement, the plan and the paper-trade steps. Needs a token, and the list stays empty until the analysis has run on a closed candle.
+6. **Market → Price stream (SSE)**: Postman shows events as they arrive; press **Cancel** to stop. Same thing in a terminal: `curl -N localhost:8080/api/v1/market/stream`.
 
 To run everything at once: right-click the collection → **Run collection**. Untick **Price stream (SSE)** first: a stream never ends, so the runner would wait on it forever.
 
 From a terminal (Node installed): `npx newman run docs/api/tradepilot.postman_collection.json -e docs/api/tradepilot-local.postman_environment.json`, again without the stream request (`--folder Auth --folder Actuator` skips Market).
+
+**Auth** ends with **Log out**, which clears the tokens, so a run that goes on to **Insights** must log in again in between. `--folder` also takes request names and runs them in the order given:
+
+```bash
+npx newman run docs/api/tradepilot.postman_collection.json -e docs/api/tradepilot-local.postman_environment.json \
+  --folder "Log in" --folder Instruments --folder Candles --folder "Market context" --folder Insights
+```
 
 ## How the token handling works
 

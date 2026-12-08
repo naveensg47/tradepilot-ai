@@ -321,7 +321,7 @@
     },
     {
       "name": "Market",
-      "description": "Live prices (`/api/v1/market`), public: no token needed. Data exists only while the Delta WebSocket feed is running (`tradepilot.market-data.live.enabled`) and has received a tick. Instruments: `BTCUSD`, `XAUTUSD`.",
+      "description": "Market data (`/api/v1/market`), public: no token needed. Live prices exist only while the Delta WebSocket feed is running (`tradepilot.market-data.live.enabled`) and has received a tick; instruments, candles and context come from Delta's REST API. Instruments: `BTCUSD`, `XAUTUSD`.",
       "auth": {
         "type": "noauth"
       },
@@ -427,6 +427,130 @@
           ]
         },
         {
+          "name": "Instruments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/instruments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "instruments"
+              ]
+            },
+            "description": "Contract specs of the followed instruments (`BTCUSD`, `XAUTUSD`): tick size, contract value, tradable. The frontend formats prices to `tickSize`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with the instrument list\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const list = pm.response.json();",
+                  "    pm.expect(list).to.be.an(\"array\");",
+                  "    list.forEach(i => pm.expect(i).to.have.property(\"tickSize\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Candles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/candles/{{symbol}}?timeframe=1h&limit=300",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "candles",
+                "{{symbol}}"
+              ],
+              "query": [
+                {
+                  "key": "timeframe",
+                  "value": "1h",
+                  "description": "One of 5m, 15m, 1h, 4h, 1d (default 1h)."
+                },
+                {
+                  "key": "limit",
+                  "value": "300",
+                  "description": "Number of candles, 1 to 1000 (default 300)."
+                }
+              ]
+            },
+            "description": "Candle history for the chart, oldest first. `time` is epoch seconds; prices are strings to keep full precision. 400 for an unknown timeframe or a limit outside 1 to 1000."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with candles, oldest first\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const bars = pm.response.json();",
+                  "    pm.expect(bars).to.be.an(\"array\");",
+                  "    for (let i = 1; i < bars.length; i++) {",
+                  "        pm.expect(bars[i].time).to.be.above(bars[i - 1].time);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Market context",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/context/{{symbol}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "context",
+                "{{symbol}}"
+              ]
+            },
+            "description": "Funding rate and open interest that the AI sees with each candle. `available` is false when Delta did not answer; the other fields are then null."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with funding and open interest\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.symbol).to.eql(pm.environment.get(\"symbol\").toUpperCase());",
+                  "    pm.expect(body).to.have.property(\"available\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Price stream (SSE)",
           "request": {
             "method": "GET",
@@ -450,6 +574,103 @@
             },
             "description": "Server-sent events: one `status` and one `ticker` event per instrument straight away, then every update. Postman shows events as they arrive; press **Cancel** to close the stream. From a terminal: `curl -N {{baseUrl}}/api/v1/market/stream`."
           }
+        }
+      ]
+    },
+    {
+      "name": "Insights",
+      "description": "AI decisions (`/api/v1/insights`), one per closed candle: a SIGNAL with code-set entry, stop and targets plus its paper-trade result, or a SKIPPED setup with the reason. Needs a token: run **Auth → Log in** first. Empty until the analysis has run on at least one closed candle.",
+      "item": [
+        {
+          "name": "Decisions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/decisions?symbol={{symbol}}&outcome=SIGNAL&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "decisions"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "{{symbol}}",
+                  "description": "Only this instrument (optional)."
+                },
+                {
+                  "key": "outcome",
+                  "value": "SIGNAL",
+                  "description": "SIGNAL or SKIPPED (optional)."
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Maximum rows, 1 to 500 (default 100)."
+                }
+              ]
+            },
+            "description": "Newest decisions first. Filters are optional; untick a query param to drop it. The test saves the newest id as `decisionId` for the next request. 400 for an unknown outcome or a limit outside 1 to 500."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with decisions, newest first\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const list = pm.response.json();",
+                  "    pm.expect(list).to.be.an(\"array\");",
+                  "    if (list.length > 0) {",
+                  "        pm.environment.set(\"decisionId\", list[0].id);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Decision by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/decisions/{{decisionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "decisions",
+                "{{decisionId}}"
+              ]
+            },
+            "description": "Everything behind one decision: indicators, regime, funding/OI context, Claude's judgement, the plan with its paper-trade state (status, result in R, best target) and the tracker steps. Run **Decisions** first so `decisionId` is set. 404 for an unknown id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with the decision\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(String(body.summary.id)).to.eql(String(pm.environment.get(\"decisionId\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },

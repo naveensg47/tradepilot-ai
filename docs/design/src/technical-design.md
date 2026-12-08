@@ -252,7 +252,7 @@ All endpoints are under `/api/v1` and return RFC 7807 problem details on error (
 | Limits | Stream closes after 30 min (the browser reconnects); at most 100 open streams until authentication exists |
 | Threading | One `sse-sender` thread writes to all clients, so a slow browser never blocks the exchange feed |
 
-The full planned API (auth, profile, signals, approvals, positions, orders, journal, admin kill switch) is listed in section 9 of the original TDD and will be added module by module. ADR-0014 adds, in Phase 2: decision SSE events, `GET/PUT /api/v1/discipline` (a looser value returns `202` with the time it applies), `POST /api/v1/autopilot/mode`, `POST /api/v1/autopilot/kill`, `GET /api/v1/autopilot/status` and `GET /api/v1/trades/managed`.
+The full planned API (auth, profile, signals, approvals, positions, orders, journal, admin kill switch) is listed in section 9 of the original TDD and will be added module by module. ADR-0014 adds, in Phase 2: decision SSE events, `GET/PUT /api/v1/discipline` (a looser value returns `202` with the time it applies), `POST /api/v1/autopilot/mode`, `POST /api/v1/autopilot/kill`, `GET /api/v1/autopilot/status` and `GET /api/v1/trades/managed`. ADR-0020 adds to Phase 2b: `checklistScore` and `checklist` (items with `PASS`, `FAIL` or `NA`) on every decision and signal response; `latency` (`p95Ms`, `lastTickAgeMs`, `state`) in `GET /api/v1/autopilot/status`; and a kill switch response that lists cancelled orders, closed positions and failures (`POST /api/v1/autopilot/kill` is idempotent). Phase 3 adds `GET /api/v1/what-if/{week}`. Phase 4 adds `/api/v1/sleep` (start, schedule, status) and the Telegram `/panic` command.
 
 # Frontend design
 
