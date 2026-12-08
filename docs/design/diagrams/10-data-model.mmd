@@ -56,6 +56,8 @@ erDiagram
     }
     SIGNAL {
         bigserial id PK
+        int checklist_score "2b: 0-100, ADR-0020"
+        jsonb checklist "2b: items pass, fail, n.a."
         bigint analysis_run_id FK
         text direction
         numeric entry_price
@@ -77,3 +79,5 @@ erDiagram
     APP_USER ||--o{ DAILY_DEBRIEF : "reads each evening"
     APP_USER ||--o{ SHADOW_TRADE : "compared with"
     TRADE_DECISION ||--o| SHADOW_TRADE : "simulated as"
+    APP_USER ||--o{ SLEEP_SESSION : "sleeps (Phase 4)"
+    APP_USER ||--o{ WHAT_IF_REPORT : "weekly (Phase 3)"

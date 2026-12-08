@@ -439,9 +439,9 @@ def ai_insights() -> Canvas:
             [["66,950", "66,000", "67,900", "68,850", "69,800", "1 : 2.0", "10 (0.5%)"]])
     c.chart(rx + 14, TOP + 276, rw - 28, 200, "Chart with entry, stop and targets drawn", candles=True)
     c.rect(rx + 14, TOP + 490, rw - 28, 40, fill="#dcfce7", stroke="#16a34a")
-    c.text(rx + 26, TOP + 515, "Discipline: ✓ ACTIVE · trade 2 of 4 · loss limit 18% used · no event in 30 min",
-           size=13, color="#166534")
-    c.text(rx + 14, TOP + 560, "Decision: taken by Autopilot at 12:00:07 · bracket order filled → Positions & Orders",
+    c.text(rx + 26, TOP + 515, "Score 78 · trend ✓ R:R ✓ AI ✓ volume ✓ RSI ✓ funding ✓ OI ✗ event ✓ news n/a",
+           size=13, color="#166534", weight="bold")
+    c.text(rx + 14, TOP + 560, "Discipline ✓ ACTIVE · score ≥ 60 ✓ · feed lag 180 ms ✓ → taken 12:00:07 → Positions",
            size=13, color=ACCENT)
     c.rect(rx + 14, TOP + 576, rw - 28, 36, fill="#ffffff", dash=True)
     c.text(rx + 26, TOP + 599, "Approve-each-trade mode (optional, Phase 4): Approve and place · Reject",
@@ -511,7 +511,7 @@ def settings() -> Canvas:
                             "Security"], active=0)
     half = (CONTENT_W - 16) / 2
     y = TOP + 48
-    c.panel(CONTENT_X, y, half, 470, "Discipline limits")
+    c.panel(CONTENT_X, y, half, 528, "Discipline limits")
     c.field(CONTENT_X + 16, y + 66, half - 32, "Trading mode", "Autopilot (testnet) ▾")
     c.field(CONTENT_X + 16, y + 128, (half - 44) / 2, "Daily loss limit (% equity)", "3.0")
     c.field(CONTENT_X + 28 + (half - 44) / 2, y + 128, (half - 44) / 2, "Max trades per day", "4")
@@ -519,24 +519,27 @@ def settings() -> Canvas:
     c.field(CONTENT_X + 28 + (half - 44) / 2, y + 190, (half - 44) / 2, "Max open positions", "2")
     c.field(CONTENT_X + 16, y + 252, (half - 44) / 2, "Cooldown after losses in a row", "2 → 60 min")
     c.field(CONTENT_X + 28 + (half - 44) / 2, y + 252, (half - 44) / 2, "Event blackout (min)", "30 / 30")
-    c.text(CONTENT_X + 16, y + 316, "Always on: no size increase after a loss · stop on the exchange", size=12,
-           color=MUTED)
-    c.button(CONTENT_X + 16, y + 336, 120, "Save", primary=True)
-    c.rect(CONTENT_X + 16, y + 386, half - 32, 66, fill=NOTE_FILL, stroke=NOTE_LINE)
-    c.text(CONTENT_X + 28, y + 410, "Pending: daily loss limit 3% → 4% (looser)", size=13, weight="bold", color="#5c4a00")
-    c.text(CONTENT_X + 28, y + 432, "Applies at the next reset, 00:00 IST · Cancel", size=12, color="#5c4a00")
+    c.field(CONTENT_X + 16, y + 314, (half - 44) / 2, "Minimum checklist score (2b)", "60")
+    c.field(CONTENT_X + 28 + (half - 44) / 2, y + 314, (half - 44) / 2, "Sleep mode (Phase 4)", "23:30 → 07:00 IST")
+    c.text(CONTENT_X + 16, y + 378, "Always on: no size increase after a loss · stop on the exchange · latency watchdog",
+           size=12, color=MUTED)
+    c.button(CONTENT_X + 16, y + 398, 120, "Save", primary=True)
+    c.rect(CONTENT_X + 16, y + 446, half - 32, 66, fill=NOTE_FILL, stroke=NOTE_LINE)
+    c.text(CONTENT_X + 28, y + 470, "Pending: daily loss limit 3% → 4% (looser)", size=13, weight="bold", color="#5c4a00")
+    c.text(CONTENT_X + 28, y + 492, "Applies at the next reset, 00:00 IST · Cancel", size=12, color="#5c4a00")
     rx = CONTENT_X + half + 16
-    c.panel(rx, y, half, 470, "Today")
+    c.panel(rx, y, half, 528, "Today")
     c.text(rx + 16, y + 56, "State: ACTIVE", size=16, weight="bold", color="#166534")
     for i, (k, v) in enumerate([("Loss limit used", "18% of 3%"), ("Trades", "2 of 4"), ("Losses in a row", "1 of 2"),
-                                ("Next high-impact event", "US CPI 19:00 IST"), ("Daily reset", "00:00 IST")]):
+                                ("Next high-impact event", "US CPI 19:00 IST"), ("Feed lag (p95, 10 s)", "180 ms"),
+                                ("Daily reset", "00:00 IST")]):
         c.text(rx + 16, y + 96 + i * 30, k, size=13, color=MUTED)
         c.text(rx + half - 16, y + 96 + i * 30, v, size=13, anchor="end")
-    c.note(rx + 16, y + 270, half - 32, ["Tighten now, loosen tomorrow: a stricter limit",
+    c.note(rx + 16, y + 300, half - 32, ["Tighten now, loosen tomorrow: a stricter limit",
                                           "applies at once; a looser one waits for the",
                                           "next daily reset. There is no override button.",
                                           "Every change is logged."])
-    c.note(CONTENT_X, y + 486, CONTENT_W, [
+    c.note(CONTENT_X, y + 544, CONTENT_W, [
         "Other tabs: Event calendar (admin adds high-impact events; automatic feed Phase 3) · Exchange connections",
         "(Phase 2 uses the testnet key in .env; per-user encrypted keys Phase 4) · Notifications (Telegram, Phase 4)."])
     return c
@@ -550,7 +553,7 @@ def autopilot() -> Canvas:
     tw = (CONTENT_W - 4 * 16) / 5
     for i, (label, value, sub) in enumerate([
         ("Mode", "AUTOPILOT", "Testnet · strategy v3"),
-        ("Discipline state", "ACTIVE", "Resets 00:00 IST"),
+        ("Discipline state", "ACTIVE", "Feed lag 180 ms · reset 00:00"),
         ("Today's P&L", "+₹ 1,250", "+1.25%"),
         ("Loss limit used", "18%", "of 3% (₹ 3,000)"),
         ("Trades today", "2 of 4", "Losses in a row: 1 of 2"),
@@ -566,7 +569,7 @@ def autopilot() -> Canvas:
     lw = CONTENT_W * 0.64
     c.panel(CONTENT_X, y, lw, HEIGHT - y - 20, "Decision feed (every candle close)")
     for i, (t, s, col) in enumerate([
-        ("12:00", "BTCUSD long TAKEN · conviction 72% · R:R 2.0 · size 10 (0.5%)", "#166534"),
+        ("12:00", "BTCUSD long TAKEN · score 78 · R:R 2.0 · size 10 (0.5%)", "#166534"),
         ("11:00", "XAUTUSD SKIPPED · regime CHAOTIC (ATR 97th percentile)", MUTED),
         ("10:00", "BTCUSD SKIPPED · R:R 1.2 below 1.5", MUTED),
         ("09:00", "XAUTUSD VETOED · event blackout: US CPI 09:30", "#b45309"),
@@ -625,6 +628,85 @@ def debrief() -> Canvas:
     return c
 
 
+def panic_phone() -> Canvas:
+    """Phone panic button (Phase 4): the phone-first /panic page and the Telegram /panic command."""
+    c = Canvas("Panic button on the phone")
+    c.rect(0, 0, WIDTH, HEIGHT, fill=FILL, stroke=FILL, rx=0)
+    c.text(40, 50, "Panic button: one tap from the phone (Phase 4)", size=22, weight="bold")
+    c.phase_badge("Phase 4 (web kill switch Phase 2b)")
+    # Phone 1: /panic page (PWA)
+    px, pw, ph = 80, 320, 640
+    c.rect(px, 110, pw, ph, fill="#ffffff", stroke=INK, rx=36, width=2)
+    c.text(px + pw / 2, 150, "TradePilot · /panic", size=14, color=MUTED, anchor="middle")
+    c.rect(px + 24, 170, pw - 48, 26, fill="#2d6aa3", stroke="#2d6aa3", rx=13)
+    c.text(px + pw / 2, 188, "TESTNET · AUTOPILOT ON", size=12, color="#ffffff", weight="bold", anchor="middle")
+    for i, (k, v) in enumerate([("Open positions", "2"), ("Open orders", "3"), ("Unrealised P&L", "+₹ 1,450"),
+                                ("At risk if stops hit", "₹ 980")]):
+        c.text(px + 28, 236 + i * 30, k, size=14, color=MUTED)
+        c.text(px + pw - 28, 236 + i * 30, v, size=14, anchor="end")
+    c.rect(px + 40, 380, pw - 80, pw - 80, fill="#dc2626", stroke="#991b1b", rx=120, width=3)
+    c.text(px + pw / 2, 500, "PANIC", size=34, color="#ffffff", weight="bold", anchor="middle")
+    c.text(px + pw / 2, 530, "close all · stop autopilot", size=13, color="#ffffff", anchor="middle")
+    c.text(px + pw / 2, 660, "Tap, then hold 2 s to confirm", size=13, color=MUTED, anchor="middle")
+    c.text(px + pw / 2, 686, "Locks trading until 00:00 IST", size=13, color=MUTED, anchor="middle")
+    # Phone 2: Telegram
+    tx = 480
+    c.rect(tx, 110, pw, ph, fill="#ffffff", stroke=INK, rx=36, width=2)
+    c.text(tx + pw / 2, 150, "Telegram · TradePilot bot", size=14, color=MUTED, anchor="middle")
+    c.rect(tx + pw - 128, 180, 100, 34, fill=ACCENT_LIGHT, stroke=ACCENT, rx=14)
+    c.text(tx + pw - 78, 202, "/panic", size=14, color=ACCENT, weight="bold", anchor="middle")
+    c.rect(tx + 24, 232, pw - 80, 120, fill=FILL, stroke=LINE, rx=14)
+    for i, line in enumerate(["Close 2 positions, cancel 3", "orders and stop the autopilot", "until 00:00 IST?"]):
+        c.text(tx + 40, 262 + i * 24, line, size=14)
+    c.rect(tx + 24, 362, pw - 80, 40, fill="#dc2626", stroke="#dc2626", rx=10)
+    c.text(tx + 24 + (pw - 80) / 2, 388, "Yes, close everything", size=14, color="#ffffff", weight="bold", anchor="middle")
+    c.text(tx + 40, 422, "Button expires in 60 s", size=12, color=MUTED)
+    c.rect(tx + 24, 446, pw - 80, 120, fill=FILL, stroke=LINE, rx=14)
+    for i, line in enumerate(["Done in 2.4 s:", "✓ 3 orders cancelled", "✓ 2 positions closed", "Autopilot KILLED until 00:00"]):
+        c.text(tx + 40, 474 + i * 22, line, size=14, color="#166534" if i else INK)
+    # Notes
+    nx = 880
+    c.note(nx, 120, 360, ["Same idempotent endpoint as the web kill", "switch: POST /api/v1/autopilot/kill.",
+                           "Pressing twice is safe."])
+    c.note(nx, 210, 360, ["Phone page: installable to the home screen", "(PWA), needs a signed-in session, shows",
+                           "exposure first so the tap is informed."])
+    c.note(nx, 300, 360, ["Telegram: only the linked chat and user id", "are accepted. The reply lists what was",
+                           "cancelled and closed, or what failed."])
+    c.note(nx, 390, 360, ["Sleep mode alerts (Phase 4) end with a", "'/panic' hint, so the button is one tap", "away when something unusual happens."])
+    return c
+
+
+def what_if() -> Canvas:
+    """Weekly what-if report (Phase 3): recorded decisions replayed under other rules."""
+    c = Canvas("What if report")
+    c.shell("strategies", "Strategies & Backtest › What if")
+    c.phase_badge("Phase 3 (Telegram Phase 4)")
+    c.tabs(CONTENT_X, TOP, ["Backtest", "What if (weekly)", "Versions"], active=1)
+    c.text(CONTENT_X, TOP + 66, "Week 30 Nov → 06 Dec · 31 decisions with a plan replayed · 9 AI NO_TRADE not replayable",
+           size=13, color=MUTED)
+    tw = (CONTENT_W - 3 * 16) / 4
+    for i, (k, v, sub) in enumerate([("Actual (autopilot)", "+1.9 R", "6 trades · DD −1.2 R"),
+                                     ("Every signal", "−0.8 R", "17 trades · DD −4.1 R"),
+                                     ("High score only (≥ 75)", "+2.6 R", "4 trades · DD −0.9 R"),
+                                     ("None", "0 R", "0 trades")]):
+        c.tile(CONTENT_X + i * (tw + 16), TOP + 82, tw, k, v, sub)
+    lw = CONTENT_W * 0.62
+    c.chart(CONTENT_X, TOP + 186, lw, 290, "Equity curves: actual · every signal · high score · none")
+    rx = CONTENT_X + lw + 16
+    rw = CONTENT_W - lw - 16
+    c.panel(rx, TOP + 186, rw, 290, "Minimum score sweep")
+    c.table(rx + 14, TOP + 226, rw - 28, ["Min score", "Trades", "Result", "DD"],
+            [["50", "12", "+0.4 R", "−2.6 R"], ["60 (now)", "6", "+1.9 R", "−1.2 R"],
+             ["70", "5", "+2.3 R", "−1.0 R"], ["80", "2", "+1.1 R", "−0.5 R"]])
+    c.panel(CONTENT_X, TOP + 492, CONTENT_W, HEIGHT - TOP - 512, "Findings (proposals only)")
+    c.text(CONTENT_X + 14, TOP + 536, "• A minimum score of 70 beat 60 in 5 of the last 8 weeks. Proposal: test min score 70 "
+           "as strategy v4.", size=13)
+    c.text(CONTENT_X + 14, TOP + 562, "• Every signal lost money: the discipline layer and score filter earned their keep "
+           "this week.", size=13)
+    c.button(WIDTH - 24 - 240, HEIGHT - 76, 216, "Send proposal to backtest")
+    return c
+
+
 PAGES = {
     "01-login": login,
     "02-dashboard": dashboard,
@@ -638,6 +720,8 @@ PAGES = {
     "10-settings": settings,
     "11-autopilot": autopilot,
     "12-daily-debrief": debrief,
+    "13-panic-phone": panic_phone,
+    "14-what-if": what_if,
 }
 
 

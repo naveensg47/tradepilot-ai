@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" font-family="Arial, Helvetica, sans-serif">
+  <title>What if report</title>
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <rect x="0" y="0" width="1280" height="56" rx="0" fill="#1f4e79" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="24" y="35" font-size="18" fill="#ffffff" font-weight="bold" text-anchor="start">TradePilot AI</text>
+  <rect x="300" y="12" width="400" height="32" rx="16" fill="#ffffff" stroke="#ffffff" stroke-width="1.2"/>
+  <text x="318" y="33" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Search instruments (BTCUSD, XAUTUSD...)</text>
+  <rect x="716" y="13" width="130" height="30" rx="15" fill="#dc2626" stroke="#dc2626" stroke-width="1.2"/>
+  <text x="781" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">■ Kill switch</text>
+  <rect x="860" y="15" width="120" height="26" rx="13" fill="#2d6aa3" stroke="#2d6aa3" stroke-width="1.2"/>
+  <text x="920" y="33" font-size="12" fill="#ffffff" font-weight="bold" text-anchor="middle">TESTNET</text>
+  <text x="1000" y="33" font-size="13" fill="#bbf7d0" font-weight="normal" text-anchor="start">● Live</text>
+  <text x="1080" y="33" font-size="15" fill="#ffffff" font-weight="normal" text-anchor="start">🔔</text>
+  <text x="1120" y="33" font-size="14" fill="#ffffff" font-weight="normal" text-anchor="start">Naveen ▾</text>
+  <rect x="0" y="56" width="210" height="744" rx="0" fill="#f3f4f6" stroke="#f3f4f6" stroke-width="1.2"/>
+  <text x="26" y="98" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Dashboard</text>
+  <text x="26" y="142" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Autopilot</text>
+  <text x="26" y="186" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Markets</text>
+  <text x="26" y="230" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">AI Insights</text>
+  <text x="26" y="274" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Positions &amp; Orders</text>
+  <text x="26" y="318" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Trade</text>
+  <rect x="10" y="340" width="190" height="34" rx="6" fill="#dbe9f6" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="26" y="362" font-size="14" fill="#1f4e79" font-weight="bold" text-anchor="start">Strategies &amp; Backtest</text>
+  <text x="26" y="406" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Portfolio / Reports</text>
+  <text x="26" y="450" font-size="14" fill="#1a1a1a" font-weight="normal" text-anchor="start">Settings</text>
+  <text x="26" y="776" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Feed: Delta ● connected</text>
+  <text x="234" y="98" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">Strategies &amp; Backtest › What if</text>
+  <rect x="1044.8" y="70" width="211.20000000000002" height="26" rx="13" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="1150.3999999999999" y="88" font-size="12" fill="#1f4e79" font-weight="bold" text-anchor="middle">Phase 3 (Telegram Phase 4)</text>
+  <text x="244" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Backtest</text>
+  <text x="332.8" y="144" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="start">What if (weekly)</text>
+  <line x1="326.8" y1="154" x2="462.4" y2="154" stroke="#1f4e79" stroke-width="3"/>
+  <text x="482.4" y="144" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Versions</text>
+  <line x1="234" y1="155" x2="561.1999999999999" y2="155" stroke="#9ca3af" stroke-width="1.0"/>
+  <text x="234" y="192" font-size="13" fill="#6b7280" font-weight="normal" text-anchor="start">Week 30 Nov → 06 Dec · 31 decisions with a plan replayed · 9 AI NO_TRADE not replayable</text>
+  <rect x="234.0" y="208" width="243.5" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248.0" y="232" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Actual (autopilot)</text>
+  <text x="248.0" y="264" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">+1.9 R</text>
+  <text x="248.0" y="284" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">6 trades · DD −1.2 R</text>
+  <rect x="493.5" y="208" width="243.5" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="507.5" y="232" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Every signal</text>
+  <text x="507.5" y="264" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">−0.8 R</text>
+  <text x="507.5" y="284" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">17 trades · DD −4.1 R</text>
+  <rect x="753.0" y="208" width="243.5" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="767.0" y="232" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">High score only (≥ 75)</text>
+  <text x="767.0" y="264" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">+2.6 R</text>
+  <text x="767.0" y="284" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">4 trades · DD −0.9 R</text>
+  <rect x="1012.5" y="208" width="243.5" height="86" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="1026.5" y="232" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">None</text>
+  <text x="1026.5" y="264" font-size="22" fill="#1a1a1a" font-weight="bold" text-anchor="start">0 R</text>
+  <text x="1026.5" y="284" font-size="11" fill="#6b7280" font-weight="normal" text-anchor="start">0 trades</text>
+  <rect x="234" y="312" width="633.64" height="290" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248" y="334" font-size="12" fill="#6b7280" font-weight="normal" text-anchor="start">Equity curves: actual · every signal · high score · none</text>
+  <line x1="248" y1="578" x2="807.64" y2="578" stroke="#9ca3af" stroke-width="1.0"/>
+  <line x1="807.64" y1="348" x2="807.64" y2="578" stroke="#9ca3af" stroke-width="1.0"/>
+  <polyline points="254,474 293,491 332,458 370,481 409,440 448,428 487,452 526,417 565,435 603,406 642,424 681,445 720,431 759,412 798,399" fill="none" stroke="#1f4e79" stroke-width="2"/>
+  <rect x="883.64" y="312" width="372.36" height="290" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="897.64" y="336" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Minimum score sweep</text>
+  <rect x="897.64" y="352" width="344.36" height="30" rx="0" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="907.64" y="372" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Min score</text>
+  <text x="993.73" y="372" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Trades</text>
+  <text x="1079.82" y="372" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">Result</text>
+  <text x="1165.9099999999999" y="372" font-size="12" fill="#6b7280" font-weight="bold" text-anchor="start">DD</text>
+  <text x="907.64" y="402" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">50</text>
+  <text x="993.73" y="402" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">12</text>
+  <text x="1079.82" y="402" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">+0.4 R</text>
+  <text x="1165.9099999999999" y="402" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">−2.6 R</text>
+  <line x1="897.64" y1="412" x2="1242.0" y2="412" stroke="#9ca3af" stroke-width="1.0"/>
+  <text x="907.64" y="432" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">60 (now)</text>
+  <text x="993.73" y="432" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">6</text>
+  <text x="1079.82" y="432" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">+1.9 R</text>
+  <text x="1165.9099999999999" y="432" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">−1.2 R</text>
+  <line x1="897.64" y1="442" x2="1242.0" y2="442" stroke="#9ca3af" stroke-width="1.0"/>
+  <text x="907.64" y="462" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">70</text>
+  <text x="993.73" y="462" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">5</text>
+  <text x="1079.82" y="462" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">+2.3 R</text>
+  <text x="1165.9099999999999" y="462" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">−1.0 R</text>
+  <line x1="897.64" y1="472" x2="1242.0" y2="472" stroke="#9ca3af" stroke-width="1.0"/>
+  <text x="907.64" y="492" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">80</text>
+  <text x="993.73" y="492" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">2</text>
+  <text x="1079.82" y="492" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">+1.1 R</text>
+  <text x="1165.9099999999999" y="492" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">−0.5 R</text>
+  <line x1="897.64" y1="502" x2="1242.0" y2="502" stroke="#9ca3af" stroke-width="1.0"/>
+  <rect x="234" y="618" width="1022" height="162" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.2"/>
+  <text x="248" y="642" font-size="14" fill="#1a1a1a" font-weight="bold" text-anchor="start">Findings (proposals only)</text>
+  <text x="248" y="662" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">• A minimum score of 70 beat 60 in 5 of the last 8 weeks. Proposal: test min score 70 as strategy v4.</text>
+  <text x="248" y="688" font-size="13" fill="#1a1a1a" font-weight="normal" text-anchor="start">• Every signal lost money: the discipline layer and score filter earned their keep this week.</text>
+  <rect x="1016" y="724" width="216" height="34" rx="6" fill="#ffffff" stroke="#1f4e79" stroke-width="1.2"/>
+  <text x="1124.0" y="746.0" font-size="13" fill="#1f4e79" font-weight="bold" text-anchor="middle">Send proposal to backtest</text>
+</svg>
