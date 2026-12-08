@@ -76,7 +76,9 @@ class DeltaWebSocketStreamTest {
 
   @Test
   void aGenericSubscriptionErrorRefusesThePendingChannelAfterItsTimeout() {
-    start(Duration.ofSeconds(30), Duration.ofMillis(100));
+    // The timeout must outlast the test thread sending the ticker ack and the error; at 100 ms a
+    // busy CI machine could time out v2/ticker first and move the plan past the channel under test.
+    start(Duration.ofSeconds(30), Duration.ofSeconds(1));
     FakeSocket socket = connector.awaitConnection(1);
     socket.receive(ack("v2/ticker"));
 
@@ -84,7 +86,7 @@ class DeltaWebSocketStreamTest {
     socket.receive(
         "{\"message\":\"Subscription forbidden: Invalid channel array\",\"type\":\"error\"}");
 
-    await().atMost(Duration.ofSeconds(2)).until(() -> socket.sent.contains(subscribe("ob_l1")));
+    await().atMost(Duration.ofSeconds(5)).until(() -> socket.sent.contains(subscribe("ob_l1")));
     assertThat(socket.sent).doesNotContain(subscribe("all_trades"));
   }
 
