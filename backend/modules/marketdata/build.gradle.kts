@@ -10,6 +10,8 @@ dependencies {
     implementation("tools.jackson.core:jackson-databind")
     implementation("org.slf4j:slf4j-api")
     implementation(libs.shedlock.spring)
+    // Latency watchdog exports the feed lag as a timer (tradepilot.feed.lag).
+    implementation("io.micrometer:micrometer-core")
 
     // RedisLatestPriceStoreIT: a real Redis in Docker via Testcontainers.
     testImplementation("io.lettuce:lettuce-core")
