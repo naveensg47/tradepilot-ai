@@ -98,6 +98,13 @@ the ticker that had worked for weeks. Lessons:
 - **Make the truth visible.** The log now prints `Delta live feeds: [...]` and the first raw
   message per kind, so you can see what the exchange really sent.
 
+**Second lesson (same day):** after the split, prices flowed for a few seconds and then stopped,
+while heartbeats kept arriving. A refused subscribe seems to make Delta drop the socket's other
+subscriptions. Two changes: the probing connection is thrown away and a clean one subscribes only
+known-good names in one message, and a *data* watchdog (not just a heartbeat watchdog)
+reconnects if prices stop. "Connected" and "receiving what you need" are different health
+signals, so watch both.
+
 Why the chart and card disagreed: with the feed dead, the card showed the 5-minute-old REST seed
 (marked Stale), while the chart reloads candles from Delta every minute and ignores ticks older
 than its last candle. Once ticks flow again both show the same last traded price.
