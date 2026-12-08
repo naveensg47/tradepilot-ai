@@ -2,21 +2,26 @@ import { Suspense } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
+import { AutopilotStatusPill } from './AutopilotStatusPill'
 import { FeedStatusBadge } from './FeedStatusBadge'
+import { KillSwitchButton } from './KillSwitchButton'
 
 /**
  * Pages in the sidebar, in sitemap order. Per ADR-0011 an entry appears only once its page is
- * built: Autopilot, Positions & Orders and Settings join in Phases 2b and 2c.
+ * built: Positions & Orders joins in Phase 2c.
  */
 const NAV_ITEMS = [
+  { to: '/autopilot', label: 'Autopilot' },
   { to: '/markets', label: 'Markets' },
   { to: '/insights', label: 'AI Insights' },
+  { to: '/settings/discipline', label: 'Settings' },
 ] as const
 
 /**
  * Layout of every signed-in page (ADR-0011): a top bar with the product name, the TESTNET badge,
  * the live feed status and the user menu; a left sidebar with the pages; and the page itself.
- * The kill switch joins the top bar with the discipline layer in Phase 2b.
+ * The top bar also shows the autopilot's state and the kill switch (Phase 2b), reachable from
+ * every page.
  */
 export function AppShell() {
   const { user, signOut } = useAuth()
@@ -33,8 +38,10 @@ export function AppShell() {
         >
           TESTNET
         </span>
+        <AutopilotStatusPill />
         <div className="ml-auto flex items-center gap-4">
           <FeedStatusBadge status={status} connection={connection} />
+          <KillSwitchButton />
           <span className="hidden text-sm text-slate-400 sm:inline">{user?.email}</span>
           <button
             type="button"
