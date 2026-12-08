@@ -30,6 +30,14 @@ describe('PriceCard', () => {
     expect(screen.getByText('1')).toBeInTheDocument()
     expect(screen.getByText('2 s ago')).toBeInTheDocument()
     expect(screen.queryByText('Stale')).not.toBeInTheDocument()
+    expect(screen.getByTestId('feed-delay')).toHaveTextContent('—')
+  })
+
+  it('shows the feed delay of a live update', () => {
+    const state = applyTicker({}, base, Date.parse(base.timestamp!) + 85).BTCUSD
+    render(<PriceCard state={state} selected={false} onSelect={() => {}} nowMillis={NOW} />)
+
+    expect(screen.getByTestId('feed-delay')).toHaveTextContent('85 ms')
   })
 
   it('rounds prices to the tick size', () => {

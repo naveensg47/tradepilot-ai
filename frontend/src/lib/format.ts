@@ -121,3 +121,18 @@ export function formatAge(iso: string | null, nowMillis = Date.now()): string {
   }
   return `${Math.floor(seconds / 3600)} h ago`
 }
+
+/**
+ * Formats a feed delay for traders: milliseconds below one second, then seconds with one decimal.
+ *
+ * @param ms delay in milliseconds, or null when unknown
+ */
+export function formatDelay(ms: number | null): string {
+  if (ms == null || Number.isNaN(ms)) {
+    return PLACEHOLDER
+  }
+  if (ms < 1000) {
+    return `${Math.round(ms)} ms`
+  }
+  return `${(ms / 1000).toFixed(1)} s`
+}
