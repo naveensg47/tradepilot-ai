@@ -1,0 +1,140 @@
+package ai.tradepilot.risk.discipline;
+
+import ai.tradepilot.marketdata.health.LatencyWatchdog;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * The single door every trade goes through (ADR-0014: "discipline has the final say"). It runs the
+ * account's discipline state and the per-trade checks, and collects every reason rather than
+ * stopping at the first, so the user sees the full picture:
+ *
+ * <ul>
+ *   <li>the account must be {@link DisciplineState#ACTIVE};
+ *   <li>fewer open trades than allowed, and none on the same instrument;
+ *   <li>checklist score at or above the account's minimum (ADR-0020);
+ *   <li>decision freshness: at most 60 s since the candle closed;
+ *   <li>a live price for the instrument in the last 5 s.
+ * </ul>
+ *
+ * <p>It also caps the risk: the account's risk per trade, and after a losing trade never more than
+ * that trade risked ("no size increase after a loss"). There is no override parameter, on purpose.
+ */
+@Service
+public class PreTradeGate {
+
+  private static final Logger log = LoggerFactory.getLogger(PreTradeGate.class);
+
+  private final DisciplineEngine engine;
+  private final TradeLedger ledger;
+  private final LatencyWatchdog watchdog;
+  private final DisciplineProperties properties;
+  private final Clock clock;
+
+  /**
+   * @param engine discipline state of the account
+   * @param ledger trades taken
+   * @param watchdog per-instrument price freshness
+   * @param properties freshness limits
+   * @param clock time source
+   */
+  public PreTradeGate(
+      DisciplineEngine engine,
+      TradeLedger ledger,
+      LatencyWatchdog watchdog,
+      DisciplineProperties properties,
+      Clock clock) {
+    this.engine = engine;
+    this.ledger = ledger;
+    this.watchdog = watchdog;
+    this.properties = properties;
+    this.clock = clock;
+  }
+
+  /**
+   * Checks one trade for one account.
+   *
+   * @param userId account owner
+   * @param request the trade
+   * @return the verdict with every veto
+   */
+  public PreTradeVerdict check(UUID userId, PreTradeRequest request) {
+    DisciplineStatus status = engine.evaluate(userId);
+    DisciplineSettings s = status.settings();
+    Instant now = clock.instant();
+    List<Veto> vetoes = new ArrayList<>();
+
+    if (!status.active()) {
+      vetoes.add(new Veto(VetoCode.of(status.state()), status.reasons().getFirst()));
+    }
+    List<String> open = ledger.openSymbols(userId);
+    if (open.contains(request.symbol())) {
+      vetoes.add(
+          new Veto(
+              VetoCode.ALREADY_IN_TRADE,
+              "Already in a %s trade; one at a time per market.".formatted(request.symbol())));
+    } else if (open.size() >= s.maxOpenPositions()) {
+      vetoes.add(
+          new Veto(
+              VetoCode.MAX_OPEN_POSITIONS,
+              "%d trades already open (limit %d).".formatted(open.size(), s.maxOpenPositions())));
+    }
+    Integer score = request.checklistScore();
+    if (score == null || score < s.minChecklistScore()) {
+      vetoes.add(
+          new Veto(
+              VetoCode.LOW_SCORE,
+              score == null
+                  ? "Signal has no score."
+                  : "Score %d is below your minimum of %d."
+                      .formatted(score, s.minChecklistScore())));
+    }
+    Duration age = Duration.between(request.candleCloseTime(), now);
+    if (age.compareTo(properties.maxDecisionAge()) > 0) {
+      vetoes.add(
+          new Veto(
+              VetoCode.STALE_DECISION,
+              "Signal is %d s old; the limit is %d s."
+                  .formatted(age.toSeconds(), properties.maxDecisionAge().toSeconds())));
+    }
+    Duration tickAge = watchdog.lastTickAge(request.symbol());
+    if (tickAge == null || tickAge.compareTo(properties.maxTickAge()) > 0) {
+      vetoes.add(
+          new Veto(
+              VetoCode.NO_LIVE_PRICE,
+              tickAge == null
+                  ? "No live %s price yet.".formatted(request.symbol())
+                  : "No live %s price for %d s.".formatted(request.symbol(), tickAge.toSeconds())));
+    }
+
+    BigDecimal risk = s.riskPct().min(DisciplineSetting.RISK_PCT.max());
+    List<TradeLedger.ClosedTrade> last = ledger.recentClosed(userId, 1);
+    if (!last.isEmpty() && last.getFirst().isLoss() && last.getFirst().riskPct() != null) {
+      risk = risk.min(last.getFirst().riskPct());
+    }
+    risk = risk.min(request.requestedRiskPct());
+
+    PreTradeVerdict verdict = new PreTradeVerdict(vetoes.isEmpty(), status.state(), vetoes, risk);
+    if (verdict.allowed()) {
+      log.info(
+          "Pre-trade check PASSED for user {} {} {} (score {}, risk {}%)",
+          userId, request.symbol(), request.direction(), score, risk.toPlainString());
+    } else {
+      log.info(
+          "Pre-trade check VETOED for user {} {} {}: {}",
+          userId,
+          request.symbol(),
+          request.direction(),
+          vetoes.stream().map(v -> v.code().name()).toList());
+    }
+    return verdict;
+  }
+}

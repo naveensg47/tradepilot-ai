@@ -1,0 +1,21 @@
+package ai.tradepilot.risk.discipline;
+
+/** Kinds of rows in the discipline event log. */
+public enum DisciplineEventType {
+  /** The account entered a new {@link DisciplineState}; the reason names why. */
+  STATE_CHANGED,
+  /** The kill switch was pressed. */
+  KILL,
+  /** The user asked to trade again after a kill; it takes effect at the next reset. */
+  RESUME_REQUESTED,
+  /** A requested resume took effect at the reset. */
+  RESUMED,
+  /** A limit was made stricter; applied at once. */
+  SETTING_TIGHTENED,
+  /** A limit was loosened; waiting for the next reset. */
+  SETTING_PENDING,
+  /** A waiting loosening took effect at the reset. */
+  SETTING_APPLIED,
+  /** A waiting loosening was withdrawn or replaced. */
+  SETTING_CANCELLED
+}

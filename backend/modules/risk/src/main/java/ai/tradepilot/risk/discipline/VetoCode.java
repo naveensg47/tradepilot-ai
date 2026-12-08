@@ -1,0 +1,43 @@
+package ai.tradepilot.risk.discipline;
+
+/** Why the pre-trade gate refused a trade. Stored with every check. */
+public enum VetoCode {
+  /** The kill switch holds. */
+  KILLED,
+  /** Daily loss limit or trade count reached. */
+  LOCKED_FOR_DAY,
+  /** Prices lag or stopped. */
+  PAUSED,
+  /** A high-impact event is close. */
+  BLACKOUT,
+  /** A break after losses in a row. */
+  COOLDOWN,
+  /** As many trades open as allowed. */
+  MAX_OPEN_POSITIONS,
+  /** A trade on this instrument is already open. */
+  ALREADY_IN_TRADE,
+  /** The signal's checklist score is below the account's minimum. */
+  LOW_SCORE,
+  /** Too long since the candle closed: the setup is out of date. */
+  STALE_DECISION,
+  /** No recent live price for the instrument. */
+  NO_LIVE_PRICE;
+
+  /**
+   * The veto that a non-active state causes.
+   *
+   * @param state a blocking state
+   * @return the matching code
+   * @throws IllegalArgumentException for {@link DisciplineState#ACTIVE}
+   */
+  public static VetoCode of(DisciplineState state) {
+    return switch (state) {
+      case KILLED -> KILLED;
+      case LOCKED_FOR_DAY -> LOCKED_FOR_DAY;
+      case PAUSED -> PAUSED;
+      case BLACKOUT -> BLACKOUT;
+      case COOLDOWN -> COOLDOWN;
+      case ACTIVE -> throw new IllegalArgumentException("ACTIVE does not veto");
+    };
+  }
+}

@@ -1,0 +1,125 @@
+package ai.tradepilot.risk.discipline;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import ai.tradepilot.common.domain.ExchangeOrder;
+import ai.tradepilot.common.domain.OrderRequest;
+import ai.tradepilot.common.domain.OrderSide;
+import ai.tradepilot.common.domain.OrderState;
+import ai.tradepilot.common.domain.OrderType;
+import ai.tradepilot.common.domain.Position;
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+
+/** Tests the kill switch: order of steps, summary, failures and the delayed resume. */
+class KillSwitchTest extends DisciplineFixture {
+
+  private final ExchangeGateway exchange = mock(ExchangeGateway.class);
+  private KillSwitch killSwitch;
+
+  @BeforeEach
+  void setUp() {
+    killSwitch =
+        new KillSwitch(engine, repository, exchange, DisciplineProperties.defaults(), clock);
+  }
+
+  @Test
+  void closesPositionsReduceOnlyThenCancelsOrders() {
+    when(exchange.getPositions())
+        .thenReturn(List.of(new Position("BTCUSD", 3, new BigDecimal("96000"))))
+        .thenReturn(List.of());
+    when(exchange.getOpenOrders()).thenReturn(List.of(order(9001)));
+
+    KillSummary summary = killSwitch.kill(USER);
+
+    assertThat(summary.closedPositions()).containsExactly("BTCUSD long 3 contracts");
+    assertThat(summary.cancelledOrders()).containsExactly("BTCUSD order 9001");
+    assertThat(summary.failures()).isEmpty();
+    ArgumentCaptor<OrderRequest> close = ArgumentCaptor.forClass(OrderRequest.class);
+    InOrder order = inOrder(exchange);
+    order.verify(exchange).placeOrder(close.capture());
+    order.verify(exchange).cancelOrder("BTCUSD", 9001);
+    assertThat(close.getValue().side()).isEqualTo(OrderSide.SELL);
+    assertThat(close.getValue().type()).isEqualTo(OrderType.MARKET);
+    assertThat(close.getValue().reduceOnly()).isTrue();
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.KILLED);
+  }
+
+  @Test
+  void missingExchangeKeyIsReportedButTheKillHolds() {
+    when(exchange.getPositions())
+        .thenThrow(new IllegalStateException("Delta API credentials are not configured"));
+    when(exchange.getOpenOrders())
+        .thenThrow(new IllegalStateException("Delta API credentials are not configured"));
+
+    KillSummary summary = killSwitch.kill(USER);
+
+    assertThat(summary.failures()).hasSize(2).allMatch(f -> f.contains("no exchange key"));
+    assertThat(repository.profiles.get(USER).killedAt()).isEqualTo(NOW);
+  }
+
+  @Test
+  void pressingTwiceIsSafe() {
+    when(exchange.getPositions()).thenReturn(List.of());
+    when(exchange.getOpenOrders()).thenReturn(List.of());
+
+    killSwitch.kill(USER);
+    KillSummary second = killSwitch.kill(USER);
+
+    assertThat(second.failures()).isEmpty();
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.KILLED);
+  }
+
+  @Test
+  void resumeTakesEffectOnlyAtTheNextReset() {
+    when(exchange.getPositions()).thenReturn(List.of());
+    when(exchange.getOpenOrders()).thenReturn(List.of());
+    killSwitch.kill(USER);
+
+    DisciplineStatus status = killSwitch.requestResume(USER);
+
+    assertThat(status.state()).isEqualTo(DisciplineState.KILLED);
+    assertThat(status.resumeAt()).isEqualTo(NEXT_RESET);
+    clock.set(NEXT_RESET);
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.ACTIVE);
+    assertThat(repository.profiles.get(USER).killedAt()).isNull();
+  }
+
+  @Test
+  void resumeWithoutAKillIsRefused() {
+    assertThatThrownBy(() -> killSwitch.requestResume(USER))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void clientOrderIdFitsDelta() {
+    assertThat(KillSwitch.clientOrderId("XAUTUSD", Instant.parse("2026-12-08T06:00:00Z"), 1))
+        .hasSizeLessThanOrEqualTo(32)
+        .startsWith("kill1-XAUTUSD-");
+  }
+
+  /** An open BTC order. */
+  private static ExchangeOrder order(long id) {
+    return new ExchangeOrder(
+        id,
+        null,
+        "BTCUSD",
+        OrderSide.BUY,
+        OrderType.LIMIT,
+        1,
+        1,
+        BigDecimal.ONE,
+        OrderState.OPEN,
+        NOW);
+  }
+}
