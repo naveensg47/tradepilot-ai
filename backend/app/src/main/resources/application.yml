@@ -65,6 +65,12 @@ tradepilot:
         # India testnet socket. Production: wss://socket.india.delta.exchange
         url: ${DELTA_WS_URL:wss://socket-ind.testnet.deltaex.org}
         heartbeat-timeout: 35s
+        # Channel names differ between Delta hosts and API versions. Each list is tried in order,
+        # one channel per subscribe, until Delta accepts a name (ADR-0021). Empty list = feed off.
+        ticker-channels: v2/ticker,ticker
+        top-of-book-channels: ob_l1,l1_orderbook
+        trade-channels: trades,all_trades
+        subscribe-timeout: 3s
         initial-backoff: 1s
         max-backoff: 30s
   marketdata:

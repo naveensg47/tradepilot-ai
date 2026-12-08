@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -20,30 +21,22 @@ import tools.jackson.databind.node.ObjectNode;
  * server answers with a {@code subscriptions} acknowledgement, then pushes channel updates and a
  * {@code heartbeat} every 30 seconds.
  *
- * <p>Three channels are combined because no single one is both complete and fast (ADR-0021):
- *
- * <ul>
- *   <li>{@code v2/ticker}: everything (last, mark, bid/ask, volume) but only every 5 seconds.
- *   <li>{@code l1_orderbook}: best bid and ask, as soon as they change (up to 10 per second).
- *   <li>{@code all_trades}: every execution the moment it happens, so the freshest last price.
- * </ul>
+ * <p>Three kinds of data are combined because no single channel is both complete and fast
+ * (ADR-0021): the full ticker (every 5 s), the best bid and ask (on change) and trades (as they
+ * happen). Delta knows the same data under different channel names depending on host and API
+ * version, so the decoder accepts every known name and {@link ChannelSubscriptionPlan} finds out
+ * which one the server takes.
  */
 final class DeltaWsCodec {
 
-  /** Channel that pushes the full ticker (last, mark, best bid/ask, volume) every 5 seconds. */
-  static final String TICKER_CHANNEL = "v2/ticker";
+  /** Message types carrying the full ticker (legacy and current names). */
+  static final Set<String> TICKER_TYPES = Set.of("v2/ticker", "ticker");
 
-  /** Channel that pushes the best bid and ask whenever they change. */
-  static final String TOP_OF_BOOK_CHANNEL = "l1_orderbook";
+  /** Message types carrying the best bid and ask. */
+  static final Set<String> TOP_OF_BOOK_TYPES = Set.of("l1_orderbook", "ob_l1");
 
-  /** Channel that pushes every trade execution. */
-  static final String TRADES_CHANNEL = "all_trades";
-
-  /** Snapshot of recent trades sent once after subscribing to {@link #TRADES_CHANNEL}. */
-  static final String TRADES_SNAPSHOT = "all_trades_snapshot";
-
-  /** Channels subscribed for every followed symbol, slowest and most complete first. */
-  static final List<String> CHANNELS = List.of(TICKER_CHANNEL, TOP_OF_BOOK_CHANNEL, TRADES_CHANNEL);
+  /** Message types carrying one trade. */
+  static final Set<String> TRADE_TYPES = Set.of("all_trades", "trades");
 
   private final JsonMapper jsonMapper;
 
@@ -60,18 +53,18 @@ final class DeltaWsCodec {
   }
 
   /**
-   * Builds one subscribe request for all {@link #CHANNELS} of the given symbols.
+   * Builds a subscribe request for one channel. One channel per message, because Delta refuses the
+   * whole message when any channel in it is unknown.
    *
+   * @param channel channel name, for example {@code v2/ticker}
    * @param symbols instrument symbols, for example {@code BTCUSD}
    * @return JSON text to send
    */
-  String subscribeMarketData(Collection<String> symbols) {
+  String subscribe(String channel, Collection<String> symbols) {
     ObjectNode message = jsonMapper.createObjectNode().put("type", "subscribe");
-    var channels = message.putObject("payload").putArray("channels");
-    for (String name : CHANNELS) {
-      ObjectNode channel = channels.addObject().put("name", name);
-      symbols.forEach(channel.putArray("symbols")::add);
-    }
+    ObjectNode entry = message.putObject("payload").putArray("channels").addObject();
+    entry.put("name", channel);
+    symbols.forEach(entry.putArray("symbols")::add);
     return message.toString();
   }
 
@@ -90,13 +83,20 @@ final class DeltaWsCodec {
       return new DeltaWsMessage.Ignored("malformed");
     }
     String type = root.path("type").asString("unknown");
+    if (TICKER_TYPES.contains(type)) {
+      return decodeTicker(root);
+    }
+    if (TOP_OF_BOOK_TYPES.contains(type)) {
+      return decodeTopOfBook(root);
+    }
+    if (TRADE_TYPES.contains(type)) {
+      return decodeTrade(root);
+    }
     return switch (type) {
-      case TICKER_CHANNEL -> decodeTicker(root);
-      case TOP_OF_BOOK_CHANNEL -> decodeTopOfBook(root);
-      case TRADES_CHANNEL -> decodeTrade(root);
       case "heartbeat" -> new DeltaWsMessage.Heartbeat();
       case "subscriptions" -> decodeSubscriptions(root);
-      case "error" -> new DeltaWsMessage.ServerError(root.toString());
+      case "error" ->
+          new DeltaWsMessage.ServerError(root.path("message").asString(root.toString()));
       default -> new DeltaWsMessage.Ignored(type);
     };
   }
@@ -106,24 +106,27 @@ final class DeltaWsCodec {
     try {
       DeltaTickerDto dto = jsonMapper.treeToValue(root, DeltaTickerDto.class);
       if (dto.symbol() == null || dto.close() == null) {
-        return new DeltaWsMessage.Ignored("v2/ticker without symbol or price");
+        return new DeltaWsMessage.Ignored("ticker without symbol or price");
       }
       return new DeltaWsMessage.TickerUpdate(DeltaMapper.toTicker(dto));
     } catch (JacksonException e) {
-      return new DeltaWsMessage.Ignored("v2/ticker unreadable");
+      return new DeltaWsMessage.Ignored("ticker unreadable");
     }
   }
 
-  /** Reads the acknowledged channel names; a channel carrying an error turns into an error. */
+  /** Splits the acknowledged channels into accepted ones and ones refused with an error. */
   private DeltaWsMessage decodeSubscriptions(JsonNode root) {
-    List<String> names = new ArrayList<>();
+    List<String> accepted = new ArrayList<>();
+    List<String> refused = new ArrayList<>();
     for (JsonNode channel : root.path("channels").values()) {
+      String name = channel.path("name").asString("");
       if (channel.has("error")) {
-        return new DeltaWsMessage.ServerError(channel.toString());
+        refused.add(name);
+      } else {
+        accepted.add(name);
       }
-      names.add(channel.path("name").asString(""));
     }
-    return new DeltaWsMessage.Subscribed(List.copyOf(names));
+    return new DeltaWsMessage.Subscribed(List.copyOf(accepted), List.copyOf(refused));
   }
 
   /**
@@ -133,7 +136,7 @@ final class DeltaWsCodec {
   private DeltaWsMessage decodeTopOfBook(JsonNode root) {
     String symbol = root.path("symbol").asString(null);
     if (symbol == null) {
-      return new DeltaWsMessage.Ignored("l1_orderbook without symbol");
+      return new DeltaWsMessage.Ignored("top of book without symbol");
     }
     return new DeltaWsMessage.TopOfBook(
         symbol,
@@ -147,7 +150,7 @@ final class DeltaWsCodec {
     String symbol = root.path("symbol").asString(null);
     BigDecimal price = decimal(root.path("price"));
     if (symbol == null || price == null) {
-      return new DeltaWsMessage.Ignored("all_trades without symbol or price");
+      return new DeltaWsMessage.Ignored("trade without symbol or price");
     }
     return new DeltaWsMessage.Trade(
         symbol, price, DeltaMapper.parseTimestamp(root.path("timestamp").asString(null)));

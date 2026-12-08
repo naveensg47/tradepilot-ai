@@ -19,14 +19,12 @@ class DeltaWsCodecTest {
   void buildsSubscribeAndHeartbeatMessages() {
     assertThat(jsonMapper.readTree(codec.enableHeartbeat()))
         .isEqualTo(jsonMapper.readTree("{\"type\":\"enable_heartbeat\"}"));
-    assertThat(jsonMapper.readTree(codec.subscribeMarketData(List.of("BTCUSD", "XAUTUSD"))))
+    assertThat(jsonMapper.readTree(codec.subscribe("ob_l1", List.of("BTCUSD", "XAUTUSD"))))
         .isEqualTo(
             jsonMapper.readTree(
                 """
                 {"type":"subscribe","payload":{"channels":[
-                  {"name":"v2/ticker","symbols":["BTCUSD","XAUTUSD"]},
-                  {"name":"l1_orderbook","symbols":["BTCUSD","XAUTUSD"]},
-                  {"name":"all_trades","symbols":["BTCUSD","XAUTUSD"]}]}}
+                  {"name":"ob_l1","symbols":["BTCUSD","XAUTUSD"]}]}}
                 """));
   }
 
@@ -83,6 +81,20 @@ class DeltaWsCodecTest {
   }
 
   @Test
+  void acceptsCurrentChannelNamesAsWellAsLegacyOnes() {
+    assertThat(
+            codec.decode(
+                "{\"type\":\"ticker\",\"symbol\":\"BTCUSD\",\"close\":\"1\",\"mark_price\":\"1\"}"))
+        .isInstanceOf(DeltaWsMessage.TickerUpdate.class);
+    assertThat(
+            codec.decode(
+                "{\"type\":\"ob_l1\",\"symbol\":\"BTCUSD\",\"best_bid\":\"1\",\"best_ask\":\"2\"}"))
+        .isInstanceOf(DeltaWsMessage.TopOfBook.class);
+    assertThat(codec.decode("{\"type\":\"trades\",\"symbol\":\"BTCUSD\",\"price\":\"1\"}"))
+        .isInstanceOf(DeltaWsMessage.Trade.class);
+  }
+
+  @Test
   void decodesTopOfBookWithEmptySide() {
     DeltaWsMessage message =
         codec.decode("{\"type\":\"l1_orderbook\",\"symbol\":\"XAUTUSD\",\"best_ask\":3650.5}");
@@ -126,11 +138,15 @@ class DeltaWsCodecTest {
     assertThat(
             codec.decode(
                 "{\"type\":\"subscriptions\",\"channels\":[{\"name\":\"v2/ticker\",\"symbols\":[\"BTCUSD\"]}]}"))
-        .isEqualTo(new DeltaWsMessage.Subscribed(List.of("v2/ticker")));
+        .isEqualTo(new DeltaWsMessage.Subscribed(List.of("v2/ticker"), List.of()));
     assertThat(
             codec.decode(
-                "{\"type\":\"subscriptions\",\"channels\":[{\"name\":\"v2/ticker\",\"error\":\"invalid symbol\"}]}"))
-        .isInstanceOf(DeltaWsMessage.ServerError.class);
+                "{\"type\":\"subscriptions\",\"channels\":[{\"name\":\"v2/ticker\"},{\"name\":\"l1_orderbook\",\"error\":\"subscription forbidden on this invalid channel\"}]}"))
+        .isEqualTo(new DeltaWsMessage.Subscribed(List.of("v2/ticker"), List.of("l1_orderbook")));
+    assertThat(
+            codec.decode(
+                "{\"message\":\"Subscription forbidden: Invalid channel array\",\"type\":\"error\"}"))
+        .isEqualTo(new DeltaWsMessage.ServerError("Subscription forbidden: Invalid channel array"));
   }
 
   @Test

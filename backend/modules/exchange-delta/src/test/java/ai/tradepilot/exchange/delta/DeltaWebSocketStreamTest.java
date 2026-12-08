@@ -46,18 +46,75 @@ class DeltaWebSocketStreamTest {
     FakeSocket socket = connector.awaitConnection(1);
 
     assertThat(socket.sent)
-        .containsExactly(
-            "{\"type\":\"enable_heartbeat\"}",
-            "{\"type\":\"subscribe\",\"payload\":{\"channels\":["
-                + "{\"name\":\"v2/ticker\",\"symbols\":[\"BTCUSD\"]},"
-                + "{\"name\":\"l1_orderbook\",\"symbols\":[\"BTCUSD\"]},"
-                + "{\"name\":\"all_trades\",\"symbols\":[\"BTCUSD\"]}]}}");
+        .containsExactly("{\"type\":\"enable_heartbeat\"}", subscribe("v2/ticker"));
 
     socket.receive(TICK);
 
     assertThat(listener.tickers).singleElement().extracting(Ticker::symbol).isEqualTo("BTCUSD");
     assertThat(stream.state()).isEqualTo(StreamState.CONNECTED);
     assertThat(listener.states).containsExactly(StreamState.CONNECTING, StreamState.CONNECTED);
+  }
+
+  @Test
+  void subscribesOneChannelAtATimeAndTriesTheNextNameWhenRefused() {
+    start(Duration.ofSeconds(30));
+    FakeSocket socket = connector.awaitConnection(1);
+
+    socket.receive(ack("v2/ticker"));
+    assertThat(stream.state()).isEqualTo(StreamState.CONNECTED);
+    assertThat(socket.sent).last().isEqualTo(subscribe("l1_orderbook"));
+
+    socket.receive(refusal("l1_orderbook"));
+    assertThat(socket.sent).last().isEqualTo(subscribe("ob_l1"));
+
+    socket.receive(ack("v2/ticker", "ob_l1"));
+    assertThat(socket.sent).last().isEqualTo(subscribe("all_trades"));
+
+    socket.receive(ack("v2/ticker", "ob_l1", "all_trades"));
+    assertThat(socket.sent).hasSize(5);
+  }
+
+  @Test
+  void aGenericSubscriptionErrorRefusesThePendingChannelAfterItsTimeout() {
+    start(Duration.ofSeconds(30), Duration.ofMillis(100));
+    FakeSocket socket = connector.awaitConnection(1);
+    socket.receive(ack("v2/ticker"));
+
+    // Delta's answer to an unknown channel, naming no channel (seen on the India testnet).
+    socket.receive(
+        "{\"message\":\"Subscription forbidden: Invalid channel array\",\"type\":\"error\"}");
+
+    await().atMost(Duration.ofSeconds(2)).until(() -> socket.sent.contains(subscribe("ob_l1")));
+    assertThat(socket.sent).doesNotContain(subscribe("all_trades"));
+  }
+
+  @Test
+  void aChannelWithNoAnswerIsAssumedAcceptedSoTheFeedKeepsGoing() {
+    start(Duration.ofSeconds(30), Duration.ofMillis(100));
+    FakeSocket socket = connector.awaitConnection(1);
+
+    await()
+        .atMost(Duration.ofSeconds(2))
+        .until(() -> socket.sent.contains(subscribe("all_trades")));
+    assertThat(socket.sent).doesNotContain(subscribe("ob_l1"), subscribe("trades"));
+    assertThat(stream.state()).isEqualTo(StreamState.CONNECTED);
+  }
+
+  @Test
+  void pricesKeepFlowingWhenEveryFastChannelIsRefused() {
+    start(Duration.ofSeconds(30));
+    FakeSocket socket = connector.awaitConnection(1);
+    socket.receive(ack("v2/ticker"));
+    socket.receive(refusal("l1_orderbook"));
+    socket.receive(refusal("ob_l1"));
+    socket.receive(refusal("all_trades"));
+    socket.receive(refusal("trades"));
+
+    socket.receive(TICK);
+
+    assertThat(socket.sent).hasSize(6);
+    assertThat(listener.tickers).hasSize(1);
+    assertThat(stream.state()).isEqualTo(StreamState.CONNECTED);
   }
 
   @Test
@@ -108,7 +165,8 @@ class DeltaWebSocketStreamTest {
     first.listener.onClose(first, 1006, "gone");
 
     FakeSocket second = connector.awaitConnection(2);
-    assertThat(second.sent).hasSize(2);
+    assertThat(second.sent)
+        .containsExactly("{\"type\":\"enable_heartbeat\"}", subscribe("v2/ticker"));
     second.receive(TICK);
     assertThat(listener.states)
         .containsExactly(
@@ -171,14 +229,46 @@ class DeltaWebSocketStreamTest {
     assertThat(connector.connections).hasSize(1);
   }
 
+  /** Starts the stream with a long subscribe timeout, so only explicit answers move the plan. */
   private void start(Duration heartbeatTimeout) {
+    start(heartbeatTimeout, Duration.ofSeconds(30));
+  }
+
+  /** Builds the subscribe message the stream sends for one channel. */
+  private static String subscribe(String channel) {
+    return "{\"type\":\"subscribe\",\"payload\":{\"channels\":[{\"name\":\""
+        + channel
+        + "\",\"symbols\":[\"BTCUSD\"]}]}}";
+  }
+
+  /** Builds Delta's acknowledgement listing the given channels as subscribed. */
+  private static String ack(String... channels) {
+    StringBuilder json = new StringBuilder("{\"type\":\"subscriptions\",\"channels\":[");
+    for (int i = 0; i < channels.length; i++) {
+      json.append(i == 0 ? "" : ",").append("{\"name\":\"").append(channels[i]).append("\"}");
+    }
+    return json.append("]}").toString();
+  }
+
+  /** Builds Delta's acknowledgement refusing one channel. */
+  private static String refusal(String channel) {
+    return "{\"type\":\"subscriptions\",\"channels\":[{\"name\":\""
+        + channel
+        + "\",\"error\":\"subscription forbidden on this invalid channel\"}]}";
+  }
+
+  private void start(Duration heartbeatTimeout, Duration subscribeTimeout) {
     DeltaWebSocketProperties properties =
         new DeltaWebSocketProperties(
             URI.create("wss://example.test"),
             Duration.ofSeconds(1),
             heartbeatTimeout,
             Duration.ofMillis(10),
-            Duration.ofMillis(50));
+            Duration.ofMillis(50),
+            List.of("v2/ticker", "ticker"),
+            List.of("l1_orderbook", "ob_l1"),
+            List.of("all_trades", "trades"),
+            subscribeTimeout);
     stream =
         new DeltaWebSocketStream(
             connector,
