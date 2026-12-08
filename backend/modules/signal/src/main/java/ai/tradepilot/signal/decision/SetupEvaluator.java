@@ -110,6 +110,7 @@ public class SetupEvaluator {
             plan,
             size,
             settings.referenceEquity(),
-            SignalTracking.created()));
+            SignalTracking.created(),
+            null));
   }
 }

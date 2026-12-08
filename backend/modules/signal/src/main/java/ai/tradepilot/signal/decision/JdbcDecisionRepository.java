@@ -9,6 +9,7 @@ import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.risk.sizing.PositionSize;
+import ai.tradepilot.signal.checklist.Checklist;
 import ai.tradepilot.signal.levels.TradeLevels;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -55,10 +56,11 @@ public class JdbcDecisionRepository implements DecisionRepository {
       INSERT INTO signal (analysis_run_id, symbol, timeframe, direction, setup_type, conviction,
         entry_price, stop_price, target1_price, target2_price, target3_price, risk_per_unit,
         reward_to_risk, opposing_level, size_contracts, risk_amount, notional, leverage,
-        capped_by_leverage, reference_equity, status, created_at)
+        capped_by_leverage, reference_equity, status, created_at, checklist_score, checklist)
       VALUES (:runId, :symbol, :timeframe, :direction, :setupType, :conviction,
         :entry, :stop, :t1, :t2, :t3, :risk, :rr, :opposing, :contracts, :riskAmount, :notional,
-        :leverage, :capped, :equity, :status, :createdAt)
+        :leverage, :capped, :equity, :status, :createdAt, :checklistScore,
+        CAST(:checklist AS JSONB))
       """;
 
   private static final String SELECT =
@@ -67,7 +69,8 @@ public class JdbcDecisionRepository implements DecisionRepository {
         s.target1_price, s.target2_price, s.target3_price, s.risk_per_unit, s.reward_to_risk,
         s.opposing_level, s.size_contracts, s.risk_amount, s.notional, s.leverage,
         s.capped_by_leverage, s.reference_equity, s.status, s.best_target, s.activated_at,
-        s.closed_at, s.exit_price, s.result_r, s.max_favourable_r, s.max_adverse_r
+        s.closed_at, s.exit_price, s.result_r, s.max_favourable_r, s.max_adverse_r,
+        s.checklist_score, s.checklist
       FROM analysis_run r LEFT JOIN signal s ON s.analysis_run_id = r.id
       """;
 
@@ -169,7 +172,7 @@ public class JdbcDecisionRepository implements DecisionRepository {
   }
 
   /** Binds the signal columns. */
-  private static MapSqlParameterSource signalParams(long runId, Decision d) {
+  private MapSqlParameterSource signalParams(long runId, Decision d) {
     TradeSignal s = d.signal();
     TradeLevels l = s.levels();
     PositionSize size = s.size();
@@ -195,7 +198,10 @@ public class JdbcDecisionRepository implements DecisionRepository {
         .addValue("capped", size.cappedByLeverage())
         .addValue("equity", s.referenceEquity())
         .addValue("status", s.tracking().status().name())
-        .addValue("createdAt", utc(d.decidedAt()));
+        .addValue("createdAt", utc(d.decidedAt()))
+        .addValue(
+            "checklistScore", s.checklist() == null ? null : s.checklist().score(), Types.SMALLINT)
+        .addValue("checklist", toJson(s.checklist()), Types.VARCHAR);
   }
 
   /** Maps one joined row to a decision. */
@@ -243,7 +249,8 @@ public class JdbcDecisionRepository implements DecisionRepository {
                   rs.getBigDecimal("exit_price"),
                   rs.getBigDecimal("result_r"),
                   rs.getBigDecimal("max_favourable_r"),
-                  rs.getBigDecimal("max_adverse_r")));
+                  rs.getBigDecimal("max_adverse_r")),
+              fromJson(rs.getString("checklist"), Checklist.class));
     }
     return new Decision(
         rs.getLong("id"),

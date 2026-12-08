@@ -1,0 +1,88 @@
+package ai.tradepilot.risk.discipline;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Tests "tighten now, loosen tomorrow" (ADR-0014). */
+class DisciplineSettingsServiceTest extends DisciplineFixture {
+
+  private DisciplineSettingsService service;
+
+  @BeforeEach
+  void setUp() {
+    service =
+        new DisciplineSettingsService(engine, repository, DisciplineProperties.defaults(), clock);
+  }
+
+  @Test
+  void tighteningAppliesAtOnce() {
+    SettingsChangeResult r =
+        service.update(USER, Map.of(DisciplineSetting.DAILY_LOSS_PCT, new BigDecimal("2")));
+
+    assertThat(r.tightened()).containsExactly(DisciplineSetting.DAILY_LOSS_PCT);
+    assertThat(r.settings().dailyLossPct()).isEqualByComparingTo("2");
+    assertThat(r.pending()).isEmpty();
+  }
+
+  @Test
+  void looseningWaitsForTheNextReset() {
+    SettingsChangeResult r =
+        service.update(USER, Map.of(DisciplineSetting.MAX_TRADES_PER_DAY, new BigDecimal("8")));
+
+    assertThat(r.settings().maxTradesPerDay()).isEqualTo(4);
+    assertThat(r.pending())
+        .singleElement()
+        .satisfies(p -> {
+          assertThat(p.newValue()).isEqualByComparingTo("8");
+          assertThat(p.appliesAt()).isEqualTo(NEXT_RESET);
+        });
+  }
+
+  @Test
+  void higherMinimumScoreIsATightening() {
+    SettingsChangeResult r =
+        service.update(USER, Map.of(DisciplineSetting.MIN_CHECKLIST_SCORE, new BigDecimal("70")));
+
+    assertThat(r.settings().minChecklistScore()).isEqualTo(70);
+  }
+
+  @Test
+  void tighteningWithdrawsAWaitingLoosening() {
+    service.update(USER, Map.of(DisciplineSetting.RISK_PCT, new BigDecimal("0.4")));
+    service.update(USER, Map.of(DisciplineSetting.RISK_PCT, new BigDecimal("0.8")));
+    assertThat(repository.pending).hasSize(1);
+
+    SettingsChangeResult r =
+        service.update(USER, Map.of(DisciplineSetting.RISK_PCT, new BigDecimal("0.3")));
+
+    assertThat(r.pending()).isEmpty();
+    assertThat(r.settings().riskPct()).isEqualByComparingTo("0.3");
+  }
+
+  @Test
+  void askingForTheCurrentValueWithdrawsTheWaitingChange() {
+    service.update(USER, Map.of(DisciplineSetting.COOLDOWN_MINUTES, new BigDecimal("30")));
+
+    SettingsChangeResult r =
+        service.update(USER, Map.of(DisciplineSetting.COOLDOWN_MINUTES, new BigDecimal("60")));
+
+    assertThat(r.pending()).isEmpty();
+  }
+
+  @Test
+  void hardCapsCannotBePassed() {
+    assertThatThrownBy(
+            () -> service.update(USER, Map.of(DisciplineSetting.RISK_PCT, new BigDecimal("1.5"))))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("between 0.1 and 1");
+    assertThatThrownBy(() ->
+            service.update(
+                USER, Map.of(DisciplineSetting.MAX_TRADES_PER_DAY, new BigDecimal("2.5"))))
+        .hasMessageContaining("whole number");
+  }
+}

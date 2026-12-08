@@ -1,0 +1,56 @@
+package ai.tradepilot.risk.discipline;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+/** {@link TradeLedger} for unit tests: one account, trades added by the test. */
+final class FakeLedger implements TradeLedger {
+
+  BigDecimal startEquity = new BigDecimal("10000");
+  final List<ClosedTrade> closed = new ArrayList<>();
+  final List<Instant> entries = new ArrayList<>();
+  final List<String> open = new ArrayList<>();
+
+  /** Adds a closed trade with the given profit, risking 0.5%. */
+  void close(String pnl, Instant at) {
+    closed.add(new ClosedTrade("BTCUSD", at, new BigDecimal(pnl), new BigDecimal("0.5")));
+  }
+
+  @Override
+  public BigDecimal equityAt(UUID userId, Instant at) {
+    return closed.stream()
+        .filter(t -> t.closedAt().isBefore(at))
+        .map(ClosedTrade::pnl)
+        .reduce(startEquity, BigDecimal::add);
+  }
+
+  @Override
+  public BigDecimal realizedPnlSince(UUID userId, Instant since) {
+    return closed.stream()
+        .filter(t -> !t.closedAt().isBefore(since))
+        .map(ClosedTrade::pnl)
+        .reduce(BigDecimal.ZERO, BigDecimal::add);
+  }
+
+  @Override
+  public int entriesSince(UUID userId, Instant since) {
+    return (int) entries.stream().filter(t -> !t.isBefore(since)).count();
+  }
+
+  @Override
+  public List<ClosedTrade> recentClosed(UUID userId, int limit) {
+    return closed.stream()
+        .sorted(Comparator.comparing(ClosedTrade::closedAt).reversed())
+        .limit(limit)
+        .toList();
+  }
+
+  @Override
+  public List<String> openSymbols(UUID userId) {
+    return List.copyOf(open);
+  }
+}

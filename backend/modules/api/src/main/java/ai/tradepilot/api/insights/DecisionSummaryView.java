@@ -33,6 +33,9 @@ import java.time.Instant;
  *     the decision predates prompt {@code setup-judge-v2}
  * @param resultUsd result in USD for the reference account once the paper trade closed (result in R
  *     times the money at risk), so a trader sees "won 100 USD" instead of "+2R"
+ * @param checklistScore pre-trade checklist score 0-100 of a signal (Phase 2b); null for a skip or
+ *     an older signal
+ * @param checklistLine the score as one line, for example "Score 78 · trend ✓ R:R ✓ ... news n/a"
  */
 public record DecisionSummaryView(
     long id,
@@ -55,7 +58,9 @@ public record DecisionSummaryView(
     String signalStatus,
     String resultR,
     String aiSummary,
-    String resultUsd) {
+    String resultUsd,
+    Integer checklistScore,
+    String checklistLine) {
 
   /** Converts a decision. */
   public static DecisionSummaryView from(Decision d) {
@@ -85,7 +90,9 @@ public record DecisionSummaryView(
         s == null ? null : s.tracking().status().name(),
         s == null ? null : Decimals.text(s.tracking().resultR()),
         d.judgement() == null ? null : d.judgement().summary(),
-        s == null ? null : Decimals.text(resultUsd(s)));
+        s == null ? null : Decimals.text(resultUsd(s)),
+        s == null || s.checklist() == null ? null : s.checklist().score(),
+        s == null || s.checklist() == null ? null : s.checklist().line());
   }
 
   /**

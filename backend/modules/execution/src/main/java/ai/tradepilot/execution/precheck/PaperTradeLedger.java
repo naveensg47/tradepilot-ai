@@ -1,0 +1,120 @@
+package ai.tradepilot.execution.precheck;
+
+import ai.tradepilot.risk.discipline.TradeLedger;
+import ai.tradepilot.signal.SignalSettings;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * Phase 2b {@link TradeLedger}: the trades the autopilot <i>would</i> have taken. A trade is a
+ * signal the pre-trade check allowed for the account; its outcome is the signal tracker's paper
+ * trade on live prices (ADR-0019). Profit is the result in R times the risk the check allowed:
+ *
+ * <pre>
+ *   pnl = result_r × reference equity × allowed risk % ÷ 100
+ * </pre>
+ *
+ * <p>So the discipline layer (loss limit, trade count, cooldown, no size-up after a loss) is
+ * exercised end to end before any order exists. Phase 2c replaces this ledger with managed trades
+ * on the exchange; the rules stay the same.
+ *
+ * <p>An entry that never filled ({@code EXPIRED}) is neither open nor a closed trade, but it still
+ * counts towards the day's trades, because the autopilot would have sent it.
+ */
+@Component
+public class PaperTradeLedger implements TradeLedger {
+
+  private static final String ALLOWED =
+      " FROM pre_trade_check c JOIN signal s ON s.analysis_run_id = c.decision_id"
+          + " WHERE c.user_id = :user AND c.allowed";
+  private static final String CLOSED =
+      ALLOWED
+          + " AND s.status IN ('STOPPED', 'TARGET_HIT', 'TIMED_OUT') AND s.result_r IS NOT NULL";
+  private static final String PNL = "s.result_r * s.reference_equity * c.allowed_risk_pct / 100";
+
+  private final JdbcClient jdbc;
+  private final BigDecimal startingEquity;
+
+  /**
+   * @param jdbc client bound to the application data source
+   * @param signals the reference equity paper trades are sized for
+   */
+  public PaperTradeLedger(JdbcClient jdbc, SignalSettings signals) {
+    this.jdbc = jdbc;
+    this.startingEquity = signals.referenceEquity();
+  }
+
+  /** {@inheritDoc} Starting paper equity plus every paper trade closed before {@code at}. */
+  @Override
+  public BigDecimal equityAt(UUID userId, Instant at) {
+    BigDecimal pnl =
+        jdbc.sql("SELECT COALESCE(SUM(" + PNL + "), 0)" + CLOSED + " AND s.closed_at < :at")
+            .param("user", userId)
+            .param("at", utc(at))
+            .query(BigDecimal.class)
+            .single();
+    return startingEquity.add(pnl);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public BigDecimal realizedPnlSince(UUID userId, Instant since) {
+    return jdbc.sql("SELECT COALESCE(SUM(" + PNL + "), 0)" + CLOSED + " AND s.closed_at >= :since")
+        .param("user", userId)
+        .param("since", utc(since))
+        .query(BigDecimal.class)
+        .single();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public int entriesSince(UUID userId, Instant since) {
+    Integer count =
+        jdbc.sql("SELECT count(*)" + ALLOWED + " AND c.checked_at >= :since")
+            .param("user", userId)
+            .param("since", utc(since))
+            .query(Integer.class)
+            .single();
+    return count == null ? 0 : count;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<ClosedTrade> recentClosed(UUID userId, int limit) {
+    return jdbc.sql(
+            "SELECT s.symbol, s.closed_at, "
+                + PNL
+                + " AS pnl, c.allowed_risk_pct"
+                + CLOSED
+                + " ORDER BY s.closed_at DESC LIMIT :limit")
+        .param("user", userId)
+        .param("limit", limit)
+        .query((rs, n) ->
+            new ClosedTrade(
+                rs.getString("symbol"),
+                rs.getObject("closed_at", OffsetDateTime.class).toInstant(),
+                rs.getBigDecimal("pnl"),
+                rs.getBigDecimal("allowed_risk_pct")))
+        .list();
+  }
+
+  /** {@inheritDoc} Allowed signals still waiting for entry or in a paper trade. */
+  @Override
+  public List<String> openSymbols(UUID userId) {
+    return jdbc.sql("SELECT s.symbol" + ALLOWED + " AND s.status IN ('NEW', 'ACTIVE')")
+        .param("user", userId)
+        .query(String.class)
+        .list();
+  }
+
+  /** Converts an instant for TIMESTAMPTZ parameters. */
+  private static OffsetDateTime utc(Instant instant) {
+    return instant.atOffset(ZoneOffset.UTC);
+  }
+}

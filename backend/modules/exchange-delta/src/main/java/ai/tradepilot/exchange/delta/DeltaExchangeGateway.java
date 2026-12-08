@@ -5,6 +5,7 @@ import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.OrderRequest;
+import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.exchange.ExchangeGateway;
@@ -12,6 +13,7 @@ import ai.tradepilot.common.exchange.ExchangeRejectedException;
 import ai.tradepilot.exchange.delta.dto.DeltaCancelOrderBody;
 import ai.tradepilot.exchange.delta.dto.DeltaCandleDto;
 import ai.tradepilot.exchange.delta.dto.DeltaOrderDto;
+import ai.tradepilot.exchange.delta.dto.DeltaPositionDto;
 import ai.tradepilot.exchange.delta.dto.DeltaProductDto;
 import ai.tradepilot.exchange.delta.dto.DeltaTickerDto;
 import java.time.Duration;
@@ -203,6 +205,36 @@ public class DeltaExchangeGateway implements ExchangeGateway {
     ExchangeOrder order = DeltaMapper.toOrder(dto);
     log.info("Order {} is now {}", order.exchangeOrderId(), order.state());
     return order;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Signed {@code GET /v2/orders} without filters, which returns the active (open and pending)
+   * orders. No query string is sent on purpose: the signature must cover exactly the string Delta
+   * receives, and a comma-separated filter would be URL-encoded on the way.
+   */
+  @Override
+  public List<ExchangeOrder> getOpenOrders() {
+    List<DeltaOrderDto> page =
+        client.get("/v2/orders", Map.of(), true, client.listOf(DeltaOrderDto.class));
+    List<ExchangeOrder> orders =
+        (page == null ? List.<DeltaOrderDto>of() : page)
+            .stream().map(DeltaMapper::toOrder).toList();
+    log.debug("{} open order(s) on Delta", orders.size());
+    return orders;
+  }
+
+  /** {@inheritDoc} Signed {@code GET /v2/positions/margined}. */
+  @Override
+  public List<Position> getPositions() {
+    List<DeltaPositionDto> rows =
+        client.get("/v2/positions/margined", Map.of(), true, client.listOf(DeltaPositionDto.class));
+    List<Position> positions =
+        (rows == null ? List.<DeltaPositionDto>of() : rows)
+            .stream().map(DeltaMapper::toPosition).toList();
+    log.debug("{} position row(s) on Delta", positions.size());
+    return positions;
   }
 
   /**

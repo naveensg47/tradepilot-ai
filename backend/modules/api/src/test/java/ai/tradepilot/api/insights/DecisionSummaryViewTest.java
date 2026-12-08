@@ -60,6 +60,7 @@ class DecisionSummaryViewTest {
         new PositionSize(
             83, new BigDecimal("49.80"), new BigDecimal("7968.00"), new BigDecimal("0.80"), false),
         new BigDecimal("10000"),
-        tracking);
+        tracking,
+        null);
   }
 }

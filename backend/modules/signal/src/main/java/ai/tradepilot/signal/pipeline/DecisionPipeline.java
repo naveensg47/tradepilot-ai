@@ -16,11 +16,16 @@ import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.context.MarketContextService;
+import ai.tradepilot.context.calendar.EconomicEvent;
+import ai.tradepilot.context.calendar.EventCalendar;
 import ai.tradepilot.marketdata.CandleClosedEvent;
 import ai.tradepilot.marketdata.CandleRepository;
 import ai.tradepilot.marketdata.ConditionalOnMarketDataEnabled;
 import ai.tradepilot.marketdata.InstrumentCatalog;
 import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.checklist.Checklist;
+import ai.tradepilot.signal.checklist.ChecklistInputs;
+import ai.tradepilot.signal.checklist.ChecklistScorer;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRecordedEvent;
@@ -30,7 +35,10 @@ import ai.tradepilot.signal.decision.SetupEvaluator;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.decision.TradeSignal;
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,6 +61,7 @@ import org.springframework.stereotype.Service;
  *   <li>fetch funding and open interest;
  *   <li>ask the AI to judge the setup;
  *   <li>apply the code rules: levels, reward-to-risk, size;
+ *   <li>score the plan against the pre-trade checklist (Phase 2b, ADR-0020);
  *   <li>store the decision, taken or skipped, and publish events.
  * </ol>
  *
@@ -68,12 +77,20 @@ public class DecisionPipeline {
   private static final Logger log = LoggerFactory.getLogger(DecisionPipeline.class);
   private static final String CORRELATION_ID = "correlationId";
 
+  /** The checklist's "event clear" item looks this far ahead (ADR-0020). */
+  static final Duration EVENT_LOOKAHEAD = Duration.ofHours(2);
+
+  /** The checklist's open-interest item compares the close with this many candles earlier. */
+  static final int OI_PRICE_LOOKBACK = 4;
+
   private final CandleRepository candles;
   private final IndicatorCalculator indicators;
   private final RegimeClassifier regimes;
   private final MarketContextService context;
   private final SetupJudge judge;
   private final SetupEvaluator evaluator;
+  private final ChecklistScorer checklist;
+  private final EventCalendar calendar;
   private final InstrumentCatalog instruments;
   private final DecisionRepository decisions;
   private final ApplicationEventPublisher events;
@@ -87,6 +104,8 @@ public class DecisionPipeline {
    * @param context funding and open interest
    * @param judge AI setup judge
    * @param evaluator code rules
+   * @param checklist pre-trade checklist scorer
+   * @param calendar high-impact events for the checklist
    * @param instruments contract specifications
    * @param decisions decision store
    * @param events event publisher
@@ -100,6 +119,8 @@ public class DecisionPipeline {
       MarketContextService context,
       SetupJudge judge,
       SetupEvaluator evaluator,
+      ChecklistScorer checklist,
+      EventCalendar calendar,
       InstrumentCatalog instruments,
       DecisionRepository decisions,
       ApplicationEventPublisher events,
@@ -111,6 +132,8 @@ public class DecisionPipeline {
     this.context = context;
     this.judge = judge;
     this.evaluator = evaluator;
+    this.checklist = checklist;
+    this.calendar = calendar;
     this.instruments = instruments;
     this.decisions = decisions;
     this.events = events;
@@ -190,6 +213,10 @@ public class DecisionPipeline {
 
     JudgeResult result = judge.judge(request);
     draft.promptVersion = SetupPromptBuilder.PROMPT_VERSION;
+    draft.closeBefore =
+        history.size() > OI_PRICE_LOOKBACK
+            ? history.get(history.size() - 1 - OI_PRICE_LOOKBACK).close()
+            : null;
     return Optional.of(record(evaluate(draft, result)));
   }
 
@@ -218,11 +245,48 @@ public class DecisionPipeline {
                 draft.closed.close(),
                 instrument);
         yield switch (evaluation) {
-          case Evaluation.Accepted a -> draft.signal(a.signal());
+          case Evaluation.Accepted a -> draft.signal(a.signal().withChecklist(score(draft, a)));
           case Evaluation.Rejected r -> draft.skip(r.reason(), r.detail());
         };
       }
     };
+  }
+
+  /** Scores an accepted plan against the pre-trade checklist. */
+  private Checklist score(Draft draft, Evaluation.Accepted accepted) {
+    TradeSignal s = accepted.signal();
+    Checklist scored =
+        checklist.score(
+            new ChecklistInputs(
+                s.direction(),
+                draft.regime.regime(),
+                s.levels().rewardToRisk(),
+                s.conviction(),
+                draft.indicators,
+                draft.derivatives,
+                draft.closed.close(),
+                draft.closeBefore,
+                nextHighImpactEvent()));
+    log.info("{} checklist: {}", draft.closed.symbol(), scored.line());
+    return scored;
+  }
+
+  /**
+   * Title of the first high-impact event in the next two hours, or {@code null}. A calendar failure
+   * counts as "no event known" and is logged, because the discipline layer re-checks the blackout
+   * before any entry.
+   */
+  private String nextHighImpactEvent() {
+    Instant now = clock.instant();
+    try {
+      return calendar.highImpactBetween(now, now.plus(EVENT_LOOKAHEAD)).stream()
+          .findFirst()
+          .map(EconomicEvent::title)
+          .orElse(null);
+    } catch (RuntimeException e) {
+      log.warn("Event calendar unavailable for the checklist: {}", e.getMessage());
+      return null;
+    }
   }
 
   /** Stores the decision, logs it and publishes the events. */
@@ -231,7 +295,7 @@ public class DecisionPipeline {
     if (stored.outcome() == DecisionOutcome.SIGNAL) {
       TradeSignal s = stored.signal();
       log.info(
-          "SIGNAL #{} {} {} {} conviction {}: entry {} stop {} targets {}/{}/{} R:R {} size {}",
+          "SIGNAL #{} {} {} {} conviction {}: entry {} stop {} targets {}/{}/{} R:R {} size {} score {}",
           stored.id(),
           stored.symbol(),
           s.direction(),
@@ -243,7 +307,8 @@ public class DecisionPipeline {
           s.levels().target2(),
           s.levels().target3(),
           s.levels().rewardToRisk(),
-          s.size().contracts());
+          s.size().contracts(),
+          s.checklist() == null ? "-" : s.checklist().score());
       events.publishEvent(new SignalCreatedEvent(stored));
     } else {
       log.info(
@@ -267,6 +332,7 @@ public class DecisionPipeline {
     private SetupJudgement judgement;
     private AiCallInfo aiCall;
     private String promptVersion;
+    private BigDecimal closeBefore;
 
     /** Starts a draft for one closed candle. */
     private Draft(Candle closed) {

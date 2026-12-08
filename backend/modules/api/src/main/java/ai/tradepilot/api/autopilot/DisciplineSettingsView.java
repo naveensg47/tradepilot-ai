@@ -1,0 +1,70 @@
+package ai.tradepilot.api.autopilot;
+
+import ai.tradepilot.risk.discipline.DisciplineSetting;
+import ai.tradepilot.risk.discipline.PendingSettingChange;
+import ai.tradepilot.risk.discipline.SettingsChangeResult;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Settings › Discipline: every limit with its value, range, which way is stricter, and any looser
+ * value waiting for the reset.
+ *
+ * @param settings one row per limit
+ * @param tightened keys applied at once by this request (empty for a read)
+ * @param nextReset when waiting changes apply
+ */
+public record DisciplineSettingsView(
+    List<SettingView> settings, List<String> tightened, Instant nextReset) {
+
+  /** Converts a settings result. */
+  static DisciplineSettingsView from(SettingsChangeResult r, Instant nextReset) {
+    List<SettingView> rows =
+        Arrays.stream(DisciplineSetting.values())
+            .map(s ->
+                SettingView.of(
+                    s,
+                    r.settings().get(s).stripTrailingZeros().toPlainString(),
+                    r.pending().stream().filter(p -> p.setting() == s).findFirst().orElse(null)))
+            .toList();
+    return new DisciplineSettingsView(
+        rows, r.tightened().stream().map(DisciplineSetting::key).toList(), nextReset);
+  }
+
+  /**
+   * One limit.
+   *
+   * @param key JSON key, for example {@code dailyLossPct}
+   * @param label plain-language name
+   * @param value value in force
+   * @param min smallest allowed value
+   * @param max largest allowed value (hard cap)
+   * @param stricter {@code HIGHER} or {@code LOWER}: which direction tightens and applies at once
+   * @param pendingValue looser value waiting for the reset, null when none
+   * @param pendingAppliesAt when the waiting value applies, null when none
+   */
+  public record SettingView(
+      String key,
+      String label,
+      String value,
+      String min,
+      String max,
+      String stricter,
+      String pendingValue,
+      Instant pendingAppliesAt) {
+
+    /** Builds one row. */
+    static SettingView of(DisciplineSetting s, String value, PendingSettingChange pending) {
+      return new SettingView(
+          s.key(),
+          s.label(),
+          value,
+          s.min().toPlainString(),
+          s.max().toPlainString(),
+          s.higherIsStricter() ? "HIGHER" : "LOWER",
+          pending == null ? null : pending.newValue().stripTrailingZeros().toPlainString(),
+          pending == null ? null : pending.appliesAt());
+    }
+  }
+}

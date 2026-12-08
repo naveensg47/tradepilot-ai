@@ -118,7 +118,8 @@ class JdbcDecisionRepositoryIT {
                 bd("98000")),
             new PositionSize(83, bd("49.80"), bd("7968.00"), bd("0.80"), false),
             bd("10000"),
-            SignalTracking.created());
+            SignalTracking.created(),
+            null);
     return new Decision(
         null,
         symbol,

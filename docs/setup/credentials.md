@@ -144,6 +144,27 @@ itself; `AI_BUDGET_EXHAUSTED` = the app's daily cap was reached (resets at 00:00
 is shown as a skipped decision with that reason on AI Insights. If the key ever leaks, delete it
 in the Console (API Keys) and create a new one.
 
+## 5. Clock sync and the kill switch key (Phase 2b)
+
+**No new key is needed for Phase 2b.** Two things on your machine matter:
+
+**Clock sync.** The latency watchdog pauses new trades when Delta's timestamps are more than
+500 ms *ahead* of your computer's clock (tradepilot.marketdata.health.max-clock-ahead), because a
+wrong clock makes "how old is this price?" meaningless. Keep automatic time sync on:
+- **Windows:** Settings › Time & language › Date & time › turn on *Set time automatically*, then
+  click *Sync now*. Check with `w32tm /stripchart /computer:time.windows.com /samples:3` in a terminal.
+- **macOS:** System Settings › General › Date & Time › turn on *Set time and date automatically*.
+  Check with `sntp time.apple.com`.
+- **Linux:** `timedatectl set-ntp true`, check with `timedatectl` ("System clock synchronized: yes").
+
+If the Autopilot page shows "Paused: computer clock is off", sync the clock; trading resumes by
+itself after 30 seconds of healthy data.
+
+**Kill switch.** The kill switch closes positions and cancels orders on Delta with the same demo
+key from section 2 (`DELTA_API_KEY` / `DELTA_API_SECRET` in `.env`, with **Trading** permission
+and your IP whitelisted). Without a key it still locks the autopilot, and its summary lists
+"no exchange key" as a failure for the exchange steps.
+
 ## Coming in later phases (details added when needed)
 - **Telegram bot token** (notifications): from @BotFather in Telegram.
 - **AWS** credentials, KMS key and Secrets Manager (deployment and user key encryption).

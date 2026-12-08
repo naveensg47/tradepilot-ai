@@ -27,3 +27,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0020](0020-plain-language-insights.md)                       | Plain language first on AI Insights (AI-written 25-word summary, results in money), technical detail behind a fold | Accepted |
 | [0021](0020-checklist-score-latency-panic-sleep-whatif.md)    | Checklist score, latency watchdog, panic button, sleep mode and weekly "what if" report | Accepted |
 | [0022](0021-real-time-prices-fast-channels.md)                | Real-time prices: merge Delta `l1_orderbook` and `all_trades` onto `v2/ticker`; trading reacts to the in-process event, the UI stream conflates | Accepted |
+| [0023](0023-phase-2b-discipline-layer.md)                    | Phase 2b discipline layer: state computed from a trade ledger, one pre-trade gate, paper ledger until 2c, kill switch closes before it cancels | Accepted |
