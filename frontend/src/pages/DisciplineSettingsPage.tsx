@@ -1,0 +1,255 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import {
+  addCalendarEvent,
+  deleteCalendarEvent,
+  fetchCalendarEvents,
+  fetchDisciplineSettings,
+  updateDisciplineSettings,
+} from '../api/autopilotApi'
+import type { CalendarEvent, DisciplineSettingsResponse } from '../api/autopilotTypes'
+import { ApiError } from '../api/http'
+import { useNow } from '../hooks/useNow'
+import { changeEffect, formatClock } from '../lib/discipline'
+
+const SETTINGS_KEY = ['discipline', 'settings'] as const
+const EVENTS_KEY = ['discipline', 'events'] as const
+
+/**
+ * Settings › Discipline (/settings/discipline, Phase 2b): the limits that protect the account, and
+ * the big-news calendar. The rule is stated where the user acts: stricter limits apply now, looser
+ * ones wait until midnight, so nobody can loosen a rule in the heat of the moment (ADR-0014).
+ */
+export function DisciplineSettingsPage() {
+  return (
+    <div className="max-w-3xl space-y-8">
+      <h1 className="text-2xl font-bold">Settings · Discipline</h1>
+      <LimitsForm />
+      <NewsCalendar />
+    </div>
+  )
+}
+
+/** Error text from a failed call: the server's explanation when it gave one. */
+function errorText(error: unknown, fallback: string): string {
+  return error instanceof ApiError && error.detail ? error.detail : fallback
+}
+
+/** The limits form. */
+function LimitsForm() {
+  const settings = useQuery({ queryKey: SETTINGS_KEY, queryFn: fetchDisciplineSettings })
+  if (settings.isPending) {
+    return <p className="text-slate-400">Loading…</p>
+  }
+  if (settings.error) {
+    return <p className="text-rose-300">Could not load your limits.</p>
+  }
+  // Re-mount the form when the server values change, so the inputs start from them.
+  const version = settings.data.settings.map((r) => `${r.value}/${r.pendingValue}`).join(',')
+  return <LimitsFormBody key={version} data={settings.data} />
+}
+
+/** The loaded form; inputs start at the values in force. */
+function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
+  const queryClient = useQueryClient()
+  const now = useNow(60_000)
+  const [inputs, setInputs] = useState<Record<string, string>>(() =>
+    Object.fromEntries(data.settings.map((r) => [r.key, r.value])),
+  )
+  const [message, setMessage] = useState<string | null>(null)
+  const save = useMutation({
+    mutationFn: updateDisciplineSettings,
+    onSuccess: (result) => {
+      queryClient.setQueryData(SETTINGS_KEY, result)
+      void queryClient.invalidateQueries({ queryKey: ['autopilot'] })
+      const waiting = result.settings.filter((r) => r.pendingValue != null).length
+      setMessage(
+        [
+          result.tightened.length > 0 ? 'Stricter limits are in force now.' : null,
+          waiting > 0 ? `Looser limits start at ${formatClock(result.nextReset, now)}.` : null,
+        ]
+          .filter(Boolean)
+          .join(' ') || 'Saved.',
+      )
+    },
+  })
+
+  const effects = data.settings.map((r) => ({ row: r, effect: changeEffect(r, inputs[r.key]) }))
+  const invalid = effects.some((e) => e.effect === 'invalid')
+  const changed = effects.filter(
+    (e) =>
+      e.effect === 'now' ||
+      e.effect === 'at-reset' ||
+      (e.effect === 'none' && e.row.pendingValue != null),
+  )
+
+  /** Sends only the values that differ from what the server has. */
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    setMessage(null)
+    save.mutate(Object.fromEntries(changed.map((e) => [e.row.key, Number(inputs[e.row.key])])))
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <p className="text-sm text-slate-300">
+        Making a limit <b>stricter</b> works right away. Making it <b>looser</b> waits until
+        midnight, so a bad moment can never undo your plan.
+      </p>
+      <div className="divide-y divide-slate-800 rounded-xl border border-slate-800">
+        {effects.map(({ row, effect }) => (
+          <div key={row.key} className="flex flex-wrap items-center gap-3 p-3">
+            <label htmlFor={row.key} className="min-w-56 flex-1 text-sm text-slate-200">
+              {row.label}
+              <span className="block text-xs text-slate-500">
+                {row.min} to {row.max}
+              </span>
+            </label>
+            <input
+              id={row.key}
+              inputMode="decimal"
+              value={inputs[row.key]}
+              onChange={(e) => setInputs({ ...inputs, [row.key]: e.target.value })}
+              className="w-24 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-right text-sm"
+            />
+            <span className="w-56 text-xs">
+              {effect === 'now' && <span className="text-emerald-300">Stricter: applies now</span>}
+              {effect === 'at-reset' && (
+                <span className="text-amber-200">Looser: applies at midnight</span>
+              )}
+              {effect === 'invalid' && <span className="text-rose-300">Not allowed</span>}
+              {effect === 'none' && row.pendingValue != null && (
+                <span className="text-slate-400">
+                  {row.pendingValue} waiting for {formatClock(row.pendingAppliesAt, now)} (save to
+                  withdraw)
+                </span>
+              )}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-3">
+        <button
+          type="submit"
+          disabled={invalid || changed.length === 0 || save.isPending}
+          className="rounded-md bg-sky-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+        >
+          Save
+        </button>
+        {message && <p className="text-sm text-slate-300">{message}</p>}
+        {save.error && (
+          <p role="alert" className="text-sm text-rose-300">
+            {errorText(save.error, 'Could not save.')}
+          </p>
+        )}
+      </div>
+    </form>
+  )
+}
+
+/** The manual big-news calendar. */
+function NewsCalendar() {
+  const queryClient = useQueryClient()
+  const events = useQuery({ queryKey: EVENTS_KEY, queryFn: () => fetchCalendarEvents(30) })
+  const [title, setTitle] = useState('')
+  const [when, setWhen] = useState('')
+  const [impact, setImpact] = useState<CalendarEvent['impact']>('HIGH')
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: EVENTS_KEY })
+    void queryClient.invalidateQueries({ queryKey: ['autopilot'] })
+  }
+  const add = useMutation({
+    mutationFn: addCalendarEvent,
+    onSuccess: () => {
+      setTitle('')
+      setWhen('')
+      refresh()
+    },
+  })
+  const remove = useMutation({ mutationFn: deleteCalendarEvent, onSuccess: refresh })
+
+  /** Adds the typed event; the browser's local time is converted to an ISO instant. */
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    add.mutate({ title, eventTime: new Date(when).toISOString(), impact })
+  }
+
+  return (
+    <section aria-label="Big news calendar" className="space-y-3">
+      <h2 className="text-lg font-semibold">Big news calendar</h2>
+      <p className="text-sm text-slate-300">
+        Add big scheduled news (rate decisions, inflation, jobs reports). For high-impact news the
+        autopilot opens no new trades from shortly before to shortly after it.
+      </p>
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+        <label className="text-xs text-slate-400">
+          What
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="US inflation (CPI)"
+            maxLength={120}
+            className="block w-56 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-slate-100"
+          />
+        </label>
+        <label className="text-xs text-slate-400">
+          When
+          <input
+            type="datetime-local"
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+            className="block rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-slate-100"
+          />
+        </label>
+        <label className="text-xs text-slate-400">
+          Impact
+          <select
+            value={impact}
+            onChange={(e) => setImpact(e.target.value as CalendarEvent['impact'])}
+            className="block rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-sm text-slate-100"
+          >
+            <option value="HIGH">High (pause trading)</option>
+            <option value="MEDIUM">Medium (note only)</option>
+            <option value="LOW">Low (note only)</option>
+          </select>
+        </label>
+        <button
+          type="submit"
+          disabled={!title.trim() || !when || add.isPending}
+          className="rounded-md bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+        >
+          Add
+        </button>
+      </form>
+      {(add.error || remove.error) && (
+        <p role="alert" className="text-sm text-rose-300">
+          {errorText(add.error ?? remove.error, 'That did not work. Try again.')}
+        </p>
+      )}
+      {events.isSuccess && events.data.length === 0 && (
+        <p className="text-sm text-slate-400">No news events in the next 30 days.</p>
+      )}
+      <ul className="space-y-1">
+        {events.data?.map((e) => (
+          <li
+            key={e.id}
+            className="flex items-center gap-3 rounded-md border border-slate-800 px-3 py-2 text-sm"
+          >
+            <span className="w-40 text-slate-400">{new Date(e.eventTime).toLocaleString()}</span>
+            <span className="flex-1 text-slate-200">{e.title}</span>
+            <span className={`text-xs ${e.impact === 'HIGH' ? 'text-rose-300' : 'text-slate-400'}`}>
+              {e.impact === 'HIGH' ? 'High' : e.impact === 'MEDIUM' ? 'Medium' : 'Low'}
+            </span>
+            <button
+              type="button"
+              onClick={() => remove.mutate(e.id)}
+              className="text-xs text-slate-400 hover:text-rose-300"
+            >
+              Remove
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

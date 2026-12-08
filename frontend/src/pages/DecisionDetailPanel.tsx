@@ -11,6 +11,7 @@ import type {
 } from '../api/insightsTypes'
 import type { ChartTimeframe } from '../api/types'
 import { CandleChart } from '../components/CandleChart'
+import { ChecklistPanel } from '../components/ChecklistPanel'
 import { MarketContextPanel } from '../components/MarketContextPanel'
 import { RegimeBadge } from '../components/RegimeBadge'
 import { useChartBars } from '../hooks/useChartBars'
@@ -116,6 +117,8 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
           )}
         </section>
       )}
+
+      {detail.checklist && <ChecklistPanel checklist={detail.checklist} />}
 
       <DecisionChart detail={detail} tickSize={tickSize} />
 

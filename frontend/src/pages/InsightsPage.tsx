@@ -4,12 +4,13 @@ import { NavLink, Outlet, useParams } from 'react-router'
 import { fetchDecisions } from '../api/insightsApi'
 import type { DecisionOutcome } from '../api/insightsTypes'
 import { DecisionPill } from '../components/DecisionPill'
+import { ScoreBadge } from '../components/ScoreBadge'
 import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
 import { assetName, plainHeadline, plainResult, RESULT_TONE_CLASS } from '../lib/decisions'
 import { formatAge, formatPriceToTick } from '../lib/format'
 
-/** List filter tabs. Vetoed decisions arrive with the discipline layer in Phase 2b. */
+/** List filter tabs. Whether the autopilot took or blocked a signal is on the Autopilot page. */
 const TABS: { label: string; outcome?: DecisionOutcome }[] = [
   { label: 'All' },
   { label: 'Trades', outcome: 'SIGNAL' },
@@ -107,6 +108,7 @@ export function InsightsPage() {
                       <span className="flex items-center gap-2 font-medium">
                         {assetName(d.symbol)}
                         <DecisionPill decision={d} />
+                        <ScoreBadge score={d.checklistScore} />
                       </span>
                       <span className="text-xs text-slate-500">{formatAge(d.decidedAt, now)}</span>
                     </div>

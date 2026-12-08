@@ -1,0 +1,129 @@
+import type { DisciplineSettingRow, DisciplineState } from '../api/autopilotTypes'
+
+/**
+ * Plain words for each discipline state (HLD "Discipline states"): a short title a trader reads
+ * at a glance, and a colour tone. The reasons from the backend say exactly why.
+ */
+export const STATE_LABELS: Readonly<Record<DisciplineState, string>> = {
+  ACTIVE: 'Ready to trade',
+  COOLDOWN: 'Taking a break',
+  BLACKOUT: 'Paused for big news',
+  PAUSED: 'Paused: prices are late',
+  LOCKED_FOR_DAY: 'Done for today',
+  KILLED: 'Stopped by you',
+}
+
+/** Colour tone of a state: green when trading is allowed, amber for short pauses, red when stopped. */
+export type StateTone = 'ok' | 'wait' | 'stop'
+
+/**
+ * Tone of a state.
+ *
+ * @param state discipline state
+ */
+export function stateTone(state: DisciplineState): StateTone {
+  switch (state) {
+    case 'ACTIVE':
+      return 'ok'
+    case 'COOLDOWN':
+    case 'BLACKOUT':
+    case 'PAUSED':
+      return 'wait'
+    default:
+      return 'stop'
+  }
+}
+
+/** Tailwind classes for each tone (badge background and text). */
+export const TONE_CLASS: Readonly<Record<StateTone, string>> = {
+  ok: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
+  wait: 'bg-amber-500/15 text-amber-200 border-amber-500/40',
+  stop: 'bg-rose-500/15 text-rose-200 border-rose-500/40',
+}
+
+/**
+ * Share of a limit used, 0 to 1, for a meter bar.
+ *
+ * @param used amount used
+ * @param limit the limit
+ */
+export function meterFraction(used: number, limit: number): number {
+  if (!(limit > 0) || !(used > 0)) {
+    return 0
+  }
+  return Math.min(1, used / limit)
+}
+
+/**
+ * Today's loss as a positive number (0 on a winning day), for the loss meter.
+ *
+ * @param pnlToday profit or loss realised today
+ */
+export function lossToday(pnlToday: number): number {
+  return pnlToday < 0 ? -pnlToday : 0
+}
+
+/**
+ * Formats a time as a local clock time, with "tomorrow" when it is on the next day, for example
+ * "00:00 tomorrow".
+ *
+ * @param iso ISO-8601 time, or null
+ * @param nowMillis current time, injectable for tests
+ */
+export function formatClock(iso: string | null, nowMillis = Date.now()): string {
+  if (!iso) {
+    return '—'
+  }
+  const at = new Date(iso)
+  const now = new Date(nowMillis)
+  const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+  const sameDay = at.toDateString() === now.toDateString()
+  if (sameDay) {
+    return time
+  }
+  const tomorrow = new Date(nowMillis)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  if (at.toDateString() === tomorrow.toDateString()) {
+    return `${time} tomorrow`
+  }
+  return `${at.toLocaleDateString()} ${time}`
+}
+
+/** What a change to a limit will do. */
+export type ChangeEffect = 'none' | 'now' | 'at-reset' | 'invalid'
+
+/**
+ * Tells whether a requested value applies now (stricter), waits for the reset (looser), changes
+ * nothing, or is out of range. Mirrors DisciplineSetting.isTightening in the backend, so the
+ * form can say what will happen before the user saves.
+ *
+ * @param row the limit as the server sent it
+ * @param input the value typed by the user
+ */
+export function changeEffect(row: DisciplineSettingRow, input: string): ChangeEffect {
+  const value = Number(input)
+  if (input.trim() === '' || !Number.isFinite(value)) {
+    return 'invalid'
+  }
+  if (value < Number(row.min) || value > Number(row.max)) {
+    return 'invalid'
+  }
+  const current = Number(row.value)
+  if (value === current) {
+    return 'none'
+  }
+  const stricter = row.stricter === 'HIGHER' ? value > current : value < current
+  return stricter ? 'now' : 'at-reset'
+}
+
+/** Friendly names for discipline log entries (DisciplineEventType in the backend). */
+export const EVENT_LABELS: Readonly<Record<string, string>> = {
+  STATE_CHANGED: 'Status changed',
+  KILL: 'Kill switch pressed',
+  RESUME_REQUESTED: 'Asked to resume',
+  RESUMED: 'Resumed',
+  SETTING_TIGHTENED: 'Limit made stricter',
+  SETTING_PENDING: 'Looser limit waiting for midnight',
+  SETTING_APPLIED: 'Looser limit now in force',
+  SETTING_CANCELLED: 'Waiting change withdrawn',
+}

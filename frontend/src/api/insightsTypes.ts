@@ -45,6 +45,32 @@ export interface DecisionSummary {
   aiSummary: string | null
   /** Money won or lost on the reference account once the paper trade closed. */
   resultUsd: string | null
+  /** Pre-trade checklist score 0-100 of a signal (Phase 2b); null for a skip or older signals. */
+  checklistScore?: number | null
+  /** The score as one line, for example "Score 78 · trend ✓ R:R ✓ … news n/a". */
+  checklistLine?: string | null
+}
+
+/** Result of one checklist item. */
+export type CheckStatus = 'PASS' | 'PARTIAL' | 'FAIL' | 'NA'
+
+/** One item of a signal's pre-trade checklist (ChecklistView.ItemView). */
+export interface ChecklistItem {
+  /** Item code, for example REWARD_TO_RISK. */
+  item: string
+  /** Short name, for example "R:R". */
+  label: string
+  weight: number
+  status: CheckStatus
+  /** Plain explanation, for example "Can win 2.4× the risk (2 wanted)". */
+  detail: string
+}
+
+/** A signal's pre-trade checklist (ADR-0020). */
+export interface Checklist {
+  score: number
+  line: string
+  items: ChecklistItem[]
 }
 
 /** Where a signal's paper trade stands: waiting, active, or one of the closed states. */
@@ -148,4 +174,6 @@ export interface DecisionDetail {
   plan: TradePlan | null
   /** Steps of the signal's paper trade, oldest first; empty for a skip. */
   tracker: TrackerEvent[]
+  /** The signal's pre-trade checklist; null for a skip or a signal made before Phase 2b. */
+  checklist?: Checklist | null
 }

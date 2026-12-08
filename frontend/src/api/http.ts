@@ -6,21 +6,39 @@ import { session } from '../auth/session'
  */
 export class ApiError extends Error {
   readonly status: number
+  /** The server's plain-language explanation (problem detail), when it sent one. */
+  readonly detail: string | null
 
   /**
    * @param status HTTP status code (0 when the server could not be reached)
    * @param message human-readable description
+   * @param detail the server's explanation, for example "Risk per trade must be between 0.1 and 1"
    */
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, detail: string | null = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.detail = detail
+  }
+}
+
+/**
+ * Reads the `detail` of an RFC 7807 problem response; null when the body is not one.
+ *
+ * @param response a failed response
+ */
+async function problemDetail(response: Response): Promise<string | null> {
+  try {
+    const body = (await response.json()) as { detail?: unknown }
+    return typeof body.detail === 'string' ? body.detail : null
+  } catch {
+    return null
   }
 }
 
 /** Options of {@link requestJson}. */
 export interface RequestOptions {
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   /** Send the signed-in user's access token and refresh it when needed. */
   auth?: boolean
@@ -76,6 +94,7 @@ export async function requestJson<T>(path: string, options: RequestOptions = {})
     throw new ApiError(
       response.status,
       `${options.method ?? 'GET'} ${path} failed with ${response.status}`,
+      await problemDetail(response),
     )
   }
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
