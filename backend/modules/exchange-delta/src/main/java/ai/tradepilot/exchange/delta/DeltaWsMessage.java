@@ -44,16 +44,17 @@ sealed interface DeltaWsMessage {
   record Heartbeat() implements DeltaWsMessage {}
 
   /**
-   * Acknowledgement of a subscribe request.
+   * Answer to a subscribe request.
    *
-   * @param channels channel names the server confirmed
+   * @param accepted channel names the server confirmed
+   * @param refused channel names the server refused (unknown or forbidden on this host)
    */
-  record Subscribed(List<String> channels) implements DeltaWsMessage {}
+  record Subscribed(List<String> accepted, List<String> refused) implements DeltaWsMessage {}
 
   /**
    * An error reported by the server, for example an unknown symbol.
    *
-   * @param detail raw error text for the log
+   * @param detail the server's message, or the raw error JSON when it has none
    */
   record ServerError(String detail) implements DeltaWsMessage {}
 

@@ -139,7 +139,8 @@ The only module that knows Delta Exchange. It implements both ports.
 
 | Class | Responsibility |
 |---|---|
-| `DeltaWebSocketStream` | Implements `MarketDataStream`: connects, enables Delta's heartbeat, subscribes to `v2/ticker`, `l1_orderbook` and `all_trades`, runs the watchdog and reconnects |
+| `DeltaWebSocketStream` | Implements `MarketDataStream`: connects, enables Delta's heartbeat, subscribes to the full ticker, best bid/ask and trades channels one at a time, runs the watchdog and reconnects |
+| `ChannelSubscriptionPlan` | One channel per subscribe message with fallback names (`v2/ticker`/`ticker`, `ob_l1`/`l1_orderbook`, `trades`/`all_trades`), so a refused channel never stops the others (ADR-0021 amendment) |
 | `TickerAssembler` | Merges the fast channels onto the last full ticker per symbol; an older snapshot never rolls a fresher bid, ask or last price back (ADR-0021) |
 | `DeltaWsCodec` | The wire protocol as pure functions: builds subscribe and heartbeat messages, decodes frames into the sealed interface `DeltaWsMessage` |
 | `ReconnectBackoff` | Exponential backoff (1 s doubling to 30 s) with "equal jitter" |

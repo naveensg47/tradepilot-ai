@@ -67,7 +67,8 @@ cd backend
 DELTA_WS_URL=wss://socket.india.delta.exchange ./gradlew :modules:exchange-delta:testnetSmoke --tests '*WebSocketSmoke*'
 ```
 
-It listens for 30 s (`SMOKE_SECONDS` changes that) and prints per symbol: updates per second, the
+It listens for 30 s (`SMOKE_SECONDS` changes that). First check the line `Delta live feeds: [...]`:
+every feed should name a channel, not `unavailable`. Then it prints per symbol: updates per second, the
 longest gap between updates and the delay from Delta's timestamp to receipt. Before the fix the
 longest gap was about 5,000 ms; now it should be well under 1,000 ms for BTCUSD whenever the market
 is active. Testnet is quiet, so expect fewer updates there than with the production URL. The delay
@@ -81,7 +82,27 @@ times a second. Or read the raw stream:
 curl -N http://localhost:8080/api/v1/market/stream
 ```
 
-## 4. Exercises
+## 4. Postmortem: the fix that broke the feed on testnet
+
+The first version sent all three channels in **one** subscribe message. On the India testnet
+Delta replied `Subscription forbidden: Invalid channel array` and refused everything, including
+the ticker that had worked for weeks. Lessons:
+
+- **Blast radius.** Bundling requests means one bad item fails them all. Now each channel is
+  its own request (`ChannelSubscriptionPlan`), so the worst case is "fast feeds off, ticker on".
+- **Unverifiable assumptions need a fallback.** Channel names were taken from docs that differ
+  between Delta's hosts. Now each feed has candidate names and the server's answer decides.
+- **Correlating async answers.** Delta's generic error names no channel. Acting on it at once
+  could blame the *next* channel. Waiting for the pending channel's own answer or timeout keeps
+  cause and effect matched; read `onSubscribed`, `onServerError` and `onSubscribeTimeout`.
+- **Make the truth visible.** The log now prints `Delta live feeds: [...]` and the first raw
+  message per kind, so you can see what the exchange really sent.
+
+Why the chart and card disagreed: with the feed dead, the card showed the 5-minute-old REST seed
+(marked Stale), while the chart reloads candles from Delta every minute and ignores ticks older
+than its last candle. Once ticks flow again both show the same last traded price.
+
+## 5. Exercises
 
 1. In `TickerAssemblerTest`, add a case where a trade arrives with the *same* timestamp as the
    last one. Should it apply? Check what `isOlder` decides and why "equal" counts as newer.

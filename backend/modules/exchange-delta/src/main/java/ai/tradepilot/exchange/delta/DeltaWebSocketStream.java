@@ -8,10 +8,14 @@ import java.net.http.WebSocket;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -24,11 +28,12 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Delta Exchange implementation of {@link MarketDataStream}: one WebSocket subscribed to the {@code
- * v2/ticker}, {@code l1_orderbook} and {@code all_trades} channels, kept alive on its own. The fast
- * channels are merged onto the full ticker by a {@link TickerAssembler}, so a listener gets a new
- * {@link Ticker} within milliseconds of a quote change or trade instead of every 5 seconds
- * (ADR-0021).
+ * Delta Exchange implementation of {@link MarketDataStream}: one WebSocket subscribed to the full
+ * ticker, best bid/ask and trades channels, kept alive on its own. Channels are subscribed one at a
+ * time with fallback names ({@link ChannelSubscriptionPlan}), so a channel Delta refuses never
+ * stops the others. The fast channels are merged onto the full ticker by a {@link TickerAssembler},
+ * so a listener gets a new {@link Ticker} within milliseconds of a quote change or trade instead of
+ * every 5 seconds (ADR-0021).
  *
  * <p>Resilience, as required by TDD section 10:
  *
@@ -57,6 +62,8 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   private final Clock clock;
   private final AtomicInteger generation = new AtomicInteger();
   private final TickerAssembler assembler = new TickerAssembler();
+  private final Object subscriptionLock = new Object();
+  private final Set<Class<?>> loggedSamples = ConcurrentHashMap.newKeySet();
 
   private volatile StreamState state = StreamState.STOPPED;
   private volatile Set<String> symbols = Set.of();
@@ -65,6 +72,12 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   private volatile WebSocket socket;
   private volatile Instant lastMessageAt;
   private volatile int failedAttempts;
+
+  // Subscription state of the current connection; guarded by subscriptionLock.
+  private ChannelSubscriptionPlan plan;
+  private int planGeneration;
+  private int subscribeSequence;
+  private boolean subscriptionErrorSeen;
 
   /**
    * Spring constructor: connects with the JDK WebSocket client. The stream does not connect until a
@@ -236,7 +249,9 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   /** Dispatches one complete inbound message. */
   private void handle(String text) {
     lastMessageAt = clock.instant();
-    switch (codec.decode(text)) {
+    DeltaWsMessage message = codec.decode(text);
+    logFirstSample(message, text);
+    switch (message) {
       case DeltaWsMessage.TickerUpdate update -> {
         markConnected();
         deliver(assembler.onTicker(update.ticker()));
@@ -250,14 +265,216 @@ public final class DeltaWebSocketStream implements MarketDataStream {
         assembler.onTrade(trade).ifPresent(this::deliver);
       }
       case DeltaWsMessage.Heartbeat heartbeat -> log.trace("Delta heartbeat");
-      case DeltaWsMessage.Subscribed subscribed -> {
-        log.info("Delta subscription confirmed: {} for {}", subscribed.channels(), symbols);
-        markConnected();
-      }
-      case DeltaWsMessage.ServerError error ->
-          log.warn("Delta WebSocket error: {}", error.detail());
+      case DeltaWsMessage.Subscribed subscribed -> onSubscribed(subscribed);
+      case DeltaWsMessage.ServerError error -> onServerError(error);
       case DeltaWsMessage.Ignored ignored ->
           log.debug("Ignoring Delta message: {}", ignored.type());
+    }
+  }
+
+  /**
+   * Starts a fresh subscription plan for a new connection: the full ticker first (prices need it),
+   * then the fast feeds. Feeds whose name list is configured empty are skipped.
+   *
+   * @param gen generation of the new connection
+   */
+  private void startSubscriptions(int gen) {
+    List<ChannelSubscriptionPlan.Feed> feeds = new ArrayList<>();
+    feeds.add(new ChannelSubscriptionPlan.Feed("full ticker", properties.tickerChannels(), true));
+    if (!properties.topOfBookChannels().isEmpty()) {
+      feeds.add(
+          new ChannelSubscriptionPlan.Feed("best bid/ask", properties.topOfBookChannels(), false));
+    }
+    if (!properties.tradeChannels().isEmpty()) {
+      feeds.add(new ChannelSubscriptionPlan.Feed("trades", properties.tradeChannels(), false));
+    }
+    synchronized (subscriptionLock) {
+      plan = new ChannelSubscriptionPlan(feeds);
+      planGeneration = gen;
+    }
+    subscribeNext(gen);
+  }
+
+  /**
+   * Sends the plan's next subscribe request, one channel per message, and arms its timeout.
+   *
+   * @param gen generation of the connection the plan belongs to
+   */
+  private void subscribeNext(int gen) {
+    String channel;
+    int sequence;
+    synchronized (subscriptionLock) {
+      if (plan == null || planGeneration != gen || gen != generation.get()) {
+        return;
+      }
+      var next = plan.next();
+      if (next.isEmpty()) {
+        return;
+      }
+      channel = next.get();
+      sequence = ++subscribeSequence;
+      subscriptionErrorSeen = false;
+    }
+    WebSocket current = socket;
+    if (current == null) {
+      return;
+    }
+    log.debug("Subscribing to Delta channel {} for {}", channel, symbols);
+    current
+        .sendText(codec.subscribe(channel, symbols), true)
+        .whenComplete((ws, error) -> {
+          if (error != null) {
+            onDisconnected(gen, "subscribe failed: " + rootMessage(error));
+          }
+        });
+    scheduler.schedule(
+        () -> onSubscribeTimeout(gen, sequence),
+        properties.subscribeTimeout().toMillis(),
+        TimeUnit.MILLISECONDS);
+  }
+
+  /** Matches Delta's answer to the channel awaiting one. */
+  private void onSubscribed(DeltaWsMessage.Subscribed answer) {
+    int gen;
+    Boolean accepted = null;
+    synchronized (subscriptionLock) {
+      gen = planGeneration;
+      String pending = plan == null ? null : plan.awaitingChannel();
+      if (pending != null && answer.refused().contains(pending)) {
+        accepted = false;
+      } else if (pending != null && answer.accepted().contains(pending)) {
+        accepted = true;
+      }
+    }
+    if (accepted == null) {
+      log.debug("Delta subscription answer for no pending channel: {}", answer);
+      return;
+    }
+    resolvePending(gen, accepted, accepted ? "accepted" : "refused by Delta");
+  }
+
+  /**
+   * Logs a server error. Delta may answer an unknown channel only with a generic "Subscription
+   * forbidden" error that names no channel; it is remembered and decides the pending channel when
+   * its timeout fires, so a late error can never be blamed on the next channel.
+   */
+  private void onServerError(DeltaWsMessage.ServerError error) {
+    String detail = error.detail();
+    boolean aboutSubscription =
+        detail != null && detail.toLowerCase(Locale.ROOT).contains("subscri");
+    synchronized (subscriptionLock) {
+      String pending = plan == null ? null : plan.awaitingChannel();
+      if (aboutSubscription && pending != null) {
+        subscriptionErrorSeen = true;
+        log.debug("Delta subscription error while waiting for {}: {}", pending, detail);
+        return;
+      }
+    }
+    log.warn("Delta WebSocket error: {}", detail);
+  }
+
+  /**
+   * Decides a channel Delta did not answer in time: refused if a subscription error arrived
+   * meanwhile, otherwise accepted (a quiet channel, such as trades on testnet, may send nothing).
+   */
+  private void onSubscribeTimeout(int gen, int sequence) {
+    boolean refused;
+    synchronized (subscriptionLock) {
+      if (plan == null
+          || planGeneration != gen
+          || sequence != subscribeSequence
+          || plan.awaitingChannel() == null) {
+        return;
+      }
+      refused = subscriptionErrorSeen;
+    }
+    resolvePending(
+        gen,
+        !refused,
+        refused ? "refused (subscription error, no answer)" : "assumed accepted (no answer)");
+  }
+
+  /**
+   * Applies the outcome of the pending channel, reports when the plan is complete and sends the
+   * next request.
+   */
+  private void resolvePending(int gen, boolean accepted, String how) {
+    String channel;
+    boolean requiredAccepted = false;
+    List<ChannelSubscriptionPlan.Result> finished = null;
+    synchronized (subscriptionLock) {
+      if (plan == null || planGeneration != gen || plan.awaitingChannel() == null) {
+        return;
+      }
+      channel = plan.awaitingChannel();
+      int before = plan.results().size();
+      if (accepted) {
+        plan.accepted();
+      } else {
+        plan.refused();
+      }
+      List<ChannelSubscriptionPlan.Result> results = plan.results();
+      if (results.size() > before) {
+        var latest = results.getLast();
+        requiredAccepted = latest.subscribed() && latest.feed().required();
+      }
+      if (plan.isDone()) {
+        finished = results;
+      }
+    }
+    if (accepted) {
+      log.info("Delta channel {} {} for {}", channel, how, symbols);
+    } else {
+      log.warn("Delta channel {} {}; trying the next name if any", channel, how);
+    }
+    if (requiredAccepted) {
+      markConnected();
+    }
+    if (finished != null) {
+      reportSubscriptions(finished);
+    }
+    subscribeNext(gen);
+  }
+
+  /** Summarises which feeds are live, so a degraded feed is visible in the log. */
+  private void reportSubscriptions(List<ChannelSubscriptionPlan.Result> results) {
+    for (var result : results) {
+      if (result.subscribed()) {
+        continue;
+      }
+      if (result.feed().required()) {
+        log.error(
+            "Delta refused every {} channel {}: no live prices. Set"
+                + " tradepilot.exchange.delta.websocket.ticker-channels to a name this host accepts",
+            result.feed().purpose(),
+            result.feed().candidates());
+      } else {
+        log.warn(
+            "Delta refused every {} channel {}; prices still update with the full ticker (about"
+                + " every 5 s)",
+            result.feed().purpose(),
+            result.feed().candidates());
+      }
+    }
+    log.info(
+        "Delta live feeds: {}",
+        results.stream()
+            .map(r -> r.feed().purpose() + "=" + (r.subscribed() ? r.channel() : "unavailable"))
+            .toList());
+  }
+
+  /**
+   * Logs the raw text of the first message of each data kind once per run, so the real payload
+   * shape of every channel can be checked in the log without debug logging.
+   */
+  private void logFirstSample(DeltaWsMessage message, String text) {
+    boolean data =
+        message instanceof DeltaWsMessage.TickerUpdate
+            || message instanceof DeltaWsMessage.TopOfBook
+            || message instanceof DeltaWsMessage.Trade;
+    if (data && loggedSamples.add(message.getClass())) {
+      String sample = text.length() > 600 ? text.substring(0, 600) + "..." : text;
+      log.info("First Delta {} message: {}", message.getClass().getSimpleName(), sample);
     }
   }
 
@@ -336,10 +553,11 @@ public final class DeltaWebSocketStream implements MarketDataStream {
       log.info("Delta WebSocket connected to {}", properties.url());
       webSocket
           .sendText(codec.enableHeartbeat(), true)
-          .thenCompose(ws -> ws.sendText(codec.subscribeMarketData(symbols), true))
           .whenComplete((ws, error) -> {
             if (error != null) {
-              onDisconnected(gen, "subscribe failed: " + rootMessage(error));
+              onDisconnected(gen, "enable heartbeat failed: " + rootMessage(error));
+            } else {
+              startSubscriptions(gen);
             }
           });
       webSocket.request(1);
