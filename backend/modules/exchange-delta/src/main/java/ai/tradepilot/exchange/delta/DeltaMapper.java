@@ -8,11 +8,13 @@ import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.OrderSide;
 import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
+import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.exchange.delta.dto.DeltaCandleDto;
 import ai.tradepilot.exchange.delta.dto.DeltaOrderDto;
 import ai.tradepilot.exchange.delta.dto.DeltaPlaceOrderBody;
+import ai.tradepilot.exchange.delta.dto.DeltaPositionDto;
 import ai.tradepilot.exchange.delta.dto.DeltaProductDto;
 import ai.tradepilot.exchange.delta.dto.DeltaTickerDto;
 import java.math.BigDecimal;
@@ -89,6 +91,11 @@ final class DeltaMapper {
         dto.limitPrice(),
         toOrderState(dto.state(), dto.unfilledSize()),
         parseTimestamp(dto.createdAt()));
+  }
+
+  /** Maps a position row; Delta signs the size (negative for short). */
+  static Position toPosition(DeltaPositionDto dto) {
+    return new Position(dto.productSymbol(), dto.size(), dto.entryPrice());
   }
 
   /**

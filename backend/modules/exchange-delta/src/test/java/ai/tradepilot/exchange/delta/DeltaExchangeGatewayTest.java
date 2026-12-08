@@ -260,6 +260,50 @@ class DeltaExchangeGatewayTest {
   }
 
   @Test
+  void listsActiveOrdersWithASignedCall() {
+    DELTA.stubFor(
+        get(urlPathEqualTo("/v2/orders"))
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":[{"id":11,"product_symbol":"BTCUSD","side":"sell",
+                     "order_type":"stop_market_order","size":3,"unfilled_size":3,"state":"pending"}]}
+                    """)));
+
+    List<ExchangeOrder> orders = gateway.getOpenOrders();
+
+    assertThat(orders)
+        .singleElement()
+        .satisfies(o -> {
+          assertThat(o.exchangeOrderId()).isEqualTo(11L);
+          assertThat(o.state()).isEqualTo(OrderState.PENDING);
+        });
+    LoggedRequest request = DELTA.getAllServeEvents().getFirst().getRequest();
+    assertThat(request.getUrl()).isEqualTo("/v2/orders");
+    assertThat(request.containsHeader("signature")).isTrue();
+  }
+
+  @Test
+  void listsSignedPositions() {
+    DELTA.stubFor(
+        get("/v2/positions/margined")
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":[
+                      {"product_id":27,"product_symbol":"BTCUSD","size":-4,"entry_price":"96000"},
+                      {"product_id":99,"product_symbol":"XAUTUSD","size":0,"entry_price":null}]}
+                    """)));
+
+    var positions = gateway.getPositions();
+
+    assertThat(positions).hasSize(2);
+    assertThat(positions.getFirst().size()).isEqualTo(-4L);
+    assertThat(positions.getFirst().closingSide()).isEqualTo(OrderSide.BUY);
+    assertThat(positions.get(1).isOpen()).isFalse();
+  }
+
+  @Test
   void retriesIdempotentCallAfterRateLimit() {
     DELTA.stubFor(
         get("/v2/tickers/BTCUSD")

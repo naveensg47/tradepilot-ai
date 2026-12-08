@@ -5,6 +5,7 @@ import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.OrderRequest;
+import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
 import java.time.Instant;
@@ -77,4 +78,20 @@ public interface ExchangeGateway {
    * @return the order after cancellation
    */
   ExchangeOrder cancelOrder(String symbol, long exchangeOrderId);
+
+  /**
+   * Lists the account's open orders on every instrument, including untriggered stop and take-profit
+   * orders (Phase 2b kill switch, Phase 2c reconciliation).
+   *
+   * @return open orders; empty when there are none
+   */
+  List<ExchangeOrder> getOpenOrders();
+
+  /**
+   * Lists the account's positions on every instrument. Flat instruments may be omitted or reported
+   * with size zero.
+   *
+   * @return positions
+   */
+  List<Position> getPositions();
 }
