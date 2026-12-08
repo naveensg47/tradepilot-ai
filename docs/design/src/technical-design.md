@@ -218,6 +218,34 @@ The `risk` module adds `PositionSizer` (fixed-fractional: `risk-pct` of equity a
 | `SignalTrackingRepository` / `JdbcSignalTrackingRepository` | Open signals keyed by decision id; state on `signal` and steps in `signal_event` in one transaction; steps for AI Insights |
 | `TrackedSignal`, `SignalEvent`, `TrackerSettings` | Immutable state, one step, `tradepilot.tracker.*` |
 
+# Module design: `risk.discipline` (Phase 2b)
+
+| Class | Responsibility |
+|---|---|
+| `DisciplineSetting`, `DisciplineSettings` | Every limit as an enum constant (default, min, max, whole number or not, which direction is stricter); validation and "is this a tightening?" come from the enum. `DisciplineSettings` is an `EnumMap` record with typed getters |
+| `DisciplineEngine` | `evaluate(user)`: computes the state (`KILLED` > `LOCKED_FOR_DAY` > `PAUSED` > `BLACKOUT` > `COOLDOWN` > `ACTIVE`), reasons and meters from the `TradeLedger` port, the calendar, the latency watchdog and stored sticky events. Applies due pending changes on read. `@Scheduled` pass every 15 s logs each state change once (compare-and-set on `last_state`) |
+| `PreTradeGate` | `check(PreTradeRequest)`: collects every veto (`VetoCode`: state, `ALREADY_IN_TRADE`, `MAX_OPEN_POSITIONS`, `LOW_SCORE`, `STALE_DECISION`, `NO_LIVE_PRICE`) and the allowed risk (risk per trade, hard cap 1%, never above the last losing trade's risk). No override parameter |
+| `DisciplineSettingsService` | Tighten now, loosen at the next reset (`pending_setting_change`); returns `SettingsChangeResult` (applied vs scheduled) |
+| `KillSwitch` | Marks `KILLED`, closes positions with reduce-only market orders, cancels open orders, closes again if anything was cancelled; returns `KillSummary`; idempotent. `requestResume` schedules the end for the next reset |
+| `DailyReset`, `DisciplineProperties` | Next 00:00 in `reset-zone`; `tradepilot.discipline.*` |
+| `DisciplineRepository` / `JdbcDisciplineRepository` | Profiles, pending changes and the append-only `discipline_event` log |
+
+# Module design: `execution` (Phase 2b part)
+
+| Class | Responsibility |
+|---|---|
+| `PreTradeCheckRunner` | Listens for `SignalCreatedEvent`; for every account runs `PreTradeGate` with the live price age and the decision age, and stores a `pre_trade_check`. In 2c the same flow places the bracket order |
+| `PaperTradeLedger` | `TradeLedger` adapter until real fills exist: allowed checks joined with their tracked signal; P&L = result in R x reference equity x allowed risk |
+| `PreTradeCheckRepository` / `JdbcPreTradeCheckRepository` | One row per (decision, user); recent checks for the Autopilot page |
+
+# Module design: `marketdata.health` and `signal.checklist` (Phase 2b)
+
+| Class | Responsibility |
+|---|---|
+| `LatencyWatchdog` | Feed lag from every `TickerUpdatedEvent` (timer `tradepilot.feed.lag`); `HEALTHY` or `DEGRADED` when p95 lag over the window > `max-lag-p95`, no tick for `max-silence`, exchange time ahead of ours by > `max-clock-ahead`, or too many slow order acks per hour; healthy again only after `recover-after`; publishes `FeedHealthChangedEvent` |
+| `ChecklistScorer` | Nine weighted checks (trend 20, reward-to-risk 15, AI conviction 15, volume, RSI room, funding, open interest, event clear 10 each, news n/a until Phase 3); score = passed weight / applicable weight x 100, rounded down |
+| `EventCalendar` / `JdbcEventCalendar` (`context.calendar`) | Manual economic events; the port an automatic provider implements in Phase 3 |
+
 # Module design: `api`
 
 All endpoints are under `/api/v1` and return RFC 7807 problem details on error (`spring.mvc.problemdetails.enabled`).
@@ -240,6 +268,20 @@ All endpoints are under `/api/v1` and return RFC 7807 problem details on error (
 | GET | `/api/v1/market/context/{symbol}` | Public | Funding rate and open interest |
 | GET | `/api/v1/insights/decisions?symbol=&outcome=&limit=` | Signed in | Recent decisions, newest first (limit at most 500) |
 | GET | `/api/v1/insights/decisions/{id}` | Signed in | One decision with indicators, AI reasons, cost, the trade plan with its paper-trade state, and the tracker steps |
+
+## Autopilot, discipline and calendar endpoints (Phase 2b)
+
+All need a signed-in user.
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/api/v1/autopilot/status` | Mode (`PAPER`), state, reasons, meters (trades, loss, open positions, cooldown), `latency`, next high-impact event, next reset |
+| POST | `/api/v1/autopilot/kill` | Kill summary: closed positions, cancelled orders, failures. Safe to press twice |
+| POST | `/api/v1/autopilot/resume` | `202` with the time the kill ends (next reset); `409` when not killed |
+| GET | `/api/v1/autopilot/checks?limit=` | Recent pre-trade checks with their vetoes |
+| GET / PUT | `/api/v1/discipline` | Settings, limits and pending changes. PUT answers `200` (applied now) or `202` (looser, applies at reset); `400` outside the bounds |
+| GET / POST | `/api/v1/calendar/events` | Upcoming events; add one (title, time, impact) |
+| DELETE | `/api/v1/calendar/events/{id}` | Removes an event; `409` while its blackout is running |
 
 ## SSE stream protocol
 
@@ -268,6 +310,7 @@ The full planned API (auth, profile, signals, approvals, positions, orders, jour
 | `hooks/` | `LivePricesProvider` (one SSE stream for the app), `useChartBars` (candle history reloaded every minute plus live ticks), `useInstruments` (tick sizes), `useNow` |
 | `lib/` | Pure logic: `priceBook`, `candles` (bars, ticks, EMA), `decisions` (labels, markers, levels), `format` (tick rounding), `feedStatus`, `instruments` |
 | `pages/` | Login, Markets (cards + 24 h of 5m candles), Instrument detail (timeframes, indicators, decisions, funding and OI), AI Insights (list and decision detail) |
+| Phase 2b additions | `api/autopilotApi.ts` (status, kill, resume, checks, discipline, calendar); `hooks/useAutopilotStatus` (one 5 s poll shared by the top bar and the page); `AutopilotStatusPill` and `KillSwitchButton` (confirm dialog, then the kill summary) in the top bar; `pages/AutopilotPage` ("Can it trade right now?", today's meters, price feed, recent checks); `pages/DisciplineSettingsPage` (limits with "applies now" or "applies at 00:00 IST", Big news calendar); `ScoreBadge` and `ChecklistPanel` on AI Insights; all wording in `lib/discipline.ts` |
 
 The pages planned next, their routes and wireframes are in `TradePilot-UI-Sitemap-Wireframes.docx`.
 
@@ -283,6 +326,10 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | `V5__create_analysis_run_and_signal.sql` | `analysis_run` | One row per symbol, timeframe and closed candle: regime, indicator snapshot (JSONB), AI verdict, cost and model, outcome and skip reason. The unique key on (symbol, timeframe, candle_open_time) makes a replayed candle a no-op. Explains every decision. |
 | | `signal` | A taken setup with code-computed entry, stop, three targets, reward-to-risk and size; one per `analysis_run`. The input to the tracker (2a) and execution (2c). |
 | `V6__signal_tracking.sql` | `signal` (columns), `signal_event` | Tracking state on `signal` (best target, activation and close time, exit, result and MFE/MAE in R, status check) and an append-only history of every paper-trade step with its price source (live or candle replay). |
+| `V7__create_economic_event.sql` | `economic_event` | High-impact news times that start an event blackout; manual in 2b, filled by a provider in Phase 3. |
+| `V8__signal_checklist_score.sql` | `signal` (columns) | `checklist_score` and the checklist items (JSONB), so the score shown is the score the gate used. |
+| `V9__create_discipline_tables.sql` | `discipline_profile`, `pending_setting_change`, `discipline_event` | Each account's limits (with CHECK caps the code cannot exceed), loosenings waiting for the reset (one per setting), and an append-only log of every trip, veto, change, kill and resume. |
+| `V10__create_pre_trade_check.sql` | `pre_trade_check` | The gate's verdict for each signal and account: allowed, state, vetoes (JSONB) and allowed risk. Explains why a signal was or was not taken, and feeds the paper ledger. |
 
 **Migration rules.** Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 
@@ -306,6 +353,8 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.analysis.indicators.*`, `tradepilot.analysis.regime.*` | see `application.yml` | - |
 | `tradepilot.tracker.entry-window-bars` / `max-hold-bars` | 1 / 24 | - |
 | `tradepilot.signal.min-conviction` / `min-reward-to-risk` / `reference-equity` / `risk-pct` / `max-leverage` | 3 / 1.5 / 10000 / 0.5 (max 1) / 5 (max 5) | - |
+| `tradepilot.marketdata.health.max-lag-p95` / `window` / `max-silence` / `max-clock-ahead` / `slow-ack` / `max-slow-acks-per-hour` / `recover-after` | 1000 ms / 10 s / 5 s / 500 ms / 3 s / 3 / 30 s | - |
+| `tradepilot.discipline.reset-zone` / `max-decision-age` / `max-tick-age` / `evaluate-every` | Asia/Kolkata / 60 s / 5 s / 15 s | - |
 
 **Profiles.** `local` turns on DEBUG logs for `ai.tradepilot`. `json-logs` switches console logs to structured ECS JSON for deployed environments.
 

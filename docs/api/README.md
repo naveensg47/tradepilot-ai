@@ -4,7 +4,7 @@ Two files let you call every backend endpoint from Postman without typing URLs o
 
 | File | What it is |
 |------|------------|
-| `tradepilot.postman_collection.json` | The requests, grouped into **Auth**, **Market**, **Insights** and **Actuator**, each with a description and a small test. |
+| `tradepilot.postman_collection.json` | The requests, grouped into **Auth**, **Market**, **Insights**, **Autopilot**, **Discipline**, **Calendar** and **Actuator**, each with a description and a small test. |
 | `tradepilot-local.postman_environment.json` | Variables for your local backend: `baseUrl`, the login `email`/`password`, the `symbol` to look up, the `decisionId` to open, and empty slots the scripts fill with tokens. |
 
 Format: Postman Collection v2.1, which Postman, Insomnia, Bruno and the `newman` CLI all import.
@@ -23,7 +23,8 @@ Format: Postman Collection v2.1, which Postman, Insomnia, Bruno and the `newman`
 3. **Auth → Who am I**: works now, because the collection sends `Authorization: Bearer {{accessToken}}` on every request. Run it before logging in to see the 401.
 4. **Market**: prices for `BTCUSD` and `XAUTUSD`. Set `symbol` to `XAUTUSD` for gold. Empty lists or 404 right after start-up mean the live feed has not received a tick yet. **Instruments**, **Candles** and **Market context** come from Delta's REST API, so they answer as soon as the app is up. Change the `timeframe` query param on **Candles** to see other chart timeframes.
 5. **Insights → Decisions**: the AI's decisions, newest first, with optional `symbol`, `outcome` (SIGNAL or SKIPPED) and `limit` filters. Its test saves the newest id as `decisionId`, so **Decision by id** then opens it with the indicators, Claude's judgement, the plan and the paper-trade steps. Needs a token, and the list stays empty until the analysis has run on a closed candle.
-6. **Market → Price stream (SSE)**: Postman shows events as they arrive; press **Cancel** to stop. Same thing in a terminal: `curl -N localhost:8080/api/v1/market/stream`.
+6. **Autopilot → Status**: can the autopilot trade right now, and why not. **Discipline → Tighten / Loosen** shows the rule "tighten now (200), loosen at the next 00:00 IST reset (202)". **Calendar → Add event** saves `eventId` for **Delete event**. **Autopilot → Kill switch** really stops the autopilot until the next reset, so untick it in a collection run unless you mean it.
+7. **Market → Price stream (SSE)**: Postman shows events as they arrive; press **Cancel** to stop. Same thing in a terminal: `curl -N localhost:8080/api/v1/market/stream`.
 
 To run everything at once: right-click the collection → **Run collection**. Untick **Price stream (SSE)** first: a stream never ends, so the runner would wait on it forever.
 

@@ -45,5 +45,10 @@ fails if either symbol sends no tick, which also proves the symbol exists on tes
 ## Still to confirm
 - Candle ordering in the response (the adapter sorts anyway) and exact `OHLCData` field types.
 - Required field combinations for `DELETE /v2/orders`.
+- Phase 2b (kill switch): `GET /v2/orders` with no query returns only open orders, and
+  `GET /v2/positions/margined` returns every open position with a signed `size` and
+  `entry_price`. The adapter sends no `states` filter because the REST client double-encodes commas.
+  Check on testnet by opening a small demo position, pressing the kill switch and confirming that
+  the summary lists it as closed.
 
 From `backend/`, run `./gradlew :modules:exchange-delta:testnetSmoke` with testnet keys to check the adapter against the real API.
