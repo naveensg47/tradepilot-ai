@@ -46,7 +46,7 @@ class SetupEvaluatorTest {
   @Test
   void noTradeIsSkippedWithTheAiReasoning() {
     var noTrade =
-        new SetupJudgement(false, null, SetupType.NONE, 1, "x", "Too extended.", List.of());
+        new SetupJudgement(false, null, SetupType.NONE, 1, "x", "Too extended.", List.of(), null);
 
     assertThat(evaluate(noTrade, MarketRegime.RANGING, 98000))
         .isEqualTo(new Evaluation.Rejected(SkipReason.NO_SETUP, "Too extended."));
@@ -100,6 +100,7 @@ class SetupEvaluatorTest {
         conviction,
         "Close below EMA 50",
         "Pullback.",
-        List.of());
+        List.of(),
+        "Buying: a dip in an uptrend.");
   }
 }

@@ -15,6 +15,7 @@ import java.util.List;
  * @param invalidation what would prove the idea wrong
  * @param reasoning short explanation for the user
  * @param keyFactors the few facts that mattered most
+ * @param summary one jargon-free sentence for an everyday trader (prompt v2)
  */
 record ClaudeVerdict(
     @JsonPropertyDescription(
@@ -31,7 +32,12 @@ record ClaudeVerdict(
     @JsonPropertyDescription("Plain-English reasoning in at most 4 sentences, no price targets")
         String reasoning,
     @JsonPropertyDescription("2 to 5 short facts from the input that mattered most")
-        List<String> keyFactors) {
+        List<String> keyFactors,
+    @JsonPropertyDescription(
+            "One sentence of at most 25 words for an everyday trader with no technical"
+                + " background: what you are doing and the main reason, in plain words. No"
+                + " indicator names, abbreviations, R multiples, regime labels or prices.")
+        String summary) {
 
   /** Trade or not. */
   enum Decision {

@@ -1,0 +1,46 @@
+# ADR-0020: Plain language first on AI Insights, technical detail on demand
+
+**Status:** Accepted (Phase 2a, 2026-12-07)
+
+## Context
+Naveen reviewed AI Insights and found it too technical for an ordinary trader. A card said
+things like "Conviction 4/5 · R:R 2.4 · Pullback to EMA 20 in an uptrend, ADX 31". The detail
+panel opened with regime labels, indicator values and R multiples. A beginner cannot tell from
+that what the AI did, at which price, or whether it made money.
+
+The technical record still matters: Naveen is learning how the system thinks, and audits need
+the exact inputs.
+
+## Decision
+- **Two layers on every decision.**
+  - Shown first: what the AI did (Buy, Sell or No trade), the three prices that matter (get in,
+    stop-loss, take profit), one plain sentence of why, and the result in money.
+  - Behind a "Details for learning" fold: everything that was there before, unchanged.
+- **The AI writes the plain sentence.** The Claude verdict gains a `summary` field: at most 25
+  words, no indicator names, no R, no regime labels, no prices, starting with "Buying:",
+  "Selling:" or "Staying out:". The prompt becomes `setup-judge-v2`. Claude writes `summary`
+  last, after `reasoning` and `keyFactors`, so it summarises reasoning that already exists. The
+  technical `reasoning` stays as it was.
+- **Code writes everything else.** The headline ("Buy Bitcoin at 67,000. Stop-loss 66,500. Take
+  profit 67,500 to 68,500.") and the skip reasons in everyday words are built by the UI from
+  stored fields. Prices never come from the AI (ADR-0014).
+- **Money instead of R.** The API adds `resultUsd` = result in R × money at risk on the reference
+  account. The UI says "Stop-loss hit · lost $49.80". R stays in Details, because it is still
+  the right unit for comparing BTC and gold (ADR-0019).
+- **No migration.** `summary` lives inside the existing `ai_judgement` JSONB column. Decisions
+  made before v2 have no summary, and the UI then shows only the code-built headline.
+
+## Alternatives considered
+- **A second, cheaper AI call to rewrite the reasoning.** Doubles calls and latency for one
+  sentence the first call can write in about 30 extra output tokens.
+- **Build the sentence in code from indicator values.** Predictable, but it reads like a
+  template, and it cannot say why the AI judged the way it did.
+- **Remove the technical panel.** Simpler, but it throws away what Naveen needs to learn and what
+  an audit needs.
+
+## Consequences
+- Changing the prompt is a strategy change (ADR-0014), so decisions carry `setup-judge-v2` and
+  can be compared with v1.
+- Each call costs roughly 30 more output tokens.
+- The model can still slip a technical word into `summary`. The prompt forbids it and gives an
+  example. A code-side word filter can be added later if it happens in practice.

@@ -3,6 +3,8 @@ package ai.tradepilot.api.insights;
 import ai.tradepilot.api.market.Decimals;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.TradeSignal;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 
 /**
@@ -27,6 +29,10 @@ import java.time.Instant;
  * @param rewardToRisk reward-to-risk of a signal
  * @param signalStatus tracker state of a signal (NEW, ACTIVE, STOPPED...)
  * @param resultR result in R once the signal's paper trade closed
+ * @param aiSummary the AI's one-sentence plain-language summary; null when the AI was not asked or
+ *     the decision predates prompt {@code setup-judge-v2}
+ * @param resultUsd result in USD for the reference account once the paper trade closed (result in R
+ *     times the money at risk), so a trader sees "won 100 USD" instead of "+2R"
  */
 public record DecisionSummaryView(
     long id,
@@ -47,7 +53,9 @@ public record DecisionSummaryView(
     String target3,
     String rewardToRisk,
     String signalStatus,
-    String resultR) {
+    String resultR,
+    String aiSummary,
+    String resultUsd) {
 
   /** Converts a decision. */
   public static DecisionSummaryView from(Decision d) {
@@ -75,6 +83,22 @@ public record DecisionSummaryView(
         s == null ? null : Decimals.text(s.levels().target3()),
         s == null ? null : Decimals.text(s.levels().rewardToRisk()),
         s == null ? null : s.tracking().status().name(),
-        s == null ? null : Decimals.text(s.tracking().resultR()));
+        s == null ? null : Decimals.text(s.tracking().resultR()),
+        d.judgement() == null ? null : d.judgement().summary(),
+        s == null ? null : Decimals.text(resultUsd(s)));
+  }
+
+  /**
+   * Money won or lost by a closed paper trade on the reference account.
+   *
+   * @param s the signal
+   * @return result in USD rounded to cents, or {@code null} while the trade is open
+   */
+  static BigDecimal resultUsd(TradeSignal s) {
+    BigDecimal r = s.tracking().resultR();
+    if (r == null || s.size().riskAmount() == null) {
+      return null;
+    }
+    return r.multiply(s.size().riskAmount()).setScale(2, RoundingMode.HALF_UP);
   }
 }

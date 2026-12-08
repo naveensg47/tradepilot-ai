@@ -53,6 +53,7 @@ class JdbcDecisionRepositoryIT {
     assertThat(loaded.indicators().adx14()).isEqualTo(30);
     assertThat(loaded.derivatives().fundingRatePct()).isEqualByComparingTo("0.01");
     assertThat(loaded.judgement().keyFactors()).containsExactly("ADX 30");
+    assertThat(loaded.judgement().summary()).isEqualTo("Buying: a dip in a steady uptrend.");
     assertThat(loaded.aiCall().model()).isEqualTo("claude-opus-5-5");
     assertThat(loaded.signal().levels().stop()).isEqualByComparingTo("95400");
     assertThat(loaded.signal().size().contracts()).isEqualTo(83);
@@ -139,7 +140,8 @@ class JdbcDecisionRepositoryIT {
             4,
             "Below EMA 50",
             "Pullback in an uptrend.",
-            List.of("ADX 30")),
+            List.of("ADX 30"),
+            "Buying: a dip in a steady uptrend."),
         new AiCallInfo("claude-opus-5-5", 1500, 400, 3000),
         "setup-judge-v1",
         plan);
