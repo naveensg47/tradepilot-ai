@@ -22,4 +22,6 @@ tasks.register<Test>("testnetSmoke") {
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform { includeTags("testnet") }
+    // Show the smoke tests' printed measurements (update rate, latency) in the console.
+    testLogging { showStandardStreams = true }
 }

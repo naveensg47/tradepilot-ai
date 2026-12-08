@@ -17,17 +17,18 @@ flowchart TB
     shell --> strat["7 · Strategies<br/>&amp; Backtest<br/><i>Phase 3</i>"]
     shell --> rep["8 · Portfolio /<br/>Reports<br/><i>Phase 5</i>"]
     shell --> set["9 · Settings<br/><i>Phase 2</i>"]
+    pub --> panic["Phone panic page /panic<br/>(signed in) one big button<br/><i>Phase 4</i>"]
 
-    auto --> autoParts["Discipline meters<br/>Managed trades<br/>Decision feed"]
+    auto --> autoParts["Discipline meters, feed lag<br/>Managed trades<br/>Decision feed with scores"]
     auto --> debrief["Daily debrief<br/><i>Phase 3</i>"]
     markets --> detail["Instrument detail<br/>candles, order book<br/><i>Phase 2 (news: 3)</i>"]
     ai --> aiDetail["Decision detail<br/>reasoning, levels,<br/>discipline result"]
     pos --> posTabs["Positions<br/>Open orders<br/>Order history"]
-    strat --> bt["Backtest results<br/>strategy versions"]
+    strat --> bt["Backtest results<br/>strategy versions<br/>What if (weekly)"]
     rep --> journal["P&amp;L, scorecard<br/>Trade journal<br/>Go-live readiness<br/>You vs AI (shadow)"]
-    set --> setTabs["Discipline <i>(2)</i><br/>Profile, Security <i>(2; 2FA 4)</i><br/>Event calendar <i>(2, admin)</i><br/>Exchange connections <i>(4)</i><br/>Notifications <i>(4)</i>"]
+    set --> setTabs["Discipline <i>(2)</i>, Sleep mode <i>(4)</i><br/>Profile, Security <i>(2; 2FA 4)</i><br/>Event calendar <i>(2, admin)</i><br/>Exchange connections <i>(4)</i><br/>Notifications <i>(4)</i>"]
 
     classDef built fill:#1f4e79,color:#fff,stroke:#0b2545
     classDef planned fill:#ffffff,stroke:#999,stroke-dasharray:4 3,color:#333
     class markets built
-    class signup,login,twofa,shell,dash,auto,autoParts,debrief,detail,trade,pos,ai,strat,rep,set,posTabs,aiDetail,bt,journal,setTabs planned
+    class signup,login,twofa,panic,shell,dash,auto,autoParts,debrief,detail,trade,pos,ai,strat,rep,set,posTabs,aiDetail,bt,journal,setTabs planned

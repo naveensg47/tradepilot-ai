@@ -66,7 +66,7 @@ covers every diagram type used here (flowchart, sequence, class, state, ER).
 | `15-discipline-states.mmd` | Discipline states of one account (active, cooldown, blackout, locked, paused, killed) | HLD, UI Sitemap |
 | `16-managed-trade-states.mmd` | Lifecycle of a trade the autopilot manages | HLD, UI Sitemap |
 
-Wireframes (`wireframes/01-login` to `12-daily-debrief`) are drawn by `tools/make_wireframes.py`, which defines the shared app
+Wireframes (`wireframes/01-login` to `14-what-if`) are drawn by `tools/make_wireframes.py`, which defines the shared app
 shell once; edit the script, not the SVG files. Why a script and not a drawing tool: ADR-0011.
 
 ADRs (`docs/adr/`) and learning notes (`docs/learning/`) stay Markdown: they are short, read on GitHub and change often.

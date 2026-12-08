@@ -1,6 +1,8 @@
 package ai.tradepilot.exchange.delta;
 
 import ai.tradepilot.common.domain.Ticker;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -15,6 +17,28 @@ sealed interface DeltaWsMessage {
    * @param ticker the mapped ticker
    */
   record TickerUpdate(Ticker ticker) implements DeltaWsMessage {}
+
+  /**
+   * An {@code l1_orderbook} update: the best bid and ask, pushed as soon as either changes (Delta
+   * publishes at most every 100 ms, and at least every 5 s when nothing changes).
+   *
+   * @param symbol instrument symbol
+   * @param bestBid best bid price, {@code null} if the bid side is empty
+   * @param bestAsk best ask price, {@code null} if the ask side is empty
+   * @param timestamp exchange time of the book state, {@code null} if Delta omitted it
+   */
+  record TopOfBook(String symbol, BigDecimal bestBid, BigDecimal bestAsk, Instant timestamp)
+      implements DeltaWsMessage {}
+
+  /**
+   * One {@code all_trades} execution: pushed the moment it happens, so it is the fastest source of
+   * the last traded price.
+   *
+   * @param symbol instrument symbol
+   * @param price execution price
+   * @param timestamp exchange time of the execution, {@code null} if Delta omitted it
+   */
+  record Trade(String symbol, BigDecimal price, Instant timestamp) implements DeltaWsMessage {}
 
   /** A server heartbeat; proves the connection is alive while no ticks arrive. */
   record Heartbeat() implements DeltaWsMessage {}

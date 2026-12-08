@@ -9,8 +9,8 @@ stateDiagram-v2
     BLACKOUT --> ACTIVE: event + 30 min passed
     ACTIVE --> LOCKED_FOR_DAY: daily loss limit or max trades hit
     COOLDOWN --> LOCKED_FOR_DAY: daily loss limit hit
-    ACTIVE --> PAUSED: stale data, AI outage,<br/>reconciliation mismatch
-    PAUSED --> ACTIVE: healthy again
+    ACTIVE --> PAUSED: feed lag over 1 s, stale data,<br/>AI outage, reconciliation mismatch
+    PAUSED --> ACTIVE: healthy for 30 s
     ACTIVE --> KILLED: kill switch
     COOLDOWN --> KILLED: kill switch
     LOCKED_FOR_DAY --> KILLED: kill switch

@@ -3,25 +3,27 @@
 An ADR records one significant decision: the context, what we chose, the alternatives and the
 consequences. They are short and never edited after acceptance; a later ADR supersedes an earlier one.
 
-| # | Decision | Status |
-|---|---|---|
-| [0001](0001-modular-monolith.md) | Modular monolith, not microservices | Accepted |
-| [0002](0002-spring-boot-4-and-restclient.md) | Spring Boot 4 and blocking RestClient on virtual threads | Accepted |
-| [0003](0003-exchange-port-and-adapter.md) | Exchange access through a port/adapter (hexagonal) | Accepted |
-| [0004](0004-candle-close-by-rest-polling.md) | Detect candle closes by REST polling in Phase 0 | Accepted |
-| [0005](0005-gradle-over-maven.md) | Gradle (Kotlin DSL) over Maven | Accepted |
-| [0006](0006-git-workflow.md) | Protected master, feature branches, reviewed PRs | Accepted |
-| [0007](0007-delta-websocket-live-prices.md) | Live prices from Delta's WebSocket, cached in Redis | Accepted |
-| [0008](0008-sse-price-stream-to-ui.md) | Server-sent events to push prices to the web UI | Accepted |
-| [0009](0009-spring-security-jwt.md) | Spring Security with JWT access tokens and rotating refresh tokens | Accepted |
-| [0010](0010-flyway-schema-and-table-docs.md) | Flyway owns the schema; every table documents why it exists | Accepted |
-| [0011](0011-ui-app-shell-and-routes.md) | Web UI: one app shell with left sidebar, URL routes (React Router) | Accepted |
-| [0012](0012-frontend-stack.md) | Frontend stack (React, Vite, TanStack Query, Lightweight Charts) and dev proxy | Accepted |
-| [0013](0013-stereotype-annotations-over-bean-methods.md) | Stereotype annotations over `@Bean` factory methods | Accepted |
+| #                                                             | Decision | Status |
+|---------------------------------------------------------------|---|---|
+| [0001](0001-modular-monolith.md)                              | Modular monolith, not microservices | Accepted |
+| [0002](0002-spring-boot-4-and-restclient.md)                  | Spring Boot 4 and blocking RestClient on virtual threads | Accepted |
+| [0003](0003-exchange-port-and-adapter.md)                     | Exchange access through a port/adapter (hexagonal) | Accepted |
+| [0004](0004-candle-close-by-rest-polling.md)                  | Detect candle closes by REST polling in Phase 0 | Accepted |
+| [0005](0005-gradle-over-maven.md)                             | Gradle (Kotlin DSL) over Maven | Accepted |
+| [0006](0006-git-workflow.md)                                  | Protected master, feature branches, reviewed PRs | Accepted |
+| [0007](0007-delta-websocket-live-prices.md)                   | Live prices from Delta's WebSocket, cached in Redis | Accepted |
+| [0008](0008-sse-price-stream-to-ui.md)                        | Server-sent events to push prices to the web UI | Accepted |
+| [0009](0009-spring-security-jwt.md)                           | Spring Security with JWT access tokens and rotating refresh tokens | Accepted |
+| [0010](0010-flyway-schema-and-table-docs.md)                  | Flyway owns the schema; every table documents why it exists | Accepted |
+| [0011](0011-ui-app-shell-and-routes.md)                       | Web UI: one app shell with left sidebar, URL routes (React Router) | Accepted |
+| [0012](0012-frontend-stack.md)                                | Frontend stack (React, Vite, TanStack Query, Lightweight Charts) and dev proxy | Accepted |
+| [0013](0013-stereotype-annotations-over-bean-methods.md)      | Stereotype annotations over `@Bean` factory methods | Accepted |
 | [0014](0014-autonomous-trading-with-discipline-guardrails.md) | Autonomous trading (autopilot) behind a non-overridable discipline layer; proof ladder before live | Accepted |
-| [0015](0015-regime-tilt-debrief-shadow.md) | Market regime switch, tilt detector, daily AI debrief and shadow mode | Accepted |
-| [0016](0016-phase-2a-decision-pipeline.md) | Phase 2a decision pipeline: ta4j, Claude as setup judge (structured outputs), code for every number; orders reach Delta at once | Accepted |
-| [0017](0017-tradingview-style-chart.md) | TradingView-style chart on Lightweight Charts with our own candles and AI overlays (vs embed widget, Advanced Charts) | Accepted |
-| [0018](0018-browser-session-handling.md) | Browser session: access token in memory, refresh token in localStorage, single-flight refresh | Accepted |
-| [0019](0019-signal-tracker-paper-trades.md) | Signal tracker: every signal followed as a paper trade on live prices, results in R, candle replay after downtime | Accepted |
-| [0020](0020-plain-language-insights.md) | Plain language first on AI Insights (AI-written 25-word summary, results in money), technical detail behind a fold | Accepted |
+| [0015](0015-regime-tilt-debrief-shadow.md)                    | Market regime switch, tilt detector, daily AI debrief and shadow mode | Accepted |
+| [0016](0016-phase-2a-decision-pipeline.md)                    | Phase 2a decision pipeline: ta4j, Claude as setup judge (structured outputs), code for every number; orders reach Delta at once | Accepted |
+| [0017](0017-tradingview-style-chart.md)                       | TradingView-style chart on Lightweight Charts with our own candles and AI overlays (vs embed widget, Advanced Charts) | Accepted |
+| [0018](0018-browser-session-handling.md)                      | Browser session: access token in memory, refresh token in localStorage, single-flight refresh | Accepted |
+| [0019](0019-signal-tracker-paper-trades.md)                   | Signal tracker: every signal followed as a paper trade on live prices, results in R, candle replay after downtime | Accepted |
+| [0020](0020-plain-language-insights.md)                       | Plain language first on AI Insights (AI-written 25-word summary, results in money), technical detail behind a fold | Accepted |
+| [0021](0020-checklist-score-latency-panic-sleep-whatif.md)    | Checklist score, latency watchdog, panic button, sleep mode and weekly "what if" report | Accepted |
+| [0022](0021-real-time-prices-fast-channels.md)                | Real-time prices: merge Delta `l1_orderbook` and `all_trades` onto `v2/ticker`; trading reacts to the in-process event, the UI stream conflates | Accepted |

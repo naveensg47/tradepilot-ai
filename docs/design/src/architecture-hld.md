@@ -10,7 +10,7 @@ date: "Version 1.1 · 7 December 2026"
 | Field | Value |
 |---|---|
 | Document | Architecture and High-Level Design (HLD) |
-| Version | 1.1 (Phases 0 and 1 built; roadmap re-sequenced for autonomous trading, ADR-0014 and ADR-0015) |
+| Version | 1.1 (Phases 0 and 1 built; roadmap re-sequenced for autonomous trading, ADR-0014, ADR-0015 and ADR-0020) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Technical Design (low-level design): `TradePilot-Technical-Design.docx`; UI sitemap and wireframes: `TradePilot-UI-Sitemap-Wireframes.docx`; Business Requirements (BRD) and original Technical Design Document (TDD) v1.0 in the project workspace; decisions in `docs/adr/` |
@@ -75,7 +75,7 @@ The context view shows TradePilot AI as one box and everything it talks to. User
 
 | External system | Why we use it | Interface | From |
 |---|---|---|---|
-| Delta Exchange India | Market data and order execution | REST `/v2` (HMAC-SHA256 signed for private calls) and WebSocket `v2/ticker` | Phase 0 (REST), Phase 1 (WebSocket) |
+| Delta Exchange India | Market data and order execution | REST `/v2` (HMAC-SHA256 signed for private calls) and WebSocket `v2/ticker` + `l1_orderbook` + `all_trades`, merged into one ticker (ADR-0021) | Phase 0 (REST), Phase 1 (WebSocket), Phase 2 (fast channels) |
 | Delta Exchange India (derivatives data) | Funding rate and open interest as market context | Part of the `v2/ticker` payload and REST tickers already used | Phase 2 |
 | Claude API | Judge the setup (direction, conviction, invalidation) and explain it, including for open trades | HTTPS, JSON output validated against a schema | Phase 2 |
 | News and sentiment feeds | Headlines, per-coin news sentiment, market-wide fear and greed | HTTPS behind a `NewsSource` port; free providers first, chosen by ADR in Phase 3 | Phase 3 |
@@ -175,10 +175,32 @@ The discipline layer is a small state machine per account, evaluated before ever
 | Risk per trade | 0.5% of equity (hard cap 1%) | Size is computed from the stop distance |
 | Leverage cap | 5x | Size is reduced to fit |
 | Event blackout | 30 minutes before to 30 minutes after a high-impact event | No new entries in the window |
-| Data health | Price older than 30 s, feed down, AI unavailable | No new entries until healthy |
-| Kill switch | User or admin, one click plus a confirmation | Cancels open orders, closes positions, locks until the next reset |
+| Minimum checklist score | 60 of 100 (ADR-0020) | The signal is skipped with its score line |
+| Latency watchdog | Feed lag p95 over 10 s above 1,000 ms; no tick for 5 s on an instrument with an open trade or pending decision; 3 order acknowledgements over 3 s in an hour | `PAUSED` (reason `LATENCY`); resumes by itself after 30 s healthy |
+| Decision freshness | Entry checked more than 60 s after the candle close | That entry is skipped |
+| Data health | Price older than 30 s, feed down, AI unavailable, host clock wrong by more than 500 ms | No new entries until healthy |
+| Kill switch | User or admin, one click plus a confirmation (web from 2b; Telegram `/panic` and phone page from Phase 4) | Cancels open orders, closes positions with reduce-only orders, locks until the next reset; returns a summary; safe to press twice |
+| Sleep mode (Phase 4) | Scheduled (default 23:30-07:00 IST) or "away until" | Overlay: risk halved, 1 open position, minimum score +15; ends only at its planned end |
 
 **Changing the limits.** A change that tightens a limit applies immediately. A change that loosens one is stored as a pending change and applies at the next daily reset; the Settings page shows it with its time. Resuming after a lockout or a kill switch works the same way. Every trip, veto and change is written to `discipline_event`.
+
+## Pre-trade checklist score (Phase 2b)
+
+Every decision with a plan gets a checklist that any trader can read at a glance. Code computes it from values already stored with the decision; the AI's conviction is only one item. The score is the weight of passed items divided by the weight of applicable items, times 100, so items that do not exist yet (news before Phase 3) are shown as n/a and do not move the score.
+
+| Item | Passes when | Weight |
+|---|---|---|
+| Trend | Direction agrees with the regime (or the regime is ranging) | 20 |
+| Reward-to-risk | R:R ≥ 2.0 (1.5 to 2.0 counts half) | 15 |
+| AI conviction | 4 or 5 out of 5 | 15 |
+| Volume | Signal candle volume ≥ its 20-candle average | 10 |
+| Momentum room | Long: RSI(14) < 70; short: RSI(14) > 30 | 10 |
+| Funding | Our side is not crowded (\|funding\| < 0.03% per 8 h, or funding pays our side) | 10 |
+| Open interest | OI rose over the last 4 candles with price moving our way | 10 |
+| Event clear | No high-impact event within 2 hours | 10 |
+| News | Sentiment not against the trade (Phase 3) | 10 |
+
+Shown everywhere as one line, for example `Score 78 · trend ✓ R:R ✓ AI ✓ volume ✓ RSI ✓ funding ✓ OI ✗ event ✓ news n/a`. Items, weights and the minimum score belong to the strategy version.
 
 ## Managing an open trade (Phase 2)
 
@@ -215,6 +237,9 @@ The autopilot is disciplined by construction; the person using it is not. These 
 |---|---|---|---|
 | Daily AI debrief | Each evening (default 21:00 IST) one Claude call turns the day's stored decisions, trades, skips, vetoes, regimes and discipline events into a short note: what happened, why, observations. Numbers come from code. Observations are proposals, never automatic changes. | `journal` scheduled job, `daily_debrief` table | 3 (in app), 4 (Telegram) |
 | Tilt detector | Scores manual trading for revenge patterns: entry within 15 minutes of a loss, size up after a loss, rising trade rate, widened or removed stop, unusual hours. Over the threshold, manual trading pauses 30 minutes with a calm message naming the behaviour; ending it early waits for the reset. | `risk.discipline`, `discipline_event` type `TILT` | 4 (with manual trading) |
+| Weekly "what if" report | Every Sunday 20:00 IST the week's recorded decisions that had a plan are replayed through the simulated broker and trade manager, with fees and no AI calls: actual, every signal, high score only (≥ 75), none, and a sweep of minimum scores. Findings are proposals. | `backtest` simulated broker, `what_if_report` table | 3 (in app), 4 (Telegram) |
+| Sleep mode | While the user is away, a tighter overlay applies (risk halved, one open position, minimum score +15) and Telegram reports only unusual events: a move over 3 ATR in one candle, lockout or kill, a stuck or rejected order, a reconciliation mismatch, a latency pause over 5 minutes, a position without a stop. The end time is fixed at the start. | `risk.discipline`, `notification`, `sleep_session` table | 4 |
+| Panic button | The kill switch made phone-first: Telegram `/panic` with a 60-second confirm button, and a phone `/panic` page installable as a PWA, both on the same idempotent endpoint as the web kill switch | `notification`, `api`, web app | 4 (web kill switch 2b) |
 | Shadow mode | The AI trades a simulated twin of the account (simulated broker from the backtester, live prices, never the exchange) next to the user's own trades; reports compare the two over time. Also a safe first step on a live account. | `backtest` simulated broker, `journal`, `shadow_trade` table | 5 |
 
 # Data architecture
@@ -228,7 +253,7 @@ The autopilot is disciplined by construction; the person using it is not. These 
 | PostgreSQL | `app_user`, `refresh_token` (security baseline) | Permanent | Accounts and sessions |
 | PostgreSQL | `analysis_run` (one row per symbol, timeframe and closed candle: regime, indicators, AI verdict, outcome and skip reason) and `signal` (code-computed entry, stop, targets, size) (Phase 2a) | Permanent, append-only | Explains every decision on the AI Insights page; idempotent per candle |
 | PostgreSQL | `signal_event`: each step of a signal's paper trade (entry, targets, stop, expiry, time stop) with price, time and source; tracking columns on `signal` (Phase 2a) | Permanent, append-only | Measures signal quality in R before any order exists |
-| PostgreSQL (planned) | Credentials (encrypted), discipline profiles and events (including tilt), pending setting changes, economic events, market context, account decisions, managed trades, orders, fills, notifications, positions, strategy versions, backtest runs, daily debriefs, shadow trades | Permanent, audit tables append-only | Transactions and constraints (for example unique client order id) |
+| PostgreSQL (planned) | Credentials (encrypted), discipline profiles and events (including tilt), pending setting changes, economic events, market context, account decisions, managed trades, orders, fills, notifications, positions, strategy versions, backtest runs, daily debriefs, shadow trades, what-if reports, sleep sessions | Permanent, audit tables append-only | Transactions and constraints (for example unique client order id) |
 | Redis | `tradepilot:ticker:<SYMBOL>`: latest ticker as JSON | 10-minute expiry | Fast shared read; the expiry means an outage can never serve hours-old prices |
 
 ## Data model
@@ -294,9 +319,9 @@ The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014
 |---|---|---|
 | 0: Foundation | Module structure, Delta REST adapter, candle backfill and close events, CI | Done (PR 1) |
 | 1: Live prices | Delta WebSocket, Redis cache, REST + SSE API; first web UI with live price cards and chart; security baseline (JWT sign-in) | Done (PRs 2-6, 8-10) |
-| 2: Signals and paper autopilot (testnet) | **2a Signals:** ta4j indicators, market regime classifier (stay out when chaotic), funding rate and open interest, Claude decision with schema validation, code-computed levels, signals and skipped setups, tracker. UI: app shell and routes, sign-in, Instrument detail, AI Insights. **2b Discipline:** discipline layer and pre-trade checks, position sizing, manual event calendar, kill switch, delayed loosening. UI: Settings › Discipline. **2c Autopilot:** trading modes, bracket orders on the testnet, trade manager, reconciliation, audit log. UI: Autopilot page, Positions & Orders. | 2a done (ADR-0016 to ADR-0019); 2b next |
-| 3: News, sentiment, backtesting and debrief | News and sentiment feeds and an automatic economic calendar behind ports, added to the AI's context; backtest engine with simulated fills and fees; strategy versions; **regime playbooks** (trend-following, mean reversion, stay out) proven per regime; **daily AI debrief**. UI: Strategies & Backtest, news on Instrument detail, Daily debrief page. | Planned |
-| 4: Users, alerts and approval mode | Sign-up, encrypted per-user exchange keys, per-user fan-out, Telegram alerts and kill switch command, optional approve-each-trade mode (web and Telegram), manual Trade page behind the same discipline checks, **tilt detector** for manual trades, debrief on Telegram, Dashboard, 2FA. | Planned |
+| 2: Signals and paper autopilot (testnet) | **2a Signals:** ta4j indicators, market regime classifier (stay out when chaotic), funding rate and open interest, Claude decision with schema validation, code-computed levels, signals and skipped setups, tracker. UI: app shell and routes, sign-in, Instrument detail, AI Insights. **2b Discipline:** discipline layer and pre-trade checks, position sizing, **checklist score** and minimum-score rule, **latency watchdog** and decision freshness, manual event calendar, kill switch with summary, delayed loosening. UI: Settings › Discipline. **2c Autopilot:** trading modes, bracket orders on the testnet, trade manager, reconciliation, audit log. UI: Autopilot page, Positions & Orders. | 2a done (ADR-0016 to ADR-0019); 2b next |
+| 3: News, sentiment, backtesting and debrief | News and sentiment feeds and an automatic economic calendar behind ports, added to the AI's context; backtest engine with simulated fills and fees; strategy versions; **regime playbooks** (trend-following, mean reversion, stay out) proven per regime; **daily AI debrief**; **weekly "what if" report**. UI: Strategies & Backtest (with a What if tab), news on Instrument detail, Daily debrief page. | Planned |
+| 4: Users, alerts and approval mode | Sign-up, encrypted per-user exchange keys, per-user fan-out, Telegram alerts and kill switch command, optional approve-each-trade mode (web and Telegram), manual Trade page behind the same discipline checks, **tilt detector** for manual trades, **sleep mode**, **panic button** (Telegram `/panic` and phone page), debrief and what-if on Telegram, Dashboard, 2FA. | Planned |
 | 5: Journal, reports and go-live gate | Trade journal with notes, P&L, performance scorecard (expectancy, win rate, profit factor, maximum drawdown, discipline record), go-live readiness check; **shadow mode** (AI's simulated twin compared with the user's own trades). UI: Portfolio / Reports with a You vs AI tab. | Planned |
 | 6: Deploy and go live | AWS ap-south-1 (EC2, RDS, Secrets Manager/KMS, static IP), monitoring and alerting, paper autopilot around the clock, then live trading at reduced size once the gate passes. | Planned |
 | Later | Zerodha adapter, more instruments and indexes, visual strategy builder, splitting services if load demands. | Later |
@@ -339,6 +364,7 @@ Going live starts at a quarter of the normal risk per trade for the first two we
 | 0017 | TradingView-style chart on Lightweight Charts with our own candles and AI overlays |
 | 0018 | Browser session: access token in memory, refresh token in localStorage, single-flight refresh |
 | 0019 | Signal tracker: every signal followed as a paper trade, results in R |
+| 0020 | Checklist score, latency watchdog, panic button, sleep mode and weekly "what if" report |
 
 Each ADR in `docs/adr/` records the context, the alternatives and the consequences.
 
@@ -364,7 +390,10 @@ Each ADR in `docs/adr/` records the context, the alternatives and the consequenc
 | R:R | Reward-to-risk ratio: distance to target divided by distance to stop-loss |
 | SSE | Server-sent events: a one-way stream of events over a long-lived HTTP response |
 | Market regime | The kind of market right now: trending, ranging or chaotic; decides which playbook may trade |
+| Checklist score | 0-100 score of a signal from weighted pass/fail checks computed by code, shown with ✓/✗ per item |
+| Feed lag | Delay between Delta stamping a price and the backend receiving it |
 | Paper trading | Trading with test money, here on the Delta testnet, to prove a strategy without risk |
 | Shadow mode | The AI trading a simulated copy of the account next to the user's real trades, for comparison |
 | Stale price | A price older than 30 seconds; never used for a trading decision |
 | Tilt | Emotional, rule-breaking trading after losses or frustration, such as revenge trades |
+| What-if report | Weekly replay of recorded decisions under other rules (every signal, high score only, none) to see which settings would have earned more |

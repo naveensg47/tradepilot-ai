@@ -1,5 +1,6 @@
 package ai.tradepilot.exchange.delta;
 
+import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.exchange.MarketDataListener;
 import ai.tradepilot.common.exchange.MarketDataStream;
 import ai.tradepilot.common.exchange.StreamState;
@@ -24,7 +25,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Delta Exchange implementation of {@link MarketDataStream}: one WebSocket subscribed to the {@code
- * v2/ticker} channel, kept alive on its own.
+ * v2/ticker}, {@code l1_orderbook} and {@code all_trades} channels, kept alive on its own. The fast
+ * channels are merged onto the full ticker by a {@link TickerAssembler}, so a listener gets a new
+ * {@link Ticker} within milliseconds of a quote change or trade instead of every 5 seconds
+ * (ADR-0021).
  *
  * <p>Resilience, as required by TDD section 10:
  *
@@ -52,6 +56,7 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   private final ReconnectBackoff backoff;
   private final Clock clock;
   private final AtomicInteger generation = new AtomicInteger();
+  private final TickerAssembler assembler = new TickerAssembler();
 
   private volatile StreamState state = StreamState.STOPPED;
   private volatile Set<String> symbols = Set.of();
@@ -234,7 +239,15 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     switch (codec.decode(text)) {
       case DeltaWsMessage.TickerUpdate update -> {
         markConnected();
-        deliver(update);
+        deliver(assembler.onTicker(update.ticker()));
+      }
+      case DeltaWsMessage.TopOfBook book -> {
+        markConnected();
+        assembler.onTopOfBook(book).ifPresent(this::deliver);
+      }
+      case DeltaWsMessage.Trade trade -> {
+        markConnected();
+        assembler.onTrade(trade).ifPresent(this::deliver);
       }
       case DeltaWsMessage.Heartbeat heartbeat -> log.trace("Delta heartbeat");
       case DeltaWsMessage.Subscribed subscribed -> {
@@ -249,11 +262,11 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   }
 
   /** Passes a tick to the listener, shielding the socket from listener failures. */
-  private void deliver(DeltaWsMessage.TickerUpdate update) {
+  private void deliver(Ticker ticker) {
     try {
-      listener.onTicker(update.ticker());
+      listener.onTicker(ticker);
     } catch (RuntimeException e) {
-      log.error("Price listener failed for {}", update.ticker().symbol(), e);
+      log.error("Price listener failed for {}", ticker.symbol(), e);
     }
   }
 
@@ -323,7 +336,7 @@ public final class DeltaWebSocketStream implements MarketDataStream {
       log.info("Delta WebSocket connected to {}", properties.url());
       webSocket
           .sendText(codec.enableHeartbeat(), true)
-          .thenCompose(ws -> ws.sendText(codec.subscribeTickers(symbols), true))
+          .thenCompose(ws -> ws.sendText(codec.subscribeMarketData(symbols), true))
           .whenComplete((ws, error) -> {
             if (error != null) {
               onDisconnected(gen, "subscribe failed: " + rootMessage(error));

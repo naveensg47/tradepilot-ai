@@ -36,6 +36,7 @@ class PriceStreamBroadcasterTest {
 
   private final LivePriceService prices = mock(LivePriceService.class);
   private final List<RecordingEmitter> created = new ArrayList<>();
+  private final InlineExecutor sender = new InlineExecutor();
   private PriceStreamBroadcaster broadcaster;
 
   @BeforeEach
@@ -52,7 +53,7 @@ class PriceStreamBroadcasterTest {
               created.add(emitter);
               return emitter;
             },
-            new InlineExecutor());
+            sender);
   }
 
   @Test
@@ -81,6 +82,32 @@ class PriceStreamBroadcasterTest {
       assertThat(emitter.events.get(2)).startsWith("event:ticker").contains("67100");
       assertThat(emitter.events.get(3)).contains("RECONNECTING");
     }
+  }
+
+  @Test
+  void sendsOnlyTheNewestTickPerSymbolWhenTheSenderIsBusy() {
+    broadcaster.subscribe();
+    sender.paused = true;
+
+    broadcaster.onTicker(new TickerUpdatedEvent(ticker("67100")));
+    broadcaster.onTicker(new TickerUpdatedEvent(ticker("67200")));
+    broadcaster.onTicker(new TickerUpdatedEvent(ticker("67300")));
+    sender.resume();
+
+    List<String> events = created.getFirst().events;
+    assertThat(events).hasSize(3);
+    assertThat(events.get(2)).contains("67300");
+    assertThat(sender.executed).isEqualTo(2);
+  }
+
+  @Test
+  void sendsEveryTickWhenTheSenderKeepsUp() {
+    broadcaster.subscribe();
+
+    broadcaster.onTicker(new TickerUpdatedEvent(ticker("67100")));
+    broadcaster.onTicker(new TickerUpdatedEvent(ticker("67200")));
+
+    assertThat(created.getFirst().events).hasSize(4);
   }
 
   @Test
@@ -124,11 +151,27 @@ class PriceStreamBroadcasterTest {
     }
   }
 
-  /** Runs tasks on the calling thread. */
+  /** Runs tasks on the calling thread, or holds them while paused to simulate a busy sender. */
   private static final class InlineExecutor extends AbstractExecutorService {
+    final List<Runnable> held = new ArrayList<>();
+    boolean paused;
+    int executed;
+
     @Override
     public void execute(Runnable command) {
-      command.run();
+      executed++;
+      if (paused) {
+        held.add(command);
+      } else {
+        command.run();
+      }
+    }
+
+    /** Runs the held tasks in order and stops pausing. */
+    void resume() {
+      paused = false;
+      held.forEach(Runnable::run);
+      held.clear();
     }
 
     @Override

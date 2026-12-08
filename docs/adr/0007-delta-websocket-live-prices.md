@@ -1,6 +1,6 @@
 # ADR-0007: Live prices from Delta's WebSocket, cached in Redis
 
-**Status:** Accepted (Phase 1)
+**Status:** Accepted (Phase 1); channels extended by [ADR-0021](0021-real-time-prices-fast-channels.md)
 
 ## Context
 Signal tracking (Phase 2+) and the UI need the current price of each followed instrument within a

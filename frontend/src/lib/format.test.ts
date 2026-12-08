@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatAge,
   formatCompact,
+  formatDelay,
   formatNumber,
   formatPrice,
   formatPriceToTick,
@@ -59,5 +60,13 @@ describe('formatPriceToTick', () => {
     expect(tickDecimals('1')).toBe(0)
     expect(formatNumber(1234.567, 1)).toBe('1,234.6')
     expect(formatNumber(Number.NaN)).toBe('—')
+  })
+})
+
+describe('formatDelay', () => {
+  it('shows milliseconds under a second, then seconds', () => {
+    expect(formatDelay(null)).toBe('—')
+    expect(formatDelay(42.4)).toBe('42 ms')
+    expect(formatDelay(1250)).toBe('1.3 s')
   })
 })

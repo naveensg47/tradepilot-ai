@@ -20,9 +20,9 @@
 }
 
 .flash-up {
-  animation: flash-up 0.8s ease-out;
+  animation: flash-up 0.35s ease-out;
 }
 
 .flash-down {
-  animation: flash-down 0.8s ease-out;
+  animation: flash-down 0.35s ease-out;
 }
