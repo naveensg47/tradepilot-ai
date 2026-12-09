@@ -10,7 +10,7 @@ date: "Version 1.1 · 7 December 2026"
 | Field | Value |
 |---|---|
 | Document | Technical Design (low-level design) |
-| Version | 1.1 (code as of Phases 0 and 1; planned modules and API follow the autopilot roadmap, ADR-0014) |
+| Version | 1.2 (code as of Phase 3a; planned modules and API follow the autopilot roadmap, ADR-0014) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; ADRs in `docs/adr/`; learning notes in `docs/learning/`; credentials guide `docs/setup/credentials.md` |
@@ -261,6 +261,20 @@ The `risk` module adds `PositionSizer` (fixed-fractional: `risk-pct` of equity a
 | `TradeLock` (`execution.trade`) | One fair lock shared by a reconciliation pass and each manager action, so a partial exit never shows up as a size mismatch |
 | `TradeReconciler` (changes) | Compares Delta's size with the contracts still open; averages every exit fill; takes the reason from the last exit, refined by the manager (`TIME_STOP`, `EARLY_EXIT`, `MANUAL`, `BREAK_EVEN`, `TRAILING_STOP`) |
 
+# Module design: `backtest` (Phase 3a, ADR-0027)
+
+| Class | Responsibility |
+|---|---|
+| `BacktestEngine` (`backtest.engine`) | The replay. At each signal candle close: an idea from code rules (trend direction when the regime is trending) or from the AI's recorded signal; `DisciplineRules` (news blackout, daily loss, trades per day, break after losses), `SetupEvaluator` (counter-trend, reward-to-risk) and `PositionSizer` on the simulated balance; a limit entry at the close that waits one candle. On each finest stored candle: stop first, then take-profit (target 3), then target 1 (half off, stop to break-even with `StopRules`), best price, time stop. At candle closes: trailing stop and early exit on an opposite idea |
+| `FeeModel` | Maker fee on the entry, taker fee on every exit, GST on the fee, ticks of slippage on taker exits |
+| `BacktestMetrics`, `BacktestTrade`, `BacktestResult`, `EquityPoint` | Trades, the balance after each, ideas seen, ideas skipped by reason, entries not filled; win rate, net profit after fees, return, maximum drawdown, profit factor, average R, longest losing streak, exits by reason |
+| `StrategyConfig`, `StrategyOverrides` (`backtest.strategy`) | Every rule that decides a trade as one value with a 16-hex `fingerprint()`; built from the live settings and the account's discipline limits, with optional "what if" changes (risk, reward-to-risk, partial share, trailing distance, time stop, trades per day, daily loss) |
+| `StrategyVersionRepository` / `JdbcStrategyVersionRepository` | One `strategy_version` row per fingerprint (`INSERT ... ON CONFLICT DO NOTHING`, then read) |
+| `BacktestService`, `BacktestRunRepository` / `JdbcBacktestRunRepository` | Validates the request, loads signal candles plus 300 for warm-up, the finest candles, recorded signals and high-impact events; one run at a time; saves the run and keeps the newest 50 per account |
+| `DisciplineRules` (`risk.discipline`) | The discipline counting rules as pure functions, shared by `DisciplineEngine`, `PreTradeGate` and the backtest |
+
+`IndicatorSeries` caches each bar's snapshot and the ATR% and band-width arrays the percentile ranks read, so a 90-day replay of 15-minute candles takes well under a second.
+
 # Module design: `marketdata.health` and `signal.checklist` (Phase 2b)
 
 | Class | Responsibility |
@@ -301,6 +315,18 @@ All need a signed-in user.
 | GET | `/api/v1/signals/timeframes` | Each instrument's signal candle size (`15m`, `1h`, `4h`; `chosen` false while the default applies), AI calls a full day needs, today's AI spend, cost per call and the day's cost estimate against the dollar cap |
 | PUT | `/api/v1/signals/timeframes/{symbol}` | Body `{"timeframe":"15m"}`; applies from the next close of that size; `400` for an unknown instrument or size |
 | GET | `/api/v1/signals/target-check?symbol=&points=` | How often past trend setups (per candle size) and the AI's real signals reached `points` before the stop over 90 days; replay of stored candles, no AI call, cached 15 minutes. `points` defaults to the configured target (BTC 200, gold 8) |
+
+## Backtest endpoints (Phase 3a, ADR-0027)
+
+All need a signed-in user. A backtest never calls the AI and never changes a live setting.
+
+| Method | Path | Returns |
+|---|---|---|
+| POST | `/api/v1/backtests` | Body `{"symbol","timeframe"?,"days"?,"source"?:"CODE_RULES"|"RECORDED_AI","startingEquity"?,"overrides"?}`; runs and stores the backtest; `201` with summary, every trade, the balance curve, skipped ideas and the rules used; `400` bad input, `409` another run is busy, `422` too few candles stored |
+| GET | `/api/v1/backtests?limit=` | Past runs, newest first, without trades (1-100, default 20) |
+| GET | `/api/v1/backtests/{id}` | One run with trades and its strategy version; `404` if not the caller's |
+| GET | `/api/v1/backtests/live-strategy` | The rules a backtest uses now (starting point for "what if") |
+| GET | `/api/v1/strategy-versions` | Every distinct rule set, newest first |
 
 ## Autopilot, discipline and calendar endpoints (Phase 2b)
 
@@ -371,6 +397,7 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | `V11__create_trade_tables.sql` | `trading_account`, `trade`, `trade_event`, `pre_trade_check.trading_mode` | Each account's mode (one exchange account, partial unique index); every real bracket order with its plan, fills, fees, result and exit reason (unique per check and per client order id); an append-only audit log of every step; the mode each check was made in. |
 | `V12__create_signal_timeframe.sql` | `signal_timeframe` | The candle size each instrument's signals use (15m, 1h, 4h), who chose it and when (ADR-0025). |
 | `V13__create_trade_management.sql` | `trade_management` | The trade manager's state per open trade: stage, stop on the exchange now, contracts open and taken off, best price, time-stop deadline, an order whose answer is awaited and why it is closing. A table of its own so the manager and reconciliation never overwrite each other. |
+| `V14__create_backtest.sql` | `strategy_version`, `backtest_run` | One row per distinct set of trading rules (found by fingerprint), and each backtest with the rules, range, balance, metrics, trades and balance curve it produced, so results of different rules are never mixed up and a run can be reopened instead of re-run (ADR-0027). |
 
 **Migration rules.** Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 
@@ -399,6 +426,7 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.signal.target-check.points` / `days` / `max-hold-bars` | BTCUSD 200, XAUTUSD 8 / 90 / 24 | - |
 | `tradepilot.marketdata.health.max-lag-p95` / `window` / `max-silence` / `max-clock-ahead` / `slow-ack` / `max-slow-acks-per-hour` / `recover-after` | 1000 ms / 10 s / 5 s / 500 ms / 3 s / 3 / 30 s | - |
 | `tradepilot.trading.manager.enabled` / `every` / `partial-fraction` / `break-even-buffer-pct` / `trail-atr-multiple` / `min-stop-gap-atr` / `time-stop-bars` / `max-exit-attempts` / `pending-give-up-after` | true / 2 s / 0.5 / 0.1 % / 2.0 / 0.25 / 24 / 3 / 2 min | `TRADEPILOT_TRADING_MANAGER_ENABLED` |
+| `tradepilot.backtest.maker-fee-pct` / `taker-fee-pct` / `fee-tax-pct` / `slippage-ticks` / `default-days` / `max-days` / `keep-runs` | 0.02 % / 0.05 % / 18 % / 1 / 90 / 365 / 50 | - |
 | `tradepilot.discipline.reset-zone` / `max-decision-age` / `max-tick-age` / `evaluate-every` | Asia/Kolkata / 60 s / 5 s / 15 s | - |
 
 **Profiles.** `local` turns on DEBUG logs for `ai.tradepilot`. `json-logs` switches console logs to structured ECS JSON for deployed environments.

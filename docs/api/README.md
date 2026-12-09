@@ -4,7 +4,7 @@ Two files let you call every backend endpoint from Postman without typing URLs o
 
 | File | What it is |
 |------|------------|
-| `tradepilot.postman_collection.json` | The requests, grouped into **Auth**, **Market**, **Insights**, **Signals**, **Autopilot**, **Discipline**, **Calendar** and **Actuator**, each with a description and a small test. |
+| `tradepilot.postman_collection.json` | The requests, grouped into **Auth**, **Market**, **Insights**, **Signals**, **Autopilot**, **Discipline**, **Calendar**, **Backtests** and **Actuator**, each with a description and a small test. |
 | `tradepilot-local.postman_environment.json` | Variables for your local backend: `baseUrl`, the login `email`/`password`, the `symbol` to look up, the `decisionId` to open, and empty slots the scripts fill with tokens. |
 
 Format: Postman Collection v2.1, which Postman, Insomnia, Bruno and the `newman` CLI all import.
@@ -25,7 +25,8 @@ Format: Postman Collection v2.1, which Postman, Insomnia, Bruno and the `newman`
 5. **Insights → Decisions**: the AI's decisions, newest first, with optional `symbol`, `outcome` (SIGNAL or SKIPPED) and `limit` filters. Its test saves the newest id as `decisionId`, so **Decision by id** then opens it with the indicators, Claude's judgement, the plan and the paper-trade steps. Needs a token, and the list stays empty until the analysis has run on a closed candle.
 6. **Signals → Signal candle sizes**: each instrument's signal candle size (BTC 15m, gold 1h by default) and what a day costs in AI calls and dollars against the $5 cap. **Choose a candle size** changes `{{symbol}}`; **Target check** shows how often past setups reached a point target (default BTC 200, gold 8) before the stop. Needs a token.
 7. **Autopilot → Status**: can the autopilot trade right now, and why not. **Discipline → Tighten / Loosen** shows the rule "tighten now (200), loosen at the next 00:00 IST reset (202)". **Calendar → Add event** saves `eventId` for **Delete event**. **Autopilot → Trading mode / Trades / Exchange account** (Phase 2c) show where trades go, the real trades with their audit log, and what Delta shows right now; **Choose paper trades** is safe in a run, switching to `EXCHANGE` sends real testnet orders. Open trades in **Trades** carry a `plan` from the trade manager (stage, stop on Delta now, target 1, contracts left, time-stop deadline). **Close a trade by hand** (needs `tradeId`) really closes that trade on Delta at market, so untick it in a collection run unless you mean it. **Autopilot → Kill switch** really stops the autopilot until the next reset, so untick it in a collection run unless you mean it.
-8. **Market → Price stream (SSE)**: Postman shows events as they arrive; press **Cancel** to stop. Same thing in a terminal: `curl -N localhost:8080/api/v1/market/stream`.
+8. **Backtests → Run a backtest** (Phase 3a) replays 90 days of stored candles for `{{symbol}}` through the live rules with fees, and saves `backtestId` for **Backtest by id**. **Backtest with what-if changes** shows that overrides create another strategy version without touching the live settings. No AI calls, so a collection run costs nothing.
+9. **Market → Price stream (SSE)**: Postman shows events as they arrive; press **Cancel** to stop. Same thing in a terminal: `curl -N localhost:8080/api/v1/market/stream`.
 
 To run everything at once: right-click the collection → **Run collection**. Untick **Price stream (SSE)** first: a stream never ends, so the runner would wait on it forever.
 

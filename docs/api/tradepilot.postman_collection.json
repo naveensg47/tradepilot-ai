@@ -1434,6 +1434,239 @@
       ]
     },
     {
+      "name": "Backtests",
+      "description": "Phase 3a (ADR-0027): backtests on stored candles and strategy versions. Needs a token.",
+      "item": [
+        {
+          "name": "Run a backtest",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backtests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "backtests"
+              ]
+            },
+            "description": "Replays stored candles through the live signal, discipline and trade-manager rules with a simulated broker (fees, GST, slippage). No AI call; never changes a live setting. Optional: `timeframe` (15m/1h/4h), `days` (default 90), `source` (`CODE_RULES` or `RECORDED_AI`), `startingEquity`, `overrides` (riskPct, minRewardToRisk, partialFraction, trailAtrMultiple, timeStopBars, maxTradesPerDay, dailyLossPct). Saves the run id in `{{backtestId}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symbol\": \"{{symbol}}\",\n  \"days\": 90,\n  \"source\": \"CODE_RULES\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created with after-fee metrics\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.summary.metrics).to.have.property(\"netPnl\");",
+                  "    pm.expect(body.result.trades).to.be.an(\"array\");",
+                  "    pm.collectionVariables.set(\"backtestId\", body.summary.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Backtest with what-if changes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backtests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "backtests"
+              ]
+            },
+            "description": "Same as above with a wider trailing stop and lower risk. Creates (or reuses) another strategy version; the live settings stay as they are.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symbol\": \"{{symbol}}\",\n  \"days\": 90,\n  \"overrides\": {\n    \"riskPct\": 0.25,\n    \"trailAtrMultiple\": 3\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Past backtests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backtests?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "backtests"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "1-100, default 20."
+                }
+              ]
+            },
+            "description": "Past runs, newest first, without their trades."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with a list\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Backtest by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backtests/{{backtestId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "backtests",
+                "{{backtestId}}"
+              ]
+            },
+            "description": "One run with every trade, the balance curve and the rules (strategy version) it used."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with its strategy\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().strategy).to.have.property(\"fingerprint\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Live strategy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/backtests/live-strategy",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "backtests",
+                "live-strategy"
+              ]
+            },
+            "description": "The rules a backtest uses now: the starting point for what-if changes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.have.property(\"riskPct\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Strategy versions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/strategy-versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "strategy-versions"
+              ]
+            },
+            "description": "Every distinct set of rules a backtest has used, newest first, with its fingerprint."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with a list\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Actuator",
       "description": "Spring Boot operational endpoints. `health` and `info` are public; everything else needs a token.",
       "item": [
@@ -1544,6 +1777,10 @@
     {
       "key": "tradeId",
       "value": "1"
+    },
+    {
+      "key": "backtestId",
+      "value": ""
     }
   ]
 }
