@@ -29,3 +29,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0022](0021-real-time-prices-fast-channels.md)                | Real-time prices: merge Delta `l1_orderbook` and `all_trades` onto `v2/ticker`; trading reacts to the in-process event, the UI stream conflates | Accepted |
 | [0023](0023-phase-2b-discipline-layer.md)                    | Phase 2b discipline layer: state computed from a trade ledger, one pre-trade gate, paper ledger until 2c, kill switch closes before it cancels | Accepted |
 | [0024](0024-phase-2c-bracket-orders.md)                       | Phase 2c execution: bracket orders on the testnet saved before sending, reconciliation as source of truth, paper and real ledgers added up | Accepted |
+| [0025](0025-signal-candle-size-target-check-ai-budget.md)      | Signal candle size per instrument (15m, 1h, 4h), a free replay "target check" for the trader's point targets, and a daily AI budget in dollars | Accepted |

@@ -93,3 +93,30 @@ trades. The trade manager may add the socket later for faster stop moves.
    that never filled still use one of today's trades?
 3. What happens if the app is stopped for an hour while a trade is open and its stop fills? Walk
    through the first reconciliation pass after restart.
+
+## 6. Candle size, the target check and the AI budget (ADR-0025)
+Naveen's targets (BTC at least 200 points, gold 8-10) did not fit 1 hour candles, where the code's
+BTC stop is often 400-700 points away. Three small pieces answer that:
+
+- **Several candle sizes side by side.** `CandleCloseWatcher` now loops over symbols *and*
+  timeframes (15m, 1h, 4h). The decision pipeline asks `SignalTimeframeService` which size an
+  instrument uses and ignores the rest. Notice that almost nothing else had to change: the
+  decision, the tracker, the pre-trade check and the bracket order all carry their own
+  `timeframe`, so "how long is one candle" was never hard-coded. That is the payoff of passing the
+  value along instead of reading a global setting.
+- **A replay instead of a backtest.** `TargetCheck` labels every past candle with the regime in one
+  pass (`RegimeClassifier.classifyEach`, which only looks backwards), builds the code's stop for a
+  trade in the trend's direction, and walks 15 minute candles forward in `CandleReplay` (a pure
+  function, easy to test). When one candle touches both stop and target, it counts the stop:
+  candles hide the order of prices inside them, so the check errs on the careful side.
+- **A budget in dollars, not calls.** `DailyAiBudget` prices each answer's tokens and keeps a
+  running total per UTC day. It *reserves* the expected cost before a call and *settles* the real
+  one after, the same pattern a payment system uses so two parallel purchases cannot both spend the
+  last dollar. After a restart it reads today's tokens from `analysis_run`, so the cap is not
+  reset by restarting.
+
+Try it:
+- Postman **Signals › Target check** with `points=200`, then `points=400`: how do the hit rate and
+  the average result move on 15m versus 1h? Why can a higher hit rate still give a lower average?
+- `SELECT timeframe, count(*) FROM candle GROUP BY 1;` shows the three sizes being stored.
+- Read `DailyAiBudgetTest`: which test proves a restart keeps the day's spend?

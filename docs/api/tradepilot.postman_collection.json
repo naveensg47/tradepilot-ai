@@ -675,6 +675,143 @@
       ]
     },
     {
+      "name": "Signals",
+      "description": "Signal settings and the target check (ADR-0025). Need a token.",
+      "item": [
+        {
+          "name": "Signal candle sizes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signals/timeframes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signals",
+                "timeframes"
+              ]
+            },
+            "description": "Each instrument's signal candle size (15m, 1h or 4h; `chosen` is false while the default applies: BTC 15m, gold 1h), with what a full day costs in AI calls and dollars against the $5 daily cap (ADR-0025)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with one row per instrument\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.choices).to.include(\"15m\");",
+                  "    pm.expect(body.instruments).to.be.an(\"array\").that.is.not.empty;",
+                  "    pm.expect(body.aiDollarsPerDay).to.be.a(\"number\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Choose a candle size",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signals/timeframes/{{symbol}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signals",
+                "timeframes",
+                "{{symbol}}"
+              ]
+            },
+            "description": "Chooses the signal candle size of `{{symbol}}`: `15m`, `1h` or `4h`. Applies from the next close of that size; open trades keep theirs. 400 for an unknown instrument or size.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"timeframe\": \"15m\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK and the instrument now uses the chosen size\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const row = pm.response.json().instruments.find(r => r.symbol === pm.environment.get(\"symbol\"));",
+                  "    pm.expect(row.timeframe).to.eql(\"15m\");",
+                  "    pm.expect(row.chosen).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Target check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signals/target-check?symbol={{symbol}}&points=200",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signals",
+                "target-check"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "{{symbol}}",
+                  "description": "Instrument."
+                },
+                {
+                  "key": "points",
+                  "value": "200",
+                  "description": "Target in price points (optional; defaults to BTC 200, gold 8)."
+                }
+              ]
+            },
+            "description": "How often past setups reached `points` before the stop-loss, over 90 days, per candle size (trend setups the AI is asked about) and for the AI's real signals. Replays stored candles only, no AI call. The first run takes several seconds; answers are reused for 15 minutes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with a row per candle size\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.trendSetups).to.be.an(\"array\");",
+                  "    pm.expect(body.signals).to.have.property(\"setups\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Autopilot",
       "description": "Phase 2b: can the autopilot trade right now, the kill switch and the pre-trade checks (ADR-0023). Signed in.",
       "item": [
