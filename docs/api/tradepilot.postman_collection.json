@@ -754,6 +754,187 @@
           ]
         },
         {
+          "name": "Trading mode",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/mode",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "mode"
+              ]
+            },
+            "description": "Phase 2c: PAPER (allowed signals become paper trades) or EXCHANGE (sent to Delta as bracket orders), whether exchange orders are possible now and, if not, why in plain words."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with a mode\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect([\"PAPER\", \"EXCHANGE\"]).to.include(pm.response.json().mode);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Choose paper trades",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/mode",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "mode"
+              ]
+            },
+            "description": "Switches to paper trades at once (always allowed). Send {\"mode\":\"EXCHANGE\"} to send real bracket orders to the Delta testnet; that answers 409 with the reason when it is not possible (no key, not a testnet, another account uses the key).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"mode\":\"PAPER\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK, paper\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().mode).to.eql(\"PAPER\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trades",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/trades?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "trades?limit=20"
+              ]
+            },
+            "description": "Real trades the autopilot sent to Delta, newest first: status (PLACING, UNCONFIRMED, REJECTED, WAITING_FOR_ENTRY, OPEN, CLOSED, EXPIRED, CANCELLED), plan, fills, fees and result after fees."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with a list\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const list = pm.response.json();",
+                  "    pm.expect(list).to.be.an(\"array\");",
+                  "    if (list.length) { pm.collectionVariables.set(\"tradeId\", list[0].id); }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trade by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/trades/{{tradeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "trades",
+                "{{tradeId}}"
+              ]
+            },
+            "description": "One trade with its audit log (sent, accepted, filled, closed, mismatch...). 404 when there is no such trade for this account."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Exchange account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/exchange",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "exchange"
+              ]
+            },
+            "description": "Read live from Delta: wallet balance, open positions and open orders including the untriggered stop-loss and take-profit legs. `error` explains in plain words when Delta cannot be read (for example no key)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.have.property(\"orders\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Kill switch",
           "request": {
             "method": "POST",
@@ -1185,6 +1366,12 @@
           ]
         }
       ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "tradeId",
+      "value": "1"
     }
   ]
 }
