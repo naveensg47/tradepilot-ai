@@ -1,7 +1,11 @@
 // Execution: the autopilot. Phase 2b runs the discipline layer's pre-trade check on every signal
 // and keeps the paper ledger the discipline counters read; Phase 2c adds trading modes, bracket
-// orders and the trade manager behind the same check.
-plugins { id("tradepilot.java-conventions") }
+// orders and reconciliation-fed trade records behind the same check (ADR-0024).
+plugins {
+    id("tradepilot.java-conventions")
+    // Shares the in-memory trade store with the reconciliation tests.
+    `java-test-fixtures`
+}
 
 dependencies {
     api(project(":modules:common"))
@@ -12,4 +16,5 @@ dependencies {
     implementation("org.springframework:spring-jdbc")
     implementation("tools.jackson.core:jackson-databind")
     implementation("org.slf4j:slf4j-api")
+    testFixturesApi(project(":modules:common"))
 }

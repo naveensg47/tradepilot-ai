@@ -239,6 +239,18 @@ The `risk` module adds `PositionSizer` (fixed-fractional: `risk-pct` of equity a
 | `PaperTradeLedger` | `TradeLedger` adapter until real fills exist: allowed checks joined with their tracked signal; P&L = result in R x reference equity x allowed risk |
 | `PreTradeCheckRepository` / `JdbcPreTradeCheckRepository` | One row per (decision, user); recent checks for the Autopilot page |
 
+# Module design: `execution` and `reconciliation` (Phase 2c, ADR-0024)
+
+| Class | Responsibility |
+|---|---|
+| `TradingMode`, `TradingAccountService` | `PAPER` (default) or `EXCHANGE` per account (`trading_account`), switched at once; exchange needs a key, a testnet (unless `tradepilot.trading.live-enabled`) and no other account on the key |
+| `BracketOrderPlacer` | Saves the `trade` (`PLACING`, client id `tp-<check id>`), last checks (key, testnet, live price not past stop or target), sizes from the wallet (`PositionSizer`), sets leverage, sends a limit entry with stop-loss and take-profit; records `WAITING_FOR_ENTRY`, `OPEN`, `REJECTED` or `UNCONFIRMED` with an audit event per step |
+| `LivePriceBook`, `WalletEquity` | Newest mark price per instrument from `TickerUpdatedEvent`; wallet balance cached 30 s |
+| `ManagedTrade`, `TradeRepository` / `JdbcTradeRepository` | The `trade` record (immutable, with withers) and its `trade_event` audit log |
+| `PaperTradeLedger`, `ExchangeTradeLedger`, `AutopilotTradeLedger` | Paper checks and real trades each counted once; the `@Primary` composite adds them up; equity from the wallet in exchange mode |
+| `TradeReconciler` | Every 20 s: resolves lost answers by client id, fills, expiries (cancel after one candle), closes with exit price, fees and reason from the order history; detects unknown positions, size differences, missing exchange stops |
+| `ReconciliationStatus` | Implements the `risk` port `ExchangeSyncStatus`; the engine shows a mismatch as `PAUSED` |
+
 # Module design: `marketdata.health` and `signal.checklist` (Phase 2b)
 
 | Class | Responsibility |
@@ -276,10 +288,14 @@ All need a signed-in user.
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/api/v1/autopilot/status` | Mode (`PAPER`), state, reasons, meters (trades, loss, open positions, cooldown), `latency`, next high-impact event, next reset |
+| GET | `/api/v1/autopilot/status` | Mode (`PAPER` or `EXCHANGE`), state, reasons, meters (trades, loss, open positions, cooldown), `latency`, next high-impact event, next reset |
 | POST | `/api/v1/autopilot/kill` | Kill summary: closed positions, cancelled orders, failures. Safe to press twice |
 | POST | `/api/v1/autopilot/resume` | `202` with the time the kill ends (next reset); `409` when not killed |
-| GET | `/api/v1/autopilot/checks?limit=` | Recent pre-trade checks with their vetoes |
+| GET | `/api/v1/autopilot/checks?limit=` | Recent pre-trade checks with their vetoes and the mode they were made in |
+| GET / PUT | `/api/v1/autopilot/mode` | Trading mode and whether exchange orders are possible (with the reason when not); PUT `{"mode":"PAPER"\|"EXCHANGE"}`, `409` with the reason when exchange orders are not possible |
+| GET | `/api/v1/autopilot/trades?limit=` | Real trades, newest first (status, plan, fills, fees, result after fees) |
+| GET | `/api/v1/autopilot/trades/{id}` | One trade with its audit log; `404` for another account's trade |
+| GET | `/api/v1/autopilot/exchange` | Live from Delta: wallet balance, positions, open orders including bracket legs; `error` in plain words when unreadable |
 | GET / PUT | `/api/v1/discipline` | Settings, limits and pending changes. PUT answers `200` (applied now) or `202` (looser, applies at reset); `400` outside the bounds |
 | GET / POST | `/api/v1/calendar/events` | Upcoming events; add one (title, time, impact) |
 | DELETE | `/api/v1/calendar/events/{id}` | Removes an event; `409` while its blackout is running |
@@ -331,6 +347,7 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | `V8__signal_checklist_score.sql` | `signal` (columns) | `checklist_score` and the checklist items (JSONB), so the score shown is the score the gate used. |
 | `V9__create_discipline_tables.sql` | `discipline_profile`, `pending_setting_change`, `discipline_event` | Each account's limits (with CHECK caps the code cannot exceed), loosenings waiting for the reset (one per setting), and an append-only log of every trip, veto, change, kill and resume. |
 | `V10__create_pre_trade_check.sql` | `pre_trade_check` | The gate's verdict for each signal and account: allowed, state, vetoes (JSONB) and allowed risk. Explains why a signal was or was not taken, and feeds the paper ledger. |
+| `V11__create_trade_tables.sql` | `trading_account`, `trade`, `trade_event`, `pre_trade_check.trading_mode` | Each account's mode (one exchange account, partial unique index); every real bracket order with its plan, fills, fees, result and exit reason (unique per check and per client order id); an append-only audit log of every step; the mode each check was made in. |
 
 **Migration rules.** Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 

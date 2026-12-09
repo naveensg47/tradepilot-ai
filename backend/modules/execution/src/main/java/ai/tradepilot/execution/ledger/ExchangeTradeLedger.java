@@ -1,0 +1,112 @@
+package ai.tradepilot.execution.ledger;
+
+import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.risk.discipline.TradeLedger;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * The real trades an account sent to the exchange (table {@code trade}), as the discipline layer
+ * counts them. Profit is the realised profit after fees that reconciliation stored when the trade
+ * closed.
+ *
+ * <p>Equity is not known from trades alone; {@link AutopilotTradeLedger} takes it from the wallet.
+ * {@link #equityAt} here returns only the profit of trades closed since {@code at}, which that
+ * class subtracts from the current balance.
+ */
+@Component
+public class ExchangeTradeLedger implements TradeLedger {
+
+  private static final String ENTERED =
+      quoted(TradeStatus.ENTERED.stream().map(Enum::name).toList());
+  private static final String OPEN = "'PLACING', 'UNCONFIRMED', 'WAITING_FOR_ENTRY', 'OPEN'";
+
+  private final JdbcClient jdbc;
+
+  /**
+   * @param jdbc client bound to the application data source
+   */
+  public ExchangeTradeLedger(JdbcClient jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Here: profit of the trades closed since {@code at} (see the class comment).
+   */
+  @Override
+  public BigDecimal equityAt(UUID userId, Instant at) {
+    return realizedPnlSince(userId, at);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public BigDecimal realizedPnlSince(UUID userId, Instant since) {
+    return jdbc.sql(
+            "SELECT COALESCE(SUM(pnl), 0) FROM trade WHERE user_id = :user AND status = 'CLOSED'"
+                + " AND pnl IS NOT NULL AND closed_at >= :since")
+        .param("user", userId)
+        .param("since", utc(since))
+        .query(BigDecimal.class)
+        .single();
+  }
+
+  /** {@inheritDoc} Every trade sent to the exchange, filled or not. */
+  @Override
+  public int entriesSince(UUID userId, Instant since) {
+    Integer count =
+        jdbc.sql(
+                "SELECT count(*) FROM trade WHERE user_id = :user AND status IN ("
+                    + ENTERED
+                    + ") AND created_at >= :since")
+            .param("user", userId)
+            .param("since", utc(since))
+            .query(Integer.class)
+            .single();
+    return count == null ? 0 : count;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<ClosedTrade> recentClosed(UUID userId, int limit) {
+    return jdbc.sql(
+            "SELECT symbol, closed_at, pnl, risk_pct FROM trade WHERE user_id = :user"
+                + " AND status = 'CLOSED' AND pnl IS NOT NULL ORDER BY closed_at DESC LIMIT :limit")
+        .param("user", userId)
+        .param("limit", limit)
+        .query((rs, n) ->
+            new ClosedTrade(
+                rs.getString("symbol"),
+                rs.getObject("closed_at", OffsetDateTime.class).toInstant(),
+                rs.getBigDecimal("pnl"),
+                rs.getBigDecimal("risk_pct")))
+        .list();
+  }
+
+  /** {@inheritDoc} Trades being placed, waiting for entry or open. */
+  @Override
+  public List<String> openSymbols(UUID userId) {
+    return jdbc.sql("SELECT symbol FROM trade WHERE user_id = :user AND status IN (" + OPEN + ")")
+        .param("user", userId)
+        .query(String.class)
+        .list();
+  }
+
+  /** Quotes names for an SQL IN list. */
+  private static String quoted(List<String> names) {
+    return names.stream().map(n -> "'" + n + "'").collect(Collectors.joining(", "));
+  }
+
+  /** Converts an instant for TIMESTAMPTZ parameters. */
+  private static OffsetDateTime utc(Instant instant) {
+    return instant.atOffset(ZoneOffset.UTC);
+  }
+}

@@ -20,6 +20,8 @@ dependencies {
     implementation(project(":modules:tracker"))
     // Phase 2b pre-trade checks and the paper ledger (ADR-0022).
     implementation(project(":modules:execution"))
+    // Phase 2c reconciliation of real trades with the exchange (ADR-0024).
+    implementation(project(":modules:reconciliation"))
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")

@@ -21,8 +21,9 @@ import org.springframework.stereotype.Component;
  * </pre>
  *
  * <p>So the discipline layer (loss limit, trade count, cooldown, no size-up after a loss) is
- * exercised end to end before any order exists. Phase 2c replaces this ledger with managed trades
- * on the exchange; the rules stay the same.
+ * exercised end to end before any order exists. Since Phase 2c it counts only checks made in paper
+ * mode; checks made in exchange mode became real trades, counted by {@code ExchangeTradeLedger}.
+ * {@code AutopilotTradeLedger} adds the two up, so switching modes never resets a counter.
  *
  * <p>An entry that never filled ({@code EXPIRED}) is neither open nor a closed trade, but it still
  * counts towards the day's trades, because the autopilot would have sent it.
@@ -32,7 +33,7 @@ public class PaperTradeLedger implements TradeLedger {
 
   private static final String ALLOWED =
       " FROM pre_trade_check c JOIN signal s ON s.analysis_run_id = c.decision_id"
-          + " WHERE c.user_id = :user AND c.allowed";
+          + " WHERE c.user_id = :user AND c.allowed AND c.trading_mode = 'PAPER'";
   private static final String CLOSED =
       ALLOWED
           + " AND s.status IN ('STOPPED', 'TARGET_HIT', 'TIMED_OUT') AND s.result_r IS NOT NULL";

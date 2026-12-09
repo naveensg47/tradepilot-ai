@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.precheck;
 
+import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.risk.discipline.DisciplineState;
 import ai.tradepilot.risk.discipline.Veto;
 import java.math.BigDecimal;
@@ -27,6 +28,8 @@ import java.util.UUID;
  * @param vetoes every reason the trade was refused
  * @param allowedRiskPct most risk the trade may take
  * @param checkedAt when the check ran
+ * @param tradingMode the account's mode at check time: an allowed check in paper mode is a paper
+ *     trade, in exchange mode it leads to a real trade (Phase 2c)
  */
 public record PreTradeCheck(
     Long id,
@@ -39,10 +42,12 @@ public record PreTradeCheck(
     DisciplineState state,
     List<Veto> vetoes,
     BigDecimal allowedRiskPct,
-    Instant checkedAt) {
+    Instant checkedAt,
+    TradingMode tradingMode) {
 
   /** Copies the vetoes. */
   public PreTradeCheck {
     vetoes = List.copyOf(vetoes);
+    tradingMode = tradingMode == null ? TradingMode.PAPER : tradingMode;
   }
 }

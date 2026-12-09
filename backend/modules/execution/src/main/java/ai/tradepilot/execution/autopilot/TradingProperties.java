@@ -1,0 +1,33 @@
+package ai.tradepilot.execution.autopilot;
+
+import java.time.Duration;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
+/**
+ * Autopilot execution settings, bound from {@code tradepilot.trading.*} (ADR-0024).
+ *
+ * @param liveEnabled allow real orders when the exchange is not a testnet. Off by default and stays
+ *     off until the Phase 5 go-live gate; with it off, orders only ever reach a test exchange
+ * @param settlementAsset wallet asset trades are sized from ({@code USD} on Delta India)
+ * @param confirmAfter a trade still being placed after this long is looked up on the exchange
+ * @param giveUpAfter a trade the exchange still does not know after this long was never placed
+ * @param equityCacheFor how long a wallet balance read is reused
+ * @param requireExchangeStop pause new trades when an open trade has no stop-loss order on the
+ *     exchange
+ */
+@ConfigurationProperties("tradepilot.trading")
+public record TradingProperties(
+    @DefaultValue("false") boolean liveEnabled,
+    @DefaultValue("USD") String settlementAsset,
+    @DefaultValue("30s") Duration confirmAfter,
+    @DefaultValue("2m") Duration giveUpAfter,
+    @DefaultValue("30s") Duration equityCacheFor,
+    @DefaultValue("true") boolean requireExchangeStop) {
+
+  /** Returns the defaults, for tests. */
+  public static TradingProperties defaults() {
+    return new TradingProperties(
+        false, "USD", Duration.ofSeconds(30), Duration.ofMinutes(2), Duration.ofSeconds(30), true);
+  }
+}

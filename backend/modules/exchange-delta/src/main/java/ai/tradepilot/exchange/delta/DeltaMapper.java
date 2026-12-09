@@ -9,6 +9,7 @@ import ai.tradepilot.common.domain.OrderSide;
 import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.domain.Position;
+import ai.tradepilot.common.domain.StopKind;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.exchange.delta.dto.DeltaCandleDto;
@@ -17,9 +18,11 @@ import ai.tradepilot.exchange.delta.dto.DeltaPlaceOrderBody;
 import ai.tradepilot.exchange.delta.dto.DeltaPositionDto;
 import ai.tradepilot.exchange.delta.dto.DeltaProductDto;
 import ai.tradepilot.exchange.delta.dto.DeltaTickerDto;
+import ai.tradepilot.exchange.delta.dto.DeltaWalletDto;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Locale;
 
 /** Converts between Delta wire records and domain types. Stateless; all methods are static. */
@@ -90,7 +93,41 @@ final class DeltaMapper {
         dto.unfilledSize(),
         dto.limitPrice(),
         toOrderState(dto.state(), dto.unfilledSize()),
-        parseTimestamp(dto.createdAt()));
+        parseTimestamp(dto.createdAt()),
+        dto.averageFillPrice(),
+        dto.paidCommission(),
+        Boolean.TRUE.equals(dto.reduceOnly()),
+        toStopKind(dto.stopOrderType()));
+  }
+
+  /** Maps Delta's {@code stop_order_type}; {@code null} for a plain order. */
+  static StopKind toStopKind(String stopOrderType) {
+    if (stopOrderType == null || stopOrderType.isBlank()) {
+      return null;
+    }
+    return switch (stopOrderType.toLowerCase(Locale.ROOT)) {
+      case "stop_loss_order" -> StopKind.STOP_LOSS;
+      case "take_profit_order" -> StopKind.TAKE_PROFIT;
+      default -> StopKind.OTHER;
+    };
+  }
+
+  /**
+   * Picks the wallet balance of one asset from {@code GET /v2/wallet/balances}.
+   *
+   * @param rows wallet rows
+   * @param asset asset symbol, for example {@code USD}
+   * @return the balance, or {@code null} when the asset is not listed
+   */
+  static BigDecimal balanceOf(List<DeltaWalletDto> rows, String asset) {
+    if (rows == null) {
+      return null;
+    }
+    return rows.stream()
+        .filter(r -> asset.equalsIgnoreCase(r.assetSymbol()))
+        .map(DeltaWalletDto::balance)
+        .findFirst()
+        .orElse(null);
   }
 
   /** Maps a position row; Delta signs the size (negative for short). */

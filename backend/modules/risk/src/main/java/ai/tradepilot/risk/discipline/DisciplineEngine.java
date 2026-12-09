@@ -50,6 +50,7 @@ public class DisciplineEngine {
   private final TradeLedger ledger;
   private final EventCalendar calendar;
   private final LatencyWatchdog watchdog;
+  private final ExchangeSyncStatus sync;
   private final DisciplineProperties properties;
   private final Clock clock;
 
@@ -58,6 +59,7 @@ public class DisciplineEngine {
    * @param ledger trades taken
    * @param calendar high-impact events
    * @param watchdog feed latency
+   * @param sync whether the account matches the exchange (Phase 2c reconciliation)
    * @param properties reset zone and freshness rules
    * @param clock time source
    */
@@ -66,12 +68,14 @@ public class DisciplineEngine {
       TradeLedger ledger,
       EventCalendar calendar,
       LatencyWatchdog watchdog,
+      ExchangeSyncStatus sync,
       DisciplineProperties properties,
       Clock clock) {
     this.repository = repository;
     this.ledger = ledger;
     this.calendar = calendar;
     this.watchdog = watchdog;
+    this.sync = sync;
     this.properties = properties;
     this.clock = clock;
   }
@@ -219,9 +223,18 @@ public class DisciplineEngine {
                   : "Today's limit was reached earlier. Trading restarts at midnight.";
       reasons.put(DisciplineState.LOCKED_FOR_DAY, new Reason(why, nextReset));
     }
-    if (!feed.healthy()) {
+    Optional<String> mismatch = syncProblem(user);
+    if (!feed.healthy() || mismatch.isPresent()) {
+      // Both causes share one PAUSED reason; a mismatch has no known end time.
+      List<String> why = new ArrayList<>();
+      if (!feed.healthy()) {
+        why.add(feed.reason() + ".");
+      }
+      mismatch.ifPresent(m -> why.add(m + " New trades wait until it is fixed."));
       reasons.put(
-          DisciplineState.PAUSED, new Reason("Paused: " + feed.reason() + ".", feed.resumesAt()));
+          DisciplineState.PAUSED,
+          new Reason(
+              "Paused: " + String.join(" ", why), mismatch.isPresent() ? null : feed.resumesAt()));
     }
     blackout.ifPresent(e ->
         reasons.put(
@@ -268,6 +281,19 @@ public class DisciplineEngine {
         lastReset,
         nextReset,
         s);
+  }
+
+  /**
+   * Asks reconciliation whether the account matches the exchange. If the answer cannot be had, the
+   * account is treated as in sync here; reconciliation itself raises the alarm.
+   */
+  private Optional<String> syncProblem(UUID user) {
+    try {
+      return sync.problem(user);
+    } catch (RuntimeException e) {
+      log.warn("Exchange sync status unavailable for user {}: {}", user, e.getMessage());
+      return Optional.empty();
+    }
   }
 
   /** Finds a high-impact event whose blackout window contains {@code now}. */

@@ -97,7 +97,11 @@ class DeltaWebSocketStreamTest {
 
     FakeSocket clean = connector.awaitConnection(2);
     assertThat(probe.sent).doesNotContain(subscribe("ob_l1"), subscribe("trades"));
-    assertThat(clean.sent).last().isEqualTo(subscribe("v2/ticker", "l1_orderbook", "all_trades"));
+    // The clean socket sends enable_heartbeat before subscribing, from the stream's own thread, so
+    // wait for the subscribe rather than reading the list the instant the socket connects.
+    String expected = subscribe("v2/ticker", "l1_orderbook", "all_trades");
+    await().atMost(Duration.ofSeconds(5)).until(() -> clean.sent.contains(expected));
+    assertThat(clean.sent).last().isEqualTo(expected);
   }
 
   @Test

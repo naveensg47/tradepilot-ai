@@ -165,6 +165,11 @@ key from section 2 (`DELTA_API_KEY` / `DELTA_API_SECRET` in `.env`, with **Tradi
 and your IP whitelisted). Without a key it still locks the autopilot, and its summary lists
 "no exchange key" as a failure for the exchange steps.
 
+**Real orders on the testnet (Phase 2c).** The autopilot sends bracket orders with the same demo key
+once you choose **Delta testnet** on the Autopilot page. No new key is needed. It refuses to send
+orders when `DELTA_BASE_URL` is not a testnet host (`tradepilot.trading.live-enabled` stays `false`
+until the Phase 5 go-live gate). Test steps: [testnet-trading.md](testnet-trading.md).
+
 ## Coming in later phases (details added when needed)
 - **Telegram bot token** (notifications): from @BotFather in Telegram.
 - **AWS** credentials, KMS key and Secrets Manager (deployment and user key encryption).

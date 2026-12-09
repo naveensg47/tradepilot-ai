@@ -111,6 +111,19 @@ class DisciplineEngineTest extends DisciplineFixture {
   }
 
   @Test
+  void exchangeMismatchPausesUntilItClears() {
+    syncProblems.put(USER, "Your BTCUSD trade has no stop-loss on Delta.");
+
+    DisciplineStatus paused = engine.evaluate(USER);
+    syncProblems.clear();
+    DisciplineStatus cleared = engine.evaluate(USER);
+
+    assertThat(paused.state()).isEqualTo(DisciplineState.PAUSED);
+    assertThat(paused.reasons().getFirst()).contains("no stop-loss on Delta");
+    assertThat(cleared.state()).isEqualTo(DisciplineState.ACTIVE);
+  }
+
+  @Test
   void strongestStateWinsAndEveryReasonIsListed() {
     ledger.close("-200", NOW.minus(Duration.ofMinutes(50)));
     ledger.close("-200", NOW.minus(Duration.ofMinutes(20)));

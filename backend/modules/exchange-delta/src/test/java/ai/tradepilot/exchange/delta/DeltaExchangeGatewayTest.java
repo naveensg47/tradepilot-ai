@@ -304,6 +304,100 @@ class DeltaExchangeGatewayTest {
   }
 
   @Test
+  void findsOrderByClientIdAndTreatsUnknownAsEmpty() {
+    DELTA.stubFor(
+        get("/v2/orders/client_order_id/tp42-abc")
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":{"id":7,"client_order_id":"tp42-abc",
+                     "product_symbol":"BTCUSD","side":"buy","order_type":"limit_order","size":2,
+                     "unfilled_size":0,"state":"closed","average_fill_price":"96010.5"}}
+                    """)));
+    DELTA.stubFor(
+        get("/v2/orders/client_order_id/missing")
+            .willReturn(
+                aResponse()
+                    .withStatus(404)
+                    .withBody("{\"success\":false,\"error\":{\"code\":\"not_found\"}}")));
+
+    var found = gateway.findOrder("tp42-abc");
+
+    assertThat(found)
+        .hasValueSatisfying(o -> {
+          assertThat(o.state()).isEqualTo(OrderState.FILLED);
+          assertThat(o.averageFillPrice()).isEqualByComparingTo("96010.5");
+        });
+    assertThat(gateway.findOrder("missing")).isEmpty();
+    assertThatThrownBy(() -> gateway.findOrder("../orders"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void readsOrderHistoryWithPlainDigitQuery() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    DELTA.stubFor(
+        get(urlPathEqualTo("/v2/orders/history"))
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":[{"id":12,"product_symbol":"BTCUSD","side":"sell",
+                     "order_type":"market_order","size":2,"unfilled_size":0,"state":"closed",
+                     "reduce_only":true,"stop_order_type":"stop_loss_order",
+                     "average_fill_price":"95000","paid_commission":"0.11"}]}
+                    """)));
+
+    var orders = gateway.getOrderHistory("BTCUSD", Instant.ofEpochSecond(1_700_000_000L));
+
+    assertThat(orders).singleElement().satisfies(o -> assertThat(o.isStopLoss()).isTrue());
+    LoggedRequest request =
+        DELTA.getAllServeEvents().stream()
+            .map(e -> e.getRequest())
+            .filter(r -> r.getUrl().startsWith("/v2/orders/history"))
+            .findFirst()
+            .orElseThrow();
+    assertThat(request.getUrl())
+        .isEqualTo("/v2/orders/history?product_ids=27&start_time=1700000000000000&page_size=50");
+    assertThat(request.containsHeader("signature")).isTrue();
+  }
+
+  @Test
+  void readsTheBalanceOfOneAsset() {
+    DELTA.stubFor(
+        get("/v2/wallet/balances")
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":[
+                      {"asset_symbol":"BTC","balance":"0.1","available_balance":"0.1"},
+                      {"asset_symbol":"USD","balance":"5000.25","available_balance":"4800"}]}
+                    """)));
+
+    assertThat(gateway.getBalance("USD")).isEqualByComparingTo("5000.25");
+    assertThatThrownBy(() -> gateway.getBalance("INR")).hasMessageContaining("No INR balance");
+  }
+
+  @Test
+  void setsLeverageForTheProduct() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    DELTA.stubFor(
+        post("/v2/products/27/orders/leverage")
+            .willReturn(okJson("{\"success\":true,\"result\":{\"leverage\":\"5\"}}")));
+
+    gateway.setLeverage("BTCUSD", new BigDecimal("5.0"));
+
+    DELTA.verify(
+        postRequestedFor(urlPathEqualTo("/v2/products/27/orders/leverage"))
+            .withRequestBody(equalToJson("{\"leverage\":\"5\"}")));
+  }
+
+  @Test
+  void knowsTestnetAndKeyState() {
+    assertThat(gateway.tradingConfigured()).isTrue();
+    assertThat(gateway.isTestnet()).isFalse();
+  }
+
+  @Test
   void retriesIdempotentCallAfterRateLimit() {
     DELTA.stubFor(
         get("/v2/tickers/BTCUSD")

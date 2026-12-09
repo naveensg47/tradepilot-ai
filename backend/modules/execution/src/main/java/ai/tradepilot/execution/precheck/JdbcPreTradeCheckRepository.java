@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.precheck;
 
+import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.risk.discipline.DisciplineState;
 import ai.tradepilot.risk.discipline.Veto;
 import java.sql.ResultSet;
@@ -8,6 +9,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -37,21 +39,22 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
 
   /** {@inheritDoc} */
   @Override
-  public boolean save(PreTradeCheck c) {
+  public Optional<Long> save(PreTradeCheck c) {
     return jdbc.sql(
-                "INSERT INTO pre_trade_check (decision_id, user_id, allowed, state, vetoes,"
-                    + " allowed_risk_pct, checked_at) VALUES (:decision, :user, :allowed, :state,"
-                    + " CAST(:vetoes AS JSONB), :risk, :at)"
-                    + " ON CONFLICT (decision_id, user_id) DO NOTHING")
-            .param("decision", c.decisionId())
-            .param("user", c.userId())
-            .param("allowed", c.allowed())
-            .param("state", c.state().name())
-            .param("vetoes", json.writeValueAsString(c.vetoes()))
-            .param("risk", c.allowedRiskPct())
-            .param("at", c.checkedAt().atOffset(ZoneOffset.UTC))
-            .update()
-        == 1;
+            "INSERT INTO pre_trade_check (decision_id, user_id, allowed, state, vetoes,"
+                + " allowed_risk_pct, checked_at, trading_mode) VALUES (:decision, :user, :allowed,"
+                + " :state, CAST(:vetoes AS JSONB), :risk, :at, :mode)"
+                + " ON CONFLICT (decision_id, user_id) DO NOTHING RETURNING id")
+        .param("decision", c.decisionId())
+        .param("user", c.userId())
+        .param("allowed", c.allowed())
+        .param("state", c.state().name())
+        .param("vetoes", json.writeValueAsString(c.vetoes()))
+        .param("risk", c.allowedRiskPct())
+        .param("at", c.checkedAt().atOffset(ZoneOffset.UTC))
+        .param("mode", c.tradingMode().name())
+        .query(Long.class)
+        .optional();
   }
 
   /** {@inheritDoc} */
@@ -81,7 +84,8 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
         DisciplineState.valueOf(rs.getString("state")),
         json.readValue(rs.getString("vetoes"), VETOES),
         rs.getBigDecimal("allowed_risk_pct"),
-        instant(rs.getObject("checked_at", OffsetDateTime.class)));
+        instant(rs.getObject("checked_at", OffsetDateTime.class)),
+        TradingMode.valueOf(rs.getString("trading_mode")));
   }
 
   /** Converts a TIMESTAMPTZ value. */

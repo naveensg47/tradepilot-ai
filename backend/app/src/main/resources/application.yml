@@ -140,6 +140,21 @@ tradepilot:
     entry-window-bars: 1
     # Candles after the signal's close before an active paper trade is closed (time stop).
     max-hold-bars: 24
+  # Autopilot execution (ADR-0024). Each account chooses Paper or Exchange on the Autopilot page;
+  # Exchange sends bracket orders with the owner's Delta key from the repo-root .env.
+  trading:
+    # Real-money orders. Stays false until the Phase 5 go-live gate: with it false, orders are
+    # only ever sent when tradepilot.exchange.delta.base-url is a testnet host.
+    live-enabled: false
+    # Wallet asset that trades are sized from (Delta India settles in USD).
+    settlement-asset: USD
+    # Reconciliation pass: follows fills, exits and fees on Delta; pauses on a mismatch.
+    reconcile-every: 20s
+    # An order whose answer was lost is looked up after this, and given up after give-up-after.
+    confirm-after: 30s
+    give-up-after: 2m
+    # Pause new trades when an open trade has no stop-loss order on Delta.
+    require-exchange-stop: true
 
 logging:
   level:

@@ -1,0 +1,108 @@
+package ai.tradepilot.execution.ledger;
+
+import ai.tradepilot.execution.autopilot.TradingAccountService;
+import ai.tradepilot.execution.autopilot.TradingMode;
+import ai.tradepilot.execution.autopilot.WalletEquity;
+import ai.tradepilot.execution.precheck.PaperTradeLedger;
+import ai.tradepilot.risk.discipline.TradeLedger;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Primary;
+import org.springframework.stereotype.Component;
+
+/**
+ * The ledger the discipline layer reads (Composite pattern): paper trades plus real trades. Each
+ * trade lives in exactly one of them, because every discipline check records the mode it was made
+ * in. Adding both up means switching between paper and exchange never resets today's trade count,
+ * loss or losing streak.
+ *
+ * <p>Equity depends on the mode: an account trading on the exchange uses its real wallet balance
+ * (minus profit closed since {@code at}, to get the balance at that moment); a paper account uses
+ * the paper equity. If the wallet cannot be read, the last balance read is used, and before any
+ * read the paper equity, so the discipline engine never stops evaluating.
+ */
+@Component
+@Primary
+public class AutopilotTradeLedger implements TradeLedger {
+
+  private static final Logger log = LoggerFactory.getLogger(AutopilotTradeLedger.class);
+
+  private final PaperTradeLedger paper;
+  private final ExchangeTradeLedger exchange;
+  private final TradingAccountService accounts;
+  private final WalletEquity wallet;
+
+  /**
+   * @param paper paper trades
+   * @param exchange real trades
+   * @param accounts each account's mode
+   * @param wallet exchange wallet balance
+   */
+  public AutopilotTradeLedger(
+      PaperTradeLedger paper,
+      ExchangeTradeLedger exchange,
+      TradingAccountService accounts,
+      WalletEquity wallet) {
+    this.paper = paper;
+    this.exchange = exchange;
+    this.accounts = accounts;
+    this.wallet = wallet;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public BigDecimal equityAt(UUID userId, Instant at) {
+    if (accounts.modeOf(userId) != TradingMode.EXCHANGE) {
+      return paper.equityAt(userId, at);
+    }
+    BigDecimal balance;
+    try {
+      balance = wallet.current();
+    } catch (RuntimeException e) {
+      balance = wallet.lastKnown();
+      log.warn(
+          "Wallet balance unavailable ({}); using {}",
+          e.getMessage(),
+          balance == null ? "paper equity" : "the last balance read");
+      if (balance == null) {
+        return paper.equityAt(userId, at);
+      }
+    }
+    return balance.subtract(exchange.realizedPnlSince(userId, at));
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public BigDecimal realizedPnlSince(UUID userId, Instant since) {
+    return paper.realizedPnlSince(userId, since).add(exchange.realizedPnlSince(userId, since));
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public int entriesSince(UUID userId, Instant since) {
+    return paper.entriesSince(userId, since) + exchange.entriesSince(userId, since);
+  }
+
+  /** {@inheritDoc} Merges both, newest first. */
+  @Override
+  public List<ClosedTrade> recentClosed(UUID userId, int limit) {
+    List<ClosedTrade> all = new ArrayList<>(paper.recentClosed(userId, limit));
+    all.addAll(exchange.recentClosed(userId, limit));
+    all.sort(Comparator.comparing(ClosedTrade::closedAt).reversed());
+    return all.size() > limit ? List.copyOf(all.subList(0, limit)) : List.copyOf(all);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<String> openSymbols(UUID userId) {
+    List<String> all = new ArrayList<>(paper.openSymbols(userId));
+    all.addAll(exchange.openSymbols(userId));
+    return List.copyOf(all);
+  }
+}

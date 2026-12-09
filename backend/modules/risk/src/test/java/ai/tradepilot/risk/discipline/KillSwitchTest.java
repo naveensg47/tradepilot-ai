@@ -110,7 +110,7 @@ class KillSwitchTest extends DisciplineFixture {
 
   /** An open BTC order. */
   private static ExchangeOrder order(long id) {
-    return new ExchangeOrder(
+    return ExchangeOrder.basic(
         id,
         null,
         "BTCUSD",

@@ -1,0 +1,447 @@
+package ai.tradepilot.reconciliation;
+
+import ai.tradepilot.common.domain.ExchangeOrder;
+import ai.tradepilot.common.domain.Position;
+import ai.tradepilot.common.domain.StopKind;
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.execution.autopilot.LivePriceBook;
+import ai.tradepilot.execution.autopilot.TradingAccountService;
+import ai.tradepilot.execution.autopilot.TradingProperties;
+import ai.tradepilot.execution.trade.ExitReason;
+import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.execution.trade.TradeEventType;
+import ai.tradepilot.execution.trade.TradeRepository;
+import ai.tradepilot.execution.trade.TradeStatus;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/**
+ * Keeps every real trade in line with the exchange, which is the source of truth (ADR-0024). Runs
+ * shortly after startup and then every 20 seconds:
+ *
+ * <ol>
+ *   <li>reads the account's positions and open orders once;
+ *   <li>moves each live trade along: an order whose answer was lost is looked up by its client
+ *       order id; an entry that filled opens the trade; an entry still unfilled after one candle is
+ *       cancelled (expired); a position that went flat closes the trade with its exit price, fees
+ *       and profit, read from the order history;
+ *   <li>compares the exchange with the trades: a position the app did not open, a size that
+ *       differs, or an open trade without its stop-loss order pauses new trades until it clears.
+ * </ol>
+ *
+ * <p>If the exchange cannot be read three times in a row, new trades pause too: the autopilot does
+ * not add risk while it cannot see its positions.
+ */
+@Component
+public class TradeReconciler {
+
+  private static final Logger log = LoggerFactory.getLogger(TradeReconciler.class);
+
+  /** Failed reads in a row after which new trades pause. */
+  static final int MAX_FAILED_READS = 3;
+
+  /** Exit orders are searched from this long before the trade was created (clock differences). */
+  private static final Duration HISTORY_SLACK = Duration.ofMinutes(1);
+
+  private final ExchangeGateway exchange;
+  private final TradeRepository trades;
+  private final TradingAccountService accounts;
+  private final ReconciliationStatus status;
+  private final LivePriceBook prices;
+  private final TradingProperties properties;
+  private final Clock clock;
+  private int failedReads;
+
+  /**
+   * @param exchange the trading venue
+   * @param trades trade store and audit log
+   * @param accounts which account trades on the exchange
+   * @param status the result the discipline layer reads
+   * @param prices newest live prices (estimated exit when history has none)
+   * @param properties timeouts and the stop requirement
+   * @param clock time source
+   */
+  public TradeReconciler(
+      ExchangeGateway exchange,
+      TradeRepository trades,
+      TradingAccountService accounts,
+      ReconciliationStatus status,
+      LivePriceBook prices,
+      TradingProperties properties,
+      Clock clock) {
+    this.exchange = exchange;
+    this.trades = trades;
+    this.accounts = accounts;
+    this.status = status;
+    this.prices = prices;
+    this.properties = properties;
+    this.clock = clock;
+  }
+
+  /** Scheduled entry point; never throws, so the schedule keeps running. */
+  @Scheduled(
+      initialDelayString = "${tradepilot.trading.reconcile-initial-delay:10s}",
+      fixedDelayString = "${tradepilot.trading.reconcile-every:20s}")
+  @SchedulerLock(name = "trade-reconciler", lockAtMostFor = "PT2M")
+  public void run() {
+    try {
+      reconcile();
+    } catch (RuntimeException e) {
+      log.error("Reconciliation pass failed", e);
+    }
+  }
+
+  /** One reconciliation pass. */
+  public synchronized void reconcile() {
+    Optional<UUID> exchangeAccount = accounts.exchangeAccount();
+    List<ManagedTrade> live = trades.findLive();
+    Set<UUID> users = new LinkedHashSet<>();
+    exchangeAccount.ifPresent(users::add);
+    live.forEach(t -> users.add(t.userId()));
+    status.retainOnly(exchangeAccount.orElse(null));
+    if (users.isEmpty()) {
+      return;
+    }
+    if (!exchange.tradingConfigured()) {
+      log.debug("No exchange key; skipping reconciliation");
+      return;
+    }
+    List<Position> positions;
+    List<ExchangeOrder> openOrders;
+    try {
+      positions = exchange.getPositions().stream().filter(Position::isOpen).toList();
+      openOrders = exchange.getOpenOrders();
+      failedReads = 0;
+    } catch (RuntimeException e) {
+      failedReads++;
+      log.warn(
+          "Reconciliation could not read Delta ({} in a row): {}", failedReads, e.getMessage());
+      if (failedReads >= MAX_FAILED_READS) {
+        users.forEach(u -> report(u, "The app cannot reach Delta to check your trades.", null));
+      }
+      return;
+    }
+    log.debug(
+        "Reconciling {} live trade(s) against {} position(s) and {} open order(s)",
+        live.size(),
+        positions.size(),
+        openOrders.size());
+    Map<String, Position> bySymbol =
+        positions.stream().collect(Collectors.toMap(Position::symbol, p -> p, (a, b) -> a));
+    for (ManagedTrade trade : live) {
+      try {
+        follow(trade, bySymbol, openOrders);
+      } catch (RuntimeException e) {
+        log.error("Could not reconcile trade {} ({})", trade.id(), trade.clientOrderId(), e);
+      }
+    }
+    List<ManagedTrade> after = trades.findLive();
+    for (UUID user : users) {
+      report(user, mismatch(user, after, positions, openOrders), after);
+    }
+  }
+
+  /** Moves one trade along according to its status. */
+  private void follow(
+      ManagedTrade trade, Map<String, Position> positions, List<ExchangeOrder> openOrders) {
+    Instant now = clock.instant();
+    Duration age = Duration.between(trade.createdAt(), now);
+    switch (trade.status()) {
+      case PLACING, UNCONFIRMED -> {
+        if (age.compareTo(properties.confirmAfter()) >= 0) {
+          confirm(trade, age);
+        }
+      }
+      case WAITING_FOR_ENTRY -> followEntry(trade, openOrders);
+      case OPEN -> {
+        Position p = positions.get(trade.symbol());
+        if (p == null || !p.isOpen()) {
+          close(trade);
+        }
+      }
+      default -> {
+        // Finished trades are not live; nothing to do.
+      }
+    }
+  }
+
+  /** Looks up an order whose placement answer was lost. */
+  private void confirm(ManagedTrade trade, Duration age) {
+    Optional<ExchangeOrder> order = exchange.findOrder(trade.clientOrderId());
+    if (order.isPresent()) {
+      log.info("Trade {}: found order {} on Delta", trade.id(), order.get().exchangeOrderId());
+      applyEntry(
+          trade.withExchangeOrderId(order.get().exchangeOrderId(), clock.instant()),
+          order.get(),
+          false);
+    } else if (age.compareTo(properties.giveUpAfter()) >= 0) {
+      Instant now = clock.instant();
+      String why = "The order never reached Delta, so no trade was opened.";
+      trades.update(trade.withStatus(TradeStatus.REJECTED, why, now));
+      trades.appendEvent(trade.id(), TradeEventType.REJECTED, why, now);
+      log.warn(
+          "Trade {} ({}) not found on Delta after {}; marked rejected",
+          trade.id(),
+          trade.clientOrderId(),
+          age);
+    }
+  }
+
+  /** Follows an entry order resting on the book; cancels it once it has waited too long. */
+  private void followEntry(ManagedTrade trade, List<ExchangeOrder> openOrders) {
+    boolean resting =
+        openOrders.stream()
+            .anyMatch(o ->
+                trade.clientOrderId().equals(o.clientOrderId())
+                    || Objects.equals(trade.exchangeOrderId(), o.exchangeOrderId()));
+    Instant now = clock.instant();
+    boolean expired = false;
+    if (resting) {
+      if (now.isBefore(trade.entryExpiresAt())) {
+        return;
+      }
+      log.info("Trade {}: entry not filled by {}; cancelling", trade.id(), trade.entryExpiresAt());
+      exchange.cancelOrder(trade.symbol(), trade.exchangeOrderId());
+      expired = true;
+    }
+    Optional<ExchangeOrder> order = exchange.findOrder(trade.clientOrderId());
+    if (order.isEmpty()) {
+      log.warn("Trade {}: entry order {} not found on Delta", trade.id(), trade.clientOrderId());
+      return;
+    }
+    applyEntry(trade, order.get(), expired);
+  }
+
+  /** Applies what the exchange reports about an entry order. */
+  private void applyEntry(ManagedTrade trade, ExchangeOrder order, boolean expired) {
+    Instant now = clock.instant();
+    switch (order.state()) {
+      case OPEN, PENDING -> {
+        if (trade.status() != TradeStatus.WAITING_FOR_ENTRY) {
+          trades.update(
+              trade.withStatus(
+                  TradeStatus.WAITING_FOR_ENTRY, "Waiting for the price to reach the entry.", now));
+          trades.appendEvent(
+              trade.id(),
+              TradeEventType.ACCEPTED,
+              "Delta order %d is on the book".formatted(order.exchangeOrderId()),
+              now);
+        }
+      }
+      case FILLED -> open(trade, order, now, "Entry filled");
+      case CANCELLED -> {
+        if (order.filledSize() > 0) {
+          open(trade, order, now, "Entry partly filled, rest cancelled");
+        } else {
+          TradeStatus end = expired ? TradeStatus.EXPIRED : TradeStatus.CANCELLED;
+          String why =
+              expired
+                  ? "The price did not reach the entry in time, so the order was cancelled."
+                  : "The entry order was cancelled on Delta before it filled.";
+          trades.update(trade.withStatus(end, why, now));
+          trades.appendEvent(
+              trade.id(), expired ? TradeEventType.EXPIRED : TradeEventType.CANCELLED, why, now);
+          log.info("Trade {} {}: {}", trade.id(), end, why);
+        }
+      }
+      default -> log.warn("Trade {}: Delta reports order state {}", trade.id(), order.state());
+    }
+  }
+
+  /** Marks the entry filled: the position is open and its bracket protects it. */
+  private void open(ManagedTrade trade, ExchangeOrder order, Instant now, String what) {
+    BigDecimal price =
+        order.averageFillPrice() != null ? order.averageFillPrice() : trade.plannedEntry();
+    trades.update(trade.opened(order.filledSize(), price, now));
+    trades.appendEvent(
+        trade.id(),
+        TradeEventType.FILLED,
+        "%s: %d contracts at %s".formatted(what, order.filledSize(), price.toPlainString()),
+        now);
+    log.info(
+        "Trade {} {} OPEN: {} contracts at {}",
+        trade.id(),
+        trade.symbol(),
+        order.filledSize(),
+        price);
+  }
+
+  /**
+   * Closes a trade whose position went flat, from the order history: the exit fills (opposite side,
+   * after the trade was created), their average price, the fees of entry and exit, and the reason.
+   * Only one trade per instrument can be open (a discipline rule), so every exit fill belongs to
+   * it.
+   */
+  private void close(ManagedTrade trade) {
+    Instant now = clock.instant();
+    List<ExchangeOrder> history =
+        exchange.getOrderHistory(trade.symbol(), trade.createdAt().minus(HISTORY_SLACK));
+    BigDecimal fees = BigDecimal.ZERO;
+    List<ExchangeOrder> exits = new ArrayList<>();
+    for (ExchangeOrder o : history.reversed()) {
+      if (o.symbol() != null && !o.symbol().equals(trade.symbol())) {
+        continue; // The query is per instrument; this guards against a wider answer.
+      }
+      if (Objects.equals(o.exchangeOrderId(), trade.exchangeOrderId())) {
+        fees = fees.add(nz(o.commission()));
+      } else if (o.side() == trade.direction().exitSide()
+          && o.filledSize() > 0
+          && o.averageFillPrice() != null) {
+        exits.add(o);
+      }
+    }
+    long remaining = trade.filledContracts();
+    BigDecimal notional = BigDecimal.ZERO;
+    long exited = 0;
+    ExitReason reason = null;
+    for (ExchangeOrder o : exits) {
+      if (remaining <= 0) {
+        break;
+      }
+      long qty = Math.min(remaining, o.filledSize());
+      notional = notional.add(o.averageFillPrice().multiply(BigDecimal.valueOf(qty)));
+      exited += qty;
+      remaining -= qty;
+      fees = fees.add(nz(o.commission()));
+      reason = reason == null ? reasonOf(o) : reason;
+    }
+    BigDecimal exitPrice;
+    String note = null;
+    if (exited > 0) {
+      exitPrice =
+          notional.divide(BigDecimal.valueOf(exited), 8, RoundingMode.HALF_UP).stripTrailingZeros();
+    } else {
+      exitPrice = prices.price(trade.symbol()).orElse(trade.entryPrice());
+      note = "Exit price estimated: Delta's order history showed no exit fill.";
+      reason = ExitReason.OTHER;
+      log.warn(
+          "Trade {}: no exit fill in Delta's history; estimating the exit at {}",
+          trade.id(),
+          exitPrice);
+    }
+    BigDecimal value =
+        trade.contractValue() != null
+            ? trade.contractValue()
+            : exchange.getInstrument(trade.symbol()).contractValue();
+    BigDecimal gross =
+        exitPrice
+            .subtract(trade.entryPrice())
+            .multiply(BigDecimal.valueOf(trade.direction().sign()))
+            .multiply(BigDecimal.valueOf(trade.filledContracts()))
+            .multiply(value);
+    BigDecimal pnl = gross.subtract(fees).setScale(4, RoundingMode.HALF_UP);
+    trades.update(trade.closed(exitPrice, fees, pnl, reason, note, now));
+    trades.appendEvent(
+        trade.id(),
+        TradeEventType.CLOSED,
+        "Closed (%s) at %s. Result %s after %s fees."
+            .formatted(reason, exitPrice.toPlainString(), money(pnl), money(fees)),
+        now);
+    log.info(
+        "Trade {} {} CLOSED by {} at {}: pnl {} (fees {})",
+        trade.id(),
+        trade.symbol(),
+        reason,
+        exitPrice,
+        pnl,
+        fees);
+  }
+
+  /** Works out what an exit order was. */
+  private static ExitReason reasonOf(ExchangeOrder o) {
+    if (o.stopKind() == StopKind.STOP_LOSS) {
+      return ExitReason.STOP_LOSS;
+    }
+    if (o.stopKind() == StopKind.TAKE_PROFIT) {
+      return ExitReason.TAKE_PROFIT;
+    }
+    if (o.clientOrderId() != null && o.clientOrderId().startsWith("kill")) {
+      return ExitReason.KILL_SWITCH;
+    }
+    return ExitReason.OTHER;
+  }
+
+  /**
+   * Compares the exchange with one account's trades.
+   *
+   * @return the first problem in plain words, or {@code null} when they agree
+   */
+  String mismatch(
+      UUID user,
+      List<ManagedTrade> live,
+      List<Position> positions,
+      List<ExchangeOrder> openOrders) {
+    for (Position p : positions) {
+      boolean known = live.stream().anyMatch(t -> t.symbol().equals(p.symbol()));
+      if (!known) {
+        return "Delta shows a %s position the app did not open.".formatted(p.symbol());
+      }
+    }
+    for (ManagedTrade t : live) {
+      if (!t.userId().equals(user) || t.status() != TradeStatus.OPEN) {
+        continue;
+      }
+      Optional<Position> p =
+          positions.stream().filter(x -> x.symbol().equals(t.symbol())).findFirst();
+      if (p.isEmpty()) {
+        continue; // Closed since the read; the next pass records the close.
+      }
+      if (Math.abs(p.get().size()) != t.filledContracts()) {
+        return "Delta shows %d %s contracts, but the app's trade has %d."
+            .formatted(Math.abs(p.get().size()), t.symbol(), t.filledContracts());
+      }
+      boolean stopped =
+          openOrders.stream().anyMatch(o -> o.symbol().equals(t.symbol()) && o.isStopLoss());
+      if (properties.requireExchangeStop() && !stopped) {
+        return "Your %s trade has no stop-loss on Delta.".formatted(t.symbol());
+      }
+    }
+    return null;
+  }
+
+  /** Stores a pass's result and logs and audits a change once. */
+  private void report(UUID user, String problem, List<ManagedTrade> live) {
+    if (!status.set(user, problem)) {
+      return;
+    }
+    if (problem == null) {
+      log.info("User {}: trades match Delta again; new trades may resume", user);
+      return;
+    }
+    log.error("User {}: trades do not match Delta: {} New trades are paused.", user, problem);
+    if (live != null) {
+      Instant now = clock.instant();
+      live.stream()
+          .filter(t -> t.userId().equals(user) && t.id() != null)
+          .forEach(t -> trades.appendEvent(t.id(), TradeEventType.MISMATCH, problem, now));
+    }
+  }
+
+  /** Treats a missing amount as zero. */
+  private static BigDecimal nz(BigDecimal value) {
+    return value == null ? BigDecimal.ZERO : value;
+  }
+
+  /** Formats an amount as dollars with a sign, for example {@code -$12.34}. */
+  private static String money(BigDecimal amount) {
+    BigDecimal v = amount.setScale(2, RoundingMode.HALF_UP);
+    return (v.signum() < 0 ? "-$" : "$") + v.abs().toPlainString();
+  }
+}

@@ -1,0 +1,95 @@
+# Phase 2c learning guide: from "allowed" to a real order, and keeping score honestly
+
+Phase 2b taught the app to say no. Phase 2c lets it say yes for real: an allowed signal becomes a
+**bracket order on the Delta testnet** in the same breath, and a background job keeps the app's
+records in line with what Delta actually did. The trade manager (moving the stop to break-even,
+trailing it, time stop, early exit) is the next part of 2c.
+
+Decisions and alternatives: [ADR-0024](../adr/0024-phase-2c-bracket-orders.md). Test it on your
+machine: [testnet-trading.md](../setup/testnet-trading.md).
+
+## 1. What got built, in the order to read it
+
+| Step | Where (under `backend/`) | What to look at |
+|---|---|---|
+| 1 | `modules/common/.../exchange/ExchangeGateway.java` | Four new port methods: `findOrder`, `getOrderHistory`, `getBalance`, `setLeverage` (+ `isTestnet`, `tradingConfigured`) |
+| 2 | `modules/exchange-delta/.../DeltaExchangeGateway.java` | How each maps to a signed Delta call; why only plain digits go in a signed query string |
+| 3 | `app/.../db/migration/V11__create_trade_tables.sql` | `trading_account`, `trade`, `trade_event`; the partial unique index that allows one exchange account |
+| 4 | `modules/execution/.../trade/ManagedTrade.java` | An immutable record with "withers": every change returns a new copy |
+| 5 | `modules/execution/.../autopilot/BracketOrderPlacer.java` | Save first, then send; last checks; sizing from the wallet; four possible answers |
+| 6 | `modules/execution/.../precheck/PreTradeCheckRunner.java` | The one place where "allowed" turns into an order |
+| 7 | `modules/execution/.../ledger/AutopilotTradeLedger.java` | Composite pattern: paper + real trades, so switching modes resets nothing |
+| 8 | `modules/reconciliation/.../TradeReconciler.java` | The 20-second pass: lost answers, fills, expiries, closes with fees, mismatches |
+| 9 | `modules/risk/.../discipline/ExchangeSyncStatus.java` | A port owned by `risk` and implemented by `reconciliation`: dependency inversion |
+| 10 | `modules/api/.../autopilot/TradesController.java` | `/mode`, `/trades`, `/trades/{id}`, `/exchange` |
+
+## 2. One trade, end to end
+
+```
+candle closes ─► decision + signal ─► SignalCreatedEvent
+   └─► PreTradeCheckRunner: gate.check()  ── vetoed ─► stored as BLOCKED
+          │ allowed, mode = EXCHANGE
+          ▼
+   BracketOrderPlacer
+     1 INSERT trade (PLACING, client id tp-<check id>)      ← unique: can never be sent twice
+     2 last checks: key? testnet? price not past stop/target?
+     3 size = wallet × risk% ÷ (|entry − stop| × contract value), capped by leverage
+     4 POST /v2/orders  limit entry + bracket stop-loss + take-profit
+     5 WAITING_FOR_ENTRY | OPEN | REJECTED | UNCONFIRMED
+          ▼
+   TradeReconciler every 20 s (Delta is the source of truth)
+     UNCONFIRMED ─ GET /v2/orders/client_order_id/tp-.. ─► found / given up after 2 min
+     WAITING     ─ filled? ─► OPEN       not filled after 1 candle? ─► cancel ─► EXPIRED
+     OPEN        ─ position flat? ─► read /v2/orders/history ─► exit price, fees, reason ─► CLOSED
+     compare     ─ unknown position / wrong size / no stop on Delta ─► PAUSED (new trades wait)
+```
+
+## 3. Concepts worth understanding
+
+**Idempotency.** A network call can fail *after* the server did the work. If we simply retried, we
+could open two positions. So the order carries a key we choose (`client_order_id`), derived from
+something unique (the discipline check), and we write our record before sending. If the answer is
+lost we never resend; we *ask* Delta whether it knows that key.
+
+**Write-ahead.** "Save, then act" means a crash leaves evidence (`PLACING`) instead of an unknown
+order. Databases use the same idea (the write-ahead log).
+
+**Source of truth.** The app's table is a *view* of Delta, not the other way round. Reconciliation
+repairs the view; it never edits Delta to match the table (except cancelling an expired entry,
+which is our own rule).
+
+**Bracket orders.** One request, three orders: the entry, and two reduce-only legs (stop-loss and
+take-profit) that Delta arms when the entry fills and cancels when either one fills. The stop lives
+on the exchange, so it works even when this app is down.
+
+**Composite pattern.** `AutopilotTradeLedger` implements the same `TradeLedger` interface as its
+parts and adds their answers up. The discipline engine never knows there are two sources.
+
+**Dependency inversion.** `risk` must not depend on trading modules (ADR-0014), yet it needs to know
+about mismatches. So `risk` defines the interface (`ExchangeSyncStatus`) and `reconciliation`
+implements it. The arrow of dependency points *into* the rules, never out of them.
+
+**Polling vs pushing.** Delta also offers private WebSocket channels for fills. Polling every 20 s
+is simpler, catches anything a socket would miss after a disconnect, and is fast enough for hourly
+trades. The trade manager may add the socket later for faster stop moves.
+
+## 4. How to explore
+- Run the unit tests of the new parts:
+  `./gradlew :modules:execution:test :modules:reconciliation:test :modules:exchange-delta:test`.
+  Read `BracketOrderPlacerTest` and `TradeReconcilerTest` first: each test name is a rule.
+- In Postman (`docs/api/`), try **Autopilot › Trading mode** and **Autopilot › Exchange account**.
+- Follow one trade in the database:
+  ```sql
+  SELECT id, symbol, status, contracts, entry_price, exit_price, fees, pnl, exit_reason FROM trade;
+  SELECT * FROM trade_event WHERE trade_id = 1 ORDER BY at;
+  ```
+- Break it on purpose (testnet): open a position by hand on demo.delta.exchange and watch the
+  Autopilot page pause within 20 s; close it and watch the pause clear.
+
+## 5. Try this
+1. Why is the client order id `tp-<check id>` and not a random UUID? What would go wrong after a
+   timeout with a random one?
+2. `ExchangeTradeLedger.entriesSince` counts `EXPIRED` and `CANCELLED` trades. Why should an order
+   that never filled still use one of today's trades?
+3. What happens if the app is stopped for an hour while a trade is open and its stop fills? Walk
+   through the first reconciliation pass after restart.

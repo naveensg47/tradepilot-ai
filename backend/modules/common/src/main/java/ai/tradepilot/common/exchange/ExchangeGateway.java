@@ -8,8 +8,10 @@ import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Port through which the platform talks to a trading venue (hexagonal architecture).
@@ -94,4 +96,48 @@ public interface ExchangeGateway {
    * @return positions
    */
   List<Position> getPositions();
+
+  /**
+   * Looks up one order by the client order id it was placed with, whatever its state (Phase 2c:
+   * resolves an order whose placement outcome was unknown, and detects fills).
+   *
+   * @param clientOrderId the idempotency key given at placement
+   * @return the order, or empty when the exchange does not know it
+   */
+  Optional<ExchangeOrder> findOrder(String clientOrderId);
+
+  /**
+   * Lists finished orders (filled or cancelled) of one instrument created since a moment, newest
+   * first (Phase 2c: finds the exit fills and fees of a closed trade).
+   *
+   * @param symbol instrument symbol
+   * @param since lower bound on the order creation time
+   * @return finished orders, at most one page
+   */
+  List<ExchangeOrder> getOrderHistory(String symbol, Instant since);
+
+  /**
+   * Total wallet balance of one asset, including margin in use (Phase 2c: the equity that real
+   * trades are sized from).
+   *
+   * @param asset asset symbol, for example {@code USD}
+   * @return the balance
+   * @throws ExchangeException when the asset is not in the wallet or the call fails
+   */
+  BigDecimal getBalance(String asset);
+
+  /**
+   * Sets the leverage new orders on one instrument use, so the margin a trade locks matches the
+   * account's leverage cap.
+   *
+   * @param symbol instrument symbol
+   * @param leverage leverage, for example 5
+   */
+  void setLeverage(String symbol, BigDecimal leverage);
+
+  /** Returns {@code true} when an API key is configured, so signed (trading) calls can work. */
+  boolean tradingConfigured();
+
+  /** Returns {@code true} when the adapter talks to a test exchange, where money is not real. */
+  boolean isTestnet();
 }

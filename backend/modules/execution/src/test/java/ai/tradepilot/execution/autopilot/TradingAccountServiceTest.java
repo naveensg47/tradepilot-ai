@@ -1,0 +1,99 @@
+package ai.tradepilot.execution.autopilot;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Tests switching between paper and exchange orders. */
+class TradingAccountServiceTest {
+
+  static final UUID OWNER = UUID.fromString("00000000-0000-0000-0000-000000000001");
+  static final UUID OTHER = UUID.fromString("00000000-0000-0000-0000-000000000002");
+
+  private final ExchangeGateway exchange = mock(ExchangeGateway.class);
+  private final Map<UUID, TradingMode> modes = new HashMap<>();
+  private TradingAccountService service;
+
+  @BeforeEach
+  void setUp() {
+    when(exchange.tradingConfigured()).thenReturn(true);
+    when(exchange.isTestnet()).thenReturn(true);
+    TradingAccountRepository repository =
+        new TradingAccountRepository() {
+          @Override
+          public TradingMode modeOf(UUID userId) {
+            return modes.getOrDefault(userId, TradingMode.PAPER);
+          }
+
+          @Override
+          public Optional<UUID> exchangeAccount() {
+            return modes.entrySet().stream()
+                .filter(e -> e.getValue() == TradingMode.EXCHANGE)
+                .map(Map.Entry::getKey)
+                .findFirst();
+          }
+
+          @Override
+          public void setMode(UUID userId, TradingMode mode, Instant at) {
+            modes.put(userId, mode);
+          }
+        };
+    service =
+        new TradingAccountService(
+            repository,
+            exchange,
+            TradingProperties.defaults(),
+            Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC));
+  }
+
+  @Test
+  void paperIsTheDefaultAndExchangeCanBeSwitchedOnAndOff() {
+    assertThat(service.modeOf(OWNER)).isEqualTo(TradingMode.PAPER);
+
+    service.setMode(OWNER, TradingMode.EXCHANGE);
+    assertThat(service.exchangeAccount()).contains(OWNER);
+
+    service.setMode(OWNER, TradingMode.PAPER);
+    assertThat(service.exchangeAccount()).isEmpty();
+  }
+
+  @Test
+  void exchangeNeedsAKey() {
+    when(exchange.tradingConfigured()).thenReturn(false);
+
+    assertThatThrownBy(() -> service.setMode(OWNER, TradingMode.EXCHANGE))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("credentials.md");
+  }
+
+  @Test
+  void realMoneyStaysOffUntilTheGoLiveGate() {
+    when(exchange.isTestnet()).thenReturn(false);
+
+    assertThat(service.exchangeBlocker(OWNER))
+        .hasValueSatisfying(b -> assertThat(b).contains("real-money"));
+    assertThatThrownBy(() -> service.setMode(OWNER, TradingMode.EXCHANGE))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void onlyOneAccountUsesTheKey() {
+    service.setMode(OWNER, TradingMode.EXCHANGE);
+
+    assertThatThrownBy(() -> service.setMode(OTHER, TradingMode.EXCHANGE))
+        .hasMessageContaining("Another account");
+    assertThat(service.modeOf(OTHER)).isEqualTo(TradingMode.PAPER);
+  }
+}

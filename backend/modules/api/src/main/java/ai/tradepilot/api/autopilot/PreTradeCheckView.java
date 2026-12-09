@@ -12,11 +12,12 @@ import java.util.List;
  * @param symbol instrument
  * @param direction LONG or SHORT
  * @param checklistScore the signal's score, may be null
- * @param taken {@code true} when the autopilot took it (as a paper trade in Phase 2b)
+ * @param taken {@code true} when the autopilot took it
  * @param state account state at the time
  * @param vetoes every reason it was blocked
  * @param riskPct risk the trade was allowed, percent of balance
  * @param checkedAt when the check ran
+ * @param mode PAPER (taken as a paper trade) or EXCHANGE (taken as a real trade on the exchange)
  */
 public record PreTradeCheckView(
     long decisionId,
@@ -27,7 +28,8 @@ public record PreTradeCheckView(
     String state,
     List<Veto> vetoes,
     String riskPct,
-    Instant checkedAt) {
+    Instant checkedAt,
+    String mode) {
 
   /** Converts a stored check. */
   static PreTradeCheckView from(PreTradeCheck c) {
@@ -40,6 +42,7 @@ public record PreTradeCheckView(
         c.state().name(),
         c.vetoes(),
         c.allowedRiskPct().stripTrailingZeros().toPlainString(),
-        c.checkedAt());
+        c.checkedAt(),
+        c.tradingMode().name());
   }
 }

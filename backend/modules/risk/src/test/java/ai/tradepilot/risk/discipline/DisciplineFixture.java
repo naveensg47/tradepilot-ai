@@ -15,8 +15,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 
@@ -36,6 +38,7 @@ abstract class DisciplineFixture {
   final EventCalendar calendar = mock(EventCalendar.class);
   final LatencyWatchdog watchdog = mock(LatencyWatchdog.class);
   final MovableClock clock = new MovableClock(NOW);
+  final Map<UUID, String> syncProblems = new HashMap<>();
   DisciplineEngine engine;
 
   @BeforeEach
@@ -45,7 +48,13 @@ abstract class DisciplineFixture {
     when(calendar.highImpactBetween(any(), any())).thenReturn(List.of());
     engine =
         new DisciplineEngine(
-            repository, ledger, calendar, watchdog, DisciplineProperties.defaults(), clock);
+            repository,
+            ledger,
+            calendar,
+            watchdog,
+            user -> Optional.ofNullable(syncProblems.get(user)),
+            DisciplineProperties.defaults(),
+            clock);
   }
 
   /** A healthy feed snapshot. */
