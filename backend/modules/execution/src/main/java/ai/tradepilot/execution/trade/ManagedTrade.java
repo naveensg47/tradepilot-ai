@@ -257,7 +257,8 @@ public record ManagedTrade(
   }
 
   /**
-   * Returns a copy with the entry filled: the position is open.
+   * Returns a copy with the entry filled: the position is open. The note is cleared, since it
+   * described the wait for the entry.
    *
    * @param filled contracts filled
    * @param price average fill price
@@ -289,7 +290,7 @@ public record ManagedTrade(
         riskAmount,
         equityAtEntry,
         exitReason,
-        note,
+        null,
         entryExpiresAt,
         createdAt,
         now,

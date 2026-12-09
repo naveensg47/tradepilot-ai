@@ -224,13 +224,17 @@ public class DisciplineEngine {
       reasons.put(DisciplineState.LOCKED_FOR_DAY, new Reason(why, nextReset));
     }
     Optional<String> mismatch = syncProblem(user);
-    if (!feed.healthy()) {
-      reasons.put(
-          DisciplineState.PAUSED, new Reason("Paused: " + feed.reason() + ".", feed.resumesAt()));
-    } else if (mismatch.isPresent()) {
+    if (!feed.healthy() || mismatch.isPresent()) {
+      // Both causes share one PAUSED reason; a mismatch has no known end time.
+      List<String> why = new ArrayList<>();
+      if (!feed.healthy()) {
+        why.add(feed.reason() + ".");
+      }
+      mismatch.ifPresent(m -> why.add(m + " New trades wait until it is fixed."));
       reasons.put(
           DisciplineState.PAUSED,
-          new Reason("Paused: " + mismatch.get() + " New trades wait until it is fixed.", null));
+          new Reason(
+              "Paused: " + String.join(" ", why), mismatch.isPresent() ? null : feed.resumesAt()));
     }
     blackout.ifPresent(e ->
         reasons.put(
