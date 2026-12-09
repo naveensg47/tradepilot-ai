@@ -1,12 +1,15 @@
 import type {
   ExchangeOrderRow,
   ExitReason,
+  ManagementStage,
   Trade,
   TradeStatus,
   TradingMode,
 } from '../api/autopilotTypes'
 import { assetName, formatUsd } from './decisions'
+import { formatClock } from './discipline'
 import type { StateTone } from './discipline'
+import { formatPrice } from './format'
 
 /**
  * Plain words for real trades (Phase 2c, ADR-0024). Every phrase the Autopilot and Positions &
@@ -64,7 +67,91 @@ export const EXIT_REASON_LABELS: Readonly<Record<ExitReason, string>> = {
   STOP_LOSS: 'Stop-loss hit',
   TAKE_PROFIT: 'Take-profit hit',
   KILL_SWITCH: 'Closed by the kill switch',
+  BREAK_EVEN: 'Stopped at break-even',
+  TRAILING_STOP: 'Trailing stop hit',
+  TIME_STOP: 'Closed: target 1 did not come in time',
+  EARLY_EXIT: 'Closed early: the AI turned the other way',
+  MANUAL: 'Closed by you',
   OTHER: 'Closed on Delta',
+}
+
+/** Why the trade manager is closing a trade, finishing "Closing at market: ...". */
+const CLOSING_BECAUSE: Partial<Record<ExitReason, string>> = {
+  TIME_STOP: 'target 1 did not come in time',
+  EARLY_EXIT: 'the AI now sees a setup the other way',
+  MANUAL: 'you asked to close it',
+}
+
+/** Where the trade manager has an open trade, in a few words. */
+export const STAGE_LABELS: Readonly<Record<ManagementStage, string>> = {
+  INITIAL: 'Waiting for target 1',
+  BREAK_EVEN: 'Stop at break-even',
+  TRAILING: 'Trailing stop',
+  EXITING: 'Closing',
+}
+
+/**
+ * The stop-loss on Delta now: the trade manager's stop while it manages an open trade, else the
+ * stop placed with the entry.
+ *
+ * @param trade the trade
+ */
+export function currentStop(trade: Trade): string {
+  return trade.status === 'OPEN' && trade.plan ? trade.plan.stopNow : trade.stopPrice
+}
+
+/**
+ * What the trade manager will do next with an open trade, in one or two plain sentences, or null
+ * when the trade is not being managed (not open yet, or finished).
+ *
+ * @param trade the trade
+ * @param nowMillis current time, injectable for tests
+ */
+export function planLine(trade: Trade, nowMillis = Date.now()): string | null {
+  const plan = trade.plan
+  if (!plan || trade.status !== 'OPEN') {
+    return null
+  }
+  const target = formatPrice(plan.target1)
+  const stop = formatPrice(plan.stopNow)
+  switch (plan.stage) {
+    case 'INITIAL': {
+      if (plan.target1HitAt) {
+        return `Target 1 reached. The stop moves to break-even as soon as the price leaves room for it.`
+      }
+      const half = Math.floor(plan.openContracts / 2)
+      const action =
+        half >= 1
+          ? `takes ${half} of ${plan.openContracts} contracts off and moves the stop to break-even`
+          : 'moves the stop to break-even'
+      return `Next: at ${target} the app ${action}. If ${target} is not reached by ${formatClock(plan.timeStopAt, nowMillis)}, it closes the trade.`
+    }
+    case 'BREAK_EVEN': {
+      const taken =
+        plan.partialContracts > 0
+          ? `${plan.partialContracts} contracts taken off at target 1. `
+          : ''
+      return `${taken}The stop is at the entry price plus fees (${stop}), and will follow the price at each candle close.`
+    }
+    case 'TRAILING':
+      return `The stop follows the price at each candle close; it is at ${stop} now.`
+    case 'EXITING': {
+      const why = plan.exitReason ? CLOSING_BECAUSE[plan.exitReason] : undefined
+      return `Closing at market${why ? `: ${why}` : ''}. Delta confirms within about 20 seconds.`
+    }
+  }
+}
+
+/**
+ * Whether the Close button applies: an open position, or an entry still waiting on Delta.
+ *
+ * @param trade the trade
+ */
+export function canClose(trade: Trade): boolean {
+  if (trade.status === 'WAITING_FOR_ENTRY') {
+    return true
+  }
+  return trade.status === 'OPEN' && trade.plan?.stage !== 'EXITING'
 }
 
 /**
@@ -128,6 +215,9 @@ export const TRADE_STEP_LABELS: Readonly<Record<string, string>> = {
   EXPIRED: 'Entry not filled in time',
   CANCELLED: 'Entry cancelled',
   CLOSED: 'Closed',
+  PARTIAL_EXIT: 'Target 1',
+  STOP_MOVED: 'Stop moved',
+  EXIT_SENT: 'Closing',
   MISMATCH: 'Delta and the app disagree',
 }
 
