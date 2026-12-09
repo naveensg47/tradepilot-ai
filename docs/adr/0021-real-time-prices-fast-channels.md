@@ -106,3 +106,27 @@ and `all_trades`), and the cloud build environment cannot reach Delta to check.
 **Alternatives.** *Hard-code the new names*: unverifiable from the build environment and breaks
 again if a host differs. *One socket per channel*: isolates failures too, but triples
 connections, heartbeats and reconnect logic.
+
+## Amendment 2 (2026-12-08): probe once, then a clean connection; data watchdog
+**What went wrong.** With one channel per message, the testnet accepted `v2/ticker` and
+`all_trades` and refused both `ob_l1` and `l1_orderbook`. Prices flowed for a few seconds, then
+stopped for good while heartbeats kept the socket "alive". The log shows ticker data arriving
+until the refused subscribe, then nothing. Delta appears to drop a socket's existing
+subscriptions when it refuses a subscribe. The old heartbeat watchdog could not notice, because
+heartbeats still arrived.
+
+**Decision.**
+- The first connection only **probes** names. When the probe is done, the stream remembers the
+  accepted names and **replaces the connection**. The new connection subscribes exactly those
+  names in **one** message, which Delta accepts as a whole. Later reconnects reuse them. If Delta
+  ever refuses them, the names are forgotten and probed again.
+- A **data watchdog** (`data-timeout`, 30 s) reconnects when heartbeats arrive but no ticker,
+  book or trade data does. The full ticker alone comes every 5 s, so 30 s of silence means a lost
+  subscription. A lost feed now repairs itself instead of staying silent.
+- **`l2_orderbook`** joins the best bid/ask fallbacks. Its first `buy` and `sell` levels give the
+  top of the book on hosts that refuse the L1 channels.
+
+Verified against a fake socket that drops all subscriptions on a refusal and only knows
+`v2/ticker`, `all_trades` and `l2_orderbook`. The probe settled on all three, the clean connection
+subscribed them in one message, and prices arrived about 12 times a second per symbol with about
+2 ms delay.

@@ -80,6 +80,19 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   private boolean subscriptionErrorSeen;
 
   /**
+   * Channel names this host accepted, learned by the first connection's probe. Later connections
+   * subscribe exactly these in one message. {@code null} until learned, or after Delta refused one
+   * of them (names changed), which starts a new probe.
+   */
+  private volatile List<String> knownChannels;
+
+  /** Exchange-independent time of the last price data (ticker, book or trade) on this socket. */
+  private volatile Instant lastDataAt;
+
+  /** Whether price data must flow now (final subscription sent), which arms the data watchdog. */
+  private volatile boolean dataExpected;
+
+  /**
    * Spring constructor: connects with the JDK WebSocket client. The stream does not connect until a
    * caller starts it.
    *
@@ -155,7 +168,9 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     log.info("Starting Delta price stream: url={}, symbols={}", properties.url(), this.symbols);
     changeState(StreamState.CONNECTING);
     scheduler.execute(this::connect);
-    long checkMillis = Math.max(100, properties.heartbeatTimeout().toMillis() / 4);
+    long shortest =
+        Math.min(properties.heartbeatTimeout().toMillis(), properties.dataTimeout().toMillis());
+    long checkMillis = Math.max(100, shortest / 4);
     scheduler.scheduleWithFixedDelay(
         this::checkHeartbeat, checkMillis, checkMillis, TimeUnit.MILLISECONDS);
   }
@@ -243,6 +258,17 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     Duration silence = Duration.between(last, clock.instant());
     if (silence.compareTo(properties.heartbeatTimeout()) > 0) {
       onDisconnected(generation.get(), "no message for " + silence.toSeconds() + " s");
+      return;
+    }
+    Instant lastData = lastDataAt;
+    if (dataExpected && lastData != null) {
+      Duration dataSilence = Duration.between(lastData, clock.instant());
+      if (dataSilence.compareTo(properties.dataTimeout()) > 0) {
+        // Heartbeats still arrive, so the socket is alive but Delta stopped sending prices:
+        // the subscription was lost. A fresh connection resubscribes.
+        onDisconnected(
+            generation.get(), "connected but no price data for " + dataSilence.toSeconds() + " s");
+      }
     }
   }
 
@@ -253,14 +279,17 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     logFirstSample(message, text);
     switch (message) {
       case DeltaWsMessage.TickerUpdate update -> {
+        lastDataAt = clock.instant();
         markConnected();
         deliver(assembler.onTicker(update.ticker()));
       }
       case DeltaWsMessage.TopOfBook book -> {
+        lastDataAt = clock.instant();
         markConnected();
         assembler.onTopOfBook(book).ifPresent(this::deliver);
       }
       case DeltaWsMessage.Trade trade -> {
+        lastDataAt = clock.instant();
         markConnected();
         assembler.onTrade(trade).ifPresent(this::deliver);
       }
@@ -270,6 +299,58 @@ public final class DeltaWebSocketStream implements MarketDataStream {
       case DeltaWsMessage.Ignored ignored ->
           log.debug("Ignoring Delta message: {}", ignored.type());
     }
+  }
+
+  /**
+   * Subscribes the channel names this host already accepted, all in one message, and arms the data
+   * watchdog.
+   *
+   * @param gen generation of the new connection
+   */
+  private void subscribeKnown(int gen) {
+    List<String> channels = knownChannels;
+    WebSocket current = socket;
+    if (channels == null || current == null || gen != generation.get()) {
+      return;
+    }
+    synchronized (subscriptionLock) {
+      plan = null;
+      planGeneration = gen;
+    }
+    log.info("Subscribing to Delta channels {} for {}", channels, symbols);
+    dataExpected = true;
+    lastDataAt = clock.instant();
+    current
+        .sendText(codec.subscribe(channels, symbols), true)
+        .whenComplete((ws, error) -> {
+          if (error != null) {
+            onDisconnected(gen, "subscribe failed: " + rootMessage(error));
+          }
+        });
+  }
+
+  /**
+   * Replaces the connection at once, without counting it as a failure. Used after the probe: Delta
+   * may drop a socket's other subscriptions when it refuses one, so the probed socket is not
+   * trusted for prices; a clean socket subscribes only accepted names.
+   *
+   * @param gen generation of the connection to replace
+   * @param reason cause for the log
+   */
+  private synchronized void restart(int gen, String reason) {
+    if (gen != generation.get() || state == StreamState.STOPPED) {
+      return;
+    }
+    generation.incrementAndGet();
+    dataExpected = false;
+    WebSocket old = socket;
+    socket = null;
+    if (old != null) {
+      old.sendClose(WebSocket.NORMAL_CLOSURE, "resubscribing").whenComplete((ws, e) -> old.abort());
+    }
+    log.info("Replacing Delta connection: {}", reason);
+    changeState(StreamState.RECONNECTING);
+    scheduler.execute(this::connect);
   }
 
   /**
@@ -339,7 +420,11 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     Boolean accepted = null;
     synchronized (subscriptionLock) {
       gen = planGeneration;
-      String pending = plan == null ? null : plan.awaitingChannel();
+      if (plan == null) {
+        onKnownChannelsAnswer(gen, answer);
+        return;
+      }
+      String pending = plan.awaitingChannel();
       if (pending != null && answer.refused().contains(pending)) {
         accepted = false;
       } else if (pending != null && answer.accepted().contains(pending)) {
@@ -351,6 +436,23 @@ public final class DeltaWebSocketStream implements MarketDataStream {
       return;
     }
     resolvePending(gen, accepted, accepted ? "accepted" : "refused by Delta");
+  }
+
+  /**
+   * Handles the answer to the one-message subscription of known names: the ticker being listed
+   * means prices are coming; a refusal means the names changed, so they are probed again.
+   */
+  private void onKnownChannelsAnswer(int gen, DeltaWsMessage.Subscribed answer) {
+    if (!answer.refused().isEmpty()) {
+      log.warn("Delta refused known channels {}; probing channel names again", answer.refused());
+      knownChannels = null;
+      scheduler.execute(() -> restart(gen, "channel names changed"));
+      return;
+    }
+    log.info("Delta subscription confirmed: {}", answer.accepted());
+    if (answer.accepted().stream().anyMatch(properties.tickerChannels()::contains)) {
+      markConnected();
+    }
   }
 
   /**
@@ -367,6 +469,13 @@ public final class DeltaWebSocketStream implements MarketDataStream {
       if (aboutSubscription && pending != null) {
         subscriptionErrorSeen = true;
         log.debug("Delta subscription error while waiting for {}: {}", pending, detail);
+        return;
+      }
+      if (aboutSubscription && plan == null && knownChannels != null) {
+        int gen = planGeneration;
+        log.warn("Delta refused the known channels ({}); probing channel names again", detail);
+        knownChannels = null;
+        scheduler.execute(() -> restart(gen, "channel names changed"));
         return;
       }
     }
@@ -432,6 +541,17 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     }
     if (finished != null) {
       reportSubscriptions(finished);
+      List<String> learned =
+          finished.stream()
+              .filter(ChannelSubscriptionPlan.Result::subscribed)
+              .map(ChannelSubscriptionPlan.Result::channel)
+              .toList();
+      boolean tickerOk = finished.stream().anyMatch(r -> r.feed().required() && r.subscribed());
+      if (tickerOk) {
+        knownChannels = learned;
+        restart(gen, "channel names learned " + learned + "; resubscribing on a clean connection");
+        return;
+      }
     }
     subscribeNext(gen);
   }
@@ -550,12 +670,16 @@ public final class DeltaWebSocketStream implements MarketDataStream {
       }
       socket = webSocket;
       lastMessageAt = clock.instant();
+      lastDataAt = clock.instant();
+      dataExpected = false;
       log.info("Delta WebSocket connected to {}", properties.url());
       webSocket
           .sendText(codec.enableHeartbeat(), true)
           .whenComplete((ws, error) -> {
             if (error != null) {
               onDisconnected(gen, "enable heartbeat failed: " + rootMessage(error));
+            } else if (knownChannels != null) {
+              subscribeKnown(gen);
             } else {
               startSubscriptions(gen);
             }

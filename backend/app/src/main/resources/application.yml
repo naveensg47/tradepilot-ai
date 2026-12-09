@@ -68,9 +68,11 @@ tradepilot:
         # Channel names differ between Delta hosts and API versions. Each list is tried in order,
         # one channel per subscribe, until Delta accepts a name (ADR-0021). Empty list = feed off.
         ticker-channels: v2/ticker,ticker
-        top-of-book-channels: ob_l1,l1_orderbook
+        top-of-book-channels: ob_l1,l1_orderbook,l2_orderbook
         trade-channels: trades,all_trades
         subscribe-timeout: 3s
+        # Reconnect if heartbeats arrive but no price data for this long (lost subscription).
+        data-timeout: 30s
         initial-backoff: 1s
         max-backoff: 30s
   marketdata:

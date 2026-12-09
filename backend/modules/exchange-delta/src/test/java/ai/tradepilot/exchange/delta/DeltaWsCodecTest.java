@@ -95,6 +95,45 @@ class DeltaWsCodecTest {
   }
 
   @Test
+  void takesTheBestBidAndAskFromAnL2OrderBookSnapshot() {
+    DeltaWsMessage message =
+        codec.decode(
+            """
+            {"type":"l2_orderbook","symbol":"BTCUSD","timestamp":1733400000123456,
+             "buy":[{"limit_price":"67000.5","size":10,"depth":"10"},{"limit_price":"67000","size":5}],
+             "sell":[{"limit_price":"67001","size":7}],"last_sequence_no":1}
+            """);
+
+    assertThat(message)
+        .isEqualTo(
+            new DeltaWsMessage.TopOfBook(
+                "BTCUSD",
+                new BigDecimal("67000.5"),
+                new BigDecimal("67001"),
+                Instant.parse("2024-12-05T12:00:00.123456Z")));
+    var pairs =
+        (DeltaWsMessage.TopOfBook)
+            codec.decode(
+                "{\"type\":\"l2_orderbook\",\"symbol\":\"BTCUSD\",\"bids\":[[\"1\",\"2\"]],\"asks\":[[\"3\",\"4\"]]}");
+    assertThat(pairs.bestBid()).isEqualByComparingTo("1");
+    assertThat(pairs.bestAsk()).isEqualByComparingTo("3");
+  }
+
+  @Test
+  void buildsOneSubscribeForSeveralKnownChannels() {
+    assertThat(
+            jsonMapper.readTree(
+                codec.subscribe(List.of("v2/ticker", "all_trades"), List.of("BTCUSD"))))
+        .isEqualTo(
+            jsonMapper.readTree(
+                """
+                {"type":"subscribe","payload":{"channels":[
+                  {"name":"v2/ticker","symbols":["BTCUSD"]},
+                  {"name":"all_trades","symbols":["BTCUSD"]}]}}
+                """));
+  }
+
+  @Test
   void decodesTopOfBookWithEmptySide() {
     DeltaWsMessage message =
         codec.decode("{\"type\":\"l1_orderbook\",\"symbol\":\"XAUTUSD\",\"best_ask\":3650.5}");
@@ -152,8 +191,8 @@ class DeltaWsCodecTest {
   @Test
   void neverThrowsOnUnexpectedInput() {
     assertThat(codec.decode("not json")).isEqualTo(new DeltaWsMessage.Ignored("malformed"));
-    assertThat(codec.decode("{\"type\":\"l2_orderbook\"}"))
-        .isEqualTo(new DeltaWsMessage.Ignored("l2_orderbook"));
+    assertThat(codec.decode("{\"type\":\"l2_updates\"}"))
+        .isEqualTo(new DeltaWsMessage.Ignored("l2_updates"));
     assertThat(codec.decode("{\"type\":\"v2/ticker\",\"close\":1}"))
         .isInstanceOf(DeltaWsMessage.Ignored.class);
     assertThat(codec.decode("{}")).isEqualTo(new DeltaWsMessage.Ignored("unknown"));
