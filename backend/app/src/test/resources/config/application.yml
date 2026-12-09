@@ -12,3 +12,6 @@ tradepilot:
     initial-delay: 1h
     live:
       enabled: false
+  trading:
+    # Reconciliation never runs on its own in tests; tests drive it directly.
+    reconcile-initial-delay: 1h

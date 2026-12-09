@@ -1,5 +1,6 @@
 package ai.tradepilot.api.autopilot;
 
+import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.marketdata.health.FeedHealth;
 import ai.tradepilot.risk.discipline.DisciplineEvent;
 import ai.tradepilot.risk.discipline.DisciplineStatus;
@@ -10,8 +11,8 @@ import java.util.Map;
 /**
  * The Autopilot page header: where the account stands, why, until when, and today's meters.
  *
- * @param mode {@code PAPER} in Phase 2b (signals are checked, nothing is sent to the exchange);
- *     {@code AUTOPILOT} and {@code SIGNALS_ONLY} arrive in Phase 2c
+ * @param mode {@code PAPER} (allowed signals become paper trades) or {@code EXCHANGE} (allowed
+ *     signals are sent to the exchange as bracket orders, Phase 2c, ADR-0024)
  * @param state ACTIVE, COOLDOWN, BLACKOUT, PAUSED, LOCKED_FOR_DAY or KILLED
  * @param reasons every reason new trades are blocked, plain words; empty when active
  * @param until when the state is expected to end; null when open-ended
@@ -34,10 +35,11 @@ public record AutopilotStatusView(
     Instant nextReset,
     List<EventView> recentEvents) {
 
-  /** Converts a status and the newest events. */
-  static AutopilotStatusView from(DisciplineStatus s, List<DisciplineEvent> events) {
+  /** Converts a status, the newest events and the trading mode. */
+  static AutopilotStatusView from(
+      DisciplineStatus s, List<DisciplineEvent> events, TradingMode mode) {
     return new AutopilotStatusView(
-        "PAPER",
+        mode.name(),
         s.state().name(),
         s.reasons(),
         s.until(),

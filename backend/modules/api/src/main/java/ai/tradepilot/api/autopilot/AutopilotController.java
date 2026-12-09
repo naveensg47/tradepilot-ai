@@ -1,5 +1,6 @@
 package ai.tradepilot.api.autopilot;
 
+import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.precheck.PreTradeCheckRepository;
 import ai.tradepilot.risk.discipline.DisciplineEngine;
 import ai.tradepilot.risk.discipline.DisciplineRepository;
@@ -33,22 +34,26 @@ public class AutopilotController {
   private final DisciplineRepository discipline;
   private final KillSwitch killSwitch;
   private final PreTradeCheckRepository checks;
+  private final TradingAccountService accounts;
 
   /**
    * @param engine discipline state
    * @param discipline event log
    * @param killSwitch the panic button
    * @param checks pre-trade verdicts
+   * @param accounts trading modes
    */
   public AutopilotController(
       DisciplineEngine engine,
       DisciplineRepository discipline,
       KillSwitch killSwitch,
-      PreTradeCheckRepository checks) {
+      PreTradeCheckRepository checks,
+      TradingAccountService accounts) {
     this.engine = engine;
     this.discipline = discipline;
     this.killSwitch = killSwitch;
     this.checks = checks;
+    this.accounts = accounts;
   }
 
   /**
@@ -61,7 +66,7 @@ public class AutopilotController {
   public AutopilotStatusView status(Principal principal) {
     UUID user = Accounts.of(principal);
     return AutopilotStatusView.from(
-        engine.evaluate(user), discipline.recentEvents(user, EVENTS_SHOWN));
+        engine.evaluate(user), discipline.recentEvents(user, EVENTS_SHOWN), accounts.modeOf(user));
   }
 
   /**
@@ -89,7 +94,9 @@ public class AutopilotController {
     UUID user = Accounts.of(principal);
     try {
       return AutopilotStatusView.from(
-          killSwitch.requestResume(user), discipline.recentEvents(user, EVENTS_SHOWN));
+          killSwitch.requestResume(user),
+          discipline.recentEvents(user, EVENTS_SHOWN),
+          accounts.modeOf(user));
     } catch (IllegalStateException e) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
     }
