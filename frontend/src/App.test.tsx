@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,6 +13,7 @@ import type {
   Trade,
 } from './api/autopilotTypes'
 import type { DecisionDetail, DecisionSummary } from './api/insightsTypes'
+import type { SignalTimeframes, TargetCheck } from './api/signalsTypes'
 import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { REFRESH_TOKEN_KEY, Session, type TokenStorage } from './auth/session'
@@ -284,6 +285,70 @@ const SETTINGS: DisciplineSettingsResponse = {
   nextReset: '2026-12-08T18:30:00Z',
 }
 
+const TIMEFRAMES: SignalTimeframes = {
+  choices: ['15m', '1h', '4h'],
+  instruments: [
+    { symbol: 'BTCUSD', timeframe: '15m', chosen: false, changedAt: null },
+    { symbol: 'XAUTUSD', timeframe: '1h', chosen: false, changedAt: null },
+  ],
+  aiCallsNeeded: 120,
+  aiDollarsPerDay: 5,
+  aiSpentToday: 0.4,
+  aiCostPerCall: 0.04,
+  aiDailyCostEstimate: 4.8,
+}
+
+const TARGET_CHECK: TargetCheck = {
+  symbol: 'BTCUSD',
+  points: 200,
+  from: '2026-09-10T00:00:00Z',
+  to: '2026-12-09T00:00:00Z',
+  trendSetups: [
+    {
+      timeframe: '15m',
+      setups: 796,
+      reachedTarget: 560,
+      stoppedFirst: 236,
+      timedOut: 0,
+      notFilled: 0,
+      hitRatePct: 70.4,
+      averageResultPoints: 70.33,
+      medianStopPoints: 239.9,
+      medianMinutesToTarget: 60,
+      t1HitRatePct: 66.6,
+      medianT1Points: 239.9,
+    },
+    {
+      timeframe: '1h',
+      setups: 339,
+      reachedTarget: 265,
+      stoppedFirst: 74,
+      timedOut: 0,
+      notFilled: 0,
+      hitRatePct: 78.2,
+      averageResultPoints: 3.88,
+      medianStopPoints: 707.8,
+      medianMinutesToTarget: 150,
+      t1HitRatePct: 58.4,
+      medianT1Points: 707.8,
+    },
+  ],
+  signals: {
+    timeframe: null,
+    setups: 0,
+    reachedTarget: 0,
+    stoppedFirst: 0,
+    timedOut: 0,
+    notFilled: 0,
+    hitRatePct: null,
+    averageResultPoints: null,
+    medianStopPoints: null,
+    medianMinutesToTarget: null,
+    t1HitRatePct: null,
+    medianT1Points: null,
+  },
+}
+
 /** Answers the app's API calls from fixtures, by URL. */
 function api(url: string, init?: RequestInit): Response {
   const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
@@ -309,6 +374,20 @@ function api(url: string, init?: RequestInit): Response {
   if (url === '/api/v1/autopilot/exchange') return ok(EXCHANGE)
   if (url === '/api/v1/autopilot/kill') return ok(KILLED)
   if (url === '/api/v1/discipline') return ok(SETTINGS)
+  if (url === '/api/v1/signals/timeframes') return ok(TIMEFRAMES)
+  if (url === '/api/v1/signals/timeframes/XAUTUSD') {
+    const { timeframe } = JSON.parse(String(init?.body)) as { timeframe: '4h' }
+    return ok({
+      ...TIMEFRAMES,
+      instruments: [
+        TIMEFRAMES.instruments[0],
+        { symbol: 'XAUTUSD', timeframe, chosen: true, changedAt: '2026-12-09T15:00:00Z' },
+      ],
+      aiCallsNeeded: 102,
+      aiDailyCostEstimate: 4.08,
+    })
+  }
+  if (url.startsWith('/api/v1/signals/target-check')) return ok(TARGET_CHECK)
   if (url.startsWith('/api/v1/calendar/events')) return ok([])
   if (url.startsWith('/api/v1/insights/decisions/7')) return ok(DETAIL)
   if (url.startsWith('/api/v1/insights/decisions')) return ok([SIGNAL, SKIPPED])
@@ -467,6 +546,28 @@ describe('App', () => {
       'aria-checked',
       'true',
     )
+  })
+
+  it('chooses a candle size per instrument and shows what a day of AI costs', async () => {
+    renderAt('/settings/signals', true)
+    const user = userEvent.setup()
+    expect(await screen.findByRole('radio', { name: /15 minutes/, checked: true })).toBeVisible()
+    expect(screen.getByText(/about \$4\.80 of your \$5\.00 daily AI budget/)).toBeInTheDocument()
+    const gold = screen.getByRole('radiogroup', { name: /Gold.*candle size/ })
+    await user.click(within(gold).getByRole('radio', { name: /4 hours/ }))
+    expect(await within(gold).findByRole('radio', { name: /4 hours/, checked: true })).toBeVisible()
+    expect(screen.getByText(/about \$4\.08/)).toBeInTheDocument()
+  })
+
+  it('runs the target check and says which candle size did best', async () => {
+    renderAt('/settings/signals', true)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Check' }))
+    expect(
+      await screen.findByText(/15-minute candles did best: \+70\.3 points per setup/),
+    ).toBeInTheDocument()
+    expect(screen.getByText('70.4% of 796')).toBeInTheDocument()
+    expect(screen.getByText(/The AI made no trades in this period/)).toBeInTheDocument()
   })
 
   it('shows real trades with the result after fees and what Delta holds', async () => {
