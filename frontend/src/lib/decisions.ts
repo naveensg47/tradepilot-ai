@@ -78,6 +78,24 @@ export function plainHeadline(d: DecisionSummary, price: (value: string | null) 
         : price(d.target1)
     return `${action} Stop-loss ${price(d.stop)}. Take profit ${profit}.`
   }
+  return skipLabel(d)
+}
+
+/**
+ * Why a decision was skipped, in plain words. "AI unavailable" has several causes; the two a trader
+ * can act on (the daily AI budget ran out, no AI key) get their own sentence (ADR-0025).
+ *
+ * @param d the decision; `headline` carries the skip detail when the AI was not asked
+ */
+export function skipLabel(d: Pick<DecisionSummary, 'skipReason' | 'headline'>): string {
+  if (d.skipReason === 'AI_UNAVAILABLE') {
+    if (d.headline?.startsWith('AI_BUDGET_EXHAUSTED')) {
+      return 'The daily AI budget was used up, so no trade was considered.'
+    }
+    if (d.headline?.startsWith('AI_DISABLED')) {
+      return 'No AI key is set up, so no trade was considered.'
+    }
+  }
   return d.skipReason ? (SKIP_LABELS[d.skipReason] ?? 'No trade.') : 'No trade.'
 }
 

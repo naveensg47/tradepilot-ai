@@ -15,7 +15,7 @@ const NAV_ITEMS = [
   { to: '/positions', label: 'Positions & Orders' },
   { to: '/markets', label: 'Markets' },
   { to: '/insights', label: 'AI Insights' },
-  { to: '/settings/discipline', label: 'Settings' },
+  { to: '/settings', label: 'Settings' },
 ] as const
 
 /**
