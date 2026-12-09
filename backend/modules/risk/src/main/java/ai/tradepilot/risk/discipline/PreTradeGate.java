@@ -115,12 +115,10 @@ public class PreTradeGate {
                   : "No live %s price for %d s.".formatted(request.symbol(), tickAge.toSeconds())));
     }
 
-    BigDecimal risk = s.riskPct().min(DisciplineSetting.RISK_PCT.max());
     List<TradeLedger.ClosedTrade> last = ledger.recentClosed(userId, 1);
-    if (!last.isEmpty() && last.getFirst().isLoss() && last.getFirst().riskPct() != null) {
-      risk = risk.min(last.getFirst().riskPct());
-    }
-    risk = risk.min(request.requestedRiskPct());
+    BigDecimal risk =
+        DisciplineRules.allowedRisk(
+            s, last.isEmpty() ? null : last.getFirst(), request.requestedRiskPct());
 
     PreTradeVerdict verdict = new PreTradeVerdict(vetoes.isEmpty(), status.state(), vetoes, risk);
     if (verdict.allowed()) {

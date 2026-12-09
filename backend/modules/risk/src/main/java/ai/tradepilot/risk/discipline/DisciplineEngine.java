@@ -44,7 +44,6 @@ import org.springframework.stereotype.Service;
 public class DisciplineEngine {
 
   private static final Logger log = LoggerFactory.getLogger(DisciplineEngine.class);
-  private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
   private final DisciplineRepository repository;
   private final TradeLedger ledger;
@@ -176,25 +175,12 @@ public class DisciplineEngine {
 
     BigDecimal equity = ledger.equityAt(user, lastReset);
     BigDecimal pnlToday = ledger.realizedPnlSince(user, lastReset);
-    BigDecimal lossLimit =
-        equity.multiply(s.dailyLossPct()).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+    BigDecimal lossLimit = DisciplineRules.lossLimit(equity, s);
     int tradesToday = ledger.entriesSince(user, lastReset);
     int open = ledger.openSymbols(user).size();
     List<TradeLedger.ClosedTrade> recent = ledger.recentClosed(user, s.lossStreak());
-    int streak = 0;
-    for (TradeLedger.ClosedTrade t : recent) {
-      if (!t.isLoss()) {
-        break;
-      }
-      streak++;
-    }
-    Instant cooldownUntil =
-        streak >= s.lossStreak() && !recent.isEmpty()
-            ? recent.getFirst().closedAt().plus(Duration.ofMinutes(s.cooldownMinutes()))
-            : null;
-    if (cooldownUntil != null && !now.isBefore(cooldownUntil)) {
-      cooldownUntil = null;
-    }
+    int streak = DisciplineRules.lossStreak(recent);
+    Instant cooldownUntil = DisciplineRules.cooldownUntil(recent, s, now);
     Optional<EconomicEvent> blackout = blackoutEvent(s, now);
     FeedHealth feed = watchdog.health();
 
@@ -208,8 +194,8 @@ public class DisciplineEngine {
                   : "You pressed the kill switch. Trading restarts at midnight.",
               profile.resumeAt()));
     }
-    boolean lossHit = pnlToday.negate().compareTo(lossLimit) >= 0 && lossLimit.signum() > 0;
-    boolean tradesUsed = tradesToday >= s.maxTradesPerDay();
+    boolean lossHit = DisciplineRules.lossLimitHit(pnlToday, lossLimit);
+    boolean tradesUsed = DisciplineRules.tradesUsed(tradesToday, s);
     if (lossHit
         || tradesUsed
         || repository.enteredStateSince(user, DisciplineState.LOCKED_FOR_DAY, lastReset)) {
