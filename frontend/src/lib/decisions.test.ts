@@ -9,6 +9,7 @@ import {
   plainHeadline,
   plainResult,
   signalOutcome,
+  skipLabel,
 } from './decisions'
 
 const signal: DecisionSummary = {
@@ -125,5 +126,20 @@ describe('signalOutcome', () => {
     expect(signalOutcome('STOPPED', '-1.00')).toBe('Stopped · -1R')
     expect(signalOutcome('TARGET_HIT', '3.00')).toBe('Target 3 hit · +3R')
     expect(signalOutcome('EXPIRED', '0')).toBe('Expired (entry not reached)')
+  })
+
+  it('names the daily AI budget and a missing key instead of "AI offline"', () => {
+    expect(
+      skipLabel({
+        skipReason: 'AI_UNAVAILABLE',
+        headline: 'AI_BUDGET_EXHAUSTED: Daily AI budget of $5 used up ($5.01 spent)',
+      }),
+    ).toBe('The daily AI budget was used up, so no trade was considered.')
+    expect(skipLabel({ skipReason: 'AI_UNAVAILABLE', headline: 'AI_DISABLED: No key' })).toBe(
+      'No AI key is set up, so no trade was considered.',
+    )
+    expect(skipLabel({ skipReason: 'AI_UNAVAILABLE', headline: 'AI_ERROR: 500' })).toBe(
+      'The AI was offline, so no trade was considered.',
+    )
   })
 })

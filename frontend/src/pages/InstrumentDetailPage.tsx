@@ -13,7 +13,7 @@ import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
 import { EMA_LINES } from '../lib/candles'
-import { decisionLevels, decisionMarkers, plainResult, SKIP_LABELS } from '../lib/decisions'
+import { decisionLevels, decisionMarkers, plainResult, skipLabel } from '../lib/decisions'
 import { formatAge, formatPriceToTick } from '../lib/format'
 import { instrumentName } from '../lib/instruments'
 
@@ -142,7 +142,7 @@ export function InstrumentDetailPage() {
                     <span className="text-slate-400">
                       {d.outcome === 'SIGNAL'
                         ? plainResult(d.signalStatus, d.resultUsd)?.text
-                        : d.skipReason && SKIP_LABELS[d.skipReason]}
+                        : d.skipReason && skipLabel(d)}
                     </span>
                   </span>
                   <span className="text-slate-400">{formatAge(d.decidedAt)}</span>
