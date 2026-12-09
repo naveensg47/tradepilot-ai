@@ -190,6 +190,19 @@ tradepilot:
       time-stop-bars: 24
       max-exit-attempts: 3
       pending-give-up-after: 2m
+  # Backtests (ADR-0027): replay stored candles through the live rules with a simulated broker.
+  # Fees are Delta India's published futures rates; check them on delta.exchange/fees and adjust.
+  backtest:
+    maker-fee-pct: 0.02
+    taker-fee-pct: 0.05
+    # 18% GST is charged on top of trading fees in India.
+    fee-tax-pct: 18
+    # Ticks lost on every stop and market exit.
+    slippage-ticks: 1
+    default-days: 90
+    # Longest range; candles older than tradepilot.marketdata.backfill-days are not stored.
+    max-days: 365
+    keep-runs: 50
 
 logging:
   level:
