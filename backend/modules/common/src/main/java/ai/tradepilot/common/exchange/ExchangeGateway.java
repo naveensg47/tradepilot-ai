@@ -82,6 +82,17 @@ public interface ExchangeGateway {
   ExchangeOrder cancelOrder(String symbol, long exchangeOrderId);
 
   /**
+   * Moves the trigger price of a resting stop order, for example the stop-loss of a bracket (Phase
+   * 2c trade manager: break-even and trailing stop). The order keeps its id and size.
+   *
+   * @param symbol instrument symbol the order belongs to
+   * @param exchangeOrderId exchange-assigned id of the stop order
+   * @param stopPrice new trigger price
+   * @return the order after the change
+   */
+  ExchangeOrder editStopPrice(String symbol, long exchangeOrderId, BigDecimal stopPrice);
+
+  /**
    * Lists the account's open orders on every instrument, including untriggered stop and take-profit
    * orders (Phase 2b kill switch, Phase 2c reconciliation).
    *

@@ -10,6 +10,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -257,6 +259,29 @@ class DeltaExchangeGatewayTest {
     DELTA.verify(
         deleteRequestedFor(urlPathEqualTo("/v2/orders"))
             .withRequestBody(equalToJson("{\"id\":9001,\"product_id\":27}")));
+  }
+
+  @Test
+  void editStopSendsIdProductIdAndPlainStopPrice() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    DELTA.stubFor(
+        put("/v2/orders")
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":{"id":9002,"product_symbol":"BTCUSD","side":"sell",
+                     "order_type":"market_order","size":2,"unfilled_size":2,"state":"pending",
+                     "stop_order_type":"stop_loss_order"}}
+                    """)));
+
+    ExchangeOrder order = gateway.editStopPrice("BTCUSD", 9002L, new BigDecimal("60100.50"));
+
+    assertThat(order.exchangeOrderId()).isEqualTo(9002L);
+    DELTA.verify(
+        putRequestedFor(urlPathEqualTo("/v2/orders"))
+            .withHeader("api-key", equalTo("key-1234"))
+            .withRequestBody(
+                equalToJson("{\"id\":9002,\"product_id\":27,\"stop_price\":\"60100.5\"}")));
   }
 
   @Test
