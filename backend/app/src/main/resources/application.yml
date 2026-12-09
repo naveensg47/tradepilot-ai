@@ -81,9 +81,11 @@ tradepilot:
     # spot gold. Add more comma-separated Delta symbols here; candles, analysis and live prices all
     # follow this one list.
     symbols: BTCUSD,XAUTUSD
-    timeframe: 1h
+    # Candle sizes stored and announced on close (ADR-0025). Each instrument's signals use one of
+    # them, chosen in Settings > Signals; the others feed the chart and the target check.
+    timeframes: 15m,1h,4h
     # The regime classifier compares volatility with ~90 days of candles; shorter stored history is
-    # topped up once at startup.
+    # topped up once at startup (plus 300 candles of indicator warm-up per size).
     backfill-days: 90
     poll-interval: 15s
     live:
@@ -111,8 +113,14 @@ tradepilot:
       effort: medium
       max-tokens: 8000
       timeout: 90s
-      # Cost guard: 2 instruments x 24 hourly closes = 48 calls on a busy day.
-      max-calls-per-day: 60
+      # Cost guard (ADR-0025): at most this many US dollars of Claude per UTC day, priced from the
+      # tokens on each answer. Prices are claude-opus-5-5's; change them with the model.
+      max-dollars-per-day: 5
+      input-dollars-per-million: 4
+      output-dollars-per-million: 20
+      estimated-dollars-per-call: 0.04
+      # Backstop against a runaway loop; the dollar cap is the real limit.
+      max-calls-per-day: 300
     regime:
       adx-trend: 25
       adx-range: 20
@@ -124,6 +132,18 @@ tradepilot:
     reference-equity: 10000
     risk-pct: 0.5
     max-leverage: 5
+    # Signal candle size until someone chooses in Settings > Signals (ADR-0025). BTC on 15 minutes for
+    # quick 200-point moves, gold on 1 hour; 96 + 24 AI calls a day fit the $5 daily AI budget.
+    default-timeframe: 1h
+    default-timeframes:
+      BTCUSD: 15m
+    # Target check (ADR-0025): the trader's own target in price points, before fees.
+    target-check:
+      points:
+        BTCUSD: 200
+        XAUTUSD: 8
+      days: 90
+      max-hold-bars: 24
   # Discipline layer (ADR-0014, ADR-0022). The limits themselves live per account in the database
   # (Settings > Discipline): tighten now, loosen at the next reset.
   discipline:
