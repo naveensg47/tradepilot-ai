@@ -80,6 +80,30 @@ class TickerAssemblerTest {
   }
 
   @Test
+  void markPriceUpdatesMarkAndQuotes() {
+    assembler.onTicker(ticker("100", "99", "101", T0));
+
+    Ticker merged =
+        assembler
+            .onMarkPrice(
+                new DeltaWsMessage.MarkPrice(
+                    "BTCUSD",
+                    new BigDecimal("100.7"),
+                    new BigDecimal("100.5"),
+                    new BigDecimal("101"),
+                    T0.plusSeconds(1)))
+            .orElseThrow();
+
+    assertThat(merged.markPrice()).isEqualByComparingTo("100.7");
+    assertThat(merged.bestBid()).isEqualByComparingTo("100.5");
+    assertThat(merged.lastPrice()).isEqualByComparingTo("100");
+    // The 5-second ticker taken before it must not roll the quotes back.
+    Ticker older = assembler.onTicker(ticker("100", "98", "102", T0.plusMillis(500)));
+    assertThat(older.bestBid()).isEqualByComparingTo("100.5");
+    assertThat(older.markPrice()).isEqualByComparingTo("100.7");
+  }
+
+  @Test
   void appliesUpdatesWithoutTimestamp() {
     assembler.onTicker(ticker("100", "99", "101", T0));
 

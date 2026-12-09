@@ -288,6 +288,11 @@ public final class DeltaWebSocketStream implements MarketDataStream {
         markConnected();
         assembler.onTopOfBook(book).ifPresent(this::deliver);
       }
+      case DeltaWsMessage.MarkPrice mark -> {
+        lastDataAt = clock.instant();
+        markConnected();
+        assembler.onMarkPrice(mark).ifPresent(this::deliver);
+      }
       case DeltaWsMessage.Trade trade -> {
         lastDataAt = clock.instant();
         markConnected();
@@ -591,6 +596,7 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     boolean data =
         message instanceof DeltaWsMessage.TickerUpdate
             || message instanceof DeltaWsMessage.TopOfBook
+            || message instanceof DeltaWsMessage.MarkPrice
             || message instanceof DeltaWsMessage.Trade;
     if (data && loggedSamples.add(message.getClass())) {
       String sample = text.length() > 600 ? text.substring(0, 600) + "..." : text;

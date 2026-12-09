@@ -32,7 +32,8 @@ public record DeltaWebSocketProperties(
     @DefaultValue("1s") Duration initialBackoff,
     @DefaultValue("30s") Duration maxBackoff,
     @DefaultValue({"v2/ticker", "ticker"}) List<String> tickerChannels,
-    @DefaultValue({"ob_l1", "l1_orderbook", "l2_orderbook"}) List<String> topOfBookChannels,
+    @DefaultValue({"ob_l1", "l1_orderbook", "l2_orderbook", "mark_price"})
+        List<String> topOfBookChannels,
     @DefaultValue({"trades", "all_trades"}) List<String> tradeChannels,
     @DefaultValue("3s") Duration subscribeTimeout,
     @DefaultValue("30s") Duration dataTimeout) {
@@ -60,7 +61,7 @@ public record DeltaWebSocketProperties(
         initialBackoff,
         maxBackoff,
         List.of("v2/ticker", "ticker"),
-        List.of("ob_l1", "l1_orderbook", "l2_orderbook"),
+        List.of("ob_l1", "l1_orderbook", "l2_orderbook", "mark_price"),
         List.of("trades", "all_trades"),
         Duration.ofSeconds(3),
         Duration.ofSeconds(30));

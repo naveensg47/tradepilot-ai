@@ -31,6 +31,25 @@ sealed interface DeltaWsMessage {
       implements DeltaWsMessage {}
 
   /**
+   * A {@code mark_price} update: the mark price together with the best bid and ask. On hosts that
+   * refuse the order book channels (the India testnet) this is the fastest source of quotes, about
+   * one update per second.
+   *
+   * @param symbol instrument symbol, without Delta's {@code MARK:} prefix
+   * @param markPrice mark price
+   * @param bestBid best bid, {@code null} if absent
+   * @param bestAsk best ask, {@code null} if absent
+   * @param timestamp exchange time, {@code null} if Delta omitted it
+   */
+  record MarkPrice(
+      String symbol,
+      BigDecimal markPrice,
+      BigDecimal bestBid,
+      BigDecimal bestAsk,
+      Instant timestamp)
+      implements DeltaWsMessage {}
+
+  /**
    * One {@code all_trades} execution: pushed the moment it happens, so it is the fastest source of
    * the last traded price.
    *
