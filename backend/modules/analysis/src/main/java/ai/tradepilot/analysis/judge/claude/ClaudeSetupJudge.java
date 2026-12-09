@@ -48,20 +48,22 @@ public class ClaudeSetupJudge implements SetupJudge {
 
   private final ClaudeSettings settings;
   private final SetupPromptBuilder prompts;
-  private final DailyCallBudget budget;
+  private final DailyAiBudget budget;
   private final Clock clock;
   private final AnthropicClient client;
 
   /**
    * @param settings model, key and limits
    * @param prompts prompt builder
-   * @param clock time source for the daily budget and latency
+   * @param budget daily dollar and call caps
+   * @param clock time source for latency
    */
-  public ClaudeSetupJudge(ClaudeSettings settings, SetupPromptBuilder prompts, Clock clock) {
+  public ClaudeSetupJudge(
+      ClaudeSettings settings, SetupPromptBuilder prompts, DailyAiBudget budget, Clock clock) {
     this.settings = settings;
     this.prompts = prompts;
     this.clock = clock;
-    this.budget = new DailyCallBudget(settings.maxCallsPerDay(), clock);
+    this.budget = budget;
     this.client =
         settings.enabled()
             ? AnthropicOkHttpClient.builder()
@@ -86,13 +88,22 @@ public class ClaudeSetupJudge implements SetupJudge {
       return new JudgeResult.Unavailable(
           "AI_DISABLED", "No Claude API key configured (ANTHROPIC_API_KEY)", null);
     }
-    if (!budget.tryAcquire()) {
-      log.warn("Daily AI call budget of {} used up; skipping {}", budget.limit(), request.symbol());
-      return new JudgeResult.Unavailable(
-          "AI_BUDGET_EXHAUSTED",
-          "Daily limit of %d AI calls reached".formatted(budget.limit()),
-          null);
+    Optional<String> refused = budget.tryReserve();
+    if (refused.isPresent()) {
+      log.warn("{}; skipping {}", refused.get(), request.symbol());
+      return new JudgeResult.Unavailable("AI_BUDGET_EXHAUSTED", refused.get(), null);
     }
+    JudgeResult result = call(request);
+    budget.settle(
+        switch (result) {
+          case JudgeResult.Judged j -> j.call();
+          case JudgeResult.Unavailable u -> u.call();
+        });
+    return result;
+  }
+
+  /** Sends the request to Claude and interprets the answer. */
+  private JudgeResult call(SetupRequest request) {
     long started = clock.millis();
     try {
       StructuredMessage<ClaudeVerdict> message = client.beta().messages().create(params(request));
