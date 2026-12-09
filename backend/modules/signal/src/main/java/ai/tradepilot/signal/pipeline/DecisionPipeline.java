@@ -15,6 +15,7 @@ import ai.tradepilot.analysis.regime.RegimeClassifier;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Instrument;
+import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.context.MarketContextService;
 import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
@@ -35,6 +36,7 @@ import ai.tradepilot.signal.decision.SetupEvaluator;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.timeframe.SignalTimeframeService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -52,8 +54,8 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 /**
- * Runs once per instrument per candle close and records exactly one decision (HLD "Autopilot
- * decision pipeline", Phase 2a part):
+ * Runs once per instrument per close of its chosen candle size (15 min, 1 hour or 4 hours,
+ * ADR-0025) and records exactly one decision (HLD "Autopilot decision pipeline", Phase 2a part):
  *
  * <ol>
  *   <li>load ~90 days of candles and compute indicators;
@@ -95,6 +97,7 @@ public class DecisionPipeline {
   private final DecisionRepository decisions;
   private final ApplicationEventPublisher events;
   private final SignalSettings settings;
+  private final SignalTimeframeService timeframes;
   private final Clock clock;
 
   /**
@@ -110,6 +113,7 @@ public class DecisionPipeline {
    * @param decisions decision store
    * @param events event publisher
    * @param settings signal settings
+   * @param timeframes each instrument's chosen signal candle size
    * @param clock time source
    */
   public DecisionPipeline(
@@ -125,6 +129,7 @@ public class DecisionPipeline {
       DecisionRepository decisions,
       ApplicationEventPublisher events,
       SignalSettings settings,
+      SignalTimeframeService timeframes,
       Clock clock) {
     this.candles = candles;
     this.indicators = indicators;
@@ -138,6 +143,7 @@ public class DecisionPipeline {
     this.decisions = decisions;
     this.events = events;
     this.settings = settings;
+    this.timeframes = timeframes;
     this.clock = clock;
   }
 
@@ -149,6 +155,16 @@ public class DecisionPipeline {
   @Async
   @EventListener
   public void onCandleClosed(CandleClosedEvent event) {
+    Candle closed = event.candle();
+    Timeframe chosen = timeframes.current(closed.symbol());
+    if (closed.timeframe() != chosen) {
+      log.debug(
+          "Ignoring {} {} close: signals use {} candles",
+          closed.symbol(),
+          closed.timeframe().code(),
+          chosen.code());
+      return;
+    }
     MDC.put(CORRELATION_ID, UUID.randomUUID().toString());
     try {
       decide(event.candle());
