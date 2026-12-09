@@ -14,13 +14,18 @@ import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.StopKind;
+import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.execution.autopilot.LivePriceBook;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingProperties;
+import ai.tradepilot.execution.manager.InMemoryTradeManagementRepository;
+import ai.tradepilot.execution.manager.ManagementStage;
+import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.trade.ExitReason;
 import ai.tradepilot.execution.trade.InMemoryTradeRepository;
 import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.execution.trade.TradeLock;
 import ai.tradepilot.execution.trade.TradeStatus;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -45,6 +50,7 @@ class TradeReconcilerTest {
   private final InMemoryTradeRepository trades = new InMemoryTradeRepository();
   private final ReconciliationStatus status = new ReconciliationStatus();
   private final MutableClock clock = new MutableClock(CREATED.plusSeconds(40));
+  private final InMemoryTradeManagementRepository plans = new InMemoryTradeManagementRepository();
   private TradeReconciler reconciler;
 
   @BeforeEach
@@ -61,7 +67,9 @@ class TradeReconcilerTest {
             status,
             new LivePriceBook(),
             TradingProperties.defaults(),
-            clock);
+            clock,
+            plans,
+            new TradeLock());
   }
 
   @Test
@@ -172,6 +180,93 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void aTrailedStopAfterAPartialExitAddsUpBothExits() {
+    ManagedTrade t0 = save(open());
+    plans.save(managed(t0.id(), ManagementStage.TRAILING, 25, null));
+    ExchangeOrder partial =
+        new ExchangeOrder(
+            901,
+            "tm1-" + t0.id(),
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            25,
+            0,
+            null,
+            OrderState.FILLED,
+            CREATED.plusSeconds(600),
+            new BigDecimal("97000"),
+            new BigDecimal("0.30"),
+            true,
+            null);
+    ExchangeOrder stop =
+        new ExchangeOrder(
+            902,
+            null,
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            25,
+            0,
+            null,
+            OrderState.FILLED,
+            CREATED.plusSeconds(1200),
+            new BigDecimal("97400"),
+            new BigDecimal("0.30"),
+            true,
+            StopKind.STOP_LOSS);
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(List.of(stop, partial, filledEntry("0.50")));
+
+    reconciler.reconcile();
+
+    ManagedTrade t = trades.only();
+    assertThat(t.exitReason()).isEqualTo(ExitReason.TRAILING_STOP);
+    assertThat(t.exitPrice()).isEqualByComparingTo("97200");
+    // (97,200 - 96,000) x 50 x 0.001 = 60, minus 1.10 fees.
+    assertThat(t.pnl()).isEqualByComparingTo("58.90");
+  }
+
+  @Test
+  void aCloseSentByTheManagerKeepsItsReason() {
+    ManagedTrade t0 = save(open());
+    plans.save(managed(t0.id(), ManagementStage.EXITING, 50, ExitReason.TIME_STOP));
+    ExchangeOrder close =
+        new ExchangeOrder(
+            903,
+            "tmx-" + t0.id(),
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            50,
+            0,
+            null,
+            OrderState.FILLED,
+            CREATED.plusSeconds(600),
+            new BigDecimal("96100"),
+            BigDecimal.ZERO,
+            true,
+            null);
+    when(exchange.getOrderHistory(any(), any())).thenReturn(List.of(close, filledEntry("0")));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().exitReason()).isEqualTo(ExitReason.TIME_STOP);
+  }
+
+  @Test
+  void theOpenSizeAfterAPartialExitIsNotAMismatch() {
+    ManagedTrade t0 = save(open());
+    plans.save(managed(t0.id(), ManagementStage.BREAK_EVEN, 25, null));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 25, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopLoss()));
+
+    reconciler.reconcile();
+
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  @Test
   void anOrderWhoseAnswerWasLostIsFoundByItsClientId() {
     save(trade(TradeStatus.UNCONFIRMED));
     when(exchange.findOrder("tp-1")).thenReturn(Optional.of(entry(OrderState.OPEN, 50)));
@@ -278,6 +373,29 @@ class TradeReconcilerTest {
         CREATED,
         null,
         null,
+        CREATED);
+  }
+
+  /** The manager's state of a trade in a given stage. */
+  private static TradeManagement managed(
+      long tradeId, ManagementStage stage, long open, ExitReason reason) {
+    return new TradeManagement(
+        tradeId,
+        Timeframe.H1,
+        new BigDecimal("97000"),
+        new BigDecimal("300"),
+        stage,
+        new BigDecimal("96100"),
+        open,
+        new BigDecimal("98000"),
+        50 - open,
+        CREATED,
+        CREATED.plus(Duration.ofHours(24)),
+        null,
+        null,
+        null,
+        reason,
+        reason == null ? 0 : 1,
         CREATED);
   }
 
