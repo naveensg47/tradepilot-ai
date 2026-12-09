@@ -61,7 +61,7 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   private final ReconnectBackoff backoff;
   private final Clock clock;
   private final AtomicInteger generation = new AtomicInteger();
-  private final TickerAssembler assembler = new TickerAssembler();
+  private final TickerAssembler assembler;
   private final Object subscriptionLock = new Object();
   private final Set<Class<?>> loggedSamples = ConcurrentHashMap.newKeySet();
 
@@ -142,6 +142,7 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     this.codec = codec;
     this.backoff = backoff;
     this.clock = clock;
+    this.assembler = new TickerAssembler(clock, TickerAssembler.DEFAULT_FAST_SOURCE_TTL);
   }
 
   /** {@inheritDoc} */
