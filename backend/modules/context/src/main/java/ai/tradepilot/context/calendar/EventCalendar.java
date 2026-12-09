@@ -55,4 +55,24 @@ public interface EventCalendar {
    * @return {@code true} if a row was deleted
    */
   boolean delete(long id);
+
+  /**
+   * Stores events from the automatic feed: new ones are added, known ones (same feed id) get the
+   * feed's latest title, time and impact. A known event whose stored time is before {@code
+   * lockedBefore} is left as it is, so a blackout already running or about to start is never moved
+   * or lifted by a feed correction.
+   *
+   * @param events events from the feed
+   * @param lockedBefore stored events earlier than this are not changed
+   * @param syncedAt time of this sync, stored on every row written
+   * @return rows inserted or updated
+   */
+  int syncFeed(List<FeedEvent> events, Instant lockedBefore, Instant syncedAt);
+
+  /**
+   * When the feed was last synced successfully with at least one event.
+   *
+   * @return the latest sync time, or empty if the feed never delivered
+   */
+  Optional<Instant> lastFeedSync();
 }

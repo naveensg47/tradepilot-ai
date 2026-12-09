@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -96,6 +97,44 @@ public class JdbcEventCalendar implements EventCalendar {
       log.info("Calendar event {} deleted", id);
     }
     return rows > 0;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public int syncFeed(List<FeedEvent> events, Instant lockedBefore, Instant syncedAt) {
+    int written = 0;
+    for (FeedEvent event : events) {
+      written +=
+          jdbc.sql(
+                  "INSERT INTO economic_event (title, event_time, impact, source, external_id,"
+                      + " created_at, synced_at) VALUES (:title, :time, :impact, 'FEED', :ext,"
+                      + " :at, :at) ON CONFLICT (source, external_id) DO UPDATE SET"
+                      + " title = EXCLUDED.title, event_time = EXCLUDED.event_time,"
+                      + " impact = EXCLUDED.impact, synced_at = EXCLUDED.synced_at"
+                      + " WHERE economic_event.event_time >= :locked")
+              .param("title", event.title())
+              .param("time", utc(event.eventTime()))
+              .param("impact", event.impact().name())
+              .param("ext", event.externalId())
+              .param("at", utc(syncedAt))
+              .param("locked", utc(lockedBefore))
+              .update();
+    }
+    log.debug("Calendar feed sync wrote {} of {} events", written, events.size());
+    return written;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<Instant> lastFeedSync() {
+    return jdbc
+        .sql("SELECT max(synced_at) FROM economic_event WHERE source = 'FEED'")
+        .query((rs, n) -> rs.getObject(1, OffsetDateTime.class))
+        .list()
+        .stream()
+        .filter(Objects::nonNull)
+        .findFirst()
+        .map(OffsetDateTime::toInstant);
   }
 
   /** Maps one row. */
