@@ -79,7 +79,10 @@ public class InsightsController {
     return decisions
         .findById(id)
         .map(d ->
-            DecisionDetailView.from(d, d.signal() == null ? List.of() : tracking.findEvents(id)))
+            DecisionDetailView.from(
+                d,
+                d.signal() == null ? List.of() : tracking.findEvents(id),
+                decisions.findNews(id).orElse(null)))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No decision " + id));
   }
 }

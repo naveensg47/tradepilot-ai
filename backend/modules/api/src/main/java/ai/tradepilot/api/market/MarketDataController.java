@@ -37,7 +37,7 @@ public class MarketDataController {
   /**
    * @param instruments contract specifications
    * @param candles chart candle history
-   * @param context funding and open interest
+   * @param context funding, open interest and news
    */
   public MarketDataController(
       InstrumentCatalog instruments, CandleQueryService candles, MarketContextService context) {
@@ -98,5 +98,19 @@ public class MarketDataController {
   public MarketContextView context(@PathVariable String symbol) {
     String normalised = symbol.toUpperCase(Locale.ROOT);
     return MarketContextView.from(normalised, context.derivatives(normalised).orElse(null));
+  }
+
+  /**
+   * Recent headlines, the Fear and Greed Index and upcoming high-impact events for one instrument:
+   * the same news the AI is given at the next candle close (ADR-0028). Served from memory; the
+   * feeds are read on their own schedule.
+   *
+   * @param symbol instrument symbol, case-insensitive
+   * @return the news, with empty lists when nothing is known
+   */
+  @GetMapping("/news/{symbol}")
+  public NewsView news(@PathVariable String symbol) {
+    String normalised = symbol.toUpperCase(Locale.ROOT);
+    return NewsView.from(normalised, context.news(normalised));
   }
 }
