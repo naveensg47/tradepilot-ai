@@ -334,7 +334,7 @@ public class TradeManager {
     trades.appendEvent(
         t.id(),
         TradeEventType.PARTIAL_EXIT,
-        "Took %d of %d contracts off at %s; %d stay open."
+        "Target 1: took %d of %d contracts off at %s; %d stay open."
             .formatted(filled, filled + m.openContracts(), at, m.openContracts()),
         now);
     log.info("Trade {} {}: partial exit {} contracts at {}", t.id(), t.symbol(), filled, at);
