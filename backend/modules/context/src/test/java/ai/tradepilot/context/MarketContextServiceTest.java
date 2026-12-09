@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.context.news.NewsService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -21,7 +22,7 @@ class MarketContextServiceTest {
   private static final Instant NOW = Instant.parse("2026-12-07T10:00:00Z");
   private final ExchangeGateway exchange = mock(ExchangeGateway.class);
   private final MarketContextService service =
-      new MarketContextService(exchange, Clock.fixed(NOW, ZoneOffset.UTC));
+      new MarketContextService(exchange, mock(NewsService.class), Clock.fixed(NOW, ZoneOffset.UTC));
 
   @Test
   void cachesForAMinute() {

@@ -15,6 +15,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maxHeadlines most headlines given to the AI and shown per instrument
  * @param maxAge older headlines are dropped
  * @param refreshEvery how often every feed is read again
+ * @param eventHorizon high-impact calendar events this far ahead are told to the AI
  */
 @ConfigurationProperties("tradepilot.context.news")
 public record NewsSettings(
@@ -23,7 +24,8 @@ public record NewsSettings(
     Map<String, List<String>> keywords,
     @DefaultValue("8") int maxHeadlines,
     @DefaultValue("12h") Duration maxAge,
-    @DefaultValue("10m") Duration refreshEvery) {
+    @DefaultValue("10m") Duration refreshEvery,
+    @DefaultValue("6h") Duration eventHorizon) {
 
   /** Fills empty collections so callers never see {@code null}. */
   public NewsSettings {

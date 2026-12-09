@@ -3,6 +3,8 @@ package ai.tradepilot.signal.pipeline;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -24,6 +26,8 @@ import ai.tradepilot.analysis.regime.RegimeClassifier;
 import ai.tradepilot.analysis.regime.RegimeSettings;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.FearGreed;
+import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.context.MarketContextService;
 import ai.tradepilot.context.calendar.EconomicEvent;
@@ -99,6 +103,7 @@ class DecisionPipelineTest {
     when(candles.findLatest(eq("BTCUSD"), eq(Timeframe.H1), any(), anyInt())).thenReturn(history);
     when(decisions.save(any())).thenAnswer(inv -> inv.<Decision>getArgument(0).withId(7));
     when(context.derivatives("BTCUSD")).thenReturn(Optional.empty());
+    when(context.news("BTCUSD")).thenReturn(MarketNews.none());
     when(instruments.get("BTCUSD")).thenReturn(Fixtures.BTC);
     when(timeframes.current("BTCUSD")).thenReturn(Timeframe.H1);
   }
@@ -190,6 +195,31 @@ class DecisionPipelineTest {
           assertThat(e.status()).isEqualTo(CheckStatus.FAIL);
           assertThat(e.detail()).contains("US CPI");
         });
+  }
+
+  @Test
+  void newsGoesToTheAiAndIsStoredWithTheDecision() {
+    regime(MarketRegime.TRENDING_UP);
+    MarketNews news =
+        new MarketNews(
+            List.of(), new FearGreed(30, "Fear", Instant.parse("2026-12-07T00:00:00Z")), null);
+    when(context.news("BTCUSD")).thenReturn(news);
+    when(judge.judge(any())).thenReturn(new JudgeResult.Unavailable("AI_DISABLED", "No key", null));
+
+    pipeline.decide(history.getLast());
+
+    verify(judge).judge(argThat(request -> request.news().equals(news)));
+    verify(decisions).attachNews(7, news);
+  }
+
+  @Test
+  void withoutNewsNothingExtraIsStored() {
+    regime(MarketRegime.TRENDING_UP);
+    when(judge.judge(any())).thenReturn(new JudgeResult.Unavailable("AI_DISABLED", "No key", null));
+
+    pipeline.decide(history.getLast());
+
+    verify(decisions, never()).attachNews(anyLong(), any());
   }
 
   @Test

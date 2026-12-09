@@ -2,6 +2,8 @@ package ai.tradepilot.context.news;
 
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.NewsHeadline;
+import ai.tradepilot.common.domain.UpcomingEvent;
+import ai.tradepilot.context.calendar.EventCalendar;
 import ai.tradepilot.context.http.ContextHttp;
 import ai.tradepilot.context.http.FeedException;
 import ai.tradepilot.context.sentiment.FearGreedService;
@@ -19,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -41,6 +44,7 @@ public class NewsService {
   private final ContextHttp http;
   private final NewsSettings settings;
   private final FearGreedService fearGreed;
+  private final EventCalendar calendar;
   private final Clock clock;
   private final Map<String, List<NewsHeadline>> byFeed = new ConcurrentHashMap<>();
   private final Map<String, List<Pattern>> patterns;
@@ -49,13 +53,19 @@ public class NewsService {
    * @param http feed access
    * @param settings feeds and keywords
    * @param fearGreed the crypto Fear and Greed Index
+   * @param calendar scheduled events, for the ones coming up
    * @param clock time source for the age limit
    */
   public NewsService(
-      ContextHttp http, NewsSettings settings, FearGreedService fearGreed, Clock clock) {
+      ContextHttp http,
+      NewsSettings settings,
+      FearGreedService fearGreed,
+      EventCalendar calendar,
+      Clock clock) {
     this.http = http;
     this.settings = settings;
     this.fearGreed = fearGreed;
+    this.calendar = calendar;
     this.clock = clock;
     this.patterns = compile(settings.keywords());
   }
@@ -94,7 +104,21 @@ public class NewsService {
    * @return the news, possibly empty
    */
   public MarketNews forSymbol(String symbol) {
-    return new MarketNews(headlines(symbol), fearGreed.forSymbol(symbol).orElse(null));
+    return new MarketNews(
+        headlines(symbol), fearGreed.forSymbol(symbol).orElse(null), upcomingEvents());
+  }
+
+  /** High-impact events within the event horizon; a calendar failure only means none. */
+  List<UpcomingEvent> upcomingEvents() {
+    Instant now = clock.instant();
+    try {
+      return calendar.highImpactBetween(now, now.plus(settings.eventHorizon())).stream()
+          .map(e -> new UpcomingEvent(e.title(), e.eventTime()))
+          .toList();
+    } catch (DataAccessException e) {
+      log.warn("Upcoming events unavailable for the AI context: {}", e.getMessage());
+      return List.of();
+    }
   }
 
   /** Matching headlines within the age limit, deduplicated by title. */

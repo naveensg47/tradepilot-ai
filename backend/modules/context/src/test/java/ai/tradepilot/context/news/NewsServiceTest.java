@@ -9,6 +9,10 @@ import static org.mockito.Mockito.when;
 import ai.tradepilot.common.domain.FearGreed;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.NewsHeadline;
+import ai.tradepilot.common.domain.UpcomingEvent;
+import ai.tradepilot.context.calendar.EconomicEvent;
+import ai.tradepilot.context.calendar.EventCalendar;
+import ai.tradepilot.context.calendar.EventImpact;
 import ai.tradepilot.context.http.ContextHttp;
 import ai.tradepilot.context.http.FeedException;
 import ai.tradepilot.context.sentiment.FearGreedService;
@@ -32,6 +36,7 @@ class NewsServiceTest {
 
   private final ContextHttp http = mock(ContextHttp.class);
   private final FearGreedService fearGreed = mock(FearGreedService.class);
+  private final EventCalendar calendar = mock(EventCalendar.class);
   private NewsService service;
 
   @BeforeEach
@@ -43,8 +48,10 @@ class NewsServiceTest {
             Map.of("BTCUSD", List.of("bitcoin", "btc"), "XAUTUSD", List.of("gold")),
             3,
             Duration.ofHours(12),
-            Duration.ofMinutes(10));
-    service = new NewsService(http, settings, fearGreed, Clock.fixed(NOW, ZoneOffset.UTC));
+            Duration.ofMinutes(10),
+            Duration.ofHours(6));
+    service =
+        new NewsService(http, settings, fearGreed, calendar, Clock.fixed(NOW, ZoneOffset.UTC));
     when(fearGreed.forSymbol("BTCUSD"))
         .thenReturn(Optional.of(new FearGreed(25, "Extreme Fear", NOW)));
     when(fearGreed.forSymbol("XAUTUSD")).thenReturn(Optional.empty());
@@ -69,6 +76,17 @@ class NewsServiceTest {
             "BTC slides below support", "Bitcoin ETF sees record inflows", "Old bitcoin story");
     assertThat(btc.fearGreed().value()).isEqualTo(25);
     assertThat(service.forSymbol("XAUTUSD").headlines()).isEmpty();
+  }
+
+  @Test
+  void includesHighImpactEventsWithinTheHorizon() {
+    Instant cpi = NOW.plus(Duration.ofHours(2));
+    when(calendar.highImpactBetween(NOW, NOW.plus(Duration.ofHours(6))))
+        .thenReturn(
+            List.of(new EconomicEvent(1L, "US CPI", cpi, EventImpact.HIGH, "FEED", null, NOW)));
+
+    assertThat(service.forSymbol("XAUTUSD").upcomingEvents())
+        .containsExactly(new UpcomingEvent("US CPI", cpi));
   }
 
   @Test

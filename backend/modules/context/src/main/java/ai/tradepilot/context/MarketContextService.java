@@ -1,8 +1,10 @@
 package ai.tradepilot.context;
 
 import ai.tradepilot.common.domain.DerivativesStats;
+import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.context.news.NewsService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,8 +16,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * Supplies funding rate and open interest per instrument, cached for one minute so the analysis
- * pipeline and every open Instrument detail page share one exchange call.
+ * Supplies the market context for each decision: funding rate and open interest per instrument,
+ * cached for one minute so the analysis pipeline and every open Instrument detail page share one
+ * exchange call, and news, sentiment and upcoming events (ADR-0028), read from in-memory feed data.
  *
  * <p>Context is helpful but not essential: when the exchange fails, callers get an empty result and
  * the decision is made without it (and says so), rather than failing the whole analysis.
@@ -27,15 +30,18 @@ public class MarketContextService {
   private static final Duration TTL = Duration.ofMinutes(1);
 
   private final ExchangeGateway exchange;
+  private final NewsService news;
   private final Clock clock;
   private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
   /**
    * @param exchange source of derivatives statistics
+   * @param news headlines, Fear and Greed and upcoming events
    * @param clock time source for cache expiry
    */
-  public MarketContextService(ExchangeGateway exchange, Clock clock) {
+  public MarketContextService(ExchangeGateway exchange, NewsService news, Clock clock) {
     this.exchange = exchange;
+    this.news = news;
     this.clock = clock;
   }
 
@@ -62,6 +68,22 @@ public class MarketContextService {
           e.errorCode(),
           e.getMessage());
       return Optional.empty();
+    }
+  }
+
+  /**
+   * Returns the news around one instrument now. Never fails: on any error the decision is made
+   * without news, and the prompt says so.
+   *
+   * @param symbol instrument symbol
+   * @return headlines, Fear and Greed and upcoming events, possibly empty
+   */
+  public MarketNews news(String symbol) {
+    try {
+      return news.forSymbol(symbol);
+    } catch (RuntimeException e) {
+      log.warn("News for {} unavailable: {}", symbol, e.getMessage());
+      return MarketNews.none();
     }
   }
 

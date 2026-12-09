@@ -1,5 +1,6 @@
 package ai.tradepilot.signal.decision;
 
+import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import java.time.Instant;
 import java.util.List;
@@ -44,4 +45,21 @@ public interface DecisionRepository {
    * @return decisions, newest first
    */
   List<Decision> findRecent(String symbol, DecisionOutcome outcome, int limit);
+
+  /**
+   * Stores the news the AI was shown for a decision (ADR-0028), kept apart from {@link Decision} so
+   * the many places that build decisions stay unchanged.
+   *
+   * @param decisionId stored decision id
+   * @param news headlines, Fear and Greed and upcoming events
+   */
+  void attachNews(long decisionId, MarketNews news);
+
+  /**
+   * Reads the news stored with a decision.
+   *
+   * @param decisionId decision id
+   * @return the news, or empty when none was stored
+   */
+  Optional<MarketNews> findNews(long decisionId);
 }
