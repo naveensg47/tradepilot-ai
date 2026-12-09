@@ -11,6 +11,7 @@ dependencies {
     // Phase 2b: discipline layer, pre-trade checks and the event calendar (ADR-0022).
     implementation(project(":modules:risk"))
     implementation(project(":modules:execution"))
+    implementation(project(":modules:backtest"))
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.springframework:spring-webmvc")
     implementation("jakarta.servlet:jakarta.servlet-api")
