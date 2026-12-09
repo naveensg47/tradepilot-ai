@@ -8,10 +8,11 @@ import { KillSwitchButton } from './KillSwitchButton'
 
 /**
  * Pages in the sidebar, in sitemap order. Per ADR-0011 an entry appears only once its page is
- * built: Positions & Orders joins in Phase 2c.
+ * built (Positions & Orders since Phase 2c).
  */
 const NAV_ITEMS = [
   { to: '/autopilot', label: 'Autopilot' },
+  { to: '/positions', label: 'Positions & Orders' },
   { to: '/markets', label: 'Markets' },
   { to: '/insights', label: 'AI Insights' },
   { to: '/settings/discipline', label: 'Settings' },

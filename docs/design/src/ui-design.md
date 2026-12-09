@@ -174,6 +174,8 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 ![Positions and orders](../wireframes/06-positions-orders.png){width=100%}
 
 - Phase 2, read-only except Close. Three tabs: open positions (with the stop now and plan state from the trade manager), pending orders, order history including vetoed decisions. The exchange is the source of truth, so the page shows when it was last reconciled.
+- Built in Phase 2c part 1 as two sections. "Trades by the autopilot" lists each trade with a plain status (Sending, Checking with Delta, Waiting for entry price, Open, Closed, Not filled), its plan (entry, stop-loss, take-profit) and its result after fees; "What happened" expands the step-by-step log. "On Delta right now" shows the balance, open positions and orders waiting, read straight from Delta. Close buttons and the trade manager's plan state come in part 2.
+- The Autopilot page gained a "Where trades go" card: "Practice only" (paper) or "Delta testnet". Switching to the testnet asks once more, and the card says why it cannot switch when keys are missing or the live switch is off.
 
 ## AI Insights
 
@@ -226,7 +228,7 @@ Each phase builds its pages side by side with the backend that feeds them, as se
 | 1 (built) | Markets: price cards, live chart, feed badge | Live prices API and SSE stream |
 | 2a | App shell and routing; Sign in; Instrument detail; AI Insights (decisions, read only); "+ Follow" on Markets | Auth (built), candles and context API, decisions API and SSE events |
 | 2b | Settings › Discipline (with minimum checklist score) and Event calendar; kill switch in the top bar with result summary; discipline state badge; checklist score line on AI Insights; feed lag on Settings › Today | Discipline profile, pending changes, events, kill switch endpoint, checklist score, latency watchdog state |
-| 2c | Autopilot page; Positions & Orders | Autopilot status, managed trades, positions and orders (reconciled), decision feed (SSE) |
+| 2c (part 1 built) | Autopilot page with "Where trades go"; Positions & Orders | Autopilot status, managed trades, positions and orders (reconciled), decision feed (SSE) |
 | 2a (addition) | Regime label on Instrument detail, AI Insights and the decision feed | Regime on each analysis run |
 | 3 | Strategies & Backtest (with regime playbooks and the What if tab); news and sentiment on Instrument detail and AI Insights; Daily debrief | Backtest runs, strategy versions, news and sentiment, daily debrief, what-if reports |
 | 4 | Sign up, two-factor, Dashboard, phone `/panic` page (PWA), Sleep mode in Settings, Trade with the tilt pause, approve mode on AI Insights, Settings › Exchange connections and Notifications | Multi-user, encrypted keys, approvals, Telegram link, debrief, what-if and `/panic`, sleep sessions, manual orders, tilt detector |

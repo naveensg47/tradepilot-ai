@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { fetchPreTradeChecks, requestResume } from '../api/autopilotApi'
 import type { AutopilotStatus, PreTradeCheck } from '../api/autopilotTypes'
+import { TradingModeCard } from '../components/TradingModeCard'
 import { ApiError } from '../api/http'
 import { ScoreBadge } from '../components/ScoreBadge'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
@@ -19,10 +20,9 @@ import {
 import { formatAge, formatDelay } from '../lib/format'
 
 /**
- * Autopilot (/autopilot, Phase 2b): is the autopilot allowed to trade right now, and if not, why
- * and until when; today's limits as meters; whether prices are on time; and every signal with
- * "taken" or "blocked, because…". In Phase 2b this is practice mode: the rules run on every
- * signal, but nothing is sent to the exchange yet (that is Phase 2c).
+ * Autopilot (/autopilot): is the autopilot allowed to trade right now, and if not, why and until
+ * when; where allowed trades go (practice or the Delta testnet, Phase 2c); today's limits as
+ * meters; whether prices are on time; and every signal with "taken" or "blocked, because…".
  */
 export function AutopilotPage() {
   const status = useAutopilotStatus()
@@ -34,6 +34,7 @@ export function AutopilotPage() {
       {status.data && (
         <>
           <StatusCard status={status.data} />
+          <TradingModeCard />
           <TodayMeters status={status.data} />
           <PricesLine status={status.data} />
         </>
@@ -87,7 +88,9 @@ function StatusCard({ status }: { status: AutopilotStatus }) {
         </p>
       )}
       <p className="text-xs opacity-70">
-        Practice mode: every signal is checked against your rules, but no orders are sent yet.
+        {status.mode === 'EXCHANGE'
+          ? 'Allowed trades go to the Delta testnet with their stop-loss and take-profit.'
+          : 'Practice: every signal is checked against your rules, but no orders are sent.'}
       </p>
     </section>
   )
@@ -211,7 +214,11 @@ function CheckRow({ check, now }: { check: PreTradeCheck; now: number }) {
             check.taken ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-500/20 text-slate-300'
           }`}
         >
-          {check.taken ? 'Taken (practice)' : 'Blocked'}
+          {check.taken
+            ? check.mode === 'EXCHANGE'
+              ? 'Sent to Delta'
+              : 'Taken (practice)'
+            : 'Blocked'}
         </span>
         <span className="ml-auto text-xs text-slate-500">{formatAge(check.checkedAt, now)}</span>
       </div>
@@ -223,7 +230,17 @@ function CheckRow({ check, now }: { check: PreTradeCheck; now: number }) {
         </ul>
       )}
       {check.taken && (
-        <p className="mt-1 text-slate-400">Risking {check.riskPct}% of the balance.</p>
+        <p className="mt-1 text-slate-400">
+          Risking {check.riskPct}% of the balance.
+          {check.mode === 'EXCHANGE' && (
+            <>
+              {' '}
+              <Link to="/positions" className="text-sky-300 hover:underline">
+                See the trade
+              </Link>
+            </>
+          )}
+        </p>
       )}
     </li>
   )

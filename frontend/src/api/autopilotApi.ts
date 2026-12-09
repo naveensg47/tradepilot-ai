@@ -3,8 +3,13 @@ import type {
   AutopilotStatus,
   CalendarEvent,
   DisciplineSettingsResponse,
+  ExchangeAccount,
   KillSummary,
   PreTradeCheck,
+  Trade,
+  TradeDetail,
+  TradingMode,
+  TradingModeInfo,
 } from './autopilotTypes'
 
 const AUTOPILOT_API = '/api/v1/autopilot'
@@ -84,4 +89,46 @@ export function addCalendarEvent(event: {
  */
 export function deleteCalendarEvent(id: number): Promise<void> {
   return requestJson<void>(`${CALENDAR_API}/${id}`, { method: 'DELETE', auth: true })
+}
+
+/** Where allowed trades go, and whether real testnet orders are possible. */
+export function fetchTradingMode(): Promise<TradingModeInfo> {
+  return getAuthJson<TradingModeInfo>(`${AUTOPILOT_API}/mode`)
+}
+
+/**
+ * Switches between practice and real testnet orders, at once. Refused (409) with a plain reason
+ * when real orders are not possible.
+ *
+ * @param mode the new mode
+ */
+export function setTradingMode(mode: TradingMode): Promise<TradingModeInfo> {
+  return requestJson<TradingModeInfo>(`${AUTOPILOT_API}/mode`, {
+    method: 'PUT',
+    body: { mode },
+    auth: true,
+  })
+}
+
+/**
+ * Real trades the autopilot sent to Delta, newest first.
+ *
+ * @param limit newest rows, at most 200
+ */
+export function fetchTrades(limit = 50): Promise<Trade[]> {
+  return getAuthJson<Trade[]>(`${AUTOPILOT_API}/trades?limit=${limit}`)
+}
+
+/**
+ * One trade with every step it went through.
+ *
+ * @param id trade id
+ */
+export function fetchTrade(id: number): Promise<TradeDetail> {
+  return getAuthJson<TradeDetail>(`${AUTOPILOT_API}/trades/${id}`)
+}
+
+/** Balance, positions and open orders, read live from Delta. */
+export function fetchExchangeAccount(): Promise<ExchangeAccount> {
+  return getAuthJson<ExchangeAccount>(`${AUTOPILOT_API}/exchange`)
 }

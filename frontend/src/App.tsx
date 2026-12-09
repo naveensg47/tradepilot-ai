@@ -22,6 +22,9 @@ const NoDecisionSelected = lazy(() =>
 const AutopilotPage = lazy(() =>
   import('./pages/AutopilotPage').then((m) => ({ default: m.AutopilotPage })),
 )
+const PositionsPage = lazy(() =>
+  import('./pages/PositionsPage').then((m) => ({ default: m.PositionsPage })),
+)
 const DisciplineSettingsPage = lazy(() =>
   import('./pages/DisciplineSettingsPage').then((m) => ({ default: m.DisciplineSettingsPage })),
 )
@@ -49,6 +52,7 @@ export default function App() {
       >
         <Route index element={<Navigate to="/markets" replace />} />
         <Route path="autopilot" element={<AutopilotPage />} />
+        <Route path="positions" element={<PositionsPage />} />
         <Route path="markets" element={<MarketsPage />} />
         <Route path="markets/:symbol" element={<InstrumentDetailPage />} />
         <Route path="insights" element={<InsightsPage />}>

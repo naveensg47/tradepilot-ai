@@ -1,5 +1,6 @@
 /**
- * Shapes returned by /api/v1/autopilot, /api/v1/discipline and /api/v1/calendar/events (Phase 2b).
+ * Shapes returned by /api/v1/autopilot, /api/v1/discipline and /api/v1/calendar/events (Phase 2b,
+ * real trades Phase 2c).
  * They mirror the Java records in backend/modules/api/autopilot.
  */
 
@@ -44,8 +45,8 @@ export interface DisciplineEventEntry {
 
 /** GET /api/v1/autopilot/status. */
 export interface AutopilotStatus {
-  /** PAPER in Phase 2b: signals are checked, nothing is sent to the exchange yet. */
-  mode: 'PAPER' | 'SIGNALS_ONLY' | 'AUTOPILOT'
+  /** Where allowed trades go: practice (paper) or real orders on the Delta testnet. */
+  mode: TradingMode
   state: DisciplineState
   /** Every reason new trades are blocked, in plain words; empty when active. */
   reasons: string[]
@@ -79,12 +80,14 @@ export interface PreTradeCheck {
   symbol: string
   direction: 'LONG' | 'SHORT'
   checklistScore: number | null
-  /** True when the autopilot took it (a paper trade in Phase 2b). */
+  /** True when the autopilot took it. */
   taken: boolean
   state: DisciplineState
   vetoes: Veto[]
   riskPct: string
   checkedAt: string
+  /** PAPER: taken as practice. EXCHANGE: sent to Delta as a real (testnet) order. */
+  mode: TradingMode
 }
 
 /** One discipline limit (GET /api/v1/discipline). Numbers are decimal strings. */
@@ -116,4 +119,106 @@ export interface CalendarEvent {
   eventTime: string
   impact: 'HIGH' | 'MEDIUM' | 'LOW'
   source: 'MANUAL' | 'FEED'
+}
+
+/** Where the autopilot sends trades the rules allowed (Phase 2c, ADR-0024). */
+export type TradingMode = 'PAPER' | 'EXCHANGE'
+
+/** GET/PUT /api/v1/autopilot/mode. */
+export interface TradingModeInfo {
+  mode: TradingMode
+  /** True when real testnet orders can be switched on now. */
+  exchangeAvailable: boolean
+  /** Why they cannot, in plain words; null when they can. */
+  blocker: string | null
+  testnet: boolean
+  exchange: string
+}
+
+/** Where a real trade stands (TradeStatus in the backend). */
+export type TradeStatus =
+  | 'PLACING'
+  | 'UNCONFIRMED'
+  | 'REJECTED'
+  | 'WAITING_FOR_ENTRY'
+  | 'OPEN'
+  | 'CLOSED'
+  | 'EXPIRED'
+  | 'CANCELLED'
+
+/** What closed a trade. */
+export type ExitReason = 'STOP_LOSS' | 'TAKE_PROFIT' | 'KILL_SWITCH' | 'OTHER'
+
+/** One real trade (GET /api/v1/autopilot/trades). Prices and money are decimal strings. */
+export interface Trade {
+  id: number
+  decisionId: number
+  symbol: string
+  direction: 'LONG' | 'SHORT'
+  status: TradeStatus
+  contracts: number
+  filledContracts: number
+  plannedEntry: string
+  stopPrice: string
+  takeProfitPrice: string
+  entryPrice: string | null
+  exitPrice: string | null
+  fees: string | null
+  /** Result after fees in USD, once closed. */
+  pnl: string | null
+  riskPct: string
+  /** Money lost if the stop is hit, before fees. */
+  riskAmount: string | null
+  exitReason: ExitReason | null
+  note: string | null
+  createdAt: string
+  entryExpiresAt: string
+  openedAt: string | null
+  closedAt: string | null
+}
+
+/** One step of a trade's audit log. */
+export interface TradeStep {
+  type: string
+  detail: string
+  at: string
+}
+
+/** GET /api/v1/autopilot/trades/{id}. */
+export interface TradeDetail {
+  trade: Trade
+  events: TradeStep[]
+}
+
+/** A position as Delta shows it. */
+export interface ExchangePosition {
+  symbol: string
+  side: 'LONG' | 'SHORT'
+  contracts: number
+  entryPrice: string | null
+}
+
+/** An open order as Delta shows it, including the waiting stop-loss and take-profit legs. */
+export interface ExchangeOrderRow {
+  id: number
+  symbol: string
+  side: 'BUY' | 'SELL'
+  kind: 'ENTRY' | 'STOP_LOSS' | 'TAKE_PROFIT' | 'OTHER'
+  contracts: number
+  price: string | null
+  state: string
+  /** True when TradePilot placed it. */
+  fromApp: boolean
+}
+
+/** GET /api/v1/autopilot/exchange: read live from Delta. */
+export interface ExchangeAccount {
+  fetchedAt: string
+  testnet: boolean
+  asset: string
+  balance: string | null
+  positions: ExchangePosition[]
+  orders: ExchangeOrderRow[]
+  /** Why Delta could not be read, in plain words; null when it could. */
+  error: string | null
 }
