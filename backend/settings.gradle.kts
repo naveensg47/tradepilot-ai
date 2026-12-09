@@ -28,4 +28,7 @@ include(
     "modules:api",
 )
 
+// Phase 3a: backtests and strategy versions (ADR-0027).
+include("modules:backtest")
+
 include("app")
