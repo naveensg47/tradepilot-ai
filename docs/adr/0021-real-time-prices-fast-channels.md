@@ -144,3 +144,25 @@ with `MARK:`, and `TickerAssembler.onMarkPrice` patches the mark price and quote
 has its own ordering timestamp, so neither a 5-second ticker nor a quote-only update can roll it
 back. On hosts that accept an order book channel, that channel still wins because it is tried
 first.
+
+## Amendment 4 (2026-12-09): one source per field group
+On the India testnet the BTC price on the UI jumped by about 50 dollars every second. The probe
+samples show why: the 5-second `v2/ticker` `close` (50456.0) and its quotes were tens of dollars
+away from `all_trades` (50483.0) and `mark_price` (bid 50545.5 / ask 50546). The exchange
+timestamps of all channels were close, so the "newest exchange time wins" rule let the slow
+ticker and the fast channels take turns writing the same field.
+
+**Decision.** Each field group has one owner:
+
+- **Last price**: once a trade has been seen for a symbol, only `all_trades` sets it. The ticker
+  close is used only until the first trade (thin markets, start-up).
+- **Bid/ask and mark price**: a fast channel (order book or `mark_price`) owns them while it has
+  written within 15 seconds (`TickerAssembler.DEFAULT_FAST_SOURCE_TTL`, measured on the local
+  clock). If it goes quiet, the ticker takes them back, so a stalled channel never freezes them.
+- **24h volume**: always the ticker.
+
+Exchange-time ordering still applies within one source, so an out-of-order trade is dropped.
+
+**Alternatives.** Comparing values (ignore a ticker that differs by more than X) needs a per-symbol
+threshold and still hides real moves. Dropping the ticker's price fields completely would leave
+the last price empty on a symbol with no trades yet.

@@ -109,6 +109,17 @@ Why the chart and card disagreed: with the feed dead, the card showed the 5-minu
 (marked Stale), while the chart reloads candles from Delta every minute and ignores ticks older
 than its last candle. Once ticks flow again both show the same last traded price.
 
+## 4b. Postmortem: the price that flipped by 50 every second
+After `mark_price` was wired in, BTC on the UI jumped up and down by about 50 each second. Two
+sources were writing the same field: the 5-second ticker's `close` and the trades feed disagreed
+on testnet, and both had fresh exchange timestamps, so they took turns. The fix (ADR-0021
+amendment 4) gives each field one owner: trades own the last price, the fast quote channel owns
+bid/ask and mark price while it is alive (15 s), and the ticker only fills gaps.
+
+Lesson: "newest timestamp wins" only works when every source measures the same thing. When two
+feeds describe the same value differently, pick one owner per field and use the other only as a
+fallback. See `TickerAssemblerTest.onceTradesFlowTheTickerCloseNeverSetsTheLastPrice`.
+
 ## 5. Exercises
 
 1. In `TickerAssemblerTest`, add a case where a trade arrives with the *same* timestamp as the
