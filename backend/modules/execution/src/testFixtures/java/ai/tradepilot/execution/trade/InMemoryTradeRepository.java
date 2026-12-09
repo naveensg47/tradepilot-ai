@@ -1,0 +1,83 @@
+package ai.tradepilot.execution.trade;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/** {@link TradeRepository} kept in memory, for tests. */
+public class InMemoryTradeRepository implements TradeRepository {
+
+  /** Stored trades by id. */
+  public final Map<Long, ManagedTrade> trades = new LinkedHashMap<>();
+
+  /** The audit log, in order. */
+  public final List<TradeEvent> events = new ArrayList<>();
+
+  private long nextId = 1;
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<ManagedTrade> insert(ManagedTrade trade) {
+    boolean exists =
+        trades.values().stream().anyMatch(t -> t.preTradeCheckId() == trade.preTradeCheckId());
+    if (exists) {
+      return Optional.empty();
+    }
+    ManagedTrade saved = trade.withId(nextId++);
+    trades.put(saved.id(), saved);
+    return Optional.of(saved);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void update(ManagedTrade trade) {
+    trades.put(trade.id(), trade);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<ManagedTrade> find(long id) {
+    return Optional.ofNullable(trades.get(id));
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<ManagedTrade> findLive() {
+    return trades.values().stream().filter(t -> t.status().isLive()).toList();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<ManagedTrade> recent(UUID userId, int limit) {
+    return trades.values().stream()
+        .filter(t -> t.userId().equals(userId))
+        .sorted(Comparator.comparing(ManagedTrade::createdAt).reversed())
+        .limit(limit)
+        .toList();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void appendEvent(long tradeId, TradeEventType type, String detail, Instant at) {
+    events.add(new TradeEvent((long) events.size() + 1, tradeId, type, detail, at));
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<TradeEvent> events(long tradeId) {
+    return events.stream().filter(e -> e.tradeId() == tradeId).toList();
+  }
+
+  /** Returns the only stored trade. */
+  public ManagedTrade only() {
+    if (trades.size() != 1) {
+      throw new IllegalStateException("Expected one trade, found " + trades.size());
+    }
+    return trades.values().iterator().next();
+  }
+}

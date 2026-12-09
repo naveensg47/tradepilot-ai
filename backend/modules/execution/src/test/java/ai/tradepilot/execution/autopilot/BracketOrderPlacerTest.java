@@ -1,0 +1,256 @@
+package ai.tradepilot.execution.autopilot;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.ExchangeOrder;
+import ai.tradepilot.common.domain.Instrument;
+import ai.tradepilot.common.domain.OrderRequest;
+import ai.tradepilot.common.domain.OrderSide;
+import ai.tradepilot.common.domain.OrderState;
+import ai.tradepilot.common.domain.OrderType;
+import ai.tradepilot.common.domain.Ticker;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.exchange.ExchangeException;
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeRejectedException;
+import ai.tradepilot.execution.trade.InMemoryTradeRepository;
+import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.execution.trade.TradeEventType;
+import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.marketdata.live.TickerUpdatedEvent;
+import ai.tradepilot.risk.sizing.PositionSizer;
+import ai.tradepilot.signal.decision.Decision;
+import ai.tradepilot.signal.decision.DecisionOutcome;
+import ai.tradepilot.signal.decision.SignalTracking;
+import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.levels.TradeLevels;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+/** Tests sending an allowed signal as a bracket order: sizing, last checks and every answer. */
+class BracketOrderPlacerTest {
+
+  static final UUID USER = UUID.fromString("00000000-0000-0000-0000-000000000001");
+  static final Instant CANDLE = Instant.parse("2026-12-09T09:00:00Z");
+  static final Instant NOW = CANDLE.plus(Duration.ofMinutes(60)).plusSeconds(20);
+  static final BigDecimal FIVE = new BigDecimal("5");
+
+  private final ExchangeGateway exchange = mock(ExchangeGateway.class);
+  private final InMemoryTradeRepository trades = new InMemoryTradeRepository();
+  private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+  private final LivePriceBook prices = new LivePriceBook();
+  private BracketOrderPlacer placer;
+
+  @BeforeEach
+  void setUp() {
+    when(exchange.tradingConfigured()).thenReturn(true);
+    when(exchange.isTestnet()).thenReturn(true);
+    when(exchange.getInstrument("BTCUSD"))
+        .thenReturn(
+            new Instrument(
+                27,
+                "BTCUSD",
+                "perpetual_futures",
+                new BigDecimal("0.5"),
+                new BigDecimal("0.001"),
+                true));
+    when(exchange.getBalance("USD")).thenReturn(new BigDecimal("10000"));
+    placer =
+        new BracketOrderPlacer(
+            exchange,
+            trades,
+            new PositionSizer(),
+            new WalletEquity(exchange, TradingProperties.defaults(), clock),
+            prices,
+            TradingProperties.defaults(),
+            clock);
+  }
+
+  @Test
+  void sendsALimitEntryWithStopAndTargetSizedFromTheWallet() {
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
+
+    ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange).placeOrder(sent.capture());
+    OrderRequest r = sent.getValue();
+    // 0.5% of 10,000 = 50 USD; risk per contract = 1,000 x 0.001 = 1 USD -> 50 contracts.
+    assertThat(r.size()).isEqualTo(50);
+    assertThat(r.side()).isEqualTo(OrderSide.BUY);
+    assertThat(r.type()).isEqualTo(OrderType.LIMIT);
+    assertThat(r.limitPrice()).isEqualByComparingTo("96000");
+    assertThat(r.stopLossPrice()).isEqualByComparingTo("95000");
+    assertThat(r.takeProfitPrice()).isEqualByComparingTo("99000");
+    assertThat(r.clientOrderId()).isEqualTo("tp-41");
+    assertThat(r.reduceOnly()).isFalse();
+    verify(exchange).setLeverage("BTCUSD", FIVE);
+    assertThat(trade.status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(trade.exchangeOrderId()).isEqualTo(777L);
+    assertThat(trade.entryExpiresAt()).isEqualTo(CANDLE.plus(Duration.ofHours(2)));
+    assertThat(trade.riskAmount()).isEqualByComparingTo("50");
+    assertThat(trades.events)
+        .extracting(e -> e.type())
+        .containsExactly(TradeEventType.SENT, TradeEventType.ACCEPTED);
+  }
+
+  @Test
+  void aFilledAnswerOpensTheTradeAtOnce() {
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.FILLED));
+
+    ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.OPEN);
+    assertThat(trade.entryPrice()).isEqualByComparingTo("95990");
+    assertThat(trade.filledContracts()).isEqualTo(50);
+  }
+
+  @Test
+  void theSameCheckIsNeverSentTwice() {
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
+
+    placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE);
+    Optional<ManagedTrade> second =
+        placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE);
+
+    assertThat(second).isEmpty();
+    verify(exchange, times(1)).placeOrder(any());
+  }
+
+  @Test
+  void aRefusalIsRecordedAndNotRetried() {
+    when(exchange.placeOrder(any()))
+        .thenThrow(new ExchangeRejectedException("no margin", "insufficient_margin"));
+
+    ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
+    assertThat(trade.note()).contains("insufficient_margin");
+    verify(exchange, times(1)).placeOrder(any());
+  }
+
+  @Test
+  void aLostAnswerLeavesTheTradeUnconfirmedForReconciliation() {
+    when(exchange.placeOrder(any()))
+        .thenThrow(new ExchangeException("timeout", "io_error", true, null));
+
+    ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.UNCONFIRMED);
+  }
+
+  @Test
+  void skipsWhenThePriceAlreadyPassedTheStop() {
+    prices.onTicker(new TickerUpdatedEvent(ticker("94900")));
+
+    ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
+    assertThat(trade.note()).contains("already passed the stop");
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  @Test
+  void neverSendsToARealMoneyExchangeWhileLiveTradingIsOff() {
+    when(exchange.isTestnet()).thenReturn(false);
+
+    ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  @Test
+  void rejectsATradeTooSmallForTheBalance() {
+    when(exchange.getBalance("USD")).thenReturn(new BigDecimal("100"));
+
+    ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
+    assertThat(trade.note()).contains("too small");
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  /** A long BTC plan: entry 96,000, stop 95,000 (1R = 1,000), target 99,000 (3R). */
+  static Decision longSignal() {
+    TradeLevels levels =
+        new TradeLevels(
+            new BigDecimal("96000"),
+            new BigDecimal("95000"),
+            new BigDecimal("97000"),
+            new BigDecimal("98000"),
+            new BigDecimal("99000"),
+            new BigDecimal("1000"),
+            new BigDecimal("3"),
+            null);
+    TradeSignal signal =
+        new TradeSignal(
+            Direction.LONG,
+            SetupType.TREND_PULLBACK,
+            4,
+            levels,
+            null,
+            new BigDecimal("10000"),
+            SignalTracking.created(),
+            null);
+    return new Decision(
+        9L,
+        "BTCUSD",
+        Timeframe.H1,
+        CANDLE,
+        NOW,
+        new BigDecimal("96000"),
+        null,
+        null,
+        null,
+        null,
+        DecisionOutcome.SIGNAL,
+        null,
+        null,
+        null,
+        null,
+        null,
+        signal);
+  }
+
+  /** The exchange's answer for the entry. */
+  private static ExchangeOrder accepted(OrderState state) {
+    boolean filled = state == OrderState.FILLED;
+    return new ExchangeOrder(
+        777,
+        "tp-41",
+        "BTCUSD",
+        OrderSide.BUY,
+        OrderType.LIMIT,
+        50,
+        filled ? 0 : 50,
+        new BigDecimal("96000"),
+        state,
+        NOW,
+        filled ? new BigDecimal("95990") : null,
+        null,
+        false,
+        null);
+  }
+
+  /** A price update. */
+  private static Ticker ticker(String mark) {
+    return new Ticker("BTCUSD", new BigDecimal(mark), new BigDecimal(mark), null, null, null, NOW);
+  }
+}

@@ -1,0 +1,314 @@
+package ai.tradepilot.execution.autopilot;
+
+import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.ExchangeOrder;
+import ai.tradepilot.common.domain.Instrument;
+import ai.tradepilot.common.domain.OrderRequest;
+import ai.tradepilot.common.domain.OrderState;
+import ai.tradepilot.common.domain.OrderType;
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeRejectedException;
+import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.execution.trade.TradeEventType;
+import ai.tradepilot.execution.trade.TradeRepository;
+import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.risk.sizing.PositionSize;
+import ai.tradepilot.risk.sizing.PositionSizer;
+import ai.tradepilot.signal.decision.Decision;
+import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.levels.TradeLevels;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * Sends one allowed signal to the exchange as a bracket order, at once (ADR-0016, ADR-0024): a
+ * limit entry at the plan's entry price with its stop-loss and take-profit attached, so the stop is
+ * on the exchange from the first moment and survives a crash of this app.
+ *
+ * <p>Steps, each written to the trade's audit log:
+ *
+ * <ol>
+ *   <li>save the trade first ({@code PLACING}) with a client order id derived from the discipline
+ *       check, so a retry or a second listener can never send it twice;
+ *   <li>last checks: an exchange key, a test exchange (unless live trading is on), and a live price
+ *       that has not already passed the stop or the target;
+ *   <li>size it from the real wallet balance, the risk the check allowed and the leverage cap;
+ *   <li>set the order leverage to the cap, then send the order;
+ *   <li>record the answer: waiting for entry, open, rejected, or unconfirmed when the answer was
+ *       lost (reconciliation then looks the order up by its client order id).
+ * </ol>
+ *
+ * <p>Nothing is retried silently: a refusal is stored and shown, and the signal is not taken.
+ */
+@Service
+public class BracketOrderPlacer {
+
+  private static final Logger log = LoggerFactory.getLogger(BracketOrderPlacer.class);
+
+  private final ExchangeGateway exchange;
+  private final TradeRepository trades;
+  private final PositionSizer sizer;
+  private final WalletEquity wallet;
+  private final LivePriceBook prices;
+  private final TradingProperties properties;
+  private final Clock clock;
+
+  /**
+   * @param exchange the trading venue
+   * @param trades trade store and audit log
+   * @param sizer fixed-fractional position sizing
+   * @param wallet wallet balance
+   * @param prices newest live prices
+   * @param properties live-trading switch
+   * @param clock time source
+   */
+  public BracketOrderPlacer(
+      ExchangeGateway exchange,
+      TradeRepository trades,
+      PositionSizer sizer,
+      WalletEquity wallet,
+      LivePriceBook prices,
+      TradingProperties properties,
+      Clock clock) {
+    this.exchange = exchange;
+    this.trades = trades;
+    this.sizer = sizer;
+    this.wallet = wallet;
+    this.prices = prices;
+    this.properties = properties;
+    this.clock = clock;
+  }
+
+  /**
+   * Builds the client order id of the trade a discipline check allowed: short (Delta takes at most
+   * 32 characters), unique and the same every time for the same check.
+   *
+   * @param checkId the discipline check
+   * @return the client order id
+   */
+  public static String clientOrderId(long checkId) {
+    return "tp-" + checkId;
+  }
+
+  /**
+   * Places the bracket order for one allowed signal and account.
+   *
+   * @param decision the stored decision carrying the signal
+   * @param checkId the discipline check that allowed it
+   * @param userId account
+   * @param riskPct risk the check allowed, percent of equity
+   * @param maxLeverage the account's leverage cap
+   * @return the trade as it stands after the attempt, or empty when this check already had a trade
+   */
+  public Optional<ManagedTrade> place(
+      Decision decision, long checkId, UUID userId, BigDecimal riskPct, BigDecimal maxLeverage) {
+    TradeSignal signal = decision.signal();
+    TradeLevels levels = signal.levels();
+    Instant now = clock.instant();
+    Instant expires =
+        decision
+            .candleOpenTime()
+            .plus(decision.timeframe().duration())
+            .plus(decision.timeframe().duration());
+    ManagedTrade draft =
+        new ManagedTrade(
+            null,
+            checkId,
+            decision.id(),
+            userId,
+            decision.symbol(),
+            signal.direction(),
+            TradeStatus.PLACING,
+            clientOrderId(checkId),
+            null,
+            0,
+            0,
+            null,
+            levels.entry(),
+            levels.stop(),
+            levels.target3(),
+            null,
+            null,
+            null,
+            null,
+            riskPct,
+            null,
+            null,
+            null,
+            null,
+            expires,
+            now,
+            null,
+            null,
+            now);
+    Optional<ManagedTrade> saved = trades.insert(draft);
+    if (saved.isEmpty()) {
+      log.info("Check {} already has a trade; not sending it again", checkId);
+      return Optional.empty();
+    }
+    return Optional.of(send(saved.get(), maxLeverage));
+  }
+
+  /** Runs the last checks, sizes and sends the order, and records the outcome. */
+  private ManagedTrade send(ManagedTrade trade, BigDecimal maxLeverage) {
+    Optional<String> blocker = lastCheck(trade);
+    if (blocker.isPresent()) {
+      return reject(trade, blocker.get());
+    }
+    Instrument instrument;
+    BigDecimal equity;
+    try {
+      instrument = exchange.getInstrument(trade.symbol());
+      equity = wallet.fresh();
+    } catch (RuntimeException e) {
+      log.error("Trade {}: could not read the instrument or wallet", trade.id(), e);
+      return reject(trade, "Could not read your Delta balance, so no order was sent.");
+    }
+    PositionSize size =
+        sizer.size(
+            trade.plannedEntry(),
+            trade.stopPrice(),
+            instrument.contractValue(),
+            equity,
+            trade.riskPct(),
+            maxLeverage);
+    Instant now = clock.instant();
+    trade =
+        trade.sized(size.contracts(), instrument.contractValue(), size.riskAmount(), equity, now);
+    if (size.contracts() <= 0) {
+      return reject(
+          trade,
+          "The trade is too small for your balance: one contract would risk more than allowed.");
+    }
+    try {
+      exchange.setLeverage(trade.symbol(), maxLeverage);
+    } catch (RuntimeException e) {
+      // Not fatal: the order still sends; Delta then uses the product's current leverage.
+      log.warn(
+          "Trade {}: could not set leverage to {}x: {}", trade.id(), maxLeverage, e.getMessage());
+    }
+    OrderRequest request =
+        new OrderRequest(
+            trade.symbol(),
+            trade.direction().entrySide(),
+            OrderType.LIMIT,
+            trade.contracts(),
+            trade.plannedEntry(),
+            trade.clientOrderId(),
+            trade.stopPrice(),
+            trade.takeProfitPrice(),
+            false);
+    trades.update(trade);
+    trades.appendEvent(
+        trade.id(),
+        TradeEventType.SENT,
+        "%s %d contracts of %s at %s, stop %s, target %s (%s%% risk of %s)"
+            .formatted(
+                trade.direction() == Direction.LONG ? "Buy" : "Sell",
+                trade.contracts(),
+                trade.symbol(),
+                trade.plannedEntry().toPlainString(),
+                trade.stopPrice().toPlainString(),
+                trade.takeProfitPrice().toPlainString(),
+                trade.riskPct().toPlainString(),
+                equity.toPlainString()),
+        now);
+    ExchangeOrder order;
+    try {
+      order = exchange.placeOrder(request);
+    } catch (ExchangeRejectedException e) {
+      log.warn(
+          "Trade {} refused by the exchange: {} ({})", trade.id(), e.getMessage(), e.errorCode());
+      return reject(trade, "Delta refused the order (" + e.errorCode() + ").");
+    } catch (RuntimeException e) {
+      log.error(
+          "Trade {}: no answer from the exchange; will look it up as {}",
+          trade.id(),
+          trade.clientOrderId(),
+          e);
+      ManagedTrade unconfirmed =
+          trade.withStatus(
+              TradeStatus.UNCONFIRMED,
+              "Sent, but Delta's answer was lost. Checking the order.",
+              clock.instant());
+      trades.update(unconfirmed);
+      trades.appendEvent(
+          trade.id(), TradeEventType.UNCONFIRMED, "No answer: " + e.getMessage(), clock.instant());
+      return unconfirmed;
+    }
+    return accepted(trade, order);
+  }
+
+  /** Records an accepted order: resting on the book, or already filled. */
+  private ManagedTrade accepted(ManagedTrade trade, ExchangeOrder order) {
+    Instant now = clock.instant();
+    ManagedTrade next = trade.withExchangeOrderId(order.exchangeOrderId(), now);
+    if (order.state() == OrderState.FILLED && order.averageFillPrice() != null) {
+      next = next.opened(order.filledSize(), order.averageFillPrice(), now);
+    } else {
+      next =
+          next.withStatus(
+              TradeStatus.WAITING_FOR_ENTRY, "Waiting for the price to reach the entry.", now);
+    }
+    trades.update(next);
+    trades.appendEvent(
+        trade.id(),
+        TradeEventType.ACCEPTED,
+        "Delta order %d accepted (%s)".formatted(order.exchangeOrderId(), order.state()),
+        now);
+    log.info(
+        "Trade {} {} {} x{} placed: order {} {}",
+        trade.id(),
+        trade.symbol(),
+        trade.direction(),
+        trade.contracts(),
+        order.exchangeOrderId(),
+        next.status());
+    return next;
+  }
+
+  /**
+   * The checks just before sending. The discipline layer already allowed the trade; these catch
+   * what can change between its check and the order: the key, the venue, and the price.
+   */
+  private Optional<String> lastCheck(ManagedTrade trade) {
+    if (!exchange.tradingConfigured()) {
+      return Optional.of("No Delta API key is set up, so no order was sent.");
+    }
+    if (!exchange.isTestnet() && !properties.liveEnabled()) {
+      return Optional.of("Real-money trading is switched off, so no order was sent.");
+    }
+    Optional<BigDecimal> price = prices.price(trade.symbol());
+    if (price.isPresent()) {
+      int sign = trade.direction().sign();
+      BigDecimal p = price.get();
+      if (p.subtract(trade.stopPrice()).signum() * sign <= 0) {
+        return Optional.of(
+            "The price (%s) already passed the stop (%s), so the trade was skipped."
+                .formatted(p.toPlainString(), trade.stopPrice().toPlainString()));
+      }
+      if (p.subtract(trade.takeProfitPrice()).signum() * sign >= 0) {
+        return Optional.of(
+            "The price (%s) already reached the target (%s), so the trade was skipped."
+                .formatted(p.toPlainString(), trade.takeProfitPrice().toPlainString()));
+      }
+    }
+    return Optional.empty();
+  }
+
+  /** Records a trade that was not placed. */
+  private ManagedTrade reject(ManagedTrade trade, String why) {
+    Instant now = clock.instant();
+    ManagedTrade rejected = trade.withStatus(TradeStatus.REJECTED, why, now);
+    trades.update(rejected);
+    trades.appendEvent(trade.id(), TradeEventType.REJECTED, why, now);
+    log.info("Trade {} {} not placed: {}", trade.id(), trade.symbol(), why);
+    return rejected;
+  }
+}

@@ -1,5 +1,8 @@
 package ai.tradepilot.execution.precheck;
 
+import ai.tradepilot.execution.autopilot.BracketOrderPlacer;
+import ai.tradepilot.execution.autopilot.TradingAccountService;
+import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.risk.discipline.DisciplineEngine;
 import ai.tradepilot.risk.discipline.DisciplineProfile;
 import ai.tradepilot.risk.discipline.PreTradeGate;
@@ -12,6 +15,7 @@ import ai.tradepilot.signal.decision.TradeSignal;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
@@ -19,8 +23,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Puts every new signal through the discipline layer for every account, at once, and stores the
- * verdict (Phase 2b). This is the exact spot where Phase 2c places the bracket order: only an
- * allowed check may lead to an order, sized with the check's allowed risk.
+ * verdict (Phase 2b). An allowed check of an account in exchange mode is sent straight on as a
+ * bracket order (Phase 2c, ADR-0024): only an allowed check may lead to an order, sized with the
+ * check's allowed risk. In paper mode the allowed check is a paper trade, as in Phase 2b.
  *
  * <p>Runs on the analysis thread that published the signal, right after it was stored, so the
  * decision-freshness rule measures the real delay from the candle close.
@@ -34,6 +39,8 @@ public class PreTradeCheckRunner {
   private final DisciplineEngine engine;
   private final PreTradeCheckRepository checks;
   private final SignalSettings signals;
+  private final TradingAccountService accounts;
+  private final BracketOrderPlacer placer;
   private final Clock clock;
 
   /**
@@ -41,6 +48,8 @@ public class PreTradeCheckRunner {
    * @param engine lists the accounts
    * @param checks verdict store
    * @param signals the risk each plan was sized for
+   * @param accounts each account's trading mode
+   * @param placer sends bracket orders
    * @param clock time source
    */
   public PreTradeCheckRunner(
@@ -48,11 +57,15 @@ public class PreTradeCheckRunner {
       DisciplineEngine engine,
       PreTradeCheckRepository checks,
       SignalSettings signals,
+      TradingAccountService accounts,
+      BracketOrderPlacer placer,
       Clock clock) {
     this.gate = gate;
     this.engine = engine;
     this.checks = checks;
     this.signals = signals;
+    this.accounts = accounts;
+    this.placer = placer;
     this.clock = clock;
   }
 
@@ -85,12 +98,13 @@ public class PreTradeCheckRunner {
     }
   }
 
-  /** Runs and stores one account's check. */
+  /** Runs and stores one account's check, and sends the order when allowed in exchange mode. */
   private void check(Decision d, PreTradeRequest request, DisciplineProfile account) {
     PreTradeVerdict v = gate.check(account.userId(), request);
+    TradingMode mode = accounts.modeOf(account.userId());
     Instant now = clock.instant();
     BigDecimal risk = v.allowedRiskPct();
-    boolean stored =
+    Optional<Long> stored =
         checks.save(
             new PreTradeCheck(
                 null,
@@ -103,20 +117,26 @@ public class PreTradeCheckRunner {
                 v.state(),
                 v.vetoes(),
                 risk,
-                now));
-    if (!stored) {
+                now,
+                mode));
+    if (stored.isEmpty()) {
       log.info("Decision {} already checked for user {}", d.id(), account.userId());
-    } else if (v.allowed()) {
-      log.info(
-          "Decision {} {} TAKEN (paper) for user {} at {}% risk",
-          d.id(), d.symbol(), account.userId(), risk.toPlainString());
-    } else {
+    } else if (!v.allowed()) {
       log.info(
           "Decision {} {} BLOCKED for user {}: {}",
           d.id(),
           d.symbol(),
           account.userId(),
           v.vetoes().stream().map(x -> x.message()).toList());
+    } else if (mode == TradingMode.PAPER) {
+      log.info(
+          "Decision {} {} TAKEN (paper) for user {} at {}% risk",
+          d.id(), d.symbol(), account.userId(), risk.toPlainString());
+    } else {
+      log.info(
+          "Decision {} {} TAKEN for user {} at {}% risk: sending the bracket order",
+          d.id(), d.symbol(), account.userId(), risk.toPlainString());
+      placer.place(d, stored.get(), account.userId(), risk, account.settings().maxLeverage());
     }
   }
 }

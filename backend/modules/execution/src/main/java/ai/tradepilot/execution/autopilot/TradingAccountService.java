@@ -1,0 +1,125 @@
+package ai.tradepilot.execution.autopilot;
+
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import java.time.Clock;
+import java.util.Optional;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+
+/**
+ * Switches an account between paper trading and real orders on the exchange (ADR-0024).
+ *
+ * <p>Both directions take effect at once. Switching to paper is always safe: no new orders are
+ * sent, and trades already on the exchange keep their stops and are still followed. Switching to
+ * the exchange needs the owner's key, a test exchange (unless live trading was switched on, which
+ * waits for the Phase 5 go-live gate), and no other account already using the key. The discipline
+ * layer applies the same way in both modes, and both ledgers count, so switching never resets a
+ * daily counter.
+ */
+@Service
+public class TradingAccountService {
+
+  private static final Logger log = LoggerFactory.getLogger(TradingAccountService.class);
+
+  private final TradingAccountRepository repository;
+  private final ExchangeGateway exchange;
+  private final TradingProperties properties;
+  private final Clock clock;
+
+  /**
+   * @param repository stored modes
+   * @param exchange the trading venue (key and testnet checks)
+   * @param properties live-trading switch
+   * @param clock time source
+   */
+  public TradingAccountService(
+      TradingAccountRepository repository,
+      ExchangeGateway exchange,
+      TradingProperties properties,
+      Clock clock) {
+    this.repository = repository;
+    this.exchange = exchange;
+    this.properties = properties;
+    this.clock = clock;
+  }
+
+  /**
+   * The account's mode.
+   *
+   * @param userId account owner
+   * @return its mode, paper by default
+   */
+  public TradingMode modeOf(UUID userId) {
+    return repository.modeOf(userId);
+  }
+
+  /**
+   * The account that sends real orders, if any.
+   *
+   * @return the account
+   */
+  public Optional<UUID> exchangeAccount() {
+    return repository.exchangeAccount();
+  }
+
+  /**
+   * Why the account cannot send orders to the exchange right now, in plain words.
+   *
+   * @param userId account owner
+   * @return the reason, or empty when the exchange mode is available
+   */
+  public Optional<String> exchangeBlocker(UUID userId) {
+    if (!exchange.tradingConfigured()) {
+      return Optional.of(
+          "No Delta API key is set up yet. See docs/setup/credentials.md, then restart the app.");
+    }
+    if (!exchange.isTestnet() && !properties.liveEnabled()) {
+      return Optional.of(
+          "The app points at real-money Delta. Real orders stay off until the go-live check.");
+    }
+    Optional<UUID> other = repository.exchangeAccount();
+    if (other.isPresent() && !other.get().equals(userId)) {
+      return Optional.of("Another account already trades with the exchange key.");
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * Changes the account's mode, at once.
+   *
+   * @param userId account owner
+   * @param mode the new mode
+   * @return the mode now in force
+   * @throws IllegalStateException when the exchange mode is not available (see {@link
+   *     #exchangeBlocker})
+   */
+  public TradingMode setMode(UUID userId, TradingMode mode) {
+    TradingMode before = repository.modeOf(userId);
+    if (before == mode) {
+      return mode;
+    }
+    if (mode == TradingMode.EXCHANGE) {
+      Optional<String> blocker = exchangeBlocker(userId);
+      if (blocker.isPresent()) {
+        log.info("User {} cannot switch to exchange orders: {}", userId, blocker.get());
+        throw new IllegalStateException(blocker.get());
+      }
+    }
+    try {
+      repository.setMode(userId, mode, clock.instant());
+    } catch (DataIntegrityViolationException e) {
+      throw new IllegalStateException("Another account already trades with the exchange key.", e);
+    }
+    log.warn(
+        "User {} switched trading mode {} -> {} (exchange {}, testnet={})",
+        userId,
+        before,
+        mode,
+        exchange.exchangeId(),
+        exchange.isTestnet());
+    return mode;
+  }
+}
