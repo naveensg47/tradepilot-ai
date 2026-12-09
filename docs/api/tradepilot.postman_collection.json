@@ -1038,6 +1038,41 @@
           ]
         },
         {
+          "name": "Close a trade by hand",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/trades/{{tradeId}}/close",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "trades",
+                "{{tradeId}}",
+                "close"
+              ]
+            },
+            "description": "Closes one trade by hand (ADR-0026): an open position with a reduce-only market order, a waiting entry by cancelling it. 202 with a plain message; reconciliation records the close with fills, fees and reason MANUAL within about 20 s. 404 when there is no such trade for this account, 409 when it is already finished, 502 when Delta cannot be reached (the stop-loss on Delta still protects the trade)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202, 404 or 409\", function () {",
+                  "    pm.expect([202, 404, 409]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Exchange account",
           "request": {
             "method": "GET",

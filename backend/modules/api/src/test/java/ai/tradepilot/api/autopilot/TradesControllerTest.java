@@ -5,6 +5,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -16,11 +17,16 @@ import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.StopKind;
+import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.execution.autopilot.TradingProperties;
 import ai.tradepilot.execution.autopilot.WalletEquity;
+import ai.tradepilot.execution.manager.ManagementStage;
+import ai.tradepilot.execution.manager.TradeManagement;
+import ai.tradepilot.execution.manager.TradeManagementRepository;
+import ai.tradepilot.execution.manager.TradeManager;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.execution.trade.TradeStatus;
@@ -49,6 +55,8 @@ class TradesControllerTest {
   private final TradeRepository trades = mock(TradeRepository.class);
   private final ExchangeGateway exchange = mock(ExchangeGateway.class);
   private final WalletEquity wallet = mock(WalletEquity.class);
+  private final TradeManagementRepository plans = mock(TradeManagementRepository.class);
+  private final TradeManager manager = mock(TradeManager.class);
   private MockMvc mvc;
 
   @BeforeEach
@@ -67,7 +75,9 @@ class TradesControllerTest {
                     exchange,
                     wallet,
                     TradingProperties.defaults(),
-                    Clock.fixed(NOW, ZoneOffset.UTC)))
+                    Clock.fixed(NOW, ZoneOffset.UTC),
+                    plans,
+                    manager))
             .build();
   }
 
@@ -112,6 +122,56 @@ class TradesControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].status").value("WAITING_FOR_ENTRY"))
         .andExpect(jsonPath("$[0].stopPrice").value("95000"));
+  }
+
+  @Test
+  void showsWhereTheTradeManagerHasTheTrade() throws Exception {
+    ManagedTrade t = trade(USER);
+    when(trades.recent(USER, 50)).thenReturn(List.of(t));
+    when(plans.find(t.id()))
+        .thenReturn(
+            Optional.of(
+                new TradeManagement(
+                    t.id(),
+                    Timeframe.M15,
+                    new BigDecimal("97000"),
+                    new BigDecimal("300"),
+                    ManagementStage.BREAK_EVEN,
+                    new BigDecimal("96096"),
+                    25,
+                    new BigDecimal("97100"),
+                    25,
+                    NOW,
+                    NOW.plusSeconds(3600),
+                    null,
+                    null,
+                    null,
+                    null,
+                    0,
+                    NOW)));
+
+    mvc.perform(get("/api/v1/autopilot/trades").principal(PRINCIPAL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].plan.stage").value("BREAK_EVEN"))
+        .andExpect(jsonPath("$[0].plan.stopNow").value("96096"))
+        .andExpect(jsonPath("$[0].plan.openContracts").value(25));
+  }
+
+  @Test
+  void closesATradeByHand() throws Exception {
+    when(manager.closeByHand(USER, 5)).thenReturn("A market order to close the trade was sent.");
+
+    mvc.perform(post("/api/v1/autopilot/trades/5/close").principal(PRINCIPAL))
+        .andExpect(status().isAccepted())
+        .andExpect(jsonPath("$.message").value("A market order to close the trade was sent."));
+  }
+
+  @Test
+  void closingAFinishedTradeIsAConflict() throws Exception {
+    when(manager.closeByHand(USER, 5)).thenThrow(new IllegalStateException("Already closed."));
+
+    mvc.perform(post("/api/v1/autopilot/trades/5/close").principal(PRINCIPAL))
+        .andExpect(status().isConflict());
   }
 
   @Test
