@@ -31,6 +31,9 @@ const SignalSettingsPage = lazy(() =>
 const DisciplineSettingsPage = lazy(() =>
   import('./pages/DisciplineSettingsPage').then((m) => ({ default: m.DisciplineSettingsPage })),
 )
+const StrategiesPage = lazy(() =>
+  import('./pages/StrategiesPage').then((m) => ({ default: m.StrategiesPage })),
+)
 const DecisionDetailPanel = lazy(() =>
   import('./pages/DecisionDetailPanel').then((m) => ({ default: m.DecisionDetailPanel })),
 )
@@ -62,6 +65,7 @@ export default function App() {
           <Route index element={<NoDecisionSelected />} />
           <Route path=":decisionId" element={<DecisionDetailPanel />} />
         </Route>
+        <Route path="strategies" element={<StrategiesPage />} />
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
         <Route path="settings/signals" element={<SignalSettingsPage />} />
         <Route path="settings" element={<Navigate to="/settings/discipline" replace />} />

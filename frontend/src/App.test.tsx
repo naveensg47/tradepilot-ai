@@ -12,6 +12,7 @@ import type {
   PreTradeCheck,
   Trade,
 } from './api/autopilotTypes'
+import type { BacktestDetail, StrategyConfig } from './api/backtestTypes'
 import type { DecisionDetail, DecisionSummary } from './api/insightsTypes'
 import type { SignalTimeframes, TargetCheck } from './api/signalsTypes'
 import App from './App'
@@ -22,6 +23,11 @@ import { applyTickers } from './lib/priceBook'
 // The chart draws on a canvas, which jsdom lacks; its maths is tested in lib/candles.test.ts.
 vi.mock('./components/CandleChart', () => ({
   CandleChart: () => <div data-testid="candle-chart" />,
+}))
+
+// The balance chart draws on a canvas too.
+vi.mock('./components/EquityChart', () => ({
+  EquityChart: () => <div data-testid="equity-chart" />,
 }))
 
 // The live price stream needs EventSource; pages get a fixed snapshot instead.
@@ -384,6 +390,124 @@ const TARGET_CHECK: TargetCheck = {
   },
 }
 
+/** The rules a backtest uses now. */
+const LIVE_STRATEGY: StrategyConfig = {
+  promptVersion: 'setup-judge-v2',
+  minConviction: 3,
+  minRewardToRisk: 1.5,
+  maxRewardToRisk: 3,
+  stopBufferAtr: 0.25,
+  minStopAtr: 1,
+  maxStopAtr: 3,
+  openRoomAtr: 0.5,
+  partialFraction: 0.5,
+  breakEvenBufferPct: 0.1,
+  trailAtrMultiple: 2,
+  minStopGapAtr: 0.25,
+  timeStopBars: 24,
+  riskPct: 0.5,
+  maxLeverage: 5,
+  dailyLossPct: 3,
+  maxTradesPerDay: 4,
+  lossStreak: 2,
+  cooldownMinutes: 60,
+  blackoutBeforeMinutes: 30,
+  blackoutAfterMinutes: 30,
+}
+
+/** A finished backtest: two trades, fees eating most of the profit. */
+const BACKTEST: BacktestDetail = {
+  summary: {
+    id: 9,
+    symbol: 'BTCUSD',
+    timeframe: '15m',
+    source: 'CODE_RULES',
+    from: '2026-09-10T19:45:00Z',
+    to: '2026-12-09T19:45:00Z',
+    startingEquity: 10000,
+    strategyVersionId: 1,
+    overrides: { trailAtrMultiple: 3 },
+    metrics: {
+      trades: 2,
+      wins: 1,
+      losses: 1,
+      winRatePct: 50,
+      startingEquity: 10000,
+      endingEquity: 10010,
+      netPnl: 10,
+      fees: 40,
+      returnPct: 0.1,
+      maxDrawdownPct: 0.5,
+      profitFactor: 1.2,
+      averageR: 0.1,
+      bestTrade: 60,
+      worstTrade: -50,
+      longestLosingStreak: 1,
+      exitReasons: { STOP_LOSS: 1, TRAILING_STOP: 1 },
+    },
+    durationMs: 310,
+    createdAt: '2026-12-09T19:45:00Z',
+  },
+  result: {
+    metrics: {} as BacktestDetail['result']['metrics'],
+    trades: [
+      {
+        direction: 'LONG',
+        signalAt: '2026-11-01T10:00:00Z',
+        openedAt: '2026-11-01T10:00:00Z',
+        entry: 90000,
+        contracts: 400,
+        stop: 89880,
+        target1: 90120,
+        takeProfit: 90360,
+        riskPct: 0.5,
+        riskAmount: 48,
+        target1At: null,
+        closedAt: '2026-11-01T11:00:00Z',
+        exitPrice: 89879.5,
+        exitReason: 'STOP_LOSS',
+        fees: 20,
+        pnl: -50,
+        rMultiple: -1.04,
+      },
+      {
+        direction: 'LONG',
+        signalAt: '2026-11-02T10:00:00Z',
+        openedAt: '2026-11-02T10:00:00Z',
+        entry: 91000,
+        contracts: 400,
+        stop: 90880,
+        target1: 91120,
+        takeProfit: 91360,
+        riskPct: 0.5,
+        riskAmount: 48,
+        target1At: '2026-11-02T10:30:00Z',
+        closedAt: '2026-11-02T13:00:00Z',
+        exitPrice: 91200,
+        exitReason: 'TRAILING_STOP',
+        fees: 20,
+        pnl: 60,
+        rMultiple: 1.25,
+      },
+    ],
+    equityCurve: [
+      { at: '2026-09-10T19:45:00Z', equity: 10000 },
+      { at: '2026-11-01T11:00:00Z', equity: 9950 },
+      { at: '2026-11-02T13:00:00Z', equity: 10010 },
+    ],
+    ideas: 12,
+    skipped: { LOW_REWARD_TO_RISK: 7, COOLDOWN: 1 },
+    notFilled: 2,
+  },
+  strategy: {
+    id: 1,
+    fingerprint: 'cb34240f950cfaca',
+    config: { ...LIVE_STRATEGY, trailAtrMultiple: 3 },
+    createdAt: '2026-12-09T19:45:00Z',
+  },
+}
+BACKTEST.result.metrics = BACKTEST.summary.metrics
+
 /** Answers the app's API calls from fixtures, by URL. */
 function api(url: string, init?: RequestInit): Response {
   const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
@@ -411,6 +535,16 @@ function api(url: string, init?: RequestInit): Response {
   if (url === '/api/v1/autopilot/exchange') return ok(EXCHANGE)
   if (url === '/api/v1/autopilot/kill') return ok(KILLED)
   if (url === '/api/v1/discipline') return ok(SETTINGS)
+  if (url === '/api/v1/backtests/live-strategy') return ok(LIVE_STRATEGY)
+  if (url === '/api/v1/backtests' && init?.method === 'POST') {
+    const body = JSON.parse(String(init.body)) as { overrides?: { trailAtrMultiple?: number } }
+    return body.overrides?.trailAtrMultiple === 3
+      ? new Response(JSON.stringify(BACKTEST), { status: 201 })
+      : new Response(JSON.stringify({ detail: 'Only 10 15m candles are stored for BTCUSD.' }), {
+          status: 422,
+        })
+  }
+  if (url.startsWith('/api/v1/backtests')) return ok([])
   if (url === '/api/v1/signals/timeframes') return ok(TIMEFRAMES)
   if (url === '/api/v1/signals/timeframes/XAUTUSD') {
     const { timeframe } = JSON.parse(String(init?.body)) as { timeframe: '4h' }
@@ -662,6 +796,39 @@ describe('App', () => {
     expect(screen.getByText('No new money behind the move')).toBeInTheDocument()
     // list card and checklist panel
     expect(screen.getAllByText('Score 78')).toHaveLength(2)
+  })
+
+  it('runs a what-if backtest and shows the result after fees', async () => {
+    renderAt('/strategies', true)
+    const user = userEvent.setup()
+    expect(await screen.findByRole('heading', { name: 'Strategies & Backtest' })).toBeVisible()
+    expect(await screen.findByText('No runs yet. Your first one appears here.')).toBeVisible()
+    await user.click(await screen.findByText(/What if/))
+    const trail = await screen.findByLabelText(/Trailing stop distance/)
+    expect(trail).toHaveAttribute('placeholder', '2')
+    await user.type(trail, '3')
+    await user.click(screen.getByRole('button', { name: 'Run backtest' }))
+
+    expect(
+      await screen.findByText(
+        'Made $10.00 (+0.1%) on $10,000.00 over 2 trades, after $40.00 in fees.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByText(/Fees took 80% of the profit before fees/)).toBeVisible()
+    expect(screen.getByText('+0.10R')).toBeVisible()
+    expect(screen.getByText('Not enough room before the next price barrier')).toBeVisible()
+    expect(screen.getByText(/with what-if changes/)).toBeVisible()
+    expect(screen.getByTestId('equity-chart')).toBeInTheDocument()
+    expect(screen.getByText('Rules used (version cb34240f)')).toBeInTheDocument()
+  })
+
+  it('says why a backtest could not run', async () => {
+    renderAt('/strategies', true)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Run backtest' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Only 10 15m candles are stored for BTCUSD.',
+    )
   })
 
   it('rounds the Markets card prices to the tick size', async () => {
