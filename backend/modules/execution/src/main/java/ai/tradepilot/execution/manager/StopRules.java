@@ -7,8 +7,10 @@ import java.math.RoundingMode;
 /**
  * The trade manager's price arithmetic, kept pure so each rule can be tested on its own. Every
  * function works for both directions through the direction's sign: +1 for a long, -1 for a short.
+ *
+ * <p>Public because the backtest (ADR-0027) replays trades with exactly these rules.
  */
-final class StopRules {
+public final class StopRules {
 
   private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
@@ -23,7 +25,7 @@ final class StopRules {
    * @param level the level, for example target 1
    * @return {@code true} at or beyond the level
    */
-  static boolean reached(Direction direction, BigDecimal price, BigDecimal level) {
+  public static boolean reached(Direction direction, BigDecimal price, BigDecimal level) {
     return price.subtract(level).signum() * direction.sign() >= 0;
   }
 
@@ -35,7 +37,7 @@ final class StopRules {
    * @param b another price
    * @return the better one
    */
-  static BigDecimal better(Direction direction, BigDecimal a, BigDecimal b) {
+  public static BigDecimal better(Direction direction, BigDecimal a, BigDecimal b) {
     return a.subtract(b).signum() * direction.sign() >= 0 ? a : b;
   }
 
@@ -49,7 +51,7 @@ final class StopRules {
    * @param tick price increment
    * @return the stop price
    */
-  static BigDecimal breakEven(
+  public static BigDecimal breakEven(
       Direction direction, BigDecimal entry, BigDecimal bufferPct, BigDecimal tick) {
     BigDecimal buffer = entry.multiply(bufferPct).divide(HUNDRED, 12, RoundingMode.HALF_UP);
     BigDecimal raw = entry.add(buffer.multiply(BigDecimal.valueOf(direction.sign())));
@@ -68,7 +70,7 @@ final class StopRules {
    * @param tick price increment
    * @return the stop price
    */
-  static BigDecimal trailing(
+  public static BigDecimal trailing(
       Direction direction, BigDecimal best, BigDecimal atr, BigDecimal multiple, BigDecimal tick) {
     BigDecimal raw =
         best.subtract(atr.multiply(multiple).multiply(BigDecimal.valueOf(direction.sign())));
@@ -86,7 +88,7 @@ final class StopRules {
    * @param tick price increment
    * @return {@code true} when the move tightens the stop
    */
-  static boolean tightens(
+  public static boolean tightens(
       Direction direction, BigDecimal current, BigDecimal candidate, BigDecimal tick) {
     return candidate
             .subtract(current)
@@ -104,7 +106,7 @@ final class StopRules {
    * @param minGap smallest distance allowed
    * @return {@code true} when the stop is on the losing side of the price by at least the gap
    */
-  static boolean safeDistance(
+  public static boolean safeDistance(
       Direction direction, BigDecimal price, BigDecimal stop, BigDecimal minGap) {
     return price.subtract(stop).multiply(BigDecimal.valueOf(direction.sign())).compareTo(minGap)
         >= 0;
@@ -118,7 +120,7 @@ final class StopRules {
    * @param mode rounding direction
    * @return the rounded price
    */
-  static BigDecimal toTick(BigDecimal price, BigDecimal tick, RoundingMode mode) {
+  public static BigDecimal toTick(BigDecimal price, BigDecimal tick, RoundingMode mode) {
     if (tick == null || tick.signum() <= 0) {
       return price;
     }

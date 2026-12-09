@@ -44,6 +44,17 @@ public final class IndicatorSeries {
   private final Indicator<Num> volumeSma;
 
   /**
+   * Values computed once per bar on first use. Backtests and the regime walk read every bar, and
+   * the percentile rank reads a long window per bar, so without these a 60-day replay of 15-minute
+   * candles spent seconds recomputing the same numbers. The series is immutable, so caching never
+   * changes an answer.
+   */
+  private final IndicatorSnapshot[] snapshots;
+
+  private double[] atrPcts;
+  private double[] bandWidths;
+
+  /**
    * @param series ta4j bar series built from {@code candles}
    * @param candles the same candles, oldest first
    * @param settings indicator settings
@@ -68,6 +79,7 @@ public final class IndicatorSeries {
     this.atr = new ATRIndicator(series, 14);
     this.bollinger = new BollingerBandFacade(close, 20, 2);
     this.volumeSma = new SMAIndicator(new VolumeIndicator(series), 20);
+    this.snapshots = new IndicatorSnapshot[this.candles.size()];
   }
 
   /** Returns the number of bars. */
@@ -95,6 +107,16 @@ public final class IndicatorSeries {
     if (index < 1 || index > lastIndex()) {
       throw new IndexOutOfBoundsException("Bar index " + index + " outside 1.." + lastIndex());
     }
+    IndicatorSnapshot cached = snapshots[index];
+    if (cached == null) {
+      cached = computeSnapshot(index);
+      snapshots[index] = cached;
+    }
+    return cached;
+  }
+
+  /** Computes the snapshot of one bar; see {@link #snapshotAt}. */
+  private IndicatorSnapshot computeSnapshot(int index) {
     Candle candle = candles.get(index);
     double closeValue = candle.close().doubleValue();
     double atrValue = value(atr, index);
@@ -119,9 +141,9 @@ public final class IndicatorSeries {
         value(minusDi, index),
         atrValue,
         atrPct(index),
-        percentile(index, this::atrPct),
+        percentile(index, atrPcts()),
         bandWidth(index),
-        percentile(index, this::bandWidth),
+        percentile(index, bandWidths()),
         value(bollinger.percentB(), index),
         volumeAverage == 0 ? 0 : candle.volume().doubleValue() / volumeAverage,
         swingHigh(index),
@@ -148,17 +170,17 @@ public final class IndicatorSeries {
    * percentile window, including itself (ties count half). Bars before the indicators are stable
    * are left out.
    */
-  private double percentile(int index, java.util.function.IntToDoubleFunction metric) {
+  private double percentile(int index, double[] metric) {
     int from = Math.max(30, index - percentileBars + 1);
     if (from >= index) {
       return 50;
     }
-    double current = metric.applyAsDouble(index);
+    double current = metric[index];
     double rank = 0;
     int total = 0;
     for (int i = from; i <= index; i++) {
       total++;
-      double v = metric.applyAsDouble(i);
+      double v = metric[i];
       if (v < current) {
         rank += 1;
       } else if (v == current) {
@@ -166,6 +188,30 @@ public final class IndicatorSeries {
       }
     }
     return rank * 100.0 / total;
+  }
+
+  /** ATR in percent of the close for every bar, computed on first use. */
+  private double[] atrPcts() {
+    if (atrPcts == null) {
+      double[] values = new double[candles.size()];
+      for (int i = 0; i < values.length; i++) {
+        values[i] = atrPct(i);
+      }
+      atrPcts = values;
+    }
+    return atrPcts;
+  }
+
+  /** Bollinger band width for every bar, computed on first use. */
+  private double[] bandWidths() {
+    if (bandWidths == null) {
+      double[] values = new double[candles.size()];
+      for (int i = 0; i < values.length; i++) {
+        values[i] = bandWidth(i);
+      }
+      bandWidths = values;
+    }
+    return bandWidths;
   }
 
   /** Highest high of the swing window ending at {@code index}. */
