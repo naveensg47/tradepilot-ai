@@ -7,8 +7,10 @@ import type { TokenResponse } from './api/authApi'
 import type {
   AutopilotStatus,
   DisciplineSettingsResponse,
+  ExchangeAccount,
   KillSummary,
   PreTradeCheck,
+  Trade,
 } from './api/autopilotTypes'
 import type { DecisionDetail, DecisionSummary } from './api/insightsTypes'
 import App from './App'
@@ -205,8 +207,57 @@ const CHECKS: PreTradeCheck[] = [
     vetoes: [{ code: 'LOW_SCORE', message: 'Score 55 is below your minimum of 60.' }],
     riskPct: '0.5',
     checkedAt: '2026-12-08T09:00:00Z',
+    mode: 'PAPER',
   },
 ]
+
+const TRADES: Trade[] = [
+  {
+    id: 1,
+    decisionId: 7,
+    symbol: 'BTCUSD',
+    direction: 'LONG',
+    status: 'CLOSED',
+    contracts: 25,
+    filledContracts: 25,
+    plannedEntry: '96000',
+    stopPrice: '95000',
+    takeProfitPrice: '99000',
+    entryPrice: '96000',
+    exitPrice: '94990',
+    fees: '0.50',
+    pnl: '-25.75',
+    riskPct: '0.5',
+    riskAmount: '25',
+    exitReason: 'STOP_LOSS',
+    note: null,
+    createdAt: '2026-12-08T09:00:00Z',
+    entryExpiresAt: '2026-12-08T11:00:00Z',
+    openedAt: '2026-12-08T09:05:00Z',
+    closedAt: '2026-12-08T10:00:00Z',
+  },
+]
+
+const EXCHANGE: ExchangeAccount = {
+  fetchedAt: '2026-12-08T09:30:00Z',
+  testnet: true,
+  asset: 'USD',
+  balance: '4974.25',
+  positions: [{ symbol: 'XAUTUSD', side: 'SHORT', contracts: 3, entryPrice: '2650.5' }],
+  orders: [
+    {
+      id: 88,
+      symbol: 'XAUTUSD',
+      side: 'BUY',
+      kind: 'STOP_LOSS',
+      contracts: 3,
+      price: null,
+      state: 'PENDING',
+      fromApp: false,
+    },
+  ],
+  error: null,
+}
 
 const KILLED: KillSummary = {
   killedAt: '2026-12-08T09:30:00Z',
@@ -244,6 +295,18 @@ function api(url: string, init?: RequestInit): Response {
     return ok({ id: 'u1', email: 'naveen@example.com', roles: ['USER'] })
   if (url === '/api/v1/autopilot/status') return ok(STATUS)
   if (url.startsWith('/api/v1/autopilot/checks')) return ok(CHECKS)
+  if (url === '/api/v1/autopilot/mode') {
+    const mode = init?.method === 'PUT' ? 'EXCHANGE' : 'PAPER'
+    return ok({
+      mode,
+      exchangeAvailable: true,
+      blocker: null,
+      testnet: true,
+      exchange: 'delta-india',
+    })
+  }
+  if (url.startsWith('/api/v1/autopilot/trades')) return ok(TRADES)
+  if (url === '/api/v1/autopilot/exchange') return ok(EXCHANGE)
   if (url === '/api/v1/autopilot/kill') return ok(KILLED)
   if (url === '/api/v1/discipline') return ok(SETTINGS)
   if (url.startsWith('/api/v1/calendar/events')) return ok([])
@@ -392,6 +455,27 @@ describe('App', () => {
     )
     expect(await screen.findByText('Score 55 is below your minimum of 60.')).toBeInTheDocument()
     expect(screen.getByText('Blocked')).toBeInTheDocument()
+  })
+
+  it('asks once more before sending testnet orders', async () => {
+    renderAt('/autopilot', true)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('radio', { name: /Delta testnet/ }))
+    expect(screen.getByRole('alert')).toHaveTextContent('sent to the Delta testnet at once')
+    await user.click(screen.getByRole('button', { name: 'Yes, send testnet orders' }))
+    expect(await screen.findByRole('radio', { name: /Delta testnet/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+  })
+
+  it('shows real trades with the result after fees and what Delta holds', async () => {
+    renderAt('/positions', true)
+    expect(await screen.findByText('Buy Bitcoin · 25 contracts')).toBeInTheDocument()
+    expect(screen.getByText('Stop-loss hit · lost $25.75 after $0.50 fees')).toBeInTheDocument()
+    expect(await screen.findByText('$4,974.25')).toBeInTheDocument()
+    expect(screen.getByText('Stop-loss')).toBeInTheDocument()
+    expect(screen.getByText('Sold')).toBeInTheDocument()
   })
 
   it('asks before the kill switch and then says what it closed', async () => {
