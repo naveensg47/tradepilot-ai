@@ -130,3 +130,17 @@ Verified against a fake socket that drops all subscriptions on a refusal and onl
 `v2/ticker`, `all_trades` and `l2_orderbook`. The probe settled on all three, the clean connection
 subscribed them in one message, and prices arrived about 12 times a second per symbol with about
 2 ms delay.
+
+## Amendment 3 (2026-12-09): `mark_price` for quotes on the India testnet
+`DeltaChannelProbeTest`, run against `wss://socket-ind.testnet.deltaex.org`, found these
+answers: `v2/ticker`, `all_trades`, `mark_price` and `v2/spot_price` were **accepted**. Every
+order book name (`l1_orderbook`, `ob_l1`, `l2_orderbook`, `ob_l2`, `l2_updates`, `ob_updates`)
+got `Subscription forbidden: Invalid channel array`. `ticker` and `trades` were refused with "Use
+appropriate pod". The `mark_price` payload (symbol `MARK:BTCUSD`) carries `price` (the mark),
+`best_bid`, `best_ask` and a timestamp, at roughly one message per second.
+
+**Decision.** `mark_price` is the last fallback for best bid/ask. The codec prefixes its symbols
+with `MARK:`, and `TickerAssembler.onMarkPrice` patches the mark price and quotes. Mark price now
+has its own ordering timestamp, so neither a 5-second ticker nor a quote-only update can roll it
+back. On hosts that accept an order book channel, that channel still wins because it is tried
+first.
