@@ -2,6 +2,7 @@ import { getAuthJson, requestJson } from './http'
 import type {
   AutopilotStatus,
   CalendarEvent,
+  CloseTradeResult,
   DisciplineSettingsResponse,
   ExchangeAccount,
   KillSummary,
@@ -126,6 +127,19 @@ export function fetchTrades(limit = 50): Promise<Trade[]> {
  */
 export function fetchTrade(id: number): Promise<TradeDetail> {
   return getAuthJson<TradeDetail>(`${AUTOPILOT_API}/trades/${id}`)
+}
+
+/**
+ * Closes one trade by hand: an open position at market, a waiting entry by cancelling it.
+ * The trade shows Closed once Delta confirms, within about 20 seconds.
+ *
+ * @param id trade id
+ */
+export function closeTrade(id: number): Promise<CloseTradeResult> {
+  return requestJson<CloseTradeResult>(`${AUTOPILOT_API}/trades/${id}/close`, {
+    method: 'POST',
+    auth: true,
+  })
 }
 
 /** Balance, positions and open orders, read live from Delta. */

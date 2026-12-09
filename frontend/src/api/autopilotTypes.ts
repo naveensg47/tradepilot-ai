@@ -147,7 +147,35 @@ export type TradeStatus =
   | 'CANCELLED'
 
 /** What closed a trade. */
-export type ExitReason = 'STOP_LOSS' | 'TAKE_PROFIT' | 'KILL_SWITCH' | 'OTHER'
+export type ExitReason =
+  | 'STOP_LOSS'
+  | 'TAKE_PROFIT'
+  | 'KILL_SWITCH'
+  | 'BREAK_EVEN'
+  | 'TRAILING_STOP'
+  | 'TIME_STOP'
+  | 'EARLY_EXIT'
+  | 'MANUAL'
+  | 'OTHER'
+
+/** Where the trade manager has an open trade (ADR-0026). */
+export type ManagementStage = 'INITIAL' | 'BREAK_EVEN' | 'TRAILING' | 'EXITING'
+
+/** The trade manager's plan for an open trade. Prices are decimal strings. */
+export interface TradePlan {
+  stage: ManagementStage
+  /** Stop-loss on Delta now; only ever moves in the trade's favour. */
+  stopNow: string
+  /** Target 1: part is taken off here and the stop moves to break-even. */
+  target1: string
+  openContracts: number
+  partialContracts: number
+  target1HitAt: string | null
+  /** Closed at market then if target 1 has not been reached. */
+  timeStopAt: string
+  /** Why the manager is closing it, while it does. */
+  exitReason: ExitReason | null
+}
 
 /** One real trade (GET /api/v1/autopilot/trades). Prices and money are decimal strings. */
 export interface Trade {
@@ -175,6 +203,13 @@ export interface Trade {
   entryExpiresAt: string
   openedAt: string | null
   closedAt: string | null
+  /** The trade manager's plan, once the entry has filled. */
+  plan: TradePlan | null
+}
+
+/** POST /api/v1/autopilot/trades/{id}/close. */
+export interface CloseTradeResult {
+  message: string
 }
 
 /** One step of a trade's audit log. */
