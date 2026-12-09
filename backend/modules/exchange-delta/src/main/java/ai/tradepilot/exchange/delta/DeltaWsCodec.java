@@ -35,6 +35,12 @@ final class DeltaWsCodec {
   /** Message types carrying the best bid and ask. */
   static final Set<String> TOP_OF_BOOK_TYPES = Set.of("l1_orderbook", "ob_l1");
 
+  /** Channel and message type of the mark price, which also carries the best bid and ask. */
+  static final String MARK_PRICE = "mark_price";
+
+  /** Prefix Delta requires on symbols of the {@link #MARK_PRICE} channel. */
+  static final String MARK_PREFIX = "MARK:";
+
   /**
    * Message type of the full order book snapshot. Used only for its first level, as a fallback
    * where the top-of-book channels are refused.
@@ -83,7 +89,10 @@ final class DeltaWsCodec {
     var array = message.putObject("payload").putArray("channels");
     for (String channel : channels) {
       ObjectNode entry = array.addObject().put("name", channel);
-      symbols.forEach(entry.putArray("symbols")::add);
+      var list = entry.putArray("symbols");
+      // The mark price channel names its products MARK:<symbol>.
+      String prefix = MARK_PRICE.equals(channel) ? MARK_PREFIX : "";
+      symbols.forEach(symbol -> list.add(prefix + symbol));
     }
     return message.toString();
   }
@@ -114,6 +123,9 @@ final class DeltaWsCodec {
     }
     if (L2_TYPE.equals(type)) {
       return decodeOrderBookTop(root);
+    }
+    if (MARK_PRICE.equals(type)) {
+      return decodeMarkPrice(root);
     }
     return switch (type) {
       case "heartbeat" -> new DeltaWsMessage.Heartbeat();
@@ -194,6 +206,25 @@ final class DeltaWsCodec {
       return decimal(first.path(0));
     }
     return decimal(first.has("limit_price") ? first.path("limit_price") : first.path("price"));
+  }
+
+  /**
+   * Maps a {@code mark_price} payload ({@code symbol} is {@code MARK:BTCUSD}; {@code price} is the
+   * mark price; {@code best_bid}/{@code best_ask} the top of the book).
+   */
+  private DeltaWsMessage decodeMarkPrice(JsonNode root) {
+    String raw = root.path("symbol").asString(null);
+    BigDecimal mark = decimal(root.path("price"));
+    if (raw == null || mark == null) {
+      return new DeltaWsMessage.Ignored("mark price without symbol or price");
+    }
+    String symbol = raw.startsWith(MARK_PREFIX) ? raw.substring(MARK_PREFIX.length()) : raw;
+    return new DeltaWsMessage.MarkPrice(
+        symbol,
+        mark,
+        decimal(root.path("best_bid")),
+        decimal(root.path("best_ask")),
+        DeltaMapper.parseTimestamp(root.path("timestamp").asString(null)));
   }
 
   /** Maps an {@code all_trades} payload; a trade without symbol or price is ignored. */
