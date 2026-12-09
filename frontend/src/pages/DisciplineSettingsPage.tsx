@@ -9,6 +9,7 @@ import {
 } from '../api/autopilotApi'
 import type { CalendarEvent, DisciplineSettingsResponse } from '../api/autopilotTypes'
 import { ApiError } from '../api/http'
+import { SettingsTabs } from '../components/SettingsTabs'
 import { useNow } from '../hooks/useNow'
 import { changeEffect, formatClock } from '../lib/discipline'
 
@@ -24,6 +25,7 @@ export function DisciplineSettingsPage() {
   return (
     <div className="max-w-3xl space-y-8">
       <h1 className="text-2xl font-bold">Settings · Discipline</h1>
+      <SettingsTabs />
       <LimitsForm />
       <NewsCalendar />
     </div>
