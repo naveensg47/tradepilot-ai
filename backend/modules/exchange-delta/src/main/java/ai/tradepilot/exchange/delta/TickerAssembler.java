@@ -34,19 +34,20 @@ final class TickerAssembler {
   Ticker onTicker(Ticker ticker) {
     State previous = states.get(ticker.symbol());
     if (previous == null) {
-      State first = new State(ticker, ticker.timestamp(), ticker.timestamp());
+      State first = new State(ticker, ticker.timestamp(), ticker.timestamp(), ticker.timestamp());
       states.put(ticker.symbol(), first);
       return ticker;
     }
     Instant at = ticker.timestamp();
     boolean quotesNewer = !isOlder(at, previous.quotesAt());
     boolean lastNewer = !isOlder(at, previous.lastAt());
+    boolean markNewer = !isOlder(at, previous.markAt());
     Ticker current = previous.ticker();
     Ticker merged =
         new Ticker(
             ticker.symbol(),
             lastNewer ? ticker.lastPrice() : current.lastPrice(),
-            ticker.markPrice(),
+            markNewer ? ticker.markPrice() : current.markPrice(),
             quotesNewer ? ticker.bestBid() : current.bestBid(),
             quotesNewer ? ticker.bestAsk() : current.bestAsk(),
             ticker.volume24h(),
@@ -54,7 +55,10 @@ final class TickerAssembler {
     states.put(
         ticker.symbol(),
         new State(
-            merged, quotesNewer ? at : previous.quotesAt(), lastNewer ? at : previous.lastAt()));
+            merged,
+            quotesNewer ? at : previous.quotesAt(),
+            lastNewer ? at : previous.lastAt(),
+            markNewer ? at : previous.markAt()));
     return merged;
   }
 
@@ -81,7 +85,43 @@ final class TickerAssembler {
             latest(update.timestamp(), current.timestamp()));
     states.put(
         update.symbol(),
-        new State(merged, orElse(update.timestamp(), previous.quotesAt()), previous.lastAt()));
+        new State(
+            merged,
+            orElse(update.timestamp(), previous.quotesAt()),
+            previous.lastAt(),
+            previous.markAt()));
+    return Optional.of(merged);
+  }
+
+  /**
+   * Applies a mark price update: the mark price, and the best bid and ask when present, under the
+   * same ordering rule as {@link #onTopOfBook}.
+   *
+   * @param update mark price from {@code mark_price}
+   * @return the merged ticker, or empty if no full ticker is known yet or the update is outdated
+   */
+  Optional<Ticker> onMarkPrice(DeltaWsMessage.MarkPrice update) {
+    State previous = states.get(update.symbol());
+    if (previous == null || isOlder(update.timestamp(), previous.markAt())) {
+      return Optional.empty();
+    }
+    Ticker current = previous.ticker();
+    boolean hasQuotes = update.bestBid() != null || update.bestAsk() != null;
+    Ticker merged =
+        new Ticker(
+            current.symbol(),
+            current.lastPrice(),
+            update.markPrice(),
+            hasQuotes ? update.bestBid() : current.bestBid(),
+            hasQuotes ? update.bestAsk() : current.bestAsk(),
+            current.volume24h(),
+            latest(update.timestamp(), current.timestamp()));
+    Instant quotesAt =
+        hasQuotes ? orElse(update.timestamp(), previous.quotesAt()) : previous.quotesAt();
+    states.put(
+        update.symbol(),
+        new State(
+            merged, quotesAt, previous.lastAt(), orElse(update.timestamp(), previous.markAt())));
     return Optional.of(merged);
   }
 
@@ -108,7 +148,11 @@ final class TickerAssembler {
             latest(trade.timestamp(), current.timestamp()));
     states.put(
         trade.symbol(),
-        new State(merged, previous.quotesAt(), orElse(trade.timestamp(), previous.lastAt())));
+        new State(
+            merged,
+            previous.quotesAt(),
+            orElse(trade.timestamp(), previous.lastAt()),
+            previous.markAt()));
     return Optional.of(merged);
   }
 
@@ -136,6 +180,7 @@ final class TickerAssembler {
    * @param ticker latest merged ticker
    * @param quotesAt exchange time the bid and ask were last set at
    * @param lastAt exchange time the last price was last set at
+   * @param markAt exchange time the mark price was last set at
    */
-  private record State(Ticker ticker, Instant quotesAt, Instant lastAt) {}
+  private record State(Ticker ticker, Instant quotesAt, Instant lastAt, Instant markAt) {}
 }

@@ -120,6 +120,35 @@ class DeltaWsCodecTest {
   }
 
   @Test
+  void decodesMarkPriceWithQuotesAsSeenOnTheIndiaTestnet() {
+    DeltaWsMessage message =
+        codec.decode(
+            """
+            {"timestamp":1796828738494233,"type":"mark_price","symbol":"MARK:BTCUSD","delta":null,
+             "price":"50542.98857294","bid_qty":"19801","best_bid_mm":"50545.5",
+             "best_bid":"50545.5","best_ask_mm":"50546","best_ask":"50546","ask_qty":"100"}
+            """);
+
+    var mark = (DeltaWsMessage.MarkPrice) message;
+    assertThat(mark.symbol()).isEqualTo("BTCUSD");
+    assertThat(mark.markPrice()).isEqualByComparingTo("50542.98857294");
+    assertThat(mark.bestBid()).isEqualByComparingTo("50545.5");
+    assertThat(mark.bestAsk()).isEqualByComparingTo("50546");
+    assertThat(mark.timestamp()).isNotNull();
+  }
+
+  @Test
+  void prefixesMarkPriceSymbols() {
+    assertThat(jsonMapper.readTree(codec.subscribe("mark_price", List.of("BTCUSD", "XAUTUSD"))))
+        .isEqualTo(
+            jsonMapper.readTree(
+                """
+                {"type":"subscribe","payload":{"channels":[
+                  {"name":"mark_price","symbols":["MARK:BTCUSD","MARK:XAUTUSD"]}]}}
+                """));
+  }
+
+  @Test
   void buildsOneSubscribeForSeveralKnownChannels() {
     assertThat(
             jsonMapper.readTree(
