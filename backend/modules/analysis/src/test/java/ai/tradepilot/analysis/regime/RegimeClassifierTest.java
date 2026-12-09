@@ -74,4 +74,19 @@ class RegimeClassifierTest {
     assertThat(classifier.classify(calculator.calculate(candles)).regime())
         .isEqualTo(MarketRegime.CHAOTIC);
   }
+
+  @Test
+  void classifyEachLabelsEveryCandleWithoutLookingAhead() {
+    List<Candle> candles =
+        TestCandles.fromPath(400, i -> 100 * Math.pow(1.003, i) * (1 + 0.002 * Math.sin(i)), 0.15);
+
+    List<RegimeAssessment> all = classifier.classifyEach(calculator.calculate(candles));
+    List<RegimeAssessment> cut =
+        classifier.classifyEach(calculator.calculate(candles.subList(0, 300)));
+
+    assertThat(all).hasSize(400);
+    assertThat(all.getFirst()).isNull();
+    assertThat(all.get(299)).isEqualTo(cut.get(299));
+    assertThat(all.getLast().regime()).isEqualTo(MarketRegime.TRENDING_UP);
+  }
 }
