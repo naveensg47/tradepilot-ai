@@ -2,10 +2,12 @@
 
 Phase 2b taught the app to say no. Phase 2c lets it say yes for real: an allowed signal becomes a
 **bracket order on the Delta testnet** in the same breath, and a background job keeps the app's
-records in line with what Delta actually did. The trade manager (moving the stop to break-even,
-trailing it, time stop, early exit) is the next part of 2c.
+records in line with what Delta actually did. The trade manager (section 7) then runs each open
+trade to its exit: partial exit and break-even at target 1, a trailing stop, a time stop, an early
+exit and a Close button.
 
-Decisions and alternatives: [ADR-0024](../adr/0024-phase-2c-bracket-orders.md). Test it on your
+Decisions and alternatives: [ADR-0024](../adr/0024-phase-2c-bracket-orders.md),
+[ADR-0026](../adr/0026-phase-2c-trade-manager.md). Test it on your
 machine: [testnet-trading.md](../setup/testnet-trading.md).
 
 ## 1. What got built, in the order to read it
@@ -120,3 +122,45 @@ Try it:
   the average result move on 15m versus 1h? Why can a higher hit rate still give a lower average?
 - `SELECT timeframe, count(*) FROM candle GROUP BY 1;` shows the three sizes being stored.
 - Read `DailyAiBudgetTest`: which test proves a restart keeps the day's spend?
+
+## 7. The trade manager (ADR-0026)
+Until now a trade could only end at its stop, its target or the kill switch. The trade manager adds
+the steps a careful trader takes by hand, without the emotions: take some profit at target 1, make
+the rest risk-free, let a winner run behind a trailing stop, give up on a trade that goes nowhere.
+
+Read it in this order:
+
+1. **`StopRules`**: five pure functions (reached, better, break-even, trailing, tightens). Each
+   works for longs and shorts through one number, the direction's sign (+1 or -1). There is no
+   `if (long) ... else ...` anywhere; the tests run both directions through the same lines.
+2. **`TradeManagement`**: the state per open trade, a small state machine:
+   `INITIAL -> BREAK_EVEN -> TRAILING`, and `EXITING` from any of them. It lives in its own table on
+   purpose: reconciliation writes every column of `trade`, so sharing a row would let one
+   overwrite the other.
+3. **`TradeManager`**: one loop every 2 seconds. Listeners for candle closes and new signals only
+   *note* what happened; the loop does every exchange call. That keeps the price thread fast and
+   puts every order in one place.
+
+Concepts worth noticing:
+
+- **Save, then send, then look up.** Every manager order is stored as pending *before* it goes to
+  Delta, with a client order id. If the answer is lost, the next pass asks Delta for that id
+  instead of sending again. The smoke run on the fake exchange caught a real bug here: the first
+  version cleared a filled close straight away, so the next pass, still seeing the trade open,
+  sent another close. Now a close stays pending until reconciliation records the trade closed.
+- **One lock, two writers.** Reconciliation reads Delta's position, then compares it with the
+  trade. If the manager took contracts off in between, it would see a "mismatch" that is not real.
+  `TradeLock` makes the two take turns. A lock is the simplest tool that works on one instance;
+  Phase 6 (several instances) would need a database lock instead.
+- **Edit, do not replace.** Moving the stop edits the existing stop order (`PUT /v2/orders`). The
+  alternative, cancel and place a new one, would leave a moment with no stop on the exchange.
+- **Ratchet.** A stop only moves if it tightens by at least one tick, and only if it stays 0.25 ATR
+  from the price. Rounding is always to the loose side, so rounding never pulls a stop closer than
+  intended.
+
+Try this:
+
+- In `TradeManagerTest`, change `trailAtrMultiple` in a copy of the defaults to 1.0 and see which
+  assertion fails and why.
+- Run the app against the fake exchange (see the PR) and watch `trade_event` fill up as you change
+  the price file: target 1, partial exit, stop moved, closed by hand.

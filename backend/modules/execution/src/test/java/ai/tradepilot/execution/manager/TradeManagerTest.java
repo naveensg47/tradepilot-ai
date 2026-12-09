@@ -1,0 +1,537 @@
+package ai.tradepilot.execution.manager;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.ExchangeOrder;
+import ai.tradepilot.common.domain.Instrument;
+import ai.tradepilot.common.domain.OrderRequest;
+import ai.tradepilot.common.domain.OrderSide;
+import ai.tradepilot.common.domain.OrderState;
+import ai.tradepilot.common.domain.OrderType;
+import ai.tradepilot.common.domain.StopKind;
+import ai.tradepilot.common.domain.Ticker;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeRejectedException;
+import ai.tradepilot.execution.autopilot.LivePriceBook;
+import ai.tradepilot.execution.trade.ExitReason;
+import ai.tradepilot.execution.trade.InMemoryTradeRepository;
+import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.execution.trade.TradeEventType;
+import ai.tradepilot.execution.trade.TradeLock;
+import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.marketdata.CandleClosedEvent;
+import ai.tradepilot.marketdata.live.TickerUpdatedEvent;
+import ai.tradepilot.signal.decision.Decision;
+import ai.tradepilot.signal.decision.SignalCreatedEvent;
+import ai.tradepilot.signal.decision.TradeSignal;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+/**
+ * Unit tests for {@link TradeManager}: a long BTC trade of 4 contracts entered at 96,000 with its
+ * stop at 95,000, target 1 at 97,000 and an ATR of 400 on 1-hour candles.
+ */
+class TradeManagerTest {
+
+  static final UUID USER = UUID.fromString("00000000-0000-0000-0000-000000000001");
+  static final Instant OPENED = Instant.parse("2026-12-09T10:05:00Z");
+  static final long STOP_ORDER = 888;
+
+  private final ExchangeGateway exchange = mock(ExchangeGateway.class);
+  private final InMemoryTradeRepository trades = new InMemoryTradeRepository();
+  private final InMemoryTradeManagementRepository plans = new InMemoryTradeManagementRepository();
+  private final LivePriceBook prices = new LivePriceBook();
+  private final MutableClock clock = new MutableClock(OPENED.plusSeconds(60));
+  private TradeManager manager;
+
+  @BeforeEach
+  void setUp() {
+    when(exchange.tradingConfigured()).thenReturn(true);
+    when(exchange.getInstrument("BTCUSD"))
+        .thenReturn(
+            new Instrument(
+                27,
+                "BTCUSD",
+                "perpetual_futures",
+                new BigDecimal("0.5"),
+                new BigDecimal("0.001"),
+                true));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopOrder()));
+    plans.seeds.put(9L, new PlanSeed(Timeframe.H1, new BigDecimal("97000"), new BigDecimal("400")));
+    manager =
+        new TradeManager(
+            exchange,
+            trades,
+            plans,
+            prices,
+            new TradeLock(),
+            TradeManagerSettings.defaults(),
+            clock);
+  }
+
+  @Test
+  void theFirstPassStartsThePlanFromTheSignal() {
+    ManagedTrade t = save(4);
+    price("96200");
+
+    manager.manageAll();
+
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.stage()).isEqualTo(ManagementStage.INITIAL);
+    assertThat(m.target1()).isEqualByComparingTo("97000");
+    assertThat(m.openContracts()).isEqualTo(4);
+    assertThat(m.stopNow()).isEqualByComparingTo("95000");
+    assertThat(m.timeStopAt()).isEqualTo(OPENED.plus(Duration.ofHours(24)));
+    assertThat(m.bestPrice()).isEqualByComparingTo("96200");
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  @Test
+  void target1TakesHalfOffAndMovesTheStopToBreakEven() {
+    ManagedTrade t = save(4);
+    price("97010");
+    when(exchange.placeOrder(any())).thenReturn(filled("tm1-" + t.id(), 2, "97005"));
+
+    manager.manageAll();
+
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange).placeOrder(sent.capture());
+    assertThat(sent.getValue().type()).isEqualTo(OrderType.MARKET);
+    assertThat(sent.getValue().side()).isEqualTo(OrderSide.SELL);
+    assertThat(sent.getValue().size()).isEqualTo(2);
+    assertThat(sent.getValue().reduceOnly()).isTrue();
+    assertThat(sent.getValue().clientOrderId()).isEqualTo("tm1-" + t.id());
+    // 96,000 + 0.1 % buffer for fees.
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("96096"));
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.stage()).isEqualTo(ManagementStage.BREAK_EVEN);
+    assertThat(m.openContracts()).isEqualTo(2);
+    assertThat(m.partialContracts()).isEqualTo(2);
+    assertThat(m.stopNow()).isEqualByComparingTo("96096");
+    assertThat(trades.events)
+        .extracting(e -> e.type())
+        .contains(TradeEventType.PARTIAL_EXIT, TradeEventType.STOP_MOVED);
+  }
+
+  @Test
+  void aOneContractTradeOnlyMovesItsStop() {
+    ManagedTrade t = save(1);
+    price("97010");
+
+    manager.manageAll();
+
+    verify(exchange, never()).placeOrder(any());
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("96096"));
+    assertThat(plans.rows.get(t.id()).stage()).isEqualTo(ManagementStage.BREAK_EVEN);
+  }
+
+  @Test
+  void theBreakEvenMoveWaitsWhileThePriceIsTooClose() {
+    ManagedTrade t = save(1);
+    price("97010");
+    manager.manageAll();
+    plans.save(
+        plans
+            .rows
+            .get(t.id())
+            .withStop(new BigDecimal("95000"), ManagementStage.INITIAL, clock.instant()));
+    price("96150"); // within 0.25 ATR (100) of 96,096
+    when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
+
+    manager.manageAll();
+
+    verify(exchange, times(1)).editStopPrice(any(), anyLong(), any());
+    assertThat(plans.rows.get(t.id()).stage()).isEqualTo(ManagementStage.INITIAL);
+  }
+
+  @Test
+  void theStopTrailsAtEachCandleCloseAndNeverLoosens() {
+    ManagedTrade t = save(2);
+    plans.save(managed(t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    price("97900");
+    manager.onCandleClosed(candleEvent(candle(OPENED.plus(Duration.ofHours(1)), "98000", "97500")));
+
+    manager.manageAll();
+    manager.manageAll(); // the same candle trails once
+
+    // 98,000 - 2 x 400.
+    verify(exchange, times(1)).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97200"));
+    assertThat(plans.rows.get(t.id()).stage()).isEqualTo(ManagementStage.TRAILING);
+
+    manager.onCandleClosed(candleEvent(candle(OPENED.plus(Duration.ofHours(2)), "97600", "97100")));
+    manager.manageAll();
+
+    verify(exchange, times(1)).editStopPrice(any(), anyLong(), any());
+    assertThat(plans.rows.get(t.id()).stopNow()).isEqualByComparingTo("97200");
+  }
+
+  @Test
+  void theTimeStopClosesATradeThatNeverReachedTarget1() {
+    ManagedTrade t = save(4);
+    price("96100");
+    manager.manageAll();
+    clock.set(OPENED.plus(Duration.ofHours(24)));
+    when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 4, "96100"));
+
+    manager.manageAll();
+
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange).placeOrder(sent.capture());
+    assertThat(sent.getValue().clientOrderId()).isEqualTo("tmx-" + t.id());
+    assertThat(sent.getValue().size()).isEqualTo(4);
+    assertThat(sent.getValue().reduceOnly()).isTrue();
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.stage()).isEqualTo(ManagementStage.EXITING);
+    assertThat(m.exitReason()).isEqualTo(ExitReason.TIME_STOP);
+    assertThat(m.hasPending()).isTrue();
+
+    // Until reconciliation records the close, the filled closing order is not sent again.
+    when(exchange.findOrder("tmx-" + t.id()))
+        .thenReturn(Optional.of(filled("tmx-" + t.id(), 4, "96100")));
+    manager.manageAll();
+    manager.manageAll();
+    verify(exchange, times(1)).placeOrder(any());
+  }
+
+  @Test
+  void anOppositeSignalClosesTheTradeEarly() {
+    ManagedTrade t = save(4);
+    price("96300");
+    when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 4, "96300"));
+    manager.onSignalCreated(new SignalCreatedEvent(signal(Direction.SHORT)));
+
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.EARLY_EXIT);
+    verify(exchange).placeOrder(any());
+  }
+
+  @Test
+  void aSignalInTheSameDirectionChangesNothing() {
+    save(4);
+    price("96300");
+    manager.onSignalCreated(new SignalCreatedEvent(signal(Direction.LONG)));
+
+    manager.manageAll();
+
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  @Test
+  void aLostPartialExitAnswerIsLookedUpThenTheStopMoves() {
+    ManagedTrade t = save(4);
+    price("97010");
+    when(exchange.placeOrder(any())).thenThrow(new IllegalStateException("timeout"));
+
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).pendingKind()).isEqualTo(PendingKind.PARTIAL);
+    verify(exchange, never()).editStopPrice(any(), anyLong(), any());
+
+    when(exchange.findOrder("tm1-" + t.id()))
+        .thenReturn(Optional.of(filled("tm1-" + t.id(), 2, "97000")));
+    manager.manageAll();
+
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.hasPending()).isFalse();
+    assertThat(m.openContracts()).isEqualTo(2);
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("96096"));
+    verify(exchange, times(1)).placeOrder(any());
+  }
+
+  @Test
+  void aRefusedCloseIsTriedThreeTimesThenLeftToTheExchangeStop() {
+    ManagedTrade t = save(4);
+    price("96100");
+    when(exchange.placeOrder(any()))
+        .thenThrow(new ExchangeRejectedException("no", "insufficient_margin"));
+
+    manager.closeByHand(USER, t.id());
+    manager.manageAll();
+    manager.manageAll();
+    manager.manageAll();
+
+    verify(exchange, times(3)).placeOrder(any());
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.stage()).isEqualTo(ManagementStage.INITIAL);
+    assertThat(m.exitReason()).isNull();
+  }
+
+  @Test
+  void closingByHandSendsAMarketClose() {
+    ManagedTrade t = save(4);
+    when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 4, "96100"));
+
+    String answer = manager.closeByHand(USER, t.id());
+
+    assertThat(answer).contains("market order");
+    assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.MANUAL);
+    assertThat(manager.closeByHand(USER, t.id())).contains("already being closed");
+    verify(exchange, times(1)).placeOrder(any());
+  }
+
+  @Test
+  void closingAWaitingEntryCancelsIt() {
+    ManagedTrade t = trades.insert(trade(TradeStatus.WAITING_FOR_ENTRY, 4)).orElseThrow();
+    t = t.withExchangeOrderId(777, OPENED);
+    trades.update(t);
+
+    manager.closeByHand(USER, t.id());
+
+    verify(exchange).cancelOrder("BTCUSD", 777);
+  }
+
+  @Test
+  void onlyTheOwnerCanCloseAndOnlyLiveTrades() {
+    ManagedTrade t = save(4);
+    assertThatThrownBy(() -> manager.closeByHand(UUID.randomUUID(), t.id()))
+        .isInstanceOf(NoSuchElementException.class);
+    trades.update(t.withStatus(TradeStatus.CLOSED, null, OPENED));
+    assertThatThrownBy(() -> manager.closeByHand(USER, t.id()))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void aShortTradeMovesItsStopDown() {
+    ManagedTrade t =
+        trades
+            .insert(
+                new ManagedTrade(
+                    null,
+                    2,
+                    10,
+                    USER,
+                    "BTCUSD",
+                    Direction.SHORT,
+                    TradeStatus.WAITING_FOR_ENTRY,
+                    "tp-2",
+                    778L,
+                    1,
+                    0,
+                    new BigDecimal("0.001"),
+                    new BigDecimal("96000"),
+                    new BigDecimal("97000"),
+                    new BigDecimal("93000"),
+                    null,
+                    null,
+                    null,
+                    null,
+                    new BigDecimal("0.5"),
+                    null,
+                    null,
+                    null,
+                    null,
+                    OPENED,
+                    OPENED,
+                    null,
+                    null,
+                    OPENED))
+            .orElseThrow();
+    t = t.opened(1, new BigDecimal("96000"), OPENED);
+    trades.update(t);
+    plans.seeds.put(
+        10L, new PlanSeed(Timeframe.M15, new BigDecimal("95000"), new BigDecimal("200")));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopOrder()));
+    price("94990");
+
+    manager.manageAll();
+
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("95904"));
+    assertThat(plans.rows.get(t.id()).timeStopAt()).isEqualTo(OPENED.plus(Duration.ofHours(6)));
+  }
+
+  /** Matches a price by value, whatever its scale. */
+  private static BigDecimal atPrice(String value) {
+    BigDecimal want = new BigDecimal(value);
+    return argThat(p -> p != null && p.compareTo(want) == 0);
+  }
+
+  /** Saves an open long trade of the given size. */
+  private ManagedTrade save(long contracts) {
+    ManagedTrade t = trades.insert(trade(TradeStatus.WAITING_FOR_ENTRY, contracts)).orElseThrow();
+    ManagedTrade open = t.opened(contracts, new BigDecimal("96000"), OPENED);
+    trades.update(open);
+    return open;
+  }
+
+  private static ManagedTrade trade(TradeStatus status, long contracts) {
+    return new ManagedTrade(
+        null,
+        1,
+        9,
+        USER,
+        "BTCUSD",
+        Direction.LONG,
+        status,
+        "tp-1",
+        null,
+        contracts,
+        0,
+        new BigDecimal("0.001"),
+        new BigDecimal("96000"),
+        new BigDecimal("95000"),
+        new BigDecimal("99000"),
+        null,
+        null,
+        null,
+        null,
+        new BigDecimal("0.5"),
+        null,
+        null,
+        null,
+        null,
+        OPENED,
+        OPENED,
+        null,
+        null,
+        OPENED);
+  }
+
+  private TradeManagement managed(long id, ManagementStage stage, String stop, long open) {
+    return new TradeManagement(
+        id,
+        Timeframe.H1,
+        new BigDecimal("97000"),
+        new BigDecimal("400"),
+        stage,
+        new BigDecimal(stop),
+        open,
+        new BigDecimal("97000"),
+        4 - open,
+        OPENED,
+        OPENED.plus(Duration.ofHours(24)),
+        null,
+        null,
+        null,
+        null,
+        0,
+        OPENED);
+  }
+
+  private void price(String mark) {
+    prices.onTicker(
+        new TickerUpdatedEvent(
+            new Ticker(
+                "BTCUSD",
+                new BigDecimal(mark),
+                new BigDecimal(mark),
+                null,
+                null,
+                null,
+                clock.instant())));
+  }
+
+  private static Candle candle(Instant open, String high, String low) {
+    return new Candle(
+        "BTCUSD",
+        Timeframe.H1,
+        open,
+        new BigDecimal(low),
+        new BigDecimal(high),
+        new BigDecimal(low),
+        new BigDecimal(high),
+        BigDecimal.ONE);
+  }
+
+  private static CandleClosedEvent candleEvent(Candle c) {
+    return new CandleClosedEvent(c, c.openTime());
+  }
+
+  private Decision signal(Direction direction) {
+    Decision d = mock(Decision.class);
+    TradeSignal s = mock(TradeSignal.class);
+    when(s.direction()).thenReturn(direction);
+    when(d.signal()).thenReturn(s);
+    when(d.symbol()).thenReturn("BTCUSD");
+    when(d.decidedAt()).thenReturn(clock.instant());
+    return d;
+  }
+
+  private static ExchangeOrder filled(String cid, long size, String price) {
+    return new ExchangeOrder(
+        950,
+        cid,
+        "BTCUSD",
+        OrderSide.SELL,
+        OrderType.MARKET,
+        size,
+        0,
+        null,
+        OrderState.FILLED,
+        OPENED,
+        new BigDecimal(price),
+        BigDecimal.ZERO,
+        true,
+        null);
+  }
+
+  private static ExchangeOrder stopOrder() {
+    return new ExchangeOrder(
+        STOP_ORDER,
+        null,
+        "BTCUSD",
+        OrderSide.SELL,
+        OrderType.MARKET,
+        4,
+        4,
+        null,
+        OrderState.PENDING,
+        OPENED,
+        null,
+        null,
+        true,
+        StopKind.STOP_LOSS);
+  }
+
+  /** A clock tests can move. */
+  static final class MutableClock extends Clock {
+    private Instant now;
+
+    MutableClock(Instant now) {
+      this.now = now;
+    }
+
+    void set(Instant instant) {
+      now = instant;
+    }
+
+    @Override
+    public ZoneId getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+      return this;
+    }
+
+    @Override
+    public Instant instant() {
+      return now;
+    }
+  }
+}

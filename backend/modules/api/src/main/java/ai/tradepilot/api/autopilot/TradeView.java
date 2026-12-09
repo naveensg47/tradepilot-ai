@@ -1,6 +1,7 @@
 package ai.tradepilot.api.autopilot;
 
 import ai.tradepilot.api.market.Decimals;
+import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import java.time.Instant;
 
@@ -30,6 +31,7 @@ import java.time.Instant;
  * @param entryExpiresAt when an unfilled entry is cancelled
  * @param openedAt when the entry fill was seen
  * @param closedAt when the close was seen
+ * @param plan where the trade manager has it, null before the entry fills
  */
 public record TradeView(
     long id,
@@ -53,10 +55,27 @@ public record TradeView(
     Instant createdAt,
     Instant entryExpiresAt,
     Instant openedAt,
-    Instant closedAt) {
+    Instant closedAt,
+    PlanView plan) {
 
-  /** Converts a stored trade. */
+  /**
+   * Converts a stored trade the manager has no state for.
+   *
+   * @param t the trade
+   * @return the view without a plan
+   */
   static TradeView from(ManagedTrade t) {
+    return from(t, null);
+  }
+
+  /**
+   * Converts a stored trade with the trade manager's state.
+   *
+   * @param t the trade
+   * @param m the manager's state, {@code null} when it has none
+   * @return the view
+   */
+  static TradeView from(ManagedTrade t, TradeManagement m) {
     return new TradeView(
         t.id(),
         t.decisionId(),
@@ -79,6 +98,43 @@ public record TradeView(
         t.createdAt(),
         t.entryExpiresAt(),
         t.openedAt(),
-        t.closedAt());
+        t.closedAt(),
+        m == null ? null : PlanView.from(m));
+  }
+
+  /**
+   * Where the trade manager has the trade (ADR-0026). Data only; the page words it.
+   *
+   * @param stage INITIAL, BREAK_EVEN, TRAILING or EXITING
+   * @param stopNow stop-loss on the exchange now
+   * @param target1 first target, where part is taken off and the stop goes to break-even
+   * @param openContracts contracts still open
+   * @param partialContracts contracts taken off at target 1
+   * @param target1HitAt when target 1 was reached, null before
+   * @param timeStopAt closed at market then if target 1 has not been reached
+   * @param exitReason why the manager is closing it, null when it is not
+   */
+  public record PlanView(
+      String stage,
+      String stopNow,
+      String target1,
+      long openContracts,
+      long partialContracts,
+      Instant target1HitAt,
+      Instant timeStopAt,
+      String exitReason) {
+
+    /** Builds the view from the manager's state. */
+    static PlanView from(TradeManagement m) {
+      return new PlanView(
+          m.stage().name(),
+          Decimals.text(m.stopNow()),
+          Decimals.text(m.target1()),
+          m.openContracts(),
+          m.partialContracts(),
+          m.target1HitAt(),
+          m.timeStopAt(),
+          m.exitReason() == null ? null : m.exitReason().name());
+    }
   }
 }

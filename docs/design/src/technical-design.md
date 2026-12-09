@@ -251,6 +251,16 @@ The `risk` module adds `PositionSizer` (fixed-fractional: `risk-pct` of equity a
 | `TradeReconciler` | Every 20 s: resolves lost answers by client id, fills, expiries (cancel after one candle), closes with exit price, fees and reason from the order history; detects unknown positions, size differences, missing exchange stops |
 | `ReconciliationStatus` | Implements the `risk` port `ExchangeSyncStatus`; the engine shows a mismatch as `PAUSED` |
 
+# Module design: `execution.manager` (Phase 2c part 2, ADR-0026)
+
+| Class | Responsibility |
+|---|---|
+| `TradeManager` | Every 2 s, for each open real trade under `TradeLock`: target 1 (1R) reached on the mark price takes half off with a reduce-only market order (`tm1-<trade>`) and moves the stop to entry + 0.1 %; after that, at each close of a candle of the signal's size, trails the stop 2 ATR behind the best price; closes at market (`tmx-<trade>`) on the time stop (24 candles without target 1), an opposite signal, or a close by hand. Listeners only note candle closes and signals |
+| `StopRules` | Pure price rules: reached, better, break-even and trailing stops rounded to the tick, `tightens` (stops never loosen), `safeDistance` (a moved stop stays 0.25 ATR from the price) |
+| `TradeManagement`, `TradeManagementRepository` / `JdbcTradeManagementRepository` | The `trade_management` row per open trade (stage, stop now, contracts open and taken off, best price, time-stop deadline, pending order); seeded from the signal (target 1, candle size, `atr14`) |
+| `TradeLock` (`execution.trade`) | One fair lock shared by a reconciliation pass and each manager action, so a partial exit never shows up as a size mismatch |
+| `TradeReconciler` (changes) | Compares Delta's size with the contracts still open; averages every exit fill; takes the reason from the last exit, refined by the manager (`TIME_STOP`, `EARLY_EXIT`, `MANUAL`, `BREAK_EVEN`, `TRAILING_STOP`) |
+
 # Module design: `marketdata.health` and `signal.checklist` (Phase 2b)
 
 | Class | Responsibility |
@@ -304,7 +314,8 @@ All need a signed-in user.
 | GET | `/api/v1/autopilot/checks?limit=` | Recent pre-trade checks with their vetoes and the mode they were made in |
 | GET / PUT | `/api/v1/autopilot/mode` | Trading mode and whether exchange orders are possible (with the reason when not); PUT `{"mode":"PAPER"\|"EXCHANGE"}`, `409` with the reason when exchange orders are not possible |
 | GET | `/api/v1/autopilot/trades?limit=` | Real trades, newest first (status, plan, fills, fees, result after fees) |
-| GET | `/api/v1/autopilot/trades/{id}` | One trade with its audit log; `404` for another account's trade |
+| GET | `/api/v1/autopilot/trades/{id}` | One trade with its audit log; `404` for another account's trade. Open trades carry `plan` (stage, stop now, target 1, contracts open and taken off, time-stop deadline) |
+| POST | `/api/v1/autopilot/trades/{id}/close` | Close by hand: market close of an open trade, or cancel of a waiting entry; `202` with a plain message, `404`, `409` when already finished, `502` when Delta is unreachable |
 | GET | `/api/v1/autopilot/exchange` | Live from Delta: wallet balance, positions, open orders including bracket legs; `error` in plain words when unreadable |
 | GET / PUT | `/api/v1/discipline` | Settings, limits and pending changes. PUT answers `200` (applied now) or `202` (looser, applies at reset); `400` outside the bounds |
 | GET / POST | `/api/v1/calendar/events` | Upcoming events; add one (title, time, impact) |
@@ -358,6 +369,8 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | `V9__create_discipline_tables.sql` | `discipline_profile`, `pending_setting_change`, `discipline_event` | Each account's limits (with CHECK caps the code cannot exceed), loosenings waiting for the reset (one per setting), and an append-only log of every trip, veto, change, kill and resume. |
 | `V10__create_pre_trade_check.sql` | `pre_trade_check` | The gate's verdict for each signal and account: allowed, state, vetoes (JSONB) and allowed risk. Explains why a signal was or was not taken, and feeds the paper ledger. |
 | `V11__create_trade_tables.sql` | `trading_account`, `trade`, `trade_event`, `pre_trade_check.trading_mode` | Each account's mode (one exchange account, partial unique index); every real bracket order with its plan, fills, fees, result and exit reason (unique per check and per client order id); an append-only audit log of every step; the mode each check was made in. |
+| `V12__create_signal_timeframe.sql` | `signal_timeframe` | The candle size each instrument's signals use (15m, 1h, 4h), who chose it and when (ADR-0025). |
+| `V13__create_trade_management.sql` | `trade_management` | The trade manager's state per open trade: stage, stop on the exchange now, contracts open and taken off, best price, time-stop deadline, an order whose answer is awaited and why it is closing. A table of its own so the manager and reconciliation never overwrite each other. |
 
 **Migration rules.** Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 
@@ -385,6 +398,7 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.signal.default-timeframe` / `default-timeframes` | 1h / BTCUSD: 15m (until chosen in Settings › Signals) | - |
 | `tradepilot.signal.target-check.points` / `days` / `max-hold-bars` | BTCUSD 200, XAUTUSD 8 / 90 / 24 | - |
 | `tradepilot.marketdata.health.max-lag-p95` / `window` / `max-silence` / `max-clock-ahead` / `slow-ack` / `max-slow-acks-per-hour` / `recover-after` | 1000 ms / 10 s / 5 s / 500 ms / 3 s / 3 / 30 s | - |
+| `tradepilot.trading.manager.enabled` / `every` / `partial-fraction` / `break-even-buffer-pct` / `trail-atr-multiple` / `min-stop-gap-atr` / `time-stop-bars` / `max-exit-attempts` / `pending-give-up-after` | true / 2 s / 0.5 / 0.1 % / 2.0 / 0.25 / 24 / 3 / 2 min | `TRADEPILOT_TRADING_MANAGER_ENABLED` |
 | `tradepilot.discipline.reset-zone` / `max-decision-age` / `max-tick-age` / `evaluate-every` | Asia/Kolkata / 60 s / 5 s / 15 s | - |
 
 **Profiles.** `local` turns on DEBUG logs for `ai.tradepilot`. `json-logs` switches console logs to structured ECS JSON for deployed environments.

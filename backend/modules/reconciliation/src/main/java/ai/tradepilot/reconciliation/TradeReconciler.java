@@ -7,9 +7,12 @@ import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.execution.autopilot.LivePriceBook;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingProperties;
+import ai.tradepilot.execution.manager.TradeManagement;
+import ai.tradepilot.execution.manager.TradeManagementRepository;
 import ai.tradepilot.execution.trade.ExitReason;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeEventType;
+import ai.tradepilot.execution.trade.TradeLock;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.execution.trade.TradeStatus;
 import java.math.BigDecimal;
@@ -67,6 +70,8 @@ public class TradeReconciler {
   private final LivePriceBook prices;
   private final TradingProperties properties;
   private final Clock clock;
+  private final TradeManagementRepository plans;
+  private final TradeLock lock;
   private int failedReads;
 
   /**
@@ -77,6 +82,8 @@ public class TradeReconciler {
    * @param prices newest live prices (estimated exit when history has none)
    * @param properties timeouts and the stop requirement
    * @param clock time source
+   * @param plans the trade manager's state (open size after a partial exit, why it closed)
+   * @param lock lock shared with the trade manager
    */
   public TradeReconciler(
       ExchangeGateway exchange,
@@ -85,7 +92,9 @@ public class TradeReconciler {
       ReconciliationStatus status,
       LivePriceBook prices,
       TradingProperties properties,
-      Clock clock) {
+      Clock clock,
+      TradeManagementRepository plans,
+      TradeLock lock) {
     this.exchange = exchange;
     this.trades = trades;
     this.accounts = accounts;
@@ -93,6 +102,8 @@ public class TradeReconciler {
     this.prices = prices;
     this.properties = properties;
     this.clock = clock;
+    this.plans = plans;
+    this.lock = lock;
   }
 
   /** Scheduled entry point; never throws, so the schedule keeps running. */
@@ -108,8 +119,13 @@ public class TradeReconciler {
     }
   }
 
-  /** One reconciliation pass. */
+  /** One reconciliation pass, under the lock shared with the trade manager. */
   public synchronized void reconcile() {
+    lock.run(this::pass);
+  }
+
+  /** The body of one pass. */
+  private void pass() {
     Optional<UUID> exchangeAccount = accounts.exchangeAccount();
     List<ManagedTrade> live = trades.findLive();
     Set<UUID> users = new LinkedHashSet<>();
@@ -320,7 +336,7 @@ public class TradeReconciler {
       exited += qty;
       remaining -= qty;
       fees = fees.add(nz(o.commission()));
-      reason = reason == null ? reasonOf(o) : reason;
+      reason = reasonOf(o); // The last exit closed the position.
     }
     BigDecimal exitPrice;
     String note = null;
@@ -336,6 +352,7 @@ public class TradeReconciler {
           trade.id(),
           exitPrice);
     }
+    reason = managedReason(trade, reason);
     BigDecimal value =
         trade.contractValue() != null
             ? trade.contractValue()
@@ -362,6 +379,28 @@ public class TradeReconciler {
         exitPrice,
         pnl,
         fees);
+  }
+
+  /**
+   * Refines the reason with the trade manager's state: a close it sent carries its own reason, and
+   * a stop-loss fill after it moved the stop was a break-even or trailing stop.
+   */
+  private ExitReason managedReason(ManagedTrade trade, ExitReason fromFills) {
+    Optional<TradeManagement> m = plans.find(trade.id());
+    if (m.isEmpty()) {
+      return fromFills;
+    }
+    if (m.get().exitReason() != null && (fromFills == ExitReason.OTHER || fromFills == null)) {
+      return m.get().exitReason();
+    }
+    if (fromFills == ExitReason.STOP_LOSS) {
+      return switch (m.get().stage()) {
+        case BREAK_EVEN -> ExitReason.BREAK_EVEN;
+        case TRAILING -> ExitReason.TRAILING_STOP;
+        default -> fromFills;
+      };
+    }
+    return fromFills;
   }
 
   /** Works out what an exit order was. */
@@ -403,9 +442,11 @@ public class TradeReconciler {
       if (p.isEmpty()) {
         continue; // Closed since the read; the next pass records the close.
       }
-      if (Math.abs(p.get().size()) != t.filledContracts()) {
+      long expected =
+          plans.find(t.id()).map(TradeManagement::openContracts).orElse(t.filledContracts());
+      if (Math.abs(p.get().size()) != expected) {
         return "Delta shows %d %s contracts, but the app's trade has %d."
-            .formatted(Math.abs(p.get().size()), t.symbol(), t.filledContracts());
+            .formatted(Math.abs(p.get().size()), t.symbol(), expected);
       }
       boolean stopped =
           openOrders.stream().anyMatch(o -> o.symbol().equals(t.symbol()) && o.isStopLoss());

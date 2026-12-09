@@ -1,0 +1,127 @@
+package ai.tradepilot.execution.manager;
+
+import ai.tradepilot.common.domain.Direction;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+/**
+ * The trade manager's price arithmetic, kept pure so each rule can be tested on its own. Every
+ * function works for both directions through the direction's sign: +1 for a long, -1 for a short.
+ */
+final class StopRules {
+
+  private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+
+  /** Not instantiable. */
+  private StopRules() {}
+
+  /**
+   * Has the price reached a level in the trade's favour?
+   *
+   * @param direction long or short
+   * @param price current price
+   * @param level the level, for example target 1
+   * @return {@code true} at or beyond the level
+   */
+  static boolean reached(Direction direction, BigDecimal price, BigDecimal level) {
+    return price.subtract(level).signum() * direction.sign() >= 0;
+  }
+
+  /**
+   * The more favourable of two prices for the trade (higher for a long, lower for a short).
+   *
+   * @param direction long or short
+   * @param a one price
+   * @param b another price
+   * @return the better one
+   */
+  static BigDecimal better(Direction direction, BigDecimal a, BigDecimal b) {
+    return a.subtract(b).signum() * direction.sign() >= 0 ? a : b;
+  }
+
+  /**
+   * The break-even stop: the entry plus a small buffer for fees, on the profit side, rounded to the
+   * tick away from the entry.
+   *
+   * @param direction long or short
+   * @param entry average entry price
+   * @param bufferPct buffer in percent of the entry
+   * @param tick price increment
+   * @return the stop price
+   */
+  static BigDecimal breakEven(
+      Direction direction, BigDecimal entry, BigDecimal bufferPct, BigDecimal tick) {
+    BigDecimal buffer = entry.multiply(bufferPct).divide(HUNDRED, 12, RoundingMode.HALF_UP);
+    BigDecimal raw = entry.add(buffer.multiply(BigDecimal.valueOf(direction.sign())));
+    return toTick(
+        raw, tick, direction == Direction.LONG ? RoundingMode.CEILING : RoundingMode.FLOOR);
+  }
+
+  /**
+   * The trailing stop: a fixed number of ATRs behind the best price, rounded to the tick on the
+   * loose side (so rounding never pulls it closer than intended).
+   *
+   * @param direction long or short
+   * @param best most favourable price seen
+   * @param atr average true range
+   * @param multiple ATRs behind
+   * @param tick price increment
+   * @return the stop price
+   */
+  static BigDecimal trailing(
+      Direction direction, BigDecimal best, BigDecimal atr, BigDecimal multiple, BigDecimal tick) {
+    BigDecimal raw =
+        best.subtract(atr.multiply(multiple).multiply(BigDecimal.valueOf(direction.sign())));
+    return toTick(
+        raw, tick, direction == Direction.LONG ? RoundingMode.FLOOR : RoundingMode.CEILING);
+  }
+
+  /**
+   * Is a new stop tighter than the current one, by at least one tick? Stops only ever move in the
+   * trade's favour.
+   *
+   * @param direction long or short
+   * @param current stop now
+   * @param candidate proposed stop
+   * @param tick price increment
+   * @return {@code true} when the move tightens the stop
+   */
+  static boolean tightens(
+      Direction direction, BigDecimal current, BigDecimal candidate, BigDecimal tick) {
+    return candidate
+            .subtract(current)
+            .multiply(BigDecimal.valueOf(direction.sign()))
+            .compareTo(tick)
+        >= 0;
+  }
+
+  /**
+   * Is a stop far enough from the price that the exchange will not trigger it the moment it moves?
+   *
+   * @param direction long or short
+   * @param price current price
+   * @param stop proposed stop
+   * @param minGap smallest distance allowed
+   * @return {@code true} when the stop is on the losing side of the price by at least the gap
+   */
+  static boolean safeDistance(
+      Direction direction, BigDecimal price, BigDecimal stop, BigDecimal minGap) {
+    return price.subtract(stop).multiply(BigDecimal.valueOf(direction.sign())).compareTo(minGap)
+        >= 0;
+  }
+
+  /**
+   * Rounds a price to a whole number of ticks.
+   *
+   * @param price the price
+   * @param tick price increment
+   * @param mode rounding direction
+   * @return the rounded price
+   */
+  static BigDecimal toTick(BigDecimal price, BigDecimal tick, RoundingMode mode) {
+    if (tick == null || tick.signum() <= 0) {
+      return price;
+    }
+    return price.divide(tick, 0, mode).multiply(tick).stripTrailingZeros();
+  }
+}

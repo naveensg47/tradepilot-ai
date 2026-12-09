@@ -13,6 +13,7 @@ import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.common.exchange.ExchangeRejectedException;
 import ai.tradepilot.exchange.delta.dto.DeltaCancelOrderBody;
 import ai.tradepilot.exchange.delta.dto.DeltaCandleDto;
+import ai.tradepilot.exchange.delta.dto.DeltaEditStopBody;
 import ai.tradepilot.exchange.delta.dto.DeltaLeverageBody;
 import ai.tradepilot.exchange.delta.dto.DeltaOrderDto;
 import ai.tradepilot.exchange.delta.dto.DeltaPositionDto;
@@ -213,6 +214,26 @@ public class DeltaExchangeGateway implements ExchangeGateway {
             client.typeOf(DeltaOrderDto.class));
     ExchangeOrder order = DeltaMapper.toOrder(dto);
     log.info("Order {} is now {}", order.exchangeOrderId(), order.state());
+    return order;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Signed {@code PUT /v2/orders} with the order id, product id and new {@code stop_price}.
+   */
+  @Override
+  public ExchangeOrder editStopPrice(String symbol, long exchangeOrderId, BigDecimal stopPrice) {
+    Instrument instrument = getInstrument(symbol);
+    String price = stopPrice.stripTrailingZeros().toPlainString();
+    log.info("Moving stop order {} on {} to {}", exchangeOrderId, instrument.symbol(), price);
+    DeltaOrderDto dto =
+        client.put(
+            "/v2/orders",
+            new DeltaEditStopBody(exchangeOrderId, instrument.exchangeId(), price),
+            client.typeOf(DeltaOrderDto.class));
+    ExchangeOrder order = DeltaMapper.toOrder(dto);
+    log.info("Stop order {} is now {}", order.exchangeOrderId(), order.state());
     return order;
   }
 

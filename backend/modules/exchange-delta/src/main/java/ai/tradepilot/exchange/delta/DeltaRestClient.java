@@ -143,6 +143,21 @@ public class DeltaRestClient {
     return withRetry(() -> execute(HttpMethod.DELETE, path, "", json, true, resultType));
   }
 
+  /**
+   * Performs a signed PUT with a JSON body. Retried, because setting a value twice gives the same
+   * result.
+   *
+   * @param path path including {@code /v2}
+   * @param body request body, serialised to JSON
+   * @param resultType type of {@code result}
+   * @param <T> result type
+   * @return the deserialised result
+   */
+  public <T> T put(String path, Object body, JavaType resultType) {
+    String json = jsonMapper.writeValueAsString(body);
+    return withRetry(() -> execute(HttpMethod.PUT, path, "", json, true, resultType));
+  }
+
   /** Returns a result type for a single object of {@code type}. */
   public JavaType typeOf(Class<?> type) {
     return jsonMapper.getTypeFactory().constructType(type);

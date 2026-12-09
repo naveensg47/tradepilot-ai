@@ -2,17 +2,21 @@ package ai.tradepilot.api.autopilot;
 
 import ai.tradepilot.api.market.Decimals;
 import ai.tradepilot.common.domain.Position;
+import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.execution.autopilot.TradingProperties;
 import ai.tradepilot.execution.autopilot.WalletEquity;
+import ai.tradepilot.execution.manager.TradeManagementRepository;
+import ai.tradepilot.execution.manager.TradeManager;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeRepository;
 import java.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -20,18 +24,20 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Real trades (Phase 2c, ADR-0024): the account's trading mode, the trades the autopilot sent, and
- * what the exchange shows right now. There is deliberately no endpoint to place, move or cancel an
- * order by hand: manual trading arrives in Phase 4 behind the same discipline layer, and the kill
- * switch already closes everything.
+ * what the exchange shows right now, and a close by hand (ADR-0026). There is deliberately no
+ * endpoint to place or loosen an order by hand: manual trading arrives in Phase 4 behind the same
+ * discipline layer. Closing is allowed at any time because it only lowers risk.
  */
 @RestController
 @RequestMapping("/api/v1/autopilot")
@@ -46,6 +52,8 @@ public class TradesController {
   private final WalletEquity wallet;
   private final TradingProperties properties;
   private final Clock clock;
+  private final TradeManagementRepository plans;
+  private final TradeManager manager;
 
   /**
    * @param accounts trading modes
@@ -54,6 +62,8 @@ public class TradesController {
    * @param wallet wallet balance
    * @param properties settlement asset
    * @param clock time source
+   * @param plans the trade manager's state per trade
+   * @param manager closes a trade by hand
    */
   public TradesController(
       TradingAccountService accounts,
@@ -61,13 +71,17 @@ public class TradesController {
       ExchangeGateway exchange,
       WalletEquity wallet,
       TradingProperties properties,
-      Clock clock) {
+      Clock clock,
+      TradeManagementRepository plans,
+      TradeManager manager) {
     this.accounts = accounts;
     this.trades = trades;
     this.exchange = exchange;
     this.wallet = wallet;
     this.properties = properties;
     this.clock = clock;
+    this.plans = plans;
+    this.manager = manager;
   }
 
   /**
@@ -120,7 +134,7 @@ public class TradesController {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "limit must be between 1 and " + MAX_TRADES);
     }
-    return trades.recent(Accounts.of(principal), limit).stream().map(TradeView::from).toList();
+    return trades.recent(Accounts.of(principal), limit).stream().map(this::view).toList();
   }
 
   /**
@@ -140,7 +154,7 @@ public class TradesController {
             .filter(x -> x.userId().equals(user))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such trade"));
     return new TradeDetailView(
-        TradeView.from(t), trades.events(id).stream().map(TradeDetailView.Step::from).toList());
+        view(t), trades.events(id).stream().map(TradeDetailView.Step::from).toList());
   }
 
   /**
@@ -179,6 +193,41 @@ public class TradesController {
     }
   }
 
+  /**
+   * Closes a trade by hand: an open position at market, a waiting entry by cancelling it.
+   * Reconciliation records the close with its fills and fees a few seconds later.
+   *
+   * @param principal signed-in user
+   * @param id trade id
+   * @return what was done, in plain words
+   * @throws ResponseStatusException 404 when it does not exist or belongs to another account, 409
+   *     when it is already finished, 502 when Delta could not be reached
+   */
+  @PostMapping("/trades/{id}/close")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  public CloseView close(Principal principal, @PathVariable long id) {
+    UUID user = Accounts.of(principal);
+    try {
+      String done = manager.closeByHand(user, id);
+      log.info("User {} closed trade {} by hand: {}", user, id, done);
+      return new CloseView(done);
+    } catch (NoSuchElementException e) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such trade");
+    } catch (IllegalStateException e) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
+    } catch (ExchangeException e) {
+      log.warn("Close of trade {} failed at the exchange: {}", id, e.getMessage());
+      throw new ResponseStatusException(
+          HttpStatus.BAD_GATEWAY,
+          "Could not reach Delta. The stop-loss on Delta still protects the trade.");
+    }
+  }
+
+  /** A trade with the manager's state. */
+  private TradeView view(ManagedTrade t) {
+    return TradeView.from(t, plans.find(t.id()).orElse(null));
+  }
+
   /** Builds the mode view. */
   private TradingModeView view(UUID user) {
     Optional<String> blocker = accounts.exchangeBlocker(user);
@@ -202,4 +251,11 @@ public class TradesController {
    * @param mode PAPER or EXCHANGE
    */
   public record ModeRequest(String mode) {}
+
+  /**
+   * Answer of {@code POST /trades/{id}/close}.
+   *
+   * @param message what was done, in plain words
+   */
+  public record CloseView(String message) {}
 }
