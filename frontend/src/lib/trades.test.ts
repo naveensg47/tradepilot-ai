@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { Trade } from '../api/autopilotTypes'
-import { runningCount, stepText, tradeHeadline, tradeResult, tradeTone } from './trades'
+import type { Trade, TradePlan } from '../api/autopilotTypes'
+import {
+  canClose,
+  currentStop,
+  planLine,
+  runningCount,
+  stepText,
+  tradeHeadline,
+  tradeResult,
+  tradeTone,
+} from './trades'
 
 /** A long BTC trade, overridable per test. */
 function trade(overrides: Partial<Trade> = {}): Trade {
@@ -27,6 +36,22 @@ function trade(overrides: Partial<Trade> = {}): Trade {
     entryExpiresAt: '2026-12-09T12:00:00Z',
     openedAt: null,
     closedAt: null,
+    plan: null,
+    ...overrides,
+  }
+}
+
+/** The manager's plan for a 4-contract trade, overridable per test. */
+function plan(overrides: Partial<TradePlan> = {}): TradePlan {
+  return {
+    stage: 'INITIAL',
+    stopNow: '95000',
+    target1: '97000',
+    openContracts: 4,
+    partialContracts: 0,
+    target1HitAt: null,
+    timeStopAt: '2026-12-09T16:00:00Z',
+    exitReason: null,
     ...overrides,
   }
 }
@@ -70,5 +95,48 @@ describe('trades', () => {
     )
     expect(stepText('SENT', 'cid tp-7')).toBe('Sent to Delta: cid tp-7')
     expect(stepText('SENT', '')).toBe('Sent to Delta')
+  })
+
+  it('says what the trade manager does next', () => {
+    const now = Date.parse('2026-12-09T11:00:00Z')
+    const open = (p: Partial<TradePlan>) => trade({ status: 'OPEN', plan: plan(p) })
+    expect(planLine(open({}), now)).toMatch(
+      /^Next: at 97,000(\.00)? the app takes 2 of 4 contracts off and moves the stop to break-even\. If .* is not reached by .*, it closes the trade\.$/,
+    )
+    expect(planLine(open({ openContracts: 1 }), now)).toContain(
+      'the app moves the stop to break-even',
+    )
+    expect(
+      planLine(open({ stage: 'BREAK_EVEN', stopNow: '96096', partialContracts: 2 }), now),
+    ).toMatch(/^2 contracts taken off at target 1\. The stop is at the entry price plus fees/)
+    expect(planLine(open({ stage: 'TRAILING', stopNow: '97200' }), now)).toContain(
+      'it is at 97,200',
+    )
+    expect(planLine(open({ stage: 'EXITING', exitReason: 'MANUAL' }), now)).toBe(
+      'Closing at market: you asked to close it. Delta confirms within about 20 seconds.',
+    )
+    expect(planLine(trade({ plan: plan() }), now)).toBeNull()
+  })
+
+  it('shows the stop on Delta now and when Close applies', () => {
+    expect(currentStop(trade())).toBe('95000')
+    expect(currentStop(trade({ status: 'OPEN', plan: plan({ stopNow: '96096' }) }))).toBe('96096')
+    expect(currentStop(trade({ status: 'CLOSED', plan: plan({ stopNow: '96096' }) }))).toBe('95000')
+    expect(canClose(trade())).toBe(true)
+    expect(canClose(trade({ status: 'OPEN', plan: plan() }))).toBe(true)
+    expect(canClose(trade({ status: 'OPEN', plan: plan({ stage: 'EXITING' }) }))).toBe(false)
+    expect(canClose(trade({ status: 'CLOSED' }))).toBe(false)
+  })
+
+  it('names the new exit reasons and steps', () => {
+    expect(
+      tradeResult(trade({ status: 'CLOSED', exitReason: 'TRAILING_STOP', pnl: '58.9' })).text,
+    ).toBe('Trailing stop hit · won $58.90')
+    expect(stepText('STOP_MOVED', 'Stop moved to break-even: 95000 to 96096.')).toBe(
+      'Stop moved to break-even: 95000 to 96096.',
+    )
+    expect(stepText('PARTIAL_EXIT', 'Took 2 of 4 contracts off at 97010; 2 stay open.')).toBe(
+      'Target 1: Took 2 of 4 contracts off at 97010; 2 stay open.',
+    )
   })
 })
