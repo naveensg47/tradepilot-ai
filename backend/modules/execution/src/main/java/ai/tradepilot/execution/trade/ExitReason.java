@@ -8,6 +8,16 @@ public enum ExitReason {
   TAKE_PROFIT,
   /** The kill switch closed it. */
   KILL_SWITCH,
+  /** The stop-loss filled after the trade manager moved it to the entry price. */
+  BREAK_EVEN,
+  /** The stop-loss filled after the trade manager trailed it behind the price. */
+  TRAILING_STOP,
+  /** The trade manager closed it: target 1 did not come within the time allowed. */
+  TIME_STOP,
+  /** The trade manager closed it: the AI saw a setup in the other direction. */
+  EARLY_EXIT,
+  /** Closed by hand from the app. */
+  MANUAL,
   /** Something else closed it, for example by hand on the exchange. */
   OTHER
 }

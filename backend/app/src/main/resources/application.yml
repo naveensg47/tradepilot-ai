@@ -175,6 +175,21 @@ tradepilot:
     give-up-after: 2m
     # Pause new trades when an open trade has no stop-loss order on Delta.
     require-exchange-stop: true
+    # Trade manager (ADR-0026): runs each open trade to its exit. Stops only ever tighten.
+    manager:
+      enabled: true
+      every: 2s
+      # At target 1 (1R): take this share off and move the stop to entry + buffer (covers fees).
+      partial-fraction: 0.5
+      break-even-buffer-pct: 0.1
+      # After target 1 the stop trails this many ATRs behind the best price, at each candle close.
+      trail-atr-multiple: 2.0
+      # A moved stop keeps at least this many ATRs from the price.
+      min-stop-gap-atr: 0.25
+      # Close at market when target 1 has not come after this many candles of the signal's size.
+      time-stop-bars: 24
+      max-exit-attempts: 3
+      pending-give-up-after: 2m
 
 logging:
   level:

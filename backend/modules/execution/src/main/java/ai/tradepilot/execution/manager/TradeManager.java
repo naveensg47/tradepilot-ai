@@ -1,0 +1,584 @@
+package ai.tradepilot.execution.manager;
+
+import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.ExchangeOrder;
+import ai.tradepilot.common.domain.OrderRequest;
+import ai.tradepilot.common.domain.OrderState;
+import ai.tradepilot.common.domain.OrderType;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeRejectedException;
+import ai.tradepilot.execution.autopilot.LivePriceBook;
+import ai.tradepilot.execution.trade.ExitReason;
+import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.execution.trade.TradeEventType;
+import ai.tradepilot.execution.trade.TradeLock;
+import ai.tradepilot.execution.trade.TradeRepository;
+import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.marketdata.CandleClosedEvent;
+import ai.tradepilot.signal.decision.Decision;
+import ai.tradepilot.signal.decision.SignalCreatedEvent;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+
+/**
+ * Runs each open real trade to its exit (ADR-0026). The stop-loss and take-profit placed with the
+ * entry stay on the exchange the whole time; the manager only ever tightens the stop or closes the
+ * trade earlier, which lowers risk:
+ *
+ * <ol>
+ *   <li><b>Target 1</b> (1R): take part of the position off at market (half by default, when there
+ *       are at least two contracts) and move the stop to break-even plus fees.
+ *   <li><b>Trailing stop</b>: at each candle close after target 1, move the stop to a fixed number
+ *       of ATRs behind the best price, if that is tighter.
+ *   <li><b>Time stop</b>: close at market when target 1 has not come within a number of candles.
+ *   <li><b>Early exit</b>: close at market when the AI's next signal on the instrument points the
+ *       other way.
+ *   <li><b>Close by hand</b> from the app, at any time.
+ * </ol>
+ *
+ * <p>It works in one loop every two seconds on the newest live price (the mark price, which Delta's
+ * stops trigger on). Event listeners only note candle closes and new signals; every call to the
+ * exchange happens in the loop or a close by hand, under the {@link TradeLock} shared with
+ * reconciliation. Every order is saved before it is sent and carries a client order id, so a lost
+ * answer is looked up, never sent twice. Reconciliation still records the close itself, with the
+ * fills, fees and reason.
+ */
+@Service
+public class TradeManager {
+
+  private static final Logger log = LoggerFactory.getLogger(TradeManager.class);
+
+  /** Client order id prefix of the partial exit at target 1. */
+  public static final String PARTIAL_PREFIX = "tm1-";
+
+  /** Client order id prefix of a closing order. */
+  public static final String EXIT_PREFIX = "tmx-";
+
+  private final ExchangeGateway exchange;
+  private final TradeRepository trades;
+  private final TradeManagementRepository plans;
+  private final LivePriceBook prices;
+  private final TradeLock lock;
+  private final TradeManagerSettings settings;
+  private final Clock clock;
+
+  /** Newest closed candle per instrument and candle size, applied by the loop (trailing stop). */
+  private final Map<String, Candle> closedCandles = new ConcurrentHashMap<>();
+
+  /** Newest signal per instrument, applied by the loop (early exit). */
+  private final Map<String, NewSignal> newSignals = new ConcurrentHashMap<>();
+
+  /** Last candle whose close was applied to each trade, so one candle trails once. */
+  private final Map<Long, Instant> trailedCandle = new ConcurrentHashMap<>();
+
+  /**
+   * @param exchange the trading venue
+   * @param trades trade store and audit log
+   * @param plans the manager's state per trade
+   * @param prices newest live prices
+   * @param lock lock shared with reconciliation
+   * @param settings the rules' numbers
+   * @param clock time source
+   */
+  public TradeManager(
+      ExchangeGateway exchange,
+      TradeRepository trades,
+      TradeManagementRepository plans,
+      LivePriceBook prices,
+      TradeLock lock,
+      TradeManagerSettings settings,
+      Clock clock) {
+    this.exchange = exchange;
+    this.trades = trades;
+    this.plans = plans;
+    this.prices = prices;
+    this.lock = lock;
+    this.settings = settings;
+    this.clock = clock;
+  }
+
+  /**
+   * Notes a closed candle for the trailing stop; returns at once.
+   *
+   * @param event the candle close
+   */
+  @EventListener
+  public void onCandleClosed(CandleClosedEvent event) {
+    Candle c = event.candle();
+    closedCandles.put(key(c.symbol(), c.timeframe().code()), c);
+  }
+
+  /**
+   * Notes a new signal for the early exit; returns at once.
+   *
+   * @param event the stored decision with its signal
+   */
+  @EventListener
+  public void onSignalCreated(SignalCreatedEvent event) {
+    Decision d = event.decision();
+    if (d.signal() != null) {
+      newSignals.put(d.symbol(), new NewSignal(d.signal().direction(), d.decidedAt()));
+    }
+  }
+
+  /** Scheduled entry point; never throws, so the schedule keeps running. */
+  @Scheduled(
+      initialDelayString = "${tradepilot.trading.manager.initial-delay:15s}",
+      fixedDelayString = "${tradepilot.trading.manager.every:2s}")
+  public void run() {
+    if (!settings.enabled()) {
+      return;
+    }
+    try {
+      manageAll();
+    } catch (RuntimeException e) {
+      log.error("Trade manager pass failed", e);
+    }
+  }
+
+  /** One pass over every open trade. */
+  public void manageAll() {
+    List<ManagedTrade> open =
+        trades.findLive().stream().filter(t -> t.status() == TradeStatus.OPEN).toList();
+    if (open.isEmpty() || !exchange.tradingConfigured()) {
+      return;
+    }
+    for (ManagedTrade t : open) {
+      try {
+        lock.run(() ->
+            trades
+                .find(t.id())
+                .filter(x -> x.status() == TradeStatus.OPEN)
+                .ifPresent(this::manage));
+      } catch (RuntimeException e) {
+        log.error("Could not manage trade {} ({})", t.id(), t.symbol(), e);
+      }
+    }
+    newSignals
+        .entrySet()
+        .removeIf(e -> open.stream().noneMatch(t -> t.symbol().equals(e.getKey())));
+  }
+
+  /**
+   * Closes a trade by hand: an open position at market, a waiting entry by cancelling it. Always
+   * allowed, because it lowers risk.
+   *
+   * @param userId account asking
+   * @param tradeId the trade
+   * @return what was done, in plain words
+   * @throws NoSuchElementException when the trade does not exist or belongs to another account
+   * @throws IllegalStateException when the trade is not open or waiting for its entry
+   */
+  public String closeByHand(UUID userId, long tradeId) {
+    return lock.call(() -> {
+      ManagedTrade t =
+          trades
+              .find(tradeId)
+              .filter(x -> x.userId().equals(userId))
+              .orElseThrow(() -> new NoSuchElementException("No such trade"));
+      Instant now = clock.instant();
+      if (t.status() == TradeStatus.WAITING_FOR_ENTRY && t.exchangeOrderId() != null) {
+        exchange.cancelOrder(t.symbol(), t.exchangeOrderId());
+        trades.appendEvent(t.id(), TradeEventType.CANCELLED, "Entry order cancelled by hand.", now);
+        log.info("Trade {} {}: waiting entry cancelled by hand", t.id(), t.symbol());
+        return "The entry order was cancelled.";
+      }
+      if (t.status() != TradeStatus.OPEN) {
+        throw new IllegalStateException("Only an open trade or a waiting entry can be closed.");
+      }
+      TradeManagement m = planFor(t).withAttemptsReset(now);
+      if (m.stage() == ManagementStage.EXITING && m.hasPending()) {
+        return "The trade is already being closed.";
+      }
+      plans.save(m);
+      exit(t, m, ExitReason.MANUAL, "Closed by hand.");
+      return "A market order to close the trade was sent to Delta.";
+    });
+  }
+
+  /** Applies the rules to one open trade. */
+  void manage(ManagedTrade t) {
+    TradeManagement m = planFor(t);
+    if (m.hasPending()) {
+      resolvePending(t, m);
+      return;
+    }
+    if (m.stage() == ManagementStage.EXITING) {
+      if (m.exitAttempts() < settings.maxExitAttempts()) {
+        exit(t, m, m.exitReason(), "Trying again to close the trade.");
+      } else {
+        giveUpExit(t, m);
+      }
+      return;
+    }
+    Optional<BigDecimal> live = prices.price(t.symbol());
+    if (live.isEmpty()) {
+      return;
+    }
+    BigDecimal price = live.get();
+    Instant now = clock.instant();
+    Direction dir = t.direction();
+    BigDecimal best = StopRules.better(dir, m.bestPrice(), price);
+    if (best.compareTo(m.bestPrice()) != 0) {
+      m = m.withBest(best, now);
+      plans.save(m);
+    }
+    NewSignal signal = newSignals.get(t.symbol());
+    if (signal != null
+        && signal.direction() != dir
+        && t.openedAt() != null
+        && signal.at().isAfter(t.openedAt())) {
+      newSignals.remove(t.symbol());
+      exit(t, m, ExitReason.EARLY_EXIT, "The AI now sees a setup in the other direction.");
+      return;
+    }
+    if (!m.target1Reached()) {
+      if (StopRules.reached(dir, price, m.target1())) {
+        onTarget1(t, m, price, now);
+      } else if (!now.isBefore(m.timeStopAt())) {
+        exit(
+            t,
+            m,
+            ExitReason.TIME_STOP,
+            "Target 1 was not reached within %d candles.".formatted(settings.timeStopBars()));
+      }
+      return;
+    }
+    if (m.stage() == ManagementStage.INITIAL) {
+      // Target 1 came, but the stop could not move yet (too close to the price, or refused).
+      moveToBreakEven(t, m, price);
+      return;
+    }
+    trail(t, m, price);
+  }
+
+  /** Target 1 reached: partial exit, then the stop to break-even. */
+  private void onTarget1(ManagedTrade t, TradeManagement m, BigDecimal price, Instant now) {
+    m = m.withTarget1Hit(now);
+    plans.save(m);
+    trades.appendEvent(
+        t.id(),
+        TradeEventType.PARTIAL_EXIT,
+        "Target 1 (%s) reached at %s."
+            .formatted(m.target1().toPlainString(), price.toPlainString()),
+        now);
+    log.info("Trade {} {}: target 1 {} reached at {}", t.id(), t.symbol(), m.target1(), price);
+    long take =
+        BigDecimal.valueOf(m.openContracts())
+            .multiply(settings.partialFraction())
+            .setScale(0, RoundingMode.FLOOR)
+            .longValue();
+    if (take >= 1 && take < m.openContracts()) {
+      m = partial(t, m, take);
+      if (m.hasPending()) {
+        return; // The answer was lost; the stop moves once it is known.
+      }
+    }
+    moveToBreakEven(t, m, price);
+  }
+
+  /** Sends the partial exit at market; returns the state after the answer. */
+  private TradeManagement partial(ManagedTrade t, TradeManagement m, long take) {
+    String cid = PARTIAL_PREFIX + t.id();
+    Instant now = clock.instant();
+    m = m.withPending(cid, PendingKind.PARTIAL, now);
+    plans.save(m);
+    try {
+      ExchangeOrder order = exchange.placeOrder(closingOrder(t, take, cid));
+      if (order.filledSize() > 0) {
+        return applyPartial(t, m, order);
+      }
+      log.info("Trade {}: partial exit {} accepted, fill not reported yet", t.id(), cid);
+      return m;
+    } catch (ExchangeRejectedException e) {
+      log.warn("Trade {}: partial exit refused: {} ({})", t.id(), e.getMessage(), e.errorCode());
+      trades.appendEvent(
+          t.id(),
+          TradeEventType.PARTIAL_EXIT,
+          "Delta refused the partial exit (%s); the whole position stays open."
+              .formatted(e.errorCode()),
+          clock.instant());
+      m = m.withoutPending(clock.instant());
+      plans.save(m);
+      return m;
+    } catch (RuntimeException e) {
+      log.error("Trade {}: no answer to partial exit {}; will look it up", t.id(), cid, e);
+      return m;
+    }
+  }
+
+  /** Records a filled partial exit. */
+  private TradeManagement applyPartial(ManagedTrade t, TradeManagement m, ExchangeOrder order) {
+    Instant now = clock.instant();
+    long filled = order.filledSize();
+    m = m.withPartial(filled, now);
+    plans.save(m);
+    String at =
+        order.averageFillPrice() == null ? "market" : order.averageFillPrice().toPlainString();
+    trades.appendEvent(
+        t.id(),
+        TradeEventType.PARTIAL_EXIT,
+        "Took %d of %d contracts off at %s; %d stay open."
+            .formatted(filled, filled + m.openContracts(), at, m.openContracts()),
+        now);
+    log.info("Trade {} {}: partial exit {} contracts at {}", t.id(), t.symbol(), filled, at);
+    return m;
+  }
+
+  /** Moves the stop to break-even plus fees when it is safe to. */
+  private void moveToBreakEven(ManagedTrade t, TradeManagement m, BigDecimal price) {
+    BigDecimal tick = tick(t.symbol());
+    BigDecimal entry = t.entryPrice() != null ? t.entryPrice() : t.plannedEntry();
+    BigDecimal stop =
+        StopRules.breakEven(t.direction(), entry, settings.breakEvenBufferPct(), tick);
+    if (!StopRules.tightens(t.direction(), m.stopNow(), stop, tick)) {
+      plans.save(m.withStage(ManagementStage.BREAK_EVEN, clock.instant()));
+      return;
+    }
+    if (!StopRules.safeDistance(t.direction(), price, stop, minGap(m))) {
+      log.debug("Trade {}: price {} too close to break-even {}; waiting", t.id(), price, stop);
+      return;
+    }
+    moveStop(t, m, stop, ManagementStage.BREAK_EVEN, "Stop moved to break-even");
+  }
+
+  /** At a new candle close, trails the stop behind the best price if that tightens it. */
+  private void trail(ManagedTrade t, TradeManagement m, BigDecimal price) {
+    Candle candle = closedCandles.get(key(t.symbol(), m.timeframe().code()));
+    if (candle == null
+        || t.openedAt() == null
+        || candle.openTime().plus(m.timeframe().duration()).isBefore(t.openedAt())
+        || candle.openTime().equals(trailedCandle.get(t.id()))) {
+      return;
+    }
+    trailedCandle.put(t.id(), candle.openTime());
+    Direction dir = t.direction();
+    BigDecimal extreme = dir == Direction.LONG ? candle.high() : candle.low();
+    BigDecimal best = StopRules.better(dir, m.bestPrice(), extreme);
+    if (best.compareTo(m.bestPrice()) != 0) {
+      m = m.withBest(best, clock.instant());
+      plans.save(m);
+    }
+    BigDecimal tick = tick(t.symbol());
+    BigDecimal stop = StopRules.trailing(dir, best, m.atr(), settings.trailAtrMultiple(), tick);
+    if (!StopRules.tightens(dir, m.stopNow(), stop, tick)) {
+      log.debug("Trade {}: trailing stop {} does not tighten {}", t.id(), stop, m.stopNow());
+      return;
+    }
+    if (!StopRules.safeDistance(dir, price, stop, minGap(m))) {
+      log.debug("Trade {}: trailing stop {} too close to price {}", t.id(), stop, price);
+      return;
+    }
+    moveStop(t, m, stop, ManagementStage.TRAILING, "Trailing stop moved");
+  }
+
+  /** Moves the stop-loss order on the exchange and records it. */
+  private void moveStop(
+      ManagedTrade t, TradeManagement m, BigDecimal stop, ManagementStage stage, String what) {
+    Optional<ExchangeOrder> stopOrder =
+        exchange.getOpenOrders().stream()
+            .filter(o -> t.symbol().equals(o.symbol()) && o.isStopLoss())
+            .findFirst();
+    if (stopOrder.isEmpty()) {
+      log.warn("Trade {} {}: no stop-loss order on Delta to move", t.id(), t.symbol());
+      return;
+    }
+    try {
+      exchange.editStopPrice(t.symbol(), stopOrder.get().exchangeOrderId(), stop);
+    } catch (ExchangeRejectedException e) {
+      log.warn(
+          "Trade {}: Delta refused to move the stop to {}: {} ({})",
+          t.id(),
+          stop,
+          e.getMessage(),
+          e.errorCode());
+      return;
+    }
+    Instant now = clock.instant();
+    plans.save(m.withStop(stop, stage, now));
+    trades.appendEvent(
+        t.id(),
+        TradeEventType.STOP_MOVED,
+        "%s: %s to %s.".formatted(what, m.stopNow().toPlainString(), stop.toPlainString()),
+        now);
+    log.info("Trade {} {}: {} {} -> {}", t.id(), t.symbol(), what, m.stopNow(), stop);
+  }
+
+  /** Closes the remaining position at market. Saved first, so a lost answer is looked up. */
+  private void exit(ManagedTrade t, TradeManagement m, ExitReason reason, String why) {
+    if (m.exitAttempts() >= settings.maxExitAttempts()) {
+      giveUpExit(t, m);
+      return;
+    }
+    Instant now = clock.instant();
+    m = m.exiting(reason, now);
+    String cid = EXIT_PREFIX + t.id() + (m.exitAttempts() > 1 ? "-" + m.exitAttempts() : "");
+    m = m.withPending(cid, PendingKind.EXIT, now);
+    plans.save(m);
+    trades.appendEvent(
+        t.id(),
+        TradeEventType.EXIT_SENT,
+        "%s Closing %d contracts at market.".formatted(why, m.openContracts()),
+        now);
+    log.info("Trade {} {}: closing at market ({}): {}", t.id(), t.symbol(), reason, why);
+    try {
+      ExchangeOrder order = exchange.placeOrder(closingOrder(t, m.openContracts(), cid));
+      // The order stays pending until reconciliation sees the position flat and closes the trade;
+      // until then the manager leaves the trade alone, so a close is never sent twice.
+      log.info("Trade {}: closing order {} {}", t.id(), cid, order.state());
+    } catch (ExchangeRejectedException e) {
+      log.warn("Trade {}: closing order refused: {} ({})", t.id(), e.getMessage(), e.errorCode());
+      trades.appendEvent(
+          t.id(),
+          TradeEventType.EXIT_SENT,
+          "Delta refused the closing order (%s).".formatted(e.errorCode()),
+          clock.instant());
+      plans.save(m.withoutPending(clock.instant()));
+    } catch (RuntimeException e) {
+      log.error("Trade {}: no answer to closing order {}; will look it up", t.id(), cid, e);
+    }
+  }
+
+  /** Stops trying to close; the stop-loss on the exchange still protects the trade. */
+  private void giveUpExit(ManagedTrade t, TradeManagement m) {
+    Instant now = clock.instant();
+    plans.save(m.exitAbandoned(now));
+    String why =
+        "Could not close the trade on Delta after %d tries; its stop-loss on Delta still protects it."
+            .formatted(m.exitAttempts());
+    trades.appendEvent(t.id(), TradeEventType.EXIT_SENT, why, now);
+    log.error("Trade {} {}: {}", t.id(), t.symbol(), why);
+  }
+
+  /** Looks up a manager order whose answer was lost. */
+  private void resolvePending(ManagedTrade t, TradeManagement m) {
+    Instant now = clock.instant();
+    Optional<ExchangeOrder> order = exchange.findOrder(m.pendingClientId());
+    if (order.isEmpty()) {
+      if (Duration.between(m.pendingSince(), now).compareTo(settings.pendingGiveUpAfter()) >= 0) {
+        log.warn("Trade {}: order {} never reached Delta", t.id(), m.pendingClientId());
+        plans.save(m.withoutPending(now));
+      }
+      return;
+    }
+    ExchangeOrder o = order.get();
+    boolean done = o.state() == OrderState.FILLED || o.state() == OrderState.CANCELLED;
+    if (!done && o.filledSize() == 0) {
+      return;
+    }
+    if (m.pendingKind() == PendingKind.PARTIAL) {
+      TradeManagement after = o.filledSize() > 0 ? applyPartial(t, m, o) : m.withoutPending(now);
+      plans.save(after);
+      prices.price(t.symbol()).ifPresent(p -> moveToBreakEven(t, after, p));
+    } else if (o.state() == OrderState.CANCELLED && o.filledSize() == 0) {
+      log.warn("Trade {}: closing order {} was cancelled unfilled", t.id(), m.pendingClientId());
+      plans.save(m.withoutPending(now));
+    }
+    // A filled closing order: reconciliation records the close on its next pass.
+  }
+
+  /** The manager's state of a trade, created from its signal the first time it is seen open. */
+  TradeManagement planFor(ManagedTrade t) {
+    Optional<TradeManagement> stored = plans.find(t.id());
+    if (stored.isPresent()) {
+      return stored.get();
+    }
+    Instant now = clock.instant();
+    BigDecimal entry = t.entryPrice() != null ? t.entryPrice() : t.plannedEntry();
+    BigDecimal risk = entry.subtract(t.stopPrice()).abs();
+    PlanSeed seed =
+        plans
+            .seed(t.decisionId())
+            .orElseGet(() -> {
+              log.warn("Trade {}: no signal found; target 1 set at 1R from the entry", t.id());
+              return new PlanSeed(
+                  Timeframe.H1,
+                  entry.add(risk.multiply(BigDecimal.valueOf(t.direction().sign()))),
+                  null);
+            });
+    BigDecimal atr = seed.atr() != null && seed.atr().signum() > 0 ? seed.atr() : risk;
+    Instant opened = t.openedAt() != null ? t.openedAt() : now;
+    TradeManagement m =
+        new TradeManagement(
+            t.id(),
+            seed.timeframe(),
+            seed.target1(),
+            atr,
+            ManagementStage.INITIAL,
+            t.stopPrice(),
+            t.filledContracts(),
+            entry,
+            0,
+            null,
+            opened.plus(seed.timeframe().duration().multipliedBy(settings.timeStopBars())),
+            null,
+            null,
+            null,
+            null,
+            0,
+            now);
+    plans.save(m);
+    log.info(
+        "Trade {} {}: managing {} contracts, target 1 {}, stop {}, time stop at {}",
+        t.id(),
+        t.symbol(),
+        m.openContracts(),
+        m.target1(),
+        m.stopNow(),
+        m.timeStopAt());
+    return m;
+  }
+
+  /** A reduce-only market order that takes contracts off the trade's position. */
+  private static OrderRequest closingOrder(ManagedTrade t, long contracts, String cid) {
+    return new OrderRequest(
+        t.symbol(),
+        t.direction().exitSide(),
+        OrderType.MARKET,
+        contracts,
+        null,
+        cid,
+        null,
+        null,
+        true);
+  }
+
+  /** The smallest distance a moved stop must keep from the price. */
+  private BigDecimal minGap(TradeManagement m) {
+    return m.atr().multiply(settings.minStopGapAtr());
+  }
+
+  /** The instrument's price increment (cached by the exchange adapter). */
+  private BigDecimal tick(String symbol) {
+    return exchange.getInstrument(symbol).tickSize();
+  }
+
+  /** Map key of an instrument and candle size. */
+  private static String key(String symbol, String timeframe) {
+    return symbol + "|" + timeframe;
+  }
+
+  /**
+   * A signal noted for the early exit.
+   *
+   * @param direction its direction
+   * @param at when it was decided
+   */
+  private record NewSignal(Direction direction, Instant at) {}
+}

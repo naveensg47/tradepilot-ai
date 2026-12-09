@@ -18,6 +18,12 @@ public enum TradeEventType {
   CANCELLED,
   /** The position closed. */
   CLOSED,
+  /** Target 1 reached: part of the position was taken off. */
+  PARTIAL_EXIT,
+  /** The trade manager moved the stop-loss on the exchange. */
+  STOP_MOVED,
+  /** The trade manager sent a market order to close the position. */
+  EXIT_SENT,
   /** The trade and the exchange disagree. */
   MISMATCH
 }

@@ -1,0 +1,356 @@
+package ai.tradepilot.execution.manager;
+
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.execution.trade.ExitReason;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Where one open real trade stands in the trade manager's plan (ADR-0026).
+ *
+ * <p><b>Table {@code trade_management}</b> (Flyway V13). Why it exists: an open trade is managed
+ * after its entry fills (partial exit at target 1, stop to break-even, trailing stop, time stop,
+ * early exit, close by hand). This row holds where each open trade stands in that plan and the stop
+ * it has on the exchange now, so a restart picks up exactly where it left off and the Positions
+ * page can show the next step. It is a table of its own so the manager and reconciliation never
+ * overwrite each other's columns.
+ *
+ * @param tradeId the trade
+ * @param timeframe candle size of the signal; the time stop and the trailing stop run on it
+ * @param target1 first target (1R)
+ * @param atr average true range of the signal candle; the trailing distance is a multiple of it
+ * @param stage where the trade stands
+ * @param stopNow stop-loss trigger price on the exchange now
+ * @param openContracts contracts still open
+ * @param bestPrice most favourable price seen since entry
+ * @param partialContracts contracts taken off at target 1 (0 when none)
+ * @param target1HitAt when the price first reached target 1, {@code null} before
+ * @param timeStopAt the trade is closed at this time if target 1 has not been reached
+ * @param pendingClientId client order id of a manager order whose answer was lost
+ * @param pendingKind what that order was for
+ * @param pendingSince when it was sent
+ * @param exitReason why the manager is closing the trade, {@code null} when it is not
+ * @param exitAttempts closing orders sent so far
+ * @param updatedAt last change
+ */
+public record TradeManagement(
+    long tradeId,
+    Timeframe timeframe,
+    BigDecimal target1,
+    BigDecimal atr,
+    ManagementStage stage,
+    BigDecimal stopNow,
+    long openContracts,
+    BigDecimal bestPrice,
+    long partialContracts,
+    Instant target1HitAt,
+    Instant timeStopAt,
+    String pendingClientId,
+    PendingKind pendingKind,
+    Instant pendingSince,
+    ExitReason exitReason,
+    int exitAttempts,
+    Instant updatedAt) {
+
+  /** Requires the plan. */
+  public TradeManagement {
+    Objects.requireNonNull(timeframe, "timeframe");
+    Objects.requireNonNull(target1, "target1");
+    Objects.requireNonNull(atr, "atr");
+    Objects.requireNonNull(stage, "stage");
+    Objects.requireNonNull(stopNow, "stopNow");
+    Objects.requireNonNull(bestPrice, "bestPrice");
+    Objects.requireNonNull(timeStopAt, "timeStopAt");
+    Objects.requireNonNull(updatedAt, "updatedAt");
+  }
+
+  /** Returns {@code true} while a manager order's answer is still unknown. */
+  public boolean hasPending() {
+    return pendingClientId != null;
+  }
+
+  /** Returns {@code true} once the price has reached target 1. */
+  public boolean target1Reached() {
+    return target1HitAt != null;
+  }
+
+  /**
+   * Returns a copy in another stage.
+   *
+   * @param newStage the stage
+   * @param now when
+   * @return the copy
+   */
+  public TradeManagement withStage(ManagementStage newStage, Instant now) {
+    return new TradeManagement(
+        tradeId,
+        timeframe,
+        target1,
+        atr,
+        newStage,
+        stopNow,
+        openContracts,
+        bestPrice,
+        partialContracts,
+        target1HitAt,
+        timeStopAt,
+        pendingClientId,
+        pendingKind,
+        pendingSince,
+        exitReason,
+        exitAttempts,
+        now);
+  }
+
+  /**
+   * Returns a copy with a new stop on the exchange.
+   *
+   * @param stop the stop now
+   * @param newStage the stage the move puts the trade in
+   * @param now when
+   * @return the copy
+   */
+  public TradeManagement withStop(BigDecimal stop, ManagementStage newStage, Instant now) {
+    return new TradeManagement(
+        tradeId,
+        timeframe,
+        target1,
+        atr,
+        newStage,
+        stop,
+        openContracts,
+        bestPrice,
+        partialContracts,
+        target1HitAt,
+        timeStopAt,
+        pendingClientId,
+        pendingKind,
+        pendingSince,
+        exitReason,
+        exitAttempts,
+        now);
+  }
+
+  /**
+   * Returns a copy with a new best price.
+   *
+   * @param best most favourable price seen
+   * @param now when
+   * @return the copy
+   */
+  public TradeManagement withBest(BigDecimal best, Instant now) {
+    return new TradeManagement(
+        tradeId,
+        timeframe,
+        target1,
+        atr,
+        stage,
+        stopNow,
+        openContracts,
+        best,
+        partialContracts,
+        target1HitAt,
+        timeStopAt,
+        pendingClientId,
+        pendingKind,
+        pendingSince,
+        exitReason,
+        exitAttempts,
+        now);
+  }
+
+  /**
+   * Returns a copy marking target 1 as reached.
+   *
+   * @param at when the price reached it
+   * @return the copy
+   */
+  public TradeManagement withTarget1Hit(Instant at) {
+    return new TradeManagement(
+        tradeId,
+        timeframe,
+        target1,
+        atr,
+        stage,
+        stopNow,
+        openContracts,
+        bestPrice,
+        partialContracts,
+        at,
+        timeStopAt,
+        pendingClientId,
+        pendingKind,
+        pendingSince,
+        exitReason,
+        exitAttempts,
+        at);
+  }
+
+  /**
+   * Returns a copy after part of the position was taken off.
+   *
+   * @param taken contracts closed
+   * @param now when
+   * @return the copy, with no order pending
+   */
+  public TradeManagement withPartial(long taken, Instant now) {
+    return new TradeManagement(
+        tradeId,
+        timeframe,
+        target1,
+        atr,
+        stage,
+        stopNow,
+        Math.max(0, openContracts - taken),
+        bestPrice,
+        partialContracts + taken,
+        target1HitAt,
+        timeStopAt,
+        null,
+        null,
+        null,
+        exitReason,
+        exitAttempts,
+        now);
+  }
+
+  /**
+   * Returns a copy with an order whose answer is awaited.
+   *
+   * @param clientId its client order id
+   * @param kind what it is for
+   * @param now when it was sent
+   * @return the copy
+   */
+  public TradeManagement withPending(String clientId, PendingKind kind, Instant now) {
+    return new TradeManagement(
+        tradeId,
+        timeframe,
+        target1,
+        atr,
+        stage,
+        stopNow,
+        openContracts,
+        bestPrice,
+        partialContracts,
+        target1HitAt,
+        timeStopAt,
+        clientId,
+        kind,
+        now,
+        exitReason,
+        exitAttempts,
+        now);
+  }
+
+  /**
+   * Returns a copy with no order awaited.
+   *
+   * @param now when
+   * @return the copy
+   */
+  public TradeManagement withoutPending(Instant now) {
+    return new TradeManagement(
+        tradeId,
+        timeframe,
+        target1,
+        atr,
+        stage,
+        stopNow,
+        openContracts,
+        bestPrice,
+        partialContracts,
+        target1HitAt,
+        timeStopAt,
+        null,
+        null,
+        null,
+        exitReason,
+        exitAttempts,
+        now);
+  }
+
+  /**
+   * Returns a copy that is closing the trade: stage {@code EXITING}, one more attempt counted.
+   *
+   * @param reason why it closes
+   * @param now when
+   * @return the copy
+   */
+  public TradeManagement exiting(ExitReason reason, Instant now) {
+    return new TradeManagement(
+        tradeId,
+        timeframe,
+        target1,
+        atr,
+        ManagementStage.EXITING,
+        stopNow,
+        openContracts,
+        bestPrice,
+        partialContracts,
+        target1HitAt,
+        timeStopAt,
+        pendingClientId,
+        pendingKind,
+        pendingSince,
+        reason,
+        exitAttempts + 1,
+        now);
+  }
+
+  /**
+   * Returns a copy that gave up closing: back to the stage the trade had reached, no exit reason.
+   *
+   * @param now when
+   * @return the copy
+   */
+  public TradeManagement exitAbandoned(Instant now) {
+    ManagementStage back = target1Reached() ? ManagementStage.BREAK_EVEN : ManagementStage.INITIAL;
+    return new TradeManagement(
+        tradeId,
+        timeframe,
+        target1,
+        atr,
+        back,
+        stopNow,
+        openContracts,
+        bestPrice,
+        partialContracts,
+        target1HitAt,
+        timeStopAt,
+        null,
+        null,
+        null,
+        null,
+        exitAttempts,
+        now);
+  }
+
+  /**
+   * Returns a copy with the closing attempts counted from zero again (a close by hand).
+   *
+   * @param now when
+   * @return the copy
+   */
+  public TradeManagement withAttemptsReset(Instant now) {
+    return new TradeManagement(
+        tradeId,
+        timeframe,
+        target1,
+        atr,
+        stage,
+        stopNow,
+        openContracts,
+        bestPrice,
+        partialContracts,
+        target1HitAt,
+        timeStopAt,
+        pendingClientId,
+        pendingKind,
+        pendingSince,
+        exitReason,
+        0,
+        now);
+  }
+}
