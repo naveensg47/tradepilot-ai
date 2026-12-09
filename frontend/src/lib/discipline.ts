@@ -8,7 +8,7 @@ export const STATE_LABELS: Readonly<Record<DisciplineState, string>> = {
   ACTIVE: 'Ready to trade',
   COOLDOWN: 'Taking a break',
   BLACKOUT: 'Paused for big news',
-  PAUSED: 'Paused: prices are late',
+  PAUSED: 'Paused',
   LOCKED_FOR_DAY: 'Done for today',
   KILLED: 'Stopped by you',
 }
