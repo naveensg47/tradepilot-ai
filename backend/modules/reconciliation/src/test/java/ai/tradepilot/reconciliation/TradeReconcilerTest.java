@@ -100,6 +100,7 @@ class TradeReconcilerTest {
         .thenReturn(
             List.of(
                 exit(StopKind.STOP_LOSS, "94990", "0.60"), // newest first
+                otherInstrument(),
                 filledEntry("0.50")));
 
     reconciler.reconcile();
@@ -340,6 +341,25 @@ class TradeReconcilerTest {
         new BigDecimal(fee),
         true,
         kind);
+  }
+
+  /** A filled sell on another instrument, which must never count as this trade's exit. */
+  private static ExchangeOrder otherInstrument() {
+    return new ExchangeOrder(
+        950,
+        null,
+        "XAUTUSD",
+        OrderSide.SELL,
+        OrderType.MARKET,
+        50,
+        0,
+        null,
+        OrderState.FILLED,
+        CREATED.plusSeconds(300),
+        new BigDecimal("2650"),
+        BigDecimal.ONE,
+        false,
+        null);
   }
 
   /** The untriggered stop-loss leg of the bracket. */

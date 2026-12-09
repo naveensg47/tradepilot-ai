@@ -296,6 +296,9 @@ public class TradeReconciler {
     BigDecimal fees = BigDecimal.ZERO;
     List<ExchangeOrder> exits = new ArrayList<>();
     for (ExchangeOrder o : history.reversed()) {
+      if (o.symbol() != null && !o.symbol().equals(trade.symbol())) {
+        continue; // The query is per instrument; this guards against a wider answer.
+      }
       if (Objects.equals(o.exchangeOrderId(), trade.exchangeOrderId())) {
         fees = fees.add(nz(o.commission()));
       } else if (o.side() == trade.direction().exitSide()
