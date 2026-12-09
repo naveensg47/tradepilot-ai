@@ -551,6 +551,45 @@
           ]
         },
         {
+          "name": "News for an instrument",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/news/{{symbol}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "news",
+                "{{symbol}}"
+              ]
+            },
+            "description": "Recent headlines that mention the instrument, the crypto Fear and Greed Index (BTC only, with the attribution the provider asks for) and high-impact events in the next 6 hours: the same news the AI gets at the next candle close (ADR-0028). Served from memory; lists are empty until the feeds have been read (about 20 seconds after start)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with headlines, index and events\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.symbol).to.eql(pm.environment.get(\"symbol\").toUpperCase());",
+                  "    pm.expect(body.headlines).to.be.an(\"array\");",
+                  "    pm.expect(body.upcomingEvents).to.be.an(\"array\");",
+                  "    pm.expect(body).to.have.property(\"fearGreed\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Price stream (SSE)",
           "request": {
             "method": "GET",
@@ -654,7 +693,7 @@
                 "{{decisionId}}"
               ]
             },
-            "description": "Everything behind one decision: indicators, regime, funding/OI context, Claude's judgement, the plan with its paper-trade state (status, result in R, best target) and the tracker steps. Run **Decisions** first so `decisionId` is set. 404 for an unknown id."
+            "description": "Everything behind one decision: indicators, regime, funding/OI context, Claude's judgement, the plan with its paper-trade state (status, result in R, best target) and the tracker steps. Run **Decisions** first so `decisionId` is set. 404 for an unknown id. From Phase 3b, `news` holds the headlines, Fear and Greed and upcoming events the AI was shown (null for older decisions or when none were available)."
           },
           "event": [
             {
