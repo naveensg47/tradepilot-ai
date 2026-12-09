@@ -2,6 +2,8 @@ package ai.tradepilot.analysis.regime;
 
 import ai.tradepilot.analysis.indicator.IndicatorSeries;
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +51,37 @@ public class RegimeClassifier {
   public RegimeAssessment classify(IndicatorSeries series) {
     int last = series.lastIndex();
     int start = Math.max(1, last - settings.walkBars() + 1);
+    List<RegimeAssessment> walked = walk(series, start, last);
+    RegimeAssessment latest = walked.getLast();
+    log.debug(
+        "Regime {} for {} bar(s): {}", latest.regime(), latest.barsInRegime(), latest.reason());
+    return latest;
+  }
+
+  /**
+   * Classifies every candle of a series in one pass, for studies over history (ADR-0025). The label
+   * at index {@code i} only uses candles up to {@code i}, so a replay never looks ahead.
+   *
+   * @param series indicators over the candle history
+   * @return one assessment per candle; index 0 has none and is {@code null}
+   */
+  public List<RegimeAssessment> classifyEach(IndicatorSeries series) {
+    List<RegimeAssessment> all = new ArrayList<>(series.size());
+    all.add(null);
+    if (series.size() > 1) {
+      all.addAll(walk(series, 1, series.lastIndex()));
+    }
+    return all;
+  }
+
+  /**
+   * Applies the shock, trend, range and hysteresis rules from {@code start} to {@code end}.
+   *
+   * @return one assessment per candle in {@code [start, end]}
+   */
+  private List<RegimeAssessment> walk(IndicatorSeries series, int start, int end) {
+    List<RegimeAssessment> out = new ArrayList<>(end - start + 1);
+    int last = end;
     MarketRegime current = null;
     String reason = "";
     int barsInRegime = 0;
@@ -70,9 +103,9 @@ public class RegimeClassifier {
       }
       barsInRegime = next == current ? barsInRegime + 1 : 1;
       current = next;
+      out.add(new RegimeAssessment(current, reason, barsInRegime));
     }
-    log.debug("Regime {} for {} bar(s): {}", current, barsInRegime, reason);
-    return new RegimeAssessment(current, reason, barsInRegime);
+    return out;
   }
 
   /** Returns why a candle is a volatility shock, or {@code null} when it is not. */

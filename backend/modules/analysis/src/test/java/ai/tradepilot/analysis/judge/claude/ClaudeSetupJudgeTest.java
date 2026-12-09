@@ -7,6 +7,7 @@ import ai.tradepilot.analysis.TestCandles;
 import ai.tradepilot.analysis.indicator.IndicatorCalculator;
 import ai.tradepilot.analysis.indicator.IndicatorSeries;
 import ai.tradepilot.analysis.indicator.IndicatorSettings;
+import ai.tradepilot.analysis.judge.AiSpendHistory;
 import ai.tradepilot.analysis.judge.JudgeResult;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupRequest;
@@ -33,7 +34,8 @@ class ClaudeSetupJudgeTest {
 
   @Test
   void withoutAKeyEverySetupIsSkippedAsDisabled() {
-    var judge = new ClaudeSetupJudge(settings(""), new SetupPromptBuilder(), CLOCK);
+    var judge =
+        new ClaudeSetupJudge(settings(""), new SetupPromptBuilder(), budget(settings("")), CLOCK);
 
     JudgeResult result = judge.judge(request());
 
@@ -44,7 +46,9 @@ class ClaudeSetupJudgeTest {
 
   @Test
   void requestCarriesSchemaFallbacksAndPrompt() {
-    var judge = new ClaudeSetupJudge(settings("test-key"), new SetupPromptBuilder(), CLOCK);
+    var judge =
+        new ClaudeSetupJudge(
+            settings("test-key"), new SetupPromptBuilder(), budget(settings("test-key")), CLOCK);
 
     var params = judge.params(request());
 
@@ -113,36 +117,6 @@ class ClaudeSetupJudgeTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
-  @Test
-  void dailyBudgetResetsAtUtcMidnight() {
-    var clock =
-        new java.util.concurrent.atomic.AtomicReference<>(Instant.parse("2026-12-07T23:59:00Z"));
-    Clock moving =
-        new Clock() {
-          @Override
-          public java.time.ZoneId getZone() {
-            return ZoneOffset.UTC;
-          }
-
-          @Override
-          public Clock withZone(java.time.ZoneId zone) {
-            return this;
-          }
-
-          @Override
-          public Instant instant() {
-            return clock.get();
-          }
-        };
-    DailyCallBudget budget = new DailyCallBudget(2, moving);
-
-    assertThat(budget.tryAcquire()).isTrue();
-    assertThat(budget.tryAcquire()).isTrue();
-    assertThat(budget.tryAcquire()).isFalse();
-    clock.set(Instant.parse("2026-12-08T00:00:01Z"));
-    assertThat(budget.tryAcquire()).isTrue();
-  }
-
   /** Builds a realistic request from synthetic candles. */
   static SetupRequest request() {
     List<Candle> candles = TestCandles.fromPath(400, i -> 100 + i * 0.5, 0.1);
@@ -160,6 +134,20 @@ class ClaudeSetupJudgeTest {
   }
 
   private static ClaudeSettings settings(String key) {
-    return new ClaudeSettings(key, "claude-opus-5-5", "medium", 8000, Duration.ofSeconds(30), 60);
+    return new ClaudeSettings(
+        key,
+        "claude-opus-5-5",
+        "medium",
+        8000,
+        Duration.ofSeconds(30),
+        300,
+        new BigDecimal("5"),
+        new BigDecimal("4"),
+        new BigDecimal("20"),
+        new BigDecimal("0.05"));
+  }
+
+  private static DailyAiBudget budget(ClaudeSettings settings) {
+    return new DailyAiBudget(settings, since -> AiSpendHistory.AiUsage.NONE, CLOCK);
   }
 }

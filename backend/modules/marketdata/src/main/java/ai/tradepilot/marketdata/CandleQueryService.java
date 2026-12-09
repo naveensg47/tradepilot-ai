@@ -68,7 +68,7 @@ public class CandleQueryService {
       throw new IllegalArgumentException("limit must be between 1 and " + MAX_LIMIT);
     }
     Instant now = clock.instant();
-    if (timeframe == properties.resolvedTimeframe()) {
+    if (properties.stores(timeframe)) {
       return repository.findLatest(symbol, timeframe, now, limit);
     }
     String key = symbol + "|" + timeframe.code() + "|" + limit;

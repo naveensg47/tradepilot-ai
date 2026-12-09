@@ -46,6 +46,7 @@ import ai.tradepilot.signal.decision.SetupEvaluator;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.levels.LevelCalculator;
+import ai.tradepilot.signal.timeframe.SignalTimeframeService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -72,6 +73,7 @@ class DecisionPipelineTest {
   private final DecisionRepository decisions = mock(DecisionRepository.class);
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final SignalSettings settings = SignalSettings.defaults();
+  private final SignalTimeframeService timeframes = mock(SignalTimeframeService.class);
   private DecisionPipeline pipeline;
   private List<Candle> history;
 
@@ -91,12 +93,14 @@ class DecisionPipelineTest {
             decisions,
             events,
             settings,
+            timeframes,
             Clock.fixed(Instant.parse("2026-12-07T10:00:05Z"), ZoneOffset.UTC));
     history = risingHistory(400);
     when(candles.findLatest(eq("BTCUSD"), eq(Timeframe.H1), any(), anyInt())).thenReturn(history);
     when(decisions.save(any())).thenAnswer(inv -> inv.<Decision>getArgument(0).withId(7));
     when(context.derivatives("BTCUSD")).thenReturn(Optional.empty());
     when(instruments.get("BTCUSD")).thenReturn(Fixtures.BTC);
+    when(timeframes.current("BTCUSD")).thenReturn(Timeframe.H1);
   }
 
   @Test
@@ -210,6 +214,15 @@ class DecisionPipelineTest {
   }
 
   @Test
+  void closesOfOtherCandleSizesAreIgnored() {
+    when(timeframes.current("BTCUSD")).thenReturn(Timeframe.M15);
+
+    pipeline.onCandleClosed(new CandleClosedEvent(history.getLast(), Instant.now()));
+
+    verifyNoInteractions(judge, decisions, candles);
+  }
+
+  @Test
   void realClassifierRunsEndToEnd() {
     pipeline =
         new DecisionPipeline(
@@ -225,6 +238,7 @@ class DecisionPipelineTest {
             decisions,
             events,
             settings,
+            timeframes,
             Clock.systemUTC());
     when(judge.judge(any())).thenReturn(new JudgeResult.Unavailable("AI_DISABLED", "No key", null));
 

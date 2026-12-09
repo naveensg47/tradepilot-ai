@@ -41,7 +41,7 @@ class CandleCloseWatcherTest {
     Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     var properties =
         new MarketDataProperties(
-            true, List.of("BTCUSD", "XAUTUSD"), "1h", 30, Duration.ofSeconds(15), 2);
+            true, List.of("BTCUSD", "XAUTUSD"), List.of("1h"), 30, Duration.ofSeconds(15), 2);
     watcher =
         new CandleCloseWatcher(
             new CandleIngestor(exchange, repository, clock), repository, events, properties, clock);
@@ -53,7 +53,7 @@ class CandleCloseWatcherTest {
     when(repository.findLatestOpenTime("BTCUSD", Timeframe.H1))
         .thenReturn(Optional.of(LAST_CLOSED));
 
-    assertThat(watcher.checkForClosedCandle("BTCUSD")).isEmpty();
+    assertThat(watcher.checkForClosedCandle("BTCUSD", Timeframe.H1)).isEmpty();
     verifyNoInteractions(exchange, events);
   }
 
@@ -65,7 +65,7 @@ class CandleCloseWatcherTest {
     when(exchange.getCandles(eq("BTCUSD"), eq(Timeframe.H1), eq(LAST_CLOSED), eq(forming)))
         .thenReturn(List.of(candle(LAST_CLOSED), candle(forming)));
 
-    Optional<Candle> announced = watcher.checkForClosedCandle("BTCUSD");
+    Optional<Candle> announced = watcher.checkForClosedCandle("BTCUSD", Timeframe.H1);
 
     assertThat(announced).map(Candle::openTime).contains(LAST_CLOSED);
     verify(repository).upsertAll(List.of(candle(LAST_CLOSED)));
@@ -75,11 +75,12 @@ class CandleCloseWatcherTest {
   @Test
   void backfillsHistoryOnFirstStartAndAnnouncesOnlyTheLatest() {
     when(repository.findLatestOpenTime("BTCUSD", Timeframe.H1)).thenReturn(Optional.empty());
-    Instant backfillStart = Timeframe.H1.floor(NOW.minus(Duration.ofDays(30)));
+    Instant backfillStart =
+        Timeframe.H1.floor(NOW.minus(Duration.ofDays(30)).minus(Duration.ofHours(300)));
     when(exchange.getCandles(eq("BTCUSD"), eq(Timeframe.H1), eq(backfillStart), any()))
         .thenReturn(List.of(candle(backfillStart), candle(LAST_CLOSED)));
 
-    watcher.checkForClosedCandle("BTCUSD");
+    watcher.checkForClosedCandle("BTCUSD", Timeframe.H1);
 
     verify(events).publishEvent(new CandleClosedEvent(candle(LAST_CLOSED), NOW));
     verify(events, never()).publishEvent(new CandleClosedEvent(candle(backfillStart), NOW));
@@ -91,7 +92,7 @@ class CandleCloseWatcherTest {
         .thenReturn(Optional.of(LAST_CLOSED.minus(Duration.ofHours(1))));
     when(exchange.getCandles(any(), any(), any(), any())).thenReturn(List.of());
 
-    assertThat(watcher.checkForClosedCandle("BTCUSD")).isEmpty();
+    assertThat(watcher.checkForClosedCandle("BTCUSD", Timeframe.H1)).isEmpty();
     verifyNoInteractions(events);
   }
 
@@ -129,7 +130,8 @@ class CandleCloseWatcherTest {
     Instant earliest = LAST_CLOSED.minus(Duration.ofDays(10));
     when(repository.findEarliestOpenTime(any(), eq(Timeframe.H1)))
         .thenReturn(Optional.of(earliest));
-    Instant wanted = Timeframe.H1.floor(NOW.minus(Duration.ofDays(30)));
+    Instant wanted =
+        Timeframe.H1.floor(NOW.minus(Duration.ofDays(30)).minus(Duration.ofHours(300)));
     when(exchange.getCandles(any(), any(), any(), any())).thenReturn(List.of());
 
     watcher.checkForClosedCandles();
@@ -137,6 +139,44 @@ class CandleCloseWatcherTest {
 
     verify(exchange).getCandles("BTCUSD", Timeframe.H1, wanted, earliest);
     verify(exchange).getCandles("XAUTUSD", Timeframe.H1, wanted, earliest);
+  }
+
+  @Test
+  void checksEveryConfiguredCandleSizeOnItsOwnClock() {
+    Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+    var properties =
+        new MarketDataProperties(
+            true, List.of("BTCUSD"), List.of("4h", "15m", "1h"), 30, Duration.ofSeconds(15), 2);
+    var multi =
+        new CandleCloseWatcher(
+            new CandleIngestor(exchange, repository, clock), repository, events, properties, clock);
+    // 11:00:07 UTC: a 15 min and a 1 hour candle just closed; the 4 hour candle closes at 12:00.
+    when(repository.findLatestOpenTime("BTCUSD", Timeframe.M15))
+        .thenReturn(Optional.of(Instant.parse("2026-12-02T10:30:00Z")));
+    when(repository.findLatestOpenTime("BTCUSD", Timeframe.H1))
+        .thenReturn(Optional.of(LAST_CLOSED.minus(Duration.ofHours(1))));
+    when(repository.findLatestOpenTime("BTCUSD", Timeframe.H4))
+        .thenReturn(Optional.of(Instant.parse("2026-12-02T04:00:00Z")));
+    when(repository.findEarliestOpenTime(any(), any())).thenReturn(Optional.empty());
+    Candle quarter =
+        new Candle(
+            "BTCUSD",
+            Timeframe.M15,
+            Instant.parse("2026-12-02T10:45:00Z"),
+            BigDecimal.ONE,
+            BigDecimal.ONE,
+            BigDecimal.ONE,
+            BigDecimal.ONE,
+            BigDecimal.ONE);
+    when(exchange.getCandles(eq("BTCUSD"), eq(Timeframe.M15), any(), any()))
+        .thenReturn(List.of(quarter));
+    when(exchange.getCandles(eq("BTCUSD"), eq(Timeframe.H1), any(), any()))
+        .thenReturn(List.of(candle(LAST_CLOSED)));
+
+    List<Candle> announced = multi.checkForClosedCandles();
+
+    assertThat(announced).containsExactly(quarter, candle(LAST_CLOSED));
+    verify(exchange, never()).getCandles(eq("BTCUSD"), eq(Timeframe.H4), any(), any());
   }
 
   private static Candle candle(Instant openTime) {

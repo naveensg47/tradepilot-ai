@@ -282,6 +282,16 @@ All endpoints are under `/api/v1` and return RFC 7807 problem details on error (
 | GET | `/api/v1/insights/decisions?symbol=&outcome=&limit=` | Signed in | Recent decisions, newest first (limit at most 500) |
 | GET | `/api/v1/insights/decisions/{id}` | Signed in | One decision with indicators, AI reasons, cost, the trade plan with its paper-trade state, and the tracker steps |
 
+## Signal settings endpoints (Phase 2c, ADR-0025)
+
+All need a signed-in user.
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/api/v1/signals/timeframes` | Each instrument's signal candle size (`15m`, `1h`, `4h`; `chosen` false while the default applies), AI calls a full day needs, today's AI spend, cost per call and the day's cost estimate against the dollar cap |
+| PUT | `/api/v1/signals/timeframes/{symbol}` | Body `{"timeframe":"15m"}`; applies from the next close of that size; `400` for an unknown instrument or size |
+| GET | `/api/v1/signals/target-check?symbol=&points=` | How often past trend setups (per candle size) and the AI's real signals reached `points` before the stop over 90 days; replay of stored candles, no AI call, cached 15 minutes. `points` defaults to the configured target (BTC 200, gold 8) |
+
 ## Autopilot, discipline and calendar endpoints (Phase 2b)
 
 All need a signed-in user.
@@ -364,13 +374,16 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.exchange.delta.requests-per-second` / `max-attempts` | 10 / 3 | - |
 | `tradepilot.exchange.delta.websocket.url` | India testnet socket | `DELTA_WS_URL` |
 | `tradepilot.exchange.delta.websocket.heartbeat-timeout`, `initial-backoff`, `max-backoff` | 35 s, 1 s, 30 s | - |
-| `tradepilot.marketdata.symbols` / `timeframe` / `backfill-days` / `poll-interval` | BTCUSD,XAUTUSD / 1h / 90 / 15 s | - |
+| `tradepilot.marketdata.symbols` / `timeframes` / `backfill-days` / `poll-interval` | BTCUSD,XAUTUSD / 15m,1h,4h / 90 (+300 candles warm-up) / 15 s | - |
 | `tradepilot.marketdata.live.symbols` / `cache-ttl` / `stale-after` | same as `marketdata.symbols` / 10 min / 30 s | - |
 | `tradepilot.analysis.ai.api-key` | empty (AI off: decisions stored as `AI_UNAVAILABLE`) | `ANTHROPIC_API_KEY` |
-| `tradepilot.analysis.ai.model` / `effort` / `max-tokens` / `timeout` / `max-calls-per-day` | claude-opus-5-5 / medium / 8000 / 90 s / 60 | `TRADEPILOT_AI_MODEL` |
+| `tradepilot.analysis.ai.model` / `effort` / `max-tokens` / `timeout` | claude-opus-5-5 / medium / 8000 / 90 s | `TRADEPILOT_AI_MODEL` |
+| `tradepilot.analysis.ai.max-dollars-per-day` / `input-dollars-per-million` / `output-dollars-per-million` / `estimated-dollars-per-call` / `max-calls-per-day` | 5 / 4 / 20 / 0.04 / 300 (prices of the model; change them with it) | - |
 | `tradepilot.analysis.indicators.*`, `tradepilot.analysis.regime.*` | see `application.yml` | - |
 | `tradepilot.tracker.entry-window-bars` / `max-hold-bars` | 1 / 24 | - |
 | `tradepilot.signal.min-conviction` / `min-reward-to-risk` / `reference-equity` / `risk-pct` / `max-leverage` | 3 / 1.5 / 10000 / 0.5 (max 1) / 5 (max 5) | - |
+| `tradepilot.signal.default-timeframe` / `default-timeframes` | 1h / BTCUSD: 15m (until chosen in Settings › Signals) | - |
+| `tradepilot.signal.target-check.points` / `days` / `max-hold-bars` | BTCUSD 200, XAUTUSD 8 / 90 / 24 | - |
 | `tradepilot.marketdata.health.max-lag-p95` / `window` / `max-silence` / `max-clock-ahead` / `slow-ack` / `max-slow-acks-per-hour` / `recover-after` | 1000 ms / 10 s / 5 s / 500 ms / 3 s / 3 / 30 s | - |
 | `tradepilot.discipline.reset-zone` / `max-decision-age` / `max-tick-age` / `evaluate-every` | Asia/Kolkata / 60 s / 5 s / 15 s | - |
 

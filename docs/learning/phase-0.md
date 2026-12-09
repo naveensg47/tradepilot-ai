@@ -105,7 +105,7 @@ docker compose --profile app up -d --build       # from the repo root: run the w
 
 ### Exercises to cement it
 1. Set a breakpoint in `CandleCloseWatcher.checkForClosedCandle` and step through one poll.
-2. Change `tradepilot.marketdata.timeframe` to `15m` and watch events every 15 minutes.
+2. Change `tradepilot.marketdata.timeframes` to just `15m` and watch events every 15 minutes (since ADR-0025 the app stores 15m, 1h and 4h together).
 3. Add a test to `DeltaExchangeGatewayTest` for a 500 error on `getTicker` that succeeds on retry.
 4. Write a tiny `@EventListener` for `CandleClosedEvent` in `app` that logs the candle. That is exactly how Phase 2 will plug in.
 

@@ -1,5 +1,6 @@
 package ai.tradepilot.analysis.judge.claude;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -15,7 +16,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param effort how hard the model thinks: low, medium, high, xhigh or max
  * @param maxTokens output token ceiling per call, thinking included
  * @param timeout per-call timeout
- * @param maxCallsPerDay cost guard: calls allowed per UTC day across all instruments
+ * @param maxCallsPerDay guard against runaway loops: calls allowed per UTC day, all instruments
+ * @param maxDollarsPerDay cost cap: US dollars Claude may cost per UTC day (ADR-0025)
+ * @param inputDollarsPerMillion price of a million prompt tokens for {@code model}
+ * @param outputDollarsPerMillion price of a million answer tokens (thinking included)
+ * @param estimatedDollarsPerCall expected cost of a call before the day's first real one
  */
 @ConfigurationProperties("tradepilot.analysis.ai")
 public record ClaudeSettings(
@@ -24,7 +29,11 @@ public record ClaudeSettings(
     @DefaultValue("medium") String effort,
     @DefaultValue("8000") long maxTokens,
     @DefaultValue("90s") Duration timeout,
-    @DefaultValue("60") int maxCallsPerDay) {
+    @DefaultValue("300") int maxCallsPerDay,
+    @DefaultValue("5") BigDecimal maxDollarsPerDay,
+    @DefaultValue("4") BigDecimal inputDollarsPerMillion,
+    @DefaultValue("20") BigDecimal outputDollarsPerMillion,
+    @DefaultValue("0.04") BigDecimal estimatedDollarsPerCall) {
 
   /** Returns {@code true} when a key is configured. */
   public boolean enabled() {
@@ -34,8 +43,15 @@ public record ClaudeSettings(
   /** Hides the key when the settings are logged or printed. */
   @Override
   public String toString() {
-    return "ClaudeSettings[model=%s, effort=%s, maxTokens=%d, timeout=%s, maxCallsPerDay=%d, key=%s]"
+    return ("ClaudeSettings[model=%s, effort=%s, maxTokens=%d, timeout=%s, maxCallsPerDay=%d,"
+            + " maxDollarsPerDay=%s, key=%s]")
         .formatted(
-            model, effort, maxTokens, timeout, maxCallsPerDay, enabled() ? "set" : "missing");
+            model,
+            effort,
+            maxTokens,
+            timeout,
+            maxCallsPerDay,
+            maxDollarsPerDay.toPlainString(),
+            enabled() ? "set" : "missing");
   }
 }
