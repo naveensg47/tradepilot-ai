@@ -236,6 +236,41 @@ const TRADES: Trade[] = [
     entryExpiresAt: '2026-12-08T11:00:00Z',
     openedAt: '2026-12-08T09:05:00Z',
     closedAt: '2026-12-08T10:00:00Z',
+    plan: null,
+  },
+  {
+    id: 2,
+    decisionId: 8,
+    symbol: 'BTCUSD',
+    direction: 'LONG',
+    status: 'OPEN',
+    contracts: 4,
+    filledContracts: 4,
+    plannedEntry: '96000',
+    stopPrice: '95000',
+    takeProfitPrice: '99000',
+    entryPrice: '96000',
+    exitPrice: null,
+    fees: null,
+    pnl: null,
+    riskPct: '0.5',
+    riskAmount: '4',
+    exitReason: null,
+    note: null,
+    createdAt: '2026-12-08T11:00:00Z',
+    entryExpiresAt: '2026-12-08T11:30:00Z',
+    openedAt: '2026-12-08T11:05:00Z',
+    closedAt: null,
+    plan: {
+      stage: 'BREAK_EVEN',
+      stopNow: '96096',
+      target1: '97000',
+      openContracts: 2,
+      partialContracts: 2,
+      target1HitAt: '2026-12-08T11:40:00Z',
+      timeStopAt: '2026-12-08T17:05:00Z',
+      exitReason: null,
+    },
   },
 ]
 
@@ -370,6 +405,8 @@ function api(url: string, init?: RequestInit): Response {
       exchange: 'delta-india',
     })
   }
+  if (url === '/api/v1/autopilot/trades/2/close' && init?.method === 'POST')
+    return ok({ message: 'A market order to close the trade was sent to Delta.' })
   if (url.startsWith('/api/v1/autopilot/trades')) return ok(TRADES)
   if (url === '/api/v1/autopilot/exchange') return ok(EXCHANGE)
   if (url === '/api/v1/autopilot/kill') return ok(KILLED)
@@ -577,6 +614,23 @@ describe('App', () => {
     expect(await screen.findByText('$4,974.25')).toBeInTheDocument()
     expect(screen.getByText('Stop-loss')).toBeInTheDocument()
     expect(screen.getByText('Sold')).toBeInTheDocument()
+  })
+
+  it('shows the trade manager plan and closes a trade after one confirming click', async () => {
+    renderAt('/positions', true)
+    const user = userEvent.setup()
+    expect(await screen.findByText('Buy Bitcoin · 4 contracts')).toBeInTheDocument()
+    expect(screen.getByText('Stop at break-even')).toBeInTheDocument()
+    expect(screen.getByText(/2 contracts taken off at target 1/)).toBeInTheDocument()
+    expect(screen.getByText(/Stop-loss now 96,096/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close trade' }))
+    expect(
+      screen.getByText('Close the rest of this trade at the market price now?'),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Yes, close' }))
+    expect(
+      await screen.findByText('A market order to close the trade was sent to Delta.'),
+    ).toBeInTheDocument()
   })
 
   it('asks before the kill switch and then says what it closed', async () => {

@@ -1,15 +1,20 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { fetchExchangeAccount, fetchTrade, fetchTrades } from '../api/autopilotApi'
+import { closeTrade, fetchExchangeAccount, fetchTrade, fetchTrades } from '../api/autopilotApi'
 import type { ExchangeAccount, Trade } from '../api/autopilotTypes'
+import { ApiError } from '../api/http'
 import { useNow } from '../hooks/useNow'
 import { assetName, formatUsd } from '../lib/decisions'
 import { TONE_CLASS } from '../lib/discipline'
 import { formatAge, formatPrice } from '../lib/format'
 import {
+  canClose,
+  currentStop,
   ORDER_KIND_LABELS,
+  planLine,
   runningCount,
+  STAGE_LABELS,
   TRADE_STATUS_LABELS,
   stepText,
   tradeHeadline,
@@ -30,8 +35,9 @@ const RESULT_CLASS = { gain: 'text-emerald-300', loss: 'text-rose-300', neutral:
  * Positions & Orders (/positions, Phase 2c): the trades the autopilot sent to Delta, each with its
  * plan and result after fees, and, read live from Delta, what is really there now (balance,
  * positions, orders with their stop-loss and take-profit legs). Delta is the source of truth, so
- * the two are shown side by side. Read-only: the kill switch closes everything; manual trading
- * arrives in Phase 4.
+ * the two are shown side by side. Open trades show the trade manager's plan (ADR-0026) and a Close
+ * button, which is always allowed because it only lowers risk; opening trades by hand arrives in
+ * Phase 4.
  */
 export function PositionsPage() {
   return (
@@ -81,6 +87,7 @@ function TradesSection() {
 function TradeRow({ trade, now }: { trade: Trade; now: number }) {
   const [open, setOpen] = useState(false)
   const result = tradeResult(trade)
+  const plan = planLine(trade, now)
   return (
     <li className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -92,14 +99,25 @@ function TradeRow({ trade, now }: { trade: Trade; now: number }) {
         >
           {TRADE_STATUS_LABELS[trade.status]}
         </span>
+        {trade.status === 'OPEN' && trade.plan && (
+          <span className="rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-xs text-sky-200">
+            {STAGE_LABELS[trade.plan.stage]}
+          </span>
+        )}
         <span className="ml-auto text-xs text-slate-500">{formatAge(trade.createdAt, now)}</span>
       </div>
       <p className="mt-1 text-slate-300">
-        Entry {formatPrice(trade.entryPrice ?? trade.plannedEntry)} · Stop-loss{' '}
-        {formatPrice(trade.stopPrice)} · Take-profit {formatPrice(trade.takeProfitPrice)}
+        Entry {formatPrice(trade.entryPrice ?? trade.plannedEntry)} ·{' '}
+        {currentStop(trade) !== trade.stopPrice ? 'Stop-loss now' : 'Stop-loss'}{' '}
+        {formatPrice(currentStop(trade))} · Take-profit {formatPrice(trade.takeProfitPrice)}
         {trade.riskAmount && ` · Risk ${formatUsd(Number(trade.riskAmount))}`}
       </p>
-      <p className={`mt-1 ${RESULT_CLASS[result.tone]}`}>{result.text}</p>
+      {plan ? (
+        <p className="mt-1 text-slate-300">{plan}</p>
+      ) : (
+        <p className={`mt-1 ${RESULT_CLASS[result.tone]}`}>{result.text}</p>
+      )}
+      {canClose(trade) && <CloseButton trade={trade} />}
       <button
         type="button"
         aria-expanded={open}
@@ -110,6 +128,66 @@ function TradeRow({ trade, now }: { trade: Trade; now: number }) {
       </button>
       {open && <TradeSteps id={trade.id} now={now} />}
     </li>
+  )
+}
+
+/**
+ * Close by hand, with one confirming click: an open trade closes at market, a waiting entry is
+ * cancelled. The list refreshes; the trade shows Closed once Delta confirms.
+ */
+function CloseButton({ trade }: { trade: Trade }) {
+  const [confirming, setConfirming] = useState(false)
+  const queryClient = useQueryClient()
+  const close = useMutation({
+    mutationFn: () => closeTrade(trade.id),
+    onSuccess: () => {
+      setConfirming(false)
+      void queryClient.invalidateQueries({ queryKey: ['autopilot'] })
+    },
+  })
+  const waiting = trade.status === 'WAITING_FOR_ENTRY'
+  const question = waiting
+    ? 'Cancel the entry order on Delta?'
+    : 'Close the rest of this trade at the market price now?'
+  const error =
+    close.error instanceof ApiError && close.error.detail
+      ? close.error.detail
+      : close.error
+        ? 'Could not close the trade. The stop-loss on Delta still protects it.'
+        : null
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+      {!confirming ? (
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          className="rounded border border-rose-500/50 px-2 py-1 text-rose-200 hover:bg-rose-500/10"
+        >
+          {waiting ? 'Cancel entry' : 'Close trade'}
+        </button>
+      ) : (
+        <>
+          <span className="text-slate-300">{question}</span>
+          <button
+            type="button"
+            disabled={close.isPending}
+            onClick={() => close.mutate()}
+            className="rounded bg-rose-600 px-2 py-1 font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+          >
+            {close.isPending ? 'Sending…' : waiting ? 'Yes, cancel' : 'Yes, close'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirming(false)}
+            className="rounded border border-slate-600 px-2 py-1 text-slate-300 hover:bg-slate-800"
+          >
+            Keep it
+          </button>
+        </>
+      )}
+      {close.data && <span className="text-emerald-300">{close.data.message}</span>}
+      {error && <span className="text-rose-300">{error}</span>}
+    </div>
   )
 }
 
