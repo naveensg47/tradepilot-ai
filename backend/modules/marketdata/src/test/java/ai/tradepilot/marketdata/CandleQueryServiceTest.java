@@ -29,7 +29,7 @@ class CandleQueryServiceTest {
   private final ExchangeGateway exchange = mock(ExchangeGateway.class);
   private final MarketDataProperties properties =
       new MarketDataProperties(
-          true, List.of("BTCUSD", "XAUTUSD"), "1h", 90, Duration.ofSeconds(15), 2);
+          true, List.of("BTCUSD", "XAUTUSD"), List.of("1h"), 90, Duration.ofSeconds(15), 2);
   private final CandleQueryService service =
       new CandleQueryService(repository, exchange, properties, Clock.fixed(NOW, ZoneOffset.UTC));
 
