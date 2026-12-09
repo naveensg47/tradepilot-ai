@@ -17,6 +17,10 @@ import java.math.BigDecimal;
  * @param limitPrice limit price
  * @param state {@code open}, {@code pending}, {@code closed} or {@code cancelled}
  * @param createdAt creation time (microseconds since epoch, or ISO-8601)
+ * @param averageFillPrice average price of the filled part, {@code null} until a fill
+ * @param paidCommission fees paid so far
+ * @param reduceOnly reduce-only flag
+ * @param stopOrderType {@code stop_loss_order}, {@code take_profit_order} or {@code null}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record DeltaOrderDto(
@@ -29,4 +33,8 @@ public record DeltaOrderDto(
     @JsonProperty("unfilled_size") long unfilledSize,
     @JsonProperty("limit_price") BigDecimal limitPrice,
     String state,
-    @JsonProperty("created_at") String createdAt) {}
+    @JsonProperty("created_at") String createdAt,
+    @JsonProperty("average_fill_price") BigDecimal averageFillPrice,
+    @JsonProperty("paid_commission") BigDecimal paidCommission,
+    @JsonProperty("reduce_only") Boolean reduceOnly,
+    @JsonProperty("stop_order_type") String stopOrderType) {}

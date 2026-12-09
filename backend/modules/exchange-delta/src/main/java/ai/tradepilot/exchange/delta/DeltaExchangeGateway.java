@@ -8,14 +8,18 @@ import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.common.exchange.ExchangeRejectedException;
 import ai.tradepilot.exchange.delta.dto.DeltaCancelOrderBody;
 import ai.tradepilot.exchange.delta.dto.DeltaCandleDto;
+import ai.tradepilot.exchange.delta.dto.DeltaLeverageBody;
 import ai.tradepilot.exchange.delta.dto.DeltaOrderDto;
 import ai.tradepilot.exchange.delta.dto.DeltaPositionDto;
 import ai.tradepilot.exchange.delta.dto.DeltaProductDto;
 import ai.tradepilot.exchange.delta.dto.DeltaTickerDto;
+import ai.tradepilot.exchange.delta.dto.DeltaWalletDto;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -23,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -47,6 +52,10 @@ public class DeltaExchangeGateway implements ExchangeGateway {
 
   private static final Logger log = LoggerFactory.getLogger(DeltaExchangeGateway.class);
   private static final Pattern SYMBOL_PATTERN = Pattern.compile("[A-Z0-9_\\-]{2,40}");
+  private static final Pattern CLIENT_ID_PATTERN = Pattern.compile("[A-Za-z0-9_\\-]{1,32}");
+
+  /** Finished orders fetched per history call; one trade needs only a handful. */
+  static final int HISTORY_PAGE_SIZE = 50;
 
   private final DeltaRestClient client;
   private final DeltaProperties properties;
@@ -235,6 +244,92 @@ public class DeltaExchangeGateway implements ExchangeGateway {
             .stream().map(DeltaMapper::toPosition).toList();
     log.debug("{} position row(s) on Delta", positions.size());
     return positions;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Signed {@code GET /v2/orders/client_order_id/{id}}. Delta answers an unknown id with an
+   * error, which is reported as empty; auth and server errors still throw.
+   */
+  @Override
+  public Optional<ExchangeOrder> findOrder(String clientOrderId) {
+    if (clientOrderId == null || !CLIENT_ID_PATTERN.matcher(clientOrderId).matches()) {
+      throw new IllegalArgumentException("Invalid client order id: " + clientOrderId);
+    }
+    try {
+      DeltaOrderDto dto =
+          client.get(
+              "/v2/orders/client_order_id/" + clientOrderId,
+              Map.of(),
+              true,
+              client.typeOf(DeltaOrderDto.class));
+      return Optional.ofNullable(dto).map(DeltaMapper::toOrder);
+    } catch (ExchangeRejectedException e) {
+      log.info("Delta does not know client order id {} ({})", clientOrderId, e.errorCode());
+      return Optional.empty();
+    }
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Signed {@code GET /v2/orders/history?product_ids=..&start_time=..&page_size=..}; Delta takes
+   * the start time in microseconds. Only plain digits go in the query, so the signed string and the
+   * sent string are identical.
+   */
+  @Override
+  public List<ExchangeOrder> getOrderHistory(String symbol, Instant since) {
+    Instrument instrument = getInstrument(symbol);
+    Map<String, String> query = new LinkedHashMap<>();
+    query.put("product_ids", Long.toString(instrument.exchangeId()));
+    query.put("start_time", Long.toString(since.getEpochSecond() * 1_000_000L));
+    query.put("page_size", Integer.toString(HISTORY_PAGE_SIZE));
+    List<DeltaOrderDto> page =
+        client.get("/v2/orders/history", query, true, client.listOf(DeltaOrderDto.class));
+    List<ExchangeOrder> orders =
+        (page == null ? List.<DeltaOrderDto>of() : page)
+            .stream().map(DeltaMapper::toOrder).toList();
+    log.debug("{} finished {} order(s) since {}", orders.size(), symbol, since);
+    return orders;
+  }
+
+  /** {@inheritDoc} Signed {@code GET /v2/wallet/balances}, picking the asset's row. */
+  @Override
+  public BigDecimal getBalance(String asset) {
+    List<DeltaWalletDto> rows =
+        client.get("/v2/wallet/balances", Map.of(), true, client.listOf(DeltaWalletDto.class));
+    BigDecimal balance = DeltaMapper.balanceOf(rows, asset);
+    if (balance == null) {
+      throw new ExchangeException(
+          "No " + asset + " balance in the Delta wallet", "asset_not_in_wallet", false, null);
+    }
+    log.debug("Delta {} balance: {}", asset, balance.toPlainString());
+    return balance;
+  }
+
+  /** {@inheritDoc} Signed {@code POST /v2/products/{id}/orders/leverage}. */
+  @Override
+  public void setLeverage(String symbol, BigDecimal leverage) {
+    Instrument instrument = getInstrument(symbol);
+    client.post(
+        "/v2/products/" + instrument.exchangeId() + "/orders/leverage",
+        new DeltaLeverageBody(leverage.stripTrailingZeros().toPlainString()),
+        client.typeOf(Object.class));
+    log.info("Delta order leverage for {} set to {}x", symbol, leverage.toPlainString());
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public boolean tradingConfigured() {
+    return properties.credentials().isConfigured();
+  }
+
+  /** {@inheritDoc} Delta's test hosts all carry "testnet" in their name. */
+  @Override
+  public boolean isTestnet() {
+    String host = properties.baseUrl().getHost();
+    return host != null && host.contains("testnet");
   }
 
   /**
