@@ -13,6 +13,7 @@ import type { ChartTimeframe } from '../api/types'
 import { CandleChart } from '../components/CandleChart'
 import { ChecklistPanel } from '../components/ChecklistPanel'
 import { MarketContextPanel } from '../components/MarketContextPanel'
+import { NewsPanel } from '../components/NewsPanel'
 import { RegimeBadge } from '../components/RegimeBadge'
 import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
@@ -121,6 +122,8 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
       {detail.checklist && <ChecklistPanel checklist={detail.checklist} />}
 
       <DecisionChart detail={detail} tickSize={tickSize} />
+
+      {detail.news && <NewsPanel news={detail.news} title="What the AI read" live={false} />}
 
       <details className="group rounded-lg border border-slate-800 bg-slate-950/40 p-3">
         <summary className="cursor-pointer text-sm font-medium text-slate-300">

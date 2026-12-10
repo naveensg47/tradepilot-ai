@@ -5,6 +5,7 @@ import type {
   FeedStatus,
   InstrumentInfo,
   MarketContext,
+  MarketNews,
   Ticker,
 } from './types'
 
@@ -52,4 +53,13 @@ export function fetchCandles(
  */
 export function fetchMarketContext(symbol: string): Promise<MarketContext> {
   return getJson<MarketContext>(`${MARKET_API}/context/${encodeURIComponent(symbol)}`)
+}
+
+/**
+ * Fetches recent headlines, the Fear and Greed Index and upcoming big news for one instrument.
+ *
+ * @param symbol exchange symbol
+ */
+export function fetchMarketNews(symbol: string): Promise<MarketNews> {
+  return getJson<MarketNews>(`${MARKET_API}/news/${encodeURIComponent(symbol)}`)
 }

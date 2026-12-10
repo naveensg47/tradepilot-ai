@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { fetchDecisions } from '../api/insightsApi'
-import { fetchMarketContext } from '../api/marketApi'
+import { fetchMarketContext, fetchMarketNews } from '../api/marketApi'
 import type { ChartTimeframe } from '../api/types'
 import { CandleChart } from '../components/CandleChart'
 import { MarketContextPanel } from '../components/MarketContextPanel'
+import { NewsPanel } from '../components/NewsPanel'
 import { RegimeBadge } from '../components/RegimeBadge'
 import { DecisionPill } from '../components/DecisionPill'
 import { TimeframeTabs } from '../components/TimeframeTabs'
@@ -23,8 +24,8 @@ const DECISION_POLL_MS = 60_000
 /**
  * Instrument detail (/markets/:symbol): a TradingView-style candle chart (ADR-0017) with a timeframe
  * switch, volume, EMA lines, the AI's decisions marked on their candles and the latest signal's
- * entry, stop and targets drawn as lines; plus funding and open interest, and the recent
- * decisions for this instrument.
+ * entry, stop and targets drawn as lines; plus funding and open interest, news and market mood
+ * (Phase 3b), and the recent decisions for this instrument.
  */
 export function InstrumentDetailPage() {
   const symbol = (useParams().symbol ?? '').toUpperCase()
@@ -42,6 +43,11 @@ export function InstrumentDetailPage() {
     queryKey: ['market', 'context', symbol],
     queryFn: () => fetchMarketContext(symbol),
     refetchInterval: 60_000,
+  })
+  const news = useQuery({
+    queryKey: ['market', 'news', symbol],
+    queryFn: () => fetchMarketNews(symbol),
+    refetchInterval: 120_000,
   })
   const decisions = useQuery({
     queryKey: ['insights', 'decisions', { symbol }],
@@ -121,7 +127,10 @@ export function InstrumentDetailPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
-        <MarketContextPanel context={context.data} />
+        <div className="space-y-4">
+          <MarketContextPanel context={context.data} />
+          <NewsPanel news={news.data} loading={news.isPending} />
+        </div>
         <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
           <h2 className="mb-3 text-sm font-medium text-slate-400">Recent AI decisions</h2>
           {decisions.error && <p className="text-sm text-rose-300">Could not load decisions.</p>}
