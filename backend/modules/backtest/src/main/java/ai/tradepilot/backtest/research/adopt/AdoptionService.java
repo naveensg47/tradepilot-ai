@@ -121,6 +121,12 @@ public class AdoptionService implements AdoptedStrategies {
     return adopted.active(userId);
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public Optional<AdoptedStrategy> forSignals(String symbol, TradingStyle style) {
+    return adopted.newestActive(symbol, style);
+  }
+
   /**
    * Maps a search result to the shared adopted-strategy shape.
    *

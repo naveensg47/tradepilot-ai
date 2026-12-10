@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.strategy.AdoptedStrategies;
+import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.SetupFamily;
 import ai.tradepilot.marketdata.MarketDataProperties;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -14,7 +17,9 @@ import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 
 /** Unit tests for choosing each instrument's trading style (ADR-0029). */
@@ -35,6 +40,7 @@ class TradingStyleServiceTest {
               Duration.ofSeconds(15),
               2),
           TradingStyleSettings.defaultSettings(),
+          AdoptedStrategies.none(),
           Clock.fixed(NOW, ZoneOffset.UTC));
 
   @Test
@@ -57,6 +63,29 @@ class TradingStyleServiceTest {
   }
 
   @Test
+  void anAdoptedStrategyForTheCurrentStyleSetsTheCandleSize() {
+    AdoptedStrategy fifteen = adopted(TradingStyle.SCALP, Timeframe.M15);
+    var withAdoption =
+        service((symbol, style) ->
+            symbol.equals("BTCUSD") && style == TradingStyle.SCALP
+                ? Optional.of(fifteen)
+                : Optional.empty());
+
+    assertThat(withAdoption.adoptedFor("BTCUSD")).contains(fifteen);
+    assertThat(withAdoption.current("BTCUSD")).isEqualTo(Timeframe.M15);
+    assertThat(withAdoption.current("XAUTUSD")).isEqualTo(Timeframe.M5);
+  }
+
+  @Test
+  void anAdoptedStrategyOnCandlesThatAreNotStoredIsIgnored() {
+    var withAdoption =
+        service((symbol, style) -> Optional.of(adopted(TradingStyle.SCALP, Timeframe.D1)));
+
+    assertThat(withAdoption.adoptedFor("BTCUSD")).isEmpty();
+    assertThat(withAdoption.current("BTCUSD")).isEqualTo(Timeframe.M5);
+  }
+
+  @Test
   void rejectsUnknownInstrumentsAndStylesWhoseCandlesAreNotStored() {
     assertThatThrownBy(() -> service.choose("ETHUSD", TradingStyle.SCALP, USER))
         .isInstanceOf(IllegalArgumentException.class);
@@ -66,6 +95,7 @@ class TradingStyleServiceTest {
             new MarketDataProperties(
                 true, List.of("BTCUSD"), List.of("15m", "1h"), 90, Duration.ofSeconds(15), 2),
             TradingStyleSettings.defaultSettings(),
+            AdoptedStrategies.none(),
             Clock.fixed(NOW, ZoneOffset.UTC));
     assertThatThrownBy(() -> noFiveMinute.choose("BTCUSD", TradingStyle.SCALP, USER))
         .hasMessageContaining("not stored");
@@ -128,5 +158,54 @@ class TradingStyleServiceTest {
     public void save(String symbol, TradingStyle style, UUID changedBy, Instant at) {
       rows.put(symbol, new StyleChoice(symbol, style, at));
     }
+  }
+
+  /** A service whose adoptions come from a function of instrument and style. */
+  private TradingStyleService service(
+      BiFunction<String, TradingStyle, Optional<AdoptedStrategy>> adoptions) {
+    return new TradingStyleService(
+        repository,
+        new MarketDataProperties(
+            true,
+            List.of("BTCUSD", "XAUTUSD"),
+            List.of("5m", "15m", "1h", "4h"),
+            90,
+            Duration.ofSeconds(15),
+            2),
+        TradingStyleSettings.defaultSettings(),
+        new AdoptedStrategies() {
+          @Override
+          public Optional<AdoptedStrategy> active(UUID userId, String symbol, TradingStyle style) {
+            return Optional.empty();
+          }
+
+          @Override
+          public List<AdoptedStrategy> active(UUID userId) {
+            return List.of();
+          }
+
+          @Override
+          public Optional<AdoptedStrategy> forSignals(String symbol, TradingStyle style) {
+            return adoptions.apply(symbol, style);
+          }
+        },
+        Clock.fixed(NOW, ZoneOffset.UTC));
+  }
+
+  /** An adopted BTC strategy on a candle size. */
+  private static AdoptedStrategy adopted(TradingStyle style, Timeframe timeframe) {
+    return new AdoptedStrategy(
+        1L,
+        "BTCUSD",
+        style,
+        SetupFamily.BREAKOUT,
+        timeframe,
+        Map.of("lookback", 20, "trend", 50),
+        new BigDecimal("200"),
+        new BigDecimal("300"),
+        BigDecimal.ZERO,
+        12,
+        "BTCUSD-test",
+        NOW);
   }
 }
