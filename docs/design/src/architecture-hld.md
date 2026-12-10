@@ -241,11 +241,13 @@ Most strategies work in one kind of market and lose in another: trend-following 
 
 | Regime | Detected by (defaults) | Phase 2 behaviour | Phase 3 playbook |
 |---|---|---|---|
-| Trending up / down | ADX(14) ≥ 25 and EMA 50 sloping in that direction | Normal analysis | Trend-following: pullback entries, trailing exits |
-| Ranging | ADX(14) < 20 and narrow Bollinger bands | Normal analysis | Mean reversion: fade the range edges, fixed targets |
+| Trending up / down | ADX(14) ≥ 25 and EMA 50 sloping in that direction | Normal analysis | The playbook's trending strategy (optionally "with the trend only"), or stand aside |
+| Ranging | ADX(14) < 20 and narrow Bollinger bands | Normal analysis | The playbook's sideways strategy, or stand aside |
 | Chaotic | ATR above its 95th percentile of 90 days, or a price gap | **Stay out** (skip, reason stored) | Stay out |
 
-Between the thresholds the previous label holds (hysteresis), so the regime does not flicker. Each playbook is part of a strategy version and must pass the backtest for its regime (ADR-0015).
+Between the thresholds the previous label holds (hysteresis), so the regime does not flicker.
+
+**Built in Phase 3 (ADR-0032).** Playbooks are found, not hand-written. The strategy search labels every research candle with the same classifier (percentile window capped at the live lookback), drops signals in chaotic markets as live does, and replays its grid per market kind. The best few trending and sideways strategies of one candle size are combined (either may be "stand aside"), replayed together as one account, chosen on the training months and judged on the unseen months. Adopting a playbook stores its parts as `adopted_strategy` rows with `regime` and `playbook_id` (Flyway V19). Live, the regime at each candle close picks the part; a market kind without one skips with `PLAYBOOK_STANDS_ASIDE`, no AI call.
 
 ## Human-side features (Phases 3 to 5)
 
@@ -338,7 +340,7 @@ The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014
 | 0: Foundation | Module structure, Delta REST adapter, candle backfill and close events, CI | Done (PR 1) |
 | 1: Live prices | Delta WebSocket, Redis cache, REST + SSE API; first web UI with live price cards and chart; security baseline (JWT sign-in) | Done (PRs 2-6, 8-10) |
 | 2: Signals and paper autopilot (testnet) | **2a Signals:** ta4j indicators, market regime classifier (stay out when chaotic), funding rate and open interest, Claude decision with schema validation, code-computed levels, signals and skipped setups, tracker. UI: app shell and routes, sign-in, Instrument detail, AI Insights. **2b Discipline:** discipline layer and pre-trade checks, position sizing, **checklist score** and minimum-score rule, **latency watchdog** and decision freshness, manual event calendar, kill switch with summary, delayed loosening. UI: Settings › Discipline. **2c Autopilot:** trading modes, bracket orders on the testnet, trade manager, reconciliation, audit log. UI: Autopilot page, Positions & Orders. | Done: 2a (ADR-0016 to ADR-0019), 2b (ADR-0023), 2c (ADR-0024, ADR-0026); candle size per instrument (ADR-0025) |
-| 3: News, sentiment, backtesting and debrief | News and sentiment feeds and an automatic economic calendar behind ports, added to the AI's context; backtest engine with simulated fills and fees; strategy versions; **regime playbooks** (trend-following, mean reversion, stay out) proven per regime; **daily AI debrief**; **weekly "what if" report**. UI: Strategies & Backtest (with a What if tab), news on Instrument detail, Daily debrief page. | 3a backtest and strategy versions built (ADR-0027); 3b news, Fear and Greed and automatic calendar built (ADR-0028); 3c strategy lab (2-year history, search checked on unseen months, adopt per style) built (ADR-0030), and adopted strategies trade as tested (ADR-0031); playbooks, debrief and what-if next |
+| 3: News, sentiment, backtesting and debrief | News and sentiment feeds and an automatic economic calendar behind ports, added to the AI's context; backtest engine with simulated fills and fees; strategy versions; **regime playbooks** (trend-following, mean reversion, stay out) proven per regime; **daily AI debrief**; **weekly "what if" report**. UI: Strategies & Backtest (with a What if tab), news on Instrument detail, Daily debrief page. | 3a backtest and strategy versions built (ADR-0027); 3b news, Fear and Greed and automatic calendar built (ADR-0028); 3c strategy lab (2-year history, search checked on unseen months, adopt per style) built (ADR-0030), and adopted strategies trade as tested (ADR-0031); regime playbooks built (ADR-0032); debrief and what-if next |
 | 4: Users, alerts and approval mode | Sign-up, encrypted per-user exchange keys, per-user fan-out, Telegram alerts and kill switch command, optional approve-each-trade mode (web and Telegram), manual Trade page behind the same discipline checks, **tilt detector** for manual trades, **sleep mode**, **panic button** (Telegram `/panic` and phone page), debrief and what-if on Telegram, Dashboard, 2FA. | Planned |
 | 5: Journal, reports and go-live gate | Trade journal with notes, P&L, performance scorecard (expectancy, win rate, profit factor, maximum drawdown, discipline record), go-live readiness check; **shadow mode** (AI's simulated twin compared with the user's own trades). UI: Portfolio / Reports with a You vs AI tab. | Planned |
 | 6: Deploy and go live | AWS ap-south-1 (EC2, RDS, Secrets Manager/KMS, static IP), monitoring and alerting, paper autopilot around the clock, then live trading at reduced size once the gate passes. | Planned |
@@ -391,6 +393,9 @@ Going live starts at a quarter of the normal risk per trade for the first two we
 | 0027 | Phase 3a backtest: replay through the live rules with a pessimistic simulated broker and fees; no AI calls; strategy versions by fingerprint |
 | 0028 | Phase 3b news, Fear and Greed and an automatic economic calendar from free feeds, read on a schedule; news is AI context only (prompt v3) |
 | 0029 | Trading styles (Scalp, Intraday, Swing), code setup candidates before the AI (prompt v4), swing-point stops, gold weekend pause, Analyse now |
+| 0030 | Strategy lab: two years of real-market public candles, a code-only search chosen on older months and judged on unseen months, adopt per instrument and style |
+| 0031 | The autopilot trades an adopted strategy as tested: shared entry rules, fixed stop and target, AI still confirms, break-even and time limit |
+| 0032 | Regime playbooks: strategies searched per kind of market, combined and judged as one account; the live regime picks the part or stands aside |
 
 Each ADR in `docs/adr/` records the context, the alternatives and the consequences.
 
