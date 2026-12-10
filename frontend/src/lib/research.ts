@@ -1,5 +1,8 @@
 import type {
+  AdoptedStrategy,
   CandidateResult,
+  PlaybookResult,
+  RegimeSplit,
   SearchWindow,
   SetupFamily,
   SliceStats,
@@ -236,4 +239,144 @@ export function groupCandidates(
     s.items.push(c)
   }
   return groups
+}
+
+/** Market kinds in everyday words (ADR-0032). */
+export const MARKET_LABELS: Readonly<Record<RegimeSplit['market'], string>> = {
+  TRENDING: 'Trending',
+  RANGING: 'Sideways',
+  CHAOTIC: 'Choppy',
+}
+
+/**
+ * How a strategy did in each kind of market, in one line, for example
+ * "Trending: 40 trades, +12.3R · Sideways: 31 trades, -5.1R".
+ *
+ * @param splits per-market results; empty or missing for older searches
+ * @returns the line, or null when there is nothing to show
+ */
+export function byMarketLine(splits: RegimeSplit[] | null | undefined): string | null {
+  if (!splits || splits.length === 0) {
+    return null
+  }
+  return splits
+    .map(
+      (s) =>
+        `${MARKET_LABELS[s.market]}: ${s.trades} ${s.trades === 1 ? 'trade' : 'trades'}, ` +
+        `${s.totalR > 0 ? '+' : ''}${formatNumber(s.totalR, 1)}R`,
+    )
+    .join(' · ')
+}
+
+/**
+ * The headline of a playbook: what the parts did together on the months they never saw.
+ *
+ * @param p the playbook
+ * @param w its instrument's window
+ */
+export function playbookHeadline(p: PlaybookResult, w: SearchWindow | undefined): string {
+  const months = w ? monthsBetween(w.split, w.to) : null
+  const where = months
+    ? `Switching by market on the last ${months} months, which it never saw`
+    : 'Switching by market on months it never saw'
+  if (p.unseen.trades === 0) {
+    return `${where}: no trades.`
+  }
+  const sign = p.unseen.totalR > 0 ? '+' : ''
+  return (
+    `${where}: ${p.unseen.trades} trades, won ${formatNumber(p.unseen.winRatePct, 0)}%, ` +
+    `${sign}${formatNumber(p.unseen.totalR, 1)}R after fees.`
+  )
+}
+
+/**
+ * Compares a playbook with the best single strategy of the same instrument and style on the
+ * unseen months, so the trader sees whether switching by market paid off.
+ *
+ * @param p the playbook
+ * @param candidates every single strategy of the search
+ * @returns a sentence, or null when there is no single strategy to compare with
+ */
+export function playbookVersusSingle(
+  p: PlaybookResult,
+  candidates: CandidateResult[],
+): string | null {
+  const singles = candidates.filter(
+    (c) => c.symbol === p.symbol && c.style === p.style && c.verdict !== 'FAILED',
+  )
+  if (singles.length === 0) {
+    return 'No single strategy held up for this style, so switching by market is the only option.'
+  }
+  const best = singles.reduce((a, b) => (b.unseen.totalR > a.unseen.totalR ? b : a))
+  const diff = p.unseen.totalR - best.unseen.totalR
+  const bestText = `${best.unseen.totalR > 0 ? '+' : ''}${formatNumber(best.unseen.totalR, 1)}R`
+  if (Math.abs(diff) < 0.5) {
+    return `About the same as the best single strategy (${bestText}) on those months.`
+  }
+  return diff > 0
+    ? `${formatNumber(diff, 1)}R better than the best single strategy (${bestText}) on those months.`
+    : `${formatNumber(-diff, 1)}R behind the best single strategy (${bestText}) on those months.`
+}
+
+/** One strategy, or one playbook's parts, as shown under "In use". */
+export interface InUseItem {
+  /** Key for React: the playbook id, or the adoption id. */
+  key: string
+  symbol: string
+  style: TradingStyle
+  timeframe: string
+  /** The single strategy, or null for a playbook. */
+  single: AdoptedStrategy | null
+  trending: AdoptedStrategy | null
+  ranging: AdoptedStrategy | null
+  /** Any adoption id; stopping it stops the whole playbook. */
+  retireId: number
+  adoptedAt: string
+}
+
+/**
+ * Groups adoptions into what the autopilot uses: single strategies stay as they are, the parts of
+ * one playbook become one item.
+ *
+ * @param adopted adoptions in use
+ */
+export function groupInUse(adopted: AdoptedStrategy[]): InUseItem[] {
+  const items: InUseItem[] = []
+  for (const a of adopted) {
+    if (!a.playbookId) {
+      items.push({
+        key: `s${a.id}`,
+        symbol: a.symbol,
+        style: a.style,
+        timeframe: a.timeframe,
+        single: a,
+        trending: null,
+        ranging: null,
+        retireId: a.id,
+        adoptedAt: a.adoptedAt,
+      })
+      continue
+    }
+    let item = items.find((i) => i.key === `p${a.playbookId}`)
+    if (!item) {
+      item = {
+        key: `p${a.playbookId}`,
+        symbol: a.symbol,
+        style: a.style,
+        timeframe: a.timeframe,
+        single: null,
+        trending: null,
+        ranging: null,
+        retireId: a.id,
+        adoptedAt: a.adoptedAt,
+      }
+      items.push(item)
+    }
+    if (a.regime === 'TRENDING') {
+      item.trending = a
+    } else {
+      item.ranging = a
+    }
+  }
+  return items
 }
