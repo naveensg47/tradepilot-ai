@@ -21,7 +21,8 @@ class SetupPromptBuilderTest {
     assertThat(builder.systemPrompt())
         .contains("Never")
         .contains("give prices, sizes or leverage")
-        .contains("NO_TRADE is the normal, correct answer");
+        .contains("confirm or reject the code candidate")
+        .contains("Name that reason");
   }
 
   @Test

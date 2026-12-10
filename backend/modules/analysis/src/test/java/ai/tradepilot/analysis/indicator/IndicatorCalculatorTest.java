@@ -34,6 +34,26 @@ class IndicatorCalculatorTest {
   }
 
   @Test
+  void findsTheSwingPointsAroundTheCloseWithoutLookingAhead() {
+    // A wave of period ~31 candles: swing highs near 110, swing lows near 90.
+    List<Candle> candles = TestCandles.fromPath(400, i -> 100 + 10 * Math.sin(i / 5.0), 0.1);
+    IndicatorSeries full = calculator.calculate(candles);
+    int at = 380;
+    IndicatorSnapshot s = full.snapshotAt(at);
+
+    assertThat(s.pivotLow()).isPositive().isLessThan(s.close());
+    assertThat(s.pivotHigh()).isGreaterThan(s.close());
+    assertThat(s.resistance() == 0 || s.resistance() > s.close()).isTrue();
+    assertThat(s.support() == 0 || s.support() < s.close()).isTrue();
+    assertThat(s.pivotLow()).isGreaterThanOrEqualTo(s.swingLow());
+
+    IndicatorSnapshot prefix = calculator.calculate(candles.subList(0, at + 1)).snapshotAt(at);
+    assertThat(prefix.pivotLow()).isEqualTo(s.pivotLow());
+    assertThat(prefix.resistance()).isEqualTo(s.resistance());
+    assertThat(prefix.support()).isEqualTo(s.support());
+  }
+
+  @Test
   void refusesTooShortHistory() {
     List<Candle> candles = TestCandles.fromPath(100, i -> 100, 0.1);
 

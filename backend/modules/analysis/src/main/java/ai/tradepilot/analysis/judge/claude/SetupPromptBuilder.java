@@ -1,6 +1,7 @@
 package ai.tradepilot.analysis.judge.claude;
 
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
+import ai.tradepilot.analysis.judge.CodeCandidate;
 import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
@@ -22,7 +23,7 @@ import org.springframework.stereotype.Component;
 public class SetupPromptBuilder {
 
   /** Version tag of the prompt below; stored with each decision. */
-  public static final String PROMPT_VERSION = "setup-judge-v3";
+  public static final String PROMPT_VERSION = "setup-judge-v4";
 
   private static final String SYSTEM_PROMPT =
       """
@@ -35,8 +36,11 @@ public class SetupPromptBuilder {
       How your answer is used:
       - Code computes entry, stop-loss, targets and position size from ATR and swing levels. Never
         give prices, sizes or leverage.
-      - Code rejects trades below 1.5 reward-to-risk, conviction below 3, and trades against a
-        trending regime, and a separate discipline layer can veto any trade.
+      - Code first scans every candle for a candidate setup in the trader's chosen style (Scalp,
+        Intraday or Swing). You are only asked when code found one whose stop, target and
+        reward-to-risk already pass the rules; it is shown under "Code candidate". Code rejects
+        conviction below 3 and trades against a trending regime, and a separate discipline layer
+        can veto any trade.
       - Every answer, including NO_TRADE, is shown to the user with your reasoning.
       - The summary is the first and often the only thing the user reads, and the user may be a
         beginner. Write it like you would explain it to a friend: everyday words, at most 25
@@ -46,8 +50,14 @@ public class SetupPromptBuilder {
         stepping back in." The reasoning and key factors keep the technical detail.
 
       Judging rules:
-      - Most candles do not offer a setup. NO_TRADE is the normal, correct answer when the
-        picture is unclear, mixed or late. Patience is the strategy.
+      - Your job is to confirm or reject the code candidate. Confirm it (same direction) when the
+        chart, momentum and context support it. Reject it (NO_TRADE) when something specific
+        argues against it: a late or exhausted entry, a barrier right in the way, crowded
+        positioning, news or an event against it, or mixed signals. Name that reason.
+      - Do not reject a clean, ordinary setup only because it is not perfect: a plain pullback or
+        breakout in the trend direction with nothing against it deserves conviction 3. Reserve 4
+        and 5 for confluence. The trader's targets are small for Scalp (minutes to an hour or
+        two), so judge the next few candles, not the next days.
       - The regime label comes from code and is final. In TRENDING_UP consider only LONG; in
         TRENDING_DOWN only SHORT. In RANGING prefer reversals near the range edges (Bollinger %B
         near 0 or 1, RSI stretched) and avoid the middle of the range.
@@ -118,6 +128,8 @@ public class SetupPromptBuilder {
             num(s.swingLow()),
             atrs(s.swingHigh() - s.close(), s.atr14()),
             atrs(s.close() - s.swingLow(), s.atr14())));
+    appendStructure(text, s);
+    appendCandidate(text, request.candidate());
     appendDerivatives(text, request.derivatives());
     appendNews(text, request.news());
     text.append("Recent candles (oldest first: open high low close volume):\n");
@@ -132,8 +144,44 @@ public class SetupPromptBuilder {
               plain(c.close()),
               plain(c.volume())));
     }
-    text.append("\nIs there a setup to enter now? Answer in the required JSON format.");
+    text.append(
+        request.candidate() == null
+            ? "\nIs there a setup to enter now? Answer in the required JSON format."
+            : "\nConfirm or reject the code candidate. Answer in the required JSON format.");
     return text.toString();
+  }
+
+  /** Appends the nearest swing points (market structure) code uses for stops and barriers. */
+  private static void appendStructure(StringBuilder text, IndicatorSnapshot s) {
+    text.append("Market structure (confirmed swing points):\n");
+    text.append(
+        f(
+            "- nearest resistance above %s, nearest support below %s%n",
+            s.resistance() == 0
+                ? "none (price above every recent swing high)"
+                : num(s.resistance()),
+            s.support() == 0 ? "none (price below every recent swing low)" : num(s.support())));
+    text.append(
+        f(
+            "- last swing low %s, last swing high %s%n%n",
+            s.pivotLow() == 0 ? "n/a" : num(s.pivotLow()),
+            s.pivotHigh() == 0 ? "n/a" : num(s.pivotHigh())));
+  }
+
+  /** Appends the plan code found, when there is one (ADR-0029). */
+  private static void appendCandidate(StringBuilder text, CodeCandidate c) {
+    if (c == null) {
+      return;
+    }
+    text.append(f("Code candidate (trader's style: %s):%n", c.style()));
+    text.append(f("- %s %s: %s%n", c.direction(), c.setupType(), clean(c.reason())));
+    text.append(
+        f(
+            "- entry %s, stop %s, first target %s, reward-to-risk %s%n%n",
+            c.entry() == null ? "n/a" : plain(c.entry()),
+            c.stop() == null ? "n/a" : plain(c.stop()),
+            c.target1() == null ? "n/a" : plain(c.target1()),
+            c.rewardToRisk() == null ? "n/a" : plain(c.rewardToRisk())));
   }
 
   /** Appends funding and open interest, or says they are unavailable. */

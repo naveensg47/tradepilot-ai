@@ -101,7 +101,7 @@ class JdbcDecisionRepositoryIT {
     IndicatorSnapshot indicators =
         new IndicatorSnapshot(
             96000, 95800, 95000, 90000, 0.4, 58, 120, 100, 20, 30, 28, 14, 400, 0.42, 55, 2.1, 40,
-            0.7, 1.3, 98000, 95500, 1.1, 0.1);
+            0.7, 1.3, 98000, 95500, 1.1, 0.1, 95500, 98000, 98000, 95500);
     TradeSignal plan =
         new TradeSignal(
             Direction.LONG,
