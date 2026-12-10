@@ -57,11 +57,12 @@ public class JdbcDecisionRepository implements DecisionRepository {
       INSERT INTO signal (analysis_run_id, symbol, timeframe, direction, setup_type, conviction,
         entry_price, stop_price, target1_price, target2_price, target3_price, risk_per_unit,
         reward_to_risk, opposing_level, size_contracts, risk_amount, notional, leverage,
-        capped_by_leverage, reference_equity, status, created_at, checklist_score, checklist)
+        capped_by_leverage, reference_equity, status, created_at, checklist_score, checklist,
+        adopted_strategy_id, strategy_candidate, break_even_at_r, time_stop_bars)
       VALUES (:runId, :symbol, :timeframe, :direction, :setupType, :conviction,
         :entry, :stop, :t1, :t2, :t3, :risk, :rr, :opposing, :contracts, :riskAmount, :notional,
         :leverage, :capped, :equity, :status, :createdAt, :checklistScore,
-        CAST(:checklist AS JSONB))
+        CAST(:checklist AS JSONB), :adoptedId, :candidate, :breakEvenAtR, :timeStopBars)
       """;
 
   private static final String SELECT =
@@ -71,7 +72,8 @@ public class JdbcDecisionRepository implements DecisionRepository {
         s.opposing_level, s.size_contracts, s.risk_amount, s.notional, s.leverage,
         s.capped_by_leverage, s.reference_equity, s.status, s.best_target, s.activated_at,
         s.closed_at, s.exit_price, s.result_r, s.max_favourable_r, s.max_adverse_r,
-        s.checklist_score, s.checklist
+        s.checklist_score, s.checklist, s.adopted_strategy_id, s.strategy_candidate,
+        s.break_even_at_r, s.time_stop_bars
       FROM analysis_run r LEFT JOIN signal s ON s.analysis_run_id = r.id
       """;
 
@@ -198,6 +200,7 @@ public class JdbcDecisionRepository implements DecisionRepository {
     TradeSignal s = d.signal();
     TradeLevels l = s.levels();
     PositionSize size = s.size();
+    StrategyPlan plan = s.strategy();
     return new MapSqlParameterSource()
         .addValue("runId", runId)
         .addValue("symbol", d.symbol())
@@ -223,7 +226,24 @@ public class JdbcDecisionRepository implements DecisionRepository {
         .addValue("createdAt", utc(d.decidedAt()))
         .addValue(
             "checklistScore", s.checklist() == null ? null : s.checklist().score(), Types.SMALLINT)
-        .addValue("checklist", toJson(s.checklist()), Types.VARCHAR);
+        .addValue("checklist", toJson(s.checklist()), Types.VARCHAR)
+        .addValue("adoptedId", plan == null ? null : plan.adoptedStrategyId(), Types.BIGINT)
+        .addValue("candidate", plan == null ? null : plan.candidateId(), Types.VARCHAR)
+        .addValue("breakEvenAtR", plan == null ? null : plan.breakEvenAtR(), Types.NUMERIC)
+        .addValue("timeStopBars", plan == null ? null : plan.timeStopBars(), Types.INTEGER);
+  }
+
+  /** Reads the adopted strategy of a signal row, or {@code null} for the style's own rules. */
+  private static StrategyPlan strategyPlan(ResultSet rs) throws SQLException {
+    long id = rs.getLong("adopted_strategy_id");
+    if (rs.wasNull()) {
+      return null;
+    }
+    return new StrategyPlan(
+        id,
+        rs.getString("strategy_candidate"),
+        rs.getBigDecimal("break_even_at_r"),
+        rs.getInt("time_stop_bars"));
   }
 
   /** Maps one joined row to a decision. */
@@ -272,7 +292,8 @@ public class JdbcDecisionRepository implements DecisionRepository {
                   rs.getBigDecimal("result_r"),
                   rs.getBigDecimal("max_favourable_r"),
                   rs.getBigDecimal("max_adverse_r")),
-              fromJson(rs.getString("checklist"), Checklist.class));
+              fromJson(rs.getString("checklist"), Checklist.class),
+              strategyPlan(rs));
     }
     return new Decision(
         rs.getLong("id"),

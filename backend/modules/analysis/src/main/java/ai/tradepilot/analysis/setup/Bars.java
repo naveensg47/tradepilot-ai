@@ -1,4 +1,4 @@
-package ai.tradepilot.backtest.research.engine;
+package ai.tradepilot.analysis.setup;
 
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Timeframe;

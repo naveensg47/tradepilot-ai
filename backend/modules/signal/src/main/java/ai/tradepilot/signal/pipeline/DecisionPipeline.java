@@ -9,16 +9,22 @@ import ai.tradepilot.analysis.judge.JudgeResult;
 import ai.tradepilot.analysis.judge.SetupJudge;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupRequest;
+import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.judge.claude.SetupPromptBuilder;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.analysis.regime.RegimeAssessment;
 import ai.tradepilot.analysis.regime.RegimeClassifier;
+import ai.tradepilot.analysis.setup.Bars;
+import ai.tradepilot.analysis.setup.IndicatorCache;
+import ai.tradepilot.analysis.setup.SetupRules;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
+import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.context.MarketContextService;
 import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
@@ -48,8 +54,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -70,7 +78,8 @@ import org.springframework.stereotype.Service;
  *   <li>label the regime; <b>chaotic means stay out</b>, without an AI call;
  *   <li>look for a code candidate (pullback, breakout, range reversal) and check its stop and
  *       reward with the style's rules; <b>no candidate means no AI call</b> ({@code NO_CODE_SETUP})
- *       or the rule's own skip reason;
+ *       or the rule's own skip reason. When a strategy from the strategy lab is adopted for the
+ *       instrument's style (ADR-0031), its own entry rule, fixed stop and target replace these;
  *   <li>fetch funding, open interest, news and sentiment;
  *   <li>ask the AI to confirm or reject the candidate;
  *   <li>apply the code rules again to the AI's verdict: levels, reward-to-risk, size;
@@ -252,28 +261,16 @@ public class DecisionPipeline {
       return Optional.of(
           record(draft.skip(SkipReason.INSTRUMENT_UNAVAILABLE, e.getMessage()), MarketNews.none()));
     }
-    IndicatorSnapshot previous =
-        series.lastIndex() > 1 ? series.snapshotAt(series.lastIndex() - 1) : null;
-    Optional<DetectedSetup> detected =
-        detector.detect(regime.regime(), closed, draft.indicators, previous);
-    if (detected.isEmpty()) {
-      return Optional.of(
-          record(
-              draft.skip(
-                  SkipReason.NO_CODE_SETUP,
-                  "No %s setup on this candle (no pullback, breakout or range edge); AI not asked"
-                      .formatted(style.name().toLowerCase(java.util.Locale.ROOT))),
-              MarketNews.none()));
+    Optional<AdoptedStrategy> adopted =
+        styles.adoptedFor(symbol).filter(a -> a.timeframe() == closed.timeframe());
+    Candidate candidate =
+        adopted.isPresent()
+            ? adoptedCandidate(adopted.get(), draft, history, instrument, profile)
+            : styleCandidate(style, series, draft, instrument, profile);
+    if (candidate.skipped() != null) {
+      return Optional.of(record(candidate.skipped(), MarketNews.none()));
     }
-    Evaluation precheck = precheck(detected.get(), draft, instrument, profile);
-    if (precheck instanceof Evaluation.Rejected r) {
-      log.info("{} code candidate {} rejected before AI: {}", symbol, detected.get(), r.detail());
-      return Optional.of(
-          record(
-              draft.skip(r.reason(), detected.get().reason() + "; " + r.detail()),
-              MarketNews.none()));
-    }
-    TradeSignal plan = ((Evaluation.Accepted) precheck).signal();
+    TradeSignal plan = candidate.plan();
 
     draft.derivatives = context.derivatives(symbol).orElse(null);
     MarketNews news = context.news(symbol);
@@ -293,7 +290,7 @@ public class DecisionPipeline {
                 style.name(),
                 plan.direction(),
                 plan.setupType(),
-                detected.get().reason(),
+                candidate.reason(),
                 plan.levels().entry(),
                 plan.levels().stop(),
                 plan.levels().target1(),
@@ -305,7 +302,121 @@ public class DecisionPipeline {
         history.size() > OI_PRICE_LOOKBACK
             ? history.get(history.size() - 1 - OI_PRICE_LOOKBACK).close()
             : null;
-    return Optional.of(record(evaluate(draft, result, instrument, profile), news));
+    return Optional.of(record(evaluate(draft, result, candidate.rules()), news));
+  }
+
+  /**
+   * The trading style's own candidate: the setup detector's pullback, breakout or range edge,
+   * checked with the style's rules before any AI call.
+   */
+  private Candidate styleCandidate(
+      TradingStyle style,
+      IndicatorSeries series,
+      Draft draft,
+      Instrument instrument,
+      StyleProfile profile) {
+    String symbol = draft.closed.symbol();
+    IndicatorSnapshot previous =
+        series.lastIndex() > 1 ? series.snapshotAt(series.lastIndex() - 1) : null;
+    Optional<DetectedSetup> detected =
+        detector.detect(draft.regime.regime(), draft.closed, draft.indicators, previous);
+    if (detected.isEmpty()) {
+      return Candidate.skip(
+          draft.skip(
+              SkipReason.NO_CODE_SETUP,
+              "No %s setup on this candle (no pullback, breakout or range edge); AI not asked"
+                  .formatted(style.name().toLowerCase(Locale.ROOT))));
+    }
+    Evaluation precheck = precheck(detected.get(), draft, instrument, profile);
+    if (precheck instanceof Evaluation.Rejected r) {
+      log.info("{} code candidate {} rejected before AI: {}", symbol, detected.get(), r.detail());
+      return Candidate.skip(draft.skip(r.reason(), detected.get().reason() + "; " + r.detail()));
+    }
+    return new Candidate(
+        ((Evaluation.Accepted) precheck).signal(),
+        detected.get().reason(),
+        judgement ->
+            evaluator.evaluate(
+                judgement,
+                draft.regime.regime(),
+                draft.indicators,
+                draft.closed.close(),
+                instrument,
+                profile),
+        null);
+  }
+
+  /**
+   * An adopted strategy's candidate (ADR-0031): its family's entry rule, the same code the strategy
+   * search tested, fires on this candle; the stop and target are its fixed points. No signal means
+   * no AI call.
+   */
+  private Candidate adoptedCandidate(
+      AdoptedStrategy strategy,
+      Draft draft,
+      List<Candle> history,
+      Instrument instrument,
+      StyleProfile profile) {
+    String symbol = draft.closed.symbol();
+    String name = describe(strategy);
+    byte fired;
+    try {
+      Bars bars = Bars.of(symbol, draft.closed.timeframe(), history);
+      byte[] signals =
+          SetupRules.signals(strategy.family(), strategy.params(), new IndicatorCache(bars));
+      fired = signals[signals.length - 1];
+    } catch (IllegalArgumentException e) {
+      log.warn("Adopted strategy {} for {} cannot run: {}", strategy.id(), symbol, e.getMessage());
+      return Candidate.skip(
+          draft.skip(SkipReason.NO_CODE_SETUP, name + " cannot run: " + e.getMessage()));
+    }
+    if (fired == 0) {
+      return Candidate.skip(
+          draft.skip(
+              SkipReason.NO_CODE_SETUP,
+              "No signal from the adopted strategy (%s) on this candle; AI not asked"
+                  .formatted(name)));
+    }
+    Direction direction = fired > 0 ? Direction.LONG : Direction.SHORT;
+    String reason = "Adopted strategy %s signals %s".formatted(name, direction);
+    log.info("{} {}", symbol, reason);
+    Evaluation precheck =
+        evaluator.evaluateAdopted(
+            asIfAgreed(direction, SetupEvaluator.setupTypeOf(strategy.family()), reason, profile),
+            direction,
+            draft.closed.close(),
+            instrument,
+            profile,
+            strategy);
+    if (precheck instanceof Evaluation.Rejected r) {
+      log.info("{} adopted strategy signal rejected before AI: {}", symbol, r.detail());
+      return Candidate.skip(draft.skip(r.reason(), reason + "; " + r.detail()));
+    }
+    return new Candidate(
+        ((Evaluation.Accepted) precheck).signal(),
+        reason,
+        judgement ->
+            evaluator.evaluateAdopted(
+                judgement, direction, draft.closed.close(), instrument, profile, strategy),
+        null);
+  }
+
+  /** A short plain description of an adopted strategy, for logs and skip details. */
+  private static String describe(AdoptedStrategy s) {
+    return "%s %s on %s candles, stop %s / target %s points"
+        .formatted(
+            s.family().name().toLowerCase(Locale.ROOT).replace('_', ' '),
+            s.params().values(),
+            s.timeframe().code(),
+            s.stopPoints().toPlainString(),
+            s.targetPoints().toPlainString());
+  }
+
+  /** A candidate as if the AI agreed at the style's minimum conviction, for the pre-AI check. */
+  private static SetupJudgement asIfAgreed(
+      Direction direction, SetupType setupType, String reason, StyleProfile profile) {
+    return new SetupJudgement(
+        true, direction, setupType, profile.minConviction(), "-", reason, List.of(), null);
   }
 
   /**
@@ -314,19 +425,9 @@ public class DecisionPipeline {
    */
   private Evaluation precheck(
       DetectedSetup setup, Draft draft, Instrument instrument, StyleProfile profile) {
-    SetupJudgement asIfAgreed =
-        new SetupJudgement(
-            true,
-            setup.direction(),
-            setup.setupType(),
-            profile.minConviction(),
-            "-",
-            setup.reason(),
-            List.of(),
-            null);
     try {
       return evaluator.evaluate(
-          asIfAgreed,
+          asIfAgreed(setup.direction(), setup.setupType(), setup.reason(), profile),
           draft.regime.regime(),
           draft.indicators,
           draft.closed.close(),
@@ -337,9 +438,9 @@ public class DecisionPipeline {
     }
   }
 
-  /** Turns the AI result into a decision draft through the code rules. */
+  /** Turns the AI result into a decision draft through the candidate's code rules. */
   private Decision evaluate(
-      Draft draft, JudgeResult result, Instrument instrument, StyleProfile profile) {
+      Draft draft, JudgeResult result, Function<SetupJudgement, Evaluation> rules) {
     return switch (result) {
       case JudgeResult.Unavailable u -> {
         draft.aiCall = u.call();
@@ -348,14 +449,7 @@ public class DecisionPipeline {
       case JudgeResult.Judged j -> {
         draft.aiCall = j.call();
         draft.judgement = j.judgement();
-        Evaluation evaluation =
-            evaluator.evaluate(
-                j.judgement(),
-                draft.regime.regime(),
-                draft.indicators,
-                draft.closed.close(),
-                instrument,
-                profile);
+        Evaluation evaluation = rules.apply(j.judgement());
         yield switch (evaluation) {
           case Evaluation.Accepted a -> draft.signal(a.signal().withChecklist(score(draft, a)));
           case Evaluation.Rejected r -> draft.skip(r.reason(), r.detail());
@@ -441,6 +535,27 @@ public class DecisionPipeline {
     }
     events.publishEvent(new DecisionRecordedEvent(stored));
     return stored;
+  }
+
+  /**
+   * What the AI is asked to confirm: a plan from code, why code proposed it, and the rules that
+   * turn the AI's verdict into the final plan; or, instead, the decision to skip without asking.
+   *
+   * @param plan the plan as if the AI agreed
+   * @param reason why code proposed it, shown to the AI
+   * @param rules the code rules for the AI's verdict
+   * @param skipped the skip decision when there is nothing to ask, else {@code null}
+   */
+  private record Candidate(
+      TradeSignal plan,
+      String reason,
+      Function<SetupJudgement, Evaluation> rules,
+      Decision skipped) {
+
+    /** A candle with nothing to ask the AI. */
+    static Candidate skip(Decision skipped) {
+      return new Candidate(null, null, null, skipped);
+    }
   }
 
   /** Collects facts as the pipeline goes, then becomes a {@link Decision} (Builder pattern). */

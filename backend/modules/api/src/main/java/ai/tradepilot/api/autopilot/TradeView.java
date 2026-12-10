@@ -105,6 +105,9 @@ public record TradeView(
   /**
    * Where the trade manager has the trade (ADR-0026). Data only; the page words it.
    *
+   * @param exitPlan STANDARD, or FIXED / FIXED_BREAK_EVEN for an adopted strategy's trade, whose
+   *     stop and target stay as placed and which closes at {@code timeStopAt} (ADR-0031); for
+   *     FIXED_BREAK_EVEN {@code target1} is where the stop moves to the entry
    * @param stage INITIAL, BREAK_EVEN, TRAILING or EXITING
    * @param stopNow stop-loss on the exchange now
    * @param target1 first target, where part is taken off and the stop goes to break-even
@@ -115,6 +118,7 @@ public record TradeView(
    * @param exitReason why the manager is closing it, null when it is not
    */
   public record PlanView(
+      String exitPlan,
       String stage,
       String stopNow,
       String target1,
@@ -127,6 +131,7 @@ public record TradeView(
     /** Builds the view from the manager's state. */
     static PlanView from(TradeManagement m) {
       return new PlanView(
+          m.plan().name(),
           m.stage().name(),
           Decimals.text(m.stopNow()),
           Decimals.text(m.target1()),

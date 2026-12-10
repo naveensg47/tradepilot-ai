@@ -6,12 +6,20 @@ import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.SetupFamily;
 import ai.tradepilot.risk.sizing.PositionSizer;
 import ai.tradepilot.signal.Fixtures;
 import ai.tradepilot.signal.SignalSettings;
 import ai.tradepilot.signal.levels.LevelCalculator;
+import ai.tradepilot.signal.style.StyleProfile;
+import ai.tradepilot.signal.style.TradingStyleSettings;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** Unit tests for the rules that turn a verdict into a signal or a skip. */
@@ -93,6 +101,76 @@ class SetupEvaluatorTest {
     // But a swing high before the first target (96,600) still blocks it.
     assertThat(reason(evaluate(verdict(Direction.LONG, 5), MarketRegime.TRENDING_UP, 96400)))
         .isEqualTo(SkipReason.LOW_REWARD_TO_RISK);
+  }
+
+  @Test
+  void anAdoptedStrategyGetsItsFixedPointsAndCarriesItsExitRules() {
+    Evaluation result =
+        evaluator.evaluateAdopted(
+            verdict(Direction.SHORT, 3),
+            Direction.SHORT,
+            ENTRY,
+            Fixtures.BTC,
+            TradingStyleSettings.defaultSettings().profile(TradingStyle.INTRADAY),
+            strategy());
+
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            Evaluation.Accepted.class,
+            a -> {
+              var levels = a.signal().levels();
+              assertThat(levels.stop()).isEqualByComparingTo("96300");
+              assertThat(levels.target1()).isEqualByComparingTo("95400");
+              assertThat(levels.target3()).isEqualByComparingTo("95400");
+              assertThat(levels.rewardToRisk()).isEqualByComparingTo("2.00");
+              assertThat(a.signal().setupType()).isEqualTo(SetupType.TREND_PULLBACK);
+              // 0.5% of 10,000 = 50; 300 risk x 0.001 = 0.3 per contract -> 166 contracts.
+              assertThat(a.signal().size().contracts()).isEqualTo(166);
+              assertThat(a.signal().strategy())
+                  .isEqualTo(new StrategyPlan(3L, "BTCUSD-15m-test", BigDecimal.ONE, 24));
+            });
+  }
+
+  @Test
+  void anAdoptedStrategyNeedsTheAiOnItsSideAndConvinced() {
+    StyleProfile intraday = TradingStyleSettings.defaultSettings().profile(TradingStyle.INTRADAY);
+    assertThat(
+            reason(
+                evaluator.evaluateAdopted(
+                    verdict(Direction.LONG, 5),
+                    Direction.SHORT,
+                    ENTRY,
+                    Fixtures.BTC,
+                    intraday,
+                    strategy())))
+        .isEqualTo(SkipReason.NO_SETUP);
+    assertThat(
+            reason(
+                evaluator.evaluateAdopted(
+                    verdict(Direction.SHORT, intraday.minConviction() - 1),
+                    Direction.SHORT,
+                    ENTRY,
+                    Fixtures.BTC,
+                    intraday,
+                    strategy())))
+        .isEqualTo(SkipReason.LOW_CONVICTION);
+  }
+
+  /** An adopted 15-minute BTC pullback strategy: 300-point stop, 600-point target. */
+  private static AdoptedStrategy strategy() {
+    return new AdoptedStrategy(
+        3L,
+        "BTCUSD",
+        TradingStyle.INTRADAY,
+        SetupFamily.TREND_PULLBACK,
+        Timeframe.M15,
+        Map.of("fast", 9, "slow", 21),
+        new BigDecimal("300"),
+        new BigDecimal("600"),
+        BigDecimal.ONE,
+        24,
+        "BTCUSD-15m-test",
+        Instant.parse("2026-12-10T00:00:00Z"));
   }
 
   private Evaluation evaluate(SetupJudgement judgement, MarketRegime regime, double swingHigh) {

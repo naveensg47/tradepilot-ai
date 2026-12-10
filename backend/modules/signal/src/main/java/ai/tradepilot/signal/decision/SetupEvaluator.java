@@ -2,9 +2,12 @@ package ai.tradepilot.signal.decision;
 
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
 import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Instrument;
+import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.SetupFamily;
 import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.risk.sizing.PositionSizer;
 import ai.tradepilot.signal.SignalSettings;
@@ -33,6 +36,10 @@ import org.springframework.stereotype.Component;
  *
  * <p>The trader's trading style (ADR-0029) sets the conviction, reward-to-risk and stop rules and,
  * for Scalp, point targets; risk and sizing never depend on the style.
+ *
+ * <p>A strategy adopted from the strategy lab (ADR-0031) has its own rules, checked by {@link
+ * #evaluateAdopted}: the stop and target are the strategy's fixed points, and the swing-level and
+ * trend rules do not apply, because the strategy was tested without them.
  *
  * <p>Pure logic with no I/O, so every rule is unit-tested and the same code runs in backtests.
  */
@@ -124,6 +131,133 @@ public class SetupEvaluator {
       BigDecimal targetPoints) {
     return evaluate(
         judgement, regime, indicators, entry, instrument, settings, levels, targetPoints);
+  }
+
+  /**
+   * Evaluates a verdict on a signal of an adopted strategy (ADR-0031), in order:
+   *
+   * <ol>
+   *   <li>the AI must agree there is a trade ({@code NO_SETUP}) in the strategy's direction ({@code
+   *       NO_SETUP} with the disagreement);
+   *   <li>its conviction must reach the style's minimum ({@code LOW_CONVICTION});
+   *   <li>at least one contract must fit the risk budget ({@code SIZE_TOO_SMALL}).
+   * </ol>
+   *
+   * <p>The stop and target sit the strategy's points from the entry; all three targets are the
+   * strategy's target, so the take-profit on the exchange closes the whole trade there, as in the
+   * test.
+   *
+   * @param judgement the AI verdict (or the candidate as if the AI agreed, before asking it)
+   * @param signalled direction the strategy's entry rule fired in
+   * @param entry entry price (the candle close)
+   * @param instrument contract specification
+   * @param style the trading style's profile (minimum conviction)
+   * @param strategy the adopted strategy
+   * @return the plan, carrying the strategy's exit rules, or the reason to skip
+   */
+  public Evaluation evaluateAdopted(
+      SetupJudgement judgement,
+      Direction signalled,
+      BigDecimal entry,
+      Instrument instrument,
+      StyleProfile style,
+      AdoptedStrategy strategy) {
+    if (!judgement.trade()) {
+      return new Evaluation.Rejected(SkipReason.NO_SETUP, judgement.reasoning());
+    }
+    if (judgement.direction() != signalled) {
+      return new Evaluation.Rejected(
+          SkipReason.NO_SETUP,
+          "The strategy signals %s but the AI sees %s: %s"
+              .formatted(signalled, judgement.direction(), judgement.reasoning()));
+    }
+    if (judgement.conviction() < style.minConviction()) {
+      return new Evaluation.Rejected(
+          SkipReason.LOW_CONVICTION,
+          "Conviction %d is below the minimum of %d"
+              .formatted(judgement.conviction(), style.minConviction()));
+    }
+    TradeLevels plan = fixedLevels(signalled, entry, instrument.tickSize(), strategy);
+    BigDecimal contractValue =
+        instrument.contractValue() == null ? BigDecimal.ONE : instrument.contractValue();
+    PositionSize size =
+        sizer.size(
+            entry,
+            plan.stop(),
+            contractValue,
+            settings.referenceEquity(),
+            settings.riskPct(),
+            settings.maxLeverage());
+    if (size.contracts() == 0) {
+      return new Evaluation.Rejected(
+          SkipReason.SIZE_TOO_SMALL,
+          "One contract risks more than %s%% of %s"
+              .formatted(
+                  settings.riskPct().toPlainString(), settings.referenceEquity().toPlainString()));
+    }
+    return new Evaluation.Accepted(
+        new TradeSignal(
+                signalled,
+                setupTypeOf(strategy.family()),
+                judgement.conviction(),
+                plan,
+                size,
+                settings.referenceEquity(),
+                SignalTracking.created(),
+                null)
+            .withStrategy(
+                new StrategyPlan(
+                    strategy.id(),
+                    strategy.candidateId(),
+                    strategy.breakEvenAtR(),
+                    strategy.timeStopBars())));
+  }
+
+  /**
+   * The strategy's fixed stop and target, rounded to the tick. Every target is the strategy's
+   * target, so the bracket's take-profit closes the whole trade there.
+   *
+   * @param direction long or short
+   * @param entry entry price
+   * @param tickSize price increment
+   * @param strategy the adopted strategy
+   * @return the levels
+   */
+  static TradeLevels fixedLevels(
+      Direction direction, BigDecimal entry, BigDecimal tickSize, AdoptedStrategy strategy) {
+    BigDecimal sign = BigDecimal.valueOf(direction.sign());
+    BigDecimal stop =
+        LevelCalculator.roundToTick(
+            entry.subtract(strategy.stopPoints().multiply(sign)), tickSize, RoundingMode.HALF_UP);
+    BigDecimal target =
+        LevelCalculator.roundToTick(
+            entry.add(strategy.targetPoints().multiply(sign)), tickSize, RoundingMode.HALF_UP);
+    BigDecimal risk = entry.subtract(stop).abs();
+    BigDecimal reward = target.subtract(entry).abs();
+    return new TradeLevels(
+        entry,
+        stop,
+        target,
+        target,
+        target,
+        risk,
+        reward.divide(risk, 2, RoundingMode.HALF_UP),
+        null);
+  }
+
+  /**
+   * The setup type a strategy family is shown and stored as.
+   *
+   * @param family setup family
+   * @return the closest setup type
+   */
+  public static SetupType setupTypeOf(SetupFamily family) {
+    return switch (family) {
+      case TREND_PULLBACK -> SetupType.TREND_PULLBACK;
+      case BREAKOUT -> SetupType.BREAKOUT;
+      case EMA_CROSS -> SetupType.MOMENTUM_CONTINUATION;
+      case MEAN_REVERSION -> SetupType.RANGE_REVERSAL;
+    };
   }
 
   /** Applies the rules in order with the given settings. */

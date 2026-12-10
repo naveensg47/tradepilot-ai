@@ -19,6 +19,7 @@ import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.execution.autopilot.LivePriceBook;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingProperties;
+import ai.tradepilot.execution.manager.ExitPlan;
 import ai.tradepilot.execution.manager.InMemoryTradeManagementRepository;
 import ai.tradepilot.execution.manager.ManagementStage;
 import ai.tradepilot.execution.manager.TradeManagement;
@@ -384,6 +385,7 @@ class TradeReconcilerTest {
         Timeframe.H1,
         new BigDecimal("97000"),
         new BigDecimal("300"),
+        ExitPlan.STANDARD,
         stage,
         new BigDecimal("96100"),
         open,

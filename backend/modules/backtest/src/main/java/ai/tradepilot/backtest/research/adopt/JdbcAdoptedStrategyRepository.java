@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -84,6 +85,21 @@ public class JdbcAdoptedStrategyRepository implements AdoptedStrategyRepository 
                 json.readValue(rs.getString("strategy"), CandidateResult.class),
                 rs.getObject("adopted_at", OffsetDateTime.class).toInstant()))
         .list();
+  }
+
+  @Override
+  public Optional<AdoptedStrategy> newestActive(String symbol, TradingStyle style) {
+    return jdbc.sql(
+            "SELECT id, strategy, adopted_at FROM adopted_strategy WHERE symbol = :symbol AND"
+                + " style = :style AND retired_at IS NULL ORDER BY adopted_at DESC LIMIT 1")
+        .param("symbol", symbol)
+        .param("style", style.name())
+        .query((rs, row) ->
+            AdoptionService.toAdopted(
+                rs.getLong("id"),
+                json.readValue(rs.getString("strategy"), CandidateResult.class),
+                rs.getObject("adopted_at", OffsetDateTime.class).toInstant()))
+        .optional();
   }
 
   private static OffsetDateTime utc(Instant instant) {

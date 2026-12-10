@@ -29,4 +29,39 @@ public interface AdoptedStrategies {
    * @return adoptions, one per instrument and style at most
    */
   List<AdoptedStrategy> active(UUID userId);
+
+  /**
+   * The strategy the live signal pipeline uses for one instrument and style (ADR-0031). Signals are
+   * made once per instrument, not per account, and until per-user keys arrive (Phase 4) one trader
+   * owns the app, so this is the newest adoption in use by anyone.
+   *
+   * @param symbol instrument
+   * @param style trading style
+   * @return the adopted strategy, or empty when the style's own rules apply
+   */
+  Optional<AdoptedStrategy> forSignals(String symbol, TradingStyle style);
+
+  /**
+   * A port with nothing adopted, for tests and for apps without the research module.
+   *
+   * @return an empty port
+   */
+  static AdoptedStrategies none() {
+    return new AdoptedStrategies() {
+      @Override
+      public Optional<AdoptedStrategy> active(UUID userId, String symbol, TradingStyle style) {
+        return Optional.empty();
+      }
+
+      @Override
+      public List<AdoptedStrategy> active(UUID userId) {
+        return List.of();
+      }
+
+      @Override
+      public Optional<AdoptedStrategy> forSignals(String symbol, TradingStyle style) {
+        return Optional.empty();
+      }
+    };
+  }
 }

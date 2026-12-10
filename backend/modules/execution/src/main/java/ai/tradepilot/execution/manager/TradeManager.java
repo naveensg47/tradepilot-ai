@@ -52,6 +52,11 @@ import org.springframework.stereotype.Service;
  *   <li><b>Close by hand</b> from the app, at any time.
  * </ol>
  *
+ * <p>A trade made by a strategy adopted from the strategy lab (ADR-0031) exits the way the strategy
+ * was tested instead ({@link ExitPlan#fixed()}): its stop and take-profit stay as placed, the stop
+ * moves to the entry once if the strategy does that, and the trade is closed at the strategy's time
+ * limit. No partial exit, trailing stop or early exit.
+ *
  * <p>It works in one loop every two seconds on the newest live price (the mark price, which Delta's
  * stops trigger on). Event listeners only note candle closes and new signals; every call to the
  * exchange happens in the loop or a close by hand, under the {@link TradeLock} shared with
@@ -239,6 +244,10 @@ public class TradeManager {
       m = m.withBest(best, now);
       plans.save(m);
     }
+    if (m.plan().fixed()) {
+      manageFixed(t, m, price, now);
+      return;
+    }
     NewSignal signal = newSignals.get(t.symbol());
     if (signal != null
         && signal.direction() != dir
@@ -266,6 +275,46 @@ public class TradeManager {
       return;
     }
     trail(t, m, price);
+  }
+
+  /**
+   * An adopted strategy's exits (ADR-0031): the time limit counts from the entry whatever the price
+   * did, and the stop moves to the exact entry once the break-even trigger is reached, as in the
+   * strategy search's replay.
+   */
+  private void manageFixed(ManagedTrade t, TradeManagement m, BigDecimal price, Instant now) {
+    if (!now.isBefore(m.timeStopAt())) {
+      exit(t, m, ExitReason.TIME_STOP, "The strategy's time limit was reached.");
+      return;
+    }
+    if (m.plan() != ExitPlan.FIXED_BREAK_EVEN || m.stage() != ManagementStage.INITIAL) {
+      return;
+    }
+    if (!m.target1Reached()) {
+      if (!StopRules.reached(t.direction(), price, m.target1())) {
+        return;
+      }
+      m = m.withTarget1Hit(now);
+      plans.save(m);
+      log.info(
+          "Trade {} {}: break-even trigger {} reached at {}",
+          t.id(),
+          t.symbol(),
+          m.target1(),
+          price);
+    }
+    BigDecimal tick = tick(t.symbol());
+    BigDecimal entry = t.entryPrice() != null ? t.entryPrice() : t.plannedEntry();
+    BigDecimal stop = StopRules.breakEven(t.direction(), entry, BigDecimal.ZERO, tick);
+    if (!StopRules.tightens(t.direction(), m.stopNow(), stop, tick)) {
+      plans.save(m.withStage(ManagementStage.BREAK_EVEN, now));
+      return;
+    }
+    if (!StopRules.safeDistance(t.direction(), price, stop, minGap(m))) {
+      log.debug("Trade {}: price {} too close to the entry {}; waiting", t.id(), price, stop);
+      return;
+    }
+    moveStop(t, m, stop, ManagementStage.BREAK_EVEN, "Strategy moved the stop to the entry");
   }
 
   /** Target 1 reached: partial exit, then the stop to break-even. */
@@ -514,19 +563,35 @@ public class TradeManager {
             });
     BigDecimal atr = seed.atr() != null && seed.atr().signum() > 0 ? seed.atr() : risk;
     Instant opened = t.openedAt() != null ? t.openedAt() : now;
+    ExitPlan plan = ExitPlan.STANDARD;
+    BigDecimal target1 = seed.target1();
+    int timeStopBars = settings.timeStopBars();
+    if (seed.fromStrategy()) {
+      timeStopBars = seed.timeStopBars();
+      BigDecimal breakEvenAtR = seed.breakEvenAtR() == null ? BigDecimal.ZERO : seed.breakEvenAtR();
+      if (breakEvenAtR.signum() > 0) {
+        plan = ExitPlan.FIXED_BREAK_EVEN;
+        target1 =
+            entry.add(
+                risk.multiply(breakEvenAtR).multiply(BigDecimal.valueOf(t.direction().sign())));
+      } else {
+        plan = ExitPlan.FIXED;
+      }
+    }
     TradeManagement m =
         new TradeManagement(
             t.id(),
             seed.timeframe(),
-            seed.target1(),
+            target1,
             atr,
+            plan,
             ManagementStage.INITIAL,
             t.stopPrice(),
             t.filledContracts(),
             entry,
             0,
             null,
-            opened.plus(seed.timeframe().duration().multipliedBy(settings.timeStopBars())),
+            opened.plus(seed.timeframe().duration().multipliedBy(timeStopBars)),
             null,
             null,
             null,
@@ -535,10 +600,11 @@ public class TradeManager {
             now);
     plans.save(m);
     log.info(
-        "Trade {} {}: managing {} contracts, target 1 {}, stop {}, time stop at {}",
+        "Trade {} {}: managing {} contracts ({} exits), target 1 {}, stop {}, time stop at {}",
         t.id(),
         t.symbol(),
         m.openContracts(),
+        plan,
         m.target1(),
         m.stopNow(),
         m.timeStopAt());

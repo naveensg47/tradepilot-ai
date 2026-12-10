@@ -20,6 +20,8 @@ import java.util.Objects;
  * @param timeframe candle size of the signal; the time stop and the trailing stop run on it
  * @param target1 first target (1R)
  * @param atr average true range of the signal candle; the trailing distance is a multiple of it
+ * @param plan which exit rules apply: standard, or an adopted strategy's fixed exits (ADR-0031);
+ *     for {@link ExitPlan#FIXED_BREAK_EVEN} {@code target1} is the break-even trigger
  * @param stage where the trade stands
  * @param stopNow stop-loss trigger price on the exchange now
  * @param openContracts contracts still open
@@ -39,6 +41,7 @@ public record TradeManagement(
     Timeframe timeframe,
     BigDecimal target1,
     BigDecimal atr,
+    ExitPlan plan,
     ManagementStage stage,
     BigDecimal stopNow,
     long openContracts,
@@ -58,6 +61,7 @@ public record TradeManagement(
     Objects.requireNonNull(timeframe, "timeframe");
     Objects.requireNonNull(target1, "target1");
     Objects.requireNonNull(atr, "atr");
+    Objects.requireNonNull(plan, "plan");
     Objects.requireNonNull(stage, "stage");
     Objects.requireNonNull(stopNow, "stopNow");
     Objects.requireNonNull(bestPrice, "bestPrice");
@@ -88,6 +92,7 @@ public record TradeManagement(
         timeframe,
         target1,
         atr,
+        plan,
         newStage,
         stopNow,
         openContracts,
@@ -117,6 +122,7 @@ public record TradeManagement(
         timeframe,
         target1,
         atr,
+        plan,
         newStage,
         stop,
         openContracts,
@@ -145,6 +151,7 @@ public record TradeManagement(
         timeframe,
         target1,
         atr,
+        plan,
         stage,
         stopNow,
         openContracts,
@@ -172,6 +179,7 @@ public record TradeManagement(
         timeframe,
         target1,
         atr,
+        plan,
         stage,
         stopNow,
         openContracts,
@@ -200,6 +208,7 @@ public record TradeManagement(
         timeframe,
         target1,
         atr,
+        plan,
         stage,
         stopNow,
         Math.max(0, openContracts - taken),
@@ -229,6 +238,7 @@ public record TradeManagement(
         timeframe,
         target1,
         atr,
+        plan,
         stage,
         stopNow,
         openContracts,
@@ -256,6 +266,7 @@ public record TradeManagement(
         timeframe,
         target1,
         atr,
+        plan,
         stage,
         stopNow,
         openContracts,
@@ -284,6 +295,7 @@ public record TradeManagement(
         timeframe,
         target1,
         atr,
+        plan,
         ManagementStage.EXITING,
         stopNow,
         openContracts,
@@ -312,6 +324,7 @@ public record TradeManagement(
         timeframe,
         target1,
         atr,
+        plan,
         back,
         stopNow,
         openContracts,
@@ -339,6 +352,7 @@ public record TradeManagement(
         timeframe,
         target1,
         atr,
+        plan,
         stage,
         stopNow,
         openContracts,

@@ -1,23 +1,23 @@
-package ai.tradepilot.backtest.research.engine;
+package ai.tradepilot.analysis.setup;
 
 import ai.tradepilot.common.domain.Timeframe;
 import java.time.Instant;
 
 /** Builds hand-made bars for research tests: one candle per row of {open, high, low, close}. */
-final class TestBars {
+public final class TestBars {
 
   /** A Tuesday, so weekend rules stay out of the way. */
-  static final long START = Instant.parse("2026-11-03T00:00:00Z").getEpochSecond();
+  public static final long START = Instant.parse("2026-11-03T00:00:00Z").getEpochSecond();
 
   private TestBars() {}
 
   /** 15-minute bars from rows of {open, high, low, close}. */
-  static Bars of(double[]... rows) {
+  public static Bars of(double[]... rows) {
     return ofAt(START, rows);
   }
 
   /** 15-minute bars starting at a given time. */
-  static Bars ofAt(long start, double[]... rows) {
+  public static Bars ofAt(long start, double[]... rows) {
     int n = rows.length;
     long[] t = new long[n];
     double[] o = new double[n];
@@ -35,12 +35,12 @@ final class TestBars {
   }
 
   /** A flat candle at a price. */
-  static double[] flat(double price) {
+  public static double[] flat(double price) {
     return new double[] {price, price, price, price};
   }
 
   /** One candle. */
-  static double[] bar(double open, double high, double low, double close) {
+  public static double[] bar(double open, double high, double low, double close) {
     return new double[] {open, high, low, close};
   }
 }

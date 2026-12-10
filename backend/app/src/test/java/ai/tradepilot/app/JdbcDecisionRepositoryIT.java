@@ -17,16 +17,19 @@ import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.signal.decision.SignalTracking;
 import ai.tradepilot.signal.decision.SkipReason;
+import ai.tradepilot.signal.decision.StrategyPlan;
 import ai.tradepilot.signal.decision.TradeSignal;
 import ai.tradepilot.signal.levels.TradeLevels;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
@@ -41,6 +44,7 @@ class JdbcDecisionRepositoryIT {
   private static final Instant OPEN = Instant.parse("2026-12-07T09:00:00Z");
 
   @Autowired private DecisionRepository repository;
+  @Autowired private JdbcClient jdbc;
 
   @Test
   void storesAndReadsASignalWithItsPlan() {
@@ -97,7 +101,37 @@ class JdbcDecisionRepositoryIT {
         .isInstanceOf(DuplicateKeyException.class);
   }
 
+  @Test
+  void storesTheAdoptedStrategyASignalCameFrom() {
+    UUID user = UUID.randomUUID();
+    jdbc.sql(
+            "INSERT INTO app_user (id, email, password_hash, role, status, created_at)"
+                + " VALUES (:id, :email, 'x', 'USER', 'ACTIVE', now())")
+        .param("id", user)
+        .param("email", user + "@example.com")
+        .update();
+    long adoptedId =
+        jdbc.sql(
+                "INSERT INTO adopted_strategy (user_id, symbol, style, candidate_id, strategy,"
+                    + " adopted_at) VALUES (:user, 'BTCUSD', 'INTRADAY', 'c1', '{}'::jsonb, now())"
+                    + " RETURNING id")
+            .param("user", user)
+            .query(Long.class)
+            .single();
+    StrategyPlan plan = new StrategyPlan(adoptedId, "c1", new BigDecimal("1.0"), 24);
+
+    Decision saved = repository.save(signal("BTCUSD", OPEN.plusSeconds(7200), plan));
+
+    assertThat(repository.findById(saved.id()).orElseThrow().signal().strategy()).isEqualTo(plan);
+    assertThat(repository.findById(repository.save(signal("XAUTUSD", OPEN, null)).id()))
+        .hasValueSatisfying(d -> assertThat(d.signal().strategy()).isNull());
+  }
+
   private static Decision signal(String symbol, Instant open) {
+    return signal(symbol, open, null);
+  }
+
+  private static Decision signal(String symbol, Instant open, StrategyPlan strategy) {
     IndicatorSnapshot indicators =
         new IndicatorSnapshot(
             96000, 95800, 95000, 90000, 0.4, 58, 120, 100, 20, 30, 28, 14, 400, 0.42, 55, 2.1, 40,
@@ -120,6 +154,9 @@ class JdbcDecisionRepositoryIT {
             bd("10000"),
             SignalTracking.created(),
             null);
+    if (strategy != null) {
+      plan = plan.withStrategy(strategy);
+    }
     return new Decision(
         null,
         symbol,

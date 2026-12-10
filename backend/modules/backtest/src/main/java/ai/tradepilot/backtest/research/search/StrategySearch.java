@@ -1,11 +1,11 @@
 package ai.tradepilot.backtest.research.search;
 
-import ai.tradepilot.backtest.research.engine.Bars;
+import ai.tradepilot.analysis.setup.Bars;
+import ai.tradepilot.analysis.setup.IndicatorCache;
+import ai.tradepilot.analysis.setup.SetupRules;
 import ai.tradepilot.backtest.research.engine.CostModel;
 import ai.tradepilot.backtest.research.engine.ExitPlan;
 import ai.tradepilot.backtest.research.engine.FastSimulator;
-import ai.tradepilot.backtest.research.engine.IndicatorCache;
-import ai.tradepilot.backtest.research.engine.SetupRules;
 import ai.tradepilot.backtest.research.engine.SimulatedTrade;
 import ai.tradepilot.backtest.research.engine.SliceStats;
 import ai.tradepilot.backtest.research.engine.TradingRules;

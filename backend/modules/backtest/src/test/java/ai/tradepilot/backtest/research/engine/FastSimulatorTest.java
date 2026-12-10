@@ -1,10 +1,12 @@
 package ai.tradepilot.backtest.research.engine;
 
-import static ai.tradepilot.backtest.research.engine.TestBars.bar;
-import static ai.tradepilot.backtest.research.engine.TestBars.flat;
+import static ai.tradepilot.analysis.setup.TestBars.bar;
+import static ai.tradepilot.analysis.setup.TestBars.flat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import ai.tradepilot.analysis.setup.Bars;
+import ai.tradepilot.analysis.setup.TestBars;
 import ai.tradepilot.backtest.research.engine.SimulatedTrade.Exit;
 import java.time.Instant;
 import java.time.ZoneId;

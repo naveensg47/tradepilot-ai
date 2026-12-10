@@ -5,6 +5,7 @@ import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Storage of adopted strategies. */
@@ -49,4 +50,13 @@ public interface AdoptedStrategyRepository {
    * @return adoptions
    */
   List<AdoptedStrategy> active(UUID userId);
+
+  /**
+   * The newest adoption in use for one instrument and style, by any account.
+   *
+   * @param symbol instrument
+   * @param style trading style
+   * @return the adoption, or empty
+   */
+  Optional<AdoptedStrategy> newestActive(String symbol, TradingStyle style);
 }

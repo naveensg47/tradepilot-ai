@@ -24,12 +24,17 @@ import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.analysis.regime.RegimeAssessment;
 import ai.tradepilot.analysis.regime.RegimeClassifier;
 import ai.tradepilot.analysis.regime.RegimeSettings;
+import ai.tradepilot.analysis.setup.Bars;
+import ai.tradepilot.analysis.setup.IndicatorCache;
+import ai.tradepilot.analysis.setup.SetupRules;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.FearGreed;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.SetupFamily;
 import ai.tradepilot.context.MarketContextService;
 import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
@@ -357,6 +362,147 @@ class DecisionPipelineTest {
     Decision decision = pipeline.decide(history.getLast()).orElseThrow();
 
     assertThat(decision.regime()).isEqualTo(MarketRegime.TRENDING_UP);
+  }
+
+  @Test
+  void anAdoptedStrategyTradesItsOwnSignalWithItsFixedStopAndTarget() {
+    regime(MarketRegime.RANGING);
+    List<Candle> wave = waveHistory(700);
+    int fire = lastIndexWhere(emaCrossSignals(wave), true);
+    Candle closed = adoptOn(wave, fire);
+    Direction fired = emaCrossSignals(wave)[fire] > 0 ? Direction.LONG : Direction.SHORT;
+    when(judge.judge(any())).thenReturn(agree(fired));
+
+    Decision decision = pipeline.decide(closed).orElseThrow();
+
+    assertThat(decision.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
+    var signal = decision.signal();
+    BigDecimal sign = BigDecimal.valueOf(fired.sign());
+    assertThat(signal.direction()).isEqualTo(fired);
+    assertThat(signal.setupType()).isEqualTo(SetupType.MOMENTUM_CONTINUATION);
+    BigDecimal tick = Fixtures.BTC.tickSize();
+    assertThat(signal.levels().stop())
+        .isEqualByComparingTo(
+            LevelCalculator.roundToTick(
+                closed.close().subtract(new BigDecimal("2").multiply(sign)),
+                tick,
+                RoundingMode.HALF_UP));
+    assertThat(signal.levels().target1())
+        .isEqualByComparingTo(
+            LevelCalculator.roundToTick(
+                closed.close().add(new BigDecimal("4").multiply(sign)),
+                tick,
+                RoundingMode.HALF_UP));
+    assertThat(signal.levels().target3()).isEqualByComparingTo(signal.levels().target1());
+    assertThat(signal.strategy().adoptedStrategyId()).isEqualTo(5L);
+    assertThat(signal.strategy().timeStopBars()).isEqualTo(12);
+    verify(judge)
+        .judge(argThat(r -> r.candidate().reason().startsWith("Adopted strategy ema cross")));
+    verifyNoInteractions(detector);
+  }
+
+  @Test
+  void anAdoptedStrategyWithoutASignalSkipsWithoutAskingTheAi() {
+    regime(MarketRegime.TRENDING_UP);
+    List<Candle> wave = waveHistory(700);
+    Candle closed = adoptOn(wave, lastIndexWhere(emaCrossSignals(wave), false));
+
+    Decision decision = pipeline.decide(closed).orElseThrow();
+
+    assertThat(decision.skipReason()).isEqualTo(SkipReason.NO_CODE_SETUP);
+    assertThat(decision.skipDetail()).contains("adopted strategy");
+    verifyNoInteractions(judge, detector);
+  }
+
+  @Test
+  void theAiMustAgreeWithTheAdoptedStrategysDirection() {
+    regime(MarketRegime.RANGING);
+    List<Candle> wave = waveHistory(700);
+    int fire = lastIndexWhere(emaCrossSignals(wave), true);
+    Candle closed = adoptOn(wave, fire);
+    Direction other = emaCrossSignals(wave)[fire] > 0 ? Direction.SHORT : Direction.LONG;
+    when(judge.judge(any())).thenReturn(agree(other));
+
+    Decision decision = pipeline.decide(closed).orElseThrow();
+
+    assertThat(decision.skipReason()).isEqualTo(SkipReason.NO_SETUP);
+    assertThat(decision.skipDetail()).startsWith("The strategy signals");
+  }
+
+  /** Adopts an EMA 9/21 cross on hourly candles and serves the history up to {@code index}. */
+  private Candle adoptOn(List<Candle> wave, int index) {
+    List<Candle> upTo = wave.subList(0, index + 1);
+    when(candles.findLatest(eq("BTCUSD"), eq(Timeframe.H1), any(), anyInt())).thenReturn(upTo);
+    when(styles.adoptedFor("BTCUSD"))
+        .thenReturn(
+            Optional.of(
+                new AdoptedStrategy(
+                    5L,
+                    "BTCUSD",
+                    TradingStyle.SWING,
+                    SetupFamily.EMA_CROSS,
+                    Timeframe.H1,
+                    Map.of("fast", 9, "slow", 21),
+                    new BigDecimal("2"),
+                    new BigDecimal("4"),
+                    BigDecimal.ZERO,
+                    12,
+                    "BTCUSD-1h-EMA_CROSS-test",
+                    START)));
+    return upTo.getLast();
+  }
+
+  /** The EMA 9/21 cross signals of a history, the rule the adopted strategy uses. */
+  private static byte[] emaCrossSignals(List<Candle> history) {
+    return SetupRules.signals(
+        SetupFamily.EMA_CROSS,
+        Map.of("fast", 9, "slow", 21),
+        new IndicatorCache(Bars.of("BTCUSD", Timeframe.H1, history)));
+  }
+
+  /** The last index from 400 on whose signal fires (or does not). */
+  private static int lastIndexWhere(byte[] signals, boolean fires) {
+    for (int i = signals.length - 1; i >= 400; i--) {
+      if ((signals[i] != 0) == fires) {
+        return i;
+      }
+    }
+    throw new IllegalStateException("No such candle in the test history");
+  }
+
+  /** An AI verdict that agrees on a trade in a direction. */
+  private static JudgeResult agree(Direction direction) {
+    return new JudgeResult.Judged(
+        new SetupJudgement(
+            true,
+            direction,
+            SetupType.MOMENTUM_CONTINUATION,
+            4,
+            "-",
+            "Agree.",
+            List.of(),
+            "Trading with the strategy."),
+        new AiCallInfo("claude-opus-5-5", 1500, 400, 3000));
+  }
+
+  /** An hourly market swinging around 150, so the EMAs cross every few days. */
+  private static List<Candle> waveHistory(int count) {
+    List<Candle> list = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      double close = 150 + 10 * Math.sin(i / 15.0);
+      double open = i == 0 ? close : list.get(i - 1).close().doubleValue();
+      list.add(
+          new Candle(
+              "BTCUSD",
+              Timeframe.H1,
+              START.plusSeconds(3600L * i),
+              bd(open),
+              bd(Math.max(open, close) + 0.2),
+              bd(Math.min(open, close) - 0.2),
+              bd(close),
+              bd(1000)));
+    }
+    return list;
   }
 
   private void regime(MarketRegime regime) {
