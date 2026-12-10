@@ -61,11 +61,6 @@ type Tab = 'find' | 'test'
  */
 export function StrategiesPage() {
   const [tab, setTab] = useState<Tab>('find')
-  const timeframes = useQuery({
-    queryKey: ['signals', 'timeframes'],
-    queryFn: fetchSignalTimeframes,
-  })
-  const live = useQuery({ queryKey: ['backtests', 'live-strategy'], queryFn: fetchLiveStrategy })
   const tabClass = (t: Tab) =>
     `rounded-md px-3 py-1.5 text-sm font-medium ${
       tab === t ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'
@@ -100,20 +95,7 @@ export function StrategiesPage() {
           Test my rules
         </button>
       </div>
-      {tab === 'find' ? (
-        timeframes.data ? (
-          <StrategyFinder
-            symbols={timeframes.data.instruments.map((r) => r.symbol)}
-            riskPct={live.data?.riskPct ?? 0.5}
-          />
-        ) : (
-          <p className="text-slate-400">
-            {timeframes.isError ? 'Could not load the instruments.' : 'Loading…'}
-          </p>
-        )
-      ) : (
-        <BacktestTab />
-      )}
+      {tab === 'find' ? <StrategyFinder /> : <BacktestTab />}
     </div>
   )
 }

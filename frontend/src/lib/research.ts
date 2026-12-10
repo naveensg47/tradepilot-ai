@@ -33,7 +33,7 @@ export const FAMILY_LABELS: Readonly<Record<SetupFamily, string>> = {
 /** Verdicts in everyday words. */
 export const VERDICT_LABELS: Readonly<Record<Verdict, string>> = {
   HELD_UP: 'Held up on new data',
-  PROMISING: 'Promising, too few trades yet',
+  PROMISING: 'Promising, not proven yet',
   FAILED: 'Did not hold up',
 }
 

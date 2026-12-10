@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { fetchDisciplineSettings } from '../api/autopilotApi'
 import { ApiError } from '../api/http'
+import { fetchInstruments } from '../api/marketApi'
 import {
   adoptStrategy,
   fetchAdopted,
@@ -56,12 +58,14 @@ function errorText(error: unknown, fallback: string): string {
  * Find strategies (Phase 3c, ADR-0030): search one to two years of real-market candles for
  * strategies that suit each trading style, chosen on the older months and checked on the newest
  * months they never saw, then adopt one per instrument and style. No AI calls.
- *
- * @param symbols instruments followed
- * @param riskPct the account's risk per trade, percent (for balance figures)
  */
-export function StrategyFinder({ symbols, riskPct }: { symbols: string[]; riskPct: number }) {
+export function StrategyFinder() {
   const queryClient = useQueryClient()
+  const instruments = useQuery({ queryKey: ['market', 'instruments'], queryFn: fetchInstruments })
+  const discipline = useQuery({ queryKey: ['discipline'], queryFn: fetchDisciplineSettings })
+  const symbols = instruments.data?.map((i) => i.symbol) ?? []
+  const riskRow = discipline.data?.settings.find((r) => r.key === 'RISK_PCT')
+  const riskPct = riskRow ? Number(riskRow.value) : 0.5
   const searches = useQuery({ queryKey: SEARCHES_KEY, queryFn: () => fetchSearches(10) })
   const adopted = useQuery({ queryKey: ADOPTED_KEY, queryFn: fetchAdopted })
   const [chosenId, setChosenId] = useState<number | null>(null)
@@ -81,14 +85,16 @@ export function StrategyFinder({ symbols, riskPct }: { symbols: string[]; riskPc
 
   return (
     <div className="space-y-6">
-      <SearchForm
-        symbols={symbols}
-        disabled={running}
-        onStarted={(s) => {
-          setChosenId(s.id)
-          refresh()
-        }}
-      />
+      {symbols.length > 0 && (
+        <SearchForm
+          symbols={symbols}
+          disabled={running}
+          onStarted={(s) => {
+            setChosenId(s.id)
+            refresh()
+          }}
+        />
+      )}
       <InUse adopted={adopted.data ?? []} />
       {searches.data && searches.data.length > 1 && (
         <label className="block text-sm text-slate-300">
