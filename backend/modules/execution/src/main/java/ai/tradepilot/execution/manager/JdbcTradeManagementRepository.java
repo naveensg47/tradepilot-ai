@@ -40,11 +40,11 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
   @Override
   public void save(TradeManagement m) {
     jdbc.sql(
-            "INSERT INTO trade_management (trade_id, timeframe, target1_price, atr, stage,"
+            "INSERT INTO trade_management (trade_id, timeframe, target1_price, atr, exit_plan, stage,"
                 + " stop_now, open_contracts, best_price, partial_contracts, target1_hit_at,"
                 + " time_stop_at, pending_client_id, pending_kind, pending_since, exit_reason,"
                 + " exit_attempts, updated_at)"
-                + " VALUES (:id, :tf, :t1, :atr, :stage, :stop, :open, :best, :partial, :hit,"
+                + " VALUES (:id, :tf, :t1, :atr, :plan, :stage, :stop, :open, :best, :partial, :hit,"
                 + " :timeStop, :pending, :kind, :since, :reason, :attempts, :updated)"
                 + " ON CONFLICT (trade_id) DO UPDATE SET stage = EXCLUDED.stage,"
                 + " stop_now = EXCLUDED.stop_now, open_contracts = EXCLUDED.open_contracts,"
@@ -59,6 +59,7 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
         .param("tf", m.timeframe().code())
         .param("t1", m.target1())
         .param("atr", m.atr())
+        .param("plan", m.plan().name())
         .param("stage", m.stage().name())
         .param("stop", m.stopNow())
         .param("open", m.openContracts())
@@ -75,11 +76,14 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
         .update();
   }
 
-  /** {@inheritDoc} The ATR is the {@code atr14} the AI was shown for the signal candle. */
+  /**
+   * {@inheritDoc} The ATR is the {@code atr14} the AI was shown for the signal candle; an adopted
+   * strategy's exit rules come from the signal (ADR-0031).
+   */
   @Override
   public Optional<PlanSeed> seed(long decisionId) {
     return jdbc.sql(
-            "SELECT s.timeframe, s.target1_price,"
+            "SELECT s.timeframe, s.target1_price, s.break_even_at_r, s.time_stop_bars,"
                 + " (r.indicators ->> 'atr14')::numeric AS atr"
                 + " FROM signal s JOIN analysis_run r ON r.id = s.analysis_run_id"
                 + " WHERE s.analysis_run_id = :id")
@@ -88,7 +92,9 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
             new PlanSeed(
                 Timeframe.fromCode(rs.getString("timeframe")),
                 rs.getBigDecimal("target1_price"),
-                rs.getBigDecimal("atr")))
+                rs.getBigDecimal("atr"),
+                rs.getBigDecimal("break_even_at_r"),
+                rs.getObject("time_stop_bars", Integer.class)))
         .optional();
   }
 
@@ -101,6 +107,7 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
         Timeframe.fromCode(rs.getString("timeframe")),
         rs.getBigDecimal("target1_price"),
         rs.getBigDecimal("atr"),
+        ExitPlan.valueOf(rs.getString("exit_plan")),
         ManagementStage.valueOf(rs.getString("stage")),
         rs.getBigDecimal("stop_now"),
         rs.getLong("open_contracts"),

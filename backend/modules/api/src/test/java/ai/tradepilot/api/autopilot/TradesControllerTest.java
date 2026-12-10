@@ -23,6 +23,7 @@ import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.execution.autopilot.TradingProperties;
 import ai.tradepilot.execution.autopilot.WalletEquity;
+import ai.tradepilot.execution.manager.ExitPlan;
 import ai.tradepilot.execution.manager.ManagementStage;
 import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
@@ -136,6 +137,7 @@ class TradesControllerTest {
                     Timeframe.M15,
                     new BigDecimal("97000"),
                     new BigDecimal("300"),
+                    ExitPlan.STANDARD,
                     ManagementStage.BREAK_EVEN,
                     new BigDecimal("96096"),
                     25,

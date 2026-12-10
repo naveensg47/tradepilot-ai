@@ -364,6 +364,64 @@ class TradeManagerTest {
     assertThat(plans.rows.get(t.id()).timeStopAt()).isEqualTo(OPENED.plus(Duration.ofHours(6)));
   }
 
+  @Test
+  void anAdoptedStrategyWithoutBreakEvenKeepsItsStopAndTargetUntilItsTimeLimit() {
+    // Strategy: 1,000-point stop, no break-even, closed after 12 one-hour candles (ADR-0031).
+    plans.seeds.put(
+        9L,
+        new PlanSeed(
+            Timeframe.H1, new BigDecimal("97500"), new BigDecimal("400"), BigDecimal.ZERO, 12));
+    ManagedTrade t = save(4);
+    price("97400");
+    manager.onSignalCreated(new SignalCreatedEvent(signal(Direction.SHORT)));
+
+    manager.manageAll();
+
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.plan()).isEqualTo(ExitPlan.FIXED);
+    assertThat(m.timeStopAt()).isEqualTo(OPENED.plus(Duration.ofHours(12)));
+    // Far past 1R, and an opposite signal came: no partial exit, no stop move, no early exit.
+    verify(exchange, never()).placeOrder(any());
+    verify(exchange, never()).editStopPrice(any(), anyLong(), any());
+
+    clock.set(OPENED.plus(Duration.ofHours(12)));
+    when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 4, "97400"));
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.TIME_STOP);
+    verify(exchange).placeOrder(argThat(o -> o.size() == 4 && o.reduceOnly()));
+  }
+
+  @Test
+  void anAdoptedStrategyMovesItsStopToTheExactEntryAtItsTrigger() {
+    // Break-even at 1R: entry 96,000, stop 95,000, so the trigger is 97,000.
+    plans.seeds.put(
+        9L,
+        new PlanSeed(
+            Timeframe.H1, new BigDecimal("98000"), new BigDecimal("400"), BigDecimal.ONE, 24));
+    ManagedTrade t = save(4);
+    price("96900");
+    manager.manageAll();
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.plan()).isEqualTo(ExitPlan.FIXED_BREAK_EVEN);
+    assertThat(m.target1()).isEqualByComparingTo("97000");
+    verify(exchange, never()).editStopPrice(any(), anyLong(), any());
+
+    price("97010");
+    manager.manageAll();
+
+    verify(exchange, never()).placeOrder(any());
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("96000"));
+    assertThat(plans.rows.get(t.id()).stage()).isEqualTo(ManagementStage.BREAK_EVEN);
+
+    // Later candles never trail the stop.
+    Candle later = candle(OPENED.plus(Duration.ofHours(2)), "97900", "97000");
+    manager.onCandleClosed(candleEvent(later));
+    price("97850");
+    manager.manageAll();
+    verify(exchange, times(1)).editStopPrice(any(), anyLong(), any());
+  }
+
   /** Matches a price by value, whatever its scale. */
   private static BigDecimal atPrice(String value) {
     BigDecimal want = new BigDecimal(value);
@@ -417,6 +475,7 @@ class TradeManagerTest {
         Timeframe.H1,
         new BigDecimal("97000"),
         new BigDecimal("400"),
+        ExitPlan.STANDARD,
         stage,
         new BigDecimal(stop),
         open,
