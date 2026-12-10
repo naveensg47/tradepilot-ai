@@ -228,7 +228,8 @@ public final class StrategySearch {
         && (unseen.profitFactor() == null || unseen.profitFactor() >= 1.15)
         && steady) {
       verdict = Verdict.HELD_UP;
-    } else if (unseen.trades() >= 5 && unseen.avgR() > 0) {
+    } else if (unseen.trades() >= 5 && unseen.avgR() >= 0.03) {
+      // A positive but tiny edge (a few hundredths of R) is noise after fees, not a promise.
       verdict = Verdict.PROMISING;
     } else {
       verdict = Verdict.FAILED;
