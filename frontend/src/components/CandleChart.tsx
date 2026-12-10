@@ -22,8 +22,10 @@ import {
   type Bar,
   type ChartLevel,
   type ChartMarker,
+  type PlanZone,
 } from '../lib/candles'
 import { tickDecimals } from '../lib/format'
+import { PlanZonesPrimitive } from './planZones'
 
 /** Props of {@link CandleChart}. */
 export interface CandleChartProps {
@@ -35,6 +37,8 @@ export interface CandleChartProps {
   showVolume?: boolean
   markers?: readonly ChartMarker[]
   levels?: readonly ChartLevel[]
+  /** A trade plan to shade: red stop zone, green target zone (ADR-0029). */
+  zone?: PlanZone | null
   /** Changing this (for example symbol + timeframe) re-fits the view to the data. */
   resetKey: string
   /** CSS height class of the chart area. */
@@ -55,8 +59,8 @@ const t = (seconds: number) => seconds as UTCTimestamp
 
 /**
  * Candlestick chart in the TradingView style, built on TradingView Lightweight Charts (ADR-0017):
- * candles with a volume pane underneath, optional EMA lines, AI decision markers and horizontal
- * lines for entry, stop and targets.
+ * candles with a volume pane underneath, optional EMA lines, AI decision markers, horizontal
+ * lines for entry, stop and targets, and a shaded plan (red stop zone, green target zone).
  *
  * The library is imperative, so the chart and its series are created once in an effect and kept in
  * refs; each later effect updates only the part whose input changed. A live price changes only the
@@ -69,6 +73,7 @@ export function CandleChart({
   showVolume = true,
   markers = [],
   levels = [],
+  zone = null,
   resetKey,
   heightClass = 'h-[28rem]',
 }: CandleChartProps) {
@@ -79,6 +84,7 @@ export function CandleChart({
   const emaRefs = useRef(new Map<number, ISeriesApi<'Line'>>())
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
   const levelRefs = useRef<IPriceLine[]>([])
+  const zonesRef = useRef<PlanZonesPrimitive | null>(null)
   const drawnRef = useRef<readonly Bar[]>([])
   const pendingFitRef = useRef(true)
 
@@ -129,6 +135,9 @@ export function CandleChart({
       )
     }
     markersRef.current = createSeriesMarkers(candlesRef.current, [])
+    const zones = new PlanZonesPrimitive()
+    candlesRef.current.attachPrimitive(zones)
+    zonesRef.current = zones
     chartRef.current = chart
     const emaSeries = emaRefs.current
     return () => {
@@ -137,6 +146,7 @@ export function CandleChart({
       candlesRef.current = null
       volumeRef.current = null
       markersRef.current = null
+      zonesRef.current = null
       emaSeries.clear()
       levelRefs.current = []
       drawnRef.current = []
@@ -234,6 +244,11 @@ export function CandleChart({
       }),
     )
   }, [levels])
+
+  // The shaded plan, drawn by a chart plug-in under the candles.
+  useEffect(() => {
+    zonesRef.current?.setZone(zone)
+  }, [zone])
 
   // Fit the whole history into view once the data for a new instrument or timeframe arrives.
   // Declared before the data effect, so on the render that brings new bars the flag is already set.

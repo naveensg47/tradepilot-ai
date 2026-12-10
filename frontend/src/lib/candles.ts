@@ -164,6 +164,20 @@ export interface ChartLevel {
 }
 
 /**
+ * A trade plan shaded on the chart (ADR-0029): red from entry to stop, green from entry to the
+ * targets, from the analysed candle to the right edge.
+ */
+export interface PlanZone {
+  /** Unix seconds of the candle the plan starts at. */
+  from: number
+  entry: number
+  stop: number
+  target1: number
+  /** The farthest target (the take-profit order on Delta). */
+  lastTarget: number
+}
+
+/**
  * True when the new bars differ from the drawn ones only in the newest bar (a live tick changed it,
  * or started the next one). {@link applyTick} keeps every older bar object as it was, so identity
  * is enough to tell.
