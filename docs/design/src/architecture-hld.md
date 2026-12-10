@@ -78,7 +78,7 @@ The context view shows TradePilot AI as one box and everything it talks to. User
 | Delta Exchange India | Market data and order execution | REST `/v2` (HMAC-SHA256 signed for private calls) and WebSocket full ticker + best bid/ask + trades channels (names with fallbacks), merged into one ticker (ADR-0021) | Phase 0 (REST), Phase 1 (WebSocket), Phase 2 (fast channels) |
 | Delta Exchange India (derivatives data) | Funding rate and open interest as market context | Part of the `v2/ticker` payload and REST tickers already used | Phase 2 |
 | Claude API | Judge the setup (direction, conviction, invalidation) and explain it, including for open trades | HTTPS, JSON output validated against a schema | Phase 2 |
-| News and sentiment feeds | Headlines, per-coin news sentiment, market-wide fear and greed | HTTPS behind a `NewsSource` port; free providers first, chosen by ADR in Phase 3 | Phase 3 |
+| News, sentiment and calendar feeds | Headlines from public RSS feeds (CoinDesk, Cointelegraph, Google News for gold), the alternative.me crypto Fear and Greed Index, high-impact US events from financecalendar.com | HTTPS polled on a schedule, kept in memory (ADR-0028) | Built in 3b |
 | Economic calendar | High-impact events (CPI, FOMC, jobs data) for trading blackouts | Phase 2: events entered by the owner; Phase 3: automatic feed behind an `EventCalendar` port | Phase 2 manual, Phase 3 feed |
 | Telegram Bot API | Trade and lockout alerts, kill switch command, optional approve/reject buttons | HTTPS Bot API | Phase 4 |
 | Zerodha Kite | Indian equities and F&O (future) | Another adapter behind the same port | Later |
@@ -120,7 +120,7 @@ Modules publish domain events such as `CandleClosedEvent`, `TickerUpdatedEvent` 
 | `exchange-delta` | Delta adapter: REST client (signing, rate limit, retry, error translation), WebSocket stream (heartbeat, reconnect), mapping Delta JSON to domain records | Built (REST Phase 0, WebSocket Phase 1) |
 | `marketdata` | Candle backfill and candle-close detection, `CandleClosedEvent`; live price cache in Redis, `TickerUpdatedEvent`, feed status | Built |
 | `api` | REST controllers and the SSE price stream under `/api/v1`; later all user-facing endpoints | Built (market and auth endpoints) |
-| `context` | Market context for each decision: funding rate and open interest (Phase 2), news, sentiment and the economic calendar behind swappable ports (Phase 3) | Funding and OI built (2a); rest Phase 3 |
+| `context` | Market context for each decision: funding rate and open interest (Phase 2), news, sentiment and the economic calendar behind swappable ports (Phase 3) | Funding and OI built (2a); news, Fear and Greed and the calendar feed built (3b) |
 | `analysis` | Indicators (ta4j), market regime classifier, market snapshot plus context, Claude call, output validation; also re-judges open trades at each candle close; regime playbooks (Phase 3) | Built (2a); trade re-judging by opposite signal in 2c (ADR-0026), playbooks 3 |
 | `signal` | Entry, stop-loss and targets by code, reward-to-risk filter, confidence, signal creation; stores skipped setups with the reason | Built (2a) |
 | `tracker` | Follows each signal as a paper trade on live prices (entry window, targets, stop, time stop), results in R, candle replay after downtime (ADR-0019) | Built (2a) |
@@ -194,6 +194,8 @@ The discipline layer is a small state machine per account, evaluated before ever
 
 **Backtest, as built in 3a (ADR-0027).** `BacktestEngine` replays stored candles through the live code: at each signal candle close an idea (every trending close under code rules, or the AI's recorded signal; never a new AI call) passes `DisciplineRules` (daily loss, trades per day, break after losses, news blackout), `SetupEvaluator` (counter-trend, reward-to-risk) and `PositionSizer` on the simulated balance, enters as a one-candle limit order, and is managed with the trade manager's `StopRules` on the finest stored candles. The simulated broker is pessimistic (stop before target inside one candle, moved stops count from the next candle, gaps fill at the open), charges maker and taker fees plus GST and a tick of slippage. Each distinct rule set is stored once as a `strategy_version` (fingerprint of every rule value), and every run in `backtest_run` points at the version it used, so the go-live gate can compare testnet results with the backtest of the same version.
 
+**News in the decision, as built in 3b (ADR-0028).** Feeds are read on a schedule into memory (news every 10 minutes, Fear and Greed hourly, calendar every 12 hours), so a decision never waits for one. At each candle close the pipeline adds up to 8 recent headlines that mention the instrument, the Fear and Greed Index (BTC) and high-impact events in the next 6 hours to the AI's prompt (`setup-judge-v3`). The AI treats news as context, never as a signal on its own; headline text is cleaned and fenced as untrusted input. What the AI saw is stored in `analysis_run.news`. Feed calendar events are stored in `economic_event` like manual ones, so the blackout and the checklist use them with no change; a sync never moves an event less than 2 hours away.
+
 ## Pre-trade checklist score (Phase 2b)
 
 Every decision with a plan gets a checklist that any trader can read at a glance. Code computes it from values already stored with the decision; the AI's conviction is only one item. The score is the weight of passed items divided by the weight of applicable items, times 100, so items that do not exist yet (news before Phase 3) are shown as n/a and do not move the score.
@@ -208,7 +210,7 @@ Every decision with a plan gets a checklist that any trader can read at a glance
 | Funding | Our side is not crowded (\|funding\| < 0.03% per 8 h, or funding pays our side) | 10 |
 | Open interest | OI rose over the last 4 candles with price moving our way | 10 |
 | Event clear | No high-impact event within 2 hours | 10 |
-| News | Sentiment not against the trade (Phase 3) | 10 |
+| News | Sentiment not against the trade (stays n/a: from 3b the AI weighs the news inside its verdict, ADR-0028) | 10 |
 
 Shown everywhere as one line, for example `Score 78 · trend ✓ R:R ✓ AI ✓ volume ✓ RSI ✓ funding ✓ OI ✗ event ✓ news n/a`. Items, weights and the minimum score belong to the strategy version.
 
@@ -330,7 +332,7 @@ The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014
 | 0: Foundation | Module structure, Delta REST adapter, candle backfill and close events, CI | Done (PR 1) |
 | 1: Live prices | Delta WebSocket, Redis cache, REST + SSE API; first web UI with live price cards and chart; security baseline (JWT sign-in) | Done (PRs 2-6, 8-10) |
 | 2: Signals and paper autopilot (testnet) | **2a Signals:** ta4j indicators, market regime classifier (stay out when chaotic), funding rate and open interest, Claude decision with schema validation, code-computed levels, signals and skipped setups, tracker. UI: app shell and routes, sign-in, Instrument detail, AI Insights. **2b Discipline:** discipline layer and pre-trade checks, position sizing, **checklist score** and minimum-score rule, **latency watchdog** and decision freshness, manual event calendar, kill switch with summary, delayed loosening. UI: Settings › Discipline. **2c Autopilot:** trading modes, bracket orders on the testnet, trade manager, reconciliation, audit log. UI: Autopilot page, Positions & Orders. | Done: 2a (ADR-0016 to ADR-0019), 2b (ADR-0023), 2c (ADR-0024, ADR-0026); candle size per instrument (ADR-0025) |
-| 3: News, sentiment, backtesting and debrief | News and sentiment feeds and an automatic economic calendar behind ports, added to the AI's context; backtest engine with simulated fills and fees; strategy versions; **regime playbooks** (trend-following, mean reversion, stay out) proven per regime; **daily AI debrief**; **weekly "what if" report**. UI: Strategies & Backtest (with a What if tab), news on Instrument detail, Daily debrief page. | 3a backtest and strategy versions built (ADR-0027); news, playbooks, debrief and what-if next |
+| 3: News, sentiment, backtesting and debrief | News and sentiment feeds and an automatic economic calendar behind ports, added to the AI's context; backtest engine with simulated fills and fees; strategy versions; **regime playbooks** (trend-following, mean reversion, stay out) proven per regime; **daily AI debrief**; **weekly "what if" report**. UI: Strategies & Backtest (with a What if tab), news on Instrument detail, Daily debrief page. | 3a backtest and strategy versions built (ADR-0027); 3b news, Fear and Greed and automatic calendar built (ADR-0028); playbooks, debrief and what-if next |
 | 4: Users, alerts and approval mode | Sign-up, encrypted per-user exchange keys, per-user fan-out, Telegram alerts and kill switch command, optional approve-each-trade mode (web and Telegram), manual Trade page behind the same discipline checks, **tilt detector** for manual trades, **sleep mode**, **panic button** (Telegram `/panic` and phone page), debrief and what-if on Telegram, Dashboard, 2FA. | Planned |
 | 5: Journal, reports and go-live gate | Trade journal with notes, P&L, performance scorecard (expectancy, win rate, profit factor, maximum drawdown, discipline record), go-live readiness check; **shadow mode** (AI's simulated twin compared with the user's own trades). UI: Portfolio / Reports with a You vs AI tab. | Planned |
 | 6: Deploy and go live | AWS ap-south-1 (EC2, RDS, Secrets Manager/KMS, static IP), monitoring and alerting, paper autopilot around the clock, then live trading at reduced size once the gate passes. | Planned |
@@ -381,6 +383,7 @@ Going live starts at a quarter of the normal risk per trade for the first two we
 | 0025 | Signal candle size per instrument, free target check replay, daily AI budget in dollars |
 | 0026 | Phase 2c trade manager: partial exit, break-even, ATR trailing stop, time stop, early exit, close by hand; stops only tighten |
 | 0027 | Phase 3a backtest: replay through the live rules with a pessimistic simulated broker and fees; no AI calls; strategy versions by fingerprint |
+| 0028 | Phase 3b news, Fear and Greed and an automatic economic calendar from free feeds, read on a schedule; news is AI context only (prompt v3) |
 
 Each ADR in `docs/adr/` records the context, the alternatives and the consequences.
 

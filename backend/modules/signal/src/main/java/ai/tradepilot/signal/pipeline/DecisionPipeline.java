@@ -15,6 +15,7 @@ import ai.tradepilot.analysis.regime.RegimeClassifier;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Instrument;
+import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.context.MarketContextService;
 import ai.tradepilot.context.calendar.EconomicEvent;
@@ -201,7 +202,8 @@ public class DecisionPipeline {
               draft.skip(
                   SkipReason.INSUFFICIENT_HISTORY,
                   "%d candles stored, %d needed"
-                      .formatted(history.size(), indicators.settings().minBars()))));
+                      .formatted(history.size(), indicators.settings().minBars())),
+              MarketNews.none()));
     }
 
     IndicatorSeries series = indicators.calculate(history);
@@ -211,10 +213,13 @@ public class DecisionPipeline {
     log.info("{} regime {}: {}", symbol, regime.regime(), regime.reason());
     if (regime.regime() == MarketRegime.CHAOTIC) {
       return Optional.of(
-          record(draft.skip(SkipReason.REGIME_CHAOTIC, "Regime chaotic: " + regime.reason())));
+          record(
+              draft.skip(SkipReason.REGIME_CHAOTIC, "Regime chaotic: " + regime.reason()),
+              MarketNews.none()));
     }
 
     draft.derivatives = context.derivatives(symbol).orElse(null);
+    MarketNews news = context.news(symbol);
     List<Candle> recent =
         history.subList(Math.max(0, history.size() - settings.recentCandles()), history.size());
     SetupRequest request =
@@ -225,7 +230,8 @@ public class DecisionPipeline {
             regime,
             draft.indicators,
             draft.derivatives,
-            recent);
+            recent,
+            news);
 
     JudgeResult result = judge.judge(request);
     draft.promptVersion = SetupPromptBuilder.PROMPT_VERSION;
@@ -233,7 +239,7 @@ public class DecisionPipeline {
         history.size() > OI_PRICE_LOOKBACK
             ? history.get(history.size() - 1 - OI_PRICE_LOOKBACK).close()
             : null;
-    return Optional.of(record(evaluate(draft, result)));
+    return Optional.of(record(evaluate(draft, result), news));
   }
 
   /** Turns the AI result into a decision draft through the code rules. */
@@ -305,9 +311,17 @@ public class DecisionPipeline {
     }
   }
 
-  /** Stores the decision, logs it and publishes the events. */
-  private Decision record(Decision decision) {
+  /**
+   * Stores the decision with the news the AI saw, logs it and publishes the events.
+   *
+   * @param decision the decision
+   * @param news news given to the AI; stored only when not empty
+   */
+  private Decision record(Decision decision, MarketNews news) {
     Decision stored = decisions.save(decision);
+    if (news.hasAny()) {
+      decisions.attachNews(stored.id(), news);
+    }
     if (stored.outcome() == DecisionOutcome.SIGNAL) {
       TradeSignal s = stored.signal();
       log.info(

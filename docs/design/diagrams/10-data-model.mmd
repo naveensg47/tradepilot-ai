@@ -42,7 +42,6 @@ erDiagram
     STRATEGY_VERSION ||--o{ ANALYSIS_RUN : "decided by"
     STRATEGY_VERSION ||--o{ BACKTEST_RUN : "proven by"
     ECONOMIC_EVENT }o--o{ DISCIPLINE_EVENT : "blackout from"
-    NEWS_ITEM }o--o{ ANALYSIS_RUN : "context for"
     ANALYSIS_RUN {
         bigserial id PK
         text symbol UK
@@ -53,6 +52,7 @@ erDiagram
         jsonb ai_judgement
         text outcome "SIGNAL or SKIPPED"
         text skip_reason
+        jsonb news "3b: headlines, fear and greed, events shown to the AI"
     }
     SIGNAL {
         bigserial id PK

@@ -20,6 +20,7 @@ A variable set in the real environment (or in IntelliJ's run configuration) over
 | Phase 1 | Local Redis (live price cache) | Yes (defaults work, no password) | `REDIS_HOST`, `REDIS_PORT` |
 | Phase 1 | Delta live price WebSocket | **No key needed**: tickers are public. Only the URL is configurable | `DELTA_WS_URL` |
 | Phase 2a | Claude API key (the AI setup judge) | No: without it every setup is skipped as `AI_DISABLED`, the rest runs | `ANTHROPIC_API_KEY` (optional `TRADEPILOT_AI_MODEL`) |
+| Phase 3b | financecalendar.com free key (automatic economic calendar) | No: without it only events you type in start a blackout. News and Fear and Greed need **no key** | `FINANCECALENDAR_API_KEY` |
 
 ## 1. Local database (Phase 0)
 Nothing to sign up for. `docker compose up -d` creates database `tradepilot` with user and password
@@ -169,6 +170,29 @@ and your IP whitelisted). Without a key it still locks the autopilot, and its su
 once you choose **Delta testnet** on the Autopilot page. No new key is needed. It refuses to send
 orders when `DELTA_BASE_URL` is not a testnet host (`tradepilot.trading.live-enabled` stays `false`
 until the Phase 5 go-live gate). Test steps: [testnet-trading.md](testnet-trading.md).
+
+## 6. Economic calendar key (Phase 3b, automatic event blackout)
+
+News headlines (public RSS feeds) and the crypto Fear and Greed Index (alternative.me) need **no
+key**. The automatic economic calendar uses a free key from financecalendar.com:
+
+1. Go to https://www.financecalendar.com, open its **API** page and request a **Free** key (approval
+   can take a day). The free plan allows 10 calls a day and 100 a month and is for personal use,
+   which is what this app is until Phase 6.
+2. Put it in the repo-root `.env`:
+   ```
+   FINANCECALENDAR_API_KEY=your-key
+   ```
+3. Restart the backend. About 30 seconds after start you should see
+   `Calendar feed: N events read, N stored or updated`, and the events appear on
+   Autopilot › Event calendar marked "Automatic". The app syncs at most every 12 hours (about 85
+   calls a month) and remembers the last sync in the database, so restarts do not use calls.
+
+Without the key the log says nothing at INFO level (DEBUG: "Calendar feed off") and manually
+entered events keep working exactly as before.
+
+**If the log says `HTTP 401` or `HTTP 403`:** the key is wrong or not approved yet. **`HTTP 429`:**
+the daily or monthly allowance is used up; the next sync after it resets fills the gap.
 
 ## Coming in later phases (details added when needed)
 - **Telegram bot token** (notifications): from @BotFather in Telegram.
