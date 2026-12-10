@@ -77,7 +77,34 @@ in `common` and the implementation in `backtest` avoids a dependency cycle (depe
    test is one pessimistic rule.
 
 ## 4. What is not done yet
-- The live autopilot does not use an adopted strategy yet. A follow-up PR wires the signal pipeline
-  (from ADR-0029) to prefer the adopted strategy's candle size, stop and target.
+- ~~The live autopilot does not use an adopted strategy yet.~~ Done: see section 5 (ADR-0031).
 - Funding is not charged in research replays (it is small for trades held hours; swing trades held
   for days pay a few funding rounds).
+
+## 5. Trading an adopted strategy (ADR-0031)
+**Concept: test what you trade, trade what you tested.** A search result is a whole package: entry
+rule, candle size, stop, target, break-even and time limit. If live trading swaps any part for its
+own default (a different entry, a partial exit, a trailing stop), the unseen-months verdict no
+longer describes what is being traded. So the follow-up wires every part:
+
+- **Shared code, not copied code.** `SetupRules`, `IndicatorCache` and `Bars` moved to
+  `analysis.setup`, below both `signal` and `backtest` in the module graph. Copying them into
+  `signal` would have worked today and drifted tomorrow. Look at the `build.gradle.kts` files to see
+  why `signal` could not simply depend on `backtest` (a cycle).
+- **Strategy pattern, small form.** `DecisionPipeline` builds a `Candidate` either from the style's
+  setup detector or from the adopted strategy. Each candidate carries its own rules for the AI's
+  verdict as a `Function<SetupJudgement, Evaluation>`, so the AI step, the checklist and storage stay
+  one code path.
+- **Exit plans as data.** The signal row stores the strategy's break-even and time limit; the trade
+  manager reads them once into `trade_management.exit_plan` (`STANDARD`, `FIXED`,
+  `FIXED_BREAK_EVEN`), so a restart keeps managing the trade the same way.
+
+**How to explore:**
+1. Read `DecisionPipeline.adoptedCandidate` and `SetupEvaluator.evaluateAdopted`, then
+   `DecisionPipelineTest.anAdoptedStrategy*`.
+2. Read `TradeManager.manageFixed` and the two `anAdoptedStrategy*` tests in `TradeManagerTest`.
+3. Adopt a strategy on the Strategies page, then watch the log for "Adopted strategy ... signals" or
+   "No signal from the adopted strategy" at each close of its candle size.
+4. Question to think about: the AI can veto the strategy's signals. Over a few weeks, compare the
+   skipped `NO_SETUP` signals' would-be results with the taken ones. Is the AI adding value here?
+

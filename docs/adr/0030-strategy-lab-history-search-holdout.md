@@ -75,7 +75,7 @@ index), and every replaced one with its `retired_at`, so later we can say which 
 a trade was taken. The port `AdoptedStrategies` (common) lets the signal pipeline read it without
 depending on the backtest module. **Wiring the live pipeline to prefer an adopted strategy's
 candle size, stop and target is a follow-up PR** after ADR-0029's pipeline lands (agreed with that
-work), so this PR changes no live trading behaviour.
+work), so this PR changes no live trading behaviour. (Done in ADR-0031.)
 
 ### 6. Runs in the background
 `POST /api/v1/strategy-searches` returns 202 at once; a single worker thread runs one search at a
