@@ -11,6 +11,7 @@ import type {
   TradeDetail,
   TradingMode,
   TradingModeInfo,
+  WhyNoTrades,
 } from './autopilotTypes'
 
 const AUTOPILOT_API = '/api/v1/autopilot'
@@ -145,4 +146,13 @@ export function closeTrade(id: number): Promise<CloseTradeResult> {
 /** Balance, positions and open orders, read live from Delta. */
 export function fetchExchangeAccount(): Promise<ExchangeAccount> {
   return getAuthJson<ExchangeAccount>(`${AUTOPILOT_API}/exchange`)
+}
+
+/**
+ * The "Why no trades?" report (ADR-0029).
+ *
+ * @param hours window length, 1 to 336
+ */
+export function fetchWhyNoTrades(hours = 72): Promise<WhyNoTrades> {
+  return getAuthJson<WhyNoTrades>(`${AUTOPILOT_API}/why-no-trades?hours=${hours}`)
 }

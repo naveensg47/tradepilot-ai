@@ -22,6 +22,8 @@ export const REGIME_LABELS: Readonly<Record<MarketRegime, string>> = {
  * The exact code and detail stay in the Details section.
  */
 export const SKIP_LABELS: Readonly<Record<string, string>> = {
+  MARKET_CLOSED: 'The real market is closed for the weekend, so it stayed out.',
+  NO_CODE_SETUP: 'No setup on the chart, so the AI was not asked.',
   INSUFFICIENT_HISTORY: 'Still collecting price history.',
   REGIME_CHAOTIC: 'The market is too jumpy right now, so it stayed out.',
   AI_UNAVAILABLE: 'The AI was offline, so no trade was considered.',
