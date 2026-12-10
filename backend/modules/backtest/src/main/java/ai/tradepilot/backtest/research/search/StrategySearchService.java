@@ -1,7 +1,7 @@
 package ai.tradepilot.backtest.research.search;
 
+import ai.tradepilot.analysis.setup.Bars;
 import ai.tradepilot.backtest.BacktestSettings;
-import ai.tradepilot.backtest.research.engine.Bars;
 import ai.tradepilot.backtest.research.engine.CostModel;
 import ai.tradepilot.backtest.research.engine.TradingRules;
 import ai.tradepilot.backtest.research.history.HistoryBackfill;

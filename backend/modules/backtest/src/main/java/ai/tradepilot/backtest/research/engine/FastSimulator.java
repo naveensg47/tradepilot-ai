@@ -1,5 +1,6 @@
 package ai.tradepilot.backtest.research.engine;
 
+import ai.tradepilot.analysis.setup.Bars;
 import ai.tradepilot.backtest.research.engine.SimulatedTrade.Exit;
 import java.util.ArrayList;
 import java.util.List;

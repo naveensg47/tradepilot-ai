@@ -2,7 +2,7 @@ package ai.tradepilot.backtest.research.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ai.tradepilot.backtest.research.engine.Bars;
+import ai.tradepilot.analysis.setup.Bars;
 import ai.tradepilot.backtest.research.engine.CostModel;
 import ai.tradepilot.backtest.research.engine.TradingRules;
 import ai.tradepilot.common.domain.Timeframe;

@@ -19,4 +19,5 @@ dependencies {
     implementation("org.springframework:spring-tx")
     implementation("tools.jackson.core:jackson-databind")
     implementation("org.slf4j:slf4j-api")
+    testImplementation(testFixtures(project(":modules:analysis")))
 }

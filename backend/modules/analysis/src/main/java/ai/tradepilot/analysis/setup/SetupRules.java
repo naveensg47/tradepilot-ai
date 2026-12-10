@@ -1,4 +1,4 @@
-package ai.tradepilot.backtest.research.engine;
+package ai.tradepilot.analysis.setup;
 
 import ai.tradepilot.common.strategy.SetupFamily;
 import java.util.List;
