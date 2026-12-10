@@ -247,6 +247,10 @@ function InUse({ adopted }: { adopted: AdoptedStrategy[] }) {
   return (
     <section aria-label="Strategies in use" className="space-y-2">
       <h2 className="text-lg font-semibold">In use</h2>
+      <p className="text-sm text-slate-600">
+        The autopilot trades these as tested: their candle size, entry rule, stop and target. The AI
+        still has to agree before each trade.
+      </p>
       <ul className="grid gap-2 md:grid-cols-2">
         {adopted.map((a) => (
           <li

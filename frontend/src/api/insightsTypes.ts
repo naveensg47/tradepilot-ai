@@ -158,6 +158,8 @@ export interface TradePlan {
   resultR: string | null
   maxFavourableR: string | null
   maxAdverseR: string | null
+  /** Id of the adopted strategy that made this plan (ADR-0031), null for the style's own rules. */
+  adoptedStrategy: string | null
 }
 
 /** Everything about one decision (DecisionDetailView). */
