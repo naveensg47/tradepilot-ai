@@ -138,6 +138,7 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 - The decision feed lists every candle-close decision with its outcome (taken, skipped, vetoed), its checklist score and reason, updated live over SSE. A latency pause shows as "paused: feed lag 1.4 s" and clears by itself.
 - Every decision and the Instrument detail header show the market regime (trending up or down, ranging, chaotic). In a chaotic market the feed shows "stayed out" instead of a trade.
 - A "Daily debrief" link opens the evening summary (Phase 3).
+- "Why no trades?" (ADR-0029, built): for the last 72 hours, per market and style, how many candle closes were checked, how many became trade ideas, the top reasons the rest were skipped, what the safety checks said, AI spend today, and one "Fix first" line (orders blocked by Delta, ideas stopped by a check, or trades going to practice mode).
 - Controls: mode (Off, Signals only, Autopilot) and the kill switch. Switching to a riskier mode, and resuming after a kill or lockout, takes effect at the next daily reset.
 
 ## Daily debrief
@@ -160,6 +161,7 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 - Candles from the `marketdata` candles already stored since Phase 0, plus the live candle. AI decisions and managed trades are marked on the chart.
 - Funding rate and open interest (Phase 2) and news headlines with sentiment (Phase 3), the same context the AI used.
 - Buy / Sell open the Trade page (Phase 4) with this symbol filled in.
+- "Analyse now" (ADR-0029, built): runs the autopilot's own rules and the AI on the newest closed candle of this market's style and shows the verdict (Buy now, Watch, Stay out) with entry, stop-loss and targets in points. The plan is drawn on the chart like a long/short tool: a red box from entry to stop-loss and a green box from entry to the targets (stronger up to target 1). It never places a trade.
 
 ## Trade
 
@@ -209,7 +211,8 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 - Discipline (Phase 2): trading mode, daily loss limit, maximum trades per day, risk per trade (hard cap 1%), maximum open positions, cooldown after losses, event blackout window. A stricter value saves at once; a looser one is shown as pending until the next daily reset and can be cancelled. "No size increase after a loss", "stop on the exchange" and the latency watchdog are always on.
 - Minimum checklist score (Phase 2b, default 60): signals below it are skipped. Raising it is immediate; lowering it waits for the reset.
 - Sleep mode (Phase 4): a schedule (default 23:30-07:00 IST) or "away until". While it runs, risk is halved, one position at most and the minimum score is 15 higher; Telegram reports only unusual events. It ends at its planned end, not earlier. The Today panel shows the feed lag.
-- Signals (Phase 2c, ADR-0025, built): candle size per instrument (15 minutes, 1 hour, 4 hours; BTC 15 minutes and gold 1 hour by default) as radio cards with a one-line hint each, then one line on what a full day costs in AI checks and dollars against the daily AI budget (amber when it can run out). Below, the target check: pick an instrument and a target in points, press Check, and read which candle size did best, a table (reached target first, average per setup, typical stop, typical time to target), the AI's own signals, and a small note that setups are not trades and results are before fees. Settings has Discipline and Signals tabs.
+- Signals, trading style (ADR-0029, built): replaces the candle-size choice. Per instrument the user picks Scalp (5-minute candles, first target in points: BTC 200, gold 10), Intraday (15 minutes) or Swing (1 hour). The target check below stays.
+- Signals (Phase 2c, ADR-0025, built, replaced by trading style): candle size per instrument (15 minutes, 1 hour, 4 hours; BTC 15 minutes and gold 1 hour by default) as radio cards with a one-line hint each, then one line on what a full day costs in AI checks and dollars against the daily AI budget (amber when it can run out). Below, the target check: pick an instrument and a target in points, press Check, and read which candle size did best, a table (reached target first, average per setup, typical stop, typical time to target), the AI's own signals, and a small note that setups are not trades and results are before fees. Settings has Discipline and Signals tabs.
 - Event calendar (Phase 2, admin): add high-impact events by hand; an automatic feed replaces this in Phase 3.
 - Exchange connections: Phase 2 uses the owner's testnet key from `.env` (`docs/setup/credentials.md`). Phase 4 adds per-user keys pasted here, stored encrypted, with a test-connection button. Zerodha appears later.
 - Other tabs: Notifications (Telegram link code, Phase 4), Profile, Security (password, active sessions, two-factor in Phase 4).
@@ -233,6 +236,7 @@ Each phase builds its pages side by side with the backend that feeds them, as se
 | 2b | Settings › Discipline (with minimum checklist score) and Event calendar; kill switch in the top bar with result summary; discipline state badge; checklist score line on AI Insights; feed lag on Settings › Today | Discipline profile, pending changes, events, kill switch endpoint, checklist score, latency watchdog state |
 | 2c (built) | Autopilot page with "Where trades go"; Positions & Orders with the trade manager's plan and Close; Settings › Signals (candle size, AI cost, target check) | Autopilot status, managed trades, positions and orders (reconciled), decision feed (SSE) |
 | 2a (addition) | Regime label on Instrument detail, AI Insights and the decision feed | Regime on each analysis run |
+| 3 (trading styles, built) | Settings › Signals style picker; "Analyse now" with green target and red stop zones on Instrument detail; "Why no trades?" on Autopilot; style choice in the backtest form | Trading styles, live analysis, why-no-trades report (ADR-0029) |
 | 3 | Strategies & Backtest (with regime playbooks and the What if tab); news and sentiment on Instrument detail and AI Insights; Daily debrief | Backtest runs, strategy versions, news and sentiment, daily debrief, what-if reports |
 | 4 | Sign up, two-factor, Dashboard, phone `/panic` page (PWA), Sleep mode in Settings, Trade with the tilt pause, approve mode on AI Insights, Settings › Exchange connections and Notifications | Multi-user, encrypted keys, approvals, Telegram link, debrief, what-if and `/panic`, sleep sessions, manual orders, tilt detector |
 | 5 | Portfolio / Reports, trade journal, go-live readiness, You vs AI | Journal, P&L series, scorecard, shadow trades |
