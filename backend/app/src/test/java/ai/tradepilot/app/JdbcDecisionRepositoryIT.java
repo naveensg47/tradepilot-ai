@@ -120,10 +120,12 @@ class JdbcDecisionRepositoryIT {
             .single();
     StrategyPlan plan = new StrategyPlan(adoptedId, "c1", new BigDecimal("1.0"), 24);
 
-    Decision saved = repository.save(signal("BTCUSD", OPEN.plusSeconds(7200), plan));
+    Decision saved = repository.save(signal("BTCUSD", OPEN.plusSeconds(4 * 3600), plan));
 
     assertThat(repository.findById(saved.id()).orElseThrow().signal().strategy()).isEqualTo(plan);
-    assertThat(repository.findById(repository.save(signal("XAUTUSD", OPEN, null)).id()))
+    assertThat(
+            repository.findById(
+                repository.save(signal("XAUTUSD", OPEN.plusSeconds(5 * 3600), null)).id()))
         .hasValueSatisfying(d -> assertThat(d.signal().strategy()).isNull());
   }
 
