@@ -132,3 +132,53 @@ statement expresses "update the calendar, but never move an event about to happe
 - In `SetupPromptBuilderTest.newsIsFencedAndCleaned`, try a headline with `HEADLINES>>>` inside
   it and see why `clean()` removes angle brackets.
 - Run a backtest after a week of v3 decisions with `source: RECORDED_AI` and compare with v2.
+
+---
+
+# Trading styles and "why no trades" (ADR-0029)
+
+## 1. What changed and why
+The autopilot took no trades in its first days. Reading the rules end to end (not guessing) found
+the cause: the stop and the "room to the next level" were measured to the highest high and lowest
+low of the last 50 candles. In a trend, after any pullback, the price sits a little under that high,
+so the room was almost never 1.5 times the risk. The AI was also asked on every candle with a
+prompt that told it "no trade is the normal answer".
+
+The fix has four parts: swing points (structure) for stops and barriers, a code detector that finds
+candidates before the AI is asked, a trading style per instrument (Scalp, Intraday, Swing), and a
+"Why no trades?" report so the next silence explains itself.
+
+## 2. Concepts
+
+**Swing points (fractal pivots).** A swing high is a candle whose high is above the 3 candles on
+each side. It is only known 3 candles later, so the code never uses a pivot that the market had not
+confirmed at that time: no look-ahead, so backtests and live behave the same.
+
+**Prefilter before an expensive call.** Cheap, transparent code rules run on every candle; the
+expensive, slower AI only sees the few candidates. This is the same idea as a bloom filter before a
+disk read or a cache before a database: most work is rejected cheaply.
+
+**Strategy pattern via presets.** A `StyleProfile` is a bundle of rule values; the evaluator takes
+the profile, so one code path serves three styles. Adding a style is configuration.
+
+**Fees in R.** Fee per trade divided by risk = fee % x entry / stop distance. Small stops on a large
+price make fees a big share of each trade. Always compare strategies after fees.
+
+**Time zones with daylight saving.** "Gold closes Friday 17:00 New York time" is 22:00 UTC in
+winter and 21:00 UTC in summer. Storing the zone (`America/New_York`) instead of a UTC offset gets
+both right.
+
+## 3. Try it
+1. Settings › Signals: pick a style per instrument. The log shows `Trading style for BTCUSD changed`.
+2. At the next 5-minute close the log shows either `NO_CODE_SETUP ... AI not asked` or
+   `code candidate ... rejected before AI` or the AI's verdict on a candidate.
+3. Instrument detail › **Analyse now**: the plan appears on the chart with a red stop zone and a
+   green target zone.
+4. Autopilot › **Why no trades?** (`GET /api/v1/autopilot/why-no-trades?hours=72`).
+5. Strategies & Backtest: run each style on 60-90 days and compare the net result after fees.
+
+## 4. Explore further
+- `SetupDetectorTest`: change a candle so a pullback becomes a breakout and see which rule fires.
+- `IndicatorCalculatorTest.findsTheSwingPointsAroundTheCloseWithoutLookingAhead` shows the
+  no-look-ahead check: the same candle gives the same swing points with or without later candles.
+- Change `target-points` in `application.yml` and backtest Scalp again.
