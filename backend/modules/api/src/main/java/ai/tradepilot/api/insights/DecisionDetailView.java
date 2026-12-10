@@ -118,6 +118,8 @@ public record DecisionDetailView(
    * @param resultR result in R
    * @param maxFavourableR furthest favourable move in R
    * @param maxAdverseR furthest adverse move in R
+   * @param adoptedStrategy id of the adopted strategy that made the plan (ADR-0031), null when the
+   *     trading style's own rules made it
    */
   public record PlanView(
       String direction,
@@ -142,7 +144,8 @@ public record DecisionDetailView(
       String exitPrice,
       String resultR,
       String maxFavourableR,
-      String maxAdverseR) {
+      String maxAdverseR,
+      String adoptedStrategy) {
 
     /** Converts a signal. */
     static PlanView from(TradeSignal s) {
@@ -170,7 +173,8 @@ public record DecisionDetailView(
           Decimals.text(t.exitPrice()),
           Decimals.text(t.resultR()),
           Decimals.text(t.maxFavourableR()),
-          Decimals.text(t.maxAdverseR()));
+          Decimals.text(t.maxAdverseR()),
+          s.strategy() == null ? null : s.strategy().candidateId());
     }
   }
 }
