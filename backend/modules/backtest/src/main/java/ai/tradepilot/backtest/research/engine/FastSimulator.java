@@ -6,7 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Replays one strategy over {@link Bars} quickly, for the strategy search (ADR-0030).
+ * Replays one strategy, or the strategies of a regime playbook, over {@link Bars} quickly, for the
+ * strategy search (ADR-0030, ADR-0032).
  *
  * <p>Rules, chosen to never flatter a strategy:
  *
@@ -41,9 +42,32 @@ public final class FastSimulator {
    */
   public static List<SimulatedTrade> run(
       Bars bars, byte[] signals, ExitPlan exit, CostModel costs, TradingRules rules, int from) {
+    return run(bars, signals, new ExitPlan[] {exit}, costs, rules, from);
+  }
+
+  /**
+   * Replays several strategies that share one account, as a regime playbook does (ADR-0032): each
+   * signal says which strategy made it, and the trade it opens follows that strategy's exit plan.
+   * Still one trade at a time, with one set of account limits.
+   *
+   * @param bars the candles
+   * @param signals per candle {@code +k} (long) or {@code -k} (short) for the strategy whose exit
+   *     plan is {@code exits[k - 1]}, or {@code 0}
+   * @param exits exit plans, one per strategy
+   * @param costs fees and slippage
+   * @param rules discipline limits and market hours
+   * @param from first candle index whose signal may trade
+   * @return trades, oldest first
+   */
+  public static List<SimulatedTrade> run(
+      Bars bars, byte[] signals, ExitPlan[] exits, CostModel costs, TradingRules rules, int from) {
     if (signals.length != bars.size()) {
       throw new IllegalArgumentException("One signal per candle is required");
     }
+    if (exits.length == 0 || exits.length > Byte.MAX_VALUE) {
+      throw new IllegalArgumentException("Between 1 and 127 exit plans are required");
+    }
+    ExitPlan exit = exits[0];
     List<SimulatedTrade> trades = new ArrayList<>();
     int n = bars.size();
     double slip = costs.slippagePoints();
@@ -70,7 +94,8 @@ public final class FastSimulator {
     for (int i = Math.max(from, 0); i < n; i++) {
       // 1. Fill a pending entry at this candle's open.
       if (pending != 0 && dir == 0) {
-        dir = pending;
+        dir = Integer.signum(pending);
+        exit = exits[Math.abs(pending) - 1];
         entry = bars.open(i) + dir * slip;
         entryFee = costs.fee(entry, false);
         stop = entry - dir * exit.stopPoints();
@@ -145,6 +170,9 @@ public final class FastSimulator {
 
       // 3. A signal at this close becomes an entry at the next open, if the rules allow it.
       if (dir == 0 && signals[i] != 0 && i + 1 < n) {
+        if (Math.abs(signals[i]) > exits.length) {
+          throw new IllegalArgumentException("Signal " + signals[i] + " has no exit plan");
+        }
         long at = bars.closeTime(i);
         long today = rules.day(at);
         if (today != day) {
