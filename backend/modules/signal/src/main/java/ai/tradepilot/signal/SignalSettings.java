@@ -1,8 +1,7 @@
 package ai.tradepilot.signal;
 
-import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.signal.style.StyleProfile;
 import java.math.BigDecimal;
-import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -25,10 +24,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maxLeverage largest allowed notional as a multiple of equity
  * @param lookbackBars candles loaded per analysis (90 days of 1h candles plus warm-up)
  * @param recentCandles candles shown to the AI as recent price action
- * @param defaultTimeframe candle size used for an instrument's signals until someone chooses one
- *     (ADR-0025): {@code 15m}, {@code 1h} or {@code 4h}
- * @param defaultTimeframes per-instrument defaults that override {@code defaultTimeframe}, for
- *     example {@code BTCUSD: 15m}
+ *     <p>The trader's trading style (ADR-0029) replaces the conviction, reward-to-risk and stop
+ *     values for each instrument: see {@link #withStyle}.
  */
 @ConfigurationProperties("tradepilot.signal")
 public record SignalSettings(
@@ -43,9 +40,7 @@ public record SignalSettings(
     @DefaultValue("0.5") BigDecimal riskPct,
     @DefaultValue("5") BigDecimal maxLeverage,
     @DefaultValue("2500") int lookbackBars,
-    @DefaultValue("24") int recentCandles,
-    @DefaultValue("1h") String defaultTimeframe,
-    Map<String, String> defaultTimeframes) {
+    @DefaultValue("24") int recentCandles) {
 
   /** Enforces the hard caps from ADR-0014: risk per trade at most 1%, leverage at most 5x. */
   public SignalSettings {
@@ -58,19 +53,29 @@ public record SignalSettings(
     if (minStopAtr.compareTo(maxStopAtr) > 0 || minConviction < 1 || minConviction > 5) {
       throw new IllegalArgumentException("Need minStopAtr <= maxStopAtr and minConviction 1-5");
     }
-    Timeframe.fromCode(defaultTimeframe);
-    defaultTimeframes = defaultTimeframes == null ? Map.of() : Map.copyOf(defaultTimeframes);
-    defaultTimeframes.values().forEach(Timeframe::fromCode);
   }
 
   /**
-   * Returns the default signal candle size of one instrument.
+   * Returns these settings with one trading style's entry, stop and reward rules (ADR-0029). Risk,
+   * leverage and sizing stay as they are: no style can loosen them.
    *
-   * @param symbol instrument symbol
-   * @return its own default, or the general one
+   * @param style the style's profile
+   * @return the combined settings
    */
-  public Timeframe defaultTimeframeOf(String symbol) {
-    return Timeframe.fromCode(defaultTimeframes.getOrDefault(symbol, defaultTimeframe));
+  public SignalSettings withStyle(StyleProfile style) {
+    return new SignalSettings(
+        style.minConviction(),
+        style.minRewardToRisk(),
+        maxRewardToRisk,
+        style.stopBufferAtr(),
+        style.minStopAtr(),
+        style.maxStopAtr(),
+        openRoomAtr,
+        referenceEquity,
+        riskPct,
+        maxLeverage,
+        lookbackBars,
+        recentCandles);
   }
 
   /** Returns the default rules, for tests. */
@@ -87,8 +92,6 @@ public record SignalSettings(
         new BigDecimal("0.5"),
         new BigDecimal("5"),
         2500,
-        24,
-        "1h",
-        Map.of());
+        24);
   }
 }

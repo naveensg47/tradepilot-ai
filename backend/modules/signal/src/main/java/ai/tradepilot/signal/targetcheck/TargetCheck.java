@@ -13,7 +13,6 @@ import ai.tradepilot.marketdata.InstrumentCatalog;
 import ai.tradepilot.marketdata.MarketDataProperties;
 import ai.tradepilot.signal.levels.LevelCalculator;
 import ai.tradepilot.signal.levels.TradeLevels;
-import ai.tradepilot.signal.timeframe.SignalTimeframeService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -47,6 +46,10 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class TargetCheck {
+
+  /** Candle sizes compared, when stored: the trading styles' sizes and 4 hours. */
+  static final List<Timeframe> SIZES =
+      List.of(Timeframe.M5, Timeframe.M15, Timeframe.H1, Timeframe.H4);
 
   private static final Logger log = LoggerFactory.getLogger(TargetCheck.class);
 
@@ -143,7 +146,7 @@ public class TargetCheck {
     BigDecimal tick = instruments.get(symbol).tickSize();
 
     List<TargetCheckRow> rows = new ArrayList<>();
-    for (Timeframe size : SignalTimeframeService.CHOICES) {
+    for (Timeframe size : SIZES) {
       if (marketData.stores(size)) {
         rows.add(trendSetups(symbol, size, points, from, now, tick, replay));
       }

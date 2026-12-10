@@ -28,6 +28,14 @@ package ai.tradepilot.analysis.indicator;
  * @param swingLow lowest low of the swing lookback window
  * @param rangeAtr this candle's high-low range in multiples of the previous ATR
  * @param gapAtr gap between this open and the previous close, in multiples of the previous ATR
+ * @param pivotLow where a long's stop belongs: the most recent confirmed swing low below the close
+ *     (a low with {@code pivotBars} higher lows on each side), or the lowest low of the last few
+ *     unconfirmed candles if that is lower; 0 when there is none
+ * @param pivotHigh where a short's stop belongs: the mirror of {@code pivotLow}; 0 when none
+ * @param resistance the nearest confirmed swing high above the close: the first barrier a long
+ *     meets; 0 when the price is above every swing high of the window (open room)
+ * @param support the nearest confirmed swing low below the close: the first barrier a short meets;
+ *     0 when there is none
  */
 public record IndicatorSnapshot(
     double close,
@@ -52,4 +60,8 @@ public record IndicatorSnapshot(
     double swingHigh,
     double swingLow,
     double rangeAtr,
-    double gapAtr) {}
+    double gapAtr,
+    double pivotLow,
+    double pivotHigh,
+    double resistance,
+    double support) {}

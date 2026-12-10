@@ -151,7 +151,11 @@ public final class IndicatorSeries {
         previousAtr == 0
             ? 0
             : (candle.high().doubleValue() - candle.low().doubleValue()) / previousAtr,
-        previousAtr == 0 ? 0 : Math.abs(candle.open().doubleValue() - previousClose) / previousAtr);
+        previousAtr == 0 ? 0 : Math.abs(candle.open().doubleValue() - previousClose) / previousAtr,
+        pivotLow(index, closeValue),
+        pivotHigh(index, closeValue),
+        resistance(index, closeValue),
+        support(index, closeValue));
   }
 
   /** ATR as a percentage of the close; normalised so percentiles ignore the price level. */
@@ -230,6 +234,121 @@ public final class IndicatorSeries {
       low = Math.min(low, candles.get(i).low().doubleValue());
     }
     return low;
+  }
+
+  // ---- Market structure (ADR-0029) ------------------------------------------------------------
+  //
+  // A pivot high at bar j has a higher high than the pivotBars bars on each side. It is only known
+  // pivotBars bars later, so at bar `index` the newest bar that can be a pivot is index -
+  // pivotBars:
+  // nothing here looks ahead.
+
+  /** True when bar {@code j} is a confirmed pivot high as seen from bar {@code index}. */
+  private boolean isPivotHigh(int j, int index) {
+    int k = settings.pivotBars();
+    if (j - k < 0 || j + k > index) {
+      return false;
+    }
+    double h = candles.get(j).high().doubleValue();
+    for (int i = j - k; i <= j + k; i++) {
+      if (i == j) {
+        continue;
+      }
+      double other = candles.get(i).high().doubleValue();
+      if (i < j ? other >= h : other > h) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** True when bar {@code j} is a confirmed pivot low as seen from bar {@code index}. */
+  private boolean isPivotLow(int j, int index) {
+    int k = settings.pivotBars();
+    if (j - k < 0 || j + k > index) {
+      return false;
+    }
+    double l = candles.get(j).low().doubleValue();
+    for (int i = j - k; i <= j + k; i++) {
+      if (i == j) {
+        continue;
+      }
+      double other = candles.get(i).low().doubleValue();
+      if (i < j ? other <= l : other < l) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** First bar of the structure window ending at {@code index}. */
+  private int windowStart(int index) {
+    return Math.max(0, index - settings.swingBars() + 1);
+  }
+
+  /**
+   * The most recent confirmed pivot low below the close, lowered to the lowest low of the bars that
+   * cannot be confirmed yet (a fresh dip must stay under the stop); 0 when none.
+   */
+  private double pivotLow(int index, double close) {
+    double pivot = 0;
+    for (int j = index - settings.pivotBars(); j >= windowStart(index); j--) {
+      double low = candles.get(j).low().doubleValue();
+      if (low < close && isPivotLow(j, index)) {
+        pivot = low;
+        break;
+      }
+    }
+    if (pivot == 0) {
+      return 0;
+    }
+    for (int i = Math.max(0, index - settings.pivotBars() + 1); i <= index; i++) {
+      pivot = Math.min(pivot, candles.get(i).low().doubleValue());
+    }
+    return pivot;
+  }
+
+  /** Mirror of {@link #pivotLow}: the most recent confirmed pivot high above the close. */
+  private double pivotHigh(int index, double close) {
+    double pivot = 0;
+    for (int j = index - settings.pivotBars(); j >= windowStart(index); j--) {
+      double high = candles.get(j).high().doubleValue();
+      if (high > close && isPivotHigh(j, index)) {
+        pivot = high;
+        break;
+      }
+    }
+    if (pivot == 0) {
+      return 0;
+    }
+    for (int i = Math.max(0, index - settings.pivotBars() + 1); i <= index; i++) {
+      pivot = Math.max(pivot, candles.get(i).high().doubleValue());
+    }
+    return pivot;
+  }
+
+  /** The lowest confirmed pivot high above the close in the window; 0 when none (open room). */
+  private double resistance(int index, double close) {
+    double best = Double.POSITIVE_INFINITY;
+    for (int j = windowStart(index); j <= index - settings.pivotBars(); j++) {
+      double high = candles.get(j).high().doubleValue();
+      if (high > close && high < best && isPivotHigh(j, index)) {
+        best = high;
+      }
+    }
+    return best == Double.POSITIVE_INFINITY ? 0 : best;
+  }
+
+  /** The highest confirmed pivot low below the close in the window; 0 when none. */
+  private double support(int index, double close) {
+    double best = 0;
+    for (int j = windowStart(index); j <= index - settings.pivotBars(); j++) {
+      double low = candles.get(j).low().doubleValue();
+      if (low < close && low > best && isPivotLow(j, index)) {
+        best = low;
+      }
+    }
+    return best;
   }
 
   /** Reads an indicator as a double; NaN (not enough data yet) becomes 0. */

@@ -6,18 +6,21 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
 import ai.tradepilot.analysis.judge.claude.DailyAiBudget;
-import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.signal.live.LiveAnalysisService;
+import ai.tradepilot.signal.style.StyleChoice;
+import ai.tradepilot.signal.style.TradingStyleService;
+import ai.tradepilot.signal.style.TradingStyleSettings;
 import ai.tradepilot.signal.targetcheck.TargetCheck;
 import ai.tradepilot.signal.targetcheck.TargetCheckReport;
 import ai.tradepilot.signal.targetcheck.TargetCheckRow;
-import ai.tradepilot.signal.timeframe.SignalTimeframeChoice;
-import ai.tradepilot.signal.timeframe.SignalTimeframeService;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Instant;
@@ -36,60 +39,73 @@ class SignalSettingsControllerTest {
   private static final Principal PRINCIPAL = USER::toString;
   private static final Instant NOW = Instant.parse("2026-12-09T10:00:00Z");
 
-  private final SignalTimeframeService timeframes = mock(SignalTimeframeService.class);
+  private final TradingStyleService styles = mock(TradingStyleService.class);
+  private final LiveAnalysisService live = mock(LiveAnalysisService.class);
   private final TargetCheck targetCheck = mock(TargetCheck.class);
   private final DailyAiBudget budget = mock(DailyAiBudget.class);
   private MockMvc mvc;
 
   @BeforeEach
   void setUp() {
-    when(timeframes.all())
+    when(styles.settings()).thenReturn(TradingStyleSettings.defaultSettings());
+    when(styles.all())
         .thenReturn(
             List.of(
-                new SignalTimeframeChoice("BTCUSD", Timeframe.M15, null),
-                new SignalTimeframeChoice("XAUTUSD", Timeframe.H1, null)));
+                new StyleChoice("BTCUSD", TradingStyle.SCALP, null),
+                new StyleChoice("XAUTUSD", TradingStyle.SWING, NOW)));
     when(budget.status())
         .thenReturn(
             new AiBudgetStatus(
                 new BigDecimal("5"), new BigDecimal("1.20"), 30, new BigDecimal("0.0400")));
     mvc =
         MockMvcBuilders.standaloneSetup(
-                new SignalSettingsController(timeframes, targetCheck, budget))
+                new SignalSettingsController(styles, targetCheck, budget, live))
             .build();
   }
 
   @Test
-  void showsEachInstrumentsCandleSizeAndWhatADayCosts() throws Exception {
-    mvc.perform(get("/api/v1/signals/timeframes").principal(PRINCIPAL))
+  void showsTheStylesAndEachInstrumentsChoice() throws Exception {
+    mvc.perform(get("/api/v1/signals/styles").principal(PRINCIPAL))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.choices[0]").value("15m"))
-        .andExpect(jsonPath("$.instruments[0].timeframe").value("15m"))
+        .andExpect(jsonPath("$.styles[0].name").value("SCALP"))
+        .andExpect(jsonPath("$.styles[0].timeframe").value("5m"))
+        .andExpect(jsonPath("$.instruments[0].style").value("SCALP"))
+        .andExpect(jsonPath("$.instruments[0].targetPoints").value(200))
         .andExpect(jsonPath("$.instruments[0].chosen").value(false))
-        .andExpect(jsonPath("$.aiCallsNeeded").value(120))
-        .andExpect(jsonPath("$.aiDailyCostEstimate").value(4.80))
+        .andExpect(jsonPath("$.instruments[1].timeframe").value("1h"))
+        .andExpect(jsonPath("$.instruments[1].targetPoints").doesNotExist())
+        .andExpect(jsonPath("$.instruments[1].scalpTargetPoints").value(10))
         .andExpect(jsonPath("$.aiDollarsPerDay").value(5));
   }
 
   @Test
-  void choosesACandleSizeForOneInstrument() throws Exception {
+  void choosesAStyleForOneInstrument() throws Exception {
     mvc.perform(
-            put("/api/v1/signals/timeframes/btcusd")
+            put("/api/v1/signals/styles/btcusd")
                 .principal(PRINCIPAL)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"timeframe\":\"4h\"}"))
+                .content("{\"style\":\"intraday\"}"))
         .andExpect(status().isOk());
 
-    verify(timeframes).choose("BTCUSD", Timeframe.H4, USER);
+    verify(styles).choose("BTCUSD", TradingStyle.INTRADAY, USER);
   }
 
   @Test
-  void rejectsAnUnknownCandleSize() throws Exception {
+  void rejectsAnUnknownStyle() throws Exception {
     mvc.perform(
-            put("/api/v1/signals/timeframes/BTCUSD")
+            put("/api/v1/signals/styles/BTCUSD")
                 .principal(PRINCIPAL)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"timeframe\":\"7m\"}"))
+                .content("{\"style\":\"yolo\"}"))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void analyseNowAnswers409WhileHistoryIsMissing() throws Exception {
+    when(live.analyse("BTCUSD")).thenThrow(new IllegalStateException("Only 10 5m candles"));
+
+    mvc.perform(post("/api/v1/signals/analyse/btcusd").principal(PRINCIPAL))
+        .andExpect(status().isConflict());
   }
 
   @Test

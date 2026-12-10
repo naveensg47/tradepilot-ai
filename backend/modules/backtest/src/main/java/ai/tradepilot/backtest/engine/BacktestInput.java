@@ -12,6 +12,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Everything one replay needs; the engine reads nothing else.
@@ -31,6 +32,8 @@ import java.util.Objects;
  * @param highImpactEvents times of high-impact events, for the news blackout
  * @param fees fee model
  * @param resetZone time zone of the daily reset at 00:00
+ * @param marketClosed tells whether the instrument's real market is closed at a moment (gold
+ *     weekend pause, ADR-0029); {@code null} means always open
  */
 public record BacktestInput(
     Instrument instrument,
@@ -45,7 +48,8 @@ public record BacktestInput(
     Map<Instant, Direction> recorded,
     List<Instant> highImpactEvents,
     FeeModel fees,
-    ZoneId resetZone) {
+    ZoneId resetZone,
+    Predicate<Instant> marketClosed) {
 
   /** Copies the collections and rejects missing values. */
   public BacktestInput {
@@ -62,5 +66,6 @@ public record BacktestInput(
     replayCandles = List.copyOf(replayCandles);
     recorded = recorded == null ? Map.of() : Map.copyOf(recorded);
     highImpactEvents = highImpactEvents == null ? List.of() : List.copyOf(highImpactEvents);
+    marketClosed = marketClosed == null ? at -> false : marketClosed;
   }
 }

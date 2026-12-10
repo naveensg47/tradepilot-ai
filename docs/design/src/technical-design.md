@@ -428,7 +428,9 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.analysis.indicators.*`, `tradepilot.analysis.regime.*` | see `application.yml` | - |
 | `tradepilot.tracker.entry-window-bars` / `max-hold-bars` | 1 / 24 | - |
 | `tradepilot.signal.min-conviction` / `min-reward-to-risk` / `reference-equity` / `risk-pct` / `max-leverage` | 3 / 1.5 / 10000 / 0.5 (max 1) / 5 (max 5) | - |
-| `tradepilot.signal.default-timeframe` / `default-timeframes` | 1h / BTCUSD: 15m (until chosen in Settings › Signals) | - |
+| `tradepilot.signal.styles.default-style` / `defaults` / `profiles.*` (ADR-0029) | SCALP / - / Scalp 5m, BTC 200 and gold 10 points, min 1.2R; Intraday 15m, 1.5R; Swing 1h, 1.5R (until chosen in Settings › Signals) | - |
+| `tradepilot.signal.market-hours.weekly.*` | XAUTUSD closed Fri 17:00 to Sun 18:00 America/New_York | - |
+| `tradepilot.analysis.indicators.pivot-bars` | 3 (candles each side of a swing point) | - |
 | `tradepilot.signal.target-check.points` / `days` / `max-hold-bars` | BTCUSD 200, XAUTUSD 8 / 90 / 24 | - |
 | `tradepilot.marketdata.health.max-lag-p95` / `window` / `max-silence` / `max-clock-ahead` / `slow-ack` / `max-slow-acks-per-hour` / `recover-after` | 1000 ms / 10 s / 5 s / 500 ms / 3 s / 3 / 30 s | - |
 | `tradepilot.trading.manager.enabled` / `every` / `partial-fraction` / `break-even-buffer-pct` / `trail-atr-multiple` / `min-stop-gap-atr` / `time-stop-bars` / `max-exit-attempts` / `pending-give-up-after` | true / 2 s / 0.5 / 0.1 % / 2.0 / 0.25 / 24 / 3 / 2 min | `TRADEPILOT_TRADING_MANAGER_ENABLED` |

@@ -1,6 +1,8 @@
 package ai.tradepilot.execution.precheck;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -23,4 +25,14 @@ public interface PreTradeCheckRepository {
    * @return checks, newest first
    */
   List<PreTradeCheck> recent(UUID userId, int limit);
+
+  /**
+   * Counts one account's checks since a moment, for the "Why no trades?" report: {@code ALLOWED}
+   * for passed checks and each veto code for blocked ones (a check can carry several vetoes).
+   *
+   * @param userId account owner
+   * @param since earliest check time
+   * @return counts by {@code ALLOWED} or veto code
+   */
+  Map<String, Long> countResults(UUID userId, Instant since);
 }

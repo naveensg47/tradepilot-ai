@@ -718,12 +718,12 @@
       "description": "Signal settings and the target check (ADR-0025). Need a token.",
       "item": [
         {
-          "name": "Signal candle sizes",
+          "name": "Trading styles",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/signals/timeframes",
+              "raw": "{{baseUrl}}/api/v1/signals/styles",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -731,10 +731,10 @@
                 "api",
                 "v1",
                 "signals",
-                "timeframes"
+                "styles"
               ]
             },
-            "description": "Each instrument's signal candle size (15m, 1h or 4h; `chosen` is false while the default applies: BTC 15m, gold 1h), with what a full day costs in AI calls and dollars against the $5 daily cap (ADR-0025)."
+            "description": "Each instrument's trading style (Scalp 5m point targets, Intraday 15m, Swing 1h) and today's AI spend (ADR-0029)."
           },
           "event": [
             {
@@ -755,7 +755,7 @@
           ]
         },
         {
-          "name": "Choose a candle size",
+          "name": "Choose trading style",
           "request": {
             "method": "PUT",
             "header": [
@@ -765,7 +765,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/signals/timeframes/{{symbol}}",
+              "raw": "{{baseUrl}}/api/v1/signals/styles/{{symbol}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -773,14 +773,19 @@
                 "api",
                 "v1",
                 "signals",
-                "timeframes",
+                "styles",
                 "{{symbol}}"
               ]
             },
-            "description": "Chooses the signal candle size of `{{symbol}}`: `15m`, `1h` or `4h`. Applies from the next close of that size; open trades keep theirs. 400 for an unknown instrument or size.",
+            "description": "SCALP, INTRADAY or SWING; applies from the next close of the style's candle size.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"timeframe\": \"15m\"\n}"
+              "raw": "{\n  \"style\": \"SCALP\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
@@ -847,6 +852,27 @@
               }
             }
           ]
+        },
+        {
+          "name": "Analyse now",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signals/analyse/{{symbol}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signals",
+                "analyse",
+                "{{symbol}}"
+              ]
+            },
+            "description": "Runs the autopilot's code rules and AI on the newest candle and returns entry, stop and targets to draw. Never trades; reused for 60 s."
+          }
         }
       ]
     },
@@ -1211,6 +1237,32 @@
               }
             }
           ]
+        },
+        {
+          "name": "Why no trades",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/why-no-trades?hours=72",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "why-no-trades"
+              ],
+              "query": [
+                {
+                  "key": "hours",
+                  "value": "72"
+                }
+              ]
+            },
+            "description": "Decisions by skip reason, pre-trade checks by veto, trading mode and why exchange orders are blocked (ADR-0029)."
+          }
         }
       ]
     },
@@ -1500,7 +1552,7 @@
             "description": "Replays stored candles through the live signal, discipline and trade-manager rules with a simulated broker (fees, GST, slippage). No AI call; never changes a live setting. Optional: `timeframe` (15m/1h/4h), `days` (default 90), `source` (`CODE_RULES` or `RECORDED_AI`), `startingEquity`, `overrides` (riskPct, minRewardToRisk, partialFraction, trailAtrMultiple, timeStopBars, maxTradesPerDay, dailyLossPct). Saves the run id in `{{backtestId}}`.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"symbol\": \"{{symbol}}\",\n  \"days\": 90,\n  \"source\": \"CODE_RULES\"\n}"
+              "raw": "{\n  \"symbol\": \"{{symbol}}\",\n  \"style\": \"SCALP\",\n  \"days\": 90,\n  \"source\": \"CODE_RULES\"\n}"
             }
           },
           "event": [
@@ -1642,7 +1694,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/backtests/live-strategy",
+              "raw": "{{baseUrl}}/api/v1/backtests/live-strategy?symbol={{symbol}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1651,6 +1703,17 @@
                 "v1",
                 "backtests",
                 "live-strategy"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "{{symbol}}"
+                },
+                {
+                  "key": "style",
+                  "value": "SCALP",
+                  "disabled": true
+                }
               ]
             },
             "description": "The rules a backtest uses now: the starting point for what-if changes."

@@ -62,4 +62,22 @@ public interface DecisionRepository {
    * @return the news, or empty when none was stored
    */
   Optional<MarketNews> findNews(long decisionId);
+
+  /**
+   * Counts decisions by instrument and result since a moment, for the "Why no trades?" report.
+   *
+   * @param since earliest decision time
+   * @return one row per instrument and result ({@code SIGNAL} or a skip reason), largest first
+   */
+  List<OutcomeCount> countOutcomes(Instant since);
+
+  /**
+   * How many decisions of one instrument ended one way.
+   *
+   * @param symbol instrument symbol
+   * @param result {@code SIGNAL} or a {@link SkipReason} name
+   * @param count number of decisions
+   * @param avgAiLatencyMs average AI answer time of those decisions, or {@code null} without AI
+   */
+  record OutcomeCount(String symbol, String result, long count, Long avgAiLatencyMs) {}
 }

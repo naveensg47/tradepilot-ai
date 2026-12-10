@@ -12,6 +12,7 @@ import ai.tradepilot.backtest.strategy.StrategyVersionRepository;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
 import ai.tradepilot.execution.manager.TradeManagerSettings;
@@ -21,9 +22,11 @@ import ai.tradepilot.marketdata.MarketDataProperties;
 import ai.tradepilot.risk.discipline.DisciplineProperties;
 import ai.tradepilot.risk.discipline.DisciplineSettingsService;
 import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.pipeline.MarketHours;
+import ai.tradepilot.signal.style.StyleProfile;
+import ai.tradepilot.signal.style.TradingStyleService;
 import ai.tradepilot.signal.targetcheck.PastSignal;
 import ai.tradepilot.signal.targetcheck.PastSignalReader;
-import ai.tradepilot.signal.timeframe.SignalTimeframeService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -67,7 +70,8 @@ public class BacktestService {
   private final InstrumentCatalog instruments;
   private final MarketDataProperties marketData;
   private final IndicatorCalculator indicators;
-  private final SignalTimeframeService timeframes;
+  private final TradingStyleService styles;
+  private final MarketHours marketHours;
   private final PastSignalReader signals;
   private final EventCalendar calendar;
   private final DisciplineSettingsService discipline;
@@ -85,7 +89,8 @@ public class BacktestService {
    * @param instruments tick sizes and contract values
    * @param marketData followed instruments and stored candle sizes
    * @param indicators indicator warm-up length
-   * @param timeframes each instrument's signal candle size
+   * @param styles each instrument's trading style
+   * @param marketHours weekly market closures (gold weekend pause)
    * @param signals the AI's recorded signals
    * @param calendar high-impact events
    * @param discipline the account's discipline limits
@@ -103,7 +108,8 @@ public class BacktestService {
       InstrumentCatalog instruments,
       MarketDataProperties marketData,
       IndicatorCalculator indicators,
-      SignalTimeframeService timeframes,
+      TradingStyleService styles,
+      MarketHours marketHours,
       PastSignalReader signals,
       EventCalendar calendar,
       DisciplineSettingsService discipline,
@@ -119,7 +125,8 @@ public class BacktestService {
     this.instruments = instruments;
     this.marketData = marketData;
     this.indicators = indicators;
-    this.timeframes = timeframes;
+    this.styles = styles;
+    this.marketHours = marketHours;
     this.signals = signals;
     this.calendar = calendar;
     this.discipline = discipline;
@@ -131,17 +138,23 @@ public class BacktestService {
   }
 
   /**
-   * The rules a backtest would use now, without running one.
+   * The rules a backtest would use now for one instrument, without running one.
    *
    * @param userId account owner
+   * @param symbol instrument symbol
+   * @param style the style to test, or {@code null} for the instrument's current style
    * @return the live rules
    */
-  public StrategyConfig liveStrategy(UUID userId) {
+  public StrategyConfig liveStrategy(UUID userId, String symbol, TradingStyle style) {
+    TradingStyle chosen = style != null ? style : styles.styleOf(symbol);
+    StyleProfile profile = styles.settings().profile(chosen);
     return StrategyConfig.of(
         SetupPromptBuilder.PROMPT_VERSION,
-        signalSettings,
+        signalSettings.withStyle(profile),
         managerSettings,
-        discipline.view(userId).settings());
+        discipline.view(userId).settings(),
+        chosen.name(),
+        profile.targetPointsOf(symbol));
   }
 
   /**
@@ -159,7 +172,11 @@ public class BacktestService {
     if (symbol == null || !marketData.symbols().contains(symbol)) {
       throw new IllegalArgumentException("Unknown instrument: " + symbol);
     }
-    Timeframe timeframe = timeframe(symbol, request.timeframe());
+    TradingStyle style =
+        request.style() == null || request.style().isBlank()
+            ? styles.styleOf(symbol)
+            : TradingStyle.parse(request.style());
+    Timeframe timeframe = timeframe(style, request.timeframe());
     int days = request.days() == null ? settings.defaultDays() : request.days();
     if (days < 1 || days > settings.maxDays()) {
       throw new IllegalArgumentException("days must be between 1 and " + settings.maxDays());
@@ -172,7 +189,7 @@ public class BacktestService {
       throw new IllegalArgumentException("startingEquity must be between 100 and 10000000");
     }
     BacktestSource source = request.source() == null ? BacktestSource.CODE_RULES : request.source();
-    StrategyConfig strategy = liveStrategy(userId).with(request.overrides());
+    StrategyConfig strategy = liveStrategy(userId, symbol, style).with(request.overrides());
 
     if (!running.compareAndSet(false, true)) {
       throw new BacktestBusyException();
@@ -297,7 +314,8 @@ public class BacktestService {
                 recorded,
                 events,
                 fees,
-                disciplineProperties.resetZone()));
+                disciplineProperties.resetZone(),
+                at -> marketHours.closedReason(symbol, at).isPresent()));
     long ms = (System.nanoTime() - started) / 1_000_000;
     BacktestRun saved =
         runs.save(
@@ -333,19 +351,19 @@ public class BacktestService {
     return saved;
   }
 
-  /** The requested signal candle size, or the instrument's current one. */
-  private Timeframe timeframe(String symbol, String code) {
+  /** The requested signal candle size, or the style's own. */
+  private Timeframe timeframe(TradingStyle style, String code) {
     if (code == null || code.isBlank()) {
-      return timeframes.current(symbol);
+      return styles.settings().profile(style).candleSize();
     }
     Timeframe tf;
     try {
       tf = Timeframe.fromCode(code);
     } catch (IllegalArgumentException e) {
-      throw new IllegalArgumentException("timeframe must be one of 15m, 1h, 4h");
+      throw new IllegalArgumentException("timeframe must be a stored candle size, e.g. 5m or 15m");
     }
-    if (!SignalTimeframeService.CHOICES.contains(tf) || !marketData.stores(tf)) {
-      throw new IllegalArgumentException("timeframe must be one of 15m, 1h, 4h");
+    if (!marketData.stores(tf)) {
+      throw new IllegalArgumentException(tf.code() + " candles are not stored");
     }
     return tf;
   }
