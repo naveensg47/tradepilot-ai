@@ -1,0 +1,142 @@
+package ai.tradepilot.backtest.research.engine;
+
+import static ai.tradepilot.backtest.research.engine.TestBars.bar;
+import static ai.tradepilot.backtest.research.engine.TestBars.flat;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+import ai.tradepilot.backtest.research.engine.SimulatedTrade.Exit;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** Pessimistic fills, costs in R, break-even timing and the account's limits. */
+class FastSimulatorTest {
+
+  private static final CostModel FREE = new CostModel(0, 0, 0, 0);
+  private static final TradingRules RULES =
+      new TradingRules(4, 6, 2, 3600, ZoneId.of("Asia/Kolkata"), false);
+  private static final ExitPlan PLAN = new ExitPlan(100, 200, 0, 10);
+
+  @Test
+  void entersAtTheNextOpenAndTakesTheTarget() {
+    Bars bars = TestBars.of(flat(1000), flat(1000), bar(1000, 1210, 990, 1200), flat(1200));
+    List<SimulatedTrade> trades = FastSimulator.run(bars, signal(4, 0), PLAN, FREE, RULES, 0);
+
+    assertThat(trades).hasSize(1);
+    SimulatedTrade t = trades.getFirst();
+    assertThat(t.entryPrice()).isEqualTo(1000);
+    assertThat(t.reason()).isEqualTo(Exit.TARGET);
+    assertThat(t.r()).isCloseTo(2.0, within(1e-9));
+  }
+
+  @Test
+  void whenOneCandleReachesStopAndTargetTheStopWins() {
+    Bars bars = TestBars.of(flat(1000), flat(1000), bar(1000, 1250, 850, 1000), flat(1000));
+    SimulatedTrade t = FastSimulator.run(bars, signal(4, 0), PLAN, FREE, RULES, 0).getFirst();
+
+    assertThat(t.reason()).isEqualTo(Exit.STOP);
+    assertThat(t.r()).isCloseTo(-1.0, within(1e-9));
+  }
+
+  @Test
+  void aGapThroughTheStopFillsAtTheOpen() {
+    Bars bars = TestBars.of(flat(1000), bar(1000, 1001, 999, 1000), bar(850, 860, 840, 850));
+    SimulatedTrade t = FastSimulator.run(bars, signal(3, 0), PLAN, FREE, RULES, 0).getFirst();
+
+    assertThat(t.exitPrice()).isEqualTo(850);
+    assertThat(t.r()).isCloseTo(-1.5, within(1e-9));
+  }
+
+  @Test
+  void feesAndSlippageAreChargedInR() {
+    CostModel costs = new CostModel(0.0002, 0.0005, 0.18, 1);
+    Bars bars = TestBars.of(flat(1000), flat(1000), bar(1000, 1300, 1000, 1250), flat(1250));
+    SimulatedTrade t = FastSimulator.run(bars, signal(4, 0), PLAN, costs, RULES, 0).getFirst();
+
+    double entry = 1001;
+    double target = entry + 200;
+    double fees = entry * 0.0005 * 1.18 + target * 0.0002 * 1.18;
+    assertThat(t.entryPrice()).isEqualTo(entry);
+    assertThat(t.r()).isCloseTo((200 - fees) / 100, within(1e-9));
+  }
+
+  @Test
+  void breakEvenCountsFromTheNextCandle() {
+    ExitPlan plan = new ExitPlan(100, 300, 1.0, 10);
+    // Candle 2 reaches +1R then falls to -1R in the same candle: the old stop still applies.
+    Bars sameCandle = TestBars.of(flat(1000), flat(1000), bar(1000, 1100, 900, 950), flat(950));
+    assertThat(FastSimulator.run(sameCandle, signal(4, 0), plan, FREE, RULES, 0).getFirst().reason())
+        .isEqualTo(Exit.STOP);
+
+    // Reaching +1R first, then falling back on the next candle, exits at the entry.
+    Bars nextCandle =
+        TestBars.of(flat(1000), flat(1000), bar(1000, 1100, 1000, 1080), bar(1080, 1080, 900, 950));
+    SimulatedTrade t = FastSimulator.run(nextCandle, signal(4, 0), plan, FREE, RULES, 0).getFirst();
+    assertThat(t.reason()).isEqualTo(Exit.BREAK_EVEN);
+    assertThat(t.r()).isCloseTo(0, within(1e-9));
+  }
+
+  @Test
+  void aTradeThatGoesNowhereEndsAtTheTimeStop() {
+    ExitPlan plan = new ExitPlan(100, 200, 0, 2);
+    Bars bars = TestBars.of(flat(1000), flat(1000), flat(1010), flat(1020), flat(1030));
+    SimulatedTrade t = FastSimulator.run(bars, signal(5, 0), plan, FREE, RULES, 0).getFirst();
+
+    assertThat(t.reason()).isEqualTo(Exit.TIME);
+    // Entered at the open of candle 1, held for candles 1 and 2.
+    assertThat(t.exitPrice()).isEqualTo(1010);
+  }
+
+  @Test
+  void twoLossesInARowStartABreak() {
+    // Signals on every candle; each trade loses on the candle after its entry.
+    double[][] rows = new double[12][];
+    for (int i = 0; i < rows.length; i++) {
+      rows[i] = i % 2 == 0 ? flat(1000) : bar(1000, 1000, 880, 1000);
+    }
+    Bars bars = TestBars.of(rows);
+    byte[] all = new byte[rows.length];
+    java.util.Arrays.fill(all, (byte) 1);
+
+    List<SimulatedTrade> trades = FastSimulator.run(bars, all, PLAN, FREE, RULES, 0);
+
+    // Two losses, then a 60-minute break (4 candles of 15 m) before the next entry.
+    assertThat(trades).hasSizeGreaterThanOrEqualTo(2);
+    long secondExit = trades.get(1).exitTime();
+    if (trades.size() > 2) {
+      assertThat(trades.get(2).entryTime()).isGreaterThanOrEqualTo(secondExit + 3600);
+    }
+  }
+
+  @Test
+  void noEntriesWhileGoldIsClosedForTheWeekend() {
+    TradingRules gold = new TradingRules(4, 6, 2, 3600, ZoneId.of("Asia/Kolkata"), true);
+    long saturday = Instant.parse("2026-11-07T12:00:00Z").getEpochSecond();
+    Bars bars = TestBars.ofAt(saturday, flat(1000), flat(1000), bar(1000, 1300, 1000, 1250));
+
+    assertThat(FastSimulator.run(bars, signal(3, 0), PLAN, FREE, gold, 0)).isEmpty();
+    assertThat(FastSimulator.run(bars, signal(3, 0), PLAN, FREE, RULES, 0)).hasSize(1);
+  }
+
+  @Test
+  void stopsAtTheDailyTradeLimit() {
+    TradingRules one = new TradingRules(1, 6, 5, 0, ZoneId.of("UTC"), false);
+    double[][] rows = new double[8][];
+    for (int i = 0; i < rows.length; i++) {
+      rows[i] = i % 2 == 0 ? flat(1000) : bar(1000, 1300, 1000, 1000);
+    }
+    byte[] all = new byte[rows.length];
+    java.util.Arrays.fill(all, (byte) 1);
+
+    assertThat(FastSimulator.run(TestBars.of(rows), all, PLAN, FREE, one, 0)).hasSize(1);
+  }
+
+  /** A long signal at {@code index} in a series of {@code size} candles. */
+  private static byte[] signal(int size, int index) {
+    byte[] s = new byte[size];
+    s[index] = 1;
+    return s;
+  }
+}
