@@ -57,12 +57,11 @@ public class StrategySearchService implements DisposableBean {
 
   private final AtomicBoolean running = new AtomicBoolean();
   private final ExecutorService executor =
-      Executors.newSingleThreadExecutor(
-          r -> {
-            Thread t = new Thread(r, "strategy-search");
-            t.setDaemon(true);
-            return t;
-          });
+      Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "strategy-search");
+        t.setDaemon(true);
+        return t;
+      });
 
   private final StrategySearchRepository searches;
   private final ResearchCandleRepository candles;

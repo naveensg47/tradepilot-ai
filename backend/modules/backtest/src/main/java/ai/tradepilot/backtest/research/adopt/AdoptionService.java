@@ -69,8 +69,8 @@ public class AdoptionService implements AdoptedStrategies {
         search.result().candidates().stream()
             .filter(c -> c.id().equals(candidateId))
             .findFirst()
-            .orElseThrow(
-                () -> new IllegalArgumentException("No strategy " + candidateId + " in that search"));
+            .orElseThrow(() ->
+                new IllegalArgumentException("No strategy " + candidateId + " in that search"));
     if (candidate.verdict() == Verdict.FAILED) {
       throw new IllegalStateException(
           "This strategy lost money on the months it had not seen, so it cannot be adopted.");

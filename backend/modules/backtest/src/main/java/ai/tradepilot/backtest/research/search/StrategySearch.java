@@ -34,11 +34,11 @@ import java.util.function.Consumer;
  * <p>For each instrument the history is split in two: the older {@code 100 - holdoutPct}% is the
  * <b>training</b> part and the newest {@code holdoutPct}% is the <b>unseen</b> part. Every
  * combination of style, candle size, setup family, parameters, stop, target and break-even rule is
- * replayed once over the whole history. Strategies are <b>chosen only by their training
- * results</b> (expectancy times the square root of the trade count, which favours an edge that
- * shows up often over a lucky few trades). Only then are the chosen ones judged on the unseen
- * months, which played no part in choosing them; that is the honest estimate of how they do on
- * markets they have not seen, including the current one.
+ * replayed once over the whole history. Strategies are <b>chosen only by their training results</b>
+ * (expectancy times the square root of the trade count, which favours an edge that shows up often
+ * over a lucky few trades). Only then are the chosen ones judged on the unseen months, which played
+ * no part in choosing them; that is the honest estimate of how they do on markets they have not
+ * seen, including the current one.
  */
 public final class StrategySearch {
 
@@ -93,7 +93,10 @@ public final class StrategySearch {
    * @return windows, count and the best strategies
    */
   public Outcome run(
-      List<SymbolInput> inputs, List<TradingStyle> styles, double riskPct, Consumer<String> progress) {
+      List<SymbolInput> inputs,
+      List<TradingStyle> styles,
+      double riskPct,
+      Consumer<String> progress) {
     List<SearchWindow> windows = new ArrayList<>();
     List<CandidateResult> candidates = new ArrayList<>();
     int tested = 0;
@@ -118,7 +121,8 @@ public final class StrategySearch {
         if (points == null) {
           continue;
         }
-        progress.accept("Testing %s %s strategies".formatted(in.symbol(), style.name().toLowerCase()));
+        progress.accept(
+            "Testing %s %s strategies".formatted(in.symbol(), style.name().toLowerCase()));
         List<Scored> kept = new ArrayList<>();
         for (Timeframe tf : grid.resolvedTimeframes()) {
           Bars bars = in.bars().get(tf);
@@ -162,7 +166,8 @@ public final class StrategySearch {
         }
         styleResults.sort(
             Comparator.comparing(CandidateResult::verdict)
-                .thenComparing(c -> -c.unseen().avgR() * Math.sqrt(Math.max(1, c.unseen().trades()))));
+                .thenComparing(
+                    c -> -c.unseen().avgR() * Math.sqrt(Math.max(1, c.unseen().trades()))));
         candidates.addAll(styleResults);
       }
     }
@@ -209,7 +214,8 @@ public final class StrategySearch {
     int quarters = 0;
     int profitable = 0;
     for (long q = from; q < to; q += QUARTER_SECONDS) {
-      SliceStats slice = SliceStats.of(s.trades(), q, Math.min(q + QUARTER_SECONDS, to + 1), riskPct);
+      SliceStats slice =
+          SliceStats.of(s.trades(), q, Math.min(q + QUARTER_SECONDS, to + 1), riskPct);
       if (slice.trades() >= 3) {
         quarters++;
         profitable += slice.totalR() > 0 ? 1 : 0;

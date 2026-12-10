@@ -91,7 +91,7 @@ public class JdbcResearchCandleRepository implements ResearchCandleRepository {
         (rs, row) ->
             new HistoryCoverage(
                 symbol,
-                timeframe,
+                timeframe.code(),
                 rs.getLong("n"),
                 instant(rs.getObject("first", OffsetDateTime.class)),
                 instant(rs.getObject("last", OffsetDateTime.class))),

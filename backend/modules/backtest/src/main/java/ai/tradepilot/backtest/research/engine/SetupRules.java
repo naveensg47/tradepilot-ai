@@ -33,8 +33,7 @@ public final class SetupRules {
    */
   public static List<Map<String, Integer>> grid(SetupFamily family) {
     return switch (family) {
-      case TREND_PULLBACK ->
-          List.of(Map.of("fast", 9, "slow", 21), Map.of("fast", 20, "slow", 50));
+      case TREND_PULLBACK -> List.of(Map.of("fast", 9, "slow", 21), Map.of("fast", 20, "slow", 50));
       case BREAKOUT ->
           List.of(Map.of("lookback", 20, "trend", 50), Map.of("lookback", 55, "trend", 200));
       case EMA_CROSS -> List.of(Map.of("fast", 9, "slow", 21), Map.of("fast", 20, "slow", 50));
@@ -52,7 +51,8 @@ public final class SetupRules {
    * @return signals by index
    * @throws IllegalArgumentException when a parameter is missing or not positive
    */
-  public static byte[] signals(SetupFamily family, Map<String, Integer> params, IndicatorCache ind) {
+  public static byte[] signals(
+      SetupFamily family, Map<String, Integer> params, IndicatorCache ind) {
     Bars b = ind.bars();
     int n = b.size();
     byte[] out = new byte[n];
@@ -65,10 +65,16 @@ public final class SetupRules {
             continue;
           }
           double c = b.close(i);
-          if (fast[i] > slow[i] && c > slow[i] && b.low(i) <= fast[i] && c > fast[i]
+          if (fast[i] > slow[i]
+              && c > slow[i]
+              && b.low(i) <= fast[i]
+              && c > fast[i]
               && c > b.open(i)) {
             out[i] = 1;
-          } else if (fast[i] < slow[i] && c < slow[i] && b.high(i) >= fast[i] && c < fast[i]
+          } else if (fast[i] < slow[i]
+              && c < slow[i]
+              && b.high(i) >= fast[i]
+              && c < fast[i]
               && c < b.open(i)) {
             out[i] = -1;
           }

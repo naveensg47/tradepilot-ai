@@ -69,7 +69,8 @@ public class HistoryBackfill {
     if (before.candles() == 0) {
       written += load(symbol, timeframe, wanted, end, progress);
     } else {
-      Instant olderEnd = askedFrom != null && askedFrom.isBefore(before.from()) ? askedFrom : before.from();
+      Instant olderEnd =
+          askedFrom != null && askedFrom.isBefore(before.from()) ? askedFrom : before.from();
       if (wanted.isBefore(olderEnd)) {
         written += load(symbol, timeframe, wanted, olderEnd, progress);
       }
@@ -103,7 +104,8 @@ public class HistoryBackfill {
       List<Candle> candles = source.getCandles(symbol, timeframe, start, stop);
       written += repository.upsertAll(candles, source.name());
       progress.accept(
-          "Loading %s %s candles: %s".formatted(symbol, timeframe.code(), stop.toString().substring(0, 10)));
+          "Loading %s %s candles: %s"
+              .formatted(symbol, timeframe.code(), stop.toString().substring(0, 10)));
       log.debug(
           "Research backfill {} {} [{}, {}): {} candle(s)",
           symbol,

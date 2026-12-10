@@ -70,7 +70,9 @@ class IndicatorCacheTest {
     }
     byte[] s =
         SetupRules.signals(
-            SetupFamily.EMA_CROSS, Map.of("fast", 3, "slow", 8), new IndicatorCache(TestBars.of(rows)));
+            SetupFamily.EMA_CROSS,
+            Map.of("fast", 3, "slow", 8),
+            new IndicatorCache(TestBars.of(rows)));
     int longs = 0;
     for (byte b : s) {
       longs += b == 1 ? 1 : 0;

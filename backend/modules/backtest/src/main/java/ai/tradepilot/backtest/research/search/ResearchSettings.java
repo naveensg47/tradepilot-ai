@@ -46,7 +46,8 @@ public record ResearchSettings(
     if (minTrainingTrades < 5 || minHoldoutTrades < 5 || keepPerFamily < 1 || keepSearches < 1) {
       throw new IllegalArgumentException("tradepilot.research limits are too small");
     }
-    weekendClosedSymbols = weekendClosedSymbols == null ? List.of() : List.copyOf(weekendClosedSymbols);
+    weekendClosedSymbols =
+        weekendClosedSymbols == null ? List.of() : List.copyOf(weekendClosedSymbols);
     styles = styles == null || styles.isEmpty() ? defaultStyles() : Map.copyOf(styles);
   }
 
@@ -107,7 +108,8 @@ public record ResearchSettings(
    * @param timeStopBars candles a trade may stay open
    * @param points stop and target distances per instrument
    */
-  public record StyleGrid(List<String> timeframes, int timeStopBars, Map<String, PointGrid> points) {
+  public record StyleGrid(
+      List<String> timeframes, int timeStopBars, Map<String, PointGrid> points) {
 
     /** Validates the grid. */
     public StyleGrid {

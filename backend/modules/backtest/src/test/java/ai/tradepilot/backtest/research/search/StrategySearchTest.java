@@ -82,8 +82,8 @@ class StrategySearchTest {
   }
 
   /**
-   * A BTC-like random walk with slow trends, as 5m, 15m, 1h and 4h candles. From {@code
-   * changeFrom} on, the walk uses another seed.
+   * A BTC-like random walk with slow trends, as 5m, 15m, 1h and 4h candles. From {@code changeFrom}
+   * on, the walk uses another seed.
    */
   private static Map<Timeframe, Bars> history(int days, long seed, long changeFrom, long seed2) {
     int n = days * 288;

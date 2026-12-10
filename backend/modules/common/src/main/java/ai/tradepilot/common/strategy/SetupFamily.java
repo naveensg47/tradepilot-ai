@@ -5,12 +5,16 @@ package ai.tradepilot.common.strategy;
  * small set of numeric parameters; {@code SetupRules} in the backtest module defines them exactly.
  */
 public enum SetupFamily {
-  /** Trend (fast EMA above slow EMA) and a candle that dips to the fast EMA and closes back above. */
+  /**
+   * Trend (fast EMA above slow EMA) and a candle that dips to the fast EMA and closes back above.
+   */
   TREND_PULLBACK,
   /** Close beyond the highest high (or lowest low) of the last N candles, in the trend's favour. */
   BREAKOUT,
   /** Fast EMA crossing the slow EMA. */
   EMA_CROSS,
-  /** RSI returning from an extreme (oversold back up for longs, overbought back down for shorts). */
+  /**
+   * RSI returning from an extreme (oversold back up for longs, overbought back down for shorts).
+   */
   MEAN_REVERSION
 }

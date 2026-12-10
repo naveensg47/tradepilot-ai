@@ -85,7 +85,9 @@ public class JdbcStrategySearchRepository implements StrategySearchRepository {
   @Override
   public Optional<StrategySearchRun> find(UUID userId, long id) {
     return jdbc.sql(
-            "SELECT " + SUMMARY_COLUMNS + ", result FROM strategy_search"
+            "SELECT "
+                + SUMMARY_COLUMNS
+                + ", result FROM strategy_search"
                 + " WHERE id = :id AND user_id = :user")
         .param("id", id)
         .param("user", userId)
@@ -96,7 +98,9 @@ public class JdbcStrategySearchRepository implements StrategySearchRepository {
   @Override
   public List<StrategySearchRun> recent(UUID userId, int limit) {
     return jdbc.sql(
-            "SELECT " + SUMMARY_COLUMNS + " FROM strategy_search WHERE user_id = :user"
+            "SELECT "
+                + SUMMARY_COLUMNS
+                + " FROM strategy_search WHERE user_id = :user"
                 + " ORDER BY started_at DESC, id DESC LIMIT :limit")
         .param("user", userId)
         .param("limit", limit)

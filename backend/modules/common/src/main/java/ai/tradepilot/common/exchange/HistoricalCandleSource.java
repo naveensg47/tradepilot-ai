@@ -14,8 +14,7 @@ import java.util.List;
 public interface HistoricalCandleSource {
 
   /**
-   * A short name of where the candles come from, stored with them, for example {@code
-   * delta-india}.
+   * A short name of where the candles come from, stored with them, for example {@code delta-india}.
    *
    * @return the source name
    */

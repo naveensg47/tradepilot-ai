@@ -67,7 +67,8 @@ class FastSimulatorTest {
     ExitPlan plan = new ExitPlan(100, 300, 1.0, 10);
     // Candle 2 reaches +1R then falls to -1R in the same candle: the old stop still applies.
     Bars sameCandle = TestBars.of(flat(1000), flat(1000), bar(1000, 1100, 900, 950), flat(950));
-    assertThat(FastSimulator.run(sameCandle, signal(4, 0), plan, FREE, RULES, 0).getFirst().reason())
+    assertThat(
+            FastSimulator.run(sameCandle, signal(4, 0), plan, FREE, RULES, 0).getFirst().reason())
         .isEqualTo(Exit.STOP);
 
     // Reaching +1R first, then falling back on the next candle, exits at the entry.

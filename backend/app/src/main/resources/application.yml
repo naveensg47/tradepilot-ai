@@ -54,6 +54,10 @@ tradepilot:
       max-failures: 5
       lockout: 15m
   exchange:
+    # Strategy research history (ADR-0029): real-market public candles, no key, never traded on.
+    delta-history:
+      base-url: ${DELTA_HISTORY_BASE_URL:https://api.india.delta.exchange}
+      requests-per-second: 4
     delta:
       base-url: ${DELTA_BASE_URL:https://cdn-ind.testnet.deltaex.org}
       api-key: ${DELTA_API_KEY:}
@@ -276,6 +280,38 @@ tradepilot:
     # Longest range; candles older than tradepilot.marketdata.backfill-days are not stored.
     max-days: 365
     keep-runs: 50
+  # Strategy search (ADR-0029): code-only, no AI calls. Chooses strategies on the older months and
+  # judges them on the newest holdout-pct% of the history, which played no part in choosing.
+  research:
+    max-years: 2
+    holdout-pct: 30
+    min-training-trades: 30
+    min-holdout-trades: 15
+    keep-per-family: 2
+    keep-searches: 20
+    # Gold's underlying market shuts Friday 17:00 to Sunday 18:00 New York time; no entries then.
+    weekend-closed-symbols: XAUTUSD
+    # Stops and targets in price points per instrument. Scalp matches the trader's targets
+    # (gold 8-10 points, BTC at least 200). Add an instrument here to search it.
+    styles:
+      SCALP:
+        timeframes: 5m,15m
+        time-stop-bars: 12
+        points:
+          BTCUSD: { stops: [150, 200, 300], targets: [200, 300, 400] }
+          XAUTUSD: { stops: [5, 8], targets: [8, 10, 12] }
+      INTRADAY:
+        timeframes: 15m,1h
+        time-stop-bars: 24
+        points:
+          BTCUSD: { stops: [300, 500], targets: [400, 600, 900] }
+          XAUTUSD: { stops: [8, 12], targets: [12, 18, 25] }
+      SWING:
+        timeframes: 1h,4h
+        time-stop-bars: 60
+        points:
+          BTCUSD: { stops: [800, 1200], targets: [1500, 2500] }
+          XAUTUSD: { stops: [20, 35], targets: [40, 70] }
 
 logging:
   level:

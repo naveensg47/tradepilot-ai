@@ -78,12 +78,11 @@ public class JdbcAdoptedStrategyRepository implements AdoptedStrategyRepository 
             "SELECT id, strategy, adopted_at FROM adopted_strategy WHERE user_id = :user AND"
                 + " retired_at IS NULL ORDER BY symbol, style")
         .param("user", userId)
-        .query(
-            (rs, row) ->
-                AdoptionService.toAdopted(
-                    rs.getLong("id"),
-                    json.readValue(rs.getString("strategy"), CandidateResult.class),
-                    rs.getObject("adopted_at", OffsetDateTime.class).toInstant()))
+        .query((rs, row) ->
+            AdoptionService.toAdopted(
+                rs.getLong("id"),
+                json.readValue(rs.getString("strategy"), CandidateResult.class),
+                rs.getObject("adopted_at", OffsetDateTime.class).toInstant()))
         .list();
   }
 
