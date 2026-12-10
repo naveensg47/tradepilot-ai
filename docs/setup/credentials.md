@@ -21,6 +21,7 @@ A variable set in the real environment (or in IntelliJ's run configuration) over
 | Phase 1 | Delta live price WebSocket | **No key needed**: tickers are public. Only the URL is configurable | `DELTA_WS_URL` |
 | Phase 2a | Claude API key (the AI setup judge) | No: without it every setup is skipped as `AI_DISABLED`, the rest runs | `ANTHROPIC_API_KEY` (optional `TRADEPILOT_AI_MODEL`) |
 | Phase 3b | financecalendar.com free key (automatic economic calendar) | No: without it only events you type in start a blackout. News and Fear and Greed need **no key** | `FINANCECALENDAR_API_KEY` |
+| Phase 3c | Delta India real-market candle history (strategy search) | **No key needed**: history is public and nothing is traded through it. Only the URL is configurable | `DELTA_HISTORY_BASE_URL` (default `https://api.india.delta.exchange`) |
 
 ## 1. Local database (Phase 0)
 Nothing to sign up for. `docker compose up -d` creates database `tradepilot` with user and password
