@@ -1,29 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/http'
-import { chooseSignalTimeframe, fetchSignalTimeframes, fetchTargetCheck } from '../api/signalsApi'
-import type {
-  SignalTimeframe,
-  SignalTimeframes,
-  TargetCheck,
-  TimeframeRow,
-} from '../api/signalsTypes'
+import { chooseTradingStyle, fetchTargetCheck, fetchTradingStyles } from '../api/signalsApi'
+import type { StyleRow, TargetCheck, TradingStyle, TradingStyles } from '../api/signalsTypes'
 import { SettingsTabs } from '../components/SettingsTabs'
 import { assetName } from '../lib/decisions'
 import {
-  aiCostLine,
   bestRow,
+  dollars,
   duration,
   points,
   signedPoints,
+  STYLE_LABELS,
+  STYLES,
+  styleHint,
   TIMEFRAME_ADJECTIVES,
-  TIMEFRAME_HINTS,
   TIMEFRAME_LABELS,
   targetSentence,
 } from '../lib/signals'
 
-/** Query key of the signal candle sizes. */
-const TIMEFRAMES_KEY = ['signals', 'timeframes'] as const
+/** Query key of the trading styles. */
+const STYLES_KEY = ['signals', 'styles'] as const
 
 /** Error text from a failed call: the server's explanation when it gave one. */
 function errorText(error: unknown, fallback: string): string {
@@ -31,56 +28,55 @@ function errorText(error: unknown, fallback: string): string {
 }
 
 /**
- * Settings › Signals (/settings/signals, ADR-0025): which candle size each instrument's signals
- * use, what that costs in AI per day, and the target check ("how often did my own target come
+ * Settings › Signals (/settings/signals, ADR-0029): how each instrument is traded (Scalp,
+ * Intraday or Swing), today's AI spending, and the target check ("how often did my own target come
  * before the stop?").
  */
 export function SignalSettingsPage() {
-  const timeframes = useQuery({ queryKey: TIMEFRAMES_KEY, queryFn: fetchSignalTimeframes })
+  const styles = useQuery({ queryKey: STYLES_KEY, queryFn: fetchTradingStyles })
   return (
     <div className="max-w-3xl space-y-8">
       <h1 className="text-2xl font-bold">Settings · Signals</h1>
       <SettingsTabs />
-      {timeframes.isPending && <p className="text-slate-400">Loading…</p>}
-      {timeframes.error && <p className="text-rose-300">Could not load the signal settings.</p>}
-      {timeframes.data && (
+      {styles.isPending && <p className="text-slate-400">Loading…</p>}
+      {styles.error && <p className="text-rose-300">Could not load the signal settings.</p>}
+      {styles.data && (
         <>
-          <CandleSizes view={timeframes.data} />
-          <TargetCheckSection symbols={timeframes.data.instruments.map((r) => r.symbol)} />
+          <TradingStylesSection view={styles.data} />
+          <TargetCheckSection symbols={styles.data.instruments.map((r) => r.symbol)} />
         </>
       )}
     </div>
   )
 }
 
-/** Candle size per instrument, and the AI cost of the current choices. */
-function CandleSizes({ view }: { view: SignalTimeframes }) {
-  const cost = aiCostLine(view)
+/** Trading style per instrument, and today's AI spending. */
+function TradingStylesSection({ view }: { view: TradingStyles }) {
   return (
-    <section aria-label="Candle size" className="space-y-3">
-      <h2 className="text-lg font-semibold">Candle size</h2>
+    <section aria-label="Trading style" className="space-y-3">
+      <h2 className="text-lg font-semibold">Trading style</h2>
       <p className="text-sm text-slate-300">
-        The AI looks for a trade each time a candle closes. Smaller candles mean quicker trades with
-        smaller stops and targets. A change starts at the next candle; open trades keep theirs.
+        How should the autopilot trade each market? The style sets how quick the trades are and
+        where the targets go. Your risk limits stay the same for every style. A change starts at the
+        next candle; open trades keep theirs.
       </p>
       {view.instruments.map((row) => (
-        <InstrumentChoice key={row.symbol} row={row} choices={view.choices} />
+        <InstrumentStyle key={row.symbol} row={row} view={view} />
       ))}
-      <p className={`text-sm ${cost.overBudget ? 'text-amber-200' : 'text-slate-400'}`}>
-        {cost.text}
-        {cost.overBudget &&
-          ' This can use up the budget before the day ends; later setups that day are then skipped.'}
+      <p className="text-sm text-slate-400">
+        The AI is only asked when the chart shows a real setup, so quick styles stay inside your{' '}
+        {dollars(view.aiDollarsPerDay)} daily AI budget. Spent today: {dollars(view.aiSpentToday)}.
       </p>
     </section>
   )
 }
 
-/** One instrument's candle size as a radio group. */
-function InstrumentChoice({ row, choices }: { row: TimeframeRow; choices: SignalTimeframe[] }) {
+/** One instrument's style as a radio group. */
+function InstrumentStyle({ row, view }: { row: StyleRow; view: TradingStyles }) {
   const queryClient = useQueryClient()
   const change = useMutation({
-    mutationFn: (next: SignalTimeframe) => chooseSignalTimeframe(row.symbol, next),
-    onSuccess: (view) => queryClient.setQueryData(TIMEFRAMES_KEY, view),
+    mutationFn: (next: TradingStyle) => chooseTradingStyle(row.symbol, next),
+    onSuccess: (next) => queryClient.setQueryData(STYLES_KEY, next),
   })
   const name = assetName(row.symbol)
   return (
@@ -88,19 +84,20 @@ function InstrumentChoice({ row, choices }: { row: TimeframeRow; choices: Signal
       <h3 className="text-sm font-semibold text-slate-200">{name}</h3>
       <div
         role="radiogroup"
-        aria-label={`${name} candle size`}
+        aria-label={`${name} trading style`}
         className="grid gap-2 sm:grid-cols-3"
       >
-        {choices.map((tf) => {
-          const selected = row.timeframe === tf
+        {STYLES.map((style) => {
+          const selected = row.style === style
+          const option = view.styles.find((o) => o.name === style)
           return (
             <button
-              key={tf}
+              key={style}
               type="button"
               role="radio"
               aria-checked={selected}
               disabled={change.isPending}
-              onClick={() => !selected && change.mutate(tf)}
+              onClick={() => !selected && change.mutate(style)}
               className={`rounded-lg border p-3 text-left disabled:opacity-50 ${
                 selected
                   ? 'border-sky-500/60 bg-sky-500/10'
@@ -109,16 +106,21 @@ function InstrumentChoice({ row, choices }: { row: TimeframeRow; choices: Signal
             >
               <span className="block text-sm font-medium text-slate-100">
                 {selected ? '● ' : '○ '}
-                {TIMEFRAME_LABELS[tf]}
+                {STYLE_LABELS[style]}
               </span>
-              <span className="mt-1 block text-xs text-slate-400">{TIMEFRAME_HINTS[tf]}</span>
+              <span className="mt-1 block text-xs text-slate-400">{styleHint(style, row)}</span>
+              {option && (
+                <span className="mt-1 block text-xs text-slate-500">
+                  {TIMEFRAME_LABELS[option.timeframe]} candles
+                </span>
+              )}
             </button>
           )
         })}
       </div>
       {change.error && (
         <p role="alert" className="text-sm text-rose-300">
-          {errorText(change.error, 'Could not change the candle size.')}
+          {errorText(change.error, 'Could not change the style.')}
         </p>
       )}
     </div>

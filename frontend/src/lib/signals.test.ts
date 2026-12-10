@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { SignalTimeframes, TargetCheckRow } from '../api/signalsTypes'
-import { aiCostLine, bestRow, duration, signedPoints, targetSentence } from './signals'
-
-const VIEW: SignalTimeframes = {
-  choices: ['15m', '1h', '4h'],
-  instruments: [],
-  aiCallsNeeded: 120,
-  aiDollarsPerDay: 5,
-  aiSpentToday: 1.2,
-  aiCostPerCall: 0.04,
-  aiDailyCostEstimate: 4.8,
-}
+import type { LiveAnalysis, StyleRow, TargetCheckRow } from '../api/signalsTypes'
+import {
+  analysisHeadline,
+  bestRow,
+  duration,
+  signedPoints,
+  styleHint,
+  targetSentence,
+} from './signals'
 
 function row(over: Partial<TargetCheckRow>): TargetCheckRow {
   return {
@@ -31,12 +28,47 @@ function row(over: Partial<TargetCheckRow>): TargetCheckRow {
 }
 
 describe('signal settings in plain words', () => {
-  it('says what a day of AI checks costs against the budget', () => {
-    expect(aiCostLine(VIEW)).toEqual({
-      text: 'A full day at these settings needs up to 120 AI checks, about $4.80 of your $5.00 daily AI budget. Spent today: $1.20.',
-      overBudget: false,
-    })
-    expect(aiCostLine({ ...VIEW, aiDailyCostEstimate: 7.68 }).overBudget).toBe(true)
+  it("describes each style with the instrument's own point target", () => {
+    const btc: StyleRow = {
+      symbol: 'BTCUSD',
+      style: 'SCALP',
+      timeframe: '5m',
+      targetPoints: 200,
+      scalpTargetPoints: 200,
+      chosen: false,
+      changedAt: null,
+    }
+    expect(styleHint('SCALP', btc)).toBe(
+      'Quick trades, minutes to an hour. Aims for 200 points first.',
+    )
+    expect(styleHint('SWING', btc)).toContain('day or two')
+  })
+
+  it('headlines an Analyse now answer in plain words', () => {
+    const base: LiveAnalysis = {
+      symbol: 'BTCUSD',
+      style: 'SCALP',
+      timeframe: '5m',
+      candleOpenTime: '2026-12-10T05:00:00Z',
+      analysedAt: '2026-12-10T05:05:10Z',
+      regime: 'TRENDING_UP',
+      regimeReason: '',
+      verdict: 'TRADE',
+      reason: '',
+      setupType: 'TREND_PULLBACK',
+      setupReason: null,
+      direction: 'LONG',
+      levels: null,
+      ai: null,
+      aiUnavailable: null,
+    }
+    expect(analysisHeadline(base)).toBe('Buy now: the autopilot would take this trade.')
+    expect(analysisHeadline({ ...base, verdict: 'WATCH', direction: 'SHORT' })).toBe(
+      'Watch: a sell idea, held back for now.',
+    )
+    expect(analysisHeadline({ ...base, verdict: 'STAY_OUT', direction: null })).toContain(
+      'Stay out',
+    )
   })
 
   it('turns a target check row into a sentence', () => {

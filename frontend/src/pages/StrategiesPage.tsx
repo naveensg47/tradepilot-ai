@@ -1,15 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { fetchBacktest, fetchBacktests, fetchLiveStrategy, runBacktest } from '../api/backtestApi'
-import type {
-  BacktestDetail,
-  BacktestSource,
-  BacktestSummary,
-  StrategyConfig,
-} from '../api/backtestTypes'
+import type { BacktestDetail, BacktestSource, BacktestSummary } from '../api/backtestTypes'
 import { ApiError } from '../api/http'
-import { fetchSignalTimeframes } from '../api/signalsApi'
-import type { SignalTimeframes } from '../api/signalsTypes'
+import { fetchTradingStyles } from '../api/signalsApi'
+import type { TradingStyle, TradingStyles } from '../api/signalsTypes'
 import { EquityChart } from '../components/EquityChart'
 import {
   BACKTEST_EXIT_LABELS,
@@ -32,7 +27,7 @@ import {
 } from '../lib/backtest'
 import { assetName } from '../lib/decisions'
 import { formatClock } from '../lib/discipline'
-import { TIMEFRAME_LABELS } from '../lib/signals'
+import { STYLE_LABELS, STYLES, TIMEFRAME_LABELS } from '../lib/signals'
 
 /** Query key of the past runs. */
 const RUNS_KEY = ['backtests'] as const
@@ -55,11 +50,7 @@ function errorText(error: unknown, fallback: string): string {
  */
 export function StrategiesPage() {
   const queryClient = useQueryClient()
-  const timeframes = useQuery({
-    queryKey: ['signals', 'timeframes'],
-    queryFn: fetchSignalTimeframes,
-  })
-  const live = useQuery({ queryKey: ['backtests', 'live-strategy'], queryFn: fetchLiveStrategy })
+  const styles = useQuery({ queryKey: ['signals', 'styles'], queryFn: fetchTradingStyles })
   const runs = useQuery({ queryKey: RUNS_KEY, queryFn: () => fetchBacktests() })
   const [openId, setOpenId] = useState<number | null>(null)
   const [latest, setLatest] = useState<BacktestDetail | null>(null)
@@ -95,11 +86,11 @@ export function StrategiesPage() {
           onOpen={setOpenId}
         />
         <div className="min-w-0 space-y-6">
-          {timeframes.data ? (
-            <RunForm timeframes={timeframes.data} live={live.data} onRan={onRan} />
+          {styles.data ? (
+            <RunForm styles={styles.data} onRan={onRan} />
           ) : (
             <p className="text-slate-400">
-              {timeframes.isError ? 'Could not load the instruments.' : 'Loading…'}
+              {styles.isError ? 'Could not load the instruments.' : 'Loading…'}
             </p>
           )}
           {openId != null && !shown && opened.isPending && (
@@ -169,19 +160,22 @@ function PastRuns({
   )
 }
 
-/** The backtest form: instrument, candle size, period, idea source, balance and "what if". */
+/** The backtest form: instrument, trading style, period, idea source, balance and "what if". */
 function RunForm({
-  timeframes,
-  live,
+  styles,
   onRan,
 }: {
-  timeframes: SignalTimeframes
-  live: StrategyConfig | undefined
+  styles: TradingStyles
   onRan: (detail: BacktestDetail) => void
 }) {
-  const first = timeframes.instruments[0]
+  const first = styles.instruments[0]
   const [symbol, setSymbol] = useState(first?.symbol ?? '')
-  const [size, setSize] = useState<string>(first?.timeframe ?? '1h')
+  const [style, setStyle] = useState<TradingStyle>(first?.style ?? 'SCALP')
+  const live = useQuery({
+    queryKey: ['backtests', 'live-strategy', symbol, style],
+    queryFn: () => fetchLiveStrategy(symbol, style),
+    enabled: symbol !== '',
+  }).data
   const [days, setDays] = useState<number>(90)
   const [source, setSource] = useState<BacktestSource>('CODE_RULES')
   const [balance, setBalance] = useState('')
@@ -190,7 +184,7 @@ function RunForm({
     mutationFn: () =>
       runBacktest({
         symbol,
-        timeframe: size,
+        style,
         days,
         source,
         startingEquity: balance.trim() === '' ? undefined : Number(balance),
@@ -200,9 +194,9 @@ function RunForm({
   })
   const chooseSymbol = (next: string) => {
     setSymbol(next)
-    const row = timeframes.instruments.find((r) => r.symbol === next)
+    const row = styles.instruments.find((r) => r.symbol === next)
     if (row) {
-      setSize(row.timeframe)
+      setStyle(row.style)
     }
   }
   const submit = (event: FormEvent) => {
@@ -237,7 +231,7 @@ function RunForm({
         <label className="text-sm text-slate-300">
           Instrument
           <select value={symbol} onChange={(e) => chooseSymbol(e.target.value)} className={select}>
-            {timeframes.instruments.map((r) => (
+            {styles.instruments.map((r) => (
               <option key={r.symbol} value={r.symbol}>
                 {assetName(r.symbol)}
               </option>
@@ -245,13 +239,21 @@ function RunForm({
           </select>
         </label>
         <label className="text-sm text-slate-300">
-          Candle size
-          <select value={size} onChange={(e) => setSize(e.target.value)} className={select}>
-            {timeframes.choices.map((tf) => (
-              <option key={tf} value={tf}>
-                {TIMEFRAME_LABELS[tf]}
-              </option>
-            ))}
+          Style
+          <select
+            value={style}
+            onChange={(e) => setStyle(e.target.value as TradingStyle)}
+            className={select}
+          >
+            {STYLES.map((st) => {
+              const option = styles.styles.find((o) => o.name === st)
+              return (
+                <option key={st} value={st}>
+                  {STYLE_LABELS[st]}
+                  {option ? ` (${TIMEFRAME_LABELS[option.timeframe]} candles)` : ''}
+                </option>
+              )
+            })}
           </select>
         </label>
         <label className="text-sm text-slate-300">
