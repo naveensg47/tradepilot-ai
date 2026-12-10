@@ -44,6 +44,8 @@ import java.util.Objects;
  * @param cooldownMinutes length of that break
  * @param blackoutBeforeMinutes no entries this long before a high-impact event
  * @param blackoutAfterMinutes no entries this long after it
+ * @param style trading style the rules come from (ADR-0029), for example {@code SCALP}
+ * @param targetPoints first target in price points (Scalp), or {@code null} for R-multiple targets
  */
 public record StrategyConfig(
     String promptVersion,
@@ -66,11 +68,23 @@ public record StrategyConfig(
     int lossStreak,
     int cooldownMinutes,
     int blackoutBeforeMinutes,
-    int blackoutAfterMinutes) {
+    int blackoutAfterMinutes,
+    String style,
+    BigDecimal targetPoints) {
+
+  /**
+   * Version of the entry and level rules (ADR-0029: code candidates and swing-point stops). Part of
+   * the fingerprint, so results from the older rules are never mixed with these.
+   */
+  public static final String RULES_VERSION = "rules-v2";
 
   /** Rejects missing values and the values no live setting could hold. */
   public StrategyConfig {
     Objects.requireNonNull(promptVersion, "promptVersion");
+    Objects.requireNonNull(style, "style");
+    if (targetPoints != null && targetPoints.signum() <= 0) {
+      throw new IllegalArgumentException("targetPoints must be positive");
+    }
     requireRange(partialFraction, "0", "1", "partialFraction");
     requireRange(trailAtrMultiple, "0.5", "10", "trailAtrMultiple");
     requireRange(breakEvenBufferPct, "0", "2", "breakEvenBufferPct");
@@ -108,13 +122,17 @@ public record StrategyConfig(
    * @param signal live signal rules
    * @param manager live trade-manager rules
    * @param discipline the account's discipline limits
+   * @param style the trading style whose rules {@code signal} already carries
+   * @param targetPoints the style's point target for the instrument, or {@code null}
    * @return the config
    */
   public static StrategyConfig of(
       String promptVersion,
       SignalSettings signal,
       TradeManagerSettings manager,
-      DisciplineSettings discipline) {
+      DisciplineSettings discipline,
+      String style,
+      BigDecimal targetPoints) {
     return new StrategyConfig(
         promptVersion,
         signal.minConviction(),
@@ -136,7 +154,9 @@ public record StrategyConfig(
         discipline.lossStreak(),
         discipline.cooldownMinutes(),
         discipline.blackoutBeforeMinutes(),
-        discipline.blackoutAfterMinutes());
+        discipline.blackoutAfterMinutes(),
+        style,
+        targetPoints);
   }
 
   /**
@@ -172,7 +192,9 @@ public record StrategyConfig(
         lossStreak,
         cooldownMinutes,
         blackoutBeforeMinutes,
-        blackoutAfterMinutes);
+        blackoutAfterMinutes,
+        style,
+        targetPoints);
   }
 
   /**
@@ -260,7 +282,10 @@ public record StrategyConfig(
             String.valueOf(lossStreak),
             String.valueOf(cooldownMinutes),
             String.valueOf(blackoutBeforeMinutes),
-            String.valueOf(blackoutAfterMinutes));
+            String.valueOf(blackoutAfterMinutes),
+            RULES_VERSION,
+            style,
+            targetPoints == null ? "-" : plain(targetPoints));
     try {
       byte[] hash =
           MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
@@ -294,9 +319,7 @@ public record StrategyConfig(
         riskPct,
         maxLeverage,
         2500,
-        24,
-        "1h",
-        Map.of());
+        24);
   }
 
   /** Builds discipline settings; the constructor validates every value. */

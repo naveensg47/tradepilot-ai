@@ -16,7 +16,9 @@ class StrategyConfigTest {
           "setup-judge-v2",
           SignalSettings.defaults(),
           TradeManagerSettings.defaults(),
-          DisciplineSettings.defaults());
+          DisciplineSettings.defaults(),
+          "INTRADAY",
+          null);
 
   @Test
   void equalRulesHaveEqualFingerprintsWhateverTheNumberScale() {

@@ -7,6 +7,7 @@ import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.signal.checklist.Checklist;
@@ -146,6 +147,27 @@ public class JdbcDecisionRepository implements DecisionRepository {
     return jdbc.query(sql, params, this::map);
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public List<OutcomeCount> countOutcomes(Instant since) {
+    return jdbc.query(
+        """
+        SELECT symbol, COALESCE(skip_reason, 'SIGNAL') AS result, count(*) AS n,
+               round(avg(ai_latency_ms)) AS latency
+        FROM analysis_run WHERE decided_at >= :since
+        GROUP BY 1, 2 ORDER BY 1, 3 DESC
+        """,
+        new MapSqlParameterSource("since", utc(since)),
+        (rs, row) -> {
+          long latency = rs.getLong("latency");
+          return new OutcomeCount(
+              rs.getString("symbol"),
+              rs.getString("result"),
+              rs.getLong("n"),
+              rs.wasNull() ? null : latency);
+        });
+  }
+
   /** Binds the analysis_run columns. */
   private MapSqlParameterSource runParams(Decision d) {
     AiCallInfo ai = d.aiCall();
@@ -270,6 +292,25 @@ public class JdbcDecisionRepository implements DecisionRepository {
         ai,
         rs.getString("prompt_version"),
         signal);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void attachNews(long decisionId, MarketNews news) {
+    jdbc.update(
+        "UPDATE analysis_run SET news = CAST(:news AS JSONB) WHERE id = :id",
+        new MapSqlParameterSource("id", decisionId).addValue("news", toJson(news)));
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<MarketNews> findNews(long decisionId) {
+    List<String> rows =
+        jdbc.query(
+            "SELECT news::text AS news FROM analysis_run WHERE id = :id AND news IS NOT NULL",
+            new MapSqlParameterSource("id", decisionId),
+            (rs, n) -> rs.getString("news"));
+    return rows.stream().findFirst().map(text -> fromJson(text, MarketNews.class));
   }
 
   /** Reads a nullable TIMESTAMPTZ column as an instant. */

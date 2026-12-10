@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { fetchPreTradeChecks, requestResume } from '../api/autopilotApi'
 import type { AutopilotStatus, PreTradeCheck } from '../api/autopilotTypes'
 import { TradingModeCard } from '../components/TradingModeCard'
+import { WhyNoTradesCard } from '../components/WhyNoTradesCard'
 import { ApiError } from '../api/http'
 import { ScoreBadge } from '../components/ScoreBadge'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
@@ -22,7 +23,7 @@ import { formatAge, formatDelay } from '../lib/format'
 /**
  * Autopilot (/autopilot): is the autopilot allowed to trade right now, and if not, why and until
  * when; where allowed trades go (practice or the Delta testnet, Phase 2c); today's limits as
- * meters; whether prices are on time; and every signal with "taken" or "blocked, because…".
+ * meters; why it has been quiet; whether prices are on time; and every signal with "taken" or "blocked, because…".
  */
 export function AutopilotPage() {
   const status = useAutopilotStatus()
@@ -35,6 +36,7 @@ export function AutopilotPage() {
         <>
           <StatusCard status={status.data} />
           <TradingModeCard />
+          <WhyNoTradesCard />
           <TodayMeters status={status.data} />
           <PricesLine status={status.data} />
         </>

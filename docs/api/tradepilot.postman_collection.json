@@ -551,6 +551,45 @@
           ]
         },
         {
+          "name": "News for an instrument",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/market/news/{{symbol}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "market",
+                "news",
+                "{{symbol}}"
+              ]
+            },
+            "description": "Recent headlines that mention the instrument, the crypto Fear and Greed Index (BTC only, with the attribution the provider asks for) and high-impact events in the next 6 hours: the same news the AI gets at the next candle close (ADR-0028). Served from memory; lists are empty until the feeds have been read (about 20 seconds after start)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with headlines, index and events\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.symbol).to.eql(pm.environment.get(\"symbol\").toUpperCase());",
+                  "    pm.expect(body.headlines).to.be.an(\"array\");",
+                  "    pm.expect(body.upcomingEvents).to.be.an(\"array\");",
+                  "    pm.expect(body).to.have.property(\"fearGreed\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Price stream (SSE)",
           "request": {
             "method": "GET",
@@ -654,7 +693,7 @@
                 "{{decisionId}}"
               ]
             },
-            "description": "Everything behind one decision: indicators, regime, funding/OI context, Claude's judgement, the plan with its paper-trade state (status, result in R, best target) and the tracker steps. Run **Decisions** first so `decisionId` is set. 404 for an unknown id."
+            "description": "Everything behind one decision: indicators, regime, funding/OI context, Claude's judgement, the plan with its paper-trade state (status, result in R, best target) and the tracker steps. Run **Decisions** first so `decisionId` is set. 404 for an unknown id. From Phase 3b, `news` holds the headlines, Fear and Greed and upcoming events the AI was shown (null for older decisions or when none were available)."
           },
           "event": [
             {
@@ -679,12 +718,12 @@
       "description": "Signal settings and the target check (ADR-0025). Need a token.",
       "item": [
         {
-          "name": "Signal candle sizes",
+          "name": "Trading styles",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/signals/timeframes",
+              "raw": "{{baseUrl}}/api/v1/signals/styles",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -692,10 +731,10 @@
                 "api",
                 "v1",
                 "signals",
-                "timeframes"
+                "styles"
               ]
             },
-            "description": "Each instrument's signal candle size (15m, 1h or 4h; `chosen` is false while the default applies: BTC 15m, gold 1h), with what a full day costs in AI calls and dollars against the $5 daily cap (ADR-0025)."
+            "description": "Each instrument's trading style (Scalp 5m point targets, Intraday 15m, Swing 1h) and today's AI spend (ADR-0029)."
           },
           "event": [
             {
@@ -716,7 +755,7 @@
           ]
         },
         {
-          "name": "Choose a candle size",
+          "name": "Choose trading style",
           "request": {
             "method": "PUT",
             "header": [
@@ -726,7 +765,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/signals/timeframes/{{symbol}}",
+              "raw": "{{baseUrl}}/api/v1/signals/styles/{{symbol}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -734,14 +773,19 @@
                 "api",
                 "v1",
                 "signals",
-                "timeframes",
+                "styles",
                 "{{symbol}}"
               ]
             },
-            "description": "Chooses the signal candle size of `{{symbol}}`: `15m`, `1h` or `4h`. Applies from the next close of that size; open trades keep theirs. 400 for an unknown instrument or size.",
+            "description": "SCALP, INTRADAY or SWING; applies from the next close of the style's candle size.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"timeframe\": \"15m\"\n}"
+              "raw": "{\n  \"style\": \"SCALP\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": [
@@ -808,6 +852,27 @@
               }
             }
           ]
+        },
+        {
+          "name": "Analyse now",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signals/analyse/{{symbol}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signals",
+                "analyse",
+                "{{symbol}}"
+              ]
+            },
+            "description": "Runs the autopilot's code rules and AI on the newest candle and returns entry, stop and targets to draw. Never trades; reused for 60 s."
+          }
         }
       ]
     },
@@ -1172,6 +1237,32 @@
               }
             }
           ]
+        },
+        {
+          "name": "Why no trades",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/why-no-trades?hours=72",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "why-no-trades"
+              ],
+              "query": [
+                {
+                  "key": "hours",
+                  "value": "72"
+                }
+              ]
+            },
+            "description": "Decisions by skip reason, pre-trade checks by veto, trading mode and why exchange orders are blocked (ADR-0029)."
+          }
         }
       ]
     },
@@ -1461,7 +1552,7 @@
             "description": "Replays stored candles through the live signal, discipline and trade-manager rules with a simulated broker (fees, GST, slippage). No AI call; never changes a live setting. Optional: `timeframe` (15m/1h/4h), `days` (default 90), `source` (`CODE_RULES` or `RECORDED_AI`), `startingEquity`, `overrides` (riskPct, minRewardToRisk, partialFraction, trailAtrMultiple, timeStopBars, maxTradesPerDay, dailyLossPct). Saves the run id in `{{backtestId}}`.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"symbol\": \"{{symbol}}\",\n  \"days\": 90,\n  \"source\": \"CODE_RULES\"\n}"
+              "raw": "{\n  \"symbol\": \"{{symbol}}\",\n  \"style\": \"SCALP\",\n  \"days\": 90,\n  \"source\": \"CODE_RULES\"\n}"
             }
           },
           "event": [
@@ -1603,7 +1694,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/backtests/live-strategy",
+              "raw": "{{baseUrl}}/api/v1/backtests/live-strategy?symbol={{symbol}}",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1612,6 +1703,17 @@
                 "v1",
                 "backtests",
                 "live-strategy"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "{{symbol}}"
+                },
+                {
+                  "key": "style",
+                  "value": "SCALP",
+                  "disabled": true
+                }
               ]
             },
             "description": "The rules a backtest uses now: the starting point for what-if changes."
@@ -1769,6 +1871,199 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Strategy research (Phase 3c)",
+      "description": "ADR-0030: search 1-2 years of real-market candles for strategies, checked on unseen months; adopt one per instrument and style. No AI calls.",
+      "item": [
+        {
+          "name": "Start a strategy search",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/strategy-searches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "strategy-searches"
+              ]
+            },
+            "description": "202 with the running search; 409 while another runs. Every field optional.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symbols\": [\n    \"BTCUSD\",\n    \"XAUTUSD\"\n  ],\n  \"years\": 2,\n  \"styles\": [\n    \"SCALP\",\n    \"INTRADAY\",\n    \"SWING\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "List strategy searches",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/strategy-searches?limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "strategy-searches"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "\"Newest first, without results.\""
+            }
+          }
+        },
+        {
+          "name": "Get a strategy search",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/strategy-searches/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "strategy-searches",
+                "1"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "\"Progress while RUNNING; candidates with training/unseen/recent results when DONE.\""
+            }
+          }
+        },
+        {
+          "name": "Research history coverage",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/research/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "research",
+                "history"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "\"Candles stored per instrument and candle size.\""
+            }
+          }
+        },
+        {
+          "name": "Strategies in use",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/adopted-strategies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "adopted-strategies"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Adopt a strategy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/adopted-strategies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "adopted-strategies"
+              ]
+            },
+            "description": "422 when it did not hold up on unseen months.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"searchId\": 1,\n  \"candidateId\": \"<id from the search>\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Stop using a strategy",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/adopted-strategies/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "adopted-strategies",
+                "1"
+              ]
+            },
+            "description": ""
+          }
         }
       ]
     }

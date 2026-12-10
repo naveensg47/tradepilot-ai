@@ -23,6 +23,7 @@ import { RCurveChart } from '../components/RCurveChart'
 import { assetName } from '../lib/decisions'
 import { formatClock } from '../lib/discipline'
 import { formatNumber } from '../lib/format'
+import { STYLES } from '../lib/signals'
 import {
   entryRule,
   exitRule,
@@ -41,7 +42,6 @@ import {
 
 const SEARCHES_KEY = ['strategy-searches'] as const
 const ADOPTED_KEY = ['adopted-strategies'] as const
-const STYLES: TradingStyle[] = ['SCALP', 'INTRADAY', 'SWING']
 
 /** Strategies shown per style before "Show more". */
 const SHOWN_PER_STYLE = 3
@@ -143,7 +143,7 @@ function SearchForm({
 }) {
   const [years, setYears] = useState(2)
   const [picked, setPicked] = useState<string[]>(symbols)
-  const [styles, setStyles] = useState<TradingStyle[]>(STYLES)
+  const [styles, setStyles] = useState<TradingStyle[]>([...STYLES])
   const start = useMutation({
     mutationFn: () => startSearch({ symbols: picked, years, styles }),
     onSuccess: onStarted,

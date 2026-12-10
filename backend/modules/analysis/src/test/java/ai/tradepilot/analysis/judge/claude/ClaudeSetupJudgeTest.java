@@ -130,7 +130,8 @@ class ClaudeSetupJudgeTest {
         series.snapshotAt(series.lastIndex()),
         new DerivativesStats(
             "BTCUSD", new BigDecimal("0.01"), new BigDecimal("1000"), null, null, null, null),
-        candles.subList(candles.size() - 5, candles.size()));
+        candles.subList(candles.size() - 5, candles.size()),
+        null);
   }
 
   private static ClaudeSettings settings(String key) {

@@ -79,8 +79,19 @@ class SetupEvaluatorTest {
   }
 
   @Test
-  void resistanceTooCloseIsSkippedForRewardToRisk() {
-    assertThat(reason(evaluate(verdict(Direction.LONG, 5), MarketRegime.TRENDING_UP, 96600)))
+  void inARangeTheRoomToTheNextSwingLevelMustPayTheMinimum() {
+    // Room 600 for 600 risk is 1R, below 1.5R.
+    assertThat(reason(evaluate(verdict(Direction.LONG, 5), MarketRegime.RANGING, 96600)))
+        .isEqualTo(SkipReason.LOW_REWARD_TO_RISK);
+  }
+
+  @Test
+  void withTheTrendTheLastSwingHighOnlyNeedsRoomForTheFirstTarget() {
+    // ADR-0029: the same 1R of room is enough for a long in an uptrend (higher highs expected).
+    assertThat(evaluate(verdict(Direction.LONG, 5), MarketRegime.TRENDING_UP, 96600))
+        .isInstanceOf(Evaluation.Accepted.class);
+    // But a swing high before the first target (96,600) still blocks it.
+    assertThat(reason(evaluate(verdict(Direction.LONG, 5), MarketRegime.TRENDING_UP, 96400)))
         .isEqualTo(SkipReason.LOW_REWARD_TO_RISK);
   }
 

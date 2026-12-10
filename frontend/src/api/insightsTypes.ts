@@ -2,7 +2,7 @@
  * Shapes returned by /api/v1/insights. They mirror the Java records DecisionSummaryView and
  * DecisionDetailView in backend/modules/api/insights.
  */
-import type { MarketContext } from './types'
+import type { MarketContext, MarketNews } from './types'
 
 /** Whether a candle close produced a signal or was skipped. */
 export type DecisionOutcome = 'SIGNAL' | 'SKIPPED'
@@ -176,4 +176,6 @@ export interface DecisionDetail {
   tracker: TrackerEvent[]
   /** The signal's pre-trade checklist; null for a skip or a signal made before Phase 2b. */
   checklist?: Checklist | null
+  /** Headlines, Fear and Greed and upcoming events the AI read (Phase 3b); null when none. */
+  news?: MarketNews | null
 }

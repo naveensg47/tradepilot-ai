@@ -16,6 +16,7 @@ import ai.tradepilot.execution.manager.TradeManagerSettings;
 import ai.tradepilot.risk.discipline.DisciplineSettings;
 import ai.tradepilot.risk.sizing.PositionSizer;
 import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.candidate.SetupDetector;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -53,7 +54,8 @@ class BacktestEngineTest {
         new BacktestEngine(
             new IndicatorCalculator(IndicatorSettings.defaults()),
             new RegimeClassifier(RegimeSettings.defaults()),
-            new PositionSizer());
+            new PositionSizer(),
+            new SetupDetector());
     warmUp = rising(WARM_UP);
     ideaCandle = warmUp.getLast().openTime();
     entry = warmUp.getLast().close();
@@ -170,9 +172,9 @@ class BacktestEngineTest {
   }
 
   @Test
-  void codeRulesTradeTheTrendInASteadyRise() {
+  void codeRulesTradePullbacksInARisingMarket() {
     List<Candle> all = new ArrayList<>(warmUp);
-    all.addAll(rising(WARM_UP + 200).subList(WARM_UP, WARM_UP + 200));
+    all.addAll(wavyRise(WARM_UP + 200).subList(WARM_UP, WARM_UP + 200));
 
     BacktestResult result = run(all, Map.of(), BacktestSource.CODE_RULES);
 
@@ -235,12 +237,15 @@ class BacktestEngineTest {
                 "test-prompt",
                 SignalSettings.defaults(),
                 TradeManagerSettings.defaults(),
-                DisciplineSettings.defaults()),
+                DisciplineSettings.defaults(),
+                "INTRADAY",
+                null),
             source,
             ideas,
             List.of(),
             FEES,
-            ZoneId.of("Asia/Kolkata")));
+            ZoneId.of("Asia/Kolkata"),
+            null));
   }
 
   /** The candle after the idea: trades through the entry and stays near it. */
@@ -295,6 +300,29 @@ class BacktestEngineTest {
               bd(open),
               bd(Math.max(open, close) + 7.5),
               bd(Math.min(open, close) - 7.5),
+              bd(close),
+              BigDecimal.TEN));
+    }
+    return list;
+  }
+
+  /**
+   * A rise with regular dips back to the 20-candle average, so the setup detector sees pullbacks
+   * (ADR-0029). It starts where {@link #rising} ends its warm-up, so the two join smoothly.
+   */
+  private static List<Candle> wavyRise(int count) {
+    List<Candle> list = new ArrayList<>(rising(WARM_UP));
+    for (int i = WARM_UP; i < count; i++) {
+      double close = 90_000 + 25.0 * i + 5 * Math.sin(i) + 250 * Math.sin((i - WARM_UP) / 3.0);
+      double open = list.get(i - 1).close().doubleValue();
+      list.add(
+          new Candle(
+              "BTCUSD",
+              M15,
+              START.plus(Duration.ofMinutes(15L * i)),
+              bd(open),
+              bd(Math.max(open, close) + 7.5),
+              bd(Math.min(open, close) - 40),
               bd(close),
               BigDecimal.TEN));
     }

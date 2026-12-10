@@ -1,5 +1,7 @@
-/** Trading styles (shared with the autopilot's style picker). */
-export type TradingStyle = 'SCALP' | 'INTRADAY' | 'SWING'
+import type { TradingStyle } from './signalsTypes'
+
+/** Trading styles, shared with the autopilot's style picker (ADR-0029). */
+export type { TradingStyle }
 
 /** Setup families a found strategy can trade (ADR-0029). */
 export type SetupFamily = 'TREND_PULLBACK' | 'BREAKOUT' | 'EMA_CROSS' | 'MEAN_REVERSION'

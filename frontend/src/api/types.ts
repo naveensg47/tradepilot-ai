@@ -64,3 +64,35 @@ export interface MarketContext {
   openInterestChangeUsd6h: string | null
   timestamp: string | null
 }
+
+/** One headline from a public news feed (NewsView.HeadlineView, Phase 3b). */
+export interface NewsHeadline {
+  title: string
+  source: string
+  url: string | null
+  publishedAt: string
+}
+
+/** The crypto Fear and Greed Index, with the credit its provider asks to show next to it. */
+export interface FearGreed {
+  /** 0 = extreme fear, 100 = extreme greed. */
+  value: number
+  label: string
+  asOf: string
+  attribution: string
+  attributionUrl: string
+}
+
+/** A high-impact scheduled event coming up. */
+export interface UpcomingEvent {
+  title: string
+  eventTime: string
+}
+
+/** News around one instrument (NewsView): what the AI is given at each candle close. */
+export interface MarketNews {
+  symbol: string
+  headlines: NewsHeadline[]
+  fearGreed: FearGreed | null
+  upcomingEvents: UpcomingEvent[]
+}

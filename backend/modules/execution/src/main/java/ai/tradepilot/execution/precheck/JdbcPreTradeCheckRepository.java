@@ -8,7 +8,9 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -68,6 +70,28 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
         .param("limit", limit)
         .query(this::map)
         .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Map<String, Long> countResults(UUID userId, Instant since) {
+    Map<String, Long> counts = new LinkedHashMap<>();
+    jdbc.sql(
+            """
+            SELECT 'ALLOWED' AS code, count(*) AS n FROM pre_trade_check
+              WHERE user_id = :user AND checked_at >= :since AND allowed
+            UNION ALL
+            SELECT v->>'code', count(*) FROM pre_trade_check, jsonb_array_elements(vetoes) v
+              WHERE user_id = :user AND checked_at >= :since
+              GROUP BY 1
+            ORDER BY 2 DESC
+            """)
+        .param("user", userId)
+        .param("since", since.atOffset(ZoneOffset.UTC))
+        .query((rs, row) -> counts.put(rs.getString("code"), rs.getLong("n")))
+        .list();
+    counts.values().removeIf(n -> n == 0);
+    return counts;
   }
 
   /** Maps one joined row. */

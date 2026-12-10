@@ -179,13 +179,17 @@ On startup the watcher backfills `backfill-days` (90) of history per symbol, so 
 
 A price older than `stale-after` (30 s) is marked `stale` for every reader, and a trading decision must never use a stale price.
 
-# Module design: `context` (Phase 2a)
+# Module design: `context` (Phase 2a, news Phase 3b)
 
 | Class | Responsibility |
 |---|---|
 | `MarketContextService` | `derivatives(symbol)`: funding rate and open interest from `ExchangeGateway`, cached for one minute; an exchange error returns empty so a decision runs without them instead of failing |
 
-News, sentiment and the economic calendar join this module in Phase 3 behind their own ports.
+| `MarketContextService.news(symbol)` | The news for one instrument from memory; never fails (an error means no news) |
+| `http.ContextHttp` | JDK `HttpClient` GET with a 10 s timeout for every feed; errors name the host only, never a query or key |
+| `news.NewsService` | Reads the RSS/Atom feeds every 10 minutes (`FeedParser`, XXE-safe), keeps each feed's last good list, matches headlines to instruments by whole-word keywords, drops ones older than 12 hours, de-duplicates, newest 8; adds Fear and Greed and high-impact events in the next 6 hours (Phase 3b, ADR-0028) |
+| `sentiment.FearGreedService` | alternative.me Fear and Greed Index, hourly, for the configured instruments (BTC) |
+| `calendar.feed.CalendarFeedSync` | financecalendar.com high-impact events: skips while the last sync (in the database) is younger than 12 hours, one call per country per week (next week too from Friday), upserts through `EventCalendar.syncFeed`, which never changes events less than 2 hours away |
 
 # Module design: `analysis` (Phase 2a)
 
@@ -303,8 +307,9 @@ All endpoints are under `/api/v1` and return RFC 7807 problem details on error (
 | GET | `/api/v1/market/instruments` | Public | Followed instruments with tick size and contract value |
 | GET | `/api/v1/market/candles/{symbol}?timeframe=1h&limit=300` | Public | Chart candles (time in Unix seconds, prices as strings); timeframes 5m, 15m, 1h, 4h, 1d |
 | GET | `/api/v1/market/context/{symbol}` | Public | Funding rate and open interest |
+| GET | `/api/v1/market/news/{symbol}` | Public | Headlines, Fear and Greed (with attribution) and upcoming high-impact events: what the AI gets now (Phase 3b) |
 | GET | `/api/v1/insights/decisions?symbol=&outcome=&limit=` | Signed in | Recent decisions, newest first (limit at most 500) |
-| GET | `/api/v1/insights/decisions/{id}` | Signed in | One decision with indicators, AI reasons, cost, the trade plan with its paper-trade state, and the tracker steps |
+| GET | `/api/v1/insights/decisions/{id}` | Signed in | One decision with indicators, AI reasons, cost, the trade plan with its paper-trade state, the tracker steps and (from 3b) the news the AI was shown |
 
 ## Signal settings endpoints (Phase 2c, ADR-0025)
 
@@ -398,6 +403,7 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | `V12__create_signal_timeframe.sql` | `signal_timeframe` | The candle size each instrument's signals use (15m, 1h, 4h), who chose it and when (ADR-0025). |
 | `V13__create_trade_management.sql` | `trade_management` | The trade manager's state per open trade: stage, stop on the exchange now, contracts open and taken off, best price, time-stop deadline, an order whose answer is awaited and why it is closing. A table of its own so the manager and reconciliation never overwrite each other. |
 | `V14__create_backtest.sql` | `strategy_version`, `backtest_run` | One row per distinct set of trading rules (found by fingerprint), and each backtest with the rules, range, balance, metrics, trades and balance curve it produced, so results of different rules are never mixed up and a run can be reopened instead of re-run (ADR-0027). |
+| `V15__news_context_and_calendar_feed.sql` | `economic_event` (columns), `analysis_run.news` | The calendar feed's own event id (unique per source) and last sync time, so syncs update rows and restarts spend no calls; the news shown to the AI for each decision (ADR-0028). |
 
 **Migration rules.** Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 
@@ -422,11 +428,16 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.analysis.indicators.*`, `tradepilot.analysis.regime.*` | see `application.yml` | - |
 | `tradepilot.tracker.entry-window-bars` / `max-hold-bars` | 1 / 24 | - |
 | `tradepilot.signal.min-conviction` / `min-reward-to-risk` / `reference-equity` / `risk-pct` / `max-leverage` | 3 / 1.5 / 10000 / 0.5 (max 1) / 5 (max 5) | - |
-| `tradepilot.signal.default-timeframe` / `default-timeframes` | 1h / BTCUSD: 15m (until chosen in Settings › Signals) | - |
+| `tradepilot.signal.styles.default-style` / `defaults` / `profiles.*` (ADR-0029) | SCALP / - / Scalp 5m, BTC 200 and gold 10 points, min 1.2R; Intraday 15m, 1.5R; Swing 1h, 1.5R (until chosen in Settings › Signals) | - |
+| `tradepilot.signal.market-hours.weekly.*` | XAUTUSD closed Fri 17:00 to Sun 18:00 America/New_York | - |
+| `tradepilot.analysis.indicators.pivot-bars` | 3 (candles each side of a swing point) | - |
 | `tradepilot.signal.target-check.points` / `days` / `max-hold-bars` | BTCUSD 200, XAUTUSD 8 / 90 / 24 | - |
 | `tradepilot.marketdata.health.max-lag-p95` / `window` / `max-silence` / `max-clock-ahead` / `slow-ack` / `max-slow-acks-per-hour` / `recover-after` | 1000 ms / 10 s / 5 s / 500 ms / 3 s / 3 / 30 s | - |
 | `tradepilot.trading.manager.enabled` / `every` / `partial-fraction` / `break-even-buffer-pct` / `trail-atr-multiple` / `min-stop-gap-atr` / `time-stop-bars` / `max-exit-attempts` / `pending-give-up-after` | true / 2 s / 0.5 / 0.1 % / 2.0 / 0.25 / 24 / 3 / 2 min | `TRADEPILOT_TRADING_MANAGER_ENABLED` |
 | `tradepilot.backtest.maker-fee-pct` / `taker-fee-pct` / `fee-tax-pct` / `slippage-ticks` / `default-days` / `max-days` / `keep-runs` | 0.02 % / 0.05 % / 18 % / 1 / 90 / 365 / 50 | - |
+| `tradepilot.context.news.feeds` / `keywords` / `refresh-every` / `max-age` / `max-headlines` / `event-horizon` | CoinDesk, Cointelegraph, Google News gold / BTCUSD bitcoin, btc, crypto; XAUTUSD gold, bullion / 10 min / 12 h / 8 / 6 h | - |
+| `tradepilot.context.fear-greed.url` / `refresh-every` / `symbols` | alternative.me / 1 h / BTCUSD | - |
+| `tradepilot.context.calendar-feed.api-key` / `countries` / `impact` / `refresh-every` / `lock-before` | empty (feed off) / US / high / 12 h / 2 h | `FINANCECALENDAR_API_KEY` |
 | `tradepilot.discipline.reset-zone` / `max-decision-age` / `max-tick-age` / `evaluate-every` | Asia/Kolkata / 60 s / 5 s / 15 s | - |
 
 **Profiles.** `local` turns on DEBUG logs for `ai.tradepilot`. `json-logs` switches console logs to structured ECS JSON for deployed environments.

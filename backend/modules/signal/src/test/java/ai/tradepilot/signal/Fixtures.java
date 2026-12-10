@@ -22,10 +22,13 @@ public final class Fixtures {
     return snapshot(swingHigh, 95500);
   }
 
-  /** Indicators at a close of 96,000 with ATR 400 and the given swing levels. */
+  /**
+   * Indicators at a close of 96,000 with ATR 400 and the given swing levels; the structure pivots
+   * (ADR-0029) sit on the same levels.
+   */
   public static IndicatorSnapshot snapshot(double swingHigh, double swingLow) {
     return new IndicatorSnapshot(
         96000, 95800, 95000, 90000, 0.4, 58, 120, 100, 20, 30, 28, 14, 400, 0.42, 55, 2.1, 40, 0.7,
-        1.3, swingHigh, swingLow, 1.1, 0.1);
+        1.3, swingHigh, swingLow, 1.1, 0.1, swingLow, swingHigh, swingHigh, swingLow);
   }
 }

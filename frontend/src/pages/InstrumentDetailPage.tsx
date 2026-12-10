@@ -1,30 +1,43 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { fetchDecisions } from '../api/insightsApi'
-import { fetchMarketContext } from '../api/marketApi'
+import { ApiError } from '../api/http'
+import { fetchMarketContext, fetchMarketNews } from '../api/marketApi'
+import { analyseNow } from '../api/signalsApi'
 import type { ChartTimeframe } from '../api/types'
+import { AnalyseNowPanel } from '../components/AnalyseNowPanel'
 import { CandleChart } from '../components/CandleChart'
 import { MarketContextPanel } from '../components/MarketContextPanel'
+import { NewsPanel } from '../components/NewsPanel'
 import { RegimeBadge } from '../components/RegimeBadge'
 import { DecisionPill } from '../components/DecisionPill'
 import { TimeframeTabs } from '../components/TimeframeTabs'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
-import { EMA_LINES } from '../lib/candles'
+import {
+  bucketStart,
+  EMA_LINES,
+  TIMEFRAME_SECONDS,
+  type ChartLevel,
+  type PlanZone,
+} from '../lib/candles'
 import { decisionLevels, decisionMarkers, plainResult, skipLabel } from '../lib/decisions'
 import { formatAge, formatPriceToTick } from '../lib/format'
 import { instrumentName } from '../lib/instruments'
 
+/** How many candles before the analysed one the green and red plan boxes start. */
+const ZONE_LEAD_CANDLES = 12
 /** Decisions are made once per candle close, so polling every minute is fresh enough until SSE. */
 const DECISION_POLL_MS = 60_000
 
 /**
  * Instrument detail (/markets/:symbol): a TradingView-style candle chart (ADR-0017) with a timeframe
  * switch, volume, EMA lines, the AI's decisions marked on their candles and the latest signal's
- * entry, stop and targets drawn as lines; plus funding and open interest, and the recent
- * decisions for this instrument.
+ * entry, stop and targets drawn as lines; "Analyse now" with the plan shaded on the chart (red stop
+ * zone, green target zone, ADR-0029); plus funding and open interest, news and market mood (Phase
+ * 3b), and the recent decisions for this instrument.
  */
 export function InstrumentDetailPage() {
   const symbol = (useParams().symbol ?? '').toUpperCase()
@@ -43,6 +56,11 @@ export function InstrumentDetailPage() {
     queryFn: () => fetchMarketContext(symbol),
     refetchInterval: 60_000,
   })
+  const news = useQuery({
+    queryKey: ['market', 'news', symbol],
+    queryFn: () => fetchMarketNews(symbol),
+    refetchInterval: 120_000,
+  })
   const decisions = useQuery({
     queryKey: ['insights', 'decisions', { symbol }],
     queryFn: () => fetchDecisions({ symbol, limit: 200 }),
@@ -56,10 +74,43 @@ export function InstrumentDetailPage() {
     () => decisionMarkers(list, timeframe, showSkipped),
     [list, timeframe, showSkipped],
   )
-  const levels = useMemo(
-    () => (showLevels && latestSignal ? decisionLevels(latestSignal) : []),
-    [showLevels, latestSignal],
+  const analysis = useMutation({
+    mutationFn: () => analyseNow(symbol),
+    onSuccess: (a) => setTimeframe(a.timeframe),
+  })
+  const plan = analysis.data?.levels ? analysis.data : undefined
+  const zone = useMemo<PlanZone | null>(
+    () =>
+      plan?.levels
+        ? {
+            // start the boxes a few candles back so they are wide enough to see at a glance
+            from:
+              bucketStart(Date.parse(plan.candleOpenTime) / 1000, timeframe) -
+              ZONE_LEAD_CANDLES * TIMEFRAME_SECONDS[timeframe],
+            entry: plan.levels.entry,
+            stop: plan.levels.stop,
+            target1: plan.levels.target1,
+            lastTarget: plan.levels.target3,
+          }
+        : null,
+    [plan, timeframe],
   )
+  const levels = useMemo<ChartLevel[]>(() => {
+    if (plan?.levels) {
+      return [
+        { price: plan.levels.entry, title: 'Entry', kind: 'entry' },
+        { price: plan.levels.stop, title: 'Stop-loss', kind: 'stop' },
+        { price: plan.levels.target1, title: 'Target 1', kind: 'target' },
+        { price: plan.levels.target3, title: 'Final target', kind: 'target' },
+      ]
+    }
+    return showLevels && latestSignal ? decisionLevels(latestSignal) : []
+  }, [plan, showLevels, latestSignal])
+  const analysisError = analysis.error
+    ? analysis.error instanceof ApiError && analysis.error.detail
+      ? analysis.error.detail
+      : 'Could not analyse right now. Try again in a minute.'
+    : null
 
   /** Adds or removes one EMA period. */
   const toggleEma = (period: number) =>
@@ -116,18 +167,30 @@ export function InstrumentDetailPage() {
           showVolume={showVolume}
           markers={markers}
           levels={levels}
+          zone={zone}
           resetKey={`${symbol}:${timeframe}`}
         />
       </section>
 
+      <AnalyseNowPanel
+        analysis={analysis.data}
+        pending={analysis.isPending}
+        error={analysisError}
+        tickSize={tickSize}
+        onAnalyse={() => analysis.mutate()}
+      />
+
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
-        <MarketContextPanel context={context.data} />
+        <div className="space-y-4">
+          <MarketContextPanel context={context.data} />
+          <NewsPanel news={news.data} loading={news.isPending} />
+        </div>
         <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
           <h2 className="mb-3 text-sm font-medium text-slate-400">Recent AI decisions</h2>
           {decisions.error && <p className="text-sm text-rose-300">Could not load decisions.</p>}
           {!decisions.error && list.length === 0 && (
             <p className="text-sm text-slate-400">
-              No decisions yet. One is made at every 1h candle close.
+              No decisions yet. One is made at every candle close of this market's style.
             </p>
           )}
           <ul className="divide-y divide-slate-800">

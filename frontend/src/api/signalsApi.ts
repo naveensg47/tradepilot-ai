@@ -1,27 +1,36 @@
 import { getAuthJson, requestJson } from './http'
-import type { SignalTimeframe, SignalTimeframes, TargetCheck } from './signalsTypes'
+import type { LiveAnalysis, TargetCheck, TradingStyle, TradingStyles } from './signalsTypes'
 
 const SIGNALS_API = '/api/v1/signals'
 
-/** Every instrument's signal candle size and what a day costs in AI. */
-export function fetchSignalTimeframes(): Promise<SignalTimeframes> {
-  return getAuthJson<SignalTimeframes>(`${SIGNALS_API}/timeframes`)
+/** The trading styles and every instrument's choice (ADR-0029). */
+export function fetchTradingStyles(): Promise<TradingStyles> {
+  return getAuthJson<TradingStyles>(`${SIGNALS_API}/styles`)
 }
 
 /**
- * Chooses one instrument's signal candle size; it applies from the next close of that size.
+ * Chooses one instrument's trading style; it applies from the next close of its candle size.
  *
  * @param symbol instrument symbol
- * @param timeframe 15m, 1h or 4h
+ * @param style SCALP, INTRADAY or SWING
  */
-export function chooseSignalTimeframe(
-  symbol: string,
-  timeframe: SignalTimeframe,
-): Promise<SignalTimeframes> {
-  return requestJson<SignalTimeframes>(`${SIGNALS_API}/timeframes/${encodeURIComponent(symbol)}`, {
+export function chooseTradingStyle(symbol: string, style: TradingStyle): Promise<TradingStyles> {
+  return requestJson<TradingStyles>(`${SIGNALS_API}/styles/${encodeURIComponent(symbol)}`, {
     method: 'PUT',
     auth: true,
-    body: { timeframe },
+    body: { style },
+  })
+}
+
+/**
+ * "Analyse now": the autopilot's rules and AI on the newest candle. Never trades.
+ *
+ * @param symbol instrument symbol
+ */
+export function analyseNow(symbol: string): Promise<LiveAnalysis> {
+  return requestJson<LiveAnalysis>(`${SIGNALS_API}/analyse/${encodeURIComponent(symbol)}`, {
+    method: 'POST',
+    auth: true,
   })
 }
 

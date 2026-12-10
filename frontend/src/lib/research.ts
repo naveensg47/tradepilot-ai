@@ -8,12 +8,8 @@ import type {
 } from '../api/researchTypes'
 import { formatNumber } from './format'
 
-/** Trading styles in everyday words. */
-export const STYLE_LABELS: Readonly<Record<TradingStyle, string>> = {
-  SCALP: 'Scalp',
-  INTRADAY: 'Intraday',
-  SWING: 'Swing',
-}
+/** Trading styles in everyday words (one list for the whole app). */
+export { STYLE_LABELS } from './signals'
 
 /** How long each style holds a trade. */
 export const STYLE_HINTS: Readonly<Record<TradingStyle, string>> = {

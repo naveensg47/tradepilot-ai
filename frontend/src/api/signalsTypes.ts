@@ -1,25 +1,82 @@
-/** Candle sizes a trader can choose for signals (ADR-0025). */
-export type SignalTimeframe = '15m' | '1h' | '4h'
+/** Candle sizes signals and the target check can use (ADR-0025, ADR-0029). */
+export type SignalTimeframe = '5m' | '15m' | '1h' | '4h'
 
-/** One instrument's signal candle size. */
-export interface TimeframeRow {
-  symbol: string
+/** How the trader wants to trade an instrument (ADR-0029). */
+export type TradingStyle = 'SCALP' | 'INTRADAY' | 'SWING'
+
+/** One style and its rules. */
+export interface StyleOption {
+  name: TradingStyle
   timeframe: SignalTimeframe
+  minRewardToRisk: number
+  minConviction: number
+}
+
+/** One instrument's style. */
+export interface StyleRow {
+  symbol: string
+  style: TradingStyle
+  timeframe: SignalTimeframe
+  /** First target in price points with this style; null for targets in multiples of the risk. */
+  targetPoints: number | null
+  /** The Scalp point target of this instrument, shown on the Scalp option. */
+  scalpTargetPoints: number | null
   /** False while the default applies. */
   chosen: boolean
   changedAt: string | null
 }
 
-/** GET /api/v1/signals/timeframes: every instrument's choice and what a day costs in AI. */
-export interface SignalTimeframes {
-  choices: SignalTimeframe[]
-  instruments: TimeframeRow[]
-  /** AI checks a full day needs with these choices. */
-  aiCallsNeeded: number
+/** GET /api/v1/signals/styles: the styles and every instrument's choice. */
+export interface TradingStyles {
+  styles: StyleOption[]
+  instruments: StyleRow[]
   aiDollarsPerDay: number
   aiSpentToday: number
   aiCostPerCall: number
-  aiDailyCostEstimate: number
+}
+
+/** Entry, stop and targets of a plan, rounded to the tick size. */
+export interface PlanLevels {
+  entry: number
+  stop: number
+  target1: number
+  target2: number
+  target3: number
+  riskPerUnit: number
+  rewardToRisk: number
+  opposingLevel: number | null
+}
+
+/** The AI's verdict as "Analyse now" returns it. */
+export interface AnalysisVerdict {
+  trade: boolean
+  direction: 'LONG' | 'SHORT' | null
+  setupType: string
+  conviction: number
+  invalidation: string
+  reasoning: string
+  keyFactors: string[]
+  summary: string | null
+}
+
+/** POST /api/v1/signals/analyse/{symbol}: a live look at one instrument (ADR-0029). */
+export interface LiveAnalysis {
+  symbol: string
+  style: TradingStyle
+  timeframe: SignalTimeframe
+  candleOpenTime: string
+  analysedAt: string
+  regime: string
+  regimeReason: string
+  /** TRADE: the autopilot would take it; WATCH: a plan held back; STAY_OUT: nothing to do. */
+  verdict: 'TRADE' | 'WATCH' | 'STAY_OUT'
+  reason: string
+  setupType: string | null
+  setupReason: string | null
+  direction: 'LONG' | 'SHORT' | null
+  levels: PlanLevels | null
+  ai: AnalysisVerdict | null
+  aiUnavailable: string | null
 }
 
 /** Totals of one group of replayed setups. Points are price points before fees. */

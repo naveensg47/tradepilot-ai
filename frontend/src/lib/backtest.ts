@@ -43,6 +43,7 @@ const SKIP_LABELS: Readonly<Record<string, string>> = {
   TRADES_PER_DAY: 'Daily trade limit reached',
   COOLDOWN: 'Break after losses in a row',
   EVENT_BLACKOUT: 'Big news nearby',
+  MARKET_CLOSED: 'Real market closed (weekend)',
   NO_LEVELS: 'Stop-loss could not be placed',
   LOW_CONVICTION: 'AI not sure enough',
   NO_SETUP: 'No setup',

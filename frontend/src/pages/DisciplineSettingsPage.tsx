@@ -11,6 +11,7 @@ import type { CalendarEvent, DisciplineSettingsResponse } from '../api/autopilot
 import { ApiError } from '../api/http'
 import { SettingsTabs } from '../components/SettingsTabs'
 import { useNow } from '../hooks/useNow'
+import { CALENDAR_ATTRIBUTION, eventSourceLabel } from '../lib/news'
 import { changeEffect, formatClock } from '../lib/discipline'
 
 const SETTINGS_KEY = ['discipline', 'settings'] as const
@@ -180,8 +181,9 @@ function NewsCalendar() {
     <section aria-label="Big news calendar" className="space-y-3">
       <h2 className="text-lg font-semibold">Big news calendar</h2>
       <p className="text-sm text-slate-300">
-        Add big scheduled news (rate decisions, inflation, jobs reports). For high-impact news the
-        autopilot opens no new trades from shortly before to shortly after it.
+        Big scheduled news (rate decisions, inflation, jobs reports). For high-impact news the
+        autopilot opens no new trades from shortly before to shortly after it. Big US news is added
+        automatically once the calendar key is set; you can add anything else here.
       </p>
       <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
         <label className="text-xs text-slate-400">
@@ -239,6 +241,7 @@ function NewsCalendar() {
           >
             <span className="w-40 text-slate-400">{new Date(e.eventTime).toLocaleString()}</span>
             <span className="flex-1 text-slate-200">{e.title}</span>
+            <span className="text-xs text-slate-500">{eventSourceLabel(e.source)}</span>
             <span className={`text-xs ${e.impact === 'HIGH' ? 'text-rose-300' : 'text-slate-400'}`}>
               {e.impact === 'HIGH' ? 'High' : e.impact === 'MEDIUM' ? 'Medium' : 'Low'}
             </span>
@@ -252,6 +255,18 @@ function NewsCalendar() {
           </li>
         ))}
       </ul>
+      {events.data?.some((e) => e.source === 'FEED') && (
+        <p className="text-xs text-slate-500">
+          <a
+            href={CALENDAR_ATTRIBUTION.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:underline"
+          >
+            {CALENDAR_ATTRIBUTION.text}
+          </a>
+        </p>
+      )}
     </section>
   )
 }

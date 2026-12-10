@@ -5,6 +5,8 @@ import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.api.market.Decimals;
 import ai.tradepilot.api.market.MarketContextView;
+import ai.tradepilot.api.market.NewsView;
+import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.SignalTracking;
 import ai.tradepilot.signal.decision.TradeSignal;
@@ -29,6 +31,8 @@ import java.util.List;
  * @param tracker steps of the signal's paper trade, oldest first (empty for a skip)
  * @param checklist the signal's pre-trade checklist with every item (Phase 2b); null for a skip or
  *     a signal made before the score existed
+ * @param news headlines, Fear and Greed and upcoming events the AI was shown (Phase 3b); null when
+ *     none was available or the decision is older
  */
 public record DecisionDetailView(
     DecisionSummaryView summary,
@@ -42,15 +46,17 @@ public record DecisionDetailView(
     String promptVersion,
     PlanView plan,
     List<TrackerEventView> tracker,
-    ChecklistView checklist) {
+    ChecklistView checklist,
+    NewsView news) {
 
   /**
    * Converts a decision.
    *
    * @param d the decision
    * @param events its signal's tracker steps
+   * @param news news the AI was shown, or {@code null}
    */
-  public static DecisionDetailView from(Decision d, List<SignalEvent> events) {
+  public static DecisionDetailView from(Decision d, List<SignalEvent> events, MarketNews news) {
     return new DecisionDetailView(
         DecisionSummaryView.from(d),
         d.regimeReason(),
@@ -65,7 +71,8 @@ public record DecisionDetailView(
         events.stream().map(TrackerEventView::from).toList(),
         d.signal() == null || d.signal().checklist() == null
             ? null
-            : ChecklistView.from(d.signal().checklist()));
+            : ChecklistView.from(d.signal().checklist()),
+        news == null ? null : NewsView.from(d.symbol(), news));
   }
 
   /**

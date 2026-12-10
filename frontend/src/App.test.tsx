@@ -11,11 +11,12 @@ import type {
   KillSummary,
   PreTradeCheck,
   Trade,
+  WhyNoTrades,
 } from './api/autopilotTypes'
 import type { BacktestDetail, StrategyConfig } from './api/backtestTypes'
 import type { DecisionDetail, DecisionSummary } from './api/insightsTypes'
 import type { SliceStats, StrategySearch } from './api/researchTypes'
-import type { SignalTimeframes, TargetCheck } from './api/signalsTypes'
+import type { LiveAnalysis, TargetCheck, TradingStyles } from './api/signalsTypes'
 import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { REFRESH_TOKEN_KEY, Session, type TokenStorage } from './auth/session'
@@ -332,17 +333,88 @@ const SETTINGS: DisciplineSettingsResponse = {
   nextReset: '2026-12-08T18:30:00Z',
 }
 
-const TIMEFRAMES: SignalTimeframes = {
-  choices: ['15m', '1h', '4h'],
-  instruments: [
-    { symbol: 'BTCUSD', timeframe: '15m', chosen: false, changedAt: null },
-    { symbol: 'XAUTUSD', timeframe: '1h', chosen: false, changedAt: null },
+const STYLES: TradingStyles = {
+  styles: [
+    { name: 'SCALP', timeframe: '5m', minRewardToRisk: 1.2, minConviction: 3 },
+    { name: 'INTRADAY', timeframe: '15m', minRewardToRisk: 1.5, minConviction: 3 },
+    { name: 'SWING', timeframe: '1h', minRewardToRisk: 1.5, minConviction: 3 },
   ],
-  aiCallsNeeded: 120,
+  instruments: [
+    {
+      symbol: 'BTCUSD',
+      style: 'SCALP',
+      timeframe: '5m',
+      targetPoints: 200,
+      scalpTargetPoints: 200,
+      chosen: false,
+      changedAt: null,
+    },
+    {
+      symbol: 'XAUTUSD',
+      style: 'SCALP',
+      timeframe: '5m',
+      targetPoints: 10,
+      scalpTargetPoints: 10,
+      chosen: false,
+      changedAt: null,
+    },
+  ],
   aiDollarsPerDay: 5,
   aiSpentToday: 0.4,
   aiCostPerCall: 0.04,
-  aiDailyCostEstimate: 4.8,
+}
+
+/** "Analyse now" for Bitcoin: a pullback buy the autopilot would take. */
+const WHY_NO_TRADES: WhyNoTrades = {
+  since: '2026-12-04T10:00:00Z',
+  hours: 72,
+  outcomes: [
+    { symbol: 'BTCUSD', result: 'NO_CODE_SETUP', count: 700, avgAiLatencyMs: null },
+    { symbol: 'BTCUSD', result: 'SIGNAL', count: 3, avgAiLatencyMs: 9000 },
+    { symbol: 'XAUTUSD', result: 'MARKET_CLOSED', count: 300, avgAiLatencyMs: null },
+  ],
+  checks: { ALLOWED: 3 },
+  tradingMode: 'PAPER',
+  exchangeBlocker: null,
+  styles: { BTCUSD: 'SCALP', XAUTUSD: 'SCALP' },
+  aiSpentToday: 0.4,
+  aiDollarsPerDay: 5,
+}
+
+const ANALYSIS: LiveAnalysis = {
+  symbol: 'BTCUSD',
+  style: 'SCALP',
+  timeframe: '5m',
+  candleOpenTime: '2026-12-07T09:55:00Z',
+  analysedAt: '2026-12-07T10:00:04Z',
+  regime: 'TRENDING_UP',
+  regimeReason: 'ADX 31 and EMA 50 rising',
+  verdict: 'TRADE',
+  reason: 'Buying: the price dipped in a steady uptrend and buyers are stepping back in.',
+  setupType: 'TREND_PULLBACK',
+  setupReason: 'Pullback buy: price dipped to the 20-candle average',
+  direction: 'LONG',
+  levels: {
+    entry: 96000,
+    stop: 95850,
+    target1: 96200,
+    target2: 96300,
+    target3: 96400,
+    riskPerUnit: 150,
+    rewardToRisk: 1.33,
+    opposingLevel: null,
+  },
+  ai: {
+    trade: true,
+    direction: 'LONG',
+    setupType: 'TREND_PULLBACK',
+    conviction: 4,
+    invalidation: 'Back below 95,850',
+    reasoning: 'Clean pullback to the 20 EMA in an uptrend.',
+    keyFactors: ['Uptrend', 'Pullback held'],
+    summary: 'Buying: the price dipped in a steady uptrend and buyers are stepping back in.',
+  },
+  aiUnavailable: null,
 }
 
 const TARGET_CHECK: TargetCheck = {
@@ -399,6 +471,8 @@ const TARGET_CHECK: TargetCheck = {
 /** The rules a backtest uses now. */
 const LIVE_STRATEGY: StrategyConfig = {
   promptVersion: 'setup-judge-v2',
+  style: 'SCALP',
+  targetPoints: 200,
   minConviction: 3,
   minRewardToRisk: 1.5,
   maxRewardToRisk: 3,
@@ -605,6 +679,7 @@ function api(url: string, init?: RequestInit): Response {
   if (url === '/api/v1/auth/me')
     return ok({ id: 'u1', email: 'naveen@example.com', roles: ['USER'] })
   if (url === '/api/v1/autopilot/status') return ok(STATUS)
+  if (url.startsWith('/api/v1/autopilot/why-no-trades')) return ok(WHY_NO_TRADES)
   if (url.startsWith('/api/v1/autopilot/checks')) return ok(CHECKS)
   if (url === '/api/v1/autopilot/mode') {
     const mode = init?.method === 'PUT' ? 'EXCHANGE' : 'PAPER'
@@ -622,7 +697,7 @@ function api(url: string, init?: RequestInit): Response {
   if (url === '/api/v1/autopilot/exchange') return ok(EXCHANGE)
   if (url === '/api/v1/autopilot/kill') return ok(KILLED)
   if (url === '/api/v1/discipline') return ok(SETTINGS)
-  if (url === '/api/v1/backtests/live-strategy') return ok(LIVE_STRATEGY)
+  if (url.startsWith('/api/v1/backtests/live-strategy')) return ok(LIVE_STRATEGY)
   if (url === '/api/v1/backtests' && init?.method === 'POST') {
     const body = JSON.parse(String(init.body)) as { overrides?: { trailAtrMultiple?: number } }
     return body.overrides?.trailAtrMultiple === 3
@@ -654,19 +729,26 @@ function api(url: string, init?: RequestInit): Response {
     return new Response(JSON.stringify(adoptedNow[0]), { status: 201 })
   }
   if (url === '/api/v1/adopted-strategies') return ok(adoptedNow)
-  if (url === '/api/v1/signals/timeframes') return ok(TIMEFRAMES)
-  if (url === '/api/v1/signals/timeframes/XAUTUSD') {
-    const { timeframe } = JSON.parse(String(init?.body)) as { timeframe: '4h' }
+  if (url === '/api/v1/signals/styles') return ok(STYLES)
+  if (url === '/api/v1/signals/styles/XAUTUSD') {
+    const { style } = JSON.parse(String(init?.body)) as { style: 'SWING' }
     return ok({
-      ...TIMEFRAMES,
+      ...STYLES,
       instruments: [
-        TIMEFRAMES.instruments[0],
-        { symbol: 'XAUTUSD', timeframe, chosen: true, changedAt: '2026-12-09T15:00:00Z' },
+        STYLES.instruments[0],
+        {
+          symbol: 'XAUTUSD',
+          style,
+          timeframe: '1h',
+          targetPoints: null,
+          scalpTargetPoints: 10,
+          chosen: true,
+          changedAt: '2026-12-09T15:00:00Z',
+        },
       ],
-      aiCallsNeeded: 102,
-      aiDailyCostEstimate: 4.08,
     })
   }
+  if (url === '/api/v1/signals/analyse/BTCUSD') return ok(ANALYSIS)
   if (url.startsWith('/api/v1/signals/target-check')) return ok(TARGET_CHECK)
   if (url.startsWith('/api/v1/calendar/events')) return ok([])
   if (url.startsWith('/api/v1/insights/decisions/7')) return ok(DETAIL)
@@ -816,6 +898,26 @@ describe('App', () => {
     expect(screen.getByText('Blocked')).toBeInTheDocument()
   })
 
+  it('says why the autopilot has been quiet and what to fix first', async () => {
+    renderAt('/autopilot', true)
+    const card = await screen.findByRole('region', { name: 'Why no trades' })
+    expect(
+      await within(card).findByText('Bitcoin (Scalp): 703 candles checked, 3 trade ideas'),
+    ).toBeInTheDocument()
+    expect(within(card).getByText('No setup on the chart (AI not asked)')).toBeInTheDocument()
+    expect(within(card).getByText(/went to practice mode/)).toBeInTheDocument()
+  })
+
+  it('analyses the market now and shows the plan levels', async () => {
+    renderAt('/markets/btcusd', true)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Analyse now' }))
+    expect(
+      await screen.findByText('Buy now: the autopilot would take this trade.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '5m' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('asks once more before sending testnet orders', async () => {
     renderAt('/autopilot', true)
     const user = userEvent.setup()
@@ -828,15 +930,17 @@ describe('App', () => {
     )
   })
 
-  it('chooses a candle size per instrument and shows what a day of AI costs', async () => {
+  it('chooses a trading style per instrument', async () => {
     renderAt('/settings/signals', true)
     const user = userEvent.setup()
-    expect(await screen.findByRole('radio', { name: /15 minutes/, checked: true })).toBeVisible()
-    expect(screen.getByText(/about \$4\.80 of your \$5\.00 daily AI budget/)).toBeInTheDocument()
-    const gold = screen.getByRole('radiogroup', { name: /Gold.*candle size/ })
-    await user.click(within(gold).getByRole('radio', { name: /4 hours/ }))
-    expect(await within(gold).findByRole('radio', { name: /4 hours/, checked: true })).toBeVisible()
-    expect(screen.getByText(/about \$4\.08/)).toBeInTheDocument()
+    const btc = await screen.findByRole('radiogroup', { name: /Bitcoin.*trading style/ })
+    expect(within(btc).getByRole('radio', { name: /Scalp/, checked: true })).toHaveTextContent(
+      'Aims for 200 points first',
+    )
+    expect(screen.getByText(/Spent today: \$0\.40/)).toBeInTheDocument()
+    const gold = screen.getByRole('radiogroup', { name: /Gold.*trading style/ })
+    await user.click(within(gold).getByRole('radio', { name: /Swing/ }))
+    expect(await within(gold).findByRole('radio', { name: /Swing/, checked: true })).toBeVisible()
   })
 
   it('runs the target check and says which candle size did best', async () => {

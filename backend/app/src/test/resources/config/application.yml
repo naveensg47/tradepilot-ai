@@ -15,3 +15,11 @@ tradepilot:
   trading:
     # Reconciliation never runs on its own in tests; tests drive it directly.
     reconcile-initial-delay: 1h
+  context:
+    # Tests never read the public news, sentiment or calendar feeds.
+    news:
+      enabled: false
+    fear-greed:
+      enabled: false
+    calendar-feed:
+      api-key: ""
