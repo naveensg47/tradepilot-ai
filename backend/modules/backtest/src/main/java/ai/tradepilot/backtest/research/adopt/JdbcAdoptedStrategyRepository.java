@@ -83,7 +83,7 @@ public class JdbcAdoptedStrategyRepository implements AdoptedStrategyRepository 
   public List<AdoptedStrategy> active(UUID userId) {
     return jdbc.sql(
             "SELECT id, strategy, adopted_at, playbook_id FROM adopted_strategy WHERE user_id ="
-                + " :user AND retired_at IS NULL ORDER BY symbol, style, regime NULLS FIRST")
+                + " :user AND retired_at IS NULL ORDER BY symbol, style, regime DESC NULLS FIRST")
         .param("user", userId)
         .query((rs, row) -> map(rs))
         .list();
@@ -97,7 +97,7 @@ public class JdbcAdoptedStrategyRepository implements AdoptedStrategyRepository 
             "SELECT id, strategy, adopted_at, playbook_id FROM adopted_strategy WHERE symbol ="
                 + " :symbol AND style = :style AND retired_at IS NULL AND user_id = (SELECT user_id"
                 + " FROM adopted_strategy WHERE symbol = :symbol AND style = :style AND retired_at"
-                + " IS NULL ORDER BY adopted_at DESC, id DESC LIMIT 1) ORDER BY regime NULLS FIRST")
+                + " IS NULL ORDER BY adopted_at DESC, id DESC LIMIT 1) ORDER BY regime DESC NULLS FIRST")
         .param("symbol", symbol)
         .param("style", style.name())
         .query((rs, row) -> map(rs))
