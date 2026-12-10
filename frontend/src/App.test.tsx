@@ -15,6 +15,7 @@ import type {
 } from './api/autopilotTypes'
 import type { BacktestDetail, StrategyConfig } from './api/backtestTypes'
 import type { DecisionDetail, DecisionSummary } from './api/insightsTypes'
+import type { SliceStats, StrategySearch } from './api/researchTypes'
 import type { LiveAnalysis, TargetCheck, TradingStyles } from './api/signalsTypes'
 import App from './App'
 import { AuthProvider } from './auth/AuthProvider'
@@ -29,6 +30,11 @@ vi.mock('./components/CandleChart', () => ({
 // The balance chart draws on a canvas too.
 vi.mock('./components/EquityChart', () => ({
   EquityChart: () => <div data-testid="equity-chart" />,
+}))
+
+// So does a found strategy's running total.
+vi.mock('./components/RCurveChart', () => ({
+  RCurveChart: () => <div data-testid="r-curve-chart" />,
 }))
 
 // The live price stream needs EventSource; pages get a fixed snapshot instead.
@@ -582,6 +588,87 @@ const BACKTEST: BacktestDetail = {
 }
 BACKTEST.result.metrics = BACKTEST.summary.metrics
 
+/** Results of one stretch of a found strategy. */
+const SLICE: SliceStats = {
+  trades: 48,
+  wins: 26,
+  winRatePct: 54.2,
+  totalR: 11.3,
+  avgR: 0.235,
+  profitFactor: 1.5,
+  maxDrawdownR: 4.1,
+  longestLosingStreak: 4,
+  returnPct: 5.8,
+  maxDrawdownPct: 2.1,
+}
+
+/** A finished strategy search with one strategy that held up and one that did not. */
+const SEARCH: StrategySearch = {
+  id: 3,
+  status: 'DONE',
+  request: { symbols: ['BTCUSD'], years: 2, styles: ['SCALP'] },
+  progress: null,
+  error: null,
+  startedAt: '2026-12-10T04:00:00Z',
+  finishedAt: '2026-12-10T04:03:00Z',
+  result: {
+    coverage: [],
+    windows: [
+      {
+        symbol: 'BTCUSD',
+        from: '2025-01-10T00:00:00Z',
+        split: '2026-05-20T00:00:00Z',
+        to: '2026-12-10T00:00:00Z',
+      },
+    ],
+    tested: 576,
+    durationMs: 4200,
+    candidates: [
+      {
+        id: 'aaaa000000000001',
+        symbol: 'BTCUSD',
+        style: 'SCALP',
+        family: 'TREND_PULLBACK',
+        params: { fast: 9, slow: 21 },
+        timeframe: '15m',
+        stopPoints: 200,
+        targetPoints: 300,
+        breakEvenAtR: 1,
+        timeStopBars: 12,
+        training: SLICE,
+        unseen: SLICE,
+        recent: SLICE,
+        profitableQuarters: 5,
+        quarters: 7,
+        verdict: 'HELD_UP',
+        curve: [],
+      },
+      {
+        id: 'aaaa000000000002',
+        symbol: 'BTCUSD',
+        style: 'SCALP',
+        family: 'EMA_CROSS',
+        params: { fast: 9, slow: 21 },
+        timeframe: '5m',
+        stopPoints: 150,
+        targetPoints: 200,
+        breakEvenAtR: 0,
+        timeStopBars: 12,
+        training: SLICE,
+        unseen: { ...SLICE, totalR: -6, avgR: -0.12 },
+        recent: SLICE,
+        profitableQuarters: 2,
+        quarters: 7,
+        verdict: 'FAILED',
+        curve: [],
+      },
+    ],
+  },
+}
+
+/** Adoptions made during a test. */
+let adoptedNow: unknown[] = []
+
 /** Answers the app's API calls from fixtures, by URL. */
 function api(url: string, init?: RequestInit): Response {
   const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
@@ -620,6 +707,28 @@ function api(url: string, init?: RequestInit): Response {
         })
   }
   if (url.startsWith('/api/v1/backtests')) return ok([])
+  if (url.startsWith('/api/v1/strategy-searches/3')) return ok(SEARCH)
+  if (url.startsWith('/api/v1/strategy-searches')) return ok([{ ...SEARCH, result: null }])
+  if (url === '/api/v1/adopted-strategies' && init?.method === 'POST') {
+    adoptedNow = [
+      {
+        id: 1,
+        symbol: 'BTCUSD',
+        style: 'SCALP',
+        family: 'TREND_PULLBACK',
+        timeframe: '15m',
+        params: { fast: 9, slow: 21 },
+        stopPoints: 200,
+        targetPoints: 300,
+        breakEvenAtR: 1,
+        timeStopBars: 12,
+        candidateId: 'aaaa000000000001',
+        adoptedAt: '2026-12-10T04:05:00Z',
+      },
+    ]
+    return new Response(JSON.stringify(adoptedNow[0]), { status: 201 })
+  }
+  if (url === '/api/v1/adopted-strategies') return ok(adoptedNow)
   if (url === '/api/v1/signals/styles') return ok(STYLES)
   if (url === '/api/v1/signals/styles/XAUTUSD') {
     const { style } = JSON.parse(String(init?.body)) as { style: 'SWING' }
@@ -902,10 +1011,30 @@ describe('App', () => {
     expect(screen.getAllByText('Score 78')).toHaveLength(2)
   })
 
+  it('shows found strategies with their unseen-months result and adopts one', async () => {
+    adoptedNow = []
+    renderAt('/strategies', true)
+    const user = userEvent.setup()
+    expect(
+      await screen.findByText(
+        'On the last 7 months, which it never saw: 48 trades, won 54%, +11.3R after fees.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByText('Held up on new data')).toBeVisible()
+    expect(screen.getByText('Did not hold up')).toBeVisible()
+    expect(screen.getByText(/dips to the 9-candle average/)).toBeVisible()
+    const adopt = screen.getAllByRole('button', { name: 'Adopt' })
+    expect(adopt[1]).toBeDisabled()
+    await user.click(adopt[0])
+    expect(await screen.findByRole('button', { name: 'Stop using' })).toBeVisible()
+    expect(screen.getByText('In use', { selector: 'span' })).toBeVisible()
+  })
+
   it('runs a what-if backtest and shows the result after fees', async () => {
     renderAt('/strategies', true)
     const user = userEvent.setup()
     expect(await screen.findByRole('heading', { name: 'Strategies & Backtest' })).toBeVisible()
+    await user.click(screen.getByRole('tab', { name: 'Test my rules' }))
     expect(await screen.findByText('No runs yet. Your first one appears here.')).toBeVisible()
     await user.click(await screen.findByText(/What if/))
     const trail = await screen.findByLabelText(/Trailing stop distance/)
@@ -929,6 +1058,7 @@ describe('App', () => {
   it('says why a backtest could not run', async () => {
     renderAt('/strategies', true)
     const user = userEvent.setup()
+    await user.click(await screen.findByRole('tab', { name: 'Test my rules' }))
     await user.click(await screen.findByRole('button', { name: 'Run backtest' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Only 10 15m candles are stored for BTCUSD.',
