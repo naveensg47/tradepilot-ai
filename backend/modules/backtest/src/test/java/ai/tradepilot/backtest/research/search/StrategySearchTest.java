@@ -2,11 +2,14 @@ package ai.tradepilot.backtest.research.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.analysis.setup.Bars;
 import ai.tradepilot.backtest.research.engine.CostModel;
 import ai.tradepilot.backtest.research.engine.TradingRules;
+import ai.tradepilot.backtest.research.regime.RegimeLabels;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.strategy.PlaybookRegime;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.EnumMap;
@@ -54,8 +57,10 @@ class StrategySearchTest {
   void searchesTwoYearsOfFiveMinuteCandlesForEveryStyleInUnderAMinute() {
     Map<Timeframe, Bars> history = history(730, 1, Long.MAX_VALUE, 0);
     long started = System.nanoTime();
+    // With regime labels, as a real search runs: every strategy is also tried per market kind.
     StrategySearch.Outcome outcome =
-        search(ResearchSettings.defaults(), history, List.of(TradingStyle.values()));
+        searchWith(
+            ResearchSettings.defaults(), history, labels(history), List.of(TradingStyle.values()));
     long ms = (System.nanoTime() - started) / 1_000_000;
 
     assertThat(outcome.tested()).isGreaterThan(500);
@@ -65,6 +70,90 @@ class StrategySearchTest {
         (double) (w.to().getEpochSecond() - w.split().getEpochSecond())
             / (w.to().getEpochSecond() - w.from().getEpochSecond());
     assertThat(unseenShare).isBetween(0.29, 0.31);
+  }
+
+  @Test
+  void buildsRegimePlaybooksWhosePartsTradeOnlyInTheirMarket() {
+    ResearchSettings settings =
+        new ResearchSettings(2, 30, 20, 10, 2, 20, 3, List.of("XAUTUSD"), null);
+    Map<Timeframe, Bars> history = history(365, 7, Long.MAX_VALUE, 0);
+    Map<Timeframe, byte[]> labels = labels(history);
+
+    StrategySearch.Outcome withLabels =
+        searchWith(settings, history, labels, List.of(TradingStyle.INTRADAY));
+    StrategySearch.Outcome again =
+        searchWith(settings, history, labels, List.of(TradingStyle.INTRADAY));
+    StrategySearch.Outcome without = search(settings, history, List.of(TradingStyle.INTRADAY));
+
+    assertThat(withLabels.tested()).isGreaterThan(without.tested());
+    assertThat(withLabels.playbooks()).isNotEmpty();
+    assertThat(again.playbooks())
+        .extracting(PlaybookResult::id)
+        .containsExactlyElementsOf(
+            withLabels.playbooks().stream().map(PlaybookResult::id).toList());
+    for (PlaybookResult p : withLabels.playbooks()) {
+      assertThat(p.parts()).isNotEmpty();
+      assertThat(p.training().trades()).isGreaterThanOrEqualTo(settings.minTrainingTrades());
+      if (p.trending() != null) {
+        assertThat(p.trending().regime()).isEqualTo(PlaybookRegime.TRENDING);
+        assertThat(p.trending().byRegime())
+            .extracting(RegimeSplit::market)
+            .containsOnly("TRENDING");
+      }
+      if (p.ranging() != null) {
+        assertThat(p.ranging().regime()).isEqualTo(PlaybookRegime.RANGING);
+        assertThat(p.ranging().byRegime()).extracting(RegimeSplit::market).containsOnly("RANGING");
+      }
+      p.parts().forEach(part -> assertThat(part.timeframe()).isEqualTo(p.timeframe()));
+    }
+    // Strategies for every market skip choppy markets, as the live autopilot does.
+    for (CandidateResult c : withLabels.candidates()) {
+      assertThat(c.regime()).isNull();
+      assertThat(c.byRegime()).extracting(RegimeSplit::market).doesNotContain("CHAOTIC");
+    }
+    assertThat(without.playbooks()).isEmpty();
+    assertThat(without.candidates()).allSatisfy(c -> assertThat(c.byRegime()).isEmpty());
+  }
+
+  private static StrategySearch.Outcome searchWith(
+      ResearchSettings settings,
+      Map<Timeframe, Bars> bars,
+      Map<Timeframe, byte[]> labels,
+      List<TradingStyle> styles) {
+    return new StrategySearch(settings)
+        .run(
+            List.of(new StrategySearch.SymbolInput("BTCUSD", bars, COSTS, RULES, labels)),
+            styles,
+            0.5,
+            line -> {});
+  }
+
+  /**
+   * Synthetic regime labels that follow the history's slow drift: up while it rises, down while it
+   * falls, sideways near the turns, and a choppy day every few weeks.
+   */
+  private static Map<Timeframe, byte[]> labels(Map<Timeframe, Bars> history) {
+    Map<Timeframe, byte[]> out = new EnumMap<>(Timeframe.class);
+    history.forEach((tf, bars) -> {
+      byte[] l = new byte[bars.size()];
+      for (int i = 0; i < bars.size(); i++) {
+        long fiveMinute = (bars.openTime(i) - START) / 300;
+        double drift = Math.sin(fiveMinute / 5000.0);
+        MarketRegime regime;
+        if ((fiveMinute / 288) % 20 == 0) {
+          regime = MarketRegime.CHAOTIC;
+        } else if (drift > 0.3) {
+          regime = MarketRegime.TRENDING_UP;
+        } else if (drift < -0.3) {
+          regime = MarketRegime.TRENDING_DOWN;
+        } else {
+          regime = MarketRegime.RANGING;
+        }
+        l[i] = RegimeLabels.code(regime);
+      }
+      out.put(tf, l);
+    });
+    return out;
   }
 
   private static StrategySearch.Outcome search(

@@ -2,6 +2,7 @@ package ai.tradepilot.backtest.research.search;
 
 import ai.tradepilot.backtest.research.engine.SliceStats;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.strategy.PlaybookRegime;
 import ai.tradepilot.common.strategy.SetupFamily;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,12 @@ import java.util.Map;
  * @param quarters quarters with at least three trades
  * @param verdict how it held up
  * @param curve running total in R over the whole history, sampled
+ * @param regime for a regime playbook part (ADR-0032), the only market kind it trades in; {@code
+ *     null} for a strategy that trades in every calm market
+ * @param withTrendOnly in trending markets it only trades in the trend's direction; never {@code
+ *     null}
+ * @param byRegime its results split by the market kind at each signal; empty when the search had no
+ *     regime labels (searches stored before ADR-0032 have {@code null})
  */
 public record CandidateResult(
     String id,
@@ -44,4 +51,16 @@ public record CandidateResult(
     int profitableQuarters,
     int quarters,
     Verdict verdict,
-    List<CurvePoint> curve) {}
+    List<CurvePoint> curve,
+    PlaybookRegime regime,
+    Boolean withTrendOnly,
+    List<RegimeSplit> byRegime) {
+
+  /**
+   * Treats a missing trend rule as "no": results stored before playbooks have none, and a missing
+   * JSON value cannot become a primitive.
+   */
+  public CandidateResult {
+    withTrendOnly = Boolean.TRUE.equals(withTrendOnly);
+  }
+}

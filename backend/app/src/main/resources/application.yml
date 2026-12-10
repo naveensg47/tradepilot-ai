@@ -289,6 +289,8 @@ tradepilot:
     min-holdout-trades: 15
     keep-per-family: 2
     keep-searches: 20
+    # Regime playbooks (ADR-0032): best strategies per market kind tried in combinations; 0 = off.
+    playbook-parts: 3
     # Gold's underlying market shuts Friday 17:00 to Sunday 18:00 New York time; no entries then.
     weekend-closed-symbols: XAUTUSD
     # Stops and targets in price points per instrument. Scalp matches the trader's targets
