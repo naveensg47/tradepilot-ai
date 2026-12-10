@@ -29,6 +29,7 @@ import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.FearGreed;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.context.MarketContextService;
 import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
@@ -39,6 +40,8 @@ import ai.tradepilot.marketdata.InstrumentCatalog;
 import ai.tradepilot.risk.sizing.PositionSizer;
 import ai.tradepilot.signal.Fixtures;
 import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.candidate.DetectedSetup;
+import ai.tradepilot.signal.candidate.SetupDetector;
 import ai.tradepilot.signal.checklist.CheckStatus;
 import ai.tradepilot.signal.checklist.ChecklistItem;
 import ai.tradepilot.signal.checklist.ChecklistScorer;
@@ -50,14 +53,19 @@ import ai.tradepilot.signal.decision.SetupEvaluator;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.levels.LevelCalculator;
-import ai.tradepilot.signal.timeframe.SignalTimeframeService;
+import ai.tradepilot.signal.style.TradingStyleService;
+import ai.tradepilot.signal.style.TradingStyleSettings;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,7 +85,9 @@ class DecisionPipelineTest {
   private final DecisionRepository decisions = mock(DecisionRepository.class);
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final SignalSettings settings = SignalSettings.defaults();
-  private final SignalTimeframeService timeframes = mock(SignalTimeframeService.class);
+  private final TradingStyleService styles = mock(TradingStyleService.class);
+  private final SetupDetector detector = mock(SetupDetector.class);
+  private final MarketHours openAlways = new MarketHours(new MarketHoursSettings(Map.of()));
   private DecisionPipeline pipeline;
   private List<Candle> history;
 
@@ -97,7 +107,9 @@ class DecisionPipelineTest {
             decisions,
             events,
             settings,
-            timeframes,
+            styles,
+            detector,
+            openAlways,
             Clock.fixed(Instant.parse("2026-12-07T10:00:05Z"), ZoneOffset.UTC));
     history = risingHistory(400);
     when(candles.findLatest(eq("BTCUSD"), eq(Timeframe.H1), any(), anyInt())).thenReturn(history);
@@ -105,7 +117,75 @@ class DecisionPipelineTest {
     when(context.derivatives("BTCUSD")).thenReturn(Optional.empty());
     when(context.news("BTCUSD")).thenReturn(MarketNews.none());
     when(instruments.get("BTCUSD")).thenReturn(Fixtures.BTC);
-    when(timeframes.current("BTCUSD")).thenReturn(Timeframe.H1);
+    when(styles.current("BTCUSD")).thenReturn(Timeframe.H1);
+    when(styles.styleOf("BTCUSD")).thenReturn(TradingStyle.SWING);
+    when(styles.settings()).thenReturn(TradingStyleSettings.defaultSettings());
+    when(detector.detect(any(), any(), any(), any()))
+        .thenReturn(
+            Optional.of(new DetectedSetup(Direction.LONG, SetupType.BREAKOUT, "test breakout")));
+  }
+
+  @Test
+  void withoutACodeSetupTheAiIsNotAsked() {
+    regime(MarketRegime.TRENDING_UP);
+    when(detector.detect(any(), any(), any(), any())).thenReturn(Optional.empty());
+
+    Decision decision = pipeline.decide(history.getLast()).orElseThrow();
+
+    assertThat(decision.skipReason()).isEqualTo(SkipReason.NO_CODE_SETUP);
+    verifyNoInteractions(judge);
+  }
+
+  @Test
+  void theAiSeesTheCodeCandidate() {
+    regime(MarketRegime.TRENDING_UP);
+    when(judge.judge(any())).thenReturn(new JudgeResult.Unavailable("AI_DISABLED", "No key", null));
+
+    pipeline.decide(history.getLast());
+
+    verify(judge)
+        .judge(
+            argThat(request ->
+                request.candidate() != null
+                    && request.candidate().direction() == Direction.LONG
+                    && request.candidate().style().equals("SWING")
+                    && request.candidate().stop() != null));
+  }
+
+  @Test
+  void aClosedMarketIsSkippedBeforeAnything() {
+    pipeline =
+        new DecisionPipeline(
+            candles,
+            new IndicatorCalculator(IndicatorSettings.defaults()),
+            regimes,
+            context,
+            judge,
+            new SetupEvaluator(settings, new LevelCalculator(settings), new PositionSizer()),
+            new ChecklistScorer(),
+            calendar,
+            instruments,
+            decisions,
+            events,
+            settings,
+            styles,
+            detector,
+            new MarketHours(
+                new MarketHoursSettings(
+                    Map.of(
+                        "BTCUSD",
+                        new MarketHoursSettings.WeeklyClosure(
+                            ZoneId.of("UTC"),
+                            DayOfWeek.MONDAY,
+                            LocalTime.MIDNIGHT,
+                            DayOfWeek.SUNDAY,
+                            LocalTime.of(23, 59))))),
+            Clock.systemUTC());
+
+    Decision decision = pipeline.decide(history.getLast()).orElseThrow();
+
+    assertThat(decision.skipReason()).isEqualTo(SkipReason.MARKET_CLOSED);
+    verifyNoInteractions(judge, candles);
   }
 
   @Test
@@ -245,7 +325,7 @@ class DecisionPipelineTest {
 
   @Test
   void closesOfOtherCandleSizesAreIgnored() {
-    when(timeframes.current("BTCUSD")).thenReturn(Timeframe.M15);
+    when(styles.current("BTCUSD")).thenReturn(Timeframe.M15);
 
     pipeline.onCandleClosed(new CandleClosedEvent(history.getLast(), Instant.now()));
 
@@ -268,7 +348,9 @@ class DecisionPipelineTest {
             decisions,
             events,
             settings,
-            timeframes,
+            styles,
+            detector,
+            openAlways,
             Clock.systemUTC());
     when(judge.judge(any())).thenReturn(new JudgeResult.Unavailable("AI_DISABLED", "No key", null));
 

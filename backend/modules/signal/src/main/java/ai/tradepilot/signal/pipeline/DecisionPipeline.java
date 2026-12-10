@@ -4,6 +4,7 @@ import ai.tradepilot.analysis.indicator.IndicatorCalculator;
 import ai.tradepilot.analysis.indicator.IndicatorSeries;
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
 import ai.tradepilot.analysis.judge.AiCallInfo;
+import ai.tradepilot.analysis.judge.CodeCandidate;
 import ai.tradepilot.analysis.judge.JudgeResult;
 import ai.tradepilot.analysis.judge.SetupJudge;
 import ai.tradepilot.analysis.judge.SetupJudgement;
@@ -17,6 +18,7 @@ import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.context.MarketContextService;
 import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
@@ -25,6 +27,8 @@ import ai.tradepilot.marketdata.CandleRepository;
 import ai.tradepilot.marketdata.ConditionalOnMarketDataEnabled;
 import ai.tradepilot.marketdata.InstrumentCatalog;
 import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.candidate.DetectedSetup;
+import ai.tradepilot.signal.candidate.SetupDetector;
 import ai.tradepilot.signal.checklist.Checklist;
 import ai.tradepilot.signal.checklist.ChecklistInputs;
 import ai.tradepilot.signal.checklist.ChecklistScorer;
@@ -37,7 +41,8 @@ import ai.tradepilot.signal.decision.SetupEvaluator;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.decision.TradeSignal;
-import ai.tradepilot.signal.timeframe.SignalTimeframeService;
+import ai.tradepilot.signal.style.StyleProfile;
+import ai.tradepilot.signal.style.TradingStyleService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -55,15 +60,20 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 /**
- * Runs once per instrument per close of its chosen candle size (15 min, 1 hour or 4 hours,
- * ADR-0025) and records exactly one decision (HLD "Autopilot decision pipeline", Phase 2a part):
+ * Runs once per instrument per close of its trading style's candle size (Scalp 5 min, Intraday 15
+ * min, Swing 1 hour, ADR-0029) and records exactly one decision (HLD "Autopilot decision
+ * pipeline"):
  *
  * <ol>
- *   <li>load ~90 days of candles and compute indicators;
+ *   <li>skip while the instrument's underlying market is closed (gold at the weekend), no AI call;
+ *   <li>load candles and compute indicators;
  *   <li>label the regime; <b>chaotic means stay out</b>, without an AI call;
- *   <li>fetch funding and open interest;
- *   <li>ask the AI to judge the setup;
- *   <li>apply the code rules: levels, reward-to-risk, size;
+ *   <li>look for a code candidate (pullback, breakout, range reversal) and check its stop and
+ *       reward with the style's rules; <b>no candidate means no AI call</b> ({@code NO_CODE_SETUP})
+ *       or the rule's own skip reason;
+ *   <li>fetch funding, open interest, news and sentiment;
+ *   <li>ask the AI to confirm or reject the candidate;
+ *   <li>apply the code rules again to the AI's verdict: levels, reward-to-risk, size;
  *   <li>score the plan against the pre-trade checklist (Phase 2b, ADR-0020);
  *   <li>store the decision, taken or skipped, and publish events.
  * </ol>
@@ -98,7 +108,9 @@ public class DecisionPipeline {
   private final DecisionRepository decisions;
   private final ApplicationEventPublisher events;
   private final SignalSettings settings;
-  private final SignalTimeframeService timeframes;
+  private final TradingStyleService styles;
+  private final SetupDetector detector;
+  private final MarketHours marketHours;
   private final Clock clock;
 
   /**
@@ -114,7 +126,9 @@ public class DecisionPipeline {
    * @param decisions decision store
    * @param events event publisher
    * @param settings signal settings
-   * @param timeframes each instrument's chosen signal candle size
+   * @param styles each instrument's trading style
+   * @param detector code setup detector
+   * @param marketHours weekly market closures (gold weekend pause)
    * @param clock time source
    */
   public DecisionPipeline(
@@ -130,7 +144,9 @@ public class DecisionPipeline {
       DecisionRepository decisions,
       ApplicationEventPublisher events,
       SignalSettings settings,
-      SignalTimeframeService timeframes,
+      TradingStyleService styles,
+      SetupDetector detector,
+      MarketHours marketHours,
       Clock clock) {
     this.candles = candles;
     this.indicators = indicators;
@@ -144,7 +160,9 @@ public class DecisionPipeline {
     this.decisions = decisions;
     this.events = events;
     this.settings = settings;
-    this.timeframes = timeframes;
+    this.styles = styles;
+    this.detector = detector;
+    this.marketHours = marketHours;
     this.clock = clock;
   }
 
@@ -157,7 +175,7 @@ public class DecisionPipeline {
   @EventListener
   public void onCandleClosed(CandleClosedEvent event) {
     Candle closed = event.candle();
-    Timeframe chosen = timeframes.current(closed.symbol());
+    Timeframe chosen = styles.current(closed.symbol());
     if (closed.timeframe() != chosen) {
       log.debug(
           "Ignoring {} {} close: signals use {} candles",
@@ -194,6 +212,12 @@ public class DecisionPipeline {
       return Optional.empty();
     }
     Draft draft = new Draft(closed);
+    Instant closeTime = closed.openTime().plus(closed.timeframe().duration());
+    Optional<String> closedMarket = marketHours.closedReason(symbol, closeTime);
+    if (closedMarket.isPresent()) {
+      return Optional.of(
+          record(draft.skip(SkipReason.MARKET_CLOSED, closedMarket.get()), MarketNews.none()));
+    }
     List<Candle> history =
         candles.findLatest(symbol, closed.timeframe(), closed.closeTime(), settings.lookbackBars());
     if (history.size() < indicators.settings().minBars()) {
@@ -218,6 +242,39 @@ public class DecisionPipeline {
               MarketNews.none()));
     }
 
+    TradingStyle style = styles.styleOf(symbol);
+    StyleProfile profile = styles.settings().profile(style);
+    Instrument instrument;
+    try {
+      instrument = instruments.get(symbol);
+    } catch (RuntimeException e) {
+      log.warn("Instrument {} unavailable: {}", symbol, e.getMessage());
+      return Optional.of(
+          record(draft.skip(SkipReason.INSTRUMENT_UNAVAILABLE, e.getMessage()), MarketNews.none()));
+    }
+    IndicatorSnapshot previous =
+        series.lastIndex() > 1 ? series.snapshotAt(series.lastIndex() - 1) : null;
+    Optional<DetectedSetup> detected =
+        detector.detect(regime.regime(), closed, draft.indicators, previous);
+    if (detected.isEmpty()) {
+      return Optional.of(
+          record(
+              draft.skip(
+                  SkipReason.NO_CODE_SETUP,
+                  "No %s setup on this candle (no pullback, breakout or range edge); AI not asked"
+                      .formatted(style.name().toLowerCase(java.util.Locale.ROOT))),
+              MarketNews.none()));
+    }
+    Evaluation precheck = precheck(detected.get(), draft, instrument, profile);
+    if (precheck instanceof Evaluation.Rejected r) {
+      log.info("{} code candidate {} rejected before AI: {}", symbol, detected.get(), r.detail());
+      return Optional.of(
+          record(
+              draft.skip(r.reason(), detected.get().reason() + "; " + r.detail()),
+              MarketNews.none()));
+    }
+    TradeSignal plan = ((Evaluation.Accepted) precheck).signal();
+
     draft.derivatives = context.derivatives(symbol).orElse(null);
     MarketNews news = context.news(symbol);
     List<Candle> recent =
@@ -231,7 +288,16 @@ public class DecisionPipeline {
             draft.indicators,
             draft.derivatives,
             recent,
-            news);
+            news,
+            new CodeCandidate(
+                style.name(),
+                plan.direction(),
+                plan.setupType(),
+                detected.get().reason(),
+                plan.levels().entry(),
+                plan.levels().stop(),
+                plan.levels().target1(),
+                plan.levels().rewardToRisk()));
 
     JudgeResult result = judge.judge(request);
     draft.promptVersion = SetupPromptBuilder.PROMPT_VERSION;
@@ -239,11 +305,41 @@ public class DecisionPipeline {
         history.size() > OI_PRICE_LOOKBACK
             ? history.get(history.size() - 1 - OI_PRICE_LOOKBACK).close()
             : null;
-    return Optional.of(record(evaluate(draft, result), news));
+    return Optional.of(record(evaluate(draft, result, instrument, profile), news));
+  }
+
+  /**
+   * Checks a code candidate with the style's rules before any AI call, as if the AI agreed at the
+   * style's minimum conviction.
+   */
+  private Evaluation precheck(
+      DetectedSetup setup, Draft draft, Instrument instrument, StyleProfile profile) {
+    SetupJudgement asIfAgreed =
+        new SetupJudgement(
+            true,
+            setup.direction(),
+            setup.setupType(),
+            profile.minConviction(),
+            "-",
+            setup.reason(),
+            List.of(),
+            null);
+    try {
+      return evaluator.evaluate(
+          asIfAgreed,
+          draft.regime.regime(),
+          draft.indicators,
+          draft.closed.close(),
+          instrument,
+          profile);
+    } catch (IllegalArgumentException e) {
+      return new Evaluation.Rejected(SkipReason.LOW_REWARD_TO_RISK, e.getMessage());
+    }
   }
 
   /** Turns the AI result into a decision draft through the code rules. */
-  private Decision evaluate(Draft draft, JudgeResult result) {
+  private Decision evaluate(
+      Draft draft, JudgeResult result, Instrument instrument, StyleProfile profile) {
     return switch (result) {
       case JudgeResult.Unavailable u -> {
         draft.aiCall = u.call();
@@ -252,20 +348,14 @@ public class DecisionPipeline {
       case JudgeResult.Judged j -> {
         draft.aiCall = j.call();
         draft.judgement = j.judgement();
-        Instrument instrument;
-        try {
-          instrument = instruments.get(draft.closed.symbol());
-        } catch (RuntimeException e) {
-          log.warn("Instrument {} unavailable: {}", draft.closed.symbol(), e.getMessage());
-          yield draft.skip(SkipReason.INSTRUMENT_UNAVAILABLE, e.getMessage());
-        }
         Evaluation evaluation =
             evaluator.evaluate(
                 j.judgement(),
                 draft.regime.regime(),
                 draft.indicators,
                 draft.closed.close(),
-                instrument);
+                instrument,
+                profile);
         yield switch (evaluation) {
           case Evaluation.Accepted a -> draft.signal(a.signal().withChecklist(score(draft, a)));
           case Evaluation.Rejected r -> draft.skip(r.reason(), r.detail());

@@ -81,9 +81,9 @@ tradepilot:
     # spot gold. Add more comma-separated Delta symbols here; candles, analysis and live prices all
     # follow this one list.
     symbols: BTCUSD,XAUTUSD
-    # Candle sizes stored and announced on close (ADR-0025). Each instrument's signals use one of
-    # them, chosen in Settings > Signals; the others feed the chart and the target check.
-    timeframes: 15m,1h,4h
+    # Candle sizes stored and announced on close (ADR-0025, ADR-0029). Each instrument's trading
+    # style picks one for its signals (Scalp 5m, Intraday 15m, Swing 1h); the others feed the chart.
+    timeframes: 5m,15m,1h,4h
     # The regime classifier compares volatility with ~90 days of candles; shorter stored history is
     # topped up once at startup (plus 300 candles of indicator warm-up per size).
     backfill-days: 90
@@ -132,11 +132,46 @@ tradepilot:
     reference-equity: 10000
     risk-pct: 0.5
     max-leverage: 5
-    # Signal candle size until someone chooses in Settings > Signals (ADR-0025). BTC on 15 minutes for
-    # quick 200-point moves, gold on 1 hour; 96 + 24 AI calls a day fit the $5 daily AI budget.
-    default-timeframe: 1h
-    default-timeframes:
-      BTCUSD: 15m
+    # Trading styles (ADR-0029), chosen per instrument in Settings > Signals. Each style sets the
+    # candle size and the stop/target rules; risk limits are the same for all. Code looks for a
+    # setup first and only then asks the AI, so 5-minute candles still fit the $5 daily AI budget.
+    styles:
+      default-style: SCALP
+      profiles:
+        SCALP:
+          timeframe: 5m
+          min-conviction: 3
+          min-reward-to-risk: 1.2
+          stop-buffer-atr: 0.2
+          min-stop-atr: 0.75
+          max-stop-atr: 2.5
+          # First target in price points; the runner aims for 2x with a trailing stop.
+          target-points:
+            BTCUSD: 200
+            XAUTUSD: 10
+        INTRADAY:
+          timeframe: 15m
+          min-conviction: 3
+          min-reward-to-risk: 1.5
+          stop-buffer-atr: 0.25
+          min-stop-atr: 1.0
+          max-stop-atr: 2.5
+        SWING:
+          timeframe: 1h
+          min-conviction: 3
+          min-reward-to-risk: 1.5
+          stop-buffer-atr: 0.25
+          min-stop-atr: 1.0
+          max-stop-atr: 3.0
+    # Gold weekend pause (ADR-0029): Delta's gold perpetual trades all weekend, real gold does not.
+    market-hours:
+      weekly:
+        XAUTUSD:
+          zone: America/New_York
+          close-day: FRIDAY
+          close-time: "17:00"
+          open-day: SUNDAY
+          open-time: "18:00"
     # Target check (ADR-0025): the trader's own target in price points, before fees.
     target-check:
       points:
