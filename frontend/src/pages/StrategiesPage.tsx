@@ -33,6 +33,7 @@ import {
 import { assetName } from '../lib/decisions'
 import { formatClock } from '../lib/discipline'
 import { TIMEFRAME_LABELS } from '../lib/signals'
+import { StrategyFinder } from './StrategyFinder'
 
 /** Query key of the past runs. */
 const RUNS_KEY = ['backtests'] as const
@@ -48,12 +49,77 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && !(error instanceof ApiError) ? error.message : fallback
 }
 
+/** The page's two tabs. */
+type Tab = 'find' | 'test'
+
 /**
- * Strategies & Backtest (/strategies, Phase 3a, ADR-0027): replay past prices through the
- * autopilot's own rules with fees, try "what if" changes without touching the live settings, and
- * reopen past runs. A run never calls the AI.
+ * Strategies & Backtest (/strategies). "Find strategies" (Phase 3c, ADR-0030) searches one to two
+ * years of prices for strategies that held up on months they never saw, and adopts one per
+ * instrument and style. "Test my rules" (Phase 3a, ADR-0027) replays past prices through the
+ * autopilot's own rules with fees and "what if" changes. Neither calls the AI or changes a live
+ * setting on its own.
  */
 export function StrategiesPage() {
+  const [tab, setTab] = useState<Tab>('find')
+  const timeframes = useQuery({
+    queryKey: ['signals', 'timeframes'],
+    queryFn: fetchSignalTimeframes,
+  })
+  const live = useQuery({ queryKey: ['backtests', 'live-strategy'], queryFn: fetchLiveStrategy })
+  const tabClass = (t: Tab) =>
+    `rounded-md px-3 py-1.5 text-sm font-medium ${
+      tab === t ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'
+    }`
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Strategies &amp; Backtest</h1>
+        <p className="mt-1 max-w-3xl text-sm text-slate-300">
+          Find strategies that worked on BTC and gold over the last one to two years, or replay your
+          own rules. Both use Delta&apos;s fees, cost nothing, use no AI and never change your live
+          settings unless you adopt a strategy.
+        </p>
+      </div>
+      <div role="tablist" className="inline-flex gap-1 rounded-lg border border-slate-800 p-1">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'find'}
+          onClick={() => setTab('find')}
+          className={tabClass('find')}
+        >
+          Find strategies
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'test'}
+          onClick={() => setTab('test')}
+          className={tabClass('test')}
+        >
+          Test my rules
+        </button>
+      </div>
+      {tab === 'find' ? (
+        timeframes.data ? (
+          <StrategyFinder
+            symbols={timeframes.data.instruments.map((r) => r.symbol)}
+            riskPct={live.data?.riskPct ?? 0.5}
+          />
+        ) : (
+          <p className="text-slate-400">
+            {timeframes.isError ? 'Could not load the instruments.' : 'Loading…'}
+          </p>
+        )
+      ) : (
+        <BacktestTab />
+      )}
+    </div>
+  )
+}
+
+/** Test my rules: the Phase 3a backtest form, past runs and results. */
+function BacktestTab() {
   const queryClient = useQueryClient()
   const timeframes = useQuery({
     queryKey: ['signals', 'timeframes'],
@@ -78,14 +144,6 @@ export function StrategiesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Strategies &amp; Backtest</h1>
-        <p className="mt-1 max-w-3xl text-sm text-slate-300">
-          Replay past prices through the autopilot&apos;s own rules, with Delta&apos;s fees, and see
-          what would have happened. It costs nothing, uses no AI and never changes your live
-          settings.
-        </p>
-      </div>
       <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
         <PastRuns
           runs={runs.data}
