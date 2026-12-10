@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One strategy found by a search, with its results (ADR-0029).
+ * One strategy found by a search, with its results (ADR-0030).
  *
  * @param id stable fingerprint of the rules; the same rules always get the same id
  * @param symbol instrument

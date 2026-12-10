@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * Where long candle history for research comes from, bound from {@code
- * tradepilot.exchange.delta-history.*} (Phase 3c, ADR-0029).
+ * tradepilot.exchange.delta-history.*} (Phase 3c, ADR-0030).
  *
  * <p>The default is Delta India's real-market API, called without a key: candle history is public,
  * it goes back much further than the testnet's, and it is the market the strategies are meant for.

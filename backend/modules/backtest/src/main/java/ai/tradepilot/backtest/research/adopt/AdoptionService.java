@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Adopting a strategy found by a search for one instrument and style, and stopping its use (Phase
- * 3c, ADR-0029). Also the {@link AdoptedStrategies} port the live pipeline reads.
+ * 3c, ADR-0030). Also the {@link AdoptedStrategies} port the live pipeline reads.
  *
  * <p>Only one strategy per instrument and style is in use; adopting another replaces it, and the
  * old one is kept with the time it was replaced. A strategy that failed on unseen months cannot be

@@ -28,7 +28,7 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /**
- * The strategy search itself, as a pure function of candles and settings (ADR-0029). No AI calls,
+ * The strategy search itself, as a pure function of candles and settings (ADR-0030). No AI calls,
  * no database.
  *
  * <p>For each instrument the history is split in two: the older {@code 100 - holdoutPct}% is the

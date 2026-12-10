@@ -40,7 +40,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Starts strategy searches in the background, one at a time, and stores what they find (Phase 3c,
- * ADR-0029).
+ * ADR-0030).
  *
  * <p>A search first tops up the research history (one to two years of real-market candles; the
  * first time this downloads a few hundred pages and takes a few minutes), then runs {@link

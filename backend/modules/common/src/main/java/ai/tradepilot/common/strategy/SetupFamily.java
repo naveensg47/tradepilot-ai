@@ -1,7 +1,7 @@
 package ai.tradepilot.common.strategy;
 
 /**
- * The kinds of code-detected setups a strategy can trade (Phase 3c, ADR-0029). Each family has a
+ * The kinds of code-detected setups a strategy can trade (Phase 3c, ADR-0030). Each family has a
  * small set of numeric parameters; {@code SetupRules} in the backtest module defines them exactly.
  */
 public enum SetupFamily {

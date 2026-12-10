@@ -8,7 +8,7 @@ import java.time.ZonedDateTime;
 
 /**
  * The discipline limits and market hours a research replay must respect, so a strategy is judged on
- * the trades the autopilot would really be allowed to take (ADR-0029).
+ * the trades the autopilot would really be allowed to take (ADR-0030).
  *
  * @param maxTradesPerDay entries allowed per trading day
  * @param dailyLossR losses in R after which no more entries that day ({@code dailyLossPct /

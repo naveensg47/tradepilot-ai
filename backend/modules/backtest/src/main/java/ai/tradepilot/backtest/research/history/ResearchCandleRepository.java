@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-/** Storage of research candles and of how far back the backfill has asked (ADR-0029). */
+/** Storage of research candles and of how far back the backfill has asked (ADR-0030). */
 public interface ResearchCandleRepository {
 
   /**

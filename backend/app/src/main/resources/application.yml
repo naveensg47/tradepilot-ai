@@ -54,7 +54,7 @@ tradepilot:
       max-failures: 5
       lockout: 15m
   exchange:
-    # Strategy research history (ADR-0029): real-market public candles, no key, never traded on.
+    # Strategy research history (ADR-0030): real-market public candles, no key, never traded on.
     delta-history:
       base-url: ${DELTA_HISTORY_BASE_URL:https://api.india.delta.exchange}
       requests-per-second: 4
@@ -280,7 +280,7 @@ tradepilot:
     # Longest range; candles older than tradepilot.marketdata.backfill-days are not stored.
     max-days: 365
     keep-runs: 50
-  # Strategy search (ADR-0029): code-only, no AI calls. Chooses strategies on the older months and
+  # Strategy search (ADR-0030): code-only, no AI calls. Chooses strategies on the older months and
   # judges them on the newest holdout-pct% of the history, which played no part in choosing.
   research:
     max-years: 2

@@ -1,7 +1,7 @@
 package ai.tradepilot.backtest.research.engine;
 
 /**
- * Trading costs of a research trade, as fractions (ADR-0029). The entry is a market order at the
+ * Trading costs of a research trade, as fractions (ADR-0030). The entry is a market order at the
  * next candle's open (taker fee and slippage); a target is a resting limit order (maker fee, no
  * slippage); stops and time exits are market orders (taker fee and slippage). Tax is charged on
  * every fee (18% GST on Delta India).

@@ -6,7 +6,7 @@ import java.util.Map;
 
 /**
  * The entry rules of every {@link SetupFamily}, as pure functions of candles up to the signal
- * candle (ADR-0029). The search and, later, live code use the same definitions, so a strategy that
+ * candle (ADR-0030). The search and, later, live code use the same definitions, so a strategy that
  * passed the search trades the same way live.
  *
  * <ul>

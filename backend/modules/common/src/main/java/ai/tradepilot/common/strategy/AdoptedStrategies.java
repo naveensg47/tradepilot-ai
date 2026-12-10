@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Read port for the strategies a trader adopted from a strategy search (Phase 3c, ADR-0029). It
+ * Read port for the strategies a trader adopted from a strategy search (Phase 3c, ADR-0030). It
  * lives in {@code common} so the live signal pipeline can read adoptions without depending on the
  * backtest module.
  */

@@ -12,7 +12,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Strategy search settings, under {@code tradepilot.research} (Phase 3c, ADR-0029).
+ * Strategy search settings, under {@code tradepilot.research} (Phase 3c, ADR-0030).
  *
  * @param maxYears longest history a search may use
  * @param holdoutPct newest share of the history kept unseen while choosing, then used to test

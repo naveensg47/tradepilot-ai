@@ -4,7 +4,7 @@ import ai.tradepilot.backtest.research.history.HistoryCoverage;
 import java.util.List;
 
 /**
- * What a finished strategy search found (ADR-0029).
+ * What a finished strategy search found (ADR-0030).
  *
  * @param coverage history used per instrument and candle size
  * @param windows training and unseen months per instrument

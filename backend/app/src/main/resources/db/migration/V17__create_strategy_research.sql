@@ -1,4 +1,4 @@
--- Phase 3c (ADR-0029): strategy research. Long candle history from the real market's public API,
+-- Phase 3c (ADR-0030): strategy research. Long candle history from the real market's public API,
 -- strategy searches over it, and the strategies a trader adopted from a search.
 -- (V16 is taken by the trading-style work.)
 

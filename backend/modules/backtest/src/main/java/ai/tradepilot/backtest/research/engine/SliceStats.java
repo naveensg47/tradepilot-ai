@@ -3,7 +3,7 @@ package ai.tradepilot.backtest.research.engine;
 import java.util.List;
 
 /**
- * Headline numbers of research trades in one time window, all after fees and in R (ADR-0029).
+ * Headline numbers of research trades in one time window, all after fees and in R (ADR-0030).
  *
  * @param trades trades entered in the window
  * @param wins trades with a positive result

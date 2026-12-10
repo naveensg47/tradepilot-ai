@@ -1,7 +1,7 @@
 package ai.tradepilot.backtest.research.engine;
 
 /**
- * How a research trade ends (ADR-0029): a fixed stop and target in price points (how the trader
+ * How a research trade ends (ADR-0030): a fixed stop and target in price points (how the trader
  * thinks: "gold 10 points, BTC 200 points"), an optional move of the stop to the entry once the
  * trade is {@code breakEvenAtR} in profit, and a time limit.
  *

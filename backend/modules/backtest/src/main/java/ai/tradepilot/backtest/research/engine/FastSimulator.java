@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Replays one strategy over {@link Bars} quickly, for the strategy search (ADR-0029).
+ * Replays one strategy over {@link Bars} quickly, for the strategy search (ADR-0030).
  *
  * <p>Rules, chosen to never flatter a strategy:
  *

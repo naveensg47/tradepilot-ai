@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Port for long candle history used by research (strategy search, Phase 3c, ADR-0029). It is kept
+ * Port for long candle history used by research (strategy search, Phase 3c, ADR-0030). It is kept
  * apart from {@link ExchangeGateway} on purpose: trading talks to the testnet, while history comes
  * from the real market's public candles, which go back further and are the prices the strategies
  * will eventually trade.

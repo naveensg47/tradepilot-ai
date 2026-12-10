@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Loads research history from the {@link HistoricalCandleSource} into {@code research_candle}
- * (ADR-0029): older candles down to the asked start (once; an instrument's history begins at its
+ * (ADR-0030): older candles down to the asked start (once; an instrument's history begins at its
  * listing), and newer candles up to the last closed one. Work is stored in chunks of about 30 days,
  * so a stopped backfill resumes where it was.
  */

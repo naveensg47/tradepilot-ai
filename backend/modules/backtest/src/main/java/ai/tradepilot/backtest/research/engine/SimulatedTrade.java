@@ -1,7 +1,7 @@
 package ai.tradepilot.backtest.research.engine;
 
 /**
- * One trade of a research replay (ADR-0029).
+ * One trade of a research replay (ADR-0030).
  *
  * @param direction {@code +1} long, {@code -1} short
  * @param entryTime entry time, epoch seconds

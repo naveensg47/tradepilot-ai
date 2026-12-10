@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Candles as plain arrays of {@code double}, for the strategy search (ADR-0029).
+ * Candles as plain arrays of {@code double}, for the strategy search (ADR-0030).
  *
  * <p>The search runs thousands of replays over up to two years of candles, so it works on primitive
  * arrays instead of {@code BigDecimal} candle objects: about a hundred times faster. Money is still

@@ -9,7 +9,7 @@ import java.util.Objects;
 
 /**
  * A strategy the trader picked from a strategy search to use for one instrument and trading style
- * (Phase 3c, ADR-0029). Live code may read it to prefer its setup family, candle size and stop and
+ * (Phase 3c, ADR-0030). Live code may read it to prefer its setup family, candle size and stop and
  * target distances over the style's defaults.
  *
  * @param id adoption id

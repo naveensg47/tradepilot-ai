@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@link HistoricalCandleSource} over Delta's public {@code /v2/history/candles} (Phase 3c,
- * ADR-0029). It has its own unsigned {@link DeltaRestClient} pointed at {@link
+ * ADR-0030). It has its own unsigned {@link DeltaRestClient} pointed at {@link
  * DeltaHistoryProperties#baseUrl()}, so research history can come from the real market while
  * trading stays on the testnet.
  *

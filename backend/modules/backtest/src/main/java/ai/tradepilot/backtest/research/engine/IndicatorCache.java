@@ -5,7 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Indicators over one {@link Bars} series, each computed once and kept (ADR-0029). Every value at
+ * Indicators over one {@link Bars} series, each computed once and kept (ADR-0030). Every value at
  * index {@code i} uses candles up to and including {@code i} only, so a rule reading index {@code
  * i} never sees the future. Values before an indicator has enough candles are {@code NaN}.
  */

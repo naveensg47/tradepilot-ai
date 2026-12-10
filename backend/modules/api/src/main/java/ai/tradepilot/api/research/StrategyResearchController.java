@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Strategy research (Phase 3c, ADR-0029): start a search over one to two years of candles, follow
+ * Strategy research (Phase 3c, ADR-0030): start a search over one to two years of candles, follow
  * it, read what it found, and adopt a found strategy for an instrument and style. A search never
  * calls the AI and never changes a live setting; adopting is the trader's explicit choice.
  */
