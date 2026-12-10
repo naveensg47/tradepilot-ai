@@ -3,6 +3,7 @@ import type {
   ExitReason,
   ManagementStage,
   Trade,
+  TradePlan,
   TradeStatus,
   TradingMode,
 } from '../api/autopilotTypes'
@@ -114,6 +115,9 @@ export function planLine(trade: Trade, nowMillis = Date.now()): string | null {
   }
   const target = formatPrice(plan.target1)
   const stop = formatPrice(plan.stopNow)
+  if (plan.exitPlan !== 'STANDARD' && plan.stage !== 'EXITING') {
+    return strategyPlanLine(plan, target, stop, nowMillis)
+  }
   switch (plan.stage) {
     case 'INITIAL': {
       if (plan.target1HitAt) {
@@ -140,6 +144,26 @@ export function planLine(trade: Trade, nowMillis = Date.now()): string | null {
       return `Closing at market${why ? `: ${why}` : ''}. Delta confirms within about 20 seconds.`
     }
   }
+}
+
+/**
+ * The plan of an adopted strategy's trade (ADR-0031): the stop and take-profit stay on Delta as
+ * placed, the stop may move to the entry once, and the trade closes at the strategy's time limit.
+ */
+function strategyPlanLine(
+  plan: TradePlan,
+  target: string,
+  stop: string,
+  nowMillis: number,
+): string {
+  const closes = `The strategy closes the trade at ${formatClock(plan.timeStopAt, nowMillis)} if the stop or take-profit has not been hit by then.`
+  if (plan.exitPlan === 'FIXED_BREAK_EVEN' && plan.stage === 'INITIAL') {
+    return `Next: at ${target} the stop moves to the entry price. ${closes}`
+  }
+  if (plan.stage === 'BREAK_EVEN') {
+    return `The stop is at the entry price (${stop}). ${closes}`
+  }
+  return `Stop and take-profit stay as placed. ${closes}`
 }
 
 /**

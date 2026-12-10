@@ -161,8 +161,17 @@ export type ExitReason =
 /** Where the trade manager has an open trade (ADR-0026). */
 export type ManagementStage = 'INITIAL' | 'BREAK_EVEN' | 'TRAILING' | 'EXITING'
 
+/**
+ * Which exits the trade manager follows (ADR-0031): STANDARD for the trading style's own trades;
+ * FIXED or FIXED_BREAK_EVEN for an adopted strategy's trade, whose stop and target stay as placed
+ * and which closes at its time limit (FIXED_BREAK_EVEN also moves the stop to the entry once, at
+ * target1).
+ */
+export type ExitPlan = 'STANDARD' | 'FIXED' | 'FIXED_BREAK_EVEN'
+
 /** The trade manager's plan for an open trade. Prices are decimal strings. */
 export interface TradePlan {
+  exitPlan: ExitPlan
   stage: ManagementStage
   /** Stop-loss on Delta now; only ever moves in the trade's favour. */
   stopNow: string

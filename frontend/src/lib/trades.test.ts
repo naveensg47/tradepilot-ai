@@ -44,6 +44,7 @@ function trade(overrides: Partial<Trade> = {}): Trade {
 /** The manager's plan for a 4-contract trade, overridable per test. */
 function plan(overrides: Partial<TradePlan> = {}): TradePlan {
   return {
+    exitPlan: 'STANDARD',
     stage: 'INITIAL',
     stopNow: '95000',
     target1: '97000',
@@ -116,6 +117,23 @@ describe('trades', () => {
       'Closing at market: you asked to close it. Delta confirms within about 20 seconds.',
     )
     expect(planLine(trade({ plan: plan() }), now)).toBeNull()
+  })
+
+  it("words an adopted strategy's fixed exits", () => {
+    const now = Date.parse('2026-12-09T12:00:00Z')
+    const open = (p: Partial<TradePlan>) => trade({ status: 'OPEN', plan: plan(p) })
+    expect(planLine(open({ exitPlan: 'FIXED' }), now)).toMatch(
+      /^Stop and take-profit stay as placed\. The strategy closes the trade at .* if the stop or take-profit has not been hit by then\.$/,
+    )
+    expect(planLine(open({ exitPlan: 'FIXED_BREAK_EVEN' }), now)).toMatch(
+      /^Next: at 97,000(\.00)? the stop moves to the entry price\./,
+    )
+    expect(
+      planLine(open({ exitPlan: 'FIXED_BREAK_EVEN', stage: 'BREAK_EVEN', stopNow: '96000' }), now),
+    ).toMatch(/^The stop is at the entry price \(96,000(\.00)?\)\./)
+    expect(
+      planLine(open({ exitPlan: 'FIXED', stage: 'EXITING', exitReason: 'TIME_STOP' }), now),
+    ).toMatch(/^Closing at market/)
   })
 
   it('shows the stop on Delta now and when Close applies', () => {

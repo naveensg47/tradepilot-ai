@@ -155,6 +155,7 @@ const DETAIL: DecisionDetail = {
     resultR: '-1.00',
     maxFavourableR: '1.20',
     maxAdverseR: '-1.05',
+    adoptedStrategy: null,
   },
   tracker: [
     { type: 'ACTIVATED', price: '67000.5', at: '2026-12-07T11:02:00Z', source: 'LIVE' },
@@ -275,6 +276,7 @@ const TRADES: Trade[] = [
     openedAt: '2026-12-08T11:05:00Z',
     closedAt: null,
     plan: {
+      exitPlan: 'STANDARD',
       stage: 'BREAK_EVEN',
       stopNow: '96096',
       target1: '97000',
