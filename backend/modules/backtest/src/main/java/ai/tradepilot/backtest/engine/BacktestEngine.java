@@ -19,6 +19,8 @@ import ai.tradepilot.risk.discipline.DisciplineSettings;
 import ai.tradepilot.risk.discipline.TradeLedger.ClosedTrade;
 import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.risk.sizing.PositionSizer;
+import ai.tradepilot.signal.candidate.DetectedSetup;
+import ai.tradepilot.signal.candidate.SetupDetector;
 import ai.tradepilot.signal.decision.Evaluation;
 import ai.tradepilot.signal.decision.SetupEvaluator;
 import ai.tradepilot.signal.levels.LevelCalculator;
@@ -40,13 +42,13 @@ import org.springframework.stereotype.Component;
 /**
  * Replays stored candles through the autopilot's own rules (ADR-0027).
  *
- * <p>At every signal candle close: a trade idea (from code rules or the AI's recorded signal) goes
- * through the discipline limits ({@link DisciplineRules}), then the signal rules ({@link
- * SetupEvaluator}: counter-trend, reward-to-risk) and is sized on the simulated balance. The entry
- * is a limit order at the close that waits one candle, as the bracket order does. An open trade is
- * managed on the finest stored candles with the trade manager's rules ({@link StopRules}): half off
- * at target 1 and the stop to break-even, a trailing stop at candle closes, a time stop, and an
- * early exit when the idea turns the other way.
+ * <p>At every signal candle close: a trade idea (from the live code setup detector, ADR-0029, or
+ * the AI's recorded signal) goes through the discipline limits ({@link DisciplineRules}), then the
+ * signal rules ({@link SetupEvaluator}: counter-trend, reward-to-risk) and is sized on the
+ * simulated balance. The entry is a limit order at the close that waits one candle, as the bracket
+ * order does. An open trade is managed on the finest stored candles with the trade manager's rules
+ * ({@link StopRules}): half off at target 1 and the stop to break-even, a trailing stop at candle
+ * closes, a time stop, and an early exit when the idea turns the other way.
  *
  * <p>Candles do not say in which order their high and low came, so the replay is pessimistic: when
  * one candle touches both the stop and a target, the stop wins, and a stop moved during a candle
@@ -61,17 +63,23 @@ public class BacktestEngine {
   private final IndicatorCalculator indicators;
   private final RegimeClassifier regimes;
   private final PositionSizer sizer;
+  private final SetupDetector detector;
 
   /**
    * @param indicators indicator calculator
    * @param regimes regime classifier
    * @param sizer position sizer
+   * @param detector the live code setup detector
    */
   public BacktestEngine(
-      IndicatorCalculator indicators, RegimeClassifier regimes, PositionSizer sizer) {
+      IndicatorCalculator indicators,
+      RegimeClassifier regimes,
+      PositionSizer sizer,
+      SetupDetector detector) {
     this.indicators = indicators;
     this.regimes = regimes;
     this.sizer = sizer;
+    this.detector = detector;
   }
 
   /**
@@ -106,8 +114,9 @@ public class BacktestEngine {
         }
       }
       RegimeAssessment label = labels.get(i);
-      Direction idea = idea(in, candle, label);
-      run.onSignalClose(candle, series.snapshotAt(i), label, idea, close);
+      IndicatorSnapshot snapshot = series.snapshotAt(i);
+      DetectedSetup idea = idea(in, candle, label, snapshot, series.snapshotAt(i - 1));
+      run.onSignalClose(candle, snapshot, label, idea, close);
     }
     run.finish();
     BacktestResult result = run.result();
@@ -126,14 +135,22 @@ public class BacktestEngine {
   }
 
   /** The trade idea at one candle close, or {@code null}. */
-  private static Direction idea(BacktestInput in, Candle candle, RegimeAssessment label) {
+  private DetectedSetup idea(
+      BacktestInput in,
+      Candle candle,
+      RegimeAssessment label,
+      IndicatorSnapshot snapshot,
+      IndicatorSnapshot previous) {
     if (in.source() == BacktestSource.RECORDED_AI) {
-      return in.recorded().get(candle.openTime());
+      Direction recorded = in.recorded().get(candle.openTime());
+      return recorded == null
+          ? null
+          : new DetectedSetup(recorded, SetupType.TREND_PULLBACK, "Recorded AI signal");
     }
-    if (label == null || !label.regime().isTrending()) {
+    if (label == null) {
       return null;
     }
-    return label.regime() == MarketRegime.TRENDING_UP ? Direction.LONG : Direction.SHORT;
+    return detector.detect(label.regime(), candle, snapshot, previous).orElse(null);
   }
 
   /** Close time of a candle. */
@@ -261,11 +278,15 @@ public class BacktestEngine {
 
     /** One signal candle close: trail, early exit, expiry, then maybe a new entry. */
     void onSignalClose(
-        Candle c, IndicatorSnapshot snapshot, RegimeAssessment label, Direction idea, Instant now) {
+        Candle c,
+        IndicatorSnapshot snapshot,
+        RegimeAssessment label,
+        DetectedSetup idea,
+        Instant now) {
       lastTime = now;
       lastPrice = c.close();
       if (position != null) {
-        if (idea != null && idea != position.dir()) {
+        if (idea != null && idea.direction() != position.dir()) {
           exitAll(marketFill(position.dir(), c.close()), BacktestExitReason.EARLY_EXIT, now);
         } else if (position.target1At != null) {
           atCandleClose(c);
@@ -305,8 +326,16 @@ public class BacktestEngine {
 
     /** Applies the discipline limits and the signal rules to one idea. */
     private void consider(
-        Candle c, IndicatorSnapshot snapshot, RegimeAssessment label, Direction idea, Instant now) {
+        Candle c,
+        IndicatorSnapshot snapshot,
+        RegimeAssessment label,
+        DetectedSetup idea,
+        Instant now) {
       rollDay(now);
+      if (in.marketClosed().test(now)) {
+        skip("MARKET_CLOSED");
+        return;
+      }
       if (inBlackout(now)) {
         skip("EVENT_BLACKOUT");
         return;
@@ -327,17 +356,19 @@ public class BacktestEngine {
       SetupJudgement judgement =
           new SetupJudgement(
               true,
-              idea,
-              SetupType.TREND_PULLBACK,
+              idea.direction(),
+              idea.setupType(),
               strategy.minConviction(),
               "-",
-              "Backtest idea",
+              idea.reason(),
               List.of(),
               null);
       MarketRegime regime = label == null ? MarketRegime.RANGING : label.regime();
       Evaluation evaluation;
       try {
-        evaluation = evaluator.evaluate(judgement, regime, snapshot, c.close(), in.instrument());
+        evaluation =
+            evaluator.evaluate(
+                judgement, regime, snapshot, c.close(), in.instrument(), strategy.targetPoints());
       } catch (IllegalArgumentException e) {
         log.debug("Backtest idea at {} skipped: {}", now, e.getMessage());
         skip("NO_LEVELS");
@@ -359,7 +390,13 @@ public class BacktestEngine {
       }
       pending =
           new PendingEntry(
-              idea, levels, sized, risk, BigDecimal.valueOf(snapshot.atr14()), now, now.plus(size));
+              idea.direction(),
+              levels,
+              sized,
+              risk,
+              BigDecimal.valueOf(snapshot.atr14()),
+              now,
+              now.plus(size));
     }
 
     /** The limit entry filled at its price. */
