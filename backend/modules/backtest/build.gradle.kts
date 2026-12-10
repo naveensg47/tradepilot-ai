@@ -1,6 +1,7 @@
 // Backtest: replays stored candles through the live signal, discipline and trade-manager rules
 // with a simulated broker that charges fees, and stores each run against a strategy version
-// (Phase 3a, ADR-0027).
+// (Phase 3a, ADR-0027). Phase 3c adds strategy research: long real-market history, a strategy
+// search validated on unseen months, and adopting a found strategy (ADR-0029).
 plugins { id("tradepilot.java-conventions") }
 
 dependencies {
@@ -15,6 +16,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.springframework:spring-context")
     implementation("org.springframework:spring-jdbc")
+    implementation("org.springframework:spring-tx")
     implementation("tools.jackson.core:jackson-databind")
     implementation("org.slf4j:slf4j-api")
 }
