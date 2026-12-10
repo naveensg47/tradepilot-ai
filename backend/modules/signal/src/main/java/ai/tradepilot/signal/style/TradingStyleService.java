@@ -3,7 +3,7 @@ package ai.tradepilot.signal.style;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategies;
-import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.StrategyInForce;
 import ai.tradepilot.marketdata.MarketDataProperties;
 import java.time.Clock;
 import java.time.Instant;
@@ -20,8 +20,9 @@ import org.springframework.stereotype.Service;
  * size its signals use. Instruments nobody has chosen for use {@code
  * tradepilot.signal.styles.defaults}, else {@code default-style}.
  *
- * <p>A strategy adopted from the strategy lab for the instrument's style (ADR-0031) replaces the
- * style's candle size with its own, so the pipeline runs on the candles the strategy was tested on.
+ * <p>A strategy or regime playbook adopted from the strategy lab for the instrument's style
+ * (ADR-0031, ADR-0032) replaces the style's candle size with its own, so the pipeline runs on the
+ * candles the strategy was tested on.
  *
  * <p>Read at every candle close, so it reads the small table each time instead of caching: a change
  * takes effect at the next close without a restart, and several app instances agree.
@@ -79,21 +80,22 @@ public class TradingStyleService {
   }
 
   /**
-   * Returns the strategy adopted for one instrument's current style, if the live pipeline can use
-   * it. One whose candle size is not stored is ignored (with a warning), so the style's own rules
-   * keep trading.
+   * Returns the strategy, or regime playbook (ADR-0032), adopted for one instrument's current
+   * style, if the live pipeline can use it. One whose candle size is not stored is ignored (with a
+   * warning), so the style's own rules keep trading.
    *
    * @param symbol instrument symbol
-   * @return the adopted strategy, or empty when the style's own rules apply
+   * @return the adopted strategy or playbook, or empty when the style's own rules apply
    */
-  public Optional<AdoptedStrategy> adoptedFor(String symbol) {
+  public Optional<StrategyInForce> adoptedFor(String symbol) {
     TradingStyle style = styleOf(symbol);
-    Optional<AdoptedStrategy> strategy = adopted.forSignals(symbol, style);
+    Optional<StrategyInForce> strategy = adopted.forSignals(symbol, style);
     if (strategy.isPresent() && !marketData.stores(strategy.get().timeframe())) {
       log.warn(
-          "Adopted strategy {} for {} {} needs {} candles, which are not stored; using the style's"
-              + " own rules",
-          strategy.get().id(),
+          "Adopted {} {} for {} {} needs {} candles, which are not stored; using the style's own"
+              + " rules",
+          strategy.get().isPlaybook() ? "playbook" : "strategy",
+          strategy.get().parts().getFirst().id(),
           symbol,
           style,
           strategy.get().timeframe().code());
@@ -103,15 +105,15 @@ public class TradingStyleService {
   }
 
   /**
-   * Returns the candle size one instrument's signals use now: the adopted strategy's, else the
-   * style's.
+   * Returns the candle size one instrument's signals use now: the adopted strategy's or playbook's,
+   * else the style's.
    *
    * @param symbol instrument symbol
    * @return the candle size
    */
   public Timeframe current(String symbol) {
     return adoptedFor(symbol)
-        .map(AdoptedStrategy::timeframe)
+        .map(StrategyInForce::timeframe)
         .orElseGet(() -> profileOf(symbol).candleSize());
   }
 

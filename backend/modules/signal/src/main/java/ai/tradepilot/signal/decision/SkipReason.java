@@ -32,5 +32,10 @@ public enum SkipReason {
   /** Even one contract would risk more than the per-trade budget. */
   SIZE_TOO_SMALL,
   /** The instrument's contract specification could not be loaded. */
-  INSTRUMENT_UNAVAILABLE
+  INSTRUMENT_UNAVAILABLE,
+  /**
+   * The adopted regime playbook has no strategy for the current kind of market (for example
+   * sideways), so the autopilot stands aside; no AI call (ADR-0032).
+   */
+  PLAYBOOK_STANDS_ASIDE
 }
