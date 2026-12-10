@@ -1,3 +1,5 @@
+import type { TradingStyle } from './signalsTypes'
+
 /** Where a backtest's trade ideas come from (ADR-0027). Neither makes an AI call. */
 export type BacktestSource = 'CODE_RULES' | 'RECORDED_AI'
 
@@ -25,6 +27,9 @@ export interface StrategyOverrides {
 /** What to test. */
 export interface BacktestRequest {
   symbol: string
+  /** Trading style to test (ADR-0029); the instrument's current style when omitted. */
+  style?: TradingStyle
+  /** Candle size; the style's own when omitted. */
   timeframe?: string
   days?: number
   source?: BacktestSource
@@ -128,6 +133,10 @@ export interface StrategyConfig {
   cooldownMinutes: number
   blackoutBeforeMinutes: number
   blackoutAfterMinutes: number
+  /** Trading style the rules come from (ADR-0029). */
+  style: TradingStyle
+  /** First target in price points (Scalp), or null for targets in multiples of the risk. */
+  targetPoints: number | null
 }
 
 /** A stored rule set. */

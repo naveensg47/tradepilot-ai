@@ -1,3 +1,4 @@
+import type { TradingStyle } from './signalsTypes'
 import { getAuthJson, requestJson } from './http'
 import type {
   BacktestDetail,
@@ -32,7 +33,17 @@ export function fetchBacktest(id: number): Promise<BacktestDetail> {
   return getAuthJson<BacktestDetail>(`${BACKTESTS_API}/${id}`)
 }
 
-/** The rules a backtest uses now: the starting values of the "what if" fields. */
-export function fetchLiveStrategy(): Promise<StrategyConfig> {
-  return getAuthJson<StrategyConfig>(`${BACKTESTS_API}/live-strategy`)
+/**
+ * The rules a backtest of one instrument and style uses now: the starting values of the "what if"
+ * fields.
+ *
+ * @param symbol instrument symbol
+ * @param style trading style (ADR-0029); the instrument's current one when omitted
+ */
+export function fetchLiveStrategy(symbol: string, style?: TradingStyle): Promise<StrategyConfig> {
+  const query = new URLSearchParams({ symbol })
+  if (style) {
+    query.set('style', style)
+  }
+  return getAuthJson<StrategyConfig>(`${BACKTESTS_API}/live-strategy?${query.toString()}`)
 }

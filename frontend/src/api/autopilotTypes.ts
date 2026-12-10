@@ -257,3 +257,27 @@ export interface ExchangeAccount {
   /** Why Delta could not be read, in plain words; null when it could. */
   error: string | null
 }
+
+/** Decisions of one instrument that ended one way. */
+export interface OutcomeCount {
+  symbol: string
+  /** SIGNAL or a skip reason code. */
+  result: string
+  count: number
+  /** Average AI answer time of these decisions, or null without AI. */
+  avgAiLatencyMs: number | null
+}
+
+/** GET /api/v1/autopilot/why-no-trades: why the autopilot stayed quiet (ADR-0029). */
+export interface WhyNoTrades {
+  since: string
+  hours: number
+  outcomes: OutcomeCount[]
+  /** ALLOWED or a veto code, with how often. */
+  checks: Record<string, number>
+  tradingMode: 'PAPER' | 'EXCHANGE'
+  exchangeBlocker: string | null
+  styles: Record<string, string>
+  aiSpentToday: number
+  aiDollarsPerDay: number
+}
