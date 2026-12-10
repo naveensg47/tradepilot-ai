@@ -5,6 +5,7 @@ import ai.tradepilot.backtest.BacktestRequest;
 import ai.tradepilot.backtest.BacktestRun;
 import ai.tradepilot.backtest.BacktestService;
 import ai.tradepilot.backtest.strategy.StrategyConfig;
+import ai.tradepilot.common.domain.TradingStyle;
 import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
@@ -108,11 +109,23 @@ public class BacktestController {
    * The rules a backtest uses now (the starting point for "what if" changes).
    *
    * @param principal signed-in user
+   * @param symbol instrument symbol
+   * @param style style to show, or the instrument's current one
    * @return the live rules
    */
   @GetMapping("/backtests/live-strategy")
-  public StrategyConfig liveStrategy(Principal principal) {
-    return backtests.liveStrategy(user(principal));
+  public StrategyConfig liveStrategy(
+      Principal principal,
+      @RequestParam String symbol,
+      @RequestParam(required = false) String style) {
+    try {
+      return backtests.liveStrategy(
+          user(principal),
+          symbol.toUpperCase(java.util.Locale.ROOT),
+          style == null || style.isBlank() ? null : TradingStyle.parse(style));
+    } catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
   }
 
   /**
