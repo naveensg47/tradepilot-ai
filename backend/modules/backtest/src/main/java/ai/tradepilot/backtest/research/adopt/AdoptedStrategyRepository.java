@@ -5,7 +5,6 @@ import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 /** Storage of adopted strategies. */
@@ -16,11 +15,13 @@ public interface AdoptedStrategyRepository {
    *
    * @param userId owner
    * @param searchId search it came from
-   * @param candidate the strategy with its results
+   * @param candidate the strategy with its results; a playbook part carries its market kind
+   * @param playbookId the playbook it is a part of, or {@code null} for a single strategy
    * @param adoptedAt when
    * @return the adoption
    */
-  AdoptedStrategy save(UUID userId, long searchId, CandidateResult candidate, Instant adoptedAt);
+  AdoptedStrategy save(
+      UUID userId, long searchId, CandidateResult candidate, String playbookId, Instant adoptedAt);
 
   /**
    * Retires the strategy in use for one instrument and style, if any.
@@ -34,7 +35,7 @@ public interface AdoptedStrategyRepository {
   int retireActive(UUID userId, String symbol, TradingStyle style, Instant at);
 
   /**
-   * Retires one adoption.
+   * Retires one adoption; for a playbook part, the whole playbook (ADR-0032).
    *
    * @param userId owner
    * @param id adoption id
@@ -52,11 +53,12 @@ public interface AdoptedStrategyRepository {
   List<AdoptedStrategy> active(UUID userId);
 
   /**
-   * The newest adoption in use for one instrument and style, by any account.
+   * What the newest adopter of one instrument and style uses: one strategy, or every part of one
+   * playbook (ADR-0032).
    *
    * @param symbol instrument
    * @param style trading style
-   * @return the adoption, or empty
+   * @return the adoptions, empty when none is in use
    */
-  Optional<AdoptedStrategy> newestActive(String symbol, TradingStyle style);
+  List<AdoptedStrategy> newestInForce(String symbol, TradingStyle style);
 }
