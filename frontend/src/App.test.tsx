@@ -880,7 +880,7 @@ describe('App', () => {
     expect(await screen.findByText('+0.0100%')).toBeInTheDocument()
     expect(await screen.findByText('Stop-loss hit · lost $50.00')).toBeInTheDocument()
     expect(screen.getByTestId('candle-chart')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '1h' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '15m' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('shows why the autopilot is not trading and what each signal met', async () => {
