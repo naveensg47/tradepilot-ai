@@ -108,12 +108,16 @@ public record TradeView(
    * @param exitPlan STANDARD, or FIXED / FIXED_BREAK_EVEN for an adopted strategy's trade, whose
    *     stop and target stay as placed and which closes at {@code timeStopAt} (ADR-0031); for
    *     FIXED_BREAK_EVEN {@code target1} is where the stop moves to the entry
-   * @param stage INITIAL, BREAK_EVEN, TRAILING or EXITING
+   * @param stage INITIAL, BREAK_EVEN, TRAILING, SECURED (target 2 reached, stop locked in profit,
+   *     ADR-0041) or EXITING
    * @param stopNow stop-loss on the exchange now
    * @param target1 first target, where part is taken off and the stop goes to break-even
    * @param openContracts contracts still open
-   * @param partialContracts contracts taken off at target 1
+   * @param target2 second target, where a second part is taken off and the stop is locked at target
+   *     1; null when the trade has none
+   * @param partialContracts contracts taken off at targets 1 and 2
    * @param target1HitAt when target 1 was reached, null before
+   * @param target2HitAt when target 2 was reached, null before
    * @param timeStopAt closed at market then if target 1 has not been reached
    * @param exitReason why the manager is closing it, null when it is not
    */
@@ -123,8 +127,10 @@ public record TradeView(
       String stopNow,
       String target1,
       long openContracts,
+      String target2,
       long partialContracts,
       Instant target1HitAt,
+      Instant target2HitAt,
       Instant timeStopAt,
       String exitReason) {
 
@@ -136,8 +142,10 @@ public record TradeView(
           Decimals.text(m.stopNow()),
           Decimals.text(m.target1()),
           m.openContracts(),
+          m.target2() == null ? null : Decimals.text(m.target2()),
           m.partialContracts(),
           m.target1HitAt(),
+          m.target2HitAt(),
           m.timeStopAt(),
           m.exitReason() == null ? null : m.exitReason().name());
     }
