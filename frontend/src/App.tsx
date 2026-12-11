@@ -7,6 +7,7 @@ import { LoginPage } from './pages/LoginPage'
 
 // Pages load on first visit (code splitting). The chart library is the largest dependency, so the
 // sign-in page stays small and each page downloads only what it uses.
+const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })))
 const MarketsPage = lazy(() =>
   import('./pages/MarketsPage').then((m) => ({ default: m.MarketsPage })),
 )
@@ -41,7 +42,7 @@ const DecisionDetailPanel = lazy(() =>
 /**
  * Routes of the web app (ADR-0011). /login is public and has no shell; every other page needs a
  * signed-in user and renders inside the app shell, which also opens the shared live price stream.
- * / opens Markets; the Autopilot page (Phase 2b) is one click away and its status is in the top bar.
+ * / opens Home (ADR-0041): today's result, open trades, limits and the AI's calls on one screen.
  */
 export default function App() {
   return (
@@ -56,7 +57,7 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<Navigate to="/markets" replace />} />
+        <Route index element={<HomePage />} />
         <Route path="autopilot" element={<AutopilotPage />} />
         <Route path="positions" element={<PositionsPage />} />
         <Route path="markets" element={<MarketsPage />} />
@@ -69,7 +70,7 @@ export default function App() {
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
         <Route path="settings/signals" element={<SignalSettingsPage />} />
         <Route path="settings" element={<Navigate to="/settings/discipline" replace />} />
-        <Route path="*" element={<Navigate to="/markets" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   )

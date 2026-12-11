@@ -874,6 +874,15 @@ describe('App', () => {
     expect(screen.getByText('rebuilt from candles')).toBeInTheDocument()
   })
 
+  it('opens Home with today, open trades, limits and links to the detail pages', async () => {
+    renderAt('/', true)
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(await screen.findByText('−$310.00')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Open trades' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Details →' })).toHaveAttribute('href', '/autopilot')
+    expect(screen.getByRole('link', { name: /Home/ })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('shows the instrument page with price, funding and recent decisions', async () => {
     renderAt('/markets/btcusd', true)
     expect(await screen.findByRole('heading', { name: 'BTCUSD' })).toBeInTheDocument()
