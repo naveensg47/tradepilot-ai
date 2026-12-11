@@ -4,7 +4,7 @@ import ai.tradepilot.analysis.judge.AiCallInfo;
 import java.util.List;
 
 /**
- * What the AI wrote about one day (ADR-0042).
+ * What the AI wrote about one day (ADR-0043).
  *
  * @param summary two or three plain sentences on how the day went, {@code null} when unavailable
  * @param lessons three to five short, concrete lessons for the next reads; empty when unavailable

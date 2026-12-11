@@ -44,7 +44,7 @@ public class RecentCalls {
 
   /**
    * @param scorecard the calls and what happened to them (ADR-0036)
-   * @param reviews the nightly review, whose lessons are added (ADR-0042); may be absent
+   * @param reviews the nightly review, whose lessons are added (ADR-0043); may be absent
    */
   public RecentCalls(ScorecardService scorecard, ObjectProvider<DailyReviewService> reviews) {
     this.scorecard = scorecard;
@@ -53,7 +53,7 @@ public class RecentCalls {
 
   /**
    * The track record of one instrument as plain lines, followed by the lessons of the latest
-   * nightly review (ADR-0042), or an empty string when there is neither yet. A failure to read them
+   * nightly review (ADR-0043), or an empty string when there is neither yet. A failure to read them
    * is logged and treated as none, so a read never fails because of it.
    *
    * @param symbol instrument symbol

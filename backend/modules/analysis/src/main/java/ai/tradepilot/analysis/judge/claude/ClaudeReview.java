@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import java.util.List;
 
 /**
- * The JSON shape of the nightly review's answer (ADR-0042); the API constrains Claude's answer to
+ * The JSON shape of the nightly review's answer (ADR-0043); the API constrains Claude's answer to
  * the schema the SDK derives from this record.
  *
  * @param summary how the day went, for the morning report

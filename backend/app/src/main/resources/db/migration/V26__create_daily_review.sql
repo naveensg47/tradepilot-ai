@@ -1,4 +1,4 @@
--- Nightly review (ADR-0042): each morning the autopilot reviews yesterday's calls, has the AI write
+-- Nightly review (ADR-0043): each morning the autopilot reviews yesterday's calls, has the AI write
 -- a few lessons and a short summary, and keeps them here. The lessons are shown to the AI at every
 -- read that day; the report is shown to the trader; the tokens count in the daily AI budget.
 

@@ -19,7 +19,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Pure text building of the nightly review (ADR-0042): the facts the AI reads, the lessons the code
+ * Pure text building of the nightly review (ADR-0043): the facts the AI reads, the lessons the code
  * writes when the AI cannot, and the morning report. No I/O, so every line is unit-tested.
  */
 final class ReviewFacts {

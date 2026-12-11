@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One day's review: the numbers, the AI's lessons and the morning report (ADR-0042).
+ * One day's review: the numbers, the AI's lessons and the morning report (ADR-0043).
  *
  * <p><b>Table {@code daily_review}</b> (Flyway V26). Why it exists: the autopilot should get better
  * every day. Each morning it reviews yesterday's calls; the lessons are kept so the next reads can

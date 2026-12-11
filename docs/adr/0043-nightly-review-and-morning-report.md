@@ -1,4 +1,4 @@
-# ADR-0042: Nightly review: the AI writes yesterday's lessons and a morning report
+# ADR-0043: Nightly review: the AI writes yesterday's lessons and a morning report
 
 **Status:** Accepted (2026-12-11; finishes the daily debrief of ADR-0015, feeds ADR-0037)
 

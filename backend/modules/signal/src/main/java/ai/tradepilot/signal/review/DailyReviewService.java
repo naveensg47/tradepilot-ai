@@ -19,7 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * Writes the nightly review (ADR-0042): gathers one day's calls and skip reasons, has the AI write
+ * Writes the nightly review (ADR-0043): gathers one day's calls and skip reasons, has the AI write
  * lessons and a summary (one call, inside the daily AI budget), falls back to plain code lessons
  * when the AI cannot, and stores the review with its morning report.
  */

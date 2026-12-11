@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * The nightly review as the app shows it (ADR-0042): the morning report and its parts. The facts
+ * The nightly review as the app shows it (ADR-0043): the morning report and its parts. The facts
  * given to the AI and the token counts stay on the server.
  *
  * @param reviewDate the day reviewed, in the trader's time zone

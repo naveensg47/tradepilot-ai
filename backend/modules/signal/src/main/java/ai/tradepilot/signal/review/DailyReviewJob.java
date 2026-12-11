@@ -9,7 +9,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Runs the nightly review each morning (ADR-0042), by default at 06:30 in the trader's time zone,
+ * Runs the nightly review each morning (ADR-0043), by default at 06:30 in the trader's time zone,
  * and once at start-up when yesterday's review is missing (the app was off at 06:30). Never throws,
  * so the schedule keeps running.
  */

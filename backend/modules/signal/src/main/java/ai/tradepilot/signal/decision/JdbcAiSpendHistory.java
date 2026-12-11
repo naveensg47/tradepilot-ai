@@ -8,7 +8,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Reads AI usage from the token counts stored on each decision (table {@code analysis_run}) and
- * each nightly review (table {@code daily_review}, ADR-0042), so the daily AI spending cap survives
+ * each nightly review (table {@code daily_review}, ADR-0043), so the daily AI spending cap survives
  * a restart (ADR-0025).
  */
 @Repository

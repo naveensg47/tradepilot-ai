@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * The nightly review and morning report (ADR-0042). Requires a signed-in user, like the rest of AI
+ * The nightly review and morning report (ADR-0043). Requires a signed-in user, like the rest of AI
  * Insights.
  */
 @RestController

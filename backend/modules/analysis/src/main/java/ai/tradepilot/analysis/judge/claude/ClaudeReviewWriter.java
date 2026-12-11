@@ -22,7 +22,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Claude adapter of the nightly review (ADR-0042): one call a day, inside the same daily dollar cap
+ * Claude adapter of the nightly review (ADR-0043): one call a day, inside the same daily dollar cap
  * as the market reads ({@link DailyAiBudget}). Any failure comes back as unavailable notes.
  */
 @Component

@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /**
- * The nightly review (ADR-0042): run at 06:30 India time on Dec 12, it reviews Dec 11 India time,
+ * The nightly review (ADR-0043): run at 06:30 India time on Dec 12, it reviews Dec 11 India time,
  * i.e. Dec 10 18:30 UTC to Dec 11 18:30 UTC.
  */
 class DailyReviewServiceTest {

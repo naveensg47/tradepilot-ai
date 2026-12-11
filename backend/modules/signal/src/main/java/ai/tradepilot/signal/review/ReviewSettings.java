@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Nightly review settings, bound from {@code tradepilot.review.*} (ADR-0042). The run time itself
+ * Nightly review settings, bound from {@code tradepilot.review.*} (ADR-0043). The run time itself
  * is the cron {@code tradepilot.review.cron} (default 06:30) in {@code zone}.
  *
  * @param enabled write a review each morning; off stops the review and its lessons in the reads

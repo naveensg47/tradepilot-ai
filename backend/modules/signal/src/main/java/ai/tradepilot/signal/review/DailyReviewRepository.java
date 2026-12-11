@@ -3,7 +3,7 @@ package ai.tradepilot.signal.review;
 import java.time.LocalDate;
 import java.util.Optional;
 
-/** Stores the nightly reviews (ADR-0042), one per day. */
+/** Stores the nightly reviews (ADR-0043), one per day. */
 public interface DailyReviewRepository {
 
   /**

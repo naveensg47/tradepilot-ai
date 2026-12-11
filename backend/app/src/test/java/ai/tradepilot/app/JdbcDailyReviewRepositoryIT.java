@@ -17,7 +17,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Integration test: Flyway V26 {@code daily_review}, its repository, and the review's AI tokens
- * counting in the daily AI budget after a restart (ADR-0042).
+ * counting in the daily AI budget after a restart (ADR-0043).
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest
