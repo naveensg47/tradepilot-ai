@@ -39,6 +39,11 @@ public enum SkipReason {
   COUNTER_TREND,
   /** Not enough reward (to the target or the nearest barrier) for the risk taken. */
   LOW_REWARD_TO_RISK,
+  /**
+   * Even the furthest target is too close to pay the round-trip trading costs with something left
+   * over (ADR-0044).
+   */
+  TARGET_BELOW_COSTS,
   /** Even one contract would risk more than the per-trade budget. */
   SIZE_TOO_SMALL,
   /** The instrument's contract specification could not be loaded. */
