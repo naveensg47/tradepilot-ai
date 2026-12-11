@@ -198,16 +198,31 @@ tradepilot:
       higher-timeframe: 1h
       higher-candles: 200
       trade-choppy-markets: true
-    # The AI's own read (ADR-0037, Naveen 2026-12-11: no fixed strategy, adapt to today's market).
-    # When code finds no setup, the AI still reads levels, candles and news every 15 minutes (aligned
-    # to the clock) and may plan its own trade: stop plus TP1/TP2/TP3, checked by code (stop range
-    # from the style, TP1 at least min-first-target-points, final target >= the style's reward).
-    # Uses at most budget-share of the $5 daily AI budget. Add BTCUSD to symbols if the budget fits.
+    # The AI's own read (ADR-0037, ADR-0039; Naveen 2026-12-11: no fixed strategy, adapt to today's
+    # market, don't miss fast scalps). When code finds no setup, the AI reads 4h/1h/15m/5m top down
+    # and may plan its own trade (stop plus TP1/TP2/TP3, checked by code) and leave up to two ready
+    # trades that code enters the moment the live price reaches their trigger. Reads run every 5 min
+    # in the London and New York opens (fast-windows), every 30 min otherwise, and at once after a
+    # candle big-candle-atr average ranges tall; within budget-share of the $5 daily AI budget.
+    # Add BTCUSD to symbols if the budget fits.
     ai-led:
       enabled: ${TRADEPILOT_AI_LED:true}
       symbols: [XAUTUSD]
-      every: 15m
-      budget-share: 0.8
+      every: 30m
+      fast-every: 5m
+      fast-windows:
+        - name: London open
+          zone: Europe/London
+          open: "07:00"
+          close: "10:00"
+        - name: New York open
+          zone: America/New_York
+          open: "08:00"
+          close: "11:30"
+      big-candle-atr: 1.5
+      base-timeframe: 5m
+      context-timeframes: [4h, 1h, 15m]
+      budget-share: 0.9
       min-first-target-points:
         XAUTUSD: 5
         BTCUSD: 100

@@ -74,7 +74,8 @@ class ClaudeSetupJudgeTest {
                 0,
                 0,
                 0,
-                0));
+                0,
+                List.of()));
 
     assertThat(judgement.trade()).isTrue();
     assertThat(judgement.direction()).isEqualTo(Direction.LONG);
@@ -101,11 +102,41 @@ class ClaudeSetupJudgeTest {
                 3786,
                 3768,
                 3755,
-                3734));
+                3734,
+                List.of(
+                    new ClaudeVerdict.Ready(
+                        ClaudeVerdict.Side.LONG,
+                        ClaudeVerdict.Kind.BREAK_RETEST,
+                        4,
+                        3753,
+                        3747,
+                        3762,
+                        3770,
+                        0,
+                        45,
+                        "Buy a retest of 3753 that holds."),
+                    new ClaudeVerdict.Ready(
+                        ClaudeVerdict.Side.SHORT,
+                        ClaudeVerdict.Kind.BREAKOUT,
+                        3,
+                        3740,
+                        3730,
+                        3735,
+                        0,
+                        0,
+                        30,
+                        "Wrong side: the stop is below a short's entry."))));
 
     assertThat(judgement.plan().stop()).isEqualTo(3786);
     assertThat(judgement.plan().target1()).isEqualTo(3768);
     assertThat(judgement.plan().target3()).isEqualTo(3734);
+    assertThat(judgement.readyTrades())
+        .as("the inconsistent ready trade is dropped")
+        .singleElement()
+        .satisfies(r -> {
+          assertThat(r.trigger()).isEqualTo(3753);
+          assertThat(r.validMinutes()).isEqualTo(45);
+        });
   }
 
   @Test
@@ -124,7 +155,8 @@ class ClaudeSetupJudgeTest {
                 0,
                 0,
                 0,
-                0));
+                0,
+                List.of()));
 
     assertThat(judgement.trade()).isFalse();
     assertThat(judgement.direction()).isNull();
@@ -149,7 +181,8 @@ class ClaudeSetupJudgeTest {
                     0,
                     0,
                     0,
-                    0)))
+                    0,
+                    List.of())))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

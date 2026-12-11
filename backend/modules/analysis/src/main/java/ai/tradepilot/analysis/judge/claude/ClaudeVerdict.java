@@ -20,6 +20,8 @@ import java.util.List;
  * @param target1Price first target: the minimum move the AI expects to capture, else 0
  * @param target2Price second target, else 0
  * @param target3Price final target, else 0
+ * @param readyTrades up to two trades that may set up soon, entered by code when the price reaches
+ *     the trigger (prompt v7, ADR-0039)
  */
 record ClaudeVerdict(
     @JsonPropertyDescription(
@@ -55,7 +57,42 @@ record ClaudeVerdict(
         double target2Price,
     @JsonPropertyDescription(
             "For TRADE: TP3, the furthest realistic level for this move. 0 for NO_TRADE.")
-        double target3Price) {
+        double target3Price,
+    @JsonPropertyDescription(
+            "Up to 2 trades that may set up within the next hour, entered automatically the moment"
+                + " the price reaches the trigger (empty list when none). Give them whether or not"
+                + " you trade now.")
+        List<Ready> readyTrades) {
+
+  /**
+   * A trade that may set up soon.
+   *
+   * @param direction LONG or SHORT
+   * @param setupType kind of setup
+   * @param conviction 1 to 5 if the trigger trades
+   * @param triggerPrice enter when the price reaches this
+   * @param stopPrice stop-loss
+   * @param target1Price TP1
+   * @param target2Price TP2, or 0
+   * @param target3Price TP3, or 0
+   * @param validMinutes how long the idea holds
+   * @param reason why, in one plain sentence
+   */
+  record Ready(
+      @JsonPropertyDescription("LONG or SHORT") Side direction,
+      @JsonPropertyDescription("Kind of setup") Kind setupType,
+      @JsonPropertyDescription("Conviction 1 to 5 if the trigger trades") int conviction,
+      @JsonPropertyDescription(
+              "Enter the moment the price reaches this: just beyond a level for a breakout, at the"
+                  + " level for a retest or rejection")
+          double triggerPrice,
+      @JsonPropertyDescription("Stop-loss price, beyond the level that proves the idea wrong")
+          double stopPrice,
+      @JsonPropertyDescription("TP1 price") double target1Price,
+      @JsonPropertyDescription("TP2 price, or 0") double target2Price,
+      @JsonPropertyDescription("TP3 price, or 0") double target3Price,
+      @JsonPropertyDescription("Minutes the idea stays valid, 15 to 90") int validMinutes,
+      @JsonPropertyDescription("Why, in one plain sentence") String reason) {}
 
   /** Trade or not. */
   enum Decision {

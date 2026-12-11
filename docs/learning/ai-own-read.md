@@ -37,3 +37,21 @@ trade, it writes its own stop and TP1, TP2 and TP3. Code checks those prices and
 by setup, last results). This is "in-context learning": the model is not retrained, it simply sees
 its own recent record each time and adjusts. Try it: run `RecentCallsTest` and read the text the AI
 would get.
+
+## Ready trades: not missing fast moves (ADR-0039)
+The AI reads every 5 minutes in the London and New York opens, every 30 minutes otherwise. That still
+leaves gaps, so each read can also leave "ready trades": "buy if the price reaches 4012, stop 4004,
+TP1 4020". `ReadyTradeWatcher` listens to every live price (many per second) and only looks the
+instrument up in memory, so it costs nothing. When a trigger trades, `ReadyTradeFirer` builds the
+signal on its own thread.
+
+Concepts:
+- **Event-driven design.** Price ticks are events; the watcher reacts in microseconds. The slow work
+  (database, checks) runs on another thread with `@Async`.
+- **Idempotency.** `UPDATE ... WHERE status = 'WAITING'` closes a ready trade exactly once, even with
+  two app instances.
+- **Top-down analysis.** The bigger charts set the direction and levels; the small chart times the
+  entry. `MultiFrameView` gives the AI the 4h, 1h and 15m reads next to the 5m candles.
+
+Try it: run `ReadyTradeBookTest` and `DecisionPipelineOwnReadTest`, then call
+`GET /api/v1/insights/ready-trades` while the app runs.

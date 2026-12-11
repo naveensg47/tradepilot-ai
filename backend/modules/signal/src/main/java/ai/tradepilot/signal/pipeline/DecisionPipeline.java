@@ -406,6 +406,22 @@ public class DecisionPipeline {
   public void onCandleClosed(CandleClosedEvent event) {
     Candle closed = event.candle();
     Timeframe chosen = styles.current(closed.symbol());
+    if (closed.timeframe() != chosen
+        && aiLed != null
+        && aiLed.settings().covers(closed.symbol())
+        && closed.timeframe() == aiLed.settings().base()) {
+      MDC.put(CORRELATION_ID, UUID.randomUUID().toString());
+      try {
+        ownReadOnly(closed);
+      } catch (DuplicateKeyException e) {
+        log.info("Own read of {} {} already stored", closed.symbol(), closed.openTime());
+      } catch (RuntimeException e) {
+        log.error("Own read of {} {} failed", closed.symbol(), closed.openTime(), e);
+      } finally {
+        MDC.remove(CORRELATION_ID);
+      }
+      return;
+    }
     if (closed.timeframe() != chosen) {
       log.debug(
           "Ignoring {} {} close: signals use {} candles",
@@ -581,6 +597,52 @@ public class DecisionPipeline {
   }
 
   /**
+   * The AI's own read on the entry chart (ADR-0039) when the instrument's style trades a bigger
+   * candle size: for example the style trades 15 minute candles, but the AI reads every 5 minute
+   * close in the market opens. Nothing is stored when no read is due, so the bigger size keeps its
+   * own decisions.
+   *
+   * @param closed the closed entry-chart candle
+   * @return the stored decision, or empty when no read was due
+   */
+  public Optional<Decision> ownReadOnly(Candle closed) {
+    String symbol = closed.symbol();
+    if (decisions.exists(symbol, closed.timeframe(), closed.openTime())) {
+      return Optional.empty();
+    }
+    Instant closeTime = closed.openTime().plus(closed.timeframe().duration());
+    if (marketHours.closedReason(symbol, closeTime).isPresent()) {
+      return Optional.empty();
+    }
+    List<Candle> history =
+        candles.findLatest(symbol, closed.timeframe(), closed.closeTime(), settings.lookbackBars());
+    if (history.size() < indicators.settings().minBars()) {
+      return Optional.empty();
+    }
+    Draft draft = new Draft(closed);
+    IndicatorSeries series = indicators.calculate(history);
+    draft.indicators = series.snapshotAt(series.lastIndex());
+    if (aiLed.notNow(symbol, closeTime, range(closed), draft.indicators.atr14()).isPresent()) {
+      return Optional.empty();
+    }
+    draft.regime = regimes.classify(series);
+    draft.bigPicture = filters.bigPicture(symbol, closeTime).orElse(null);
+    draft.priceAction =
+        priceAction == null ? null : priceAction.read(symbol, history, closeTime).orElse(null);
+    Decision skipped =
+        draft.skip(
+            SkipReason.NO_CODE_SETUP,
+            "Own read on %s candles; the style's setups run on %s candles"
+                .formatted(closed.timeframe().code(), styles.current(symbol).code()));
+    return Optional.of(ownReadOr(skipped, draft, history));
+  }
+
+  /** High minus low of a candle. */
+  private static double range(Candle c) {
+    return c.high().subtract(c.low()).doubleValue();
+  }
+
+  /**
    * The AI's own read (ADR-0037) where code found nothing to ask about: when the instrument is
    * covered and a read is due, the AI sees the levels, candles, news and the trader's limits and
    * may plan its own trade, which {@link SetupEvaluator#evaluateAiPlan} checks. Otherwise the
@@ -597,7 +659,8 @@ public class DecisionPipeline {
     }
     String symbol = draft.closed.symbol();
     Instant closeTime = draft.closed.openTime().plus(draft.closed.timeframe().duration());
-    Optional<String> notNow = aiLed.notNow(symbol, closeTime);
+    Optional<String> notNow =
+        aiLed.notNow(symbol, closeTime, range(draft.closed), draft.indicators.atr14());
     if (notNow.isPresent()) {
       log.debug("{} AI's own read not now: {}", symbol, notNow.get());
       return record(skipped, MarketNews.none());
@@ -632,7 +695,9 @@ public class DecisionPipeline {
             recent,
             news,
             null,
-            draft.priceAction == null ? null : draft.priceAction.describe(),
+            withBiggerCharts(
+                draft.priceAction == null ? "" : draft.priceAction.describe(),
+                aiLed.biggerCharts(symbol, closeTime)),
             aiLed.brief(symbol, atr, profile)
                 + (scan.isBlank() ? "" : "- code's own scan of this candle: " + scan + "\n"));
     JudgeResult result = judge.judge(request);
@@ -642,14 +707,33 @@ public class DecisionPipeline {
             ? history.get(history.size() - 1 - OI_PRICE_LOOKBACK).close()
             : null;
     BigDecimal minFirst = aiLed.minFirstTarget(symbol, profile);
-    return record(
-        evaluate(
-            draft,
-            result,
-            judgement ->
-                evaluator.evaluateAiPlan(
-                    judgement, draft.closed.close(), atr, instrument, profile, minFirst)),
-        news);
+    Decision stored =
+        record(
+            evaluate(
+                draft,
+                result,
+                judgement ->
+                    evaluator.evaluateAiPlan(
+                        judgement, draft.closed.close(), atr, instrument, profile, minFirst)),
+            news);
+    if (result instanceof JudgeResult.Judged j) {
+      // Every answer replaces the earlier ready trades, an empty list included (ADR-0039).
+      aiLed.arm(
+          symbol,
+          stored.id(),
+          j.judgement().readyTrades(),
+          atr,
+          draft.closed.close().doubleValue());
+    }
+    return stored;
+  }
+
+  /** The entry chart's read followed by the bigger charts' reads (ADR-0039). */
+  private static String withBiggerCharts(String entryChart, String bigger) {
+    if (bigger == null || bigger.isBlank()) {
+      return entryChart.isBlank() ? null : entryChart;
+    }
+    return (entryChart.isBlank() ? "" : entryChart.strip() + "\n") + bigger.strip();
   }
 
   /**

@@ -1,19 +1,32 @@
 package ai.tradepilot.signal.ailed;
 
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.signal.filter.BusyHoursSettings.Session;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.Duration;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Settings of the AI's own read (ADR-0037), bound from {@code tradepilot.signal.ai-led.*}.
+ * Settings of the AI's own read (ADR-0037, ADR-0039), bound from {@code
+ * tradepilot.signal.ai-led.*}.
  *
  * @param enabled {@code false} goes back to asking the AI only about code candidates (ADR-0029)
  * @param symbols instruments the AI reads itself; empty means every followed instrument
- * @param every how often the AI reads an instrument without a code candidate (aligned to the clock,
- *     for example every 15 minutes at :00, :15, :30, :45); the budget decides how often fits
+ * @param every how often the AI reads an instrument in quiet hours (aligned to the clock); ready
+ *     trades cover the time between reads
+ * @param fastEvery how often it reads during the fast windows (market opens)
+ * @param fastWindows the busiest hours, in each city's own time (London and New York opens)
+ * @param bigCandleAtr a candle at least this many average ranges tall triggers a read at once
+ * @param baseTimeframe the candle size the reads run on (the entry chart)
+ * @param contextTimeframes bigger candle sizes the AI also reads (direction, levels, setup)
  * @param budgetShare share of the daily AI budget these reads may use, so code candidates can still
  *     be judged late in the day
  * @param minFirstTargetPoints smallest first target (TP1) worth a trade per instrument, in price
@@ -25,19 +38,33 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record AiLedSettings(
     @DefaultValue("true") boolean enabled,
     @DefaultValue("XAUTUSD") List<String> symbols,
-    @DefaultValue("15m") Duration every,
-    @DefaultValue("0.8") BigDecimal budgetShare,
+    @DefaultValue("30m") Duration every,
+    @DefaultValue("5m") Duration fastEvery,
+    List<Session> fastWindows,
+    @DefaultValue("1.5") double bigCandleAtr,
+    @DefaultValue("5m") String baseTimeframe,
+    @DefaultValue("4h,1h,15m") List<String> contextTimeframes,
+    @DefaultValue("0.9") BigDecimal budgetShare,
     Map<String, BigDecimal> minFirstTargetPoints,
     Map<String, BigDecimal> costPoints) {
 
   /** Validates the settings and copies the collections. */
   public AiLedSettings {
     symbols = symbols == null ? List.of() : List.copyOf(symbols);
+    fastWindows =
+        fastWindows == null || fastWindows.isEmpty() ? defaultWindows() : List.copyOf(fastWindows);
+    contextTimeframes = contextTimeframes == null ? List.of() : List.copyOf(contextTimeframes);
+    contextTimeframes.forEach(Timeframe::fromCode);
+    Timeframe.fromCode(baseTimeframe == null ? "5m" : baseTimeframe);
+    baseTimeframe = baseTimeframe == null ? "5m" : baseTimeframe;
     minFirstTargetPoints =
         minFirstTargetPoints == null ? Map.of() : Map.copyOf(minFirstTargetPoints);
     costPoints = costPoints == null ? Map.of() : Map.copyOf(costPoints);
     if (every == null || every.compareTo(Duration.ofMinutes(1)) < 0) {
       throw new IllegalArgumentException("ai-led.every must be at least 1 minute");
+    }
+    if (fastEvery == null || fastEvery.compareTo(Duration.ofMinutes(1)) < 0) {
+      throw new IllegalArgumentException("ai-led.fast-every must be at least 1 minute");
     }
     if (budgetShare == null
         || budgetShare.signum() <= 0
@@ -47,8 +74,9 @@ public record AiLedSettings(
   }
 
   /**
-   * The defaults: on for gold, every 15 minutes, up to 80% of the budget, gold TP1 at least 5
-   * points with about 3 points of costs.
+   * The defaults: on for gold, every 5 minutes in the London and New York opens and every 30
+   * minutes otherwise, at once on a candle 1.5 average ranges tall, reading 4h, 1h and 15m around
+   * the 5m chart, up to 90% of the budget, gold TP1 at least 5 points with about 3 points of costs.
    *
    * @return the settings
    */
@@ -56,8 +84,13 @@ public record AiLedSettings(
     return new AiLedSettings(
         true,
         List.of("XAUTUSD"),
-        Duration.ofMinutes(15),
-        new BigDecimal("0.8"),
+        Duration.ofMinutes(30),
+        Duration.ofMinutes(5),
+        List.of(),
+        1.5,
+        "5m",
+        List.of("4h", "1h", "15m"),
+        new BigDecimal("0.9"),
         Map.of("XAUTUSD", BigDecimal.valueOf(5), "BTCUSD", BigDecimal.valueOf(100)),
         Map.of("XAUTUSD", BigDecimal.valueOf(3), "BTCUSD", BigDecimal.valueOf(60)));
   }
@@ -69,7 +102,38 @@ public record AiLedSettings(
    */
   public static AiLedSettings off() {
     return new AiLedSettings(
-        false, List.of(), Duration.ofMinutes(15), BigDecimal.ONE, Map.of(), Map.of());
+        false,
+        List.of(),
+        Duration.ofMinutes(15),
+        Duration.ofMinutes(5),
+        List.of(),
+        1.5,
+        "5m",
+        List.of(),
+        BigDecimal.ONE,
+        Map.of(),
+        Map.of());
+  }
+
+  /**
+   * The London open (07:00-10:00) and the New York open (08:00-11:30), each in its own city's time,
+   * Monday to Friday.
+   */
+  static List<Session> defaultWindows() {
+    Set<DayOfWeek> weekdays = EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY);
+    return List.of(
+        new Session(
+            "London open",
+            ZoneId.of("Europe/London"),
+            LocalTime.of(7, 0),
+            LocalTime.of(10, 0),
+            weekdays),
+        new Session(
+            "New York open",
+            ZoneId.of("America/New_York"),
+            LocalTime.of(8, 0),
+            LocalTime.of(11, 30),
+            weekdays));
   }
 
   /**
@@ -80,6 +144,24 @@ public record AiLedSettings(
    */
   public boolean covers(String symbol) {
     return enabled && (symbols.isEmpty() || symbols.contains(symbol));
+  }
+
+  /**
+   * The entry chart's candle size.
+   *
+   * @return the timeframe
+   */
+  public Timeframe base() {
+    return Timeframe.fromCode(baseTimeframe);
+  }
+
+  /**
+   * The bigger candle sizes read around the entry chart.
+   *
+   * @return timeframes, biggest first as configured
+   */
+  public List<Timeframe> context() {
+    return contextTimeframes.stream().map(Timeframe::fromCode).toList();
   }
 
   /**
