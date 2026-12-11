@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,12 +30,29 @@ public class CandleQueryService {
   public static final int MAX_LIMIT = 1000;
 
   private final CandleRepository repository;
-  private final ExchangeGateway exchange;
+  private final CandleFeed feed;
   private final MarketDataProperties properties;
   private final Clock clock;
   private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
   /**
+   * @param repository stored candles
+   * @param feed source for timeframes that are not stored (the real market by default, ADR-0034)
+   * @param properties stored timeframe and followed symbols
+   * @param clock time source
+   */
+  @Autowired
+  public CandleQueryService(
+      CandleRepository repository, CandleFeed feed, MarketDataProperties properties, Clock clock) {
+    this.repository = repository;
+    this.feed = feed;
+    this.properties = properties;
+    this.clock = clock;
+  }
+
+  /**
+   * Reads unstored sizes from the trading exchange; for tests written before ADR-0034.
+   *
    * @param repository stored candles
    * @param exchange source for timeframes that are not stored
    * @param properties stored timeframe and followed symbols
@@ -45,10 +63,7 @@ public class CandleQueryService {
       ExchangeGateway exchange,
       MarketDataProperties properties,
       Clock clock) {
-    this.repository = repository;
-    this.exchange = exchange;
-    this.properties = properties;
-    this.clock = clock;
+    this(repository, CandleFeed.exchangeOnly(exchange), properties, clock);
   }
 
   /**
@@ -78,7 +93,7 @@ public class CandleQueryService {
     }
     Instant to = timeframe.floor(now).plus(timeframe.duration());
     Instant from = to.minus(timeframe.duration().multipliedBy(limit));
-    List<Candle> candles = exchange.getCandles(symbol, timeframe, from, to);
+    List<Candle> candles = feed.candles(symbol, timeframe, from, to);
     cache.put(key, new Cached(candles, now));
     log.debug("Fetched {} {} {} candle(s) for a chart", candles.size(), symbol, timeframe.code());
     return candles;
