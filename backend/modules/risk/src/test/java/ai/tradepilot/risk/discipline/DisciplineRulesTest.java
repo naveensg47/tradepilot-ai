@@ -47,7 +47,7 @@ class DisciplineRulesTest {
     assertThat(DisciplineRules.allowedRisk(S, lostSmall, new BigDecimal("1")))
         .isEqualByComparingTo("0.25");
     assertThat(DisciplineRules.allowedRisk(S, win(T), new BigDecimal("1")))
-        .isEqualByComparingTo("0.5");
+        .isEqualByComparingTo("1");
     assertThat(DisciplineRules.allowedRisk(S, null, new BigDecimal("0.3")))
         .isEqualByComparingTo("0.3");
   }

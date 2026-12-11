@@ -144,7 +144,9 @@ tradepilot:
     min-reward-to-risk: 1.5
     # Size shown on each signal until accounts trade with their own equity (Phase 2b/2c).
     reference-equity: 10000
-    risk-pct: 0.5
+    # Default risk per trade 3% (Naveen, 2026-12-11, ADR-0038); each account sets its own in
+    # Settings > Discipline, up to 50%.
+    risk-pct: 3
     max-leverage: 5
     # Trading styles (ADR-0029), chosen per instrument in Settings > Signals. Each style sets the
     # candle size and the stop/target rules; risk limits are the same for all. Code looks for a

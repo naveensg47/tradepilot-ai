@@ -37,18 +37,24 @@ public record SignalSettings(
     @DefaultValue("3.0") BigDecimal maxStopAtr,
     @DefaultValue("0.5") BigDecimal openRoomAtr,
     @DefaultValue("10000") BigDecimal referenceEquity,
-    @DefaultValue("0.5") BigDecimal riskPct,
+    @DefaultValue("3") BigDecimal riskPct,
     @DefaultValue("5") BigDecimal maxLeverage,
     @DefaultValue("2500") int lookbackBars,
     @DefaultValue("24") int recentCandles) {
 
-  /** Enforces the hard caps from ADR-0014: risk per trade at most 1%, leverage at most 5x. */
+  /** Largest risk per trade any setting may hold, in percent (ADR-0038). */
+  public static final BigDecimal MAX_RISK_PCT = BigDecimal.valueOf(50);
+
+  /** Largest leverage any setting may hold (ADR-0038). */
+  public static final BigDecimal MAX_LEVERAGE = BigDecimal.valueOf(50);
+
+  /** Enforces the outer limits (ADR-0038): risk per trade at most 50%, leverage at most 50x. */
   public SignalSettings {
-    if (riskPct.compareTo(BigDecimal.ONE) > 0) {
-      throw new IllegalArgumentException("riskPct is capped at 1% (ADR-0014)");
+    if (riskPct.compareTo(MAX_RISK_PCT) > 0) {
+      throw new IllegalArgumentException("riskPct is capped at 50% (ADR-0038)");
     }
-    if (maxLeverage.compareTo(BigDecimal.valueOf(5)) > 0) {
-      throw new IllegalArgumentException("maxLeverage is capped at 5x (ADR-0014)");
+    if (maxLeverage.compareTo(MAX_LEVERAGE) > 0) {
+      throw new IllegalArgumentException("maxLeverage is capped at 50x (ADR-0038)");
     }
     if (minStopAtr.compareTo(maxStopAtr) > 0 || minConviction < 1 || minConviction > 5) {
       throw new IllegalArgumentException("Need minStopAtr <= maxStopAtr and minConviction 1-5");
