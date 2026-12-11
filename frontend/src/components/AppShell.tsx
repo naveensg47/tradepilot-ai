@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { Suspense, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
@@ -42,40 +42,78 @@ const NAV_ITEMS = [
 export function AppShell() {
   const { user, signOut } = useAuth()
   const { status, connection } = useSharedLivePrices()
+  // Below the lg breakpoint the page list is a drawer opened from the menu button (ADR-0041).
+  const [menuOpen, setMenuOpen] = useState(false)
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 flex items-center gap-4 border-b border-slate-800 bg-slate-900/95 px-4 py-3 backdrop-blur">
-        <NavLink to="/" className="text-lg font-bold tracking-wide">
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-800 bg-slate-900/95 px-3 py-3 backdrop-blur sm:gap-4 sm:px-4">
+        <button
+          type="button"
+          aria-label="Menu"
+          aria-expanded={menuOpen}
+          aria-controls="main-nav"
+          onClick={() => setMenuOpen(!menuOpen)}
+          className="rounded-md border border-slate-700 p-1.5 text-slate-300 hover:border-slate-500 lg:hidden"
+        >
+          <svg
+            aria-hidden
+            viewBox="0 0 24 24"
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+          >
+            <path d={menuOpen ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} />
+          </svg>
+        </button>
+        <NavLink to="/" className="text-lg font-bold tracking-wide whitespace-nowrap">
           TradePilot AI
         </NavLink>
         <span
-          className="rounded-full bg-sky-500/15 px-3 py-0.5 text-xs font-semibold tracking-wider text-sky-300"
+          className="hidden rounded-full bg-sky-500/15 px-3 py-0.5 sm:inline text-xs font-semibold tracking-wider text-sky-300"
           title="Orders go to Delta's testnet (demo) exchange, never real money"
         >
           TESTNET
         </span>
-        <AutopilotStatusPill />
-        <div className="ml-auto flex items-center gap-4">
-          <FeedStatusBadge status={status} connection={connection} />
+        <span className="hidden sm:inline-flex">
+          <AutopilotStatusPill />
+        </span>
+        <div className="ml-auto flex items-center gap-2 sm:gap-4">
+          <span className="hidden md:inline-flex">
+            <FeedStatusBadge status={status} connection={connection} />
+          </span>
           <KillSwitchButton />
-          <span className="hidden text-sm text-slate-400 sm:inline">{user?.email}</span>
+          <span className="hidden text-sm text-slate-400 xl:inline">{user?.email}</span>
           <button
             type="button"
             onClick={() => void signOut()}
-            className="rounded-md border border-slate-700 px-3 py-1 text-sm hover:border-slate-500"
+            className="hidden rounded-md border border-slate-700 px-3 py-1 text-sm whitespace-nowrap hover:border-slate-500 sm:inline-block"
           >
             Sign out
           </button>
         </div>
       </header>
       <div className="flex flex-1">
-        <nav aria-label="Main" className="w-52 shrink-0 border-r border-slate-800 p-3">
-          <ul className="sticky top-20 space-y-1">
+        {menuOpen && (
+          <div
+            aria-hidden
+            className="fixed inset-x-0 top-[57px] bottom-0 z-20 bg-black/50 lg:hidden"
+            onClick={() => setMenuOpen(false)}
+          />
+        )}
+        <nav
+          id="main-nav"
+          aria-label="Main"
+          className={`${menuOpen ? 'fixed top-[57px] bottom-0 left-0 z-30 block overflow-y-auto bg-slate-950 shadow-xl' : 'hidden'} w-52 shrink-0 border-r border-slate-800 p-3 lg:static lg:block lg:shadow-none`}
+        >
+          <ul className="space-y-1 lg:sticky lg:top-20">
             {NAV_ITEMS.map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}
                   end={item.to === '/'}
+                  onClick={() => setMenuOpen(false)}
                   className={({ isActive }) =>
                     `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${
                       isActive
@@ -100,9 +138,18 @@ export function AppShell() {
                 </NavLink>
               </li>
             ))}
+            <li className="border-t border-slate-800 pt-2 sm:hidden">
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="w-full rounded-md px-3 py-2 text-left text-sm text-slate-300 hover:bg-slate-800"
+              >
+                Sign out
+              </button>
+            </li>
           </ul>
         </nav>
-        <main className="min-w-0 flex-1 p-6">
+        <main className="min-w-0 flex-1 p-4 sm:p-6">
           <Suspense fallback={<p className="text-slate-400">Loading…</p>}>
             <Outlet />
           </Suspense>
