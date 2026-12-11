@@ -396,7 +396,7 @@ public class TradeReconciler {
     if (fromFills == ExitReason.STOP_LOSS) {
       return switch (m.get().stage()) {
         case BREAK_EVEN -> ExitReason.BREAK_EVEN;
-        case TRAILING -> ExitReason.TRAILING_STOP;
+        case TRAILING, SECURED -> ExitReason.TRAILING_STOP;
         default -> fromFills;
       };
     }

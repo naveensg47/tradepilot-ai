@@ -43,14 +43,15 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
             "INSERT INTO trade_management (trade_id, timeframe, target1_price, atr, exit_plan, stage,"
                 + " stop_now, open_contracts, best_price, partial_contracts, target1_hit_at,"
                 + " time_stop_at, pending_client_id, pending_kind, pending_since, exit_reason,"
-                + " exit_attempts, updated_at)"
+                + " exit_attempts, updated_at, target2_price, target2_hit_at)"
                 + " VALUES (:id, :tf, :t1, :atr, :plan, :stage, :stop, :open, :best, :partial, :hit,"
-                + " :timeStop, :pending, :kind, :since, :reason, :attempts, :updated)"
+                + " :timeStop, :pending, :kind, :since, :reason, :attempts, :updated, :t2, :hit2)"
                 + " ON CONFLICT (trade_id) DO UPDATE SET stage = EXCLUDED.stage,"
                 + " stop_now = EXCLUDED.stop_now, open_contracts = EXCLUDED.open_contracts,"
                 + " best_price = EXCLUDED.best_price,"
                 + " partial_contracts = EXCLUDED.partial_contracts,"
                 + " target1_hit_at = EXCLUDED.target1_hit_at,"
+                + " target2_hit_at = EXCLUDED.target2_hit_at,"
                 + " pending_client_id = EXCLUDED.pending_client_id,"
                 + " pending_kind = EXCLUDED.pending_kind, pending_since = EXCLUDED.pending_since,"
                 + " exit_reason = EXCLUDED.exit_reason, exit_attempts = EXCLUDED.exit_attempts,"
@@ -73,6 +74,8 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
         .param("reason", m.exitReason() == null ? null : m.exitReason().name())
         .param("attempts", m.exitAttempts())
         .param("updated", utc(m.updatedAt()))
+        .param("t2", m.target2())
+        .param("hit2", utc(m.target2HitAt()))
         .update();
   }
 
@@ -83,7 +86,7 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
   @Override
   public Optional<PlanSeed> seed(long decisionId) {
     return jdbc.sql(
-            "SELECT s.timeframe, s.target1_price, s.break_even_at_r, s.time_stop_bars, s.entry_price,"
+            "SELECT s.timeframe, s.target1_price, s.target2_price, s.break_even_at_r, s.time_stop_bars, s.entry_price,"
                 + " (r.indicators ->> 'atr14')::numeric AS atr"
                 + " FROM signal s JOIN analysis_run r ON r.id = s.analysis_run_id"
                 + " WHERE s.analysis_run_id = :id")
@@ -95,7 +98,8 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
                 rs.getBigDecimal("atr"),
                 rs.getBigDecimal("break_even_at_r"),
                 rs.getObject("time_stop_bars", Integer.class),
-                rs.getBigDecimal("entry_price")))
+                rs.getBigDecimal("entry_price"),
+                rs.getBigDecimal("target2_price")))
         .optional();
   }
 
@@ -107,6 +111,7 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
         rs.getLong("trade_id"),
         Timeframe.fromCode(rs.getString("timeframe")),
         rs.getBigDecimal("target1_price"),
+        rs.getBigDecimal("target2_price"),
         rs.getBigDecimal("atr"),
         ExitPlan.valueOf(rs.getString("exit_plan")),
         ManagementStage.valueOf(rs.getString("stage")),
@@ -115,6 +120,7 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
         rs.getBigDecimal("best_price"),
         rs.getLong("partial_contracts"),
         instant(rs, "target1_hit_at"),
+        instant(rs, "target2_hit_at"),
         instant(rs, "time_stop_at"),
         rs.getString("pending_client_id"),
         kind == null ? null : PendingKind.valueOf(kind),

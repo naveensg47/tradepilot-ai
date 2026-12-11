@@ -49,17 +49,17 @@ export function fetchScorecard(days: number): Promise<Scorecard> {
 }
 
 /**
- * Fetches the trades the AI is waiting to enter on one instrument, oldest first. A backend that
+ * Fetches the trades the AI is waiting to enter, oldest first: on one instrument, or on all when
+ * no symbol is given. A backend that
  * does not have the endpoint yet answers 404; that is read as "no waiting trades", so the chart
  * simply shows none.
  *
- * @param symbol exchange symbol
+ * @param symbol exchange symbol, or undefined for every instrument
  */
-export async function fetchReadyTrades(symbol: string): Promise<ReadyTrade[]> {
+export async function fetchReadyTrades(symbol?: string): Promise<ReadyTrade[]> {
+  const query = symbol ? `?symbol=${encodeURIComponent(symbol)}` : ''
   try {
-    return await getAuthJson<ReadyTrade[]>(
-      `${INSIGHTS_API}/ready-trades?symbol=${encodeURIComponent(symbol)}`,
-    )
+    return await getAuthJson<ReadyTrade[]>(`${INSIGHTS_API}/ready-trades${query}`)
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       return []

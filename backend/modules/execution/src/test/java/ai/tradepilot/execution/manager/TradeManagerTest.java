@@ -422,6 +422,127 @@ class TradeManagerTest {
     verify(exchange, times(1)).editStopPrice(any(), anyLong(), any());
   }
 
+  @Test
+  void target2BanksASecondPartAndLocksTheStopInProfit() {
+    plans.seeds.put(9L, seedWithTarget2("98000"));
+    ManagedTrade t = save(4);
+    when(exchange.placeOrder(any()))
+        .thenReturn(filled("tm1-" + t.id(), 2, "97005"))
+        .thenReturn(filled("tm2-" + t.id(), 1, "98005"));
+    price("97010");
+    manager.manageAll();
+    when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
+
+    price("98010");
+    manager.manageAll();
+
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange, times(2)).placeOrder(sent.capture());
+    OrderRequest second = sent.getAllValues().get(1);
+    assertThat(second.clientOrderId()).isEqualTo("tm2-" + t.id());
+    assertThat(second.size()).isEqualTo(1);
+    assertThat(second.reduceOnly()).isTrue();
+    // Tighter of target 1 (97,000) and 1 ATR behind the best price (98,010 - 400).
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97610"));
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.stage()).isEqualTo(ManagementStage.SECURED);
+    assertThat(m.target2Reached()).isTrue();
+    assertThat(m.openContracts()).isEqualTo(1);
+    assertThat(m.partialContracts()).isEqualTo(3);
+    assertThat(trades.events)
+        .extracting(e -> e.detail())
+        .anyMatch(n -> n.startsWith("Target 2: took 1 of 2 contracts off"));
+  }
+
+  @Test
+  void afterTarget2TheStopTrailsCloserAndNeverBelowTarget1() {
+    plans.seeds.put(9L, seedWithTarget2("98000"));
+    ManagedTrade t = save(4);
+    plans.save(managed(t.id(), ManagementStage.SECURED, "97000", 1).withTarget2Hit(OPENED));
+    when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
+    price("98400");
+    manager.onCandleClosed(candleEvent(candle(OPENED.plus(Duration.ofHours(1)), "98500", "98100")));
+
+    manager.manageAll();
+
+    // 98,500 - 1 x 400, not the 2 ATRs used before target 2.
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("98100"));
+    assertThat(plans.rows.get(t.id()).stage()).isEqualTo(ManagementStage.SECURED);
+  }
+
+  @Test
+  void aLostSecondPartialAnswerIsLookedUpThenTheStopIsLocked() {
+    ManagedTrade t = save(4);
+    TradeManagement m = managed(t.id(), ManagementStage.BREAK_EVEN, "96096", 2);
+    plans.save(withTarget2(m, "98000"));
+    when(exchange.placeOrder(any())).thenThrow(new IllegalStateException("timeout"));
+    price("98010");
+
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).pendingKind()).isEqualTo(PendingKind.PARTIAL2);
+    verify(exchange, never()).editStopPrice(any(), anyLong(), any());
+
+    when(exchange.findOrder("tm2-" + t.id()))
+        .thenReturn(Optional.of(filled("tm2-" + t.id(), 1, "98000")));
+    when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
+    manager.manageAll();
+
+    TradeManagement after = plans.rows.get(t.id());
+    assertThat(after.hasPending()).isFalse();
+    assertThat(after.openContracts()).isEqualTo(1);
+    assertThat(after.stage()).isEqualTo(ManagementStage.SECURED);
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97610"));
+  }
+
+  @Test
+  void aTarget2ThatIsNotPastTarget1IsIgnored() {
+    plans.seeds.put(9L, seedWithTarget2("96500"));
+    ManagedTrade t = save(4);
+    price("96200");
+
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).hasTarget2()).isFalse();
+  }
+
+  /** The standard seed with a second target. */
+  private static PlanSeed seedWithTarget2(String target2) {
+    return new PlanSeed(
+        Timeframe.H1,
+        new BigDecimal("97000"),
+        new BigDecimal("400"),
+        null,
+        null,
+        null,
+        new BigDecimal(target2));
+  }
+
+  /** A copy of the manager's state with a second target. */
+  private static TradeManagement withTarget2(TradeManagement m, String target2) {
+    return new TradeManagement(
+        m.tradeId(),
+        m.timeframe(),
+        m.target1(),
+        new BigDecimal(target2),
+        m.atr(),
+        m.plan(),
+        m.stage(),
+        m.stopNow(),
+        m.openContracts(),
+        m.bestPrice(),
+        m.partialContracts(),
+        m.target1HitAt(),
+        m.target2HitAt(),
+        m.timeStopAt(),
+        m.pendingClientId(),
+        m.pendingKind(),
+        m.pendingSince(),
+        m.exitReason(),
+        m.exitAttempts(),
+        m.updatedAt());
+  }
+
   /** Matches a price by value, whatever its scale. */
   private static BigDecimal atPrice(String value) {
     BigDecimal want = new BigDecimal(value);
@@ -474,6 +595,7 @@ class TradeManagerTest {
         id,
         Timeframe.H1,
         new BigDecimal("97000"),
+        null,
         new BigDecimal("400"),
         ExitPlan.STANDARD,
         stage,
@@ -482,6 +604,7 @@ class TradeManagerTest {
         new BigDecimal("97000"),
         4 - open,
         OPENED,
+        null,
         OPENED.plus(Duration.ofHours(24)),
         null,
         null,

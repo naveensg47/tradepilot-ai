@@ -20,6 +20,7 @@ import {
   TONE_CLASS,
 } from '../lib/discipline'
 import { formatAge, formatDelay } from '../lib/format'
+import { formatSignedUsd } from '../lib/money'
 
 /**
  * Autopilot (/autopilot): is the autopilot allowed to trade right now, and if not, why and until
@@ -119,7 +120,7 @@ function TodayMeters({ status }: { status: AutopilotStatus }) {
         label="Loss today"
         value={`${formatUsd(loss)} of ${formatUsd(m.lossLimit)}`}
         fraction={meterFraction(loss, m.lossLimit)}
-        hint={m.pnlToday > 0 ? `Up ${formatUsd(m.pnlToday)} today` : undefined}
+        hint={m.pnlToday > 0 ? `${formatSignedUsd(m.pnlToday)} today` : undefined}
       />
       <Meter
         label="Trades today"
