@@ -198,8 +198,11 @@ tradepilot:
       trade-choppy-markets: true
     # Entry filters (ADR-0033). Big picture: a scalp is taken only when the 1h and 4h trends both go
     # its way (price and EMA 20 above EMA 50 for up). Every decision still shows the badge.
+    # OFF for now (ADR-0033 amendment 2): on real candles for 9-11 Dec 2026 the 1h and 4h trends
+    # were mixed 62% of the hours and up the rest, so it would have blocked every short in the
+    # 150-point fall. The badge is still shown; set enabled: true to block again.
     big-picture:
-      enabled: true
+      enabled: false
       styles: [SCALP]
       timeframes: [1h, 4h]
     # Busy hours: scalps only while London or New York is open (local 08:00-17:00, Monday-Friday);
