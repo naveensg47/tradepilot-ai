@@ -7,8 +7,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Reads AI usage from the token counts stored on each decision (table {@code analysis_run}), so the
- * daily AI spending cap survives a restart (ADR-0025).
+ * Reads AI usage from the token counts stored on each decision (table {@code analysis_run}) and
+ * each nightly review (table {@code daily_review}, ADR-0042), so the daily AI spending cap survives
+ * a restart (ADR-0025).
  */
 @Repository
 public class JdbcAiSpendHistory implements AiSpendHistory {
@@ -27,11 +28,17 @@ public class JdbcAiSpendHistory implements AiSpendHistory {
   public AiUsage usedSince(Instant since) {
     return jdbc.sql(
             """
-            SELECT count(*) AS calls, coalesce(sum(ai_input_tokens), 0) AS input,
-                   coalesce(sum(ai_output_tokens), 0) AS output
-              FROM analysis_run
-             WHERE decided_at >= :since
-               AND coalesce(ai_input_tokens, 0) + coalesce(ai_output_tokens, 0) > 0
+            SELECT count(*) AS calls, coalesce(sum(input), 0) AS input,
+                   coalesce(sum(output), 0) AS output
+              FROM (SELECT ai_input_tokens AS input, ai_output_tokens AS output
+                      FROM analysis_run
+                     WHERE decided_at >= :since
+                       AND coalesce(ai_input_tokens, 0) + coalesce(ai_output_tokens, 0) > 0
+                    UNION ALL
+                    SELECT ai_input_tokens, ai_output_tokens
+                      FROM daily_review
+                     WHERE created_at >= :since
+                       AND ai_input_tokens + ai_output_tokens > 0) AS calls
             """)
         .param("since", since.atOffset(ZoneOffset.UTC))
         .query((rs, row) ->
