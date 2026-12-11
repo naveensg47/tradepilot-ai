@@ -19,6 +19,8 @@ import java.util.Objects;
  * @param tradeId the trade
  * @param timeframe candle size of the signal; the time stop and the trailing stop run on it
  * @param target1 first target (1R)
+ * @param target2 second target: the next part is banked there and the stop locked at target 1
+ *     (ADR-0041); {@code null} when the signal had none or for an adopted strategy
  * @param atr average true range of the signal candle; the trailing distance is a multiple of it
  * @param plan which exit rules apply: standard, or an adopted strategy's fixed exits (ADR-0031);
  *     for {@link ExitPlan#FIXED_BREAK_EVEN} {@code target1} is the break-even trigger
@@ -26,8 +28,9 @@ import java.util.Objects;
  * @param stopNow stop-loss trigger price on the exchange now
  * @param openContracts contracts still open
  * @param bestPrice most favourable price seen since entry
- * @param partialContracts contracts taken off at target 1 (0 when none)
+ * @param partialContracts contracts taken off so far at targets 1 and 2 (0 when none)
  * @param target1HitAt when the price first reached target 1, {@code null} before
+ * @param target2HitAt when the price first reached target 2, {@code null} before
  * @param timeStopAt the trade is closed at this time if target 1 has not been reached
  * @param pendingClientId client order id of a manager order whose answer was lost
  * @param pendingKind what that order was for
@@ -40,6 +43,7 @@ public record TradeManagement(
     long tradeId,
     Timeframe timeframe,
     BigDecimal target1,
+    BigDecimal target2,
     BigDecimal atr,
     ExitPlan plan,
     ManagementStage stage,
@@ -48,6 +52,7 @@ public record TradeManagement(
     BigDecimal bestPrice,
     long partialContracts,
     Instant target1HitAt,
+    Instant target2HitAt,
     Instant timeStopAt,
     String pendingClientId,
     PendingKind pendingKind,
@@ -79,6 +84,46 @@ public record TradeManagement(
     return target1HitAt != null;
   }
 
+  /** Returns {@code true} once the price has reached target 2. */
+  public boolean target2Reached() {
+    return target2HitAt != null;
+  }
+
+  /** Returns {@code true} when this trade banks a second part at target 2 (ADR-0041). */
+  public boolean hasTarget2() {
+    return target2 != null;
+  }
+
+  /**
+   * Returns a copy marking target 2 as reached.
+   *
+   * @param at when the price reached it
+   * @return the copy
+   */
+  public TradeManagement withTarget2Hit(Instant at) {
+    return new TradeManagement(
+        tradeId,
+        timeframe,
+        target1,
+        target2,
+        atr,
+        plan,
+        stage,
+        stopNow,
+        openContracts,
+        bestPrice,
+        partialContracts,
+        target1HitAt,
+        at,
+        timeStopAt,
+        pendingClientId,
+        pendingKind,
+        pendingSince,
+        exitReason,
+        exitAttempts,
+        at);
+  }
+
   /**
    * Returns a copy in another stage.
    *
@@ -91,6 +136,7 @@ public record TradeManagement(
         tradeId,
         timeframe,
         target1,
+        target2,
         atr,
         plan,
         newStage,
@@ -99,6 +145,7 @@ public record TradeManagement(
         bestPrice,
         partialContracts,
         target1HitAt,
+        target2HitAt,
         timeStopAt,
         pendingClientId,
         pendingKind,
@@ -121,6 +168,7 @@ public record TradeManagement(
         tradeId,
         timeframe,
         target1,
+        target2,
         atr,
         plan,
         newStage,
@@ -129,6 +177,7 @@ public record TradeManagement(
         bestPrice,
         partialContracts,
         target1HitAt,
+        target2HitAt,
         timeStopAt,
         pendingClientId,
         pendingKind,
@@ -150,6 +199,7 @@ public record TradeManagement(
         tradeId,
         timeframe,
         target1,
+        target2,
         atr,
         plan,
         stage,
@@ -158,6 +208,7 @@ public record TradeManagement(
         best,
         partialContracts,
         target1HitAt,
+        target2HitAt,
         timeStopAt,
         pendingClientId,
         pendingKind,
@@ -178,6 +229,7 @@ public record TradeManagement(
         tradeId,
         timeframe,
         target1,
+        target2,
         atr,
         plan,
         stage,
@@ -186,6 +238,7 @@ public record TradeManagement(
         bestPrice,
         partialContracts,
         at,
+        target2HitAt,
         timeStopAt,
         pendingClientId,
         pendingKind,
@@ -207,6 +260,7 @@ public record TradeManagement(
         tradeId,
         timeframe,
         target1,
+        target2,
         atr,
         plan,
         stage,
@@ -215,6 +269,7 @@ public record TradeManagement(
         bestPrice,
         partialContracts + taken,
         target1HitAt,
+        target2HitAt,
         timeStopAt,
         null,
         null,
@@ -237,6 +292,7 @@ public record TradeManagement(
         tradeId,
         timeframe,
         target1,
+        target2,
         atr,
         plan,
         stage,
@@ -245,6 +301,7 @@ public record TradeManagement(
         bestPrice,
         partialContracts,
         target1HitAt,
+        target2HitAt,
         timeStopAt,
         clientId,
         kind,
@@ -265,6 +322,7 @@ public record TradeManagement(
         tradeId,
         timeframe,
         target1,
+        target2,
         atr,
         plan,
         stage,
@@ -273,6 +331,7 @@ public record TradeManagement(
         bestPrice,
         partialContracts,
         target1HitAt,
+        target2HitAt,
         timeStopAt,
         null,
         null,
@@ -294,6 +353,7 @@ public record TradeManagement(
         tradeId,
         timeframe,
         target1,
+        target2,
         atr,
         plan,
         ManagementStage.EXITING,
@@ -302,6 +362,7 @@ public record TradeManagement(
         bestPrice,
         partialContracts,
         target1HitAt,
+        target2HitAt,
         timeStopAt,
         pendingClientId,
         pendingKind,
@@ -318,11 +379,15 @@ public record TradeManagement(
    * @return the copy
    */
   public TradeManagement exitAbandoned(Instant now) {
-    ManagementStage back = target1Reached() ? ManagementStage.BREAK_EVEN : ManagementStage.INITIAL;
+    ManagementStage back =
+        target2Reached()
+            ? ManagementStage.SECURED
+            : target1Reached() ? ManagementStage.BREAK_EVEN : ManagementStage.INITIAL;
     return new TradeManagement(
         tradeId,
         timeframe,
         target1,
+        target2,
         atr,
         plan,
         back,
@@ -331,6 +396,7 @@ public record TradeManagement(
         bestPrice,
         partialContracts,
         target1HitAt,
+        target2HitAt,
         timeStopAt,
         null,
         null,
@@ -351,6 +417,7 @@ public record TradeManagement(
         tradeId,
         timeframe,
         target1,
+        target2,
         atr,
         plan,
         stage,
@@ -359,6 +426,7 @@ public record TradeManagement(
         bestPrice,
         partialContracts,
         target1HitAt,
+        target2HitAt,
         timeStopAt,
         pendingClientId,
         pendingKind,
