@@ -78,10 +78,9 @@ describe('ScorecardCard', () => {
     expect(
       await screen.findByText('All markets: 2 calls, 1 won, 1 lost (50% win), +4 pts'),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText('Buy Gold at 3,700 · stop 3,694 · TP 3,710 / 3,715 / 3,720'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('Won')).toBeInTheDocument()
+    expect(screen.getByText('Stop 3,694 · TP 3,710 / 3,715 / 3,720')).toBeInTheDocument()
+    expect(screen.getAllByText('50%').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Won').some((el) => el.tagName === 'SPAN')).toBe(true)
     expect(spy).toHaveBeenCalledWith(7)
 
     await userEvent.click(screen.getByRole('button', { name: 'Today' }))

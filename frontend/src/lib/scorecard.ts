@@ -43,7 +43,7 @@ export function signedPoints(value: number | null): string {
 }
 
 /** The instrument's short name ("Gold", "Bitcoin"), or the symbol. */
-function shortName(symbol: string): string {
+export function shortName(symbol: string): string {
   return (instrumentName(symbol) ?? symbol).replace(/\s*\(.*\)$/, '')
 }
 
@@ -98,4 +98,33 @@ export function lineHeadline(line: ScoreLine): string {
     `${name}: ${line.calls} call${line.calls === 1 ? '' : 's'}, ${line.wins} won, ` +
     `${line.losses} lost (${rate}), ${signedPoints(line.netPoints)}`
   )
+}
+
+/**
+ * The levels of a call without the side and entry, for the second line of a row:
+ * "Stop 3,694 · TP 3,710 / 3,715 / 3,720".
+ *
+ * @param p the call
+ */
+export function levelsLine(p: Prediction): string {
+  return `Stop ${price(p.stop)} · TP ${price(p.target1)} / ${price(p.target2)} / ${price(p.target3)}`
+}
+
+/**
+ * Win rate as a whole percentage, or "–" before any call has a result.
+ *
+ * @param line totals
+ */
+export function winRateText(line: ScoreLine): string {
+  return line.winRatePct === null ? '–' : `${Math.round(line.winRatePct)}%`
+}
+
+/**
+ * Text colour for a number of points: green when up, red when down, grey otherwise.
+ *
+ * @param value points, or null
+ */
+export function pointsTone(value: number | null): string {
+  if (value === null || Math.round(value * 10) === 0) return 'text-slate-400'
+  return value > 0 ? 'text-emerald-300' : 'text-rose-300'
 }

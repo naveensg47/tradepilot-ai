@@ -23,14 +23,14 @@ const NAV_ITEMS = [
  * Layout of every signed-in page (ADR-0011): a top bar with the product name, the TESTNET badge,
  * the live feed status and the user menu; a left sidebar with the pages; and the page itself.
  * The top bar also shows the autopilot's state and the kill switch (Phase 2b), reachable from
- * every page.
+ * every page. The top bar and the page list stay in place while a long page scrolls (ADR-0040).
  */
 export function AppShell() {
   const { user, signOut } = useAuth()
   const { status, connection } = useSharedLivePrices()
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="flex items-center gap-4 border-b border-slate-800 bg-slate-900 px-4 py-3">
+      <header className="sticky top-0 z-30 flex items-center gap-4 border-b border-slate-800 bg-slate-900/95 px-4 py-3 backdrop-blur">
         <NavLink to="/" className="text-lg font-bold tracking-wide">
           TradePilot AI
         </NavLink>
@@ -56,7 +56,7 @@ export function AppShell() {
       </header>
       <div className="flex flex-1">
         <nav aria-label="Main" className="w-48 shrink-0 border-r border-slate-800 p-3">
-          <ul className="space-y-1">
+          <ul className="sticky top-20 space-y-1">
             {NAV_ITEMS.map((item) => (
               <li key={item.to}>
                 <NavLink
