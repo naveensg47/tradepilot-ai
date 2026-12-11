@@ -45,4 +45,28 @@ public class JdbcAiSpendHistory implements AiSpendHistory {
             new AiUsage(rs.getLong("calls"), rs.getLong("input"), rs.getLong("output")))
         .single();
   }
+
+  /** {@inheritDoc} */
+  @Override
+  public AiUsage usedSinceByModel(Instant since, String modelPrefix) {
+    return jdbc.sql(
+            """
+            SELECT count(*) AS calls, coalesce(sum(input), 0) AS input,
+                   coalesce(sum(output), 0) AS output
+              FROM (SELECT ai_input_tokens AS input, ai_output_tokens AS output
+                      FROM analysis_run
+                     WHERE decided_at >= :since AND ai_model LIKE :model
+                       AND coalesce(ai_input_tokens, 0) + coalesce(ai_output_tokens, 0) > 0
+                    UNION ALL
+                    SELECT ai_input_tokens, ai_output_tokens
+                      FROM daily_review
+                     WHERE created_at >= :since AND ai_model LIKE :model
+                       AND ai_input_tokens + ai_output_tokens > 0) AS calls
+            """)
+        .param("since", since.atOffset(ZoneOffset.UTC))
+        .param("model", modelPrefix.replace("%", "") + "%")
+        .query((rs, row) ->
+            new AiUsage(rs.getLong("calls"), rs.getLong("input"), rs.getLong("output")))
+        .single();
+  }
 }

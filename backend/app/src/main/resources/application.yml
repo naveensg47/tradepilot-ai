@@ -135,6 +135,22 @@ tradepilot:
       estimated-dollars-per-call: 0.04
       # Backstop against a runaway loop; the dollar cap is the real limit.
       max-calls-per-day: 300
+      # Stronger model for key moments (ADR-0045): a read within 30 minutes of a high-impact news
+      # event, on a breakout setup or after a candle 1.5 average ranges tall goes to this model.
+      # It may use at most 40% of the daily dollar cap; routine reads stay on the model above.
+      # Prices are claude-fable-5-2's; change them with the model.
+      strong:
+        enabled: true
+        model: ${TRADEPILOT_AI_STRONG_MODEL:claude-fable-5-2}
+        effort: high
+        max-tokens: 16000
+        timeout: 180s
+        input-dollars-per-million: 8
+        output-dollars-per-million: 40
+        estimated-dollars-per-call: 0.15
+        max-share: 0.4
+        news-window: 30m
+        big-candle-atr: 1.5
     regime:
       adx-trend: 25
       adx-range: 20

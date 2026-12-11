@@ -17,6 +17,18 @@ public interface AiSpendHistory {
   AiUsage usedSince(Instant since);
 
   /**
+   * Returns the part of {@link #usedSince} answered by one model (ADR-0045), so the stronger
+   * model's higher price and its share of the cap survive a restart.
+   *
+   * @param since inclusive start
+   * @param modelPrefix the model id; dated variants of it count too
+   * @return the usage; zero when nothing is recorded or the store cannot tell models apart
+   */
+  default AiUsage usedSinceByModel(Instant since, String modelPrefix) {
+    return AiUsage.NONE;
+  }
+
+  /**
    * Totals of recorded AI calls.
    *
    * @param calls calls that were billed
