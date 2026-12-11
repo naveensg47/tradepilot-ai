@@ -23,6 +23,8 @@ import ai.tradepilot.signal.candidate.DetectedSetup;
 import ai.tradepilot.signal.candidate.SetupDetector;
 import ai.tradepilot.signal.decision.Evaluation;
 import ai.tradepilot.signal.decision.SetupEvaluator;
+import ai.tradepilot.signal.filter.BigPicture;
+import ai.tradepilot.signal.filter.EntryFilters;
 import ai.tradepilot.signal.levels.TradeLevels;
 import ai.tradepilot.signal.pipeline.MarketHours;
 import ai.tradepilot.signal.style.StyleProfile;
@@ -40,9 +42,10 @@ import org.springframework.stereotype.Service;
 
 /**
  * Runs "Analyse now" (ADR-0029): the newest closed candle of the instrument's style goes through
- * the autopilot's own steps (market hours, regime, code setup, style levels) and then the AI, with
- * news and sentiment, judges it. Without a code candidate the AI judges the chart freely, so the
- * trader always gets an opinion. The answer is only shown, never stored or traded.
+ * the autopilot's own steps (market hours, busy hours, regime, big picture, code setup, style
+ * levels; ADR-0033) and then the AI, with news and sentiment, judges it. Without a code candidate
+ * the AI judges the chart freely, so the trader always gets an opinion. The answer is only shown,
+ * never stored or traded.
  *
  * <p>Each answer is reused for {@link #REUSE_FOR} per instrument, so repeated clicks do not spend
  * the AI budget; the daily dollar cap applies as for every AI call.
@@ -65,6 +68,7 @@ public class LiveAnalysisService {
   private final InstrumentCatalog instruments;
   private final TradingStyleService styles;
   private final MarketHours marketHours;
+  private final EntryFilters filters;
   private final SignalSettings settings;
   private final Clock clock;
   private final Map<String, LiveAnalysis> recent = new ConcurrentHashMap<>();
@@ -80,6 +84,7 @@ public class LiveAnalysisService {
    * @param instruments contract specifications
    * @param styles each instrument's trading style
    * @param marketHours weekly market closures
+   * @param filters busy hours and the big-picture check
    * @param settings signal settings
    * @param clock time source
    */
@@ -94,6 +99,7 @@ public class LiveAnalysisService {
       InstrumentCatalog instruments,
       TradingStyleService styles,
       MarketHours marketHours,
+      EntryFilters filters,
       SignalSettings settings,
       Clock clock) {
     this.candles = candles;
@@ -106,6 +112,7 @@ public class LiveAnalysisService {
     this.instruments = instruments;
     this.styles = styles;
     this.marketHours = marketHours;
+    this.filters = filters;
     this.settings = settings;
     this.clock = clock;
   }
@@ -155,10 +162,15 @@ public class LiveAnalysisService {
     IndicatorSnapshot prev = series.snapshotAt(series.lastIndex() - 1);
     RegimeAssessment regime = regimes.classify(series);
     Result r = new Result(symbol, style, size, last.openTime(), now, regime);
+    r.bigPicture = filters.bigPicture(symbol, now).orElse(null);
 
     Optional<String> closed = marketHours.closedReason(symbol, now);
     if (closed.isPresent()) {
       return r.stayOut(closed.get());
+    }
+    Optional<String> quiet = filters.quietReason(style, now);
+    if (quiet.isPresent()) {
+      return r.stayOut(quiet.get());
     }
     if (regime.regime() == MarketRegime.CHAOTIC) {
       return r.stayOut("The market is too wild right now: " + regime.reason());
@@ -167,6 +179,13 @@ public class LiveAnalysisService {
     Optional<DetectedSetup> detected = detector.detect(regime.regime(), last, snap, prev);
     CodeCandidate candidate = null;
     String ruleProblem = null;
+    Optional<String> against =
+        detected.flatMap(d -> filters.bigPictureConflict(style, d.direction(), r.bigPicture));
+    if (against.isPresent()) {
+      // The autopilot would not take this setup; the AI still judges the chart freely.
+      ruleProblem = against.get();
+      detected = Optional.empty();
+    }
     if (detected.isPresent()) {
       DetectedSetup d = detected.get();
       r.setup = d;
@@ -243,6 +262,11 @@ public class LiveAnalysisService {
     if (!ai.trade()) {
       return r.levels != null ? r.watch("The AI holds back: " + plain(ai)) : r.stayOut(plain(ai));
     }
+    Optional<String> against = filters.bigPictureConflict(r.style, ai.direction(), r.bigPicture);
+    if (against.isPresent()) {
+      r.direction = ai.direction().name();
+      return r.watch("The AI likes it, but " + lowerFirst(against.get()));
+    }
     Evaluation e = evaluator.evaluate(ai, regime.regime(), snap, last.close(), instrument, profile);
     return switch (e) {
       case Evaluation.Accepted a -> {
@@ -269,6 +293,11 @@ public class LiveAnalysisService {
     };
   }
 
+  /** The text with its first letter in lower case, to follow "but". */
+  private static String lowerFirst(String text) {
+    return text.isEmpty() ? text : Character.toLowerCase(text.charAt(0)) + text.substring(1);
+  }
+
   /** The AI's plain summary, or its reasoning for older prompts. */
   private static String plain(SetupJudgement ai) {
     return ai.summary() != null ? ai.summary() : ai.reasoning();
@@ -287,6 +316,7 @@ public class LiveAnalysisService {
     private String direction;
     private SetupJudgement ai;
     private String aiUnavailable;
+    private BigPicture bigPicture;
 
     /** Starts an answer. */
     Result(
@@ -337,7 +367,8 @@ public class LiveAnalysisService {
           direction,
           levels,
           ai,
-          aiUnavailable);
+          aiUnavailable,
+          bigPicture);
     }
   }
 }

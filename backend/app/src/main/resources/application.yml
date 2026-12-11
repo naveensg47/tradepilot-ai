@@ -180,6 +180,27 @@ tradepilot:
           close-time: "17:00"
           open-day: SUNDAY
           open-time: "18:00"
+    # Entry filters (ADR-0033). Big picture: a scalp is taken only when the 1h and 4h trends both go
+    # its way (price and EMA 20 above EMA 50 for up). Every decision still shows the badge.
+    big-picture:
+      enabled: true
+      styles: [SCALP]
+      timeframes: [1h, 4h]
+    # Busy hours: scalps only while London or New York is open (local 08:00-17:00, Monday-Friday);
+    # otherwise Why no trades says "Market is quiet right now". OFF for now (Naveen, 2026-12-11:
+    # scalp at any hour); set enabled: true to turn it on. Add or change sessions here.
+    busy-hours:
+      enabled: false
+      styles: [SCALP]
+      sessions:
+        - name: London
+          zone: Europe/London
+          open: "08:00"
+          close: "17:00"
+        - name: New York
+          zone: America/New_York
+          open: "08:00"
+          close: "17:00"
     # Target check (ADR-0025): the trader's own target in price points, before fees.
     target-check:
       points:

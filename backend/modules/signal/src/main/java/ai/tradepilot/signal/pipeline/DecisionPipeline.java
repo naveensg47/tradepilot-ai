@@ -49,6 +49,8 @@ import ai.tradepilot.signal.decision.SetupEvaluator;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.filter.BigPicture;
+import ai.tradepilot.signal.filter.EntryFilters;
 import ai.tradepilot.signal.style.StyleProfile;
 import ai.tradepilot.signal.style.TradingStyleService;
 import java.math.BigDecimal;
@@ -63,6 +65,7 @@ import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DuplicateKeyException;
@@ -76,8 +79,12 @@ import org.springframework.stereotype.Service;
  *
  * <ol>
  *   <li>skip while the instrument's underlying market is closed (gold at the weekend), no AI call;
+ *   <li>Scalp waits for busy hours (London or New York open), no AI call (ADR-0033);
  *   <li>load candles and compute indicators;
  *   <li>label the regime; <b>chaotic means stay out</b>, without an AI call;
+ *   <li>read the big picture (1 hour and 4 hour trends, ADR-0033); once code has a candidate, a
+ *       scalp against it, or while it is mixed, is skipped without an AI call ({@code
+ *       BIG_PICTURE_DISAGREES});
  *   <li>look for a code candidate (pullback, breakout, range reversal) and check its stop and
  *       reward with the style's rules; <b>no candidate means no AI call</b> ({@code NO_CODE_SETUP})
  *       or the rule's own skip reason. When a strategy from the strategy lab is adopted for the
@@ -124,9 +131,12 @@ public class DecisionPipeline {
   private final TradingStyleService styles;
   private final SetupDetector detector;
   private final MarketHours marketHours;
+  private final EntryFilters filters;
   private final Clock clock;
 
   /**
+   * Without the entry filters (ADR-0033): for tests written before them.
+   *
    * @param candles stored candles
    * @param indicators indicator calculator
    * @param regimes regime classifier
@@ -161,6 +171,66 @@ public class DecisionPipeline {
       SetupDetector detector,
       MarketHours marketHours,
       Clock clock) {
+    this(
+        candles,
+        indicators,
+        regimes,
+        context,
+        judge,
+        evaluator,
+        checklist,
+        calendar,
+        instruments,
+        decisions,
+        events,
+        settings,
+        styles,
+        detector,
+        marketHours,
+        EntryFilters.off(),
+        clock);
+  }
+
+  /**
+   * The constructor Spring uses, with the entry filters (ADR-0033).
+   *
+   * @param candles stored candles
+   * @param indicators indicator calculator
+   * @param regimes regime classifier
+   * @param context funding and open interest
+   * @param judge AI setup judge
+   * @param evaluator code rules
+   * @param checklist pre-trade checklist scorer
+   * @param calendar high-impact events for the checklist
+   * @param instruments contract specifications
+   * @param decisions decision store
+   * @param events event publisher
+   * @param settings signal settings
+   * @param styles each instrument's trading style
+   * @param detector code setup detector
+   * @param marketHours weekly market closures (gold weekend pause)
+   * @param filters busy hours and the big-picture check
+   * @param clock time source
+   */
+  @Autowired
+  public DecisionPipeline(
+      CandleRepository candles,
+      IndicatorCalculator indicators,
+      RegimeClassifier regimes,
+      MarketContextService context,
+      SetupJudge judge,
+      SetupEvaluator evaluator,
+      ChecklistScorer checklist,
+      EventCalendar calendar,
+      InstrumentCatalog instruments,
+      DecisionRepository decisions,
+      ApplicationEventPublisher events,
+      SignalSettings settings,
+      TradingStyleService styles,
+      SetupDetector detector,
+      MarketHours marketHours,
+      EntryFilters filters,
+      Clock clock) {
     this.candles = candles;
     this.indicators = indicators;
     this.regimes = regimes;
@@ -176,6 +246,7 @@ public class DecisionPipeline {
     this.styles = styles;
     this.detector = detector;
     this.marketHours = marketHours;
+    this.filters = filters;
     this.clock = clock;
   }
 
@@ -231,6 +302,11 @@ public class DecisionPipeline {
       return Optional.of(
           record(draft.skip(SkipReason.MARKET_CLOSED, closedMarket.get()), MarketNews.none()));
     }
+    Optional<String> quiet = filters.quietReason(styles.styleOf(symbol), closeTime);
+    if (quiet.isPresent()) {
+      return Optional.of(
+          record(draft.skip(SkipReason.MARKET_QUIET, quiet.get()), MarketNews.none()));
+    }
     List<Candle> history =
         candles.findLatest(symbol, closed.timeframe(), closed.closeTime(), settings.lookbackBars());
     if (history.size() < indicators.settings().minBars()) {
@@ -248,6 +324,7 @@ public class DecisionPipeline {
     RegimeAssessment regime = regimes.classify(series);
     draft.regime = regime;
     log.info("{} regime {}: {}", symbol, regime.regime(), regime.reason());
+    draft.bigPicture = filters.bigPicture(symbol, closeTime).orElse(null);
     if (regime.regime() == MarketRegime.CHAOTIC) {
       return Optional.of(
           record(
@@ -285,6 +362,15 @@ public class DecisionPipeline {
       return Optional.of(record(candidate.skipped(), MarketNews.none()));
     }
     TradeSignal plan = candidate.plan();
+    Optional<String> against =
+        filters.bigPictureConflict(style, plan.direction(), draft.bigPicture);
+    if (against.isPresent()) {
+      log.info("{} {} candidate held back: {}", symbol, plan.direction(), against.get());
+      return Optional.of(
+          record(
+              draft.skip(SkipReason.BIG_PICTURE_DISAGREES, against.get() + "; AI not asked"),
+              MarketNews.none()));
+    }
 
     draft.derivatives = context.derivatives(symbol).orElse(null);
     MarketNews news = context.news(symbol);
@@ -615,6 +701,7 @@ public class DecisionPipeline {
     private AiCallInfo aiCall;
     private String promptVersion;
     private BigDecimal closeBefore;
+    private BigPicture bigPicture;
 
     /** Starts a draft for one closed candle. */
     private Draft(Candle closed) {
@@ -651,7 +738,8 @@ public class DecisionPipeline {
           judgement,
           aiCall,
           promptVersion,
-          signal);
+          signal,
+          bigPicture);
     }
   }
 }

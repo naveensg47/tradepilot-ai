@@ -36,6 +36,8 @@ import java.time.Instant;
  * @param checklistScore pre-trade checklist score 0-100 of a signal (Phase 2b); null for a skip or
  *     an older signal
  * @param checklistLine the score as one line, for example "Score 78 · trend ✓ R:R ✓ ... news n/a"
+ * @param bigPicture the bigger trend at the time, UP, DOWN or MIXED (ADR-0033); null when not read
+ * @param bigPictureDetail each bigger candle size's trend, for example "1h up, 4h down"
  */
 public record DecisionSummaryView(
     long id,
@@ -60,7 +62,9 @@ public record DecisionSummaryView(
     String aiSummary,
     String resultUsd,
     Integer checklistScore,
-    String checklistLine) {
+    String checklistLine,
+    String bigPicture,
+    String bigPictureDetail) {
 
   /** Converts a decision. */
   public static DecisionSummaryView from(Decision d) {
@@ -92,7 +96,9 @@ public record DecisionSummaryView(
         d.judgement() == null ? null : d.judgement().summary(),
         s == null ? null : Decimals.text(resultUsd(s)),
         s == null || s.checklist() == null ? null : s.checklist().score(),
-        s == null || s.checklist() == null ? null : s.checklist().line());
+        s == null || s.checklist() == null ? null : s.checklist().line(),
+        d.bigPicture() == null ? null : d.bigPicture().overall().name(),
+        d.bigPicture() == null ? null : d.bigPicture().plain());
   }
 
   /**
