@@ -586,6 +586,7 @@ public class DecisionPipeline {
                 plan.levels().target1(),
                 plan.levels().rewardToRisk()),
             draft.priceAction == null ? null : draft.priceAction.describe());
+    request = request.withMarketInputs(context.marketInputs(symbol));
 
     JudgeResult result = judge.judge(request);
     draft.promptVersion = SetupPromptBuilder.PROMPT_VERSION;
@@ -700,6 +701,7 @@ public class DecisionPipeline {
                 aiLed.biggerCharts(symbol, closeTime)),
             aiLed.brief(symbol, atr, profile)
                 + (scan.isBlank() ? "" : "- code's own scan of this candle: " + scan + "\n"));
+    request = request.withMarketInputs(context.marketInputs(symbol));
     JudgeResult result = judge.judge(request);
     draft.promptVersion = SetupPromptBuilder.PROMPT_VERSION;
     draft.closeBefore =
