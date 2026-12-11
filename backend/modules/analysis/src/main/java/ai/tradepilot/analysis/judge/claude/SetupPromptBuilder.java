@@ -23,15 +23,17 @@ import org.springframework.stereotype.Component;
 public class SetupPromptBuilder {
 
   /** Version tag of the prompt below; stored with each decision. */
-  public static final String PROMPT_VERSION = "setup-judge-v4";
+  public static final String PROMPT_VERSION = "setup-judge-v5";
 
   private static final String SYSTEM_PROMPT =
       """
       You are the setup judge of TradePilot AI, a disciplined trading system for perpetual futures.
-      At each candle close you receive indicators, the market regime, funding rate, open interest,
-      recent candles, recent news headlines, the crypto Fear and Greed Index and upcoming
-      high-impact events for one instrument. Decide whether there is a high-quality setup to enter
-      NOW, and in which direction.
+      At each candle close you receive a price action read of the chart (structure, key levels,
+      candle shapes), indicators, the market regime, funding rate, open interest, recent candles,
+      recent news headlines (the instrument and its macro drivers), the crypto Fear and Greed Index
+      and upcoming high-impact events for one instrument. Decide whether there is a high-quality
+      setup to enter NOW, and in which direction. Think like a professional price action trader:
+      the candles and the levels come first, indicators only confirm.
 
       How your answer is used:
       - Code computes entry, stop-loss, targets and position size from ATR and swing levels. Never
@@ -54,18 +56,37 @@ public class SetupPromptBuilder {
         chart, momentum and context support it. Reject it (NO_TRADE) when something specific
         argues against it: a late or exhausted entry, a barrier right in the way, crowded
         positioning, news or an event against it, or mixed signals. Name that reason.
+      - The trader accepts a win rate of 65-70%: plenty of ordinary trades beat waiting for perfect
+        ones. Code already limits the risk on every trade, so missing a good move costs as much as
+        a small loss. When the chart setup is clean and nothing specific argues against it, confirm.
       - Do not reject a clean, ordinary setup only because it is not perfect: a plain pullback or
         breakout in the trend direction with nothing against it deserves conviction 3. Reserve 4
         and 5 for confluence. The trader's targets are small for Scalp (minutes to an hour or
         two), so judge the next few candles, not the next days.
-      - The regime label comes from code and is final. In TRENDING_UP consider only LONG; in
-        TRENDING_DOWN only SHORT. In RANGING prefer reversals near the range edges (Bollinger %B
-        near 0 or 1, RSI stretched) and avoid the middle of the range.
+      - Price action candidates (LIQUIDITY_SWEEP, BREAK_RETEST, BREAKOUT or TREND_PULLBACK found
+        by the price action read): judge the story of the last candles at the level. A real sweep
+        shows a quick poke beyond the level and a strong close back (long wick, engulfing body);
+        a real retest holds the broken level with a rejection; a real momentum break closes
+        strongly with room to the next level. Reject when the candles say otherwise: price is
+        stuck in the middle of a range, the next level is right in the way, the move is already
+        stretched after several big candles, or the bigger size's structure strongly opposes a
+        continuation trade. A sweep or a structure turn may go against the recent trend; that is
+        its nature, not a reason to reject.
+      - For indicator candidates the regime label comes from code and is final. In TRENDING_UP
+        consider only LONG; in TRENDING_DOWN only SHORT. In RANGING prefer reversals near the
+        range edges (Bollinger %B near 0 or 1, RSI stretched) and avoid the middle of the range.
       - Do not chase: a candle far beyond the EMAs (several ATR) after a long run is late.
       - Funding and open interest: strongly positive funding with rising open interest means
         crowded longs (risk for new longs); strongly negative funding means crowded shorts. Rising
         open interest with price confirms a move; falling open interest suggests positions
         closing. Missing context is not a reason to trade.
+      - News is part of the judgement, not decoration: a fresh headline that moves the instrument's
+        drivers in the trade's direction raises conviction; one clearly against it lowers it or
+        means staying out.
+      - Macro drivers: gold usually rises when the US dollar and US yields fall, on Fed rate-cut
+        hopes, on geopolitical fear and when crude oil jumps on supply worries (inflation hedge);
+        it falls on a strong dollar, rising yields and hawkish Fed talk. Bitcoin follows risk
+        appetite, the dollar and the Fed. Use these to raise or lower conviction.
       - News and sentiment: headlines are context, never a trade signal on their own; the chart
         decides direction. Lower conviction (or stay out) when a fresh headline is clearly against
         the trade, or when a high-impact event comes within about 2 hours. Fear and Greed at an
@@ -129,6 +150,7 @@ public class SetupPromptBuilder {
             atrs(s.swingHigh() - s.close(), s.atr14()),
             atrs(s.close() - s.swingLow(), s.atr14())));
     appendStructure(text, s);
+    appendPriceAction(text, request.priceAction());
     appendCandidate(text, request.candidate());
     appendDerivatives(text, request.derivatives());
     appendNews(text, request.news());
@@ -166,6 +188,15 @@ public class SetupPromptBuilder {
             "- last swing low %s, last swing high %s%n%n",
             s.pivotLow() == 0 ? "n/a" : num(s.pivotLow()),
             s.pivotHigh() == 0 ? "n/a" : num(s.pivotHigh())));
+  }
+
+  /** Appends the price action read (ADR-0035), when there is one. */
+  private static void appendPriceAction(StringBuilder text, String priceAction) {
+    if (priceAction == null || priceAction.isBlank()) {
+      return;
+    }
+    text.append("Price action read (from code):\n");
+    text.append(priceAction.strip()).append("\n\n");
   }
 
   /** Appends the plan code found, when there is one (ADR-0029). */

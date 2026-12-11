@@ -10,6 +10,10 @@ public enum SetupType {
   RANGE_REVERSAL,
   /** Continuation of a strong move without a pullback. */
   MOMENTUM_CONTINUATION,
+  /** Stops taken beyond a key level, then price closed back: a trap, trade the other way. */
+  LIQUIDITY_SWEEP,
+  /** A broken level retested from the other side and held. */
+  BREAK_RETEST,
   /** No setup. */
   NONE
 }

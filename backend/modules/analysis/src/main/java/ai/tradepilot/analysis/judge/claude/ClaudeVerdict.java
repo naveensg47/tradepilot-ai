@@ -58,6 +58,8 @@ record ClaudeVerdict(
     BREAKOUT,
     RANGE_REVERSAL,
     MOMENTUM_CONTINUATION,
+    LIQUIDITY_SWEEP,
+    BREAK_RETEST,
     NONE
   }
 }
