@@ -35,6 +35,8 @@ export const SKIP_LABELS: Readonly<Record<string, string>> = {
   LOW_CONVICTION: 'A possible trade, but not convincing enough.',
   COUNTER_TREND: 'The trade would go against the main direction of the market.',
   LOW_REWARD_TO_RISK: 'The possible profit was too small for the risk.',
+  TARGET_BELOW_COSTS:
+    'Even the furthest target was too close to pay the trading fees and spread, so it was skipped.',
   SIZE_TOO_SMALL: 'The trade was too small for the account size.',
   INSTRUMENT_UNAVAILABLE: 'Could not load the contract details from the exchange.',
   PLAYBOOK_STANDS_ASIDE:

@@ -87,6 +87,7 @@ const CLOSING_BECAUSE: Partial<Record<ExitReason, string>> = {
 export const STAGE_LABELS: Readonly<Record<ManagementStage, string>> = {
   INITIAL: 'Waiting for target 1',
   BREAK_EVEN: 'Stop at break-even',
+  SECURED: 'Target 2 hit, profit locked',
   TRAILING: 'Trailing stop',
   EXITING: 'Closing',
 }
@@ -137,6 +138,8 @@ export function planLine(trade: Trade, nowMillis = Date.now()): string | null {
           : ''
       return `${taken}The stop is at the entry price plus fees (${stop}), and will follow the price at each candle close.`
     }
+    case 'SECURED':
+      return `Target 2 reached. The stop is locked in profit at ${stop} and follows the price from here.`
     case 'TRAILING':
       return `The stop follows the price at each candle close; it is at ${stop} now.`
     case 'EXITING': {
