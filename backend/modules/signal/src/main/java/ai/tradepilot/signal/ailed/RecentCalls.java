@@ -1,5 +1,7 @@
 package ai.tradepilot.signal.ailed;
 
+import ai.tradepilot.signal.review.DailyReview;
+import ai.tradepilot.signal.review.DailyReviewService;
 import ai.tradepilot.signal.scorecard.Prediction;
 import ai.tradepilot.signal.scorecard.ScoreLine;
 import ai.tradepilot.signal.scorecard.ScorecardService;
@@ -15,6 +17,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
@@ -37,17 +40,21 @@ public class RecentCalls {
   static final int LAST = 6;
 
   private final ScorecardService scorecard;
+  private final ObjectProvider<DailyReviewService> reviews;
 
   /**
    * @param scorecard the calls and what happened to them (ADR-0036)
+   * @param reviews the nightly review, whose lessons are added (ADR-0042); may be absent
    */
-  public RecentCalls(ScorecardService scorecard) {
+  public RecentCalls(ScorecardService scorecard, ObjectProvider<DailyReviewService> reviews) {
     this.scorecard = scorecard;
+    this.reviews = reviews;
   }
 
   /**
-   * The track record of one instrument as plain lines, or an empty string when there is none yet. A
-   * failure to read it is logged and treated as no record, so a read never fails because of it.
+   * The track record of one instrument as plain lines, followed by the lessons of the latest
+   * nightly review (ADR-0042), or an empty string when there is neither yet. A failure to read them
+   * is logged and treated as none, so a read never fails because of it.
    *
    * @param symbol instrument symbol
    * @return the lines
@@ -58,11 +65,36 @@ public class RecentCalls {
           scorecard.lastDays(DAYS).predictions().stream()
               .filter(p -> p.symbol().equals(symbol))
               .toList();
-      return describe(symbol, calls);
+      return describe(symbol, calls) + lessons();
     } catch (RuntimeException e) {
       log.warn("Recent calls of {} unavailable for the AI: {}", symbol, e.getMessage());
+      return lessons();
+    }
+  }
+
+  /** The latest review's lessons as lines, or an empty string. */
+  private String lessons() {
+    DailyReviewService service = reviews.getIfAvailable();
+    if (service == null) {
       return "";
     }
+    return service.latestForReads().map(RecentCalls::lessonLines).orElse("");
+  }
+
+  /**
+   * Writes a review's lessons (pure, for tests).
+   *
+   * @param review the review
+   * @return the lines
+   */
+  static String lessonLines(DailyReview review) {
+    StringBuilder text = new StringBuilder(256);
+    text.append(
+        f(
+            "- lessons you wrote in your review of %s (all instruments):%n",
+            review.reviewDate().toString()));
+    review.lessons().forEach(l -> text.append("  - ").append(l).append('\n'));
+    return text.toString();
   }
 
   /**
