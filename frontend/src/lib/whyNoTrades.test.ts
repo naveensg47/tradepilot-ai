@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import type { DecisionSummary } from '../api/insightsTypes'
+import { rightNow } from './whyNoTrades'
+
+/** A skipped decision with a reason and its detail. */
+function skipped(symbol: string, skipReason: string, headline: string): DecisionSummary {
+  return {
+    id: 1,
+    symbol,
+    timeframe: '5m',
+    candleOpenTime: '2026-12-11T02:55:00Z',
+    decidedAt: '2026-12-11T03:00:02Z',
+    outcome: 'SKIPPED',
+    regime: null,
+    skipReason,
+    headline,
+    direction: null,
+    conviction: null,
+    entry: null,
+    stop: null,
+    target1: null,
+    target2: null,
+    target3: null,
+    rewardToRisk: null,
+    signalStatus: null,
+    resultR: null,
+    aiSummary: null,
+    resultUsd: null,
+  }
+}
+
+describe('rightNow', () => {
+  it('says the market is quiet when the newest decision waited for busy hours', () => {
+    const quiet =
+      'Market is quiet right now (outside London and New York hours). Scalps wait for busy hours; London opens in 5 h'
+    const decisions = [
+      skipped('BTCUSD', 'MARKET_QUIET', quiet),
+      skipped('BTCUSD', 'NO_CODE_SETUP', 'older'),
+    ]
+
+    expect(rightNow(decisions, 'BTCUSD')).toBe(quiet)
+  })
+
+  it('stays silent when the newest decision was about the chart itself', () => {
+    expect(rightNow([skipped('BTCUSD', 'NO_CODE_SETUP', 'No setup')], 'BTCUSD')).toBeNull()
+    expect(rightNow([], 'XAUTUSD')).toBeNull()
+  })
+})

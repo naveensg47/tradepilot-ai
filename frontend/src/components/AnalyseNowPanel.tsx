@@ -1,4 +1,6 @@
 import type { LiveAnalysis } from '../api/signalsTypes'
+import { BIG_PICTURE_MEANING, framesLine } from '../lib/bigPicture'
+import { BigPictureBadge } from './BigPictureBadge'
 import { formatPriceToTick } from '../lib/format'
 import { analysisHeadline, points, STYLE_LABELS, TIMEFRAME_ADJECTIVES } from '../lib/signals'
 
@@ -76,6 +78,12 @@ function AnalysisCard({
         {analysisHeadline(a)}
       </p>
       <p className="text-slate-200">{a.reason}</p>
+      {a.bigPicture && (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          <BigPictureBadge trend={a.bigPicture.overall} detail={framesLine(a.bigPicture)} />
+          <span>{BIG_PICTURE_MEANING[a.bigPicture.overall]}</span>
+        </p>
+      )}
       {l && (
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Level label="Entry" value={price(l.entry)} tone="text-sky-300" />
