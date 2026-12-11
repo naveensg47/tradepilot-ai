@@ -8,6 +8,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,27 +31,44 @@ public class AiLedRead {
 
   private final AiLedSettings settings;
   private final Supplier<AiBudgetStatus> budget;
+  private final Function<String, String> recentCalls;
 
   /**
    * The constructor Spring uses.
    *
    * @param settings pace, instruments and limits
    * @param budget the daily AI budget
+   * @param recentCalls the AI's own track record (daily learning)
    */
   @Autowired
-  public AiLedRead(AiLedSettings settings, DailyAiBudget budget) {
-    this(settings, budget::status);
+  public AiLedRead(AiLedSettings settings, DailyAiBudget budget, RecentCalls recentCalls) {
+    this(settings, budget::status, recentCalls::of);
   }
 
   /**
-   * With any budget source, for tests.
+   * With any budget source and no track record, for tests.
    *
    * @param settings pace, instruments and limits
    * @param budget current spend and limit
    */
   public AiLedRead(AiLedSettings settings, Supplier<AiBudgetStatus> budget) {
+    this(settings, budget, symbol -> "");
+  }
+
+  /**
+   * With any budget source and track record, for tests.
+   *
+   * @param settings pace, instruments and limits
+   * @param budget current spend and limit
+   * @param recentCalls the track record of an instrument as plain lines ("" for none)
+   */
+  public AiLedRead(
+      AiLedSettings settings,
+      Supplier<AiBudgetStatus> budget,
+      Function<String, String> recentCalls) {
     this.settings = settings;
     this.budget = budget;
+    this.recentCalls = recentCalls;
   }
 
   /**
@@ -97,7 +115,8 @@ public class AiLedRead {
 
   /**
    * The trader's limits for the AI's own plan, as plain lines for the prompt: the stop range from
-   * the style (in points, from the candle range now), the smallest first target and the costs.
+   * the style (in points, from the candle range now), the smallest first target and the costs; then
+   * the AI's own recent calls on the instrument and how they went, so it learns from them daily.
    *
    * @param symbol instrument symbol
    * @param atr average candle range at the close
@@ -130,6 +149,13 @@ public class AiLedRead {
               cost.toPlainString()));
     }
     text.append("- the entry is the close of this candle, at market\n");
+    String record = recentCalls.apply(symbol);
+    if (record != null && !record.isBlank()) {
+      text.append(
+          "Your own recent calls on this instrument (learn from them: lean on what worked, be"
+              + " pickier where you lost, but do not stop trading after a few losses):\n");
+      text.append(record.strip()).append('\n');
+    }
     return text.toString();
   }
 

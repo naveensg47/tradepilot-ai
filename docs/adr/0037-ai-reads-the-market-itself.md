@@ -60,3 +60,11 @@ scored by the scorecard (ADR-0036), and real money only after weeks of profit af
 - Turning it off (`TRADEPILOT_AI_LED=false`) restores ADR-0035 behaviour exactly.
 - Real money stays off (`tradepilot.trading.live-enabled: false`) until the scorecard shows weeks
   of profit after fees.
+
+## Amendment 1 (2026-12-11): the AI learns from its own calls
+The brief of every own read now ends with the AI's track record on the instrument over the last 7
+days, from the scorecard (ADR-0036): finished calls, wins, losses, win rate, net points, how often
+TP1, TP2 and TP3 were reached, the split by direction and by kind of setup, and the last 6 results.
+The AI is told to lean on what worked and be pickier where it lost, without stopping after a few
+losses. This is the daily learning Naveen asked for: no rule set is tuned, and the AI's read
+changes with its results. A failure to read the record never blocks a read (`RecentCalls`).
