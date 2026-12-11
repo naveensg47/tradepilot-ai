@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { fetchPreTradeChecks, requestResume } from '../api/autopilotApi'
 import type { AutopilotStatus, PreTradeCheck } from '../api/autopilotTypes'
 import { TradingModeCard } from '../components/TradingModeCard'
+import { MorningReportCard } from '../components/MorningReportCard'
 import { ScorecardCard } from '../components/ScorecardCard'
 import { WhyNoTradesCard } from '../components/WhyNoTradesCard'
 import { ApiError } from '../api/http'
@@ -44,6 +45,7 @@ export function AutopilotPage() {
           <TodayMeters status={status.data} />
         </div>
       )}
+      <MorningReportCard />
       <ScorecardCard />
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <DecisionFeed />

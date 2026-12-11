@@ -40,3 +40,10 @@ might happen (waiting trades), then what already happened (calls, closed trades)
 - `pages/PositionsPage.tsx`: running trades are cards because they have actions (Close, plan).
   Finished trades are a table because you compare them column by column. A `Fragment` with a
   `key` lets one trade render two table rows, the row itself and its steps.
+
+## 5. Morning report and target 2 (follow-up)
+- `components/MorningReportCard.tsx` reads `GET /api/v1/insights/daily-review`. A 404 means "no
+  report yet", and "Review now" calls `POST …/daily-review/run` (one AI call). `setQueryData` puts
+  the answer in the cache, so the card updates without a second request.
+- `lib/liveTrade.ts` draws Target 2 until it is hit. `SECURED` (target 2 reached, stop locked in
+  profit) gets its own stop label and plan sentence. Backend: ADR-0041 smarter exits.

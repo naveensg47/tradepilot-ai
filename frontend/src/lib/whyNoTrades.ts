@@ -16,6 +16,7 @@ export const RESULT_LABELS: Readonly<Record<string, string>> = {
   LOW_CONVICTION: 'AI not sure enough',
   COUNTER_TREND: 'Against the trend',
   LOW_REWARD_TO_RISK: 'Too little profit for the risk',
+  TARGET_BELOW_COSTS: 'Targets too small to beat costs',
   SIZE_TOO_SMALL: 'Too small for the risk budget',
   INSTRUMENT_UNAVAILABLE: 'Contract details not loaded',
   PLAYBOOK_STANDS_ASIDE: 'Playbook has nothing for this market (AI not asked)',
