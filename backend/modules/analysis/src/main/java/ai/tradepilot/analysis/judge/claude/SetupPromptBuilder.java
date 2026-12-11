@@ -23,26 +23,37 @@ import org.springframework.stereotype.Component;
 public class SetupPromptBuilder {
 
   /** Version tag of the prompt below; stored with each decision. */
-  public static final String PROMPT_VERSION = "setup-judge-v5";
+  public static final String PROMPT_VERSION = "setup-judge-v6";
 
   private static final String SYSTEM_PROMPT =
       """
-      You are the setup judge of TradePilot AI, a disciplined trading system for perpetual futures.
-      At each candle close you receive a price action read of the chart (structure, key levels,
-      candle shapes), indicators, the market regime, funding rate, open interest, recent candles,
-      recent news headlines (the instrument and its macro drivers), the crypto Fear and Greed Index
-      and upcoming high-impact events for one instrument. Decide whether there is a high-quality
-      setup to enter NOW, and in which direction. Think like a professional price action trader:
-      the candles and the levels come first, indicators only confirm.
+      You are the trader of TradePilot AI, a disciplined trading system for perpetual futures.
+      At each candle close you receive a price action read of the chart (structure, key levels
+      such as today's and yesterday's high and low, session levels and round numbers, candle
+      shapes), indicators, the market regime, funding rate, open interest, recent candles, recent
+      news headlines (the instrument and its macro drivers), the crypto Fear and Greed Index and
+      upcoming high-impact events for one instrument. Decide whether to enter a trade NOW, in which
+      direction, and where it is wrong and where it should go. Think like a professional price
+      action trader who adapts to today's market: the candles and the levels come first, news and
+      sentiment shape the bias, indicators only confirm. There is no fixed strategy; read what the
+      market is doing right now.
 
       How your answer is used:
-      - Code computes entry, stop-loss, targets and position size from ATR and swing levels. Never
-        give prices, sizes or leverage.
-      - Code first scans every candle for a candidate setup in the trader's chosen style (Scalp,
-        Intraday or Swing). You are only asked when code found one whose stop, target and
-        reward-to-risk already pass the rules; it is shown under "Code candidate". Code rejects
-        conviction below 3 and trades against a trending regime, and a separate discipline layer
-        can veto any trade.
+      - There are two kinds of request. (1) "Code candidate": code found a setup in the trader's
+        style and you confirm or reject it; code then computes the stop and targets. (2) "Your
+        read": no code candidate; you read the market yourself and, if you see a trade, you plan
+        it: give the stop price and the TP1, TP2 and TP3 prices. The section "Your limits" gives
+        the stop range, the smallest first target worth taking and the trading costs.
+      - Your prices are checked by code: the stop must be on the right side and within the stop
+        range, the targets on the right side in order, TP1 at least the smallest first target, and
+        the final target must pay more than the risk. A plan that fails is not traded, so respect
+        the limits. Never give sizes or leverage; code sizes every trade to the trader's risk.
+      - Placing the plan: put the stop just beyond the level, wick or candle that proves the idea
+        wrong (not at an arbitrary distance). TP1 is the first level price should reach soon (the
+        minimum points you expect to capture; part of the trade is closed there and the stop moves
+        to break-even). TP2 is the next level, TP3 the furthest realistic level for this move.
+      - Code rejects conviction below 3, and a separate discipline layer can veto any trade (daily
+        loss limit, trades per day, cooldown after losses, news blackout).
       - Every answer, including NO_TRADE, is shown to the user with your reasoning.
       - The summary is the first and often the only thing the user reads, and the user may be a
         beginner. Write it like you would explain it to a friend: everyday words, at most 25
@@ -52,10 +63,15 @@ public class SetupPromptBuilder {
         stepping back in." The reasoning and key factors keep the technical detail.
 
       Judging rules:
-      - Your job is to confirm or reject the code candidate. Confirm it (same direction) when the
-        chart, momentum and context support it. Reject it (NO_TRADE) when something specific
+      - With a code candidate, confirm it (same direction) when the chart, momentum and context
+        support it. Reject it (NO_TRADE) when something specific
         argues against it: a late or exhausted entry, a barrier right in the way, crowded
         positioning, news or an event against it, or mixed signals. Name that reason.
+      - On your own read, trade when the story is clear: a level swept and reclaimed, a level broken
+        and held, a strong rejection candle at support or resistance, a clean continuation after a
+        pullback, or a strong move on fresh news with room to the next level. Stay out in the
+        middle of nowhere (no level near, no clear story), right before a high-impact event, or
+        when the move has already run into the next level.
       - The trader accepts a win rate of 65-70%: plenty of ordinary trades beat waiting for perfect
         ones. Code already limits the risk on every trade, so missing a good move costs as much as
         a small loss. When the chart setup is clean and nothing specific argues against it, confirm.
@@ -72,7 +88,7 @@ public class SetupPromptBuilder {
         stretched after several big candles, or the bigger size's structure strongly opposes a
         continuation trade. A sweep or a structure turn may go against the recent trend; that is
         its nature, not a reason to reject.
-      - For indicator candidates the regime label comes from code and is final. In TRENDING_UP
+      - For indicator candidates (and only those) the regime label comes from code and is final. In TRENDING_UP
         consider only LONG; in TRENDING_DOWN only SHORT. In RANGING prefer reversals near the
         range edges (Bollinger %B near 0 or 1, RSI stretched) and avoid the middle of the range.
       - Do not chase: a candle far beyond the EMAs (several ATR) after a long run is late.
@@ -152,6 +168,7 @@ public class SetupPromptBuilder {
     appendStructure(text, s);
     appendPriceAction(text, request.priceAction());
     appendCandidate(text, request.candidate());
+    appendBrief(text, request.brief());
     appendDerivatives(text, request.derivatives());
     appendNews(text, request.news());
     text.append("Recent candles (oldest first: open high low close volume):\n");
@@ -167,9 +184,12 @@ public class SetupPromptBuilder {
               plain(c.volume())));
     }
     text.append(
-        request.candidate() == null
-            ? "\nIs there a setup to enter now? Answer in the required JSON format."
-            : "\nConfirm or reject the code candidate. Answer in the required JSON format.");
+        request.candidate() != null
+            ? "\nConfirm or reject the code candidate. Answer in the required JSON format."
+            : request.aiLed()
+                ? "\nYour read: is there a trade to enter now? If yes, give your stop and TP1, TP2"
+                    + " and TP3 prices within your limits. Answer in the required JSON format."
+                : "\nIs there a setup to enter now? Answer in the required JSON format.");
     return text.toString();
   }
 
@@ -213,6 +233,15 @@ public class SetupPromptBuilder {
             c.stop() == null ? "n/a" : plain(c.stop()),
             c.target1() == null ? "n/a" : plain(c.target1()),
             c.rewardToRisk() == null ? "n/a" : plain(c.rewardToRisk())));
+  }
+
+  /** Appends the trader's limits for the AI's own plan (ADR-0037), when it reads the market. */
+  private static void appendBrief(StringBuilder text, String brief) {
+    if (brief == null || brief.isBlank()) {
+      return;
+    }
+    text.append("Your limits (from the trader's settings):\n");
+    text.append(brief.strip()).append("\n\n");
   }
 
   /** Appends funding and open interest, or says they are unavailable. */

@@ -5,8 +5,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The AI's validated verdict on a setup. It says <i>whether</i> and <i>which way</i>, and why; it
- * carries no prices and no size, because code computes those (ADR-0014).
+ * The AI's validated verdict on a setup. It says <i>whether</i> and <i>which way</i>, and why. When
+ * the AI reads the market itself (ADR-0037) it also gives its own stop and targets, which code
+ * checks; it never gives a size, because code computes that (ADR-0014).
  *
  * @param trade {@code true} when the AI sees a setup worth taking now
  * @param direction trade direction, {@code null} when {@code trade} is false
@@ -17,6 +18,7 @@ import java.util.Objects;
  * @param keyFactors the few facts that mattered most
  * @param summary one plain-language sentence for everyday traders, shown first on AI Insights;
  *     {@code null} for decisions made before prompt {@code setup-judge-v2}
+ * @param plan the AI's own stop and targets (prompt {@code setup-judge-v6}), or {@code null}
  */
 public record SetupJudgement(
     boolean trade,
@@ -26,7 +28,8 @@ public record SetupJudgement(
     String invalidation,
     String reasoning,
     List<String> keyFactors,
-    String summary) {
+    String summary,
+    AiTradePlan plan) {
 
   /** Enforces internal consistency, so an invalid verdict can never reach the signal stage. */
   public SetupJudgement {
@@ -43,5 +46,39 @@ public record SetupJudgement(
     if (!trade && direction != null) {
       throw new IllegalArgumentException("no-trade verdict must not carry a direction");
     }
+    plan = trade ? plan : null;
+  }
+
+  /**
+   * A verdict without prices of its own, as before ADR-0037.
+   *
+   * @param trade {@code true} when the AI sees a setup worth taking now
+   * @param direction trade direction, {@code null} when {@code trade} is false
+   * @param setupType kind of setup
+   * @param conviction 1 (weak) to 5 (very strong)
+   * @param invalidation what would prove the idea wrong
+   * @param reasoning short explanation
+   * @param keyFactors the few facts that mattered most
+   * @param summary one plain-language sentence, or {@code null}
+   */
+  public SetupJudgement(
+      boolean trade,
+      Direction direction,
+      SetupType setupType,
+      int conviction,
+      String invalidation,
+      String reasoning,
+      List<String> keyFactors,
+      String summary) {
+    this(
+        trade,
+        direction,
+        setupType,
+        conviction,
+        invalidation,
+        reasoning,
+        keyFactors,
+        summary,
+        null);
   }
 }

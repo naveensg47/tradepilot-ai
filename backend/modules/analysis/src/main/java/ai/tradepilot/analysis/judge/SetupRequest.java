@@ -24,6 +24,9 @@ import java.util.Objects;
  * @param news recent headlines and Fear and Greed (ADR-0028); {@code null} becomes "none"
  * @param candidate the plan code rules found (ADR-0029), or {@code null} when the AI judges freely
  * @param priceAction the price action read as plain lines (ADR-0035), or {@code null}
+ * @param brief when the AI reads the market itself (ADR-0037): the trader's limits for its own plan
+ *     (minimum first target, stop range, costs) as plain lines; {@code null} when the AI only
+ *     confirms or rejects a code candidate
  */
 public record SetupRequest(
     String symbol,
@@ -35,7 +38,8 @@ public record SetupRequest(
     List<Candle> recentCandles,
     MarketNews news,
     CodeCandidate candidate,
-    String priceAction) {
+    String priceAction,
+    String brief) {
 
   /** Validates mandatory fields and copies the candle list. */
   public SetupRequest {
@@ -46,6 +50,54 @@ public record SetupRequest(
     Objects.requireNonNull(indicators, "indicators");
     recentCandles = List.copyOf(recentCandles);
     news = news == null ? MarketNews.none() : news;
+  }
+
+  /**
+   * A request without a brief: the AI confirms or rejects a code candidate (ADR-0035).
+   *
+   * @param symbol instrument symbol
+   * @param timeframe candle timeframe
+   * @param candleOpenTime open time of the candle that just closed
+   * @param regime regime label from code
+   * @param indicators indicator values at the closed candle
+   * @param derivatives funding and open interest, or {@code null}
+   * @param recentCandles the last few candles, oldest first
+   * @param news recent headlines and Fear and Greed
+   * @param candidate the plan code rules found, or {@code null}
+   * @param priceAction the price action read, or {@code null}
+   */
+  public SetupRequest(
+      String symbol,
+      Timeframe timeframe,
+      Instant candleOpenTime,
+      RegimeAssessment regime,
+      IndicatorSnapshot indicators,
+      DerivativesStats derivatives,
+      List<Candle> recentCandles,
+      MarketNews news,
+      CodeCandidate candidate,
+      String priceAction) {
+    this(
+        symbol,
+        timeframe,
+        candleOpenTime,
+        regime,
+        indicators,
+        derivatives,
+        recentCandles,
+        news,
+        candidate,
+        priceAction,
+        null);
+  }
+
+  /**
+   * {@code true} when the AI reads the market itself and plans its own trade (ADR-0037).
+   *
+   * @return whether a brief is present and no code candidate
+   */
+  public boolean aiLed() {
+    return candidate == null && brief != null && !brief.isBlank();
   }
 
   /**
