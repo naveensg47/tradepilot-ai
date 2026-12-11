@@ -3,6 +3,7 @@ package ai.tradepilot.analysis.judge.claude;
 import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.judge.AiTradePlan;
 import ai.tradepilot.analysis.judge.JudgeResult;
+import ai.tradepilot.analysis.judge.ReadyTrade;
 import ai.tradepilot.analysis.judge.SetupJudge;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupRequest;
@@ -216,7 +217,45 @@ public class ClaudeSetupJudge implements SetupJudge {
         clip(verdict.reasoning(), 1500),
         factors,
         verdict.summary() == null ? null : clip(verdict.summary(), 250),
-        trade ? planOf(verdict) : null);
+        trade ? planOf(verdict) : null,
+        readyOf(verdict));
+  }
+
+  /**
+   * The ready trades (prompt v7, ADR-0039); an inconsistent one (wrong side, missing prices) is
+   * dropped with a log line instead of failing the whole verdict. At most two are kept.
+   */
+  private static List<ReadyTrade> readyOf(ClaudeVerdict verdict) {
+    if (verdict.readyTrades() == null) {
+      return List.of();
+    }
+    List<ReadyTrade> ready = new java.util.ArrayList<>();
+    for (ClaudeVerdict.Ready r : verdict.readyTrades()) {
+      if (ready.size() == 2) {
+        break;
+      }
+      try {
+        ready.add(
+            new ReadyTrade(
+                switch (r.direction()) {
+                  case LONG -> Direction.LONG;
+                  case SHORT -> Direction.SHORT;
+                  case NONE -> throw new IllegalArgumentException("no direction");
+                },
+                SetupType.valueOf(r.setupType().name()),
+                r.conviction(),
+                r.triggerPrice(),
+                r.stopPrice(),
+                r.target1Price(),
+                r.target2Price(),
+                r.target3Price(),
+                Math.min(r.validMinutes(), 120),
+                clip(r.reason(), 300)));
+      } catch (IllegalArgumentException | NullPointerException e) {
+        log.info("Dropped an inconsistent ready trade from Claude: {} ({})", e.getMessage(), r);
+      }
+    }
+    return List.copyOf(ready);
   }
 
   /**

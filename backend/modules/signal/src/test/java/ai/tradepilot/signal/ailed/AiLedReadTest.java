@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 class AiLedReadTest {
 
   private static final Instant QUARTER = Instant.parse("2026-12-11T14:15:00Z");
+  private static final Instant QUIET = Instant.parse("2026-12-11T20:15:00Z");
   private static final StyleProfile SCALP =
       new StyleProfile(
           "5m",
@@ -24,17 +25,31 @@ class AiLedReadTest {
           Map.of("XAUTUSD", BigDecimal.TEN));
 
   @Test
-  void readsGoldOnTheQuarterHour() {
+  void readsEveryFiveMinutesInTheNewYorkOpen() {
     AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("1"));
 
+    // 14:15 and 14:20 UTC on a Thursday in December are 09:15 and 09:20 in New York.
+    assertThat(read.inFastWindow(QUARTER)).isTrue();
     assertThat(read.notNow("XAUTUSD", QUARTER)).isEmpty();
-    assertThat(read.notNow("XAUTUSD", QUARTER.plusSeconds(300))).get().asString().contains("15");
+    assertThat(read.notNow("XAUTUSD", QUARTER.plusSeconds(300))).isEmpty();
     assertThat(read.notNow("BTCUSD", QUARTER)).get().asString().contains("off for BTCUSD");
   }
 
   @Test
+  void readsEveryThirtyMinutesInQuietHoursUnlessACandleIsBig() {
+    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("1"));
+
+    assertThat(read.inFastWindow(QUIET)).isFalse();
+    assertThat(read.notNow("XAUTUSD", QUIET)).get().asString().contains("every 30 minutes");
+    assertThat(read.notNow("XAUTUSD", QUIET.plusSeconds(900))).isEmpty();
+    assertThat(read.notNow("XAUTUSD", QUIET, 13, 8))
+        .as("a 13-point candle on an 8-point day")
+        .isEmpty();
+  }
+
+  @Test
   void leavesTheRestOfTheBudgetForCodeSetups() {
-    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("4"));
+    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("4.6"));
 
     assertThat(read.notNow("XAUTUSD", QUARTER)).get().asString().contains("budget");
   }

@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 public class SetupPromptBuilder {
 
   /** Version tag of the prompt below; stored with each decision. */
-  public static final String PROMPT_VERSION = "setup-judge-v6";
+  public static final String PROMPT_VERSION = "setup-judge-v7";
 
   private static final String SYSTEM_PROMPT =
       """
@@ -52,6 +52,18 @@ public class SetupPromptBuilder {
         wrong (not at an arbitrary distance). TP1 is the first level price should reach soon (the
         minimum points you expect to capture; part of the trade is closed there and the stop moves
         to break-even). TP2 is the next level, TP3 the furthest realistic level for this move.
+      - Read every candle size you are given, top down: the 4 hour and 1 hour charts for the
+        direction and the big levels, the 15 minute chart for the setup, the 5 minute candles
+        (recent candles) for the exact entry.
+      - Ready trades: on your own read, also give up to two trades that may set up within the
+        next hour, for example "buy if price breaks and holds above yesterday's high" or "sell if
+        price comes back up to the broken support". Give the trigger price where the entry is
+        valid the moment price trades there (just beyond the level for a breakout, at the level
+        for a retest or rejection), plus stop, TP1, TP2, TP3 and how many minutes the idea holds.
+        Code watches every price tick and enters the moment the trigger trades, so a fast move is
+        not missed while waiting for your next read; each new read replaces the earlier ready
+        trades. Fast scalps often play out in 5 to 15 minutes, especially around the London and
+        New York opens. Give ready trades only at real levels; an empty list is fine.
       - Code rejects conviction below 3, and a separate discipline layer can veto any trade (daily
         loss limit, trades per day, cooldown after losses, news blackout).
       - Every answer, including NO_TRADE, is shown to the user with your reasoning.
@@ -188,7 +200,8 @@ public class SetupPromptBuilder {
             ? "\nConfirm or reject the code candidate. Answer in the required JSON format."
             : request.aiLed()
                 ? "\nYour read: is there a trade to enter now? If yes, give your stop and TP1, TP2"
-                    + " and TP3 prices within your limits. Answer in the required JSON format."
+                    + " and TP3 prices within your limits. Also give up to two ready trades that may"
+                    + " set up within the next hour. Answer in the required JSON format."
                 : "\nIs there a setup to enter now? Answer in the required JSON format.");
     return text.toString();
   }

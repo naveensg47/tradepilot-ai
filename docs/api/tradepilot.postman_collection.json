@@ -753,6 +753,47 @@
               }
             }
           ]
+        },
+        {
+          "name": "Ready trades",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/ready-trades?symbol=XAUTUSD",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "ready-trades"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "XAUTUSD",
+                  "description": "One instrument; leave out for all."
+                }
+              ]
+            },
+            "description": "Trades the AI expects may set up soon (ADR-0039), each entered the moment the live price reaches triggerPrice: direction, setupType, conviction, triggerPrice, stopPrice, target1-target3 (\"0\" when none), reason, createdAt, expiresAt, sourceDecisionId. Each new AI read replaces the list."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with a list\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
