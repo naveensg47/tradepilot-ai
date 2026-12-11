@@ -195,6 +195,17 @@ tradepilot:
           stop-buffer-atr: 0.25
           min-stop-atr: 1.0
           max-stop-atr: 3.0
+    # Weekend pause for every instrument (ADR-0048): no new trades from Friday 17:00 to Sunday 18:00
+    # New York time; weekend markets are thin. On by default; the Settings switch overrides it.
+    # Open trades keep being managed.
+    weekend-pause:
+      enabled: true
+      window:
+        zone: America/New_York
+        close-day: FRIDAY
+        close-time: "17:00"
+        open-day: SUNDAY
+        open-time: "18:00"
     # Gold weekend pause (ADR-0029): Delta's gold perpetual trades all weekend, real gold does not.
     market-hours:
       weekly:
