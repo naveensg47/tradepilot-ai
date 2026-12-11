@@ -710,6 +710,49 @@
               }
             }
           ]
+        },
+        {
+          "name": "Prediction scorecard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/scorecard?days=7",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "scorecard"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "7",
+                  "description": "How many days back, 1 to 90 (default 7)."
+                }
+              ]
+            },
+            "description": "Every call the autopilot made in the period (direction, entry, stop, TP1-TP3) and how it turned out (WIN, LOSS, MISSED, LIVE, WAITING, FLAT; points), plus totals: the ALL line first, then one per instrument. 400 for days outside 1 to 90."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 OK with totals and calls\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const card = pm.response.json();",
+                  "    pm.expect(card.lines[0].symbol).to.eql(\"ALL\");",
+                  "    pm.expect(card.predictions).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
