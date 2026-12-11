@@ -11,7 +11,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Big-picture check settings, bound from {@code tradepilot.signal.big-picture.*} (ADR-0033). A
  * trade of a listed style is taken only when every listed bigger candle size trends its way.
  *
- * @param enabled {@code false} turns the check off (the badge is still shown)
+ * @param enabled {@code false} (the default since ADR-0033 amendment 2) turns the check off; the
+ *     badge is still shown
  * @param styles styles the check blocks; other styles only show the badge
  * @param timeframes bigger candle sizes to read, smallest first, for example {@code 1h, 4h}
  * @param fastEma fast moving average period
@@ -20,7 +21,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties("tradepilot.signal.big-picture")
 public record BigPictureSettings(
-    @DefaultValue("true") boolean enabled,
+    @DefaultValue("false") boolean enabled,
     @DefaultValue("SCALP") Set<TradingStyle> styles,
     @DefaultValue({"1h", "4h"}) List<String> timeframes,
     @DefaultValue("20") int fastEma,
