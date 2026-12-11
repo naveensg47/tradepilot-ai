@@ -42,7 +42,7 @@ const NAV_ITEMS = [
 export function AppShell() {
   const { user, signOut } = useAuth()
   const { status, connection } = useSharedLivePrices()
-  // Below the lg breakpoint the page list is a drawer opened from the menu button (ADR-0041).
+  // Below the lg breakpoint the page list is a drawer opened from the menu button (ADR-0042).
   const [menuOpen, setMenuOpen] = useState(false)
   return (
     <div className="flex min-h-screen flex-col">
