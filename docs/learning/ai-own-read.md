@@ -31,3 +31,9 @@ trade, it writes its own stop and TP1, TP2 and TP3. Code checks those prices and
 2. Follow `DecisionPipeline.ownReadOr` from a code skip to the stored decision.
 3. Run `AiPlanEvaluationTest` and change a price to see which check rejects it.
 4. In the logs, look for "the AI reads the market itself" and the SIGNAL or SKIPPED line after it.
+
+## Learning from its own results
+`RecentCalls` turns the scorecard into a few lines for the prompt (wins and losses by direction and
+by setup, last results). This is "in-context learning": the model is not retrained, it simply sees
+its own recent record each time and adjusts. Try it: run `RecentCallsTest` and read the text the AI
+would get.
