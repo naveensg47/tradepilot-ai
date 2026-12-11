@@ -278,6 +278,14 @@ tradepilot:
     max-hold-bars: 24
   # Autopilot execution (ADR-0024). Each account chooses Paper or Exchange on the Autopilot page;
   # Exchange sends bracket orders with the owner's Delta key from the repo-root .env.
+  # Nightly review (ADR-0043): each morning the AI reviews yesterday's calls, writes 3-5 lessons
+  # (shown to it at every read that day) and a short morning report. One AI call a day, inside the
+  # daily AI budget. Also runs at start-up when yesterday's review is missing.
+  review:
+    enabled: true
+    zone: Asia/Kolkata
+    cron: "0 30 6 * * *"
+    feed-lessons: true
   trading:
     # Real-money orders. Stays false until the Phase 5 go-live gate: with it false, orders are
     # only ever sent when tradepilot.exchange.delta.base-url is a testnet host.
