@@ -33,6 +33,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     points; covers the round-trip costs with something left over
  * @param costPoints round-trip trading costs per instrument in price points (fees, tax, slippage),
  *     told to the AI so its targets pay more than the costs
+ * @param tp1CostMultiple every trade's TP1 is at least this many times the costs from the entry
+ *     (ADR-0044); 0 turns the floor off
  */
 @ConfigurationProperties("tradepilot.signal.ai-led")
 public record AiLedSettings(
@@ -46,7 +48,8 @@ public record AiLedSettings(
     @DefaultValue("4h,1h,15m") List<String> contextTimeframes,
     @DefaultValue("0.9") BigDecimal budgetShare,
     Map<String, BigDecimal> minFirstTargetPoints,
-    Map<String, BigDecimal> costPoints) {
+    Map<String, BigDecimal> costPoints,
+    @DefaultValue("2") BigDecimal tp1CostMultiple) {
 
   /** Validates the settings and copies the collections. */
   public AiLedSettings {
@@ -60,6 +63,10 @@ public record AiLedSettings(
     minFirstTargetPoints =
         minFirstTargetPoints == null ? Map.of() : Map.copyOf(minFirstTargetPoints);
     costPoints = costPoints == null ? Map.of() : Map.copyOf(costPoints);
+    tp1CostMultiple = tp1CostMultiple == null ? BigDecimal.ZERO : tp1CostMultiple;
+    if (tp1CostMultiple.signum() < 0) {
+      throw new IllegalArgumentException("ai-led.tp1-cost-multiple must not be negative");
+    }
     if (every == null || every.compareTo(Duration.ofMinutes(1)) < 0) {
       throw new IllegalArgumentException("ai-led.every must be at least 1 minute");
     }
@@ -92,7 +99,8 @@ public record AiLedSettings(
         List.of("4h", "1h", "15m"),
         new BigDecimal("0.9"),
         Map.of("XAUTUSD", BigDecimal.valueOf(5), "BTCUSD", BigDecimal.valueOf(100)),
-        Map.of("XAUTUSD", BigDecimal.valueOf(3), "BTCUSD", BigDecimal.valueOf(60)));
+        Map.of("XAUTUSD", BigDecimal.valueOf(3), "BTCUSD", BigDecimal.valueOf(60)),
+        BigDecimal.TWO);
   }
 
   /**
@@ -112,7 +120,8 @@ public record AiLedSettings(
         List.of(),
         BigDecimal.ONE,
         Map.of(),
-        Map.of());
+        Map.of(),
+        BigDecimal.ZERO);
   }
 
   /**
@@ -182,5 +191,19 @@ public record AiLedSettings(
    */
   public BigDecimal costOf(String symbol) {
     return costPoints.get(symbol);
+  }
+
+  /**
+   * The smallest first target of an instrument: its costs times {@code tp1CostMultiple} (ADR-0044).
+   *
+   * @param symbol instrument symbol
+   * @return price points, or {@code null} without costs or with the floor off
+   */
+  public BigDecimal firstTargetFloorOf(String symbol) {
+    BigDecimal cost = costPoints.get(symbol);
+    if (cost == null || tp1CostMultiple.signum() == 0) {
+      return null;
+    }
+    return cost.multiply(tp1CostMultiple);
   }
 }
