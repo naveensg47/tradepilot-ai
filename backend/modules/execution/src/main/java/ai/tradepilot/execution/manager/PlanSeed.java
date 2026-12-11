@@ -15,6 +15,7 @@ import java.math.BigDecimal;
  *     plan
  * @param signalEntry the signal's entry on the analysed market, {@code null} when unknown; when the
  *     order was moved to the exchange's price (ADR-0034) target 1 moves by the same amount
+ * @param target2 the signal's second target, {@code null} when unknown (ADR-0041)
  */
 public record PlanSeed(
     Timeframe timeframe,
@@ -22,7 +23,28 @@ public record PlanSeed(
     BigDecimal atr,
     BigDecimal breakEvenAtR,
     Integer timeStopBars,
-    BigDecimal signalEntry) {
+    BigDecimal signalEntry,
+    BigDecimal target2) {
+
+  /**
+   * A seed without a second target.
+   *
+   * @param timeframe candle size of the signal
+   * @param target1 first target
+   * @param atr ATR of the signal candle, or {@code null}
+   * @param breakEvenAtR an adopted strategy's break-even trigger, or {@code null}
+   * @param timeStopBars an adopted strategy's time limit, or {@code null}
+   * @param signalEntry the signal's entry, or {@code null}
+   */
+  public PlanSeed(
+      Timeframe timeframe,
+      BigDecimal target1,
+      BigDecimal atr,
+      BigDecimal breakEvenAtR,
+      Integer timeStopBars,
+      BigDecimal signalEntry) {
+    this(timeframe, target1, atr, breakEvenAtR, timeStopBars, signalEntry, null);
+  }
 
   /**
    * A seed without the signal's entry.
@@ -39,7 +61,7 @@ public record PlanSeed(
       BigDecimal atr,
       BigDecimal breakEvenAtR,
       Integer timeStopBars) {
-    this(timeframe, target1, atr, breakEvenAtR, timeStopBars, null);
+    this(timeframe, target1, atr, breakEvenAtR, timeStopBars, null, null);
   }
 
   /**
@@ -50,7 +72,7 @@ public record PlanSeed(
    * @param atr ATR of the signal candle, or {@code null}
    */
   public PlanSeed(Timeframe timeframe, BigDecimal target1, BigDecimal atr) {
-    this(timeframe, target1, atr, null, null, null);
+    this(timeframe, target1, atr, null, null, null, null);
   }
 
   /** Returns {@code true} when an adopted strategy made the signal. */
@@ -70,5 +92,18 @@ public record PlanSeed(
       return target1;
     }
     return target1.add(plannedEntry.subtract(signalEntry));
+  }
+
+  /**
+   * Target 2 moved by the same amount as the order's entry, like {@link #target1For}.
+   *
+   * @param plannedEntry the order's entry
+   * @return target 2 on the exchange's prices, or {@code null} when the signal had none
+   */
+  public BigDecimal target2For(BigDecimal plannedEntry) {
+    if (target2 == null || signalEntry == null || plannedEntry == null) {
+      return target2;
+    }
+    return target2.add(plannedEntry.subtract(signalEntry));
   }
 }

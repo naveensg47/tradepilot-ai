@@ -46,6 +46,9 @@ import org.springframework.stereotype.Service;
  *       are at least two contracts) and move the stop to break-even plus fees.
  *   <li><b>Trailing stop</b>: at each candle close after target 1, move the stop to a fixed number
  *       of ATRs behind the best price, if that is tighter.
+ *   <li><b>Target 2</b> (ADR-0041): bank a second part of what is left (half by default, always
+ *       leaving at least one contract), lock the stop at target 1 or better, and from then on trail
+ *       closer (1 ATR by default) toward target 3, the take-profit waiting on the exchange.
  *   <li><b>Time stop</b>: close at market when target 1 has not come within a number of candles.
  *   <li><b>Early exit</b>: close at market when the AI's next signal on the instrument points the
  *       other way.
@@ -71,6 +74,9 @@ public class TradeManager {
 
   /** Client order id prefix of the partial exit at target 1. */
   public static final String PARTIAL_PREFIX = "tm1-";
+
+  /** Client order id prefix of the second partial exit, at target 2 (ADR-0041). */
+  public static final String PARTIAL2_PREFIX = "tm2-";
 
   /** Client order id prefix of a closing order. */
   public static final String EXIT_PREFIX = "tmx-";
@@ -274,6 +280,16 @@ public class TradeManager {
       moveToBreakEven(t, m, price);
       return;
     }
+    if (m.hasTarget2() && !m.target2Reached()) {
+      if (StopRules.reached(dir, price, m.target2())) {
+        onTarget2(t, m, price, now);
+        return;
+      }
+    } else if (m.target2Reached() && m.stage() != ManagementStage.SECURED) {
+      // Target 2 came, but the stop could not be locked yet (too close to the price, or refused).
+      lockProfit(t, m, price);
+      return;
+    }
     trail(t, m, price);
   }
 
@@ -334,7 +350,7 @@ public class TradeManager {
             .setScale(0, RoundingMode.FLOOR)
             .longValue();
     if (take >= 1 && take < m.openContracts()) {
-      m = partial(t, m, take);
+      m = partial(t, m, take, PendingKind.PARTIAL);
       if (m.hasPending()) {
         return; // The answer was lost; the stop moves once it is known.
       }
@@ -342,11 +358,66 @@ public class TradeManager {
     moveToBreakEven(t, m, price);
   }
 
-  /** Sends the partial exit at market; returns the state after the answer. */
-  private TradeManagement partial(ManagedTrade t, TradeManagement m, long take) {
-    String cid = PARTIAL_PREFIX + t.id();
+  /**
+   * Target 2 reached (ADR-0041): banks a second part of what is left, then locks the stop at target
+   * 1 or better. At least one contract always stays open for target 3.
+   */
+  private void onTarget2(ManagedTrade t, TradeManagement m, BigDecimal price, Instant now) {
+    m = m.withTarget2Hit(now);
+    plans.save(m);
+    trades.appendEvent(
+        t.id(),
+        TradeEventType.PARTIAL_EXIT,
+        "Target 2 (%s) reached at %s."
+            .formatted(m.target2().toPlainString(), price.toPlainString()),
+        now);
+    log.info("Trade {} {}: target 2 {} reached at {}", t.id(), t.symbol(), m.target2(), price);
+    long take =
+        BigDecimal.valueOf(m.openContracts())
+            .multiply(settings.target2Fraction())
+            .setScale(0, RoundingMode.FLOOR)
+            .longValue();
+    if (take >= 1 && take < m.openContracts()) {
+      m = partial(t, m, take, PendingKind.PARTIAL2);
+      if (m.hasPending()) {
+        return; // The answer was lost; the stop is locked once it is known.
+      }
+    }
+    lockProfit(t, m, price);
+  }
+
+  /**
+   * After target 2: moves the stop to the tighter of target 1 and a close trail behind the best
+   * price, so the rest of the trade can no longer give back the first target's points.
+   */
+  private void lockProfit(ManagedTrade t, TradeManagement m, BigDecimal price) {
+    Direction dir = t.direction();
+    BigDecimal tick = tick(t.symbol());
+    BigDecimal lock =
+        StopRules.toTick(
+            m.target1(), tick, dir == Direction.LONG ? RoundingMode.FLOOR : RoundingMode.CEILING);
+    BigDecimal close =
+        StopRules.trailing(dir, m.bestPrice(), m.atr(), settings.securedTrailAtrMultiple(), tick);
+    BigDecimal stop = StopRules.better(dir, lock, close);
+    if (!StopRules.safeDistance(dir, price, stop, minGap(m))) {
+      stop = lock;
+    }
+    if (!StopRules.tightens(dir, m.stopNow(), stop, tick)) {
+      plans.save(m.withStage(ManagementStage.SECURED, clock.instant()));
+      return;
+    }
+    if (!StopRules.safeDistance(dir, price, stop, minGap(m))) {
+      log.debug("Trade {}: price {} too close to the locked stop {}; waiting", t.id(), price, stop);
+      return;
+    }
+    moveStop(t, m, stop, ManagementStage.SECURED, "Target 2: stop locked in profit");
+  }
+
+  /** Sends a partial exit at market; returns the state after the answer. */
+  private TradeManagement partial(ManagedTrade t, TradeManagement m, long take, PendingKind kind) {
+    String cid = (kind == PendingKind.PARTIAL2 ? PARTIAL2_PREFIX : PARTIAL_PREFIX) + t.id();
     Instant now = clock.instant();
-    m = m.withPending(cid, PendingKind.PARTIAL, now);
+    m = m.withPending(cid, kind, now);
     plans.save(m);
     try {
       ExchangeOrder order = exchange.placeOrder(closingOrder(t, take, cid));
@@ -372,8 +443,9 @@ public class TradeManager {
     }
   }
 
-  /** Records a filled partial exit. */
+  /** Records a filled partial exit (at target 1 or target 2, from the order still pending). */
   private TradeManagement applyPartial(ManagedTrade t, TradeManagement m, ExchangeOrder order) {
+    String target = m.pendingKind() == PendingKind.PARTIAL2 ? "Target 2" : "Target 1";
     Instant now = clock.instant();
     long filled = order.filledSize();
     m = m.withPartial(filled, now);
@@ -383,8 +455,8 @@ public class TradeManager {
     trades.appendEvent(
         t.id(),
         TradeEventType.PARTIAL_EXIT,
-        "Target 1: took %d of %d contracts off at %s; %d stay open."
-            .formatted(filled, filled + m.openContracts(), at, m.openContracts()),
+        "%s: took %d of %d contracts off at %s; %d stay open."
+            .formatted(target, filled, filled + m.openContracts(), at, m.openContracts()),
         now);
     log.info("Trade {} {}: partial exit {} contracts at {}", t.id(), t.symbol(), filled, at);
     return m;
@@ -425,7 +497,10 @@ public class TradeManager {
       plans.save(m);
     }
     BigDecimal tick = tick(t.symbol());
-    BigDecimal stop = StopRules.trailing(dir, best, m.atr(), settings.trailAtrMultiple(), tick);
+    boolean secured = m.target2Reached();
+    BigDecimal multiple =
+        secured ? settings.securedTrailAtrMultiple() : settings.trailAtrMultiple();
+    BigDecimal stop = StopRules.trailing(dir, best, m.atr(), multiple, tick);
     if (!StopRules.tightens(dir, m.stopNow(), stop, tick)) {
       log.debug("Trade {}: trailing stop {} does not tighten {}", t.id(), stop, m.stopNow());
       return;
@@ -434,7 +509,12 @@ public class TradeManager {
       log.debug("Trade {}: trailing stop {} too close to price {}", t.id(), stop, price);
       return;
     }
-    moveStop(t, m, stop, ManagementStage.TRAILING, "Trailing stop moved");
+    moveStop(
+        t,
+        m,
+        stop,
+        secured ? ManagementStage.SECURED : ManagementStage.TRAILING,
+        "Trailing stop moved");
   }
 
   /** Moves the stop-loss order on the exchange and records it. */
@@ -531,10 +611,19 @@ public class TradeManager {
     if (!done && o.filledSize() == 0) {
       return;
     }
-    if (m.pendingKind() == PendingKind.PARTIAL) {
+    if (m.pendingKind() == PendingKind.PARTIAL || m.pendingKind() == PendingKind.PARTIAL2) {
+      boolean second = m.pendingKind() == PendingKind.PARTIAL2;
       TradeManagement after = o.filledSize() > 0 ? applyPartial(t, m, o) : m.withoutPending(now);
       plans.save(after);
-      prices.price(t.symbol()).ifPresent(p -> moveToBreakEven(t, after, p));
+      prices
+          .price(t.symbol())
+          .ifPresent(p -> {
+            if (second) {
+              lockProfit(t, after, p);
+            } else {
+              moveToBreakEven(t, after, p);
+            }
+          });
     } else if (o.state() == OrderState.CANCELLED && o.filledSize() == 0) {
       log.warn("Trade {}: closing order {} was cancelled unfilled", t.id(), m.pendingClientId());
       plans.save(m.withoutPending(now));
@@ -565,6 +654,7 @@ public class TradeManager {
     Instant opened = t.openedAt() != null ? t.openedAt() : now;
     ExitPlan plan = ExitPlan.STANDARD;
     BigDecimal target1 = seed.target1For(t.plannedEntry());
+    BigDecimal target2 = beyond(t.direction(), seed.target2For(t.plannedEntry()), target1);
     int timeStopBars = settings.timeStopBars();
     if (seed.fromStrategy()) {
       timeStopBars = seed.timeStopBars();
@@ -577,12 +667,14 @@ public class TradeManager {
       } else {
         plan = ExitPlan.FIXED;
       }
+      target2 = null; // An adopted strategy exits the way it was tested.
     }
     TradeManagement m =
         new TradeManagement(
             t.id(),
             seed.timeframe(),
             target1,
+            target2,
             atr,
             plan,
             ManagementStage.INITIAL,
@@ -590,6 +682,7 @@ public class TradeManager {
             t.filledContracts(),
             entry,
             0,
+            null,
             null,
             opened.plus(seed.timeframe().duration().multipliedBy(timeStopBars)),
             null,
@@ -600,12 +693,14 @@ public class TradeManager {
             now);
     plans.save(m);
     log.info(
-        "Trade {} {}: managing {} contracts ({} exits), target 1 {}, stop {}, time stop at {}",
+        "Trade {} {}: managing {} contracts ({} exits), target 1 {}, target 2 {}, stop {},"
+            + " time stop at {}",
         t.id(),
         t.symbol(),
         m.openContracts(),
         plan,
         m.target1(),
+        m.target2(),
         m.stopNow(),
         m.timeStopAt());
     return m;
@@ -623,6 +718,18 @@ public class TradeManager {
         null,
         null,
         true);
+  }
+
+  /**
+   * Target 2 when it lies past target 1 in the trade's direction; otherwise {@code null}, so a
+   * signal with no real second target keeps the old plan.
+   */
+  private static BigDecimal beyond(Direction dir, BigDecimal target2, BigDecimal target1) {
+    if (target2 == null
+        || target2.subtract(target1).multiply(BigDecimal.valueOf(dir.sign())).signum() <= 0) {
+      return null;
+    }
+    return target2;
   }
 
   /** The smallest distance a moved stop must keep from the price. */

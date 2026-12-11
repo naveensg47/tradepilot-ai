@@ -309,6 +309,10 @@ tradepilot:
       break-even-buffer-pct: 0.1
       # After target 1 the stop trails this many ATRs behind the best price, at each candle close.
       trail-atr-multiple: 2.0
+      # At target 2 (ADR-0041): take this share of what is left off (one contract always stays for
+      # target 3), lock the stop at target 1 or better, then trail this many ATRs behind the best.
+      target2-fraction: 0.5
+      secured-trail-atr-multiple: 1.0
       # A moved stop keeps at least this many ATRs from the price.
       min-stop-gap-atr: 0.25
       # Close at market when target 1 has not come after this many candles of the signal's size.
