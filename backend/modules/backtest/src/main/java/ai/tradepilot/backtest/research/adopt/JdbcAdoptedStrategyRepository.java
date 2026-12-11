@@ -3,11 +3,12 @@ package ai.tradepilot.backtest.research.adopt;
 import ai.tradepilot.backtest.research.search.CandidateResult;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -31,12 +32,13 @@ public class JdbcAdoptedStrategyRepository implements AdoptedStrategyRepository 
 
   @Override
   public AdoptedStrategy save(
-      UUID userId, long searchId, CandidateResult candidate, Instant adoptedAt) {
+      UUID userId, long searchId, CandidateResult candidate, String playbookId, Instant adoptedAt) {
     long id =
         jdbc.sql(
                 "INSERT INTO adopted_strategy (user_id, symbol, style, candidate_id, search_id,"
-                    + " strategy, adopted_at) VALUES (:user, :symbol, :style, :candidate, :search,"
-                    + " CAST(:strategy AS JSONB), :at) RETURNING id")
+                    + " strategy, adopted_at, regime, playbook_id) VALUES (:user, :symbol, :style,"
+                    + " :candidate, :search, CAST(:strategy AS JSONB), :at, :regime, :playbook)"
+                    + " RETURNING id")
             .param("user", userId)
             .param("symbol", candidate.symbol())
             .param("style", candidate.style().name())
@@ -44,9 +46,11 @@ public class JdbcAdoptedStrategyRepository implements AdoptedStrategyRepository 
             .param("search", searchId)
             .param("strategy", json.writeValueAsString(candidate))
             .param("at", utc(adoptedAt))
+            .param("regime", candidate.regime() == null ? null : candidate.regime().name())
+            .param("playbook", playbookId)
             .query(Long.class)
             .single();
-    return AdoptionService.toAdopted(id, candidate, adoptedAt);
+    return AdoptionService.toAdopted(id, candidate, adoptedAt, playbookId);
   }
 
   @Override
@@ -64,42 +68,49 @@ public class JdbcAdoptedStrategyRepository implements AdoptedStrategyRepository 
   @Override
   public boolean retire(UUID userId, long id, Instant at) {
     return jdbc.sql(
-                "UPDATE adopted_strategy SET retired_at = :at WHERE id = :id AND user_id = :user"
-                    + " AND retired_at IS NULL")
+                "UPDATE adopted_strategy SET retired_at = :at WHERE user_id = :user AND"
+                    + " retired_at IS NULL AND (id = :id OR playbook_id = (SELECT playbook_id FROM"
+                    + " adopted_strategy WHERE id = :id AND user_id = :user AND retired_at IS"
+                    + " NULL))")
             .param("at", utc(at))
             .param("id", id)
             .param("user", userId)
             .update()
-        == 1;
+        >= 1;
   }
 
   @Override
   public List<AdoptedStrategy> active(UUID userId) {
     return jdbc.sql(
-            "SELECT id, strategy, adopted_at FROM adopted_strategy WHERE user_id = :user AND"
-                + " retired_at IS NULL ORDER BY symbol, style")
+            "SELECT id, strategy, adopted_at, playbook_id FROM adopted_strategy WHERE user_id ="
+                + " :user AND retired_at IS NULL ORDER BY symbol, style, regime DESC NULLS FIRST")
         .param("user", userId)
-        .query((rs, row) ->
-            AdoptionService.toAdopted(
-                rs.getLong("id"),
-                json.readValue(rs.getString("strategy"), CandidateResult.class),
-                rs.getObject("adopted_at", OffsetDateTime.class).toInstant()))
+        .query((rs, row) -> map(rs))
         .list();
   }
 
   @Override
-  public Optional<AdoptedStrategy> newestActive(String symbol, TradingStyle style) {
+  public List<AdoptedStrategy> newestInForce(String symbol, TradingStyle style) {
+    // Adopting retires everything else of that user, instrument and style, so the newest
+    // adopter's rows in use are one strategy or the parts of one playbook.
     return jdbc.sql(
-            "SELECT id, strategy, adopted_at FROM adopted_strategy WHERE symbol = :symbol AND"
-                + " style = :style AND retired_at IS NULL ORDER BY adopted_at DESC LIMIT 1")
+            "SELECT id, strategy, adopted_at, playbook_id FROM adopted_strategy WHERE symbol ="
+                + " :symbol AND style = :style AND retired_at IS NULL AND user_id = (SELECT user_id"
+                + " FROM adopted_strategy WHERE symbol = :symbol AND style = :style AND retired_at"
+                + " IS NULL ORDER BY adopted_at DESC, id DESC LIMIT 1) ORDER BY regime DESC NULLS FIRST")
         .param("symbol", symbol)
         .param("style", style.name())
-        .query((rs, row) ->
-            AdoptionService.toAdopted(
-                rs.getLong("id"),
-                json.readValue(rs.getString("strategy"), CandidateResult.class),
-                rs.getObject("adopted_at", OffsetDateTime.class).toInstant()))
-        .optional();
+        .query((rs, row) -> map(rs))
+        .list();
+  }
+
+  /** Reads one row; the stored search result holds the rules, the columns the playbook link. */
+  private AdoptedStrategy map(ResultSet rs) throws SQLException {
+    return AdoptionService.toAdopted(
+        rs.getLong("id"),
+        json.readValue(rs.getString("strategy"), CandidateResult.class),
+        rs.getObject("adopted_at", OffsetDateTime.class).toInstant(),
+        rs.getString("playbook_id"));
   }
 
   private static OffsetDateTime utc(Instant instant) {

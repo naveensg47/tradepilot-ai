@@ -11,10 +11,13 @@ import java.util.List;
  * @param tested strategies tried
  * @param candidates the best per instrument, style and family, best first within each style
  * @param durationMs how long the search took
+ * @param playbooks regime playbooks per instrument, style and candle size, best first within each
+ *     style (ADR-0032); {@code null} in searches stored before playbooks existed
  */
 public record SearchResult(
     List<HistoryCoverage> coverage,
     List<SearchWindow> windows,
     int tested,
     List<CandidateResult> candidates,
-    long durationMs) {}
+    long durationMs,
+    List<PlaybookResult> playbooks) {}

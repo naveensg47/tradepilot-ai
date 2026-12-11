@@ -3,6 +3,7 @@ package ai.tradepilot.backtest.research.engine;
 import static ai.tradepilot.analysis.setup.TestBars.bar;
 import static ai.tradepilot.analysis.setup.TestBars.flat;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
 import ai.tradepilot.analysis.setup.Bars;
@@ -134,6 +135,33 @@ class FastSimulatorTest {
     java.util.Arrays.fill(all, (byte) 1);
 
     assertThat(FastSimulator.run(TestBars.of(rows), all, PLAN, FREE, one, 0)).hasSize(1);
+  }
+
+  @Test
+  void aPlaybookSignalTradesWithItsOwnStrategysExitPlan() {
+    ExitPlan wide = new ExitPlan(50, 300, 0, 10);
+    Bars bars = TestBars.of(flat(1000), flat(1000), bar(1000, 1210, 990, 1200), flat(1200));
+    byte[] signals = new byte[4];
+    signals[0] = 2; // long, from the second strategy
+
+    List<SimulatedTrade> trades =
+        FastSimulator.run(bars, signals, new ExitPlan[] {PLAN, wide}, FREE, RULES, 0);
+
+    // The second plan's target (1300) is not reached; its time stop is not hit either, so the
+    // trade runs to the end of the data and its R uses the second plan's 50-point stop.
+    assertThat(trades).hasSize(1);
+    assertThat(trades.getFirst().reason()).isEqualTo(Exit.END_OF_DATA);
+    assertThat(trades.getFirst().r()).isCloseTo(200 / 50.0, within(1e-9));
+  }
+
+  @Test
+  void aSignalWithoutAnExitPlanIsRejected() {
+    Bars bars = TestBars.of(flat(1000), flat(1000));
+    byte[] signals = {-3, 0};
+
+    assertThatThrownBy(
+            () -> FastSimulator.run(bars, signals, new ExitPlan[] {PLAN}, FREE, RULES, 0))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   /** A long signal at {@code index} in a series of {@code size} candles. */

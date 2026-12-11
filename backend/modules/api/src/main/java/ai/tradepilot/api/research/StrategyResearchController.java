@@ -148,7 +148,37 @@ public class StrategyResearchController {
   }
 
   /**
-   * Stops using an adopted strategy; the style's defaults apply again.
+   * Adopts a regime playbook for its instrument and style (ADR-0032), replacing what was in use.
+   *
+   * @param principal signed-in user
+   * @param request search and playbook ids
+   * @return the adopted parts
+   * @throws ResponseStatusException 400 when unknown, 422 when it failed on unseen months
+   */
+  @PostMapping("/adopted-playbooks")
+  @ResponseStatus(HttpStatus.CREATED)
+  public List<AdoptedStrategyView> adoptPlaybook(
+      Principal principal, @RequestBody AdoptPlaybookRequest request) {
+    if (request == null || request.searchId() == null || request.playbookId() == null) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "searchId and playbookId are required");
+    }
+    UUID user = user(principal);
+    try {
+      return adoptions.adoptPlaybook(user, request.searchId(), request.playbookId()).stream()
+          .map(AdoptedStrategyView::from)
+          .toList();
+    } catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+    } catch (IllegalStateException e) {
+      log.info("Playbook adoption refused for {}: {}", user, e.getMessage());
+      throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+    }
+  }
+
+  /**
+   * Stops using an adopted strategy, or the whole playbook it is part of; the style's defaults
+   * apply again.
    *
    * @param principal signed-in user
    * @param id adoption id
