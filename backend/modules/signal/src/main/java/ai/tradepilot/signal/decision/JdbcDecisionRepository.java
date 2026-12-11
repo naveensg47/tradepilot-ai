@@ -11,6 +11,7 @@ import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.signal.checklist.Checklist;
+import ai.tradepilot.signal.filter.BigPicture;
 import ai.tradepilot.signal.levels.TradeLevels;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -45,11 +46,12 @@ public class JdbcDecisionRepository implements DecisionRepository {
       """
       INSERT INTO analysis_run (symbol, timeframe, candle_open_time, decided_at, close_price,
         regime, regime_reason, indicators, market_context, outcome, skip_reason, skip_detail,
-        ai_judgement, ai_model, ai_input_tokens, ai_output_tokens, ai_latency_ms, prompt_version)
+        ai_judgement, ai_model, ai_input_tokens, ai_output_tokens, ai_latency_ms, prompt_version,
+        big_picture)
       VALUES (:symbol, :timeframe, :candleOpenTime, :decidedAt, :closePrice,
         :regime, :regimeReason, CAST(:indicators AS JSONB), CAST(:context AS JSONB), :outcome,
         :skipReason, :skipDetail, CAST(:judgement AS JSONB), :aiModel, :aiIn, :aiOut, :aiLatency,
-        :promptVersion)
+        :promptVersion, CAST(:bigPicture AS JSONB))
       """;
 
   private static final String INSERT_SIGNAL =
@@ -192,7 +194,8 @@ public class JdbcDecisionRepository implements DecisionRepository {
         .addValue("aiIn", ai == null ? null : (int) ai.inputTokens(), Types.INTEGER)
         .addValue("aiOut", ai == null ? null : (int) ai.outputTokens(), Types.INTEGER)
         .addValue("aiLatency", ai == null ? null : (int) ai.latencyMillis(), Types.INTEGER)
-        .addValue("promptVersion", d.promptVersion(), Types.VARCHAR);
+        .addValue("promptVersion", d.promptVersion(), Types.VARCHAR)
+        .addValue("bigPicture", toJson(d.bigPicture()), Types.VARCHAR);
   }
 
   /** Binds the signal columns. */
@@ -312,7 +315,8 @@ public class JdbcDecisionRepository implements DecisionRepository {
         fromJson(rs.getString("ai_judgement"), SetupJudgement.class),
         ai,
         rs.getString("prompt_version"),
-        signal);
+        signal,
+        fromJson(rs.getString("big_picture"), BigPicture.class));
   }
 
   /** {@inheritDoc} */
