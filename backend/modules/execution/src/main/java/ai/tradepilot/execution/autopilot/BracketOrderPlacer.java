@@ -18,6 +18,7 @@ import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.TradeSignal;
 import ai.tradepilot.signal.levels.TradeLevels;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -109,7 +110,9 @@ public class BracketOrderPlacer {
   public Optional<ManagedTrade> place(
       Decision decision, long checkId, UUID userId, BigDecimal riskPct, BigDecimal maxLeverage) {
     TradeSignal signal = decision.signal();
+    Alignment alignment = align(decision);
     TradeLevels levels = signal.levels();
+    BigDecimal shift = alignment.shift();
     Instant now = clock.instant();
     Instant expires =
         decision
@@ -130,9 +133,9 @@ public class BracketOrderPlacer {
             0,
             0,
             null,
-            levels.entry(),
-            levels.stop(),
-            levels.target3(),
+            levels.entry().add(shift),
+            levels.stop().add(shift),
+            levels.target3().add(shift),
             null,
             null,
             null,
@@ -152,8 +155,75 @@ public class BracketOrderPlacer {
       log.info("Check {} already has a trade; not sending it again", checkId);
       return Optional.empty();
     }
+    if (alignment.problem() != null) {
+      return Optional.of(reject(saved.get(), alignment.problem()));
+    }
+    if (shift.signum() != 0) {
+      trades.appendEvent(
+          saved.get().id(),
+          TradeEventType.PRICE_ALIGNED,
+          "Plan moved by %s to the Delta testnet price (analysed on real-market candles)."
+              .formatted(shift.toPlainString()),
+          now);
+    }
     return Optional.of(send(saved.get(), maxLeverage));
   }
+
+  /**
+   * How far to move a plan made on real-market candles so it sits at the same distance from the
+   * testnet's live price (ADR-0034). The testnet and the real market trade at slightly different
+   * prices; entry, stop and target keep their distances in points. Only on a testnet: on the real
+   * exchange the analysed and traded prices are the same market.
+   *
+   * @param decision the decision with the analysed close
+   * @return the shift (zero when not needed) and, when the prices are too far apart, why the trade
+   *     is skipped
+   */
+  Alignment align(Decision decision) {
+    if (!properties.alignToExchangePrice()
+        || !exchange.isTestnet()
+        || decision.closePrice() == null) {
+      return new Alignment(BigDecimal.ZERO, null);
+    }
+    Optional<BigDecimal> live = prices.price(decision.symbol());
+    if (live.isEmpty()) {
+      return new Alignment(BigDecimal.ZERO, null);
+    }
+    BigDecimal close = decision.closePrice();
+    BigDecimal gap = live.get().subtract(close);
+    BigDecimal gapPct =
+        gap.abs().multiply(BigDecimal.valueOf(100)).divide(close, 4, RoundingMode.HALF_UP);
+    if (gapPct.compareTo(properties.maxPriceGapPct()) > 0) {
+      log.warn(
+          "{}: testnet price {} is {}% from the analysed close {}; skipping",
+          decision.symbol(), live.get(), gapPct, close);
+      return new Alignment(
+          BigDecimal.ZERO,
+          "The Delta testnet price (%s) is %s%% away from the real market (%s), so the trade was skipped."
+              .formatted(
+                  live.get().toPlainString(),
+                  gapPct.stripTrailingZeros().toPlainString(),
+                  close.toPlainString()));
+    }
+    BigDecimal shift = gap;
+    try {
+      BigDecimal tick = exchange.getInstrument(decision.symbol()).tickSize();
+      shift = gap.divide(tick, 0, RoundingMode.HALF_UP).multiply(tick);
+    } catch (RuntimeException e) {
+      log.warn(
+          "{}: tick size unavailable, plan moved unrounded: {}", decision.symbol(), e.getMessage());
+    }
+    log.info("{}: plan moved by {} to the testnet price {}", decision.symbol(), shift, live.get());
+    return new Alignment(shift, null);
+  }
+
+  /**
+   * The move of a plan to the exchange's price.
+   *
+   * @param shift amount added to entry, stop and target
+   * @param problem why the trade is skipped instead, or {@code null}
+   */
+  record Alignment(BigDecimal shift, String problem) {}
 
   /** Runs the last checks, sizes and sends the order, and records the outcome. */
   private ManagedTrade send(ManagedTrade trade, BigDecimal maxLeverage) {

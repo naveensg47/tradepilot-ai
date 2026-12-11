@@ -175,13 +175,27 @@ public class CandleCloseWatcher {
 
   /**
    * Loads older candles once per symbol when the stored history starts later than {@code
-   * backfillDays} ago, for example after raising the setting from 30 to 90 days.
+   * backfillDays} ago, for example after raising the setting from 30 to 90 days. When the stored
+   * candles came from another source (ADR-0034), the whole window is read again instead.
    */
   private void topUpHistoryOnce(String symbol, Timeframe timeframe) {
     if (!historyChecked.add(symbol + "|" + timeframe.code())) {
       return;
     }
     Instant wanted = historyStart(timeframe);
+    String source = ingestor.sourceName();
+    if (!repository.findSource(symbol, timeframe).map(source::equals).orElse(false)) {
+      // Candles stored from another source (for example the testnet before ADR-0034) are replaced
+      // in place: every candle of the window is read again and overwritten.
+      log.info(
+          "Reloading {} {} history from {} (stored candles came from another source)",
+          symbol,
+          timeframe.code(),
+          source);
+      ingestor.ingest(symbol, timeframe, wanted, clock.instant());
+      repository.saveSource(symbol, timeframe, source);
+      return;
+    }
     Optional<Instant> earliest = repository.findEarliestOpenTime(symbol, timeframe);
     if (earliest.isPresent() && earliest.get().isAfter(wanted)) {
       log.info(

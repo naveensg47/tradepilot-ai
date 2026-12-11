@@ -4,6 +4,11 @@ package ai.tradepilot.execution.trade;
 public enum TradeEventType {
   /** The bracket order was sent to the exchange. */
   SENT,
+  /**
+   * The plan, made on real-market candles, was moved to the testnet's live price before sending
+   * (ADR-0034).
+   */
+  PRICE_ALIGNED,
   /** The exchange accepted it. */
   ACCEPTED,
   /** The exchange refused it, or a last check before sending stopped it. */

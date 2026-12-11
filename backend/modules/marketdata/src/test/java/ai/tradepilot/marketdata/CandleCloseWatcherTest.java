@@ -46,6 +46,8 @@ class CandleCloseWatcherTest {
         new CandleCloseWatcher(
             new CandleIngestor(exchange, repository, clock), repository, events, properties, clock);
     when(repository.upsertAll(anyList())).thenAnswer(inv -> inv.<List<?>>getArgument(0).size());
+    // stored candles already came from this feed, unless a test says otherwise (ADR-0034)
+    when(repository.findSource(any(), any())).thenReturn(Optional.of(CandleFeed.EXCHANGE_NAME));
   }
 
   @Test
@@ -139,6 +141,23 @@ class CandleCloseWatcherTest {
 
     verify(exchange).getCandles("BTCUSD", Timeframe.H1, wanted, earliest);
     verify(exchange).getCandles("XAUTUSD", Timeframe.H1, wanted, earliest);
+  }
+
+  @Test
+  void reloadsTheWholeHistoryOnceWhenTheSourceChanged() {
+    when(repository.findSource(any(), any())).thenReturn(Optional.of("delta:testnet"));
+    when(repository.findLatestOpenTime(any(), eq(Timeframe.H1)))
+        .thenReturn(Optional.of(LAST_CLOSED));
+    Instant wanted =
+        Timeframe.H1.floor(NOW.minus(Duration.ofDays(30)).minus(Duration.ofHours(300)));
+    when(exchange.getCandles(any(), any(), any(), any())).thenReturn(List.of());
+
+    watcher.checkForClosedCandles();
+    watcher.checkForClosedCandles();
+
+    verify(exchange).getCandles("BTCUSD", Timeframe.H1, wanted, NOW);
+    verify(repository).saveSource("BTCUSD", Timeframe.H1, CandleFeed.EXCHANGE_NAME);
+    verify(repository).saveSource("XAUTUSD", Timeframe.H1, CandleFeed.EXCHANGE_NAME);
   }
 
   @Test

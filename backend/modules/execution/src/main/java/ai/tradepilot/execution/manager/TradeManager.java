@@ -564,7 +564,7 @@ public class TradeManager {
     BigDecimal atr = seed.atr() != null && seed.atr().signum() > 0 ? seed.atr() : risk;
     Instant opened = t.openedAt() != null ? t.openedAt() : now;
     ExitPlan plan = ExitPlan.STANDARD;
-    BigDecimal target1 = seed.target1();
+    BigDecimal target1 = seed.target1For(t.plannedEntry());
     int timeStopBars = settings.timeStopBars();
     if (seed.fromStrategy()) {
       timeStopBars = seed.timeStopBars();

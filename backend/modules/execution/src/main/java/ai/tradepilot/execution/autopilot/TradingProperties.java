@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.autopilot;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -15,6 +16,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param equityCacheFor how long a wallet balance read is reused
  * @param requireExchangeStop pause new trades when an open trade has no stop-loss order on the
  *     exchange
+ * @param alignToExchangePrice move a plan made on real-market candles to the exchange's live price
+ *     before sending it, keeping its distances in points (ADR-0034)
+ * @param maxPriceGapPct skip the trade when the exchange's price is further than this from the
+ *     analysed close, in percent (the testnet price is then not following the real market)
  */
 @ConfigurationProperties("tradepilot.trading")
 public record TradingProperties(
@@ -23,11 +28,20 @@ public record TradingProperties(
     @DefaultValue("30s") Duration confirmAfter,
     @DefaultValue("2m") Duration giveUpAfter,
     @DefaultValue("30s") Duration equityCacheFor,
-    @DefaultValue("true") boolean requireExchangeStop) {
+    @DefaultValue("true") boolean requireExchangeStop,
+    @DefaultValue("true") boolean alignToExchangePrice,
+    @DefaultValue("0.5") BigDecimal maxPriceGapPct) {
 
   /** Returns the defaults, for tests. */
   public static TradingProperties defaults() {
     return new TradingProperties(
-        false, "USD", Duration.ofSeconds(30), Duration.ofMinutes(2), Duration.ofSeconds(30), true);
+        false,
+        "USD",
+        Duration.ofSeconds(30),
+        Duration.ofMinutes(2),
+        Duration.ofSeconds(30),
+        true,
+        true,
+        new BigDecimal("0.5"));
   }
 }

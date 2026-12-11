@@ -142,4 +142,30 @@ public class JdbcCandleRepository implements CandleRepository {
   private static OffsetDateTime utc(Instant instant) {
     return instant.atOffset(ZoneOffset.UTC);
   }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<String> findSource(String symbol, Timeframe timeframe) {
+    List<String> rows =
+        jdbcTemplate.queryForList(
+            "SELECT source FROM candle_feed WHERE symbol = ? AND timeframe = ?",
+            String.class,
+            symbol,
+            timeframe.code());
+    return rows.stream().findFirst();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void saveSource(String symbol, Timeframe timeframe, String source) {
+    jdbcTemplate.update(
+        """
+        INSERT INTO candle_feed (symbol, timeframe, source, changed_at) VALUES (?, ?, ?, now())
+        ON CONFLICT (symbol, timeframe) DO UPDATE SET source = EXCLUDED.source, changed_at = now()
+        """,
+        symbol,
+        timeframe.code(),
+        source);
+    log.info("Stored {} {} candles now come from {}", symbol, timeframe.code(), source);
+  }
 }
