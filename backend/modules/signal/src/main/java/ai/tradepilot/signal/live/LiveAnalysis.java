@@ -1,6 +1,7 @@
 package ai.tradepilot.signal.live;
 
 import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.signal.filter.BigPicture;
 import ai.tradepilot.signal.levels.TradeLevels;
 import java.time.Instant;
 
@@ -23,6 +24,8 @@ import java.time.Instant;
  * @param levels entry, stop and targets to draw (red stop zone, green target zone), or {@code null}
  * @param ai the AI's verdict, or {@code null} when it was not available
  * @param aiUnavailable why the AI gave no verdict, or {@code null}
+ * @param bigPicture the 1 hour and 4 hour trends for the "Big picture" badge (ADR-0033), or {@code
+ *     null}
  */
 public record LiveAnalysis(
     String symbol,
@@ -39,4 +42,5 @@ public record LiveAnalysis(
     String direction,
     TradeLevels levels,
     SetupJudgement ai,
-    String aiUnavailable) {}
+    String aiUnavailable,
+    BigPicture bigPicture) {}

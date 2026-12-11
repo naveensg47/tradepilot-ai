@@ -14,6 +14,16 @@ public enum SkipReason {
   INSUFFICIENT_HISTORY,
   /** The regime classifier labelled the market chaotic: stay out, no AI call. */
   REGIME_CHAOTIC,
+  /**
+   * Outside the busy hours (London and New York) for a style that waits for them, so no AI call and
+   * no trade: "Market is quiet right now" (ADR-0033).
+   */
+  MARKET_QUIET,
+  /**
+   * The trade went against the big picture (the 1 hour and 4 hour trends), or the big picture was
+   * mixed, for a style that only trades with it; no AI call (ADR-0033).
+   */
+  BIG_PICTURE_DISAGREES,
   /** No valid AI verdict (no key, budget used, error, refusal, invalid answer). */
   AI_UNAVAILABLE,
   /**
