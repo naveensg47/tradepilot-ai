@@ -90,6 +90,74 @@ class DailyAiBudgetTest {
     assertThat(budget.tryReserve()).get().asString().contains("2 AI calls");
   }
 
+  @Test
+  void theStrongerModelIsPricedAtItsRatesAndKeptToItsShare() {
+    // $5 cap, 40% share = $2; a stronger call: 10,000 in x $8/M + 3,000 out x $40/M = $0.20.
+    DailyAiBudget budget = strongBudget(since -> AiUsage.NONE);
+
+    int strongCalls = 0;
+    while (budget.tryReserveStrong()) {
+      budget.settle(new AiCallInfo("claude-fable-5-2", 10_000, 3_000, 9000), true);
+      strongCalls++;
+    }
+
+    assertThat(strongCalls).isEqualTo(10);
+    assertThat(budget.status().spentDollars()).isEqualByComparingTo("2.00");
+    assertThat(budget.tryReserve()).as("routine reads keep the rest").isEmpty();
+  }
+
+  @Test
+  void aRestartRemembersTheStrongerModelsShare() {
+    AiSpendHistory history =
+        new AiSpendHistory() {
+          @Override
+          public AiUsage usedSince(Instant since) {
+            return new AiUsage(12, 112_500, 37_500);
+          }
+
+          @Override
+          public AiUsage usedSinceByModel(Instant since, String model) {
+            return new AiUsage(10, 100_000, 30_000);
+          }
+        };
+
+    DailyAiBudget budget = strongBudget(history);
+
+    // Stronger: 100k x 8 + 30k x 40 = $2.00; usual: 12.5k x 4 + 7.5k x 20 = $0.20.
+    assertThat(budget.status().spentDollars()).isEqualByComparingTo("2.20");
+    assertThat(budget.tryReserveStrong()).isFalse();
+    assertThat(budget.tryReserve()).isEmpty();
+  }
+
+  private DailyAiBudget strongBudget(AiSpendHistory history) {
+    ClaudeSettings settings =
+        new ClaudeSettings(
+            "",
+            "claude-opus-5-5",
+            "medium",
+            8000,
+            Duration.ofSeconds(30),
+            300,
+            new BigDecimal("5"),
+            new BigDecimal("4"),
+            new BigDecimal("20"),
+            new BigDecimal("0.05"));
+    StrongModelSettings strong =
+        new StrongModelSettings(
+            true,
+            "claude-fable-5-2",
+            "high",
+            16000,
+            Duration.ofSeconds(180),
+            new BigDecimal("8"),
+            new BigDecimal("40"),
+            new BigDecimal("0.15"),
+            new BigDecimal("0.4"),
+            Duration.ofMinutes(30),
+            1.5);
+    return new DailyAiBudget(settings, strong, history, clock);
+  }
+
   private DailyAiBudget budget(String dollars, int calls, AiSpendHistory history) {
     ClaudeSettings settings =
         new ClaudeSettings(
