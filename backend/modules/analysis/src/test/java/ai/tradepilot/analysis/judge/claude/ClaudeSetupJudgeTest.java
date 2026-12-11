@@ -59,6 +59,38 @@ class ClaudeSetupJudgeTest {
   }
 
   @Test
+  void keyMomentsGoToTheStrongerModelAtItsEffort() {
+    StrongModelSettings strong =
+        new StrongModelSettings(
+            true,
+            "claude-fable-5-2",
+            "high",
+            16000,
+            Duration.ofSeconds(180),
+            new BigDecimal("8"),
+            new BigDecimal("40"),
+            new BigDecimal("0.15"),
+            new BigDecimal("0.4"),
+            Duration.ofMinutes(30),
+            1.5);
+    var judge =
+        new ClaudeSetupJudge(
+            settings("test-key"),
+            strong,
+            new SetupPromptBuilder(),
+            budget(settings("test-key")),
+            CLOCK);
+
+    var params = judge.params(request(), true);
+
+    assertThat(params.rawParams().model().asString()).isEqualTo("claude-fable-5-2");
+    assertThat(params.rawParams().maxTokens()).isEqualTo(16000);
+    assertThat(params.rawParams().fallbacks()).isPresent();
+    assertThat(judge.params(request()).rawParams().model().asString()).isEqualTo("claude-opus-5-5");
+    judge.close();
+  }
+
+  @Test
   void tradeVerdictMapsToTheDomain() {
     SetupJudgement judgement =
         ClaudeSetupJudge.toJudgement(

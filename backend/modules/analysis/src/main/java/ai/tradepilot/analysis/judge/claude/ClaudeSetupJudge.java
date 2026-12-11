@@ -31,6 +31,7 @@ import java.util.Locale;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -49,12 +50,16 @@ public class ClaudeSetupJudge implements SetupJudge {
   private static final Logger log = LoggerFactory.getLogger(ClaudeSetupJudge.class);
 
   private final ClaudeSettings settings;
+  private final StrongModelSettings strong;
   private final SetupPromptBuilder prompts;
   private final DailyAiBudget budget;
   private final Clock clock;
   private final AnthropicClient client;
+  private final AnthropicClient strongClient;
 
   /**
+   * Without the stronger model; used by tests.
+   *
    * @param settings model, key and limits
    * @param prompts prompt builder
    * @param budget daily dollar and call caps
@@ -62,7 +67,25 @@ public class ClaudeSetupJudge implements SetupJudge {
    */
   public ClaudeSetupJudge(
       ClaudeSettings settings, SetupPromptBuilder prompts, DailyAiBudget budget, Clock clock) {
+    this(settings, StrongModelSettings.off(), prompts, budget, clock);
+  }
+
+  /**
+   * @param settings model, key and limits
+   * @param strong the stronger model for key moments (ADR-0045)
+   * @param prompts prompt builder
+   * @param budget daily dollar and call caps
+   * @param clock time source for latency
+   */
+  @Autowired
+  public ClaudeSetupJudge(
+      ClaudeSettings settings,
+      StrongModelSettings strong,
+      SetupPromptBuilder prompts,
+      DailyAiBudget budget,
+      Clock clock) {
     this.settings = settings;
+    this.strong = strong;
     this.prompts = prompts;
     this.clock = clock;
     this.budget = budget;
@@ -71,6 +94,14 @@ public class ClaudeSetupJudge implements SetupJudge {
             ? AnthropicOkHttpClient.builder()
                 .apiKey(settings.apiKey())
                 .timeout(settings.timeout())
+                .maxRetries(2)
+                .build()
+            : null;
+    this.strongClient =
+        settings.enabled() && strong.enabled()
+            ? AnthropicOkHttpClient.builder()
+                .apiKey(settings.apiKey())
+                .timeout(strong.timeout())
                 .maxRetries(2)
                 .build()
             : null;
@@ -90,25 +121,45 @@ public class ClaudeSetupJudge implements SetupJudge {
       return new JudgeResult.Unavailable(
           "AI_DISABLED", "No Claude API key configured (ANTHROPIC_API_KEY)", null);
     }
+    Optional<String> moment =
+        strongClient == null ? Optional.empty() : KeyMoment.of(request, clock.instant(), strong);
+    if (moment.isPresent() && budget.tryReserveStrong()) {
+      log.info(
+          "Key moment on {} ({}): asking the stronger model {}",
+          request.symbol(),
+          moment.get(),
+          strong.model());
+      JudgeResult result = call(request, true);
+      budget.settle(callOf(result), true);
+      if (result instanceof JudgeResult.Judged) {
+        return result;
+      }
+      log.warn("Stronger model unavailable for {}; asking {}", request.symbol(), settings.model());
+    }
     Optional<String> refused = budget.tryReserve();
     if (refused.isPresent()) {
       log.warn("{}; skipping {}", refused.get(), request.symbol());
       return new JudgeResult.Unavailable("AI_BUDGET_EXHAUSTED", refused.get(), null);
     }
-    JudgeResult result = call(request);
-    budget.settle(
-        switch (result) {
-          case JudgeResult.Judged j -> j.call();
-          case JudgeResult.Unavailable u -> u.call();
-        });
+    JudgeResult result = call(request, false);
+    budget.settle(callOf(result));
     return result;
   }
 
-  /** Sends the request to Claude and interprets the answer. */
-  private JudgeResult call(SetupRequest request) {
+  /** The call facts of a result. */
+  private static AiCallInfo callOf(JudgeResult result) {
+    return switch (result) {
+      case JudgeResult.Judged j -> j.call();
+      case JudgeResult.Unavailable u -> u.call();
+    };
+  }
+
+  /** Sends the request to Claude (the usual or the stronger model) and interprets the answer. */
+  private JudgeResult call(SetupRequest request, boolean useStrong) {
     long started = clock.millis();
     try {
-      StructuredMessage<ClaudeVerdict> message = client.beta().messages().create(params(request));
+      StructuredMessage<ClaudeVerdict> message =
+          (useStrong ? strongClient : client).beta().messages().create(params(request, useStrong));
       AiCallInfo call =
           new AiCallInfo(
               message.model().asString(),
@@ -136,17 +187,25 @@ public class ClaudeSetupJudge implements SetupJudge {
     }
   }
 
-  /** Builds the request: fixed system prompt, one user message, schema-constrained output. */
+  /** Builds the request on the usual model. */
   StructuredMessageCreateParams<ClaudeVerdict> params(SetupRequest request) {
+    return params(request, false);
+  }
+
+  /**
+   * Builds the request: fixed system prompt, one user message, schema-constrained output, on the
+   * usual or the stronger model (whose thinking is always on; only its effort is set).
+   */
+  StructuredMessageCreateParams<ClaudeVerdict> params(SetupRequest request, boolean useStrong) {
     return MessageCreateParams.builder()
-        .model(settings.model())
-        .maxTokens(settings.maxTokens())
+        .model(useStrong ? strong.model() : settings.model())
+        .maxTokens(useStrong ? strong.maxTokens() : settings.maxTokens())
         .system(prompts.systemPrompt())
         .addUserMessage(prompts.userMessage(request))
         .outputConfig(
             StructuredOutputConfig.<ClaudeVerdict>builder()
                 .format(ClaudeVerdict.class, JsonSchemaLocalValidation.YES)
-                .effort(effort())
+                .effort(useStrong ? effortOf(strong.effort()) : effort())
                 .build())
         .fallbacksDefault()
         .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
@@ -155,7 +214,12 @@ public class ClaudeSetupJudge implements SetupJudge {
 
   /** Maps the configured effort name to the SDK value. */
   private BetaOutputConfig.Effort effort() {
-    return BetaOutputConfig.Effort.of(settings.effort().toLowerCase(Locale.ROOT));
+    return effortOf(settings.effort());
+  }
+
+  /** Maps an effort name to the SDK value. */
+  private static BetaOutputConfig.Effort effortOf(String name) {
+    return BetaOutputConfig.Effort.of(name.toLowerCase(Locale.ROOT));
   }
 
   /** Checks the stop reason and turns the structured answer into a validated judgement. */
@@ -295,6 +359,9 @@ public class ClaudeSetupJudge implements SetupJudge {
   void close() {
     if (client != null) {
       client.close();
+    }
+    if (strongClient != null) {
+      strongClient.close();
     }
   }
 
