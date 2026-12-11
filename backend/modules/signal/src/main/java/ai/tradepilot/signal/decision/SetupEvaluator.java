@@ -1,6 +1,7 @@
 package ai.tradepilot.signal.decision;
 
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
+import ai.tradepilot.analysis.judge.AiTradePlan;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.priceaction.PriceActionSetup;
@@ -393,6 +394,147 @@ public class SetupEvaluator {
         new TradeSignal(
             direction,
             idea.setupType(),
+            judgement.conviction(),
+            plan,
+            size,
+            s.referenceEquity(),
+            SignalTracking.created(),
+            null));
+  }
+
+  /**
+   * Checks the AI's own plan (ADR-0037) when it read the market itself, in order:
+   *
+   * <ol>
+   *   <li>the AI must want a trade ({@code NO_SETUP}) and give a stop and a first target ({@code
+   *       NO_SETUP});
+   *   <li>its conviction must reach the style's minimum ({@code LOW_CONVICTION});
+   *   <li>the stop must be on the losing side; closer than the style's noise floor it is widened to
+   *       the floor, further than the style's widest stop is too much risk ({@code
+   *       LOW_REWARD_TO_RISK});
+   *   <li>the targets must be on the winning side; TP1 must reach {@code minFirstTarget} points
+   *       ({@code LOW_REWARD_TO_RISK}); a missing or out-of-order TP2 or TP3 is filled in from the
+   *       others;
+   *   <li>the final target must pay the style's minimum reward-to-risk ({@code
+   *       LOW_REWARD_TO_RISK});
+   *   <li>at least one contract must fit the risk budget ({@code SIZE_TOO_SMALL}).
+   * </ol>
+   *
+   * <p>There is no regime or counter-trend rule: the AI read the whole picture, and the discipline
+   * layer still guards every entry.
+   *
+   * @param judgement the AI's verdict with its own prices
+   * @param entry entry price (the candle close)
+   * @param atr average candle range at the close
+   * @param instrument contract specification
+   * @param style the style's profile
+   * @param minFirstTarget smallest first target in points, or {@code null} for none
+   * @return the plan or the reason to skip
+   */
+  public Evaluation evaluateAiPlan(
+      SetupJudgement judgement,
+      BigDecimal entry,
+      double atr,
+      Instrument instrument,
+      StyleProfile style,
+      BigDecimal minFirstTarget) {
+    SignalSettings s = settings.withStyle(style);
+    if (!judgement.trade()) {
+      return new Evaluation.Rejected(SkipReason.NO_SETUP, judgement.reasoning());
+    }
+    AiTradePlan own = judgement.plan();
+    if (own == null) {
+      return new Evaluation.Rejected(
+          SkipReason.NO_SETUP, "The AI wanted to trade but gave no stop or first target");
+    }
+    if (judgement.conviction() < s.minConviction()) {
+      return new Evaluation.Rejected(
+          SkipReason.LOW_CONVICTION,
+          "Conviction %d is below the minimum of %d"
+              .formatted(judgement.conviction(), s.minConviction()));
+    }
+    Direction direction = judgement.direction();
+    int sign = direction.sign();
+    double close = entry.doubleValue();
+    double risk = (close - own.stop()) * sign;
+    if (risk <= 0) {
+      return new Evaluation.Rejected(
+          SkipReason.LOW_REWARD_TO_RISK,
+          "The AI's stop %s is on the wrong side of the entry %s for a %s"
+              .formatted(points(own.stop()), points(close), direction));
+    }
+    double floor = s.minStopAtr().doubleValue() * atr;
+    double widest = s.maxStopAtr().doubleValue() * atr;
+    risk = Math.max(risk, floor);
+    if (risk > widest) {
+      return new Evaluation.Rejected(
+          SkipReason.LOW_REWARD_TO_RISK,
+          "The AI's stop is %s points away, more than the %s points this style allows"
+              .formatted(points(risk), points(widest)));
+    }
+    double first = (own.target1() - close) * sign;
+    if (first <= 0) {
+      return new Evaluation.Rejected(
+          SkipReason.LOW_REWARD_TO_RISK,
+          "The AI's first target %s is on the wrong side of the entry %s for a %s"
+              .formatted(points(own.target1()), points(close), direction));
+    }
+    if (minFirstTarget != null && first < minFirstTarget.doubleValue()) {
+      return new Evaluation.Rejected(
+          SkipReason.LOW_REWARD_TO_RISK,
+          "The AI's first target is only %s points away; at least %s points are needed to beat the"
+                  .formatted(points(first), minFirstTarget.toPlainString())
+              + " costs");
+    }
+    double last = own.target3() > 0 ? (own.target3() - close) * sign : 0;
+    double middle = own.target2() > 0 ? (own.target2() - close) * sign : 0;
+    if (middle < first) {
+      middle = 0;
+    }
+    last = Math.max(last, Math.max(middle, first));
+    if (middle == 0) {
+      middle = (first + last) / 2;
+    }
+    middle = Math.min(middle, last);
+    double reward = last / risk;
+    if (reward < s.minRewardToRisk().doubleValue()) {
+      return new Evaluation.Rejected(
+          SkipReason.LOW_REWARD_TO_RISK,
+          "The AI's final target pays %s points for %s points of risk (%.2fR), below %s"
+              .formatted(points(last), points(risk), reward, s.minRewardToRisk().toPlainString()));
+    }
+    BigDecimal tick = instrument.tickSize();
+    BigDecimal sign1 = BigDecimal.valueOf(sign);
+    BigDecimal stop = at(entry, -risk, sign1, tick);
+    BigDecimal target1 = at(entry, first, sign1, tick);
+    BigDecimal target2 = at(entry, middle, sign1, tick);
+    BigDecimal target3 = at(entry, last, sign1, tick);
+    BigDecimal riskPerUnit = entry.subtract(stop).abs();
+    TradeLevels plan =
+        new TradeLevels(
+            entry,
+            stop,
+            target1,
+            target2,
+            target3,
+            riskPerUnit,
+            target3.subtract(entry).abs().divide(riskPerUnit, 2, RoundingMode.HALF_UP),
+            null);
+    BigDecimal contractValue =
+        instrument.contractValue() == null ? BigDecimal.ONE : instrument.contractValue();
+    PositionSize size =
+        sizer.size(
+            entry, plan.stop(), contractValue, s.referenceEquity(), s.riskPct(), s.maxLeverage());
+    if (size.contracts() == 0) {
+      return new Evaluation.Rejected(
+          SkipReason.SIZE_TOO_SMALL,
+          "One contract risks more than %s%% of %s"
+              .formatted(s.riskPct().toPlainString(), s.referenceEquity().toPlainString()));
+    }
+    return new Evaluation.Accepted(
+        new TradeSignal(
+            direction,
+            judgement.setupType(),
             judgement.conviction(),
             plan,
             size,
