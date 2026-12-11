@@ -59,6 +59,44 @@ export interface CandidateResult {
   quarters: number
   verdict: Verdict
   curve: CurvePoint[]
+  /** For a regime playbook part, the only market kind it trades in (ADR-0032). */
+  regime?: PlaybookRegime | null
+  /** In trending markets it only trades in the trend's direction. */
+  withTrendOnly?: boolean
+  /** Its results split by market kind; missing in searches made before playbooks. */
+  byRegime?: RegimeSplit[] | null
+}
+
+/** Market kinds a playbook has a strategy slot for; choppy markets never trade. */
+export type PlaybookRegime = 'TRENDING' | 'RANGING'
+
+/** How a strategy did in one kind of market over the whole history. */
+export interface RegimeSplit {
+  market: 'TRENDING' | 'RANGING' | 'CHAOTIC'
+  trades: number
+  totalR: number
+  avgR: number
+  winRatePct: number
+}
+
+/**
+ * A regime playbook (ADR-0032): a strategy for trending markets and one for sideways markets
+ * (either may be missing: stand aside then), replayed together as one account.
+ */
+export interface PlaybookResult {
+  id: string
+  symbol: string
+  style: TradingStyle
+  timeframe: string
+  trending: CandidateResult | null
+  ranging: CandidateResult | null
+  training: SliceStats
+  unseen: SliceStats
+  recent: SliceStats
+  profitableQuarters: number
+  quarters: number
+  verdict: Verdict
+  curve: CurvePoint[]
 }
 
 /** Research history stored for one instrument and candle size. */
@@ -85,6 +123,8 @@ export interface SearchResult {
   tested: number
   candidates: CandidateResult[]
   durationMs: number
+  /** Best playbook per instrument, style and candle size; missing in older searches. */
+  playbooks?: PlaybookResult[] | null
 }
 
 /** One strategy search. */
@@ -113,4 +153,9 @@ export interface AdoptedStrategy {
   timeStopBars: number
   candidateId: string
   adoptedAt: string
+  /** Market kind of a playbook part; null for a single strategy. */
+  regime: PlaybookRegime | null
+  withTrendOnly: boolean
+  /** The playbook it is part of; null for a single strategy. */
+  playbookId: string | null
 }

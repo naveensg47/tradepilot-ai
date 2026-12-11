@@ -33,6 +33,8 @@ export const SKIP_LABELS: Readonly<Record<string, string>> = {
   LOW_REWARD_TO_RISK: 'The possible profit was too small for the risk.',
   SIZE_TOO_SMALL: 'The trade was too small for the account size.',
   INSTRUMENT_UNAVAILABLE: 'Could not load the contract details from the exchange.',
+  PLAYBOOK_STANDS_ASIDE:
+    'Your playbook has no strategy for this kind of market, so it stood aside. The AI was not asked.',
 }
 
 /**

@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import type { CandidateResult, SliceStats } from '../api/researchTypes'
+import type {
+  AdoptedStrategy,
+  CandidateResult,
+  PlaybookResult,
+  SliceStats,
+} from '../api/researchTypes'
 import {
+  byMarketLine,
   durationWords,
   entryRule,
   exitRule,
   groupCandidates,
+  groupInUse,
   monthsBetween,
+  playbookHeadline,
+  playbookVersusSingle,
   sliceSentence,
   unseenHeadline,
 } from './research'
@@ -89,5 +98,92 @@ describe('research phrases', () => {
     ])
     expect(groups.map((g) => g.symbol)).toEqual(['BTCUSD', 'XAUTUSD'])
     expect(groups[0].styles.map((s) => s.items.map((c) => c.id))).toEqual([['1', '4'], ['2']])
+  })
+})
+
+describe('regime playbooks', () => {
+  const playbook = (totalR: number): PlaybookResult => ({
+    id: 'pb1',
+    symbol: 'BTCUSD',
+    style: 'SCALP',
+    timeframe: '15m',
+    trending: candidate({ regime: 'TRENDING' }),
+    ranging: null,
+    training: STATS,
+    unseen: { ...STATS, totalR },
+    recent: STATS,
+    profitableQuarters: 4,
+    quarters: 5,
+    verdict: 'HELD_UP',
+    curve: [],
+  })
+
+  it('splits results by market in one line', () => {
+    expect(
+      byMarketLine([
+        { market: 'TRENDING', trades: 40, totalR: 12.34, avgR: 0.3, winRatePct: 50 },
+        { market: 'RANGING', trades: 1, totalR: -5.1, avgR: -5.1, winRatePct: 0 },
+      ]),
+    ).toBe('Trending: 40 trades, +12.3R · Sideways: 1 trade, -5.1R')
+    expect(byMarketLine(undefined)).toBeNull()
+    expect(byMarketLine([])).toBeNull()
+  })
+
+  it('heads a playbook with its unseen months', () => {
+    const w = {
+      symbol: 'BTCUSD',
+      from: '2025-01-01T00:00:00Z',
+      split: '2026-05-01T00:00:00Z',
+      to: '2026-12-01T00:00:00Z',
+    }
+    expect(playbookHeadline(playbook(9.5), w)).toBe(
+      'Switching by market on the last 7 months, which it never saw: 40 trades, won 55%, +9.5R after fees.',
+    )
+  })
+
+  it('compares a playbook with the best single strategy of its style', () => {
+    const singles = [
+      candidate({ unseen: { ...STATS, totalR: 4 } }),
+      candidate({ id: 'x', verdict: 'FAILED', unseen: { ...STATS, totalR: 50 } }),
+      candidate({ id: 'y', style: 'SWING', unseen: { ...STATS, totalR: 30 } }),
+    ]
+    expect(playbookVersusSingle(playbook(9.5), singles)).toBe(
+      '5.5R better than the best single strategy (+4.0R) on those months.',
+    )
+    expect(playbookVersusSingle(playbook(1), singles)).toBe(
+      '3.0R behind the best single strategy (+4.0R) on those months.',
+    )
+    expect(playbookVersusSingle(playbook(4.2), singles)).toContain('About the same')
+    expect(playbookVersusSingle(playbook(4), [])).toContain('only option')
+  })
+
+  it('shows a playbook as one item in use', () => {
+    const base: AdoptedStrategy = {
+      id: 1,
+      symbol: 'BTCUSD',
+      style: 'SCALP',
+      family: 'BREAKOUT',
+      timeframe: '15m',
+      params: {},
+      stopPoints: 200,
+      targetPoints: 300,
+      breakEvenAtR: 0,
+      timeStopBars: 12,
+      candidateId: 'c',
+      adoptedAt: '2026-12-10T10:00:00Z',
+      regime: null,
+      withTrendOnly: false,
+      playbookId: null,
+    }
+    const items = groupInUse([
+      base,
+      { ...base, id: 2, symbol: 'XAUTUSD', regime: 'TRENDING', playbookId: 'pb' },
+      { ...base, id: 3, symbol: 'XAUTUSD', regime: 'RANGING', playbookId: 'pb' },
+    ])
+    expect(items).toHaveLength(2)
+    expect(items[0].single?.id).toBe(1)
+    expect(items[1].single).toBeNull()
+    expect(items[1].trending?.id).toBe(2)
+    expect(items[1].ranging?.id).toBe(3)
   })
 })
