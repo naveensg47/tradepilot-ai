@@ -69,7 +69,7 @@ class AiLedReadTest {
 
     assertThat(brief)
         .contains("stop between 6 and 20 points")
-        .contains("TP1 at least 5 points")
+        .contains("TP1 at least 6 points")
         .contains("at least 1.2x the risk")
         .contains("about 3 points per round trip");
   }

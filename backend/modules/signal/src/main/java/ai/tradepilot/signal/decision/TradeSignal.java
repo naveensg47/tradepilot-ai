@@ -82,6 +82,25 @@ public record TradeSignal(
   }
 
   /**
+   * Returns a copy with other levels (the first target moved out to clear the costs, ADR-0044).
+   *
+   * @param moved the new levels
+   * @return the same plan with those levels
+   */
+  public TradeSignal withLevels(TradeLevels moved) {
+    return new TradeSignal(
+        direction,
+        setupType,
+        conviction,
+        moved,
+        size,
+        referenceEquity,
+        tracking,
+        checklist,
+        strategy);
+  }
+
+  /**
    * Returns a copy that records the adopted strategy it came from.
    *
    * @param plan the strategy and its exit rules
