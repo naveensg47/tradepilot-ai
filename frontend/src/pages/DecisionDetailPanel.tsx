@@ -14,6 +14,7 @@ import { CandleChart } from '../components/CandleChart'
 import { ChecklistPanel } from '../components/ChecklistPanel'
 import { MarketContextPanel } from '../components/MarketContextPanel'
 import { NewsPanel } from '../components/NewsPanel'
+import { BigPictureBadge } from '../components/BigPictureBadge'
 import { RegimeBadge } from '../components/RegimeBadge'
 import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
@@ -186,6 +187,7 @@ function TechnicalDetails({
               : `Skipped (${summary.skipReason ?? 'unknown'})`}
           </span>
           <RegimeBadge regime={summary.regime} />
+          <BigPictureBadge trend={summary.bigPicture} detail={summary.bigPictureDetail} />
         </p>
         <p>
           {summary.timeframe} candle opened {closedAt} · close {price(detail.closePrice)}

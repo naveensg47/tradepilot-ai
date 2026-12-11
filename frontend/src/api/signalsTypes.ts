@@ -1,3 +1,5 @@
+import type { BigPictureTrend } from './insightsTypes'
+
 /** Candle sizes signals and the target check can use (ADR-0025, ADR-0029). */
 export type SignalTimeframe = '5m' | '15m' | '1h' | '4h'
 
@@ -77,6 +79,24 @@ export interface LiveAnalysis {
   levels: PlanLevels | null
   ai: AnalysisVerdict | null
   aiUnavailable: string | null
+  /** The 1 hour and 4 hour trends (ADR-0033); null when they could not be read. */
+  bigPicture?: BigPictureReading | null
+}
+
+/** One bigger candle size's trend, read from EMA 20 and EMA 50 (ADR-0033). */
+export interface BigPictureFrame {
+  timeframe: string
+  trend: BigPictureTrend
+  close: number
+  fastEma: number
+  slowEma: number
+  candles: number
+}
+
+/** The bigger trend around a trade: each size and what they add up to. */
+export interface BigPictureReading {
+  overall: BigPictureTrend
+  frames: BigPictureFrame[]
 }
 
 /** Totals of one group of replayed setups. Points are price points before fees. */

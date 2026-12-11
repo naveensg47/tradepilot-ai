@@ -49,7 +49,14 @@ export interface DecisionSummary {
   checklistScore?: number | null
   /** The score as one line, for example "Score 78 · trend ✓ R:R ✓ … news n/a". */
   checklistLine?: string | null
+  /** The 1 hour and 4 hour trends together (ADR-0033); null before they were recorded. */
+  bigPicture?: BigPictureTrend | null
+  /** Each bigger candle size's trend, for example "1h up, 4h down". */
+  bigPictureDetail?: string | null
 }
+
+/** Which way the bigger trend goes (ADR-0033). */
+export type BigPictureTrend = 'UP' | 'DOWN' | 'MIXED'
 
 /** Result of one checklist item. */
 export type CheckStatus = 'PASS' | 'PARTIAL' | 'FAIL' | 'NA'
