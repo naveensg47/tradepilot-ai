@@ -56,4 +56,22 @@ public interface CandleRepository {
    * @return candles in ascending order
    */
   List<Candle> findRange(String symbol, Timeframe timeframe, Instant from, Instant to);
+
+  /**
+   * Where the stored candles of one instrument and size were read from (ADR-0034).
+   *
+   * @param symbol instrument symbol
+   * @param timeframe resolution
+   * @return the source name, or empty when not recorded (candles stored before ADR-0034)
+   */
+  Optional<String> findSource(String symbol, Timeframe timeframe);
+
+  /**
+   * Records where the stored candles of one instrument and size were read from.
+   *
+   * @param symbol instrument symbol
+   * @param timeframe resolution
+   * @param source the source name
+   */
+  void saveSource(String symbol, Timeframe timeframe, String source);
 }
