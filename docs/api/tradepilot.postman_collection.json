@@ -1404,6 +1404,55 @@
             },
             "description": "Decisions by skip reason, pre-trade checks by veto, trading mode and why exchange orders are blocked (ADR-0029)."
           }
+        },
+        {
+          "name": "Weekend pause",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/weekend-pause",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "weekend-pause"
+              ]
+            },
+            "description": "Whether new trades pause at the weekend on every instrument, and when (ADR-0048)."
+          }
+        },
+        {
+          "name": "Weekend pause off",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/weekend-pause",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "weekend-pause"
+              ]
+            },
+            "description": "Switches the weekend pause on (true) or off (false). Takes effect at the next candle close."
+          }
         }
       ]
     },
