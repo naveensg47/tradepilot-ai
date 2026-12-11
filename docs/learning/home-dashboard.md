@@ -33,3 +33,10 @@ might happen (waiting trades), then what already happened (calls, closed trades)
 1. `npm run dev`, sign in, and you land on Home.
 2. In `money.ts`, change `moneyTone` to return `text-sky-300` for gains and watch every page follow.
 3. Run `npx vitest run src/lib/money.test.ts`.
+
+## 4. Trades page (amendment 1)
+- `lib/money.ts`: `closedSummary` (one pass over the list, with no state) and `closedPoints`
+  (exit − entry, flipped for a sell).
+- `pages/PositionsPage.tsx`: running trades are cards because they have actions (Close, plan).
+  Finished trades are a table because you compare them column by column. A `Fragment` with a
+  `key` lets one trade render two table rows, the row itself and its steps.
