@@ -1,5 +1,5 @@
 /**
- * Green "Buy" or red "Sell" badge, the same on every page (ADR-0041), so the side of a trade or
+ * Green "Buy" or red "Sell" badge, the same on every page (ADR-0042), so the side of a trade or
  * call is read by colour before the words.
  */
 export function SideBadge({ sell }: { sell: boolean }) {
