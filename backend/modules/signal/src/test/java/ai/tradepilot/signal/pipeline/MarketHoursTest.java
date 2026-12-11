@@ -3,11 +3,14 @@ package ai.tradepilot.signal.pipeline;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.tradepilot.signal.pipeline.MarketHoursSettings.WeeklyClosure;
+import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 
 /** Unit tests for the gold weekend pause (ADR-0029). */
@@ -46,5 +49,34 @@ class MarketHoursTest {
   @Test
   void instrumentsWithoutAClosureNeverClose() {
     assertThat(hours.closedReason("BTCUSD", Instant.parse("2026-12-12T12:00:00Z"))).isEmpty();
+  }
+
+  @Test
+  void theWeekendPausePausesEveryInstrumentUntilSwitchedOff() {
+    AtomicBoolean stored = new AtomicBoolean(true);
+    WeekendPauseRepository repo =
+        new WeekendPauseRepository() {
+          @Override
+          public Optional<Boolean> find() {
+            return Optional.of(stored.get());
+          }
+
+          @Override
+          public void save(boolean enabled, Instant at) {
+            stored.set(enabled);
+          }
+        };
+    WeekendPause pause =
+        new WeekendPause(new WeekendPauseSettings(true, null), repo, Clock.systemUTC());
+    MarketHours withPause = new MarketHours(new MarketHoursSettings(Map.of()), pause);
+    Instant saturday = Instant.parse("2026-12-12T12:00:00Z");
+
+    assertThat(withPause.closedReason("BTCUSD", saturday))
+        .hasValueSatisfying(r -> assertThat(r).startsWith("Weekend pause: no new trades until"));
+    assertThat(withPause.closedReason("BTCUSD", Instant.parse("2026-12-11T12:00:00Z"))).isEmpty();
+
+    pause.set(false);
+    assertThat(withPause.closedReason("BTCUSD", saturday)).isEmpty();
+    assertThat(stored.get()).isFalse();
   }
 }
