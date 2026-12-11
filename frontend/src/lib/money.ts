@@ -1,7 +1,7 @@
 import type { Trade } from '../api/autopilotTypes'
 
 /**
- * Money and points the way the whole app shows them (ADR-0041): dollars with a sign and two
+ * Money and points the way the whole app shows them (ADR-0042): dollars with a sign and two
  * decimals, points with a sign, and one colour rule (green up, red down, grey flat). Pure
  * functions, so every page formats the same number the same way.
  */

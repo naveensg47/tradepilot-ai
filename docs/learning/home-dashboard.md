@@ -1,7 +1,7 @@
 # Learning guide: the Home dashboard
 
 The goal is one screen that answers "how am I doing right now?" The rest of the app is still
-there for the detail. Decisions and alternatives: [ADR-0041](../adr/0041-home-dashboard-and-navigation.md).
+there for the detail. Decisions and alternatives: [ADR-0042](../adr/0042-home-dashboard-and-navigation.md).
 
 ## 1. What to read, in order (under `frontend/src/`)
 

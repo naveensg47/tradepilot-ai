@@ -7,7 +7,7 @@ import { FeedStatusBadge } from './FeedStatusBadge'
 import { KillSwitchButton } from './KillSwitchButton'
 
 /**
- * Pages in the sidebar, most used first (ADR-0041): Home answers "how am I doing", Trades shows
+ * Pages in the sidebar, most used first (ADR-0042): Home answers "how am I doing", Trades shows
  * what is running, Markets has the charts. Per ADR-0011 an entry appears only once its page is
  * built. Each has a small line icon (24×24 SVG path) so the list is quick to scan.
  */
