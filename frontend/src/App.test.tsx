@@ -967,20 +967,22 @@ describe('App', () => {
 
   it('shows real trades with the result after fees and what Delta holds', async () => {
     renderAt('/positions', true)
-    expect(await screen.findByText('Buy Bitcoin · 25 contracts')).toBeInTheDocument()
-    expect(screen.getByText('Stop-loss hit · lost $25.75 after $0.50 fees')).toBeInTheDocument()
+    const finished = await screen.findByRole('table')
+    expect(within(finished).getByText('Stop-loss hit')).toBeInTheDocument()
+    expect(within(finished).getAllByText('−$25.75').length).toBeGreaterThan(0)
+    expect(screen.getByText('$0.50')).toBeInTheDocument() // fees paid
     expect(await screen.findByText('$4,974.25')).toBeInTheDocument()
     expect(screen.getByText('Stop-loss')).toBeInTheDocument()
-    expect(screen.getByText('Sold')).toBeInTheDocument()
+    expect(screen.getAllByText('Sell').length).toBeGreaterThan(0)
   })
 
   it('shows the trade manager plan and closes a trade after one confirming click', async () => {
     renderAt('/positions', true)
     const user = userEvent.setup()
-    expect(await screen.findByText('Buy Bitcoin · 4 contracts')).toBeInTheDocument()
+    expect(await screen.findByText('Bitcoin · 4 contracts')).toBeInTheDocument()
     expect(screen.getByText('Stop at break-even')).toBeInTheDocument()
     expect(screen.getByText(/2 contracts taken off at target 1/)).toBeInTheDocument()
-    expect(screen.getByText(/Stop-loss now 96,096/)).toBeInTheDocument()
+    expect(screen.getByText(/Stop now 96,096/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close trade' }))
     expect(
       screen.getByText('Close the rest of this trade at the market price now?'),

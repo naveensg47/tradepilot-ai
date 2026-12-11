@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { fetchExchangeAccount, fetchTrades } from '../api/autopilotApi'
 import type { AutopilotStatus, Trade } from '../api/autopilotTypes'
 import { fetchReadyTrades, fetchScorecard } from '../api/insightsApi'
+import { SideBadge } from '../components/SideBadge'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
@@ -287,19 +288,6 @@ function Card({
       </div>
       {children}
     </section>
-  )
-}
-
-/** Green "Buy" or red "Sell" badge, the same everywhere. */
-function SideBadge({ sell }: { sell: boolean }) {
-  return (
-    <span
-      className={`w-11 shrink-0 rounded-md py-0.5 text-center text-xs font-semibold ${
-        sell ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'
-      }`}
-    >
-      {sell ? 'Sell' : 'Buy'}
-    </span>
   )
 }
 

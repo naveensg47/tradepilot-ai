@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Trade } from '../api/autopilotTypes'
-import { formatSignedUsd, livePnl, moneyTone } from './money'
+import { closedPoints, closedSummary, formatSignedUsd, livePnl, moneyTone } from './money'
 
 const open = {
   id: 1,
@@ -30,5 +30,23 @@ describe('money', () => {
     expect(livePnl(short, 3712, '0.01')?.points).toBe(-12)
     expect(livePnl(open, 3712, undefined)).toEqual({ points: 12, usd: null })
     expect(livePnl({ ...open, status: 'CLOSED' } as Trade, 3712, '0.01')).toBeNull()
+  })
+})
+
+describe('closed trades', () => {
+  const closed = (pnl: string, fees: string, exit: string) =>
+    ({ ...open, status: 'CLOSED', pnl, fees, exitPrice: exit }) as Trade
+
+  it('adds money after fees and counts wins and losses', () => {
+    const s = closedSummary([closed('11.6', '0.4', '3712'), closed('-25.3', '0.3', '3690'), open])
+    expect(s).toMatchObject({ count: 2, wins: 1, losses: 1 })
+    expect(s.net).toBeCloseTo(-13.7)
+    expect(s.fees).toBeCloseTo(0.7)
+  })
+
+  it('gives points in the trade’s favour', () => {
+    expect(closedPoints(closed('1', '0', '3712'))).toBe(12)
+    expect(closedPoints({ ...closed('1', '0', '3712'), direction: 'SHORT' } as Trade)).toBe(-12)
+    expect(closedPoints(open)).toBeNull()
   })
 })

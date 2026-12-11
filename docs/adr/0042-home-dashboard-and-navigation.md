@@ -42,3 +42,13 @@ money its own way: "$46.20", "won $11.60", "+56 pts".
 ## Consequences
 - The live dollar figure is an estimate before fees. It is labelled "before fees" on the page.
 - If an instrument's `contractValue` is missing, only points are shown.
+
+## Amendment 1 (2026-12-11): Trades page
+The Trades page (`/positions`) follows the same rules:
+- Totals sit at the top: the result of closed trades after fees, won and lost, fees paid, and how many are running now.
+- **Running now** comes next, with each trade's live result in $ and points.
+- **Finished** trades follow as a table with when, market, entry, exit, points, result and how it ended. Each row has its steps on demand.
+- Buy and Sell badges (`components/SideBadge.tsx`) are shared with Home and with Delta's positions.
+- Prices are rounded to the instrument's tick.
+
+Helpers: `closedSummary` and `closedPoints` in `lib/money.ts`.

@@ -1,23 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { closeTrade, fetchExchangeAccount, fetchTrade, fetchTrades } from '../api/autopilotApi'
 import type { ExchangeAccount, Trade } from '../api/autopilotTypes'
 import { ApiError } from '../api/http'
+import { SideBadge } from '../components/SideBadge'
+import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
+import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { assetName, formatUsd } from '../lib/decisions'
 import { TONE_CLASS } from '../lib/discipline'
-import { formatAge, formatPrice } from '../lib/format'
+import { formatAge, formatPrice, formatPriceToTick } from '../lib/format'
+import { closedPoints, closedSummary, formatSignedUsd, livePnl, moneyTone } from '../lib/money'
+import { pointsTone, signedPoints } from '../lib/scorecard'
 import {
   canClose,
   currentStop,
+  EXIT_REASON_LABELS,
   ORDER_KIND_LABELS,
   planLine,
-  runningCount,
   STAGE_LABELS,
   TRADE_STATUS_LABELS,
   stepText,
-  tradeHeadline,
   tradeResult,
   tradeTone,
 } from '../lib/trades'
@@ -32,7 +36,7 @@ const STATUS_CLASS = {
 const RESULT_CLASS = { gain: 'text-emerald-300', loss: 'text-rose-300', neutral: 'text-slate-400' }
 
 /**
- * Positions & Orders (/positions, Phase 2c): the trades the autopilot sent to Delta, each with its
+ * Trades (/positions, Phase 2c; laid out per ADR-0042): the trades the autopilot sent to Delta, each with its
  * plan and result after fees, and, read live from Delta, what is really there now (balance,
  * positions, orders with their stop-loss and take-profit legs). Delta is the source of truth, so
  * the two are shown side by side. Open trades show the trade manager's plan (ADR-0026) and a Close
@@ -49,7 +53,13 @@ export function PositionsPage() {
   )
 }
 
-/** The autopilot's real trades. */
+/** Statuses that are still running: waiting for the entry, or open. */
+const RUNNING: ReadonlySet<Trade['status']> = new Set(['WAITING_FOR_ENTRY', 'OPEN', 'PLACING'])
+
+/**
+ * The autopilot's real trades (ADR-0042 layout): totals of the finished ones, then the trades
+ * running now with their live result, then the finished ones as a table, newest first.
+ */
 function TradesSection() {
   const now = useNow(30_000)
   const trades = useQuery({
@@ -57,15 +67,13 @@ function TradesSection() {
     queryFn: () => fetchTrades(50),
     refetchInterval: 10_000,
   })
-  const running = trades.data ? runningCount(trades.data) : 0
+  const all = trades.data ?? []
+  const running = all.filter((t) => RUNNING.has(t.status))
+  const finished = all.filter((t) => !RUNNING.has(t.status))
   return (
-    <section aria-label="Trades by the autopilot" className="space-y-2">
-      <h2 className="text-lg font-semibold">
-        Trades by the autopilot
-        {running > 0 && <span className="ml-2 text-sm text-slate-400">{running} running</span>}
-      </h2>
+    <section aria-label="Trades by the autopilot" className="space-y-4">
       {trades.error && <p className="text-rose-300">Could not load the trades.</p>}
-      {trades.isSuccess && trades.data.length === 0 && (
+      {trades.isSuccess && all.length === 0 && (
         <p className="text-sm text-slate-400">
           No real trades yet. Choose{' '}
           <Link to="/autopilot" className="text-sky-300 hover:underline">
@@ -74,25 +82,157 @@ function TradesSection() {
           on the Autopilot page and allowed trades will appear here.
         </p>
       )}
-      <ul className="space-y-2">
-        {trades.data?.map((t) => (
-          <TradeRow key={t.id} trade={t} now={now} />
-        ))}
-      </ul>
+      {all.length > 0 && <Totals trades={all} running={running.length} />}
+      {running.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-lg font-semibold">Running now</h2>
+          <ul className="space-y-2">
+            {running.map((t) => (
+              <TradeRow key={t.id} trade={t} now={now} />
+            ))}
+          </ul>
+        </div>
+      )}
+      {finished.length > 0 && <FinishedTable trades={finished} now={now} />}
     </section>
   )
 }
 
-/** One trade: headline, status, plan, result, and its history on demand. */
+/** Big numbers for the trades on this page: result after fees, won and lost, fees, running. */
+function Totals({ trades, running }: { trades: readonly Trade[]; running: number }) {
+  const s = closedSummary(trades)
+  const tiles = [
+    {
+      label: `Result of ${s.count} closed trade${s.count === 1 ? '' : 's'}`,
+      value: formatSignedUsd(s.net),
+      tone: moneyTone(s.net),
+      hint: 'after fees',
+    },
+    {
+      label: 'Won / lost',
+      value: `${s.wins} / ${s.losses}`,
+      tone: '',
+      hint: s.count > 0 ? `${Math.round((s.wins / s.count) * 100)}% won` : 'no closed trades yet',
+    },
+    { label: 'Fees paid', value: formatUsd(s.fees), tone: '', hint: 'to Delta' },
+    { label: 'Running now', value: String(running), tone: '', hint: 'open or waiting for entry' },
+  ]
+  return (
+    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {tiles.map((t) => (
+        <div key={t.label} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+          <dt className="text-xs text-slate-400">{t.label}</dt>
+          <dd className={`mt-1 text-2xl font-semibold tabular-nums ${t.tone}`}>{t.value}</dd>
+          <dd className="text-xs text-slate-500">{t.hint}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** Finished trades as a table: when, market, side, entry, exit, points, result and how it ended. */
+function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number }) {
+  const instruments = useInstruments()
+  const [open, setOpen] = useState<number | null>(null)
+  return (
+    <div className="space-y-2">
+      <h2 className="text-lg font-semibold">Finished</h2>
+      <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
+        <table className="w-full text-sm tabular-nums">
+          <thead className="text-left text-xs text-slate-400">
+            <tr className="border-b border-slate-800">
+              <th className="px-3 py-2 font-normal">When</th>
+              <th className="px-3 py-2 font-normal">Market</th>
+              <th className="px-3 py-2 text-right font-normal">Entry</th>
+              <th className="px-3 py-2 text-right font-normal">Exit</th>
+              <th className="px-3 py-2 text-right font-normal">Points</th>
+              <th className="px-3 py-2 text-right font-normal">Result</th>
+              <th className="px-3 py-2 font-normal">How it ended</th>
+              <th className="px-3 py-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {trades.map((t) => {
+              const tick = instruments[t.symbol]?.tickSize
+              const points = closedPoints(t)
+              const pnl = t.pnl == null ? null : Number(t.pnl)
+              return (
+                <Fragment key={t.id}>
+                  <tr className="border-b border-slate-800/70">
+                    <td className="px-3 py-2 text-slate-400">
+                      {formatAge(t.closedAt ?? t.createdAt, now)}
+                    </td>
+                    <td className="px-3 py-2">
+                      <span className="flex items-center gap-2">
+                        <SideBadge sell={t.direction === 'SHORT'} />
+                        <Link to={`/insights/${t.decisionId}`} className="hover:underline">
+                          {assetName(t.symbol)}
+                        </Link>
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      {formatPriceToTick(t.entryPrice ?? t.plannedEntry, tick)}
+                    </td>
+                    <td className="px-3 py-2 text-right">{formatPriceToTick(t.exitPrice, tick)}</td>
+                    <td className={`px-3 py-2 text-right ${pointsTone(points)}`}>
+                      {points === null ? '–' : signedPoints(points)}
+                    </td>
+                    <td className={`px-3 py-2 text-right font-semibold ${moneyTone(pnl)}`}>
+                      {formatSignedUsd(pnl)}
+                    </td>
+                    <td className="px-3 py-2 text-slate-300">
+                      {t.exitReason
+                        ? EXIT_REASON_LABELS[t.exitReason]
+                        : TRADE_STATUS_LABELS[t.status]}
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <button
+                        type="button"
+                        aria-expanded={open === t.id}
+                        onClick={() => setOpen(open === t.id ? null : t.id)}
+                        className="text-xs text-sky-300 hover:underline"
+                      >
+                        {open === t.id ? 'Hide' : 'Steps'}
+                      </button>
+                    </td>
+                  </tr>
+                  {open === t.id && (
+                    <tr className="border-b border-slate-800/70">
+                      <td colSpan={8} className="px-3 pb-3">
+                        <TradeSteps id={t.id} now={now} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+/** One running trade: side, market, live result, status, plan and its history on demand. */
 function TradeRow({ trade, now }: { trade: Trade; now: number }) {
   const [open, setOpen] = useState(false)
+  const { book } = useSharedLivePrices()
+  const instruments = useInstruments()
+  const tick = instruments[trade.symbol]?.tickSize
+  const price = Number(book[trade.symbol]?.ticker?.lastPrice)
+  const pnl = livePnl(
+    trade,
+    Number.isFinite(price) ? price : null,
+    instruments[trade.symbol]?.contractValue,
+  )
   const result = tradeResult(trade)
   const plan = planLine(trade, now)
   return (
-    <li className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 text-sm">
+    <li className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <Link to={`/insights/${trade.decisionId}`} className="font-medium hover:underline">
-          {tradeHeadline(trade)}
+        <SideBadge sell={trade.direction === 'SHORT'} />
+        <Link to={`/markets/${trade.symbol}`} className="font-medium hover:underline">
+          {assetName(trade.symbol)} · {trade.filledContracts || trade.contracts} contracts
         </Link>
         <span
           className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_CLASS[tradeTone(trade.status)]}`}
@@ -104,12 +244,23 @@ function TradeRow({ trade, now }: { trade: Trade; now: number }) {
             {STAGE_LABELS[trade.plan.stage]}
           </span>
         )}
-        <span className="ml-auto text-xs text-slate-500">{formatAge(trade.createdAt, now)}</span>
+        <span className="ml-auto flex items-center gap-3">
+          {pnl && (
+            <span
+              className={`text-base font-semibold tabular-nums ${moneyTone(pnl.usd ?? pnl.points)}`}
+            >
+              {pnl.usd != null && formatSignedUsd(pnl.usd)} ({signedPoints(pnl.points)})
+            </span>
+          )}
+          <span className="text-xs text-slate-500">{formatAge(trade.createdAt, now)}</span>
+        </span>
       </div>
-      <p className="mt-1 text-slate-300">
-        Entry {formatPrice(trade.entryPrice ?? trade.plannedEntry)} ·{' '}
-        {currentStop(trade) !== trade.stopPrice ? 'Stop-loss now' : 'Stop-loss'}{' '}
-        {formatPrice(currentStop(trade))} · Take-profit {formatPrice(trade.takeProfitPrice)}
+      <p className="mt-1 font-mono text-xs text-slate-300 tabular-nums">
+        Entry {formatPriceToTick(trade.entryPrice ?? trade.plannedEntry, tick)}
+        {pnl && ` · Now ${formatPriceToTick(String(price), tick)}`} ·{' '}
+        {currentStop(trade) !== trade.stopPrice ? 'Stop now' : 'Stop'}{' '}
+        {formatPriceToTick(currentStop(trade), tick)} · Take-profit{' '}
+        {formatPriceToTick(trade.takeProfitPrice, tick)}
         {trade.riskAmount && ` · Risk ${formatUsd(Number(trade.riskAmount))}`}
       </p>
       {plan ? (
@@ -239,7 +390,7 @@ function DeltaView({ account }: { account: ExchangeAccount }) {
     return <p className="text-sm text-amber-200">{account.error}</p>
   }
   return (
-    <div className="space-y-3 text-sm">
+    <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-sm">
       <p className="text-slate-300">
         Balance:{' '}
         <span className="font-medium text-slate-100">
@@ -265,7 +416,9 @@ function DeltaView({ account }: { account: ExchangeAccount }) {
               {account.positions.map((p) => (
                 <tr key={p.symbol} className="border-t border-slate-800">
                   <td className="py-1">{assetName(p.symbol)}</td>
-                  <td>{p.side === 'LONG' ? 'Bought' : 'Sold'}</td>
+                  <td>
+                    <SideBadge sell={p.side === 'SHORT'} />
+                  </td>
                   <td>{p.contracts}</td>
                   <td>{formatPrice(p.entryPrice)}</td>
                 </tr>
