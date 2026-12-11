@@ -1,5 +1,6 @@
-import { ApiError, getAuthJson } from './http'
+import { ApiError, getAuthJson, requestJson } from './http'
 import type {
+  DailyReview,
   DecisionDetail,
   DecisionOutcome,
   DecisionSummary,
@@ -66,4 +67,35 @@ export async function fetchReadyTrades(symbol?: string): Promise<ReadyTrade[]> {
     }
     throw error
   }
+}
+
+/**
+ * Fetches the newest morning report (the nightly review of the previous day), or null when none
+ * has been written yet. A backend without the endpoint also answers 404, read as null.
+ *
+ * @param date day to read, yyyy-MM-dd; the newest when omitted
+ */
+export async function fetchDailyReview(date?: string): Promise<DailyReview | null> {
+  const query = date ? `?date=${encodeURIComponent(date)}` : ''
+  try {
+    return await getAuthJson<DailyReview>(`${INSIGHTS_API}/daily-review${query}`)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return null
+    }
+    throw error
+  }
+}
+
+/**
+ * Writes the review now instead of waiting for the night run. Costs one AI call.
+ *
+ * @param date day to review, yyyy-MM-dd; yesterday when omitted
+ */
+export function runDailyReview(date?: string): Promise<DailyReview> {
+  const query = date ? `?date=${encodeURIComponent(date)}` : ''
+  return requestJson<DailyReview>(`${INSIGHTS_API}/daily-review/run${query}`, {
+    method: 'POST',
+    auth: true,
+  })
 }

@@ -308,3 +308,25 @@ export interface Scorecard {
   /** Newest first. */
   predictions: Prediction[]
 }
+
+/**
+ * The nightly review of yesterday's calls with lessons for today (GET /api/v1/insights/daily-review).
+ * netPoints is a decimal string; summary is null when the review was written without the AI.
+ */
+export interface DailyReview {
+  /** The day reviewed, yyyy-MM-dd. */
+  reviewDate: string
+  /** Time zone of that day, for example "Asia/Kolkata". */
+  zone: string
+  calls: number
+  wins: number
+  losses: number
+  netPoints: string
+  summary: string | null
+  lessons: string[]
+  /** True when the lessons were written by the AI, false when by code rules. */
+  lessonsByAi: boolean
+  /** The full report as plain text, several lines. */
+  report: string
+  createdAt: string
+}
