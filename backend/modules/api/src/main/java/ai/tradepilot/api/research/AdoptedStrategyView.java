@@ -2,6 +2,7 @@ package ai.tradepilot.api.research;
 
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.PlaybookRegime;
 import ai.tradepilot.common.strategy.SetupFamily;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -22,6 +23,9 @@ import java.util.Map;
  * @param timeStopBars candles a trade may stay open
  * @param candidateId the search result it came from
  * @param adoptedAt when it was adopted
+ * @param regime for a regime playbook part, the market kind it trades in; {@code null} otherwise
+ * @param withTrendOnly in trending markets it only trades in the trend's direction
+ * @param playbookId the playbook it is part of; {@code null} otherwise
  */
 public record AdoptedStrategyView(
     long id,
@@ -35,7 +39,10 @@ public record AdoptedStrategyView(
     BigDecimal breakEvenAtR,
     int timeStopBars,
     String candidateId,
-    Instant adoptedAt) {
+    Instant adoptedAt,
+    PlaybookRegime regime,
+    boolean withTrendOnly,
+    String playbookId) {
 
   /**
    * Builds the view.
@@ -56,6 +63,9 @@ public record AdoptedStrategyView(
         a.breakEvenAtR(),
         a.timeStopBars(),
         a.candidateId(),
-        a.adoptedAt());
+        a.adoptedAt(),
+        a.regime(),
+        a.withTrendOnly(),
+        a.playbookId());
   }
 }

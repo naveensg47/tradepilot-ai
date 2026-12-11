@@ -7,6 +7,8 @@ import ai.tradepilot.backtest.research.engine.TradingRules;
 import ai.tradepilot.backtest.research.history.HistoryBackfill;
 import ai.tradepilot.backtest.research.history.HistoryCoverage;
 import ai.tradepilot.backtest.research.history.ResearchCandleRepository;
+import ai.tradepilot.backtest.research.regime.RegimeLabeller;
+import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
@@ -44,8 +46,9 @@ import org.springframework.stereotype.Service;
  *
  * <p>A search first tops up the research history (one to two years of real-market candles; the
  * first time this downloads a few hundred pages and takes a few minutes), then runs {@link
- * StrategySearch} with the account's own discipline limits and the backtest's fees. It never calls
- * the AI and never changes a live setting.
+ * StrategySearch} with the account's own discipline limits and the backtest's fees. Every candle is
+ * first labelled with the live regime classifier, so the search can build regime playbooks
+ * (ADR-0032). It never calls the AI and never changes a live setting.
  */
 @Service
 public class StrategySearchService implements DisposableBean {
@@ -72,6 +75,7 @@ public class StrategySearchService implements DisposableBean {
   private final DisciplineProperties disciplineProperties;
   private final BacktestSettings fees;
   private final ResearchSettings settings;
+  private final RegimeLabeller regimes;
   private final Clock clock;
 
   /**
@@ -84,6 +88,7 @@ public class StrategySearchService implements DisposableBean {
    * @param disciplineProperties daily reset zone
    * @param fees fee and slippage settings shared with backtests
    * @param settings search settings
+   * @param regimes labels each candle with the live regime classifier (ADR-0032)
    * @param clock time source
    */
   public StrategySearchService(
@@ -96,6 +101,7 @@ public class StrategySearchService implements DisposableBean {
       DisciplineProperties disciplineProperties,
       BacktestSettings fees,
       ResearchSettings settings,
+      RegimeLabeller regimes,
       Clock clock) {
     this.searches = searches;
     this.candles = candles;
@@ -106,6 +112,7 @@ public class StrategySearchService implements DisposableBean {
     this.disciplineProperties = disciplineProperties;
     this.fees = fees;
     this.settings = settings;
+    this.regimes = regimes;
     this.clock = clock;
   }
 
@@ -222,11 +229,12 @@ public class StrategySearchService implements DisposableBean {
       searches.finish(id, result, clock.instant());
       int pruned = searches.prune(userId, settings.keepSearches());
       log.info(
-          "Strategy search {} done in {} ms: {} tried, {} kept{}",
+          "Strategy search {} done in {} ms: {} tried, {} kept, {} playbook(s){}",
           id,
           result.durationMs(),
           result.tested(),
           result.candidates().size(),
+          result.playbooks().size(),
           pruned > 0 ? ", pruned " + pruned + " old search(es)" : "");
     } catch (RuntimeException e) {
       log.error("Strategy search {} failed", id, e);
@@ -257,15 +265,19 @@ public class StrategySearchService implements DisposableBean {
     for (String symbol : request.symbols()) {
       progress.accept("Reading " + symbol + " candles");
       Map<Timeframe, Bars> bars = new EnumMap<>(Timeframe.class);
+      Map<Timeframe, byte[]> labels = new EnumMap<>(Timeframe.class);
       for (Timeframe tf : timeframes) {
         Instant from =
             now.minus(days, ChronoUnit.DAYS)
                 .minus(tf.duration().multipliedBy(StrategySearch.WARM_UP));
-        bars.put(tf, Bars.of(symbol, tf, candles.findRange(symbol, tf, from, now)));
+        List<Candle> history = candles.findRange(symbol, tf, from, now);
+        bars.put(tf, Bars.of(symbol, tf, history));
+        progress.accept("Labelling " + symbol + " " + tf.code() + " markets");
+        labels.put(tf, regimes.label(tf, history));
       }
       inputs.add(
           new StrategySearch.SymbolInput(
-              symbol, bars, costs(instruments.get(symbol)), rules(symbol, limits)));
+              symbol, bars, costs(instruments.get(symbol)), rules(symbol, limits), labels));
     }
     StrategySearch.Outcome outcome =
         new StrategySearch(settings).run(inputs, request.styles(), riskPct, progress);
@@ -274,7 +286,8 @@ public class StrategySearchService implements DisposableBean {
         outcome.windows(),
         outcome.tested(),
         outcome.candidates(),
-        (System.nanoTime() - started) / 1_000_000);
+        (System.nanoTime() - started) / 1_000_000,
+        outcome.playbooks());
   }
 
   /** Candle sizes the chosen styles use. */

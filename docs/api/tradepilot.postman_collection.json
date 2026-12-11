@@ -2046,6 +2046,34 @@
           }
         },
         {
+          "name": "Adopt a regime playbook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/adopted-playbooks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "adopted-playbooks"
+              ]
+            },
+            "description": "ADR-0032. Stores one row per part (trending, sideways), replacing what the instrument and style used. 422 when it did not hold up on unseen months.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"searchId\": 1,\n  \"playbookId\": \"<id from the search's playbooks>\"\n}"
+            }
+          }
+        },
+        {
           "name": "Stop using a strategy",
           "request": {
             "method": "DELETE",
@@ -2062,7 +2090,7 @@
                 "1"
               ]
             },
-            "description": ""
+            "description": "For a playbook part, stops the whole playbook."
           }
         }
       ]

@@ -419,6 +419,7 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.exchange.delta.api-key` / `api-secret` | empty | `DELTA_API_KEY`, `DELTA_API_SECRET` |
 | `tradepilot.exchange.delta.requests-per-second` / `max-attempts` | 10 / 3 | - |
 | `tradepilot.exchange.delta.websocket.url` | India testnet socket | `DELTA_WS_URL` |
+| `tradepilot.exchange.delta.websocket.top-of-book-channels` / `trade-channels` | `mark_price` / `all_trades,trades` (names the India testnet accepts) | `DELTA_WS_TOP_OF_BOOK_CHANNELS`, `DELTA_WS_TRADE_CHANNELS` |
 | `tradepilot.exchange.delta.websocket.heartbeat-timeout`, `initial-backoff`, `max-backoff` | 35 s, 1 s, 30 s | - |
 | `tradepilot.marketdata.symbols` / `timeframes` / `backfill-days` / `poll-interval` | BTCUSD,XAUTUSD / 15m,1h,4h / 90 (+300 candles warm-up) / 15 s | - |
 | `tradepilot.marketdata.live.symbols` / `cache-ttl` / `stale-after` | same as `marketdata.symbols` / 10 min / 30 s | - |

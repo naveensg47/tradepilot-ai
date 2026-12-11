@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -36,7 +37,9 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
    */
   public JdbcPreTradeCheckRepository(JdbcClient jdbc, JsonMapper json) {
     this.jdbc = jdbc;
-    this.json = json;
+    // Stored JSON outlives code: rows written before a number field existed have no value for it.
+    // Read those as 0 (the records' documented "none") instead of failing the whole read.
+    this.json = json.rebuild().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
   }
 
   /** {@inheritDoc} */

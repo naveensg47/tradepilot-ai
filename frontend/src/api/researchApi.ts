@@ -3,6 +3,7 @@ import type { AdoptedStrategy, SearchRequest, StrategySearch } from './researchT
 
 const SEARCHES_API = '/api/v1/strategy-searches'
 const ADOPTED_API = '/api/v1/adopted-strategies'
+const PLAYBOOKS_API = '/api/v1/adopted-playbooks'
 
 /**
  * Starts a strategy search in the background (ADR-0029). No AI call; live settings never change.
@@ -47,7 +48,22 @@ export function adoptStrategy(searchId: number, candidateId: string): Promise<Ad
 }
 
 /**
- * Stops using an adopted strategy.
+ * Adopts a regime playbook for its instrument and style, replacing what was in use (ADR-0032).
+ *
+ * @param searchId the search
+ * @param playbookId the playbook's id in it
+ * @returns the adopted parts
+ */
+export function adoptPlaybook(searchId: number, playbookId: string): Promise<AdoptedStrategy[]> {
+  return requestJson<AdoptedStrategy[]>(PLAYBOOKS_API, {
+    method: 'POST',
+    auth: true,
+    body: { searchId, playbookId },
+  })
+}
+
+/**
+ * Stops using an adopted strategy; for a playbook part, the whole playbook.
  *
  * @param id adoption id
  */

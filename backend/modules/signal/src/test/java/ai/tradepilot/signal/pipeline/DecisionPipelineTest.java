@@ -34,7 +34,9 @@ import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.PlaybookRegime;
 import ai.tradepilot.common.strategy.SetupFamily;
+import ai.tradepilot.common.strategy.StrategyInForce;
 import ai.tradepilot.context.MarketContextService;
 import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
@@ -429,27 +431,90 @@ class DecisionPipelineTest {
     assertThat(decision.skipDetail()).startsWith("The strategy signals");
   }
 
+  @Test
+  void aPlaybookWithoutAStrategyForTheMarketStandsAsideWithoutAskingTheAi() {
+    regime(MarketRegime.RANGING);
+    List<Candle> wave = waveHistory(700);
+    Candle closed =
+        adoptOn(
+            wave,
+            lastIndexWhere(emaCrossSignals(wave), true),
+            new StrategyInForce(List.of(emaCross(PlaybookRegime.TRENDING, false))));
+
+    Decision decision = pipeline.decide(closed).orElseThrow();
+
+    assertThat(decision.skipReason()).isEqualTo(SkipReason.PLAYBOOK_STANDS_ASIDE);
+    assertThat(decision.skipDetail()).contains("sideways");
+    verifyNoInteractions(judge, detector);
+  }
+
+  @Test
+  void aPlaybookUsesItsSidewaysStrategyInASidewaysMarket() {
+    regime(MarketRegime.RANGING);
+    List<Candle> wave = waveHistory(700);
+    int fire = lastIndexWhere(emaCrossSignals(wave), true);
+    Candle closed =
+        adoptOn(
+            wave,
+            fire,
+            new StrategyInForce(
+                List.of(
+                    emaCross(PlaybookRegime.TRENDING, false),
+                    emaCross(PlaybookRegime.RANGING, false))));
+    Direction direction = emaCrossSignals(wave)[fire] > 0 ? Direction.LONG : Direction.SHORT;
+    when(judge.judge(any())).thenReturn(agree(direction));
+
+    pipeline.decide(closed).orElseThrow();
+
+    verify(judge)
+        .judge(argThat(r -> r.candidate().reason().contains("sideways part of a playbook")));
+  }
+
+  @Test
+  void aWithTheTrendOnlyPartSkipsASignalAgainstTheTrend() {
+    List<Candle> wave = waveHistory(700);
+    int fire = lastIndexWhere(emaCrossSignals(wave), true);
+    regime(emaCrossSignals(wave)[fire] > 0 ? MarketRegime.TRENDING_DOWN : MarketRegime.TRENDING_UP);
+    Candle closed =
+        adoptOn(wave, fire, new StrategyInForce(List.of(emaCross(PlaybookRegime.TRENDING, true))));
+
+    Decision decision = pipeline.decide(closed).orElseThrow();
+
+    assertThat(decision.skipReason()).isEqualTo(SkipReason.COUNTER_TREND);
+    verifyNoInteractions(judge);
+  }
+
   /** Adopts an EMA 9/21 cross on hourly candles and serves the history up to {@code index}. */
   private Candle adoptOn(List<Candle> wave, int index) {
+    return adoptOn(wave, index, StrategyInForce.single(emaCross(null, false)));
+  }
+
+  /** Adopts a strategy or playbook and serves the history up to {@code index}. */
+  private Candle adoptOn(List<Candle> wave, int index, StrategyInForce inForce) {
     List<Candle> upTo = wave.subList(0, index + 1);
     when(candles.findLatest(eq("BTCUSD"), eq(Timeframe.H1), any(), anyInt())).thenReturn(upTo);
-    when(styles.adoptedFor("BTCUSD"))
-        .thenReturn(
-            Optional.of(
-                new AdoptedStrategy(
-                    5L,
-                    "BTCUSD",
-                    TradingStyle.SWING,
-                    SetupFamily.EMA_CROSS,
-                    Timeframe.H1,
-                    Map.of("fast", 9, "slow", 21),
-                    new BigDecimal("2"),
-                    new BigDecimal("4"),
-                    BigDecimal.ZERO,
-                    12,
-                    "BTCUSD-1h-EMA_CROSS-test",
-                    START)));
+    when(styles.adoptedFor("BTCUSD")).thenReturn(Optional.of(inForce));
     return upTo.getLast();
+  }
+
+  /** An EMA 9/21 cross on hourly candles; with a regime it is a playbook part. */
+  private static AdoptedStrategy emaCross(PlaybookRegime regime, boolean withTrendOnly) {
+    return new AdoptedStrategy(
+        regime == PlaybookRegime.RANGING ? 6L : 5L,
+        "BTCUSD",
+        TradingStyle.SWING,
+        SetupFamily.EMA_CROSS,
+        Timeframe.H1,
+        Map.of("fast", 9, "slow", 21),
+        new BigDecimal("2"),
+        new BigDecimal("4"),
+        BigDecimal.ZERO,
+        12,
+        "BTCUSD-1h-EMA_CROSS-test",
+        START,
+        regime,
+        withTrendOnly,
+        regime == null ? null : "playbook-1");
   }
 
   /** The EMA 9/21 cross signals of a history, the rule the adopted strategy uses. */

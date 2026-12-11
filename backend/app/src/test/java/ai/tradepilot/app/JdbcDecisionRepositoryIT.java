@@ -129,6 +129,26 @@ class JdbcDecisionRepositoryIT {
         .hasValueSatisfying(d -> assertThat(d.signal().strategy()).isNull());
   }
 
+  /**
+   * Decisions stored before the pivot and support/resistance fields existed have no value for them;
+   * reading such a row must give 0 ("none") instead of failing the Insights page.
+   */
+  @Test
+  void readsADecisionStoredBeforeThePivotFieldsExisted() {
+    Decision saved = repository.save(signal("BTCUSD", OPEN.plusSeconds(6 * 3600)));
+    jdbc.sql(
+            "UPDATE analysis_run SET indicators = indicators - 'pivotLow' - 'pivotHigh'"
+                + " - 'resistance' - 'support' WHERE id = :id")
+        .param("id", saved.id())
+        .update();
+
+    Decision loaded = repository.findById(saved.id()).orElseThrow();
+
+    assertThat(loaded.indicators().pivotLow()).isZero();
+    assertThat(loaded.indicators().pivotHigh()).isZero();
+    assertThat(loaded.indicators().adx14()).isEqualTo(30);
+  }
+
   private static Decision signal(String symbol, Instant open) {
     return signal(symbol, open, null);
   }
