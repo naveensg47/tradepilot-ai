@@ -29,6 +29,8 @@ function stopTitle(trade: Trade): string {
   switch (trade.status === 'OPEN' ? trade.plan?.stage : undefined) {
     case 'BREAK_EVEN':
       return 'Stop (break-even)'
+    case 'SECURED':
+      return 'Stop (profit locked)'
     case 'TRAILING':
       return 'Stop (trailing)'
     default:
@@ -62,6 +64,17 @@ export function liveTradeLevels(trade: Trade): ChartLevel[] {
     target1 !== Number(trade.takeProfitPrice)
   ) {
     levels.push({ price: target1, title: 'Target 1', kind: 'target' })
+  }
+  // Target 2 (smarter exits, ADR-0041) while it is still ahead.
+  const target2 = plan?.target2 ? Number(plan.target2) : NaN
+  if (
+    plan &&
+    Number.isFinite(target2) &&
+    target2 > 0 &&
+    !plan.target2HitAt &&
+    target2 !== Number(trade.takeProfitPrice)
+  ) {
+    levels.push({ price: target2, title: 'Target 2', kind: 'target' })
   }
   levels.push({ price: Number(trade.takeProfitPrice), title: 'Take-profit', kind: 'target' })
   return levels

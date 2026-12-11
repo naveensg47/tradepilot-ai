@@ -232,6 +232,10 @@ public class AiLedRead {
     double closest = profile.minStopAtr().doubleValue() * atr;
     double widest = profile.maxStopAtr().doubleValue() * atr;
     BigDecimal first = minFirstTarget(symbol, profile);
+    BigDecimal floor = settings.firstTargetFloorOf(symbol);
+    if (floor != null && (first == null || floor.compareTo(first) > 0)) {
+      first = floor; // TP1 must clear the costs (ADR-0044)
+    }
     BigDecimal cost = settings.costOf(symbol);
     StringBuilder text = new StringBuilder(256);
     text.append(
@@ -240,7 +244,10 @@ public class AiLedRead {
                 + " is about %s points)%n",
             points(closest), points(widest), points(atr)));
     if (first != null) {
-      text.append(f("- TP1 at least %s points from the entry%n", first.toPlainString()));
+      text.append(
+          f(
+              "- TP1 at least %s points from the entry%n",
+              first.stripTrailingZeros().toPlainString()));
     }
     text.append(
         f(

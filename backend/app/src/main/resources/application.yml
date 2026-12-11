@@ -245,6 +245,10 @@ tradepilot:
       cost-points:
         XAUTUSD: 3
         BTCUSD: 60
+      # Every trade's TP1 is at least this many times the costs above from the entry (ADR-0044):
+      # gold 3 x 2 = 6 points. A closer TP1 is moved out when the final target allows; otherwise the
+      # trade is skipped (TARGET_BELOW_COSTS). 0 turns the floor off.
+      tp1-cost-multiple: 2
     # Entry filters (ADR-0033). Big picture: a scalp is taken only when the 1h and 4h trends both go
     # its way (price and EMA 20 above EMA 50 for up). Every decision still shows the badge.
     # OFF for now (ADR-0033 amendment 2): on real candles for 9-11 Dec 2026 the 1h and 4h trends

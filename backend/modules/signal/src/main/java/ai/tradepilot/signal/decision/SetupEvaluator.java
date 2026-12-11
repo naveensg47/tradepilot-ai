@@ -21,6 +21,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Objects;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -53,6 +56,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class SetupEvaluator {
 
+  private static final Logger log = LoggerFactory.getLogger(SetupEvaluator.class);
+
   /**
    * A level closer than the first target still allows a trade when it is at least this share of it
    * away (ADR-0035): the first target then moves to the level, so the trade takes the points the
@@ -63,16 +68,32 @@ public class SetupEvaluator {
   private final SignalSettings settings;
   private final LevelCalculator levels;
   private final PositionSizer sizer;
+  private final TargetFloor floor;
 
   /**
+   * Without a cost floor on the first target; used by backtests and tests.
+   *
    * @param settings signal rules
    * @param levels level calculator
    * @param sizer position sizer
    */
   public SetupEvaluator(SignalSettings settings, LevelCalculator levels, PositionSizer sizer) {
+    this(settings, levels, sizer, TargetFloor.NONE);
+  }
+
+  /**
+   * @param settings signal rules
+   * @param levels level calculator
+   * @param sizer position sizer
+   * @param floor smallest first target per instrument, so every trade clears its costs (ADR-0044)
+   */
+  @Autowired
+  public SetupEvaluator(
+      SignalSettings settings, LevelCalculator levels, PositionSizer sizer, TargetFloor floor) {
     this.settings = settings;
     this.levels = levels;
     this.sizer = sizer;
+    this.floor = floor == null ? TargetFloor.NONE : floor;
   }
 
   /**
@@ -390,16 +411,18 @@ public class SetupEvaluator {
           "One contract risks more than %s%% of %s"
               .formatted(s.riskPct().toPlainString(), s.referenceEquity().toPlainString()));
     }
-    return new Evaluation.Accepted(
-        new TradeSignal(
-            direction,
-            idea.setupType(),
-            judgement.conviction(),
-            plan,
-            size,
-            s.referenceEquity(),
-            SignalTracking.created(),
-            null));
+    return floored(
+        instrument,
+        new Evaluation.Accepted(
+            new TradeSignal(
+                direction,
+                idea.setupType(),
+                judgement.conviction(),
+                plan,
+                size,
+                s.referenceEquity(),
+                SignalTracking.created(),
+                null)));
   }
 
   /**
@@ -531,16 +554,18 @@ public class SetupEvaluator {
           "One contract risks more than %s%% of %s"
               .formatted(s.riskPct().toPlainString(), s.referenceEquity().toPlainString()));
     }
-    return new Evaluation.Accepted(
-        new TradeSignal(
-            direction,
-            judgement.setupType(),
-            judgement.conviction(),
-            plan,
-            size,
-            s.referenceEquity(),
-            SignalTracking.created(),
-            null));
+    return floored(
+        instrument,
+        new Evaluation.Accepted(
+            new TradeSignal(
+                direction,
+                judgement.setupType(),
+                judgement.conviction(),
+                plan,
+                size,
+                s.referenceEquity(),
+                SignalTracking.created(),
+                null)));
   }
 
   /** A price a distance from the entry in the trade's direction, rounded to the tick. */
@@ -548,6 +573,95 @@ public class SetupEvaluator {
       BigDecimal entry, double distance, BigDecimal sign, BigDecimal tick) {
     return LevelCalculator.roundToTick(
         entry.add(BigDecimal.valueOf(distance).multiply(sign)), tick, RoundingMode.HALF_UP);
+  }
+
+  /**
+   * Applies the cost floor (ADR-0044) to an accepted plan: a first target closer than the floor is
+   * moved out to it when the final target lies beyond the floor (the second target moves along when
+   * needed); a plan whose final target does not even reach the floor is rejected ({@code
+   * TARGET_BELOW_COSTS}), because it cannot pay its costs. Adopted strategies are not floored: they
+   * exit exactly as they were tested.
+   */
+  private Evaluation floored(Instrument instrument, Evaluation evaluation) {
+    if (!(evaluation instanceof Evaluation.Accepted accepted)) {
+      return evaluation;
+    }
+    BigDecimal min = floor.firstTargetFloor(instrument.symbol());
+    if (min == null || min.signum() <= 0) {
+      return evaluation;
+    }
+    return withFloor(
+        accepted.signal(), min, floor.costPoints(instrument.symbol()), instrument.tickSize());
+  }
+
+  /**
+   * The cost floor on one plan (pure, for tests).
+   *
+   * @param signal the accepted plan
+   * @param min smallest first target distance in points
+   * @param cost round-trip costs in points, for the message, or {@code null}
+   * @param tick price increment
+   * @return the plan, with the first target moved out if needed, or the rejection
+   */
+  static Evaluation withFloor(
+      TradeSignal signal, BigDecimal min, BigDecimal cost, BigDecimal tick) {
+    TradeLevels l = signal.levels();
+    BigDecimal sign = BigDecimal.valueOf(signal.direction().sign());
+    BigDecimal first = l.target1().subtract(l.entry()).multiply(sign);
+    if (first.compareTo(min) >= 0) {
+      return new Evaluation.Accepted(signal);
+    }
+    BigDecimal last = l.target3().subtract(l.entry()).multiply(sign);
+    String costs =
+        cost == null ? "" : " (trading costs are about %s points)".formatted(plain(cost));
+    if (last.compareTo(min) < 0) {
+      return new Evaluation.Rejected(
+          SkipReason.TARGET_BELOW_COSTS,
+          "The furthest target is only %s points away; a trade needs at least %s%s"
+              .formatted(plain(last), plain(min), costs));
+    }
+    RoundingMode away = signal.direction().sign() > 0 ? RoundingMode.CEILING : RoundingMode.FLOOR;
+    BigDecimal target1 = onTick(l.entry().add(min.multiply(sign)), tick, away);
+    if (target1.subtract(l.target3()).multiply(sign).signum() > 0) {
+      target1 = l.target3();
+    }
+    BigDecimal target2 = l.target2();
+    if (target2.subtract(target1).multiply(sign).signum() < 0) {
+      target2 =
+          onTick(
+              target1.add(l.target3()).divide(BigDecimal.TWO, 12, RoundingMode.HALF_UP),
+              tick,
+              away);
+    }
+    log.info(
+        "First target moved from {} to {} so it clears the costs ({} points minimum{})",
+        l.target1(),
+        target1,
+        plain(min),
+        costs);
+    TradeLevels moved =
+        new TradeLevels(
+            l.entry(),
+            l.stop(),
+            target1,
+            target2,
+            l.target3(),
+            l.riskPerUnit(),
+            l.rewardToRisk(),
+            l.opposingLevel());
+    return new Evaluation.Accepted(signal.withLevels(moved));
+  }
+
+  /** Rounds to the tick, or leaves the price as it is without one. */
+  private static BigDecimal onTick(BigDecimal price, BigDecimal tick, RoundingMode mode) {
+    return tick == null || tick.signum() <= 0
+        ? price
+        : LevelCalculator.roundToTick(price, tick, mode);
+  }
+
+  /** A decimal as plain text. */
+  private static String plain(BigDecimal value) {
+    return value.stripTrailingZeros().toPlainString();
   }
 
   /** A distance or price as plain text with at most two decimals. */
@@ -656,16 +770,18 @@ public class SetupEvaluator {
               .formatted(
                   settings.riskPct().toPlainString(), settings.referenceEquity().toPlainString()));
     }
-    return new Evaluation.Accepted(
-        new TradeSignal(
-            direction,
-            judgement.setupType(),
-            judgement.conviction(),
-            plan,
-            size,
-            settings.referenceEquity(),
-            SignalTracking.created(),
-            null));
+    return floored(
+        instrument,
+        new Evaluation.Accepted(
+            new TradeSignal(
+                direction,
+                judgement.setupType(),
+                judgement.conviction(),
+                plan,
+                size,
+                settings.referenceEquity(),
+                SignalTracking.created(),
+                null)));
   }
 
   /**
