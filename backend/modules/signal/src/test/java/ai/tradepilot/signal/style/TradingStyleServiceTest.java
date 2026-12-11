@@ -8,6 +8,7 @@ import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategies;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.common.strategy.SetupFamily;
+import ai.tradepilot.common.strategy.StrategyInForce;
 import ai.tradepilot.marketdata.MarketDataProperties;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -71,7 +72,7 @@ class TradingStyleServiceTest {
                 ? Optional.of(fifteen)
                 : Optional.empty());
 
-    assertThat(withAdoption.adoptedFor("BTCUSD")).contains(fifteen);
+    assertThat(withAdoption.adoptedFor("BTCUSD")).contains(StrategyInForce.single(fifteen));
     assertThat(withAdoption.current("BTCUSD")).isEqualTo(Timeframe.M15);
     assertThat(withAdoption.current("XAUTUSD")).isEqualTo(Timeframe.M5);
   }
@@ -185,8 +186,8 @@ class TradingStyleServiceTest {
           }
 
           @Override
-          public Optional<AdoptedStrategy> forSignals(String symbol, TradingStyle style) {
-            return adoptions.apply(symbol, style);
+          public Optional<StrategyInForce> forSignals(String symbol, TradingStyle style) {
+            return adoptions.apply(symbol, style).map(StrategyInForce::single);
           }
         },
         Clock.fixed(NOW, ZoneOffset.UTC));

@@ -4,6 +4,7 @@ import { fetchDisciplineSettings } from '../api/autopilotApi'
 import { ApiError } from '../api/http'
 import { fetchInstruments } from '../api/marketApi'
 import {
+  adoptPlaybook,
   adoptStrategy,
   fetchAdopted,
   fetchSearch,
@@ -14,6 +15,7 @@ import {
 import type {
   AdoptedStrategy,
   CandidateResult,
+  PlaybookResult,
   SearchWindow,
   SliceStats,
   StrategySearch,
@@ -25,11 +27,17 @@ import { formatClock } from '../lib/discipline'
 import { formatNumber } from '../lib/format'
 import { STYLES } from '../lib/signals'
 import {
+  byMarketLine,
+  candleWord,
   entryRule,
   exitRule,
   FAMILY_LABELS,
   groupCandidates,
+  groupInUse,
+  type InUseItem,
   monthsBetween,
+  playbookHeadline,
+  playbookVersusSingle,
   signedRValue,
   sliceSentence,
   STYLE_HINTS,
@@ -234,39 +242,45 @@ function SearchForm({
   )
 }
 
-/** The strategies in use, with "Stop using". */
+/** The strategies and playbooks in use, with "Stop using". */
 function InUse({ adopted }: { adopted: AdoptedStrategy[] }) {
   const queryClient = useQueryClient()
   const retire = useMutation({
     mutationFn: retireStrategy,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ADOPTED_KEY }),
   })
-  if (adopted.length === 0) {
+  const items = groupInUse(adopted)
+  if (items.length === 0) {
     return null
   }
   return (
     <section aria-label="Strategies in use" className="space-y-2">
       <h2 className="text-lg font-semibold">In use</h2>
       <p className="text-sm text-slate-600">
-        The autopilot trades these as tested: their candle size, entry rule, stop and target. The AI
-        still has to agree before each trade.
+        The autopilot trades these as tested: their candle size, entry rule, stop and target. A
+        playbook switches strategy with the market. The AI still has to agree before each trade.
       </p>
       <ul className="grid gap-2 md:grid-cols-2">
-        {adopted.map((a) => (
+        {items.map((item) => (
           <li
-            key={a.id}
+            key={item.key}
             className="flex items-start justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3"
           >
-            <div>
+            <div className="space-y-0.5">
               <p className="text-sm font-medium text-slate-100">
-                {assetName(a.symbol)} · {STYLE_LABELS[a.style]} · {FAMILY_LABELS[a.family]}
+                {assetName(item.symbol)} · {STYLE_LABELS[item.style]} ·{' '}
+                {item.single ? FAMILY_LABELS[item.single.family] : 'Playbook'}
               </p>
-              <p className="text-xs text-slate-400">{exitRule(a)}</p>
-              <p className="text-xs text-slate-500">Adopted {formatClock(a.adoptedAt)}</p>
+              {item.single ? (
+                <p className="text-xs text-slate-400">{exitRule(item.single)}</p>
+              ) : (
+                <PlaybookParts item={item} />
+              )}
+              <p className="text-xs text-slate-500">Adopted {formatClock(item.adoptedAt)}</p>
             </div>
             <button
               type="button"
-              onClick={() => retire.mutate(a.id)}
+              onClick={() => retire.mutate(item.retireId)}
               className="shrink-0 rounded-md border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:border-slate-400"
             >
               Stop using
@@ -275,6 +289,20 @@ function InUse({ adopted }: { adopted: AdoptedStrategy[] }) {
         ))}
       </ul>
     </section>
+  )
+}
+
+/** A playbook in use: which strategy trades in which market. */
+function PlaybookParts({ item }: { item: InUseItem }) {
+  const part = (a: AdoptedStrategy | null) =>
+    a
+      ? `${FAMILY_LABELS[a.family]}${a.withTrendOnly ? ', with the trend only' : ''}`
+      : 'stand aside'
+  return (
+    <p className="text-xs text-slate-400">
+      {candleWord(item.timeframe)} candles. Trending: {part(item.trending)}. Sideways:{' '}
+      {part(item.ranging)}. Choppy: stand aside.
+    </p>
   )
 }
 
@@ -343,6 +371,10 @@ function SearchView({
               key={s.style}
               style={s.style}
               items={s.items}
+              playbooks={(result.playbooks ?? []).filter(
+                (p) => p.symbol === g.symbol && p.style === s.style,
+              )}
+              candidates={result.candidates}
               searchId={search.id}
               window={result.windows.find((w) => w.symbol === g.symbol)}
               adopted={adopted}
@@ -359,6 +391,8 @@ function SearchView({
 function StyleGroup({
   style,
   items,
+  playbooks,
+  candidates,
   searchId,
   window,
   adopted,
@@ -366,6 +400,8 @@ function StyleGroup({
 }: {
   style: TradingStyle
   items: CandidateResult[]
+  playbooks: PlaybookResult[]
+  candidates: CandidateResult[]
   searchId: number
   window: SearchWindow | undefined
   adopted: AdoptedStrategy[]
@@ -382,6 +418,21 @@ function StyleGroup({
           · {STYLE_HINTS[style]} {held === 0 ? 'None held up on new data.' : ''}
         </span>
       </h3>
+      {playbooks.length > 0 && (
+        <ul aria-label={`${STYLE_LABELS[style]} playbooks`} className="space-y-3">
+          {playbooks.map((p) => (
+            <PlaybookCard
+              key={p.id}
+              p={p}
+              candidates={candidates}
+              searchId={searchId}
+              window={window}
+              inUse={adopted.some((a) => a.playbookId === p.id)}
+              riskPct={riskPct}
+            />
+          ))}
+        </ul>
+      )}
       <ul className="space-y-3">
         {shown.map((c) => (
           <CandidateCard
@@ -404,6 +455,137 @@ function StyleGroup({
         </button>
       )}
     </div>
+  )
+}
+
+/**
+ * A regime playbook (ADR-0032): which strategy trades in trending and sideways markets, what they
+ * did together on the unseen months, how that compares with the best single strategy, and adopt.
+ */
+function PlaybookCard({
+  p,
+  candidates,
+  searchId,
+  window,
+  inUse,
+  riskPct,
+}: {
+  p: PlaybookResult
+  candidates: CandidateResult[]
+  searchId: number
+  window: SearchWindow | undefined
+  inUse: boolean
+  riskPct: number
+}) {
+  const queryClient = useQueryClient()
+  const adopt = useMutation({
+    mutationFn: () => adoptPlaybook(searchId, p.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ADOPTED_KEY }),
+  })
+  const versus = playbookVersusSingle(p, candidates)
+  return (
+    <li className="rounded-xl border border-sky-500/40 bg-sky-500/5 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-slate-100">
+              Playbook: switch by market · {candleWord(p.timeframe)} candles
+            </span>
+            <span className={`rounded-full px-2 py-0.5 text-xs ring-1 ${VERDICT_CLASS[p.verdict]}`}>
+              {VERDICT_LABELS[p.verdict]}
+            </span>
+            {inUse && (
+              <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs text-white">
+                In use
+              </span>
+            )}
+          </div>
+          <p
+            className={`text-sm font-semibold ${
+              p.unseen.totalR > 0 ? 'text-emerald-300' : 'text-rose-300'
+            }`}
+          >
+            {playbookHeadline(p, window)}
+          </p>
+          {versus && <p className="text-sm text-slate-300">{versus}</p>}
+          <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-[7rem_1fr]">
+            <PlaybookSlot label="Trending" part={p.trending} />
+            <PlaybookSlot label="Sideways" part={p.ranging} />
+            <dt className="text-slate-400">Choppy</dt>
+            <dd className="text-slate-400">Stand aside, always.</dd>
+          </dl>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <button
+            type="button"
+            disabled={p.verdict === 'FAILED' || inUse || adopt.isPending}
+            onClick={() => adopt.mutate()}
+            title={
+              p.verdict === 'FAILED'
+                ? 'It lost money on the months it never saw, so it cannot be adopted.'
+                : 'Use this playbook for ' + STYLE_LABELS[p.style] + ' on ' + assetName(p.symbol)
+            }
+            className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
+          >
+            {inUse ? 'Adopted' : 'Adopt playbook'}
+          </button>
+          {adopt.error && (
+            <p role="alert" className="max-w-56 text-right text-xs text-rose-300">
+              {errorText(adopt.error, 'Could not adopt it.')}
+            </p>
+          )}
+        </div>
+      </div>
+      <details className="mt-3 rounded-lg border border-slate-800 p-3">
+        <summary className="cursor-pointer text-sm text-slate-300">Details for learning</summary>
+        <div className="mt-3 space-y-3 text-sm">
+          {window && <RCurveChart points={p.curve} split={window.split} />}
+          <table className="w-full text-left text-xs text-slate-300">
+            <thead className="text-slate-500">
+              <tr>
+                <th className="py-1 font-normal">Months</th>
+                <th className="font-normal">Trades</th>
+                <th className="font-normal">Won</th>
+                <th className="font-normal">Per trade</th>
+                <th className="font-normal">Total</th>
+                <th className="font-normal">Worst dip</th>
+              </tr>
+            </thead>
+            <tbody>
+              <StatsRow label="Chosen on (older)" s={p.training} />
+              <StatsRow label="Never seen (newer)" s={p.unseen} />
+              <StatsRow label="Last 90 days" s={p.recent} />
+            </tbody>
+          </table>
+          <p className="text-xs text-slate-400">
+            Both strategies were replayed together on one account, one trade at a time, with your
+            daily limits. Never-seen months: {sliceSentence(p.unseen, riskPct)} Profitable in{' '}
+            {p.profitableQuarters} of {p.quarters} quarters. The market kind comes from the same
+            rules the autopilot uses live.
+          </p>
+        </div>
+      </details>
+    </li>
+  )
+}
+
+/** One market kind of a playbook: its strategy in words, or "stand aside". */
+function PlaybookSlot({ label, part }: { label: string; part: CandidateResult | null }) {
+  return (
+    <>
+      <dt className="text-slate-400">{label}</dt>
+      <dd className="text-slate-300">
+        {part ? (
+          <>
+            <span className="font-medium text-slate-100">{FAMILY_LABELS[part.family]}</span>
+            {part.withTrendOnly ? ' (only with the trend)' : ''}. {entryRule(part)}{' '}
+            <span className="text-slate-400">{exitRule(part)}</span>
+          </>
+        ) : (
+          <span className="text-slate-400">Stand aside: nothing worked well enough here.</span>
+        )}
+      </dd>
+    </>
   )
 }
 
@@ -501,6 +683,12 @@ function CandidateCard({
               : ''}{' '}
             R is the amount risked on one trade; +1R means a win as large as the risk.
           </p>
+          {byMarketLine(c.byRegime) && (
+            <p className="text-xs text-slate-400">
+              By kind of market, over the whole history: {byMarketLine(c.byRegime)}. It never trades
+              when the market is choppy.
+            </p>
+          )}
         </div>
       </details>
     </li>

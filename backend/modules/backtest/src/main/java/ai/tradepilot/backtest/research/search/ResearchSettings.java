@@ -20,6 +20,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param minHoldoutTrades fewest unseen-months trades for a "held up" verdict
  * @param keepPerFamily best strategies kept per instrument, style and setup family
  * @param keepSearches searches kept per account; older ones are deleted
+ * @param playbookParts best strategies per market kind and candle size tried in combinations when
+ *     building a regime playbook (ADR-0032); 0 turns playbooks off
  * @param weekendClosedSymbols instruments whose underlying market shuts at the weekend (gold)
  * @param styles what each trading style tries: candle sizes, time stop and point grids per
  *     instrument
@@ -32,6 +34,7 @@ public record ResearchSettings(
     @DefaultValue("15") int minHoldoutTrades,
     @DefaultValue("2") int keepPerFamily,
     @DefaultValue("20") int keepSearches,
+    @DefaultValue("3") int playbookParts,
     @DefaultValue("XAUTUSD") List<String> weekendClosedSymbols,
     Map<TradingStyle, StyleGrid> styles) {
 
@@ -43,7 +46,12 @@ public record ResearchSettings(
     if (holdoutPct < 10 || holdoutPct > 50) {
       throw new IllegalArgumentException("tradepilot.research.holdout-pct must be 10-50");
     }
-    if (minTrainingTrades < 5 || minHoldoutTrades < 5 || keepPerFamily < 1 || keepSearches < 1) {
+    if (minTrainingTrades < 5
+        || minHoldoutTrades < 5
+        || keepPerFamily < 1
+        || keepSearches < 1
+        || playbookParts < 0
+        || playbookParts > 5) {
       throw new IllegalArgumentException("tradepilot.research limits are too small");
     }
     weekendClosedSymbols =
@@ -68,7 +76,7 @@ public record ResearchSettings(
    * @return settings
    */
   public static ResearchSettings defaults() {
-    return new ResearchSettings(2, 30, 30, 15, 2, 20, List.of("XAUTUSD"), null);
+    return new ResearchSettings(2, 30, 30, 15, 2, 20, 3, List.of("XAUTUSD"), null);
   }
 
   /** Point grids sized to the trader's targets: gold 8-10 points, BTC at least 200 points. */

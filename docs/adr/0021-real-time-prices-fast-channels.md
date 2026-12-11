@@ -166,3 +166,19 @@ Exchange-time ordering still applies within one source, so an out-of-order trade
 **Alternatives.** Comparing values (ignore a ticker that differs by more than X) needs a per-symbol
 threshold and still hides real moves. Dropping the ticker's price fields completely would leave
 the last price empty on a symbol with no trades yet.
+
+## Amendment 5 (2026-12-10): testnet defaults skip names the testnet always refuses
+Every start still probed `ob_l1`, `l1_orderbook` and `l2_orderbook` on the India testnet, which
+refuses all three with `Subscription forbidden: Invalid channel array` (amendment 3). Each refusal
+cost a 3-second wait, dropped the socket's subscriptions, and left a confusing line in the log.
+
+**Decision.** `application.yml` now defaults the best bid/ask list to `mark_price` and the trade
+list to `all_trades,trades`, the names the testnet accepts. Each list can be set from the
+environment (`DELTA_WS_TOP_OF_BOOK_CHANNELS`, `DELTA_WS_TRADE_CHANNELS`,
+`DELTA_WS_TICKER_CHANNELS`). For production, set the order book names first again so the faster
+book wins where Delta offers it. The probe and fallback logic stay unchanged, so a host that
+changes its names is still handled.
+
+**Alternatives.** *Remember refused names across restarts* (Redis or a file): more moving parts
+for a list that only changes with the host. *Pick the list from the URL*: hides host knowledge in
+code; configuration keeps it visible and editable.

@@ -25,6 +25,10 @@ import java.util.Objects;
  * @param timeStopBars close the trade after this many candles if neither stop nor target was hit
  * @param candidateId the search result it came from (stable fingerprint of all the above)
  * @param adoptedAt when the trader adopted it
+ * @param regime the market this strategy trades in when it is part of a regime playbook (ADR-0032);
+ *     {@code null} for a strategy that trades in every calm market
+ * @param withTrendOnly in a trending market, take only trades in the trend's direction
+ * @param playbookId the playbook this strategy is a part of; {@code null} outside a playbook
  */
 public record AdoptedStrategy(
     long id,
@@ -38,7 +42,10 @@ public record AdoptedStrategy(
     BigDecimal breakEvenAtR,
     int timeStopBars,
     String candidateId,
-    Instant adoptedAt) {
+    Instant adoptedAt,
+    PlaybookRegime regime,
+    boolean withTrendOnly,
+    String playbookId) {
 
   /** Rejects missing values and copies the parameters. */
   public AdoptedStrategy {
@@ -50,5 +57,61 @@ public record AdoptedStrategy(
     Objects.requireNonNull(targetPoints, "targetPoints");
     Objects.requireNonNull(breakEvenAtR, "breakEvenAtR");
     params = params == null ? Map.of() : Map.copyOf(params);
+    if ((regime == null) != (playbookId == null)) {
+      throw new IllegalArgumentException("A playbook part needs both its regime and playbook id");
+    }
+  }
+
+  /**
+   * An adopted strategy that trades in every calm market (no playbook), as adopted before regime
+   * playbooks existed.
+   *
+   * @param id adoption id
+   * @param symbol instrument
+   * @param style trading style
+   * @param family setup family
+   * @param timeframe signal candle size
+   * @param params family parameters
+   * @param stopPoints stop distance, points
+   * @param targetPoints target distance, points
+   * @param breakEvenAtR break-even trigger in R; zero means never
+   * @param timeStopBars time limit in candles
+   * @param candidateId search result id
+   * @param adoptedAt when it was adopted
+   */
+  public AdoptedStrategy(
+      long id,
+      String symbol,
+      TradingStyle style,
+      SetupFamily family,
+      Timeframe timeframe,
+      Map<String, Integer> params,
+      BigDecimal stopPoints,
+      BigDecimal targetPoints,
+      BigDecimal breakEvenAtR,
+      int timeStopBars,
+      String candidateId,
+      Instant adoptedAt) {
+    this(
+        id,
+        symbol,
+        style,
+        family,
+        timeframe,
+        params,
+        stopPoints,
+        targetPoints,
+        breakEvenAtR,
+        timeStopBars,
+        candidateId,
+        adoptedAt,
+        null,
+        false,
+        null);
+  }
+
+  /** Returns {@code true} when this strategy is one part of a regime playbook. */
+  public boolean isPlaybookPart() {
+    return playbookId != null;
   }
 }

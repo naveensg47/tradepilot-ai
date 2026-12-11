@@ -25,6 +25,8 @@ import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.PlaybookRegime;
+import ai.tradepilot.common.strategy.StrategyInForce;
 import ai.tradepilot.context.MarketContextService;
 import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
@@ -79,7 +81,9 @@ import org.springframework.stereotype.Service;
  *   <li>look for a code candidate (pullback, breakout, range reversal) and check its stop and
  *       reward with the style's rules; <b>no candidate means no AI call</b> ({@code NO_CODE_SETUP})
  *       or the rule's own skip reason. When a strategy from the strategy lab is adopted for the
- *       instrument's style (ADR-0031), its own entry rule, fixed stop and target replace these;
+ *       instrument's style (ADR-0031), its own entry rule, fixed stop and target replace these.
+ *       When a regime playbook is adopted (ADR-0032), the regime picks its trending or sideways
+ *       strategy; a market kind without one means stand aside ({@code PLAYBOOK_STANDS_ASIDE});
  *   <li>fetch funding, open interest, news and sentiment;
  *   <li>ask the AI to confirm or reject the candidate;
  *   <li>apply the code rules again to the AI's verdict: levels, reward-to-risk, size;
@@ -261,8 +265,18 @@ public class DecisionPipeline {
       return Optional.of(
           record(draft.skip(SkipReason.INSTRUMENT_UNAVAILABLE, e.getMessage()), MarketNews.none()));
     }
-    Optional<AdoptedStrategy> adopted =
+    Optional<StrategyInForce> inForce =
         styles.adoptedFor(symbol).filter(a -> a.timeframe() == closed.timeframe());
+    PlaybookRegime slot = PlaybookRegime.ofLabel(regime.regime().name());
+    Optional<AdoptedStrategy> adopted = inForce.flatMap(s -> s.forRegime(slot));
+    if (inForce.isPresent() && adopted.isEmpty()) {
+      String detail =
+          "Your playbook has no strategy for %s markets, so it stands aside; AI not asked"
+              .formatted(plainMarket(slot));
+      log.info("{} {}", symbol, detail);
+      return Optional.of(
+          record(draft.skip(SkipReason.PLAYBOOK_STANDS_ASIDE, detail), MarketNews.none()));
+    }
     Candidate candidate =
         adopted.isPresent()
             ? adoptedCandidate(adopted.get(), draft, history, instrument, profile)
@@ -378,6 +392,14 @@ public class DecisionPipeline {
                   .formatted(name)));
     }
     Direction direction = fired > 0 ? Direction.LONG : Direction.SHORT;
+    if (strategy.withTrendOnly() && !withTrend(direction, draft.regime.regime())) {
+      return Candidate.skip(
+          draft.skip(
+              SkipReason.COUNTER_TREND,
+              "The playbook's trend strategy (%s) signals %s against the %s; it only trades with"
+                      .formatted(name, direction, plainRegime(draft.regime.regime()))
+                  + " the trend. AI not asked"));
+    }
     String reason = "Adopted strategy %s signals %s".formatted(name, direction);
     log.info("{} {}", symbol, reason);
     Evaluation precheck =
@@ -401,15 +423,40 @@ public class DecisionPipeline {
         null);
   }
 
+  /** {@code true} when a direction follows the trend label (a long in an uptrend). */
+  private static boolean withTrend(Direction direction, MarketRegime regime) {
+    return direction == Direction.LONG
+        ? regime == MarketRegime.TRENDING_UP
+        : regime == MarketRegime.TRENDING_DOWN;
+  }
+
+  /** A playbook slot in the trader's words. */
+  private static String plainMarket(PlaybookRegime slot) {
+    return slot == PlaybookRegime.TRENDING ? "trending" : "sideways";
+  }
+
+  /** A regime label in the trader's words. */
+  private static String plainRegime(MarketRegime regime) {
+    return switch (regime) {
+      case TRENDING_UP -> "uptrend";
+      case TRENDING_DOWN -> "downtrend";
+      case RANGING -> "sideways market";
+      case CHAOTIC -> "choppy market";
+    };
+  }
+
   /** A short plain description of an adopted strategy, for logs and skip details. */
   private static String describe(AdoptedStrategy s) {
-    return "%s %s on %s candles, stop %s / target %s points"
-        .formatted(
-            s.family().name().toLowerCase(Locale.ROOT).replace('_', ' '),
-            s.params().values(),
-            s.timeframe().code(),
-            s.stopPoints().toPlainString(),
-            s.targetPoints().toPlainString());
+    String market =
+        s.regime() == null ? "" : "%s part of a playbook: ".formatted(plainMarket(s.regime()));
+    return market
+        + "%s %s on %s candles, stop %s / target %s points"
+            .formatted(
+                s.family().name().toLowerCase(Locale.ROOT).replace('_', ' '),
+                s.params().values(),
+                s.timeframe().code(),
+                s.stopPoints().toPlainString(),
+                s.targetPoints().toPlainString());
   }
 
   /** A candidate as if the AI agreed at the style's minimum conviction, for the pre-AI check. */
