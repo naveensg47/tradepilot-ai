@@ -40,7 +40,11 @@ London 08:00-17:00 and New York 08:00-17:00, Monday to Friday (about 13:30 to 03
 winter). Outside them a style in `tradepilot.signal.busy-hours.styles` (default `SCALP`) records
 `MARKET_QUIET`: "Market is quiet right now (outside London and New York hours). Scalps wait for
 busy hours; London opens in 5 h". Like the gold weekend pause, no candles are loaded and no AI is
-asked. BTC scalps therefore also pause at weekends.
+asked. BTC scalps therefore also pause at weekends when it is on.
+
+**Amendment (2026-12-11): off by default.** Naveen chose to let scalps run at any hour for now.
+The filter stays in the code and is switched on with `tradepilot.signal.busy-hours.enabled: true`;
+revisit once real testnet results show whether quiet-hour scalps lose.
 
 Both filters sit behind `EntryFilters` (Facade), used by the decision pipeline **and** "Analyse
 now", so the button never says "trade" for something the autopilot would refuse. In Analyse now a
@@ -79,7 +83,7 @@ follow-up is to add both filters to the strategy search so the unseen-months ver
   candle closes or at target 1; a 5 second poll is simpler and good enough.
 
 ## Consequences
-- Fewer scalps, taken in better conditions, and fewer AI calls.
+- Fewer scalps, taken in better conditions, and fewer AI calls (busy hours only when switched on).
 - Why no trades shows two new reasons: "Market is quiet right now" and "Against the big picture".
 - V20 depends on V19 from the regime playbooks change: merge that first, or Flyway refuses to apply
   V19 after V20.

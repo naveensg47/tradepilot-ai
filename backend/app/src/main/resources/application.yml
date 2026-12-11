@@ -187,9 +187,10 @@ tradepilot:
       styles: [SCALP]
       timeframes: [1h, 4h]
     # Busy hours: scalps only while London or New York is open (local 08:00-17:00, Monday-Friday);
-    # otherwise Why no trades says "Market is quiet right now". Add or change sessions here.
+    # otherwise Why no trades says "Market is quiet right now". OFF for now (Naveen, 2026-12-11:
+    # scalp at any hour); set enabled: true to turn it on. Add or change sessions here.
     busy-hours:
-      enabled: true
+      enabled: false
       styles: [SCALP]
       sessions:
         - name: London

@@ -46,7 +46,8 @@ move to the trade's audit log. The chart reads that log instead of a new API: fe
 ## 3. How to explore
 1. Run the backend tests for the new parts:
    `./gradlew :modules:signal:test --tests '*BusyHours*' --tests '*BigPicture*' --tests '*Filters*'`.
-2. Change `tradepilot.signal.busy-hours.sessions` in `application.yml` (for example add Tokyo,
+2. Busy hours are off by default. Set `tradepilot.signal.busy-hours.enabled: true` and change
+   `tradepilot.signal.busy-hours.sessions` in `application.yml` (for example add Tokyo,
    `Asia/Tokyo`, 09:00-15:00) and restart: Why no trades shows fewer "Market is quiet" rows.
 3. On the Instrument page press **Analyse now** and compare the **Big picture** badge with the 1h
    and 4h charts and their EMA 20/50 lines.

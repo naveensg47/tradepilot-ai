@@ -15,13 +15,13 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Busy-hours settings, bound from {@code tradepilot.signal.busy-hours.*} (ADR-0033). Trades of a
  * listed style are only opened while at least one session is open.
  *
- * @param enabled {@code false} turns the filter off
+ * @param enabled {@code true} turns the filter on; off by default (scalps at any hour, 2026-12-11)
  * @param styles styles that wait for busy hours
  * @param sessions the busy sessions; empty means the defaults (London and New York, weekdays)
  */
 @ConfigurationProperties("tradepilot.signal.busy-hours")
 public record BusyHoursSettings(
-    @DefaultValue("true") boolean enabled,
+    @DefaultValue("false") boolean enabled,
     @DefaultValue("SCALP") Set<TradingStyle> styles,
     List<Session> sessions) {
 
@@ -31,7 +31,7 @@ public record BusyHoursSettings(
     sessions = sessions == null || sessions.isEmpty() ? defaultSessions() : List.copyOf(sessions);
   }
 
-  /** The defaults: on for Scalp, London 08:00-17:00 and New York 08:00-17:00 on weekdays. */
+  /** The filter switched on for Scalp, London 08:00-17:00 and New York 08:00-17:00 on weekdays. */
   public static BusyHoursSettings defaults() {
     return new BusyHoursSettings(true, Set.of(TradingStyle.SCALP), List.of());
   }
