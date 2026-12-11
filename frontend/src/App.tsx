@@ -42,7 +42,7 @@ const DecisionDetailPanel = lazy(() =>
 /**
  * Routes of the web app (ADR-0011). /login is public and has no shell; every other page needs a
  * signed-in user and renders inside the app shell, which also opens the shared live price stream.
- * / opens Home (ADR-0041): today's result, open trades, limits and the AI's calls on one screen.
+ * / opens Home (ADR-0042): today's result, open trades, limits and the AI's calls on one screen.
  */
 export default function App() {
   return (

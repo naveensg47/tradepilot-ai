@@ -32,7 +32,7 @@ const RECENT_CLOSED = 5
 const RECENT_CALLS = 5
 
 /**
- * Home (/, ADR-0041): "how am I doing right now?" on one screen. Four big numbers (today's
+ * Home (/, ADR-0042): "how am I doing right now?" on one screen. Four big numbers (today's
  * result, open trades' live result, balance, the AI's win rate this week), live prices, the open
  * trades with their profit or loss at the live price, today's limits, the AI's waiting trades and
  * latest calls, and recently closed trades. Every block links to the page with the full detail.

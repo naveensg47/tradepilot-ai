@@ -1,4 +1,4 @@
-# ADR-0041: Home dashboard, navigation order and one money format
+# ADR-0042: Home dashboard, navigation order and one money format
 
 **Status:** Accepted (2026-12-11)
 
