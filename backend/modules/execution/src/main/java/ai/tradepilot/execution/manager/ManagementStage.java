@@ -8,6 +8,11 @@ public enum ManagementStage {
   BREAK_EVEN,
   /** The stop follows the price at a fixed ATR distance, moved at each candle close. */
   TRAILING,
+  /**
+   * Target 2 reached (ADR-0041): a second part banked and the stop locked at target 1 or better;
+   * the rest trails closer toward target 3, which waits on the exchange.
+   */
+  SECURED,
   /** A market order to close the position was sent; reconciliation records the close. */
   EXITING
 }

@@ -232,7 +232,9 @@ public record StrategyConfig(
         minStopGapAtr,
         timeStopBars,
         d.maxExitAttempts(),
-        d.pendingGiveUpAfter());
+        d.pendingGiveUpAfter(),
+        d.target2Fraction(),
+        d.securedTrailAtrMultiple());
   }
 
   /**
