@@ -61,3 +61,44 @@ export function livePnl(
     usd: Number.isFinite(size) && size > 0 ? points * contracts * size : null,
   }
 }
+
+/** Totals of finished trades: how many, won, lost, money after fees and fees paid. */
+export interface ClosedSummary {
+  count: number
+  wins: number
+  losses: number
+  net: number
+  fees: number
+}
+
+/**
+ * Adds up the closed trades in a list: money after fees, fees, and how many won or lost.
+ *
+ * @param trades trades in any status; only closed ones with a result count
+ */
+export function closedSummary(trades: readonly Trade[]): ClosedSummary {
+  const closed = trades.filter(
+    (t) => t.status === 'CLOSED' && Number.isFinite(Number(t.pnl ?? NaN)),
+  )
+  const pnl = closed.map((t) => Number(t.pnl))
+  const fee = (t: Trade) => (Number.isFinite(Number(t.fees ?? NaN)) ? Number(t.fees) : 0)
+  return {
+    count: closed.length,
+    wins: pnl.filter((p) => p > 0).length,
+    losses: pnl.filter((p) => p < 0).length,
+    net: pnl.reduce((a, b) => a + b, 0),
+    fees: closed.reduce((a, t) => a + fee(t), 0),
+  }
+}
+
+/**
+ * Points a finished trade made: exit minus entry, in the trade's favour. Null without both prices.
+ *
+ * @param trade a closed trade
+ */
+export function closedPoints(trade: Trade): number | null {
+  const entry = Number(trade.entryPrice ?? NaN)
+  const exit = Number(trade.exitPrice ?? NaN)
+  if (!Number.isFinite(entry) || !Number.isFinite(exit)) return null
+  return trade.direction === 'SHORT' ? entry - exit : exit - entry
+}
