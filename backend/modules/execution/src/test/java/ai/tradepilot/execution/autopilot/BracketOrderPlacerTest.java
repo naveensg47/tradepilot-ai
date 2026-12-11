@@ -157,6 +157,7 @@ class BracketOrderPlacerTest {
 
   @Test
   void skipsWhenThePriceAlreadyPassedTheStop() {
+    placer = placerWith(withoutAlignment());
     prices.onTicker(new TickerUpdatedEvent(ticker("94900")));
 
     ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
@@ -164,6 +165,45 @@ class BracketOrderPlacerTest {
     assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
     assertThat(trade.note()).contains("already passed the stop");
     verify(exchange, never()).placeOrder(any());
+  }
+
+  @Test
+  void movesARealMarketPlanToTheTestnetPriceKeepingItsDistances() {
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
+    // analysed close 96,000 on the real market; the testnet trades 10.3 higher
+    prices.onTicker(new TickerUpdatedEvent(ticker("96010.3")));
+
+    ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange).placeOrder(sent.capture());
+    assertThat(sent.getValue().limitPrice()).isEqualByComparingTo("96010.5");
+    assertThat(sent.getValue().stopLossPrice()).isEqualByComparingTo("95010.5");
+    assertThat(sent.getValue().takeProfitPrice()).isEqualByComparingTo("99010.5");
+    assertThat(trade.status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(trades.events)
+        .extracting(e -> e.type())
+        .containsExactly(
+            TradeEventType.PRICE_ALIGNED, TradeEventType.SENT, TradeEventType.ACCEPTED);
+  }
+
+  @Test
+  void skipsWhenTheTestnetPriceIsNotFollowingTheRealMarket() {
+    prices.onTicker(new TickerUpdatedEvent(ticker("97000")));
+
+    ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
+    assertThat(trade.note()).contains("away from the real market");
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  @Test
+  void neverMovesThePlanOnARealExchange() {
+    when(exchange.isTestnet()).thenReturn(false);
+    prices.onTicker(new TickerUpdatedEvent(ticker("96010")));
+
+    assertThat(placer.align(longSignal()).shift()).isZero();
   }
 
   @Test
@@ -252,5 +292,32 @@ class BracketOrderPlacerTest {
   /** A price update. */
   private static Ticker ticker(String mark) {
     return new Ticker("BTCUSD", new BigDecimal(mark), new BigDecimal(mark), null, null, null, NOW);
+  }
+
+  /** A placer with other settings. */
+  private BracketOrderPlacer placerWith(TradingProperties properties) {
+    Clock c = Clock.fixed(NOW, ZoneOffset.UTC);
+    return new BracketOrderPlacer(
+        exchange,
+        trades,
+        new PositionSizer(),
+        new WalletEquity(exchange, properties, c),
+        prices,
+        properties,
+        c);
+  }
+
+  /** The default settings without moving plans to the exchange's price. */
+  private static TradingProperties withoutAlignment() {
+    TradingProperties d = TradingProperties.defaults();
+    return new TradingProperties(
+        d.liveEnabled(),
+        d.settlementAsset(),
+        d.confirmAfter(),
+        d.giveUpAfter(),
+        d.equityCacheFor(),
+        d.requireExchangeStop(),
+        false,
+        d.maxPriceGapPct());
   }
 }

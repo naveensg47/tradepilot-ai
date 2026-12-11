@@ -83,7 +83,7 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
   @Override
   public Optional<PlanSeed> seed(long decisionId) {
     return jdbc.sql(
-            "SELECT s.timeframe, s.target1_price, s.break_even_at_r, s.time_stop_bars,"
+            "SELECT s.timeframe, s.target1_price, s.break_even_at_r, s.time_stop_bars, s.entry_price,"
                 + " (r.indicators ->> 'atr14')::numeric AS atr"
                 + " FROM signal s JOIN analysis_run r ON r.id = s.analysis_run_id"
                 + " WHERE s.analysis_run_id = :id")
@@ -94,7 +94,8 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
                 rs.getBigDecimal("target1_price"),
                 rs.getBigDecimal("atr"),
                 rs.getBigDecimal("break_even_at_r"),
-                rs.getObject("time_stop_bars", Integer.class)))
+                rs.getObject("time_stop_bars", Integer.class),
+                rs.getBigDecimal("entry_price")))
         .optional();
   }
 

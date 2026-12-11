@@ -85,6 +85,12 @@ tradepilot:
         max-backoff: 30s
   marketdata:
     enabled: true
+    # Candles the autopilot analyses and the charts show (ADR-0034). REAL_MARKET reads Delta India's
+    # public real-market candles (tradepilot.exchange.delta-history.base-url, no key), the chart a
+    # trader watches. EXCHANGE reads the trading exchange: on the testnet gold barely trades and its
+    # candles do not follow real gold. Orders always go to tradepilot.exchange.delta.base-url.
+    analysis-candles:
+      source: ${TRADEPILOT_ANALYSIS_CANDLES:REAL_MARKET}
     # v1 follows Bitcoin and gold. Delta India has no XAUUSD; XAUTUSD (Tether Gold perpetual) tracks
     # spot gold. Add more comma-separated Delta symbols here; candles, analysis and live prices all
     # follow this one list.
@@ -182,8 +188,11 @@ tradepilot:
           open-time: "18:00"
     # Entry filters (ADR-0033). Big picture: a scalp is taken only when the 1h and 4h trends both go
     # its way (price and EMA 20 above EMA 50 for up). Every decision still shows the badge.
+    # OFF for now (ADR-0033 amendment 2): on real candles for 9-11 Dec 2026 the 1h and 4h trends
+    # were mixed 62% of the hours and up the rest, so it would have blocked every short in the
+    # 150-point fall. The badge is still shown; set enabled: true to block again.
     big-picture:
-      enabled: true
+      enabled: false
       styles: [SCALP]
       timeframes: [1h, 4h]
     # Busy hours: scalps only while London or New York is open (local 08:00-17:00, Monday-Friday);
@@ -239,6 +248,11 @@ tradepilot:
     give-up-after: 2m
     # Pause new trades when an open trade has no stop-loss order on Delta.
     require-exchange-stop: true
+    # Plans are made on real-market candles; on the testnet they are moved to the testnet's live
+    # price before sending, keeping entry, stop and target the same points apart (ADR-0034). A gap
+    # over max-price-gap-pct means the testnet is not following the market: the trade is skipped.
+    align-to-exchange-price: true
+    max-price-gap-pct: 0.5
     # Trade manager (ADR-0026): runs each open trade to its exit. Stops only ever tighten.
     manager:
       enabled: true
