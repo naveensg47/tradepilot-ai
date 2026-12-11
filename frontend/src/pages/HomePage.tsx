@@ -189,11 +189,13 @@ export function HomePage() {
               {scorecard.data!.predictions.slice(0, RECENT_CALLS).map((p) => (
                 <li key={p.decisionId} className="flex items-center gap-3 py-2">
                   <SideBadge sell={p.direction === 'SHORT'} />
-                  <span className="font-medium">
+                  <span className="font-medium whitespace-nowrap">
                     {shortName(p.symbol)} at {p.entry.toLocaleString('en-US')}
                   </span>
                   <span className="ml-auto flex items-center gap-2">
-                    <span className={`font-semibold tabular-nums ${pointsTone(p.points)}`}>
+                    <span
+                      className={`font-semibold whitespace-nowrap tabular-nums ${pointsTone(p.points)}`}
+                    >
                       {p.points === null ? '' : signedPoints(p.points)}
                     </span>
                     <span className={`rounded px-1.5 py-0.5 text-xs ${RESULT_TONES[p.result]}`}>
@@ -219,7 +221,7 @@ export function HomePage() {
               <li key={t.id} className="flex items-center gap-3 py-2">
                 <SideBadge sell={t.direction === 'SHORT'} />
                 <span className="font-medium">{assetName(t.symbol)}</span>
-                <span className="text-slate-400">{tradeResult(t).text}</span>
+                <span className="hidden text-slate-400 sm:inline">{tradeResult(t).text}</span>
                 <span className="ml-auto flex items-center gap-3">
                   <span className={`font-semibold tabular-nums ${moneyTone(Number(t.pnl))}`}>
                     {t.pnl == null ? '' : formatSignedUsd(Number(t.pnl))}
