@@ -1,0 +1,90 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as api from '../api/insightsApi'
+import type { Scorecard } from '../api/insightsTypes'
+import { ScorecardCard } from './ScorecardCard'
+
+const card: Scorecard = {
+  since: '2026-12-04T12:00:00Z',
+  lines: [
+    {
+      symbol: 'ALL',
+      calls: 2,
+      waitingOrLive: 0,
+      missed: 0,
+      wins: 1,
+      losses: 1,
+      winRatePct: 50,
+      tp1Hits: 1,
+      tp2Hits: 0,
+      tp3Hits: 0,
+      pointsWon: 10,
+      pointsLost: -6,
+      netPoints: 4,
+    },
+    {
+      symbol: 'XAUTUSD',
+      calls: 2,
+      waitingOrLive: 0,
+      missed: 0,
+      wins: 1,
+      losses: 1,
+      winRatePct: 50,
+      tp1Hits: 1,
+      tp2Hits: 0,
+      tp3Hits: 0,
+      pointsWon: 10,
+      pointsLost: -6,
+      netPoints: 4,
+    },
+  ],
+  predictions: [
+    {
+      decisionId: 7,
+      symbol: 'XAUTUSD',
+      madeAt: '2026-12-11T10:00:00Z',
+      direction: 'LONG',
+      setupType: 'BREAKOUT',
+      conviction: 3,
+      entry: 3700,
+      stop: 3694,
+      target1: 3710,
+      target2: 3715,
+      target3: 3720,
+      targetPoints: 10,
+      riskPoints: 6,
+      result: 'WIN',
+      bestTarget: 1,
+      points: 10,
+      bestMovePoints: 12,
+      closedAt: '2026-12-11T11:00:00Z',
+    },
+  ],
+}
+
+describe('ScorecardCard', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('shows totals and each call with its outcome, and switches period', async () => {
+    const spy = vi.spyOn(api, 'fetchScorecard').mockResolvedValue(card)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ScorecardCard />
+      </QueryClientProvider>,
+    )
+
+    expect(
+      await screen.findByText('All markets: 2 calls, 1 won, 1 lost (50% win), +4 pts'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Buy Gold at 3,700 · stop 3,694 · TP 3,710 / 3,715 / 3,720'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Won')).toBeInTheDocument()
+    expect(spy).toHaveBeenCalledWith(7)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Today' }))
+    expect(spy).toHaveBeenCalledWith(1)
+  })
+})

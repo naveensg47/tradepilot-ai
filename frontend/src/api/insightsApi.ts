@@ -1,5 +1,5 @@
 import { getAuthJson } from './http'
-import type { DecisionDetail, DecisionOutcome, DecisionSummary } from './insightsTypes'
+import type { DecisionDetail, DecisionOutcome, DecisionSummary, Scorecard } from './insightsTypes'
 
 const INSIGHTS_API = '/api/v1/insights'
 
@@ -31,4 +31,13 @@ export function fetchDecisions(filter: DecisionFilter = {}): Promise<DecisionSum
  */
 export function fetchDecision(id: number): Promise<DecisionDetail> {
   return getAuthJson<DecisionDetail>(`${INSIGHTS_API}/decisions/${id}`)
+}
+
+/**
+ * Fetches the prediction scorecard: every call of the last days and how it turned out.
+ *
+ * @param days 1 to 90
+ */
+export function fetchScorecard(days: number): Promise<Scorecard> {
+  return getAuthJson<Scorecard>(`${INSIGHTS_API}/scorecard?days=${days}`)
 }

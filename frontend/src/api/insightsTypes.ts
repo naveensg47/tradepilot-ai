@@ -188,3 +188,60 @@ export interface DecisionDetail {
   /** Headlines, Fear and Greed and upcoming events the AI read (Phase 3b); null when none. */
   news?: MarketNews | null
 }
+
+/** How one call ended (backend CallResult). */
+export type CallResult = 'WAITING' | 'LIVE' | 'MISSED' | 'WIN' | 'LOSS' | 'FLAT'
+
+/** One call the autopilot made and what happened (GET /api/v1/insights/scorecard). */
+export interface Prediction {
+  decisionId: number
+  symbol: string
+  madeAt: string
+  direction: 'LONG' | 'SHORT'
+  setupType: string
+  conviction: number
+  entry: number
+  stop: number
+  target1: number
+  target2: number
+  target3: number
+  /** TP1's distance from the entry, in points. */
+  targetPoints: number
+  /** The stop's distance from the entry, in points. */
+  riskPoints: number
+  result: CallResult
+  /** Highest target reached, 0 to 3. */
+  bestTarget: number
+  /** Points kept (partial exits included); null until the call ends. */
+  points: number | null
+  /** Furthest move in the call's favour after the entry, in points. */
+  bestMovePoints: number | null
+  closedAt: string | null
+}
+
+/** Totals for one instrument, or "ALL". */
+export interface ScoreLine {
+  symbol: string
+  calls: number
+  waitingOrLive: number
+  missed: number
+  wins: number
+  losses: number
+  /** Null before any call has a result. */
+  winRatePct: number | null
+  tp1Hits: number
+  tp2Hits: number
+  tp3Hits: number
+  pointsWon: number
+  pointsLost: number
+  netPoints: number
+}
+
+/** The prediction scorecard over a period. */
+export interface Scorecard {
+  since: string
+  /** The "ALL" line first, then one per instrument. */
+  lines: ScoreLine[]
+  /** Newest first. */
+  predictions: Prediction[]
+}
