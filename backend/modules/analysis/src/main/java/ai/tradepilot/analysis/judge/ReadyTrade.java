@@ -11,6 +11,7 @@ import java.util.Objects;
  *
  * @param direction long or short
  * @param setupType kind of setup
+ * @param conviction 1 (weak) to 5 (very strong) if the trigger trades
  * @param trigger price at which to enter
  * @param stop stop-loss price
  * @param target1 first target
@@ -22,6 +23,7 @@ import java.util.Objects;
 public record ReadyTrade(
     Direction direction,
     SetupType setupType,
+    int conviction,
     double trigger,
     double stop,
     double target1,
@@ -49,6 +51,7 @@ public record ReadyTrade(
     target2 = target2 > 0 ? target2 : 0;
     target3 = target3 > 0 ? target3 : 0;
     validMinutes = Math.max(5, validMinutes);
+    conviction = Math.max(1, Math.min(5, conviction));
     reason = reason == null ? "" : reason.strip();
   }
 

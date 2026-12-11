@@ -1,11 +1,15 @@
 package ai.tradepilot.signal.ailed;
 
+import ai.tradepilot.analysis.judge.ReadyTrade;
 import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
 import ai.tradepilot.analysis.judge.claude.DailyAiBudget;
+import ai.tradepilot.signal.filter.BusyHoursSettings.Session;
 import ai.tradepilot.signal.style.StyleProfile;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
@@ -32,6 +36,8 @@ public class AiLedRead {
   private final AiLedSettings settings;
   private final Supplier<AiBudgetStatus> budget;
   private final Function<String, String> recentCalls;
+  private final MultiFrameView frames;
+  private final ReadyTradeBook book;
 
   /**
    * The constructor Spring uses.
@@ -39,10 +45,17 @@ public class AiLedRead {
    * @param settings pace, instruments and limits
    * @param budget the daily AI budget
    * @param recentCalls the AI's own track record (daily learning)
+   * @param frames the bigger charts around the entry chart (ADR-0039)
+   * @param book the ready trades code watches (ADR-0039)
    */
   @Autowired
-  public AiLedRead(AiLedSettings settings, DailyAiBudget budget, RecentCalls recentCalls) {
-    this(settings, budget::status, recentCalls::of);
+  public AiLedRead(
+      AiLedSettings settings,
+      DailyAiBudget budget,
+      RecentCalls recentCalls,
+      MultiFrameView frames,
+      ReadyTradeBook book) {
+    this(settings, budget::status, recentCalls::of, frames, book);
   }
 
   /**
@@ -66,9 +79,56 @@ public class AiLedRead {
       AiLedSettings settings,
       Supplier<AiBudgetStatus> budget,
       Function<String, String> recentCalls) {
+    this(settings, budget, recentCalls, null, null);
+  }
+
+  /**
+   * With every collaborator, for tests.
+   *
+   * @param settings pace, instruments and limits
+   * @param budget current spend and limit
+   * @param recentCalls the track record of an instrument as plain lines ("" for none)
+   * @param frames the bigger charts, or {@code null} for none
+   * @param book the ready trades, or {@code null} for none
+   */
+  public AiLedRead(
+      AiLedSettings settings,
+      Supplier<AiBudgetStatus> budget,
+      Function<String, String> recentCalls,
+      MultiFrameView frames,
+      ReadyTradeBook book) {
     this.settings = settings;
     this.budget = budget;
     this.recentCalls = recentCalls;
+    this.frames = frames;
+    this.book = book;
+  }
+
+  /**
+   * The bigger charts around the entry chart as plain lines (ADR-0039).
+   *
+   * @param symbol instrument
+   * @param closeTime close time of the entry candle
+   * @return the lines, or an empty string
+   */
+  public String biggerCharts(String symbol, Instant closeTime) {
+    return frames == null ? "" : frames.describe(symbol, closeTime);
+  }
+
+  /**
+   * Arms a read's ready trades, replacing the instrument's earlier ones (ADR-0039).
+   *
+   * @param symbol instrument
+   * @param decisionId the read
+   * @param ideas the AI's ready trades (possibly empty)
+   * @param atr average candle range at the read
+   * @param price the price at the read
+   */
+  public void arm(
+      String symbol, long decisionId, List<ReadyTrade> ideas, double atr, double price) {
+    if (book != null) {
+      book.arm(symbol, decisionId, ideas, atr, price);
+    }
   }
 
   /**
@@ -81,19 +141,35 @@ public class AiLedRead {
   }
 
   /**
-   * Why the AI does not read this candle itself, or empty when it should.
+   * Why the AI does not read this candle itself, or empty when it should (ADR-0039): every {@link
+   * AiLedSettings#fastEvery()} in the fast windows (market opens), every {@link
+   * AiLedSettings#every()} otherwise, and at once after a candle at least {@link
+   * AiLedSettings#bigCandleAtr()} average ranges tall; always within the budget share.
    *
    * @param symbol instrument symbol
    * @param closeTime close time of the candle that just closed
+   * @param candleRange high minus low of that candle
+   * @param atr average candle range at the close
    * @return the reason not to ask, or empty to ask
    */
-  public Optional<String> notNow(String symbol, Instant closeTime) {
+  public Optional<String> notNow(String symbol, Instant closeTime, double candleRange, double atr) {
     if (!settings.covers(symbol)) {
       return Optional.of("the AI's own read is off for " + symbol);
     }
-    long step = settings.every().toSeconds();
-    if (closeTime.getEpochSecond() % step != 0) {
-      return Optional.of("the AI reads the market itself every %d minutes".formatted(step / 60));
+    boolean bigCandle = atr > 0 && candleRange >= settings.bigCandleAtr() * atr;
+    boolean fast = inFastWindow(closeTime);
+    long step = (fast ? settings.fastEvery() : settings.every()).toSeconds();
+    if (!bigCandle && closeTime.getEpochSecond() % step != 0) {
+      return Optional.of(
+          "the AI reads the market itself every %d minutes%s"
+              .formatted(step / 60, fast ? " in the market opens" : ""));
+    }
+    if (bigCandle) {
+      log.info(
+          "{} candle range {} is {} average ranges: the AI reads the market now",
+          symbol,
+          points(candleRange),
+          points(candleRange / atr));
     }
     AiBudgetStatus status = budget.get();
     if (status != null && status.limitDollars() != null && status.limitDollars().signum() > 0) {
@@ -111,6 +187,35 @@ public class AiLedRead {
       }
     }
     return Optional.empty();
+  }
+
+  /**
+   * Why the AI does not read this candle itself, ignoring candle size (pace and budget only).
+   *
+   * @param symbol instrument symbol
+   * @param closeTime close time of the candle that just closed
+   * @return the reason not to ask, or empty to ask
+   */
+  public Optional<String> notNow(String symbol, Instant closeTime) {
+    return notNow(symbol, closeTime, 0, 0);
+  }
+
+  /**
+   * {@code true} during a fast window (the London or New York open), in each city's own time.
+   *
+   * @param at the moment
+   * @return whether a window is open
+   */
+  public boolean inFastWindow(Instant at) {
+    for (Session s : settings.fastWindows()) {
+      ZonedDateTime local = at.atZone(s.zone());
+      if (s.days().contains(local.getDayOfWeek())
+          && !local.toLocalTime().isBefore(s.open())
+          && local.toLocalTime().isBefore(s.close())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

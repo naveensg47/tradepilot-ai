@@ -107,6 +107,7 @@ class ClaudeSetupJudgeTest {
                     new ClaudeVerdict.Ready(
                         ClaudeVerdict.Side.LONG,
                         ClaudeVerdict.Kind.BREAK_RETEST,
+                        4,
                         3753,
                         3747,
                         3762,
@@ -117,6 +118,7 @@ class ClaudeSetupJudgeTest {
                     new ClaudeVerdict.Ready(
                         ClaudeVerdict.Side.SHORT,
                         ClaudeVerdict.Kind.BREAKOUT,
+                        3,
                         3740,
                         3730,
                         3735,

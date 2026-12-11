@@ -243,6 +243,7 @@ public class ClaudeSetupJudge implements SetupJudge {
                   case NONE -> throw new IllegalArgumentException("no direction");
                 },
                 SetupType.valueOf(r.setupType().name()),
+                r.conviction(),
                 r.triggerPrice(),
                 r.stopPrice(),
                 r.target1Price(),

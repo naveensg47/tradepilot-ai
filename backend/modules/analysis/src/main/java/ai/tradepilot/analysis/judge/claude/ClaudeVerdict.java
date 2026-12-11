@@ -69,6 +69,7 @@ record ClaudeVerdict(
    *
    * @param direction LONG or SHORT
    * @param setupType kind of setup
+   * @param conviction 1 to 5 if the trigger trades
    * @param triggerPrice enter when the price reaches this
    * @param stopPrice stop-loss
    * @param target1Price TP1
@@ -80,6 +81,7 @@ record ClaudeVerdict(
   record Ready(
       @JsonPropertyDescription("LONG or SHORT") Side direction,
       @JsonPropertyDescription("Kind of setup") Kind setupType,
+      @JsonPropertyDescription("Conviction 1 to 5 if the trigger trades") int conviction,
       @JsonPropertyDescription(
               "Enter the moment the price reaches this: just beyond a level for a breakout, at the"
                   + " level for a retest or rejection")

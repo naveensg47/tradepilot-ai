@@ -3,6 +3,7 @@ package ai.tradepilot.signal.pipeline;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -16,6 +17,7 @@ import ai.tradepilot.analysis.indicator.IndicatorSettings;
 import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.judge.AiTradePlan;
 import ai.tradepilot.analysis.judge.JudgeResult;
+import ai.tradepilot.analysis.judge.ReadyTrade;
 import ai.tradepilot.analysis.judge.SetupJudge;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupType;
@@ -37,12 +39,17 @@ import ai.tradepilot.signal.Fixtures;
 import ai.tradepilot.signal.SignalSettings;
 import ai.tradepilot.signal.ailed.AiLedRead;
 import ai.tradepilot.signal.ailed.AiLedSettings;
+import ai.tradepilot.signal.ailed.ArmedTrade;
+import ai.tradepilot.signal.ailed.ReadyTradeBook;
+import ai.tradepilot.signal.ailed.ReadyTradeFirer;
+import ai.tradepilot.signal.ailed.ReadyTradeRepository;
 import ai.tradepilot.signal.candidate.SetupDetector;
 import ai.tradepilot.signal.checklist.ChecklistScorer;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.signal.decision.SetupEvaluator;
+import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.filter.EntryFilters;
 import ai.tradepilot.signal.levels.LevelCalculator;
@@ -79,6 +86,7 @@ class DecisionPipelineOwnReadTest {
   private final TradingStyleService styles = mock(TradingStyleService.class);
   private final SetupDetector detector = mock(SetupDetector.class);
   private final SignalSettings settings = SignalSettings.defaults();
+  private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private List<Candle> history;
   private double close;
   private double atr;
@@ -163,16 +171,107 @@ class DecisionPipelineOwnReadTest {
     verifyNoInteractions(judge);
   }
 
+  @Test
+  void aReadyTradeIsArmedAndFiresWhenThePriceReachesItsTrigger() {
+    ReadyTradeRepository store = mock(ReadyTradeRepository.class);
+    when(store.save(any())).thenAnswer(inv -> inv.<ArmedTrade>getArgument(0).withId(1));
+    when(store.close(anyLong(), any(), any(), any())).thenReturn(true);
+    Clock clock = Clock.fixed(Instant.parse("2026-12-07T10:00:05Z"), ZoneOffset.UTC);
+    ReadyTradeBook book = new ReadyTradeBook(store, clock);
+    double trigger = close + 0.5 * atr;
+    ReadyTrade idea =
+        new ReadyTrade(
+            Direction.LONG,
+            SetupType.BREAKOUT,
+            4,
+            trigger,
+            trigger - 1.5 * atr,
+            trigger + 1.2 * atr,
+            trigger + 2 * atr,
+            trigger + 3 * atr,
+            45,
+            "Buy a break above the range top.");
+    when(judge.judge(any()))
+        .thenReturn(
+            new JudgeResult.Judged(
+                new SetupJudgement(
+                    false,
+                    null,
+                    SetupType.NONE,
+                    1,
+                    "-",
+                    "Waiting for the break.",
+                    List.of(),
+                    null,
+                    null,
+                    List.of(idea)),
+                new AiCallInfo("claude-opus-5-5", 1500, 300, 2000)));
+    AiLedRead read = aiLed(List.of("BTCUSD"), Duration.ofHours(1), book);
+    Decision source = pipeline(read).decide(history.getLast()).orElseThrow();
+    when(decisions.findById(9)).thenReturn(Optional.of(source));
+
+    assertThat(source.skipReason()).isEqualTo(SkipReason.NO_SETUP);
+    assertThat(book.waiting("BTCUSD")).hasSize(1);
+    assertThat(book.onPrice("BTCUSD", close)).isEmpty();
+    List<ArmedTrade> fired = book.onPrice("BTCUSD", trigger + 1);
+    assertThat(fired).hasSize(1);
+
+    ReadyTradeFirer firer =
+        new ReadyTradeFirer(
+            decisions,
+            store,
+            new SetupEvaluator(settings, new LevelCalculator(settings), new PositionSizer()),
+            new ChecklistScorer(),
+            styles,
+            instruments,
+            new MarketHours(new MarketHoursSettings(Map.of())),
+            read,
+            events,
+            clock);
+    Decision signal = firer.fire(fired.getFirst(), trigger + 1).orElseThrow();
+
+    assertThat(signal.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
+    assertThat(signal.signal().conviction()).isEqualTo(4);
+    assertThat(signal.signal().checklist()).isNotNull();
+    assertThat(signal.candleOpenTime().plus(signal.timeframe().duration()))
+        .as("the signal is fresh: its candle closes now")
+        .isEqualTo(Instant.parse("2026-12-07T10:00:05Z"));
+    verify(events)
+        .publishEvent(
+            org.mockito.ArgumentMatchers.<Object>argThat(e -> e instanceof SignalCreatedEvent));
+    verify(store).linkDecision(1, 9);
+  }
+
   /** The pipeline with the AI's own read for the given instruments and pace. */
   private DecisionPipeline pipeline(List<String> symbols, Duration every) {
+    return pipeline(aiLed(symbols, every, null));
+  }
+
+  /** The AI's own read for the given instruments and pace, with a ready-trade book or none. */
+  private static AiLedRead aiLed(List<String> symbols, Duration every, ReadyTradeBook book) {
     AiLedSettings own =
         new AiLedSettings(
             true,
             symbols,
             every,
+            every,
+            List.of(),
+            99,
+            "1h",
+            List.of(),
             new BigDecimal("0.8"),
             Map.of(),
             Map.of("BTCUSD", BigDecimal.TEN));
+    return new AiLedRead(
+        own,
+        () -> new AiBudgetStatus(BigDecimal.valueOf(5), BigDecimal.ONE, 5, BigDecimal.ONE),
+        symbol -> "",
+        null,
+        book);
+  }
+
+  /** The pipeline with the given own read. */
+  private DecisionPipeline pipeline(AiLedRead read) {
     return new DecisionPipeline(
         candles,
         new IndicatorCalculator(IndicatorSettings.defaults()),
@@ -184,16 +283,14 @@ class DecisionPipelineOwnReadTest {
         mock(EventCalendar.class),
         instruments,
         decisions,
-        mock(ApplicationEventPublisher.class),
+        events,
         settings,
         styles,
         detector,
         new MarketHours(new MarketHoursSettings(Map.of())),
         EntryFilters.off(),
         null,
-        new AiLedRead(
-            own,
-            () -> new AiBudgetStatus(BigDecimal.valueOf(5), BigDecimal.ONE, 5, BigDecimal.ONE)),
+        read,
         Clock.fixed(Instant.parse("2026-12-07T10:00:05Z"), ZoneOffset.UTC));
   }
 

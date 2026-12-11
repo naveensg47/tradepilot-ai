@@ -1,0 +1,140 @@
+package ai.tradepilot.signal.ailed;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ai.tradepilot.analysis.judge.ReadyTrade;
+import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.common.domain.Direction;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/** Arming, firing, expiry and replacement of ready trades (ADR-0039). */
+class ReadyTradeBookTest {
+
+  private static final Instant T = Instant.parse("2026-12-11T14:15:00Z");
+
+  private final FakeRepository repository = new FakeRepository();
+  private final MutableClock clock = new MutableClock(T);
+  private final ReadyTradeBook book = new ReadyTradeBook(repository, clock);
+
+  @Test
+  void aBreakoutFiresWhenThePriceRisesToTheTrigger() {
+    book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), 8, 4005);
+
+    assertThat(book.onPrice("XAUTUSD", 4010)).isEmpty();
+    List<ArmedTrade> fired = book.onPrice("XAUTUSD", 4012.5);
+
+    assertThat(fired)
+        .singleElement()
+        .satisfies(t -> assertThat(t.idea().trigger()).isEqualTo(4012));
+    assertThat(repository.status.values()).containsExactly(ReadyTradeStatus.FIRED);
+    assertThat(book.onPrice("XAUTUSD", 4013)).as("fires once").isEmpty();
+  }
+
+  @Test
+  void aRetestBuyFiresWhenThePriceFallsToTheTrigger() {
+    book.arm("XAUTUSD", 1, List.of(longAt(3998, 3992, 4008)), 8, 4005);
+
+    assertThat(book.onPrice("XAUTUSD", 4001)).isEmpty();
+    assertThat(book.onPrice("XAUTUSD", 3997.5)).hasSize(1);
+  }
+
+  @Test
+  void aGapThroughTheStopDropsTheIdea() {
+    book.arm("XAUTUSD", 1, List.of(longAt(3998, 3992, 4008)), 8, 4005);
+
+    assertThat(book.onPrice("XAUTUSD", 3990)).isEmpty();
+    assertThat(repository.status.values()).containsExactly(ReadyTradeStatus.STOPPED_OUT_FIRST);
+  }
+
+  @Test
+  void anIdeaExpires() {
+    book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), 8, 4005);
+    clock.now = T.plus(Duration.ofMinutes(31));
+
+    assertThat(book.onPrice("XAUTUSD", 4013)).isEmpty();
+    assertThat(repository.status.values()).containsExactly(ReadyTradeStatus.EXPIRED);
+  }
+
+  @Test
+  void aNewReadReplacesTheOldIdeas() {
+    book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), 8, 4005);
+    book.arm("XAUTUSD", 2, List.of(), 8, 4006);
+
+    assertThat(book.waiting("XAUTUSD")).isEmpty();
+    assertThat(repository.status.values()).containsExactly(ReadyTradeStatus.REPLACED);
+  }
+
+  @Test
+  void waitingTradesSurviveARestart() {
+    book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), 8, 4005);
+    ReadyTradeBook restarted = new ReadyTradeBook(repository, clock);
+
+    assertThat(restarted.onPrice("XAUTUSD", 4012)).hasSize(1);
+  }
+
+  /** A long idea valid for 30 minutes. */
+  private static ReadyTrade longAt(double trigger, double stop, double target1) {
+    return new ReadyTrade(
+        Direction.LONG, SetupType.BREAKOUT, 3, trigger, stop, target1, 0, 0, 30, "test");
+  }
+
+  /** A clock the test moves. */
+  private static final class MutableClock extends Clock {
+    private Instant now;
+
+    private MutableClock(Instant now) {
+      this.now = now;
+    }
+
+    @Override
+    public ZoneOffset getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(java.time.ZoneId zone) {
+      return this;
+    }
+
+    @Override
+    public Instant instant() {
+      return now;
+    }
+  }
+
+  /** In-memory store. */
+  private static final class FakeRepository implements ReadyTradeRepository {
+    private final List<ArmedTrade> saved = new ArrayList<>();
+    private final Map<Long, ReadyTradeStatus> status = new HashMap<>();
+
+    @Override
+    public ArmedTrade save(ArmedTrade trade) {
+      ArmedTrade stored = trade.withId(saved.size() + 1L);
+      saved.add(stored);
+      return stored;
+    }
+
+    @Override
+    public List<ArmedTrade> findWaiting() {
+      return saved.stream().filter(t -> !status.containsKey(t.id())).toList();
+    }
+
+    @Override
+    public boolean close(long id, ReadyTradeStatus newStatus, String detail, Instant at) {
+      return status.putIfAbsent(id, newStatus) == null;
+    }
+
+    @Override
+    public void linkDecision(long id, long decisionId) {
+      // not needed here
+    }
+  }
+}
