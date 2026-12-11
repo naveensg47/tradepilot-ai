@@ -851,6 +851,32 @@
             },
             "description": "Writes (or rewrites) a day's review now. One AI call inside the daily budget. 400 for today or a future day."
           }
+        },
+        {
+          "name": "Live market inputs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/market-inputs?symbol=XAUTUSD",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "market-inputs"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "XAUTUSD"
+                }
+              ]
+            },
+            "description": "What the AI sees at each read besides the chart (ADR-0047): order book liquidity and walls, dollar index, US 10-year yield, crude, and high-impact news alerts with forecasts."
+          }
         }
       ]
     },
