@@ -26,6 +26,10 @@ export const SKIP_LABELS: Readonly<Record<string, string>> = {
   NO_CODE_SETUP: 'No setup on the chart, so the AI was not asked.',
   INSUFFICIENT_HISTORY: 'Still collecting price history.',
   REGIME_CHAOTIC: 'The market is too jumpy right now, so it stayed out.',
+  MARKET_QUIET:
+    'Market is quiet right now (outside London and New York hours), so the scalp waited.',
+  BIG_PICTURE_DISAGREES:
+    'The bigger trend (1 hour and 4 hour charts) did not agree, so the scalp was skipped. The AI was not asked.',
   AI_UNAVAILABLE: 'The AI was offline, so no trade was considered.',
   NO_SETUP: 'No good trade right now.',
   LOW_CONVICTION: 'A possible trade, but not convincing enough.',

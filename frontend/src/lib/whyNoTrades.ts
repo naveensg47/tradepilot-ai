@@ -1,4 +1,5 @@
 import type { WhyNoTrades } from '../api/autopilotTypes'
+import type { DecisionSummary } from '../api/insightsTypes'
 import { assetName } from './decisions'
 
 /** Short plain label of each candle-close result (SkipReason, or SIGNAL). */
@@ -7,6 +8,8 @@ export const RESULT_LABELS: Readonly<Record<string, string>> = {
   NO_CODE_SETUP: 'No setup on the chart (AI not asked)',
   MARKET_CLOSED: 'Real market closed (weekend)',
   REGIME_CHAOTIC: 'Market too jumpy',
+  MARKET_QUIET: 'Market is quiet right now (outside London/New York hours)',
+  BIG_PICTURE_DISAGREES: 'Against the big picture (1h and 4h trend)',
   INSUFFICIENT_HISTORY: 'Still loading price history',
   AI_UNAVAILABLE: 'AI offline or daily AI budget used up',
   NO_SETUP: 'AI said no to the setup',
@@ -95,4 +98,27 @@ export function headline(view: WhyNoTrades, symbol: string): string {
   const style = view.styles[symbol]
   const styleText = style ? ` (${style.charAt(0)}${style.slice(1).toLowerCase()})` : ''
   return `${assetName(symbol)}${styleText}: ${total} candle${total === 1 ? '' : 's'} checked, ${ideas} trade idea${ideas === 1 ? '' : 's'}`
+}
+
+/** Skip reasons that describe the market right now rather than one candle's chart. */
+const NOW_REASONS: ReadonlySet<string> = new Set([
+  'MARKET_QUIET',
+  'MARKET_CLOSED',
+  'BIG_PICTURE_DISAGREES',
+])
+
+/**
+ * What holds a market back right now, from its newest decision, or null when nothing does
+ * (ADR-0033). For example "Market is quiet right now (outside London and New York hours). Scalps
+ * wait for busy hours; London opens in 5 h".
+ *
+ * @param decisions recent decisions, newest first
+ * @param symbol instrument symbol
+ */
+export function rightNow(decisions: readonly DecisionSummary[], symbol: string): string | null {
+  const latest = decisions.find((d) => d.symbol === symbol)
+  if (!latest?.skipReason || !NOW_REASONS.has(latest.skipReason)) {
+    return null
+  }
+  return latest.headline ?? RESULT_LABELS[latest.skipReason] ?? null
 }

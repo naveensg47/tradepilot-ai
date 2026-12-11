@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchWhyNoTrades } from '../api/autopilotApi'
+import { fetchDecisions } from '../api/insightsApi'
 import { formatUsd } from '../lib/decisions'
-import { CHECK_LABELS, firstBlocker, headline, resultsOf } from '../lib/whyNoTrades'
+import { CHECK_LABELS, firstBlocker, headline, resultsOf, rightNow } from '../lib/whyNoTrades'
 
 /** How far back the report looks, in hours. */
 const HOURS = 72
@@ -12,12 +13,18 @@ const TOP_REASONS = 4
 /**
  * "Why no trades?" (ADR-0029): for the last three days, what happened at each candle close of
  * each market, what the safety checks said about the trade ideas, and the one thing to fix first.
- * It answers the question "why has the autopilot been quiet?" without reading logs or SQL.
+ * It answers the question "why has the autopilot been quiet?" without reading logs or SQL. Under
+ * each market, "Right now" says when it is waiting for busy hours or the big picture (ADR-0033).
  */
 export function WhyNoTradesCard() {
   const report = useQuery({
     queryKey: ['autopilot', 'why-no-trades'],
     queryFn: () => fetchWhyNoTrades(HOURS),
+    refetchInterval: 60_000,
+  })
+  const latest = useQuery({
+    queryKey: ['insights', 'decisions', { limit: 20 }],
+    queryFn: () => fetchDecisions({ limit: 20 }),
     refetchInterval: 60_000,
   })
   const view = report.data
@@ -47,6 +54,11 @@ export function WhyNoTradesCard() {
             {symbols.map((symbol) => (
               <div key={symbol}>
                 <h3 className="font-medium">{headline(view, symbol)}</h3>
+                {rightNow(latest.data ?? [], symbol) && (
+                  <p className="mt-1 rounded bg-sky-500/10 p-1.5 text-xs text-sky-200">
+                    Right now: {rightNow(latest.data ?? [], symbol)}
+                  </p>
+                )}
                 <ul className="mt-1 space-y-0.5 text-sm text-slate-300">
                   {resultsOf(view, symbol)
                     .slice(0, TOP_REASONS)
