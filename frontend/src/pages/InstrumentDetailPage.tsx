@@ -1,12 +1,14 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { fetchTrade, fetchTrades } from '../api/autopilotApi'
 import { fetchDecisions } from '../api/insightsApi'
 import { ApiError } from '../api/http'
 import { fetchMarketContext, fetchMarketNews } from '../api/marketApi'
 import { analyseNow } from '../api/signalsApi'
 import type { ChartTimeframe } from '../api/types'
 import { AnalyseNowPanel } from '../components/AnalyseNowPanel'
+import { BigPictureBadge } from '../components/BigPictureBadge'
 import { CandleChart } from '../components/CandleChart'
 import { MarketContextPanel } from '../components/MarketContextPanel'
 import { NewsPanel } from '../components/NewsPanel'
@@ -26,18 +28,24 @@ import {
 import { decisionLevels, decisionMarkers, plainResult, skipLabel } from '../lib/decisions'
 import { formatAge, formatPriceToTick } from '../lib/format'
 import { instrumentName } from '../lib/instruments'
+import { framesLine } from '../lib/bigPicture'
+import { liveTradeLevels, liveTradeNotes, liveTradeOn, liveTradeZone } from '../lib/liveTrade'
+import { planLine, tradeHeadline } from '../lib/trades'
 
 /** How many candles before the analysed one the green and red plan boxes start. */
 const ZONE_LEAD_CANDLES = 12
 /** Decisions are made once per candle close, so polling every minute is fresh enough until SSE. */
 const DECISION_POLL_MS = 60_000
+/** The trade manager moves stops within seconds, so an open trade is refreshed this often. */
+const LIVE_TRADE_POLL_MS = 5_000
 
 /**
  * Instrument detail (/markets/:symbol): a TradingView-style candle chart (ADR-0017) with a timeframe
  * switch, volume, EMA lines, the AI's decisions marked on their candles and the latest signal's
  * entry, stop and targets drawn as lines; "Analyse now" with the plan shaded on the chart (red stop
  * zone, green target zone, ADR-0029); plus funding and open interest, news and market mood (Phase
- * 3b), and the recent decisions for this instrument.
+ * 3b), and the recent decisions for this instrument. An open trade is drawn live (ADR-0033): entry,
+ * the stop the trade manager moves, targets, and notes such as "Stop moved to break-even".
  */
 export function InstrumentDetailPage() {
   const symbol = (useParams().symbol ?? '').toUpperCase()
@@ -67,12 +75,28 @@ export function InstrumentDetailPage() {
     refetchInterval: DECISION_POLL_MS,
   })
 
+  const trades = useQuery({
+    queryKey: ['autopilot', 'trades', 'live'],
+    queryFn: () => fetchTrades(20),
+    refetchInterval: LIVE_TRADE_POLL_MS,
+  })
+  const liveTrade = useMemo(() => liveTradeOn(trades.data ?? [], symbol), [trades.data, symbol])
+  const liveTradeSteps = useQuery({
+    queryKey: ['autopilot', 'trade', liveTrade?.id],
+    queryFn: () => fetchTrade(liveTrade!.id),
+    enabled: liveTrade !== undefined,
+    refetchInterval: LIVE_TRADE_POLL_MS,
+  })
+
   const list = useMemo(() => decisions.data ?? [], [decisions.data])
   const latest = list[0]
   const latestSignal = list.find((d) => d.outcome === 'SIGNAL')
   const markers = useMemo(
-    () => decisionMarkers(list, timeframe, showSkipped),
-    [list, timeframe, showSkipped],
+    () => [
+      ...decisionMarkers(list, timeframe, showSkipped),
+      ...(liveTrade ? liveTradeNotes(liveTradeSteps.data?.events ?? [], timeframe) : []),
+    ],
+    [list, timeframe, showSkipped, liveTrade, liveTradeSteps.data],
   )
   const analysis = useMutation({
     mutationFn: () => analyseNow(symbol),
@@ -81,21 +105,26 @@ export function InstrumentDetailPage() {
   const plan = analysis.data?.levels ? analysis.data : undefined
   const zone = useMemo<PlanZone | null>(
     () =>
-      plan?.levels
-        ? {
-            // start the boxes a few candles back so they are wide enough to see at a glance
-            from:
-              bucketStart(Date.parse(plan.candleOpenTime) / 1000, timeframe) -
-              ZONE_LEAD_CANDLES * TIMEFRAME_SECONDS[timeframe],
-            entry: plan.levels.entry,
-            stop: plan.levels.stop,
-            target1: plan.levels.target1,
-            lastTarget: plan.levels.target3,
-          }
-        : null,
-    [plan, timeframe],
+      liveTrade && !plan?.levels
+        ? liveTradeZone(liveTrade, timeframe)
+        : plan?.levels
+          ? {
+              // start the boxes a few candles back so they are wide enough to see at a glance
+              from:
+                bucketStart(Date.parse(plan.candleOpenTime) / 1000, timeframe) -
+                ZONE_LEAD_CANDLES * TIMEFRAME_SECONDS[timeframe],
+              entry: plan.levels.entry,
+              stop: plan.levels.stop,
+              target1: plan.levels.target1,
+              lastTarget: plan.levels.target3,
+            }
+          : null,
+    [plan, timeframe, liveTrade],
   )
   const levels = useMemo<ChartLevel[]>(() => {
+    if (liveTrade) {
+      return liveTradeLevels(liveTrade)
+    }
     if (plan?.levels) {
       return [
         { price: plan.levels.entry, title: 'Entry', kind: 'entry' },
@@ -105,7 +134,7 @@ export function InstrumentDetailPage() {
       ]
     }
     return showLevels && latestSignal ? decisionLevels(latestSignal) : []
-  }, [plan, showLevels, latestSignal])
+  }, [plan, showLevels, latestSignal, liveTrade])
   const analysisError = analysis.error
     ? analysis.error instanceof ApiError && analysis.error.detail
       ? analysis.error.detail
@@ -135,6 +164,14 @@ export function InstrumentDetailPage() {
             {formatPriceToTick(ticker?.lastPrice ?? lastClose(bars), tickSize)}
           </span>
           {latest && <RegimeBadge regime={latest.regime} />}
+          <BigPictureBadge
+            trend={analysis.data?.bigPicture?.overall ?? latest?.bigPicture}
+            detail={
+              analysis.data?.bigPicture
+                ? framesLine(analysis.data.bigPicture)
+                : latest?.bigPictureDetail
+            }
+          />
         </div>
       </div>
 
@@ -156,6 +193,19 @@ export function InstrumentDetailPage() {
           <Toggle label="Latest signal levels" checked={showLevels} onChange={setShowLevels} />
         </div>
       </div>
+
+      {liveTrade && (
+        <p
+          className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-100"
+          data-testid="live-trade"
+        >
+          <span className="font-semibold">Live trade: {tradeHeadline(liveTrade)}.</span>{' '}
+          {planLine(liveTrade) ??
+            (liveTrade.status === 'WAITING_FOR_ENTRY'
+              ? 'Waiting for the entry price.'
+              : 'The chart shows its entry, stop and targets.')}
+        </p>
+      )}
 
       <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
         {error && <p className="text-sm text-rose-300">Could not load candles: {error.message}</p>}

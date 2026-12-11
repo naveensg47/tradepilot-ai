@@ -152,7 +152,8 @@ export const EMA_LINES = [
 export interface ChartMarker {
   /** Open time (Unix seconds) of the candle to mark. */
   time: number
-  kind: 'long' | 'short' | 'skip'
+  /** A decision, or a note from the trade manager on an open trade (ADR-0033). */
+  kind: 'long' | 'short' | 'skip' | 'note'
   text: string
 }
 
