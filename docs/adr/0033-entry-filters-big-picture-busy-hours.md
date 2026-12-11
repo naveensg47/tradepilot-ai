@@ -46,6 +46,15 @@ asked. BTC scalps therefore also pause at weekends when it is on.
 The filter stays in the code and is switched on with `tradepilot.signal.busy-hours.enabled: true`;
 revisit once real testnet results show whether quiet-hour scalps lose.
 
+**Amendment 2 (2026-12-11): big picture off by default too.** A replay of real Delta India
+XAUTUSD candles for 9-11 December showed the 1h and 4h trends agreeing on a direction in only 23 of
+61 hours (always up) and mixed in the rest, while gold fell about 150 points and rallied about
+75. Of the 11 trades the 5 minute code setups would have taken, the check would have allowed one.
+Naveen asked for far fewer blocks (a 65-70% win rate is fine), so the check no longer blocks
+(`tradepilot.signal.big-picture.enabled: false`); the "Big picture" badge is still shown and
+stored with every decision. Turn it back on per style once results show scalps against the bigger
+trend lose.
+
 Both filters sit behind `EntryFilters` (Facade), used by the decision pipeline **and** "Analyse
 now", so the button never says "trade" for something the autopilot would refuse. In Analyse now a
 code setup against the big picture is dropped and the AI looks at the chart freely; if the AI then
