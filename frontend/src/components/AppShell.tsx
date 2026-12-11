@@ -7,16 +7,30 @@ import { FeedStatusBadge } from './FeedStatusBadge'
 import { KillSwitchButton } from './KillSwitchButton'
 
 /**
- * Pages in the sidebar, in sitemap order. Per ADR-0011 an entry appears only once its page is
- * built (Positions & Orders since Phase 2c, Strategies & Backtest since Phase 3a).
+ * Pages in the sidebar, most used first (ADR-0041): Home answers "how am I doing", Trades shows
+ * what is running, Markets has the charts. Per ADR-0011 an entry appears only once its page is
+ * built. Each has a small line icon (24×24 SVG path) so the list is quick to scan.
  */
 const NAV_ITEMS = [
-  { to: '/autopilot', label: 'Autopilot' },
-  { to: '/positions', label: 'Positions & Orders' },
-  { to: '/markets', label: 'Markets' },
-  { to: '/insights', label: 'AI Insights' },
-  { to: '/strategies', label: 'Strategies & Backtest' },
-  { to: '/settings', label: 'Settings' },
+  { to: '/', label: 'Home', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
+  { to: '/positions', label: 'Trades', icon: 'M4 7h13l-3-3M20 17H7l3 3' },
+  { to: '/markets', label: 'Markets & charts', icon: 'M4 19V5M4 19h16M8 15l3-4 3 2 5-6' },
+  {
+    to: '/autopilot',
+    label: 'Autopilot',
+    icon: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  },
+  {
+    to: '/insights',
+    label: 'AI Insights',
+    icon: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.5 1 2.5h6c0-1 .4-1.9 1-2.5A6 6 0 0 0 12 3z',
+  },
+  { to: '/strategies', label: 'Strategies', icon: 'M4 20h16M7 16V9M12 16V5M17 16v-4' },
+  {
+    to: '/settings',
+    label: 'Settings',
+    icon: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
+  },
 ] as const
 
 /**
@@ -55,20 +69,33 @@ export function AppShell() {
         </div>
       </header>
       <div className="flex flex-1">
-        <nav aria-label="Main" className="w-48 shrink-0 border-r border-slate-800 p-3">
+        <nav aria-label="Main" className="w-52 shrink-0 border-r border-slate-800 p-3">
           <ul className="sticky top-20 space-y-1">
             {NAV_ITEMS.map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}
+                  end={item.to === '/'}
                   className={({ isActive }) =>
-                    `block rounded-md px-3 py-2 text-sm ${
+                    `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm ${
                       isActive
                         ? 'bg-sky-500/15 font-medium text-sky-200'
                         : 'text-slate-300 hover:bg-slate-800'
                     }`
                   }
                 >
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 24 24"
+                    className="h-4 w-4 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d={item.icon} />
+                  </svg>
                   {item.label}
                 </NavLink>
               </li>
