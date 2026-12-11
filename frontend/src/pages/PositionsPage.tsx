@@ -36,7 +36,7 @@ const STATUS_CLASS = {
 const RESULT_CLASS = { gain: 'text-emerald-300', loss: 'text-rose-300', neutral: 'text-slate-400' }
 
 /**
- * Trades (/positions, Phase 2c; laid out per ADR-0041): the trades the autopilot sent to Delta, each with its
+ * Trades (/positions, Phase 2c; laid out per ADR-0042): the trades the autopilot sent to Delta, each with its
  * plan and result after fees, and, read live from Delta, what is really there now (balance,
  * positions, orders with their stop-loss and take-profit legs). Delta is the source of truth, so
  * the two are shown side by side. Open trades show the trade manager's plan (ADR-0026) and a Close
@@ -57,7 +57,7 @@ export function PositionsPage() {
 const RUNNING: ReadonlySet<Trade['status']> = new Set(['WAITING_FOR_ENTRY', 'OPEN', 'PLACING'])
 
 /**
- * The autopilot's real trades (ADR-0041 layout): totals of the finished ones, then the trades
+ * The autopilot's real trades (ADR-0042 layout): totals of the finished ones, then the trades
  * running now with their live result, then the finished ones as a table, newest first.
  */
 function TradesSection() {
