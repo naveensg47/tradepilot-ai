@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatAge,
+  formatTimeLeft,
   formatCompact,
   formatDelay,
   formatNumber,
@@ -68,5 +69,15 @@ describe('formatDelay', () => {
     expect(formatDelay(null)).toBe('—')
     expect(formatDelay(42.4)).toBe('42 ms')
     expect(formatDelay(1250)).toBe('1.3 s')
+  })
+})
+
+describe('formatTimeLeft', () => {
+  const now = Date.parse('2026-12-11T10:00:00Z')
+  it('counts down to a future time and says now once it passed', () => {
+    expect(formatTimeLeft('2026-12-11T10:00:30Z', now)).toBe('in 30 s')
+    expect(formatTimeLeft('2026-12-11T10:25:00Z', now)).toBe('in 25 min')
+    expect(formatTimeLeft('2026-12-11T11:30:00Z', now)).toBe('in 1 h 30 min')
+    expect(formatTimeLeft('2026-12-11T09:59:00Z', now)).toBe('now')
   })
 })

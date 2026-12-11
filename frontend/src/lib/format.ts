@@ -123,6 +123,29 @@ export function formatAge(iso: string | null, nowMillis = Date.now()): string {
 }
 
 /**
+ * Describes how long until an instant, for example "in 25 min"; "now" once it has passed.
+ *
+ * @param iso ISO-8601 time
+ * @param nowMillis current time, injectable for tests
+ */
+export function formatTimeLeft(iso: string, nowMillis = Date.now()): string {
+  const seconds = Math.round((Date.parse(iso) - nowMillis) / 1000)
+  if (Number.isNaN(seconds)) {
+    return PLACEHOLDER
+  }
+  if (seconds <= 0) {
+    return 'now'
+  }
+  if (seconds < 60) {
+    return `in ${seconds} s`
+  }
+  if (seconds < 3600) {
+    return `in ${Math.floor(seconds / 60)} min`
+  }
+  return `in ${Math.floor(seconds / 3600)} h ${Math.floor((seconds % 3600) / 60)} min`
+}
+
+/**
  * Formats a feed delay for traders: milliseconds below one second, then seconds with one decimal.
  *
  * @param ms delay in milliseconds, or null when unknown

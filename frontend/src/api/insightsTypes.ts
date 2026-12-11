@@ -187,6 +187,69 @@ export interface DecisionDetail {
   checklist?: Checklist | null
   /** Headlines, Fear and Greed and upcoming events the AI read (Phase 3b); null when none. */
   news?: MarketNews | null
+  /** What the chart showed (ADR-0035): structure and key levels; null for older decisions. */
+  priceAction?: PriceActionSnapshot | null
+}
+
+/** Kind of a key price level (backend LevelKind). */
+export type LevelKind =
+  | 'PREVIOUS_DAY_HIGH'
+  | 'PREVIOUS_DAY_LOW'
+  | 'TODAY_HIGH'
+  | 'TODAY_LOW'
+  | 'SWING_HIGH'
+  | 'SWING_LOW'
+  | 'ROUND_NUMBER'
+
+/** A price where the market often turns or breaks (backend KeyLevel). */
+export interface KeyLevel {
+  price: number
+  kind: LevelKind
+}
+
+/** Market structure (backend Structure). */
+export type Structure = 'UP' | 'DOWN' | 'SIDEWAYS'
+
+/**
+ * The price-action read stored with a decision (backend PriceActionSnapshot, ADR-0035). Only the
+ * fields the chart uses are typed strictly; the rest are kept loose so backend additions do not
+ * break the page.
+ */
+export interface PriceActionSnapshot {
+  structure: Structure | null
+  lastSwingHigh: number
+  lastSwingLow: number
+  /** Key levels above the price, nearest first. */
+  above: KeyLevel[]
+  /** Key levels below the price, nearest first. */
+  below: KeyLevel[]
+  atr: number
+  higherTimeframe: string | null
+  higherStructure: Structure | null
+}
+
+/**
+ * A trade the AI has planned but not entered yet: it fires when the price reaches the trigger
+ * (GET /api/v1/insights/ready-trades). Prices are decimal strings; target2 and target3 are "0"
+ * when the AI gave none.
+ */
+export interface ReadyTrade {
+  id: number
+  symbol: string
+  direction: TradeDirection
+  setupType: string
+  /** 1 (low) to 5 (high). */
+  conviction: number
+  triggerPrice: string
+  stopPrice: string
+  target1: string
+  target2: string
+  target3: string
+  /** The AI's reason in plain words. */
+  reason: string
+  createdAt: string
+  expiresAt: string
+  sourceDecisionId: number
 }
 
 /** How one call ended (backend CallResult). */
