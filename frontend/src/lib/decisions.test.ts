@@ -97,7 +97,7 @@ describe('decision helpers', () => {
   it('marks signals, and skipped candles only when asked, on the chart timeframe', () => {
     const tenOClock = Date.parse('2026-12-07T10:00:00Z') / 1000
     expect(decisionMarkers([signal, skipped], '1h', false)).toEqual([
-      { time: tenOClock, kind: 'long', text: '#7 Long' },
+      { time: tenOClock, kind: 'long', text: 'AI buy call #7: Buying: a dip in a steady uptrend.' },
     ])
     const fourHour = decisionMarkers([signal, skipped], '4h', true)
     expect(fourHour.map((m) => m.time)).toEqual([

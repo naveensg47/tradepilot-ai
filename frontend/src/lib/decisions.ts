@@ -196,7 +196,11 @@ export function decisionMarkers(
     .map((d) => ({
       time: bucketStart(Date.parse(d.candleOpenTime) / 1000, timeframe),
       kind: d.outcome === 'SIGNAL' ? (d.direction === 'SHORT' ? 'short' : 'long') : 'skip',
-      text: d.outcome === 'SIGNAL' ? `#${d.id} ${directionLabel(d.direction)}` : '',
+      // Shown in the chart legend when the pointer is on the candle, so it can be a sentence.
+      text:
+        d.outcome === 'SIGNAL'
+          ? `AI ${d.direction === 'SHORT' ? 'sell' : 'buy'} call #${d.id}${d.aiSummary ? `: ${d.aiSummary}` : ''}`
+          : `AI: no trade${d.aiSummary ? `. ${d.aiSummary}` : ''}`,
     }))
 }
 
