@@ -13,6 +13,7 @@ import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.signal.checklist.Checklist;
 import ai.tradepilot.signal.filter.BigPicture;
 import ai.tradepilot.signal.levels.TradeLevels;
+import ai.tradepilot.signal.priceaction.PriceActionSnapshot;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
@@ -48,11 +49,11 @@ public class JdbcDecisionRepository implements DecisionRepository {
       INSERT INTO analysis_run (symbol, timeframe, candle_open_time, decided_at, close_price,
         regime, regime_reason, indicators, market_context, outcome, skip_reason, skip_detail,
         ai_judgement, ai_model, ai_input_tokens, ai_output_tokens, ai_latency_ms, prompt_version,
-        big_picture)
+        big_picture, price_action)
       VALUES (:symbol, :timeframe, :candleOpenTime, :decidedAt, :closePrice,
         :regime, :regimeReason, CAST(:indicators AS JSONB), CAST(:context AS JSONB), :outcome,
         :skipReason, :skipDetail, CAST(:judgement AS JSONB), :aiModel, :aiIn, :aiOut, :aiLatency,
-        :promptVersion, CAST(:bigPicture AS JSONB))
+        :promptVersion, CAST(:bigPicture AS JSONB), CAST(:priceAction AS JSONB))
       """;
 
   private static final String INSERT_SIGNAL =
@@ -198,7 +199,8 @@ public class JdbcDecisionRepository implements DecisionRepository {
         .addValue("aiOut", ai == null ? null : (int) ai.outputTokens(), Types.INTEGER)
         .addValue("aiLatency", ai == null ? null : (int) ai.latencyMillis(), Types.INTEGER)
         .addValue("promptVersion", d.promptVersion(), Types.VARCHAR)
-        .addValue("bigPicture", toJson(d.bigPicture()), Types.VARCHAR);
+        .addValue("bigPicture", toJson(d.bigPicture()), Types.VARCHAR)
+        .addValue("priceAction", toJson(d.priceAction()), Types.VARCHAR);
   }
 
   /** Binds the signal columns. */
@@ -319,7 +321,8 @@ public class JdbcDecisionRepository implements DecisionRepository {
         ai,
         rs.getString("prompt_version"),
         signal,
-        fromJson(rs.getString("big_picture"), BigPicture.class));
+        fromJson(rs.getString("big_picture"), BigPicture.class),
+        fromJson(rs.getString("price_action"), PriceActionSnapshot.class));
   }
 
   /** {@inheritDoc} */

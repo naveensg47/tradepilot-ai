@@ -12,6 +12,7 @@ import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.analysis.regime.RegimeAssessment;
 import ai.tradepilot.analysis.regime.RegimeClassifier;
 import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
@@ -27,6 +28,8 @@ import ai.tradepilot.signal.filter.BigPicture;
 import ai.tradepilot.signal.filter.EntryFilters;
 import ai.tradepilot.signal.levels.TradeLevels;
 import ai.tradepilot.signal.pipeline.MarketHours;
+import ai.tradepilot.signal.priceaction.PriceActionAnalyst;
+import ai.tradepilot.signal.priceaction.PriceActionSnapshot;
 import ai.tradepilot.signal.style.StyleProfile;
 import ai.tradepilot.signal.style.TradingStyleService;
 import java.time.Clock;
@@ -69,6 +72,7 @@ public class LiveAnalysisService {
   private final TradingStyleService styles;
   private final MarketHours marketHours;
   private final EntryFilters filters;
+  private final PriceActionAnalyst priceAction;
   private final SignalSettings settings;
   private final Clock clock;
   private final Map<String, LiveAnalysis> recent = new ConcurrentHashMap<>();
@@ -85,6 +89,7 @@ public class LiveAnalysisService {
    * @param styles each instrument's trading style
    * @param marketHours weekly market closures
    * @param filters busy hours and the big-picture check
+   * @param priceAction price action analyst (ADR-0035)
    * @param settings signal settings
    * @param clock time source
    */
@@ -100,6 +105,7 @@ public class LiveAnalysisService {
       TradingStyleService styles,
       MarketHours marketHours,
       EntryFilters filters,
+      PriceActionAnalyst priceAction,
       SignalSettings settings,
       Clock clock) {
     this.candles = candles;
@@ -113,6 +119,7 @@ public class LiveAnalysisService {
     this.styles = styles;
     this.marketHours = marketHours;
     this.filters = filters;
+    this.priceAction = priceAction;
     this.settings = settings;
     this.clock = clock;
   }
@@ -163,6 +170,9 @@ public class LiveAnalysisService {
     RegimeAssessment regime = regimes.classify(series);
     Result r = new Result(symbol, style, size, last.openTime(), now, regime);
     r.bigPicture = filters.bigPicture(symbol, now).orElse(null);
+    r.priceAction = priceAction.read(symbol, history, now).orElse(null);
+    Optional<DetectedSetup> chart =
+        Optional.ofNullable(r.priceAction).map(PriceActionSnapshot::setup).map(DetectedSetup::of);
 
     Optional<String> closed = marketHours.closedReason(symbol, now);
     if (closed.isPresent()) {
@@ -172,15 +182,16 @@ public class LiveAnalysisService {
     if (quiet.isPresent()) {
       return r.stayOut(quiet.get());
     }
-    if (regime.regime() == MarketRegime.CHAOTIC) {
+    boolean chartTrades = chart.isPresent() && priceAction.settings().tradeChoppyMarkets();
+    if (regime.regime() == MarketRegime.CHAOTIC && !chartTrades) {
       return r.stayOut("The market is too wild right now: " + regime.reason());
     }
 
-    Optional<DetectedSetup> detected = detector.detect(regime.regime(), last, snap, prev);
+    Optional<DetectedSetup> detected =
+        chart.isPresent() ? chart : detector.detect(regime.regime(), last, snap, prev);
     CodeCandidate candidate = null;
     String ruleProblem = null;
-    Optional<String> against =
-        detected.flatMap(d -> filters.bigPictureConflict(style, d.direction(), r.bigPicture));
+    Optional<String> against = detected.flatMap(d -> conflict(style, d, d.direction(), r));
     if (against.isPresent()) {
       // The autopilot would not take this setup; the AI still judges the chart freely.
       ruleProblem = against.get();
@@ -189,22 +200,22 @@ public class LiveAnalysisService {
     if (detected.isPresent()) {
       DetectedSetup d = detected.get();
       r.setup = d;
+      SetupJudgement asIfAgreed =
+          new SetupJudgement(
+              true,
+              d.direction(),
+              d.setupType(),
+              profile.minConviction(),
+              "-",
+              d.reason(),
+              List.of(),
+              null);
       Evaluation pre =
-          evaluator.evaluate(
-              new SetupJudgement(
-                  true,
-                  d.direction(),
-                  d.setupType(),
-                  profile.minConviction(),
-                  "-",
-                  d.reason(),
-                  List.of(),
-                  null),
-              regime.regime(),
-              snap,
-              last.close(),
-              instrument,
-              profile);
+          d.priceAction() != null
+              ? evaluator.evaluatePriceAction(
+                  asIfAgreed, d, last.close(), snap.atr14(), instrument, profile)
+              : evaluator.evaluate(
+                  asIfAgreed, regime.regime(), snap, last.close(), instrument, profile);
       switch (pre) {
         case Evaluation.Accepted a -> {
           r.levels = a.signal().levels();
@@ -236,7 +247,8 @@ public class LiveAnalysisService {
                 context.derivatives(symbol).orElse(null),
                 recentCandles,
                 context.news(symbol),
-                candidate));
+                candidate,
+                r.priceAction == null ? null : r.priceAction.describe()));
     return switch (result) {
       case JudgeResult.Unavailable u -> {
         r.aiUnavailable = u.detail();
@@ -262,12 +274,18 @@ public class LiveAnalysisService {
     if (!ai.trade()) {
       return r.levels != null ? r.watch("The AI holds back: " + plain(ai)) : r.stayOut(plain(ai));
     }
-    Optional<String> against = filters.bigPictureConflict(r.style, ai.direction(), r.bigPicture);
+    Optional<String> against = conflict(r.style, r.setup, ai.direction(), r);
     if (against.isPresent()) {
       r.direction = ai.direction().name();
       return r.watch("The AI likes it, but " + lowerFirst(against.get()));
     }
-    Evaluation e = evaluator.evaluate(ai, regime.regime(), snap, last.close(), instrument, profile);
+    boolean chartPlan =
+        r.setup != null && r.setup.priceAction() != null && r.setup.direction() == ai.direction();
+    Evaluation e =
+        chartPlan
+            ? evaluator.evaluatePriceAction(
+                ai, r.setup, last.close(), snap.atr14(), instrument, profile)
+            : evaluator.evaluate(ai, regime.regime(), snap, last.close(), instrument, profile);
     return switch (e) {
       case Evaluation.Accepted a -> {
         r.levels = a.signal().levels();
@@ -291,6 +309,19 @@ public class LiveAnalysisService {
         yield r.watch("The AI likes it, but a rule says no: " + rej.detail());
       }
     };
+  }
+
+  /**
+   * The big-picture check for a direction: the lighter price action rule when the setup behind it
+   * is a price action setup in that direction (ADR-0035), else the scalp rule (ADR-0033).
+   */
+  private Optional<String> conflict(
+      TradingStyle style, DetectedSetup setup, Direction direction, Result r) {
+    if (setup != null && setup.priceAction() != null && setup.direction() == direction) {
+      return filters.priceActionConflict(
+          style, direction, r.bigPicture, setup.priceAction().reversal());
+    }
+    return filters.bigPictureConflict(style, direction, r.bigPicture);
   }
 
   /** The text with its first letter in lower case, to follow "but". */
@@ -317,6 +348,7 @@ public class LiveAnalysisService {
     private SetupJudgement ai;
     private String aiUnavailable;
     private BigPicture bigPicture;
+    private PriceActionSnapshot priceAction;
 
     /** Starts an answer. */
     Result(
@@ -368,7 +400,8 @@ public class LiveAnalysisService {
           levels,
           ai,
           aiUnavailable,
-          bigPicture);
+          bigPicture,
+          priceAction);
     }
   }
 }

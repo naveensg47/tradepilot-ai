@@ -3,6 +3,7 @@ package ai.tradepilot.signal.live;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.signal.filter.BigPicture;
 import ai.tradepilot.signal.levels.TradeLevels;
+import ai.tradepilot.signal.priceaction.PriceActionSnapshot;
 import java.time.Instant;
 
 /**
@@ -26,6 +27,8 @@ import java.time.Instant;
  * @param aiUnavailable why the AI gave no verdict, or {@code null}
  * @param bigPicture the 1 hour and 4 hour trends for the "Big picture" badge (ADR-0033), or {@code
  *     null}
+ * @param priceAction the price action read (ADR-0035): structure, last candle, key levels and the
+ *     setup, or {@code null} when switched off
  */
 public record LiveAnalysis(
     String symbol,
@@ -43,4 +46,5 @@ public record LiveAnalysis(
     TradeLevels levels,
     SetupJudgement ai,
     String aiUnavailable,
-    BigPicture bigPicture) {}
+    BigPicture bigPicture,
+    PriceActionSnapshot priceAction) {}

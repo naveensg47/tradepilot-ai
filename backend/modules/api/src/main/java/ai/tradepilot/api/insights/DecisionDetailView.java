@@ -10,6 +10,7 @@ import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.SignalTracking;
 import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.priceaction.PriceActionSnapshot;
 import ai.tradepilot.tracker.SignalEvent;
 import java.time.Instant;
 import java.util.List;
@@ -33,6 +34,8 @@ import java.util.List;
  *     a signal made before the score existed
  * @param news headlines, Fear and Greed and upcoming events the AI was shown (Phase 3b); null when
  *     none was available or the decision is older
+ * @param priceAction what the chart showed (ADR-0035): structure, last candle, key levels and the
+ *     setup; null when not read or the decision is older
  */
 public record DecisionDetailView(
     DecisionSummaryView summary,
@@ -47,7 +50,8 @@ public record DecisionDetailView(
     PlanView plan,
     List<TrackerEventView> tracker,
     ChecklistView checklist,
-    NewsView news) {
+    NewsView news,
+    PriceActionSnapshot priceAction) {
 
   /**
    * Converts a decision.
@@ -72,7 +76,8 @@ public record DecisionDetailView(
         d.signal() == null || d.signal().checklist() == null
             ? null
             : ChecklistView.from(d.signal().checklist()),
-        news == null ? null : NewsView.from(d.symbol(), news));
+        news == null ? null : NewsView.from(d.symbol(), news),
+        d.priceAction());
   }
 
   /**
