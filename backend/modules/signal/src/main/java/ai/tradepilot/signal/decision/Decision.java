@@ -7,6 +7,7 @@ import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.signal.filter.BigPicture;
+import ai.tradepilot.signal.priceaction.PriceActionSnapshot;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
@@ -39,6 +40,8 @@ import java.util.Objects;
  * @param signal the trade plan, only for outcome {@code SIGNAL}
  * @param bigPicture the 1 hour and 4 hour trends at the time (ADR-0033), {@code null} when the
  *     analysis stopped before reading them or for decisions stored before V20
+ * @param priceAction the price action read (ADR-0035), {@code null} when switched off, when the
+ *     analysis stopped before reading it, or for decisions stored before V22
  */
 public record Decision(
     Long id,
@@ -58,7 +61,8 @@ public record Decision(
     AiCallInfo aiCall,
     String promptVersion,
     TradeSignal signal,
-    BigPicture bigPicture) {
+    BigPicture bigPicture,
+    PriceActionSnapshot priceAction) {
 
   /** Enforces that a signal has a plan and a skip has a reason. */
   public Decision {
@@ -115,6 +119,53 @@ public record Decision(
         aiCall,
         promptVersion,
         signal,
+        null,
+        null);
+  }
+
+  /**
+   * A decision without a price action read, for code written before ADR-0035.
+   *
+   * @see Decision the field descriptions
+   */
+  public Decision(
+      Long id,
+      String symbol,
+      Timeframe timeframe,
+      Instant candleOpenTime,
+      Instant decidedAt,
+      BigDecimal closePrice,
+      MarketRegime regime,
+      String regimeReason,
+      IndicatorSnapshot indicators,
+      DerivativesStats derivatives,
+      DecisionOutcome outcome,
+      SkipReason skipReason,
+      String skipDetail,
+      SetupJudgement judgement,
+      AiCallInfo aiCall,
+      String promptVersion,
+      TradeSignal signal,
+      BigPicture bigPicture) {
+    this(
+        id,
+        symbol,
+        timeframe,
+        candleOpenTime,
+        decidedAt,
+        closePrice,
+        regime,
+        regimeReason,
+        indicators,
+        derivatives,
+        outcome,
+        skipReason,
+        skipDetail,
+        judgement,
+        aiCall,
+        promptVersion,
+        signal,
+        bigPicture,
         null);
   }
 
@@ -138,6 +189,7 @@ public record Decision(
         aiCall,
         promptVersion,
         signal,
-        bigPicture);
+        bigPicture,
+        priceAction);
   }
 }

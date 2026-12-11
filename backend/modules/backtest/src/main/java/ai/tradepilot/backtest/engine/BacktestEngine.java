@@ -5,6 +5,7 @@ import ai.tradepilot.analysis.indicator.IndicatorSeries;
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.analysis.priceaction.PriceActionReader;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.analysis.regime.RegimeAssessment;
 import ai.tradepilot.analysis.regime.RegimeClassifier;
@@ -25,6 +26,7 @@ import ai.tradepilot.signal.decision.Evaluation;
 import ai.tradepilot.signal.decision.SetupEvaluator;
 import ai.tradepilot.signal.levels.LevelCalculator;
 import ai.tradepilot.signal.levels.TradeLevels;
+import ai.tradepilot.signal.priceaction.PriceActionSettings;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -37,18 +39,20 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
  * Replays stored candles through the autopilot's own rules (ADR-0027).
  *
- * <p>At every signal candle close: a trade idea (from the live code setup detector, ADR-0029, or
- * the AI's recorded signal) goes through the discipline limits ({@link DisciplineRules}), then the
- * signal rules ({@link SetupEvaluator}: counter-trend, reward-to-risk) and is sized on the
- * simulated balance. The entry is a limit order at the close that waits one candle, as the bracket
- * order does. An open trade is managed on the finest stored candles with the trade manager's rules
- * ({@link StopRules}): half off at target 1 and the stop to break-even, a trailing stop at candle
- * closes, a time stop, and an early exit when the idea turns the other way.
+ * <p>At every signal candle close: a trade idea (from the live price action reader, ADR-0035, then
+ * the live code setup detector, ADR-0029, or the AI's recorded signal) goes through the discipline
+ * limits ({@link DisciplineRules}), then the signal rules ({@link SetupEvaluator}: counter-trend,
+ * reward-to-risk) and is sized on the simulated balance. The entry is a limit order at the close
+ * that waits one candle, as the bracket order does. An open trade is managed on the finest stored
+ * candles with the trade manager's rules ({@link StopRules}): half off at target 1 and the stop to
+ * break-even, a trailing stop at candle closes, a time stop, and an early exit when the idea turns
+ * the other way.
  *
  * <p>Candles do not say in which order their high and low came, so the replay is pessimistic: when
  * one candle touches both the stop and a target, the stop wins, and a stop moved during a candle
@@ -64,8 +68,12 @@ public class BacktestEngine {
   private final RegimeClassifier regimes;
   private final PositionSizer sizer;
   private final SetupDetector detector;
+  private final PriceActionReader priceAction;
+  private final int priceActionCandles;
 
   /**
+   * Without price action: indicator setups only, as before ADR-0035.
+   *
    * @param indicators indicator calculator
    * @param regimes regime classifier
    * @param sizer position sizer
@@ -76,10 +84,71 @@ public class BacktestEngine {
       RegimeClassifier regimes,
       PositionSizer sizer,
       SetupDetector detector) {
+    this(indicators, regimes, sizer, detector, null, 0);
+  }
+
+  /**
+   * The constructor Spring uses: price action setups first, as in the live pipeline (ADR-0035).
+   *
+   * @param indicators indicator calculator
+   * @param regimes regime classifier
+   * @param sizer position sizer
+   * @param detector the live code setup detector
+   * @param priceAction the live price action reader
+   * @param settings price action settings (candles per read)
+   */
+  @Autowired
+  public BacktestEngine(
+      IndicatorCalculator indicators,
+      RegimeClassifier regimes,
+      PositionSizer sizer,
+      SetupDetector detector,
+      PriceActionReader priceAction,
+      PriceActionSettings settings) {
+    this(
+        indicators,
+        regimes,
+        sizer,
+        detector,
+        settings.enabled() ? priceAction : null,
+        settings.candles());
+  }
+
+  /** Assigns the collaborators; {@code priceAction} may be {@code null}. */
+  private BacktestEngine(
+      IndicatorCalculator indicators,
+      RegimeClassifier regimes,
+      PositionSizer sizer,
+      SetupDetector detector,
+      PriceActionReader priceAction,
+      int priceActionCandles) {
     this.indicators = indicators;
     this.regimes = regimes;
     this.sizer = sizer;
     this.detector = detector;
+    this.priceAction = priceAction;
+    this.priceActionCandles = priceActionCandles;
+  }
+
+  /**
+   * A replay with price action setups, for tests.
+   *
+   * @param indicators indicator calculator
+   * @param regimes regime classifier
+   * @param sizer position sizer
+   * @param detector the live code setup detector
+   * @param priceAction the price action reader
+   * @param candles candles per read
+   * @return the engine
+   */
+  static BacktestEngine withPriceAction(
+      IndicatorCalculator indicators,
+      RegimeClassifier regimes,
+      PositionSizer sizer,
+      SetupDetector detector,
+      PriceActionReader priceAction,
+      int candles) {
+    return new BacktestEngine(indicators, regimes, sizer, detector, priceAction, candles);
   }
 
   /**
@@ -115,7 +184,7 @@ public class BacktestEngine {
       }
       RegimeAssessment label = labels.get(i);
       IndicatorSnapshot snapshot = series.snapshotAt(i);
-      DetectedSetup idea = idea(in, candle, label, snapshot, series.snapshotAt(i - 1));
+      DetectedSetup idea = idea(in, i, candle, label, snapshot, series.snapshotAt(i - 1));
       run.onSignalClose(candle, snapshot, label, idea, close);
     }
     run.finish();
@@ -137,6 +206,7 @@ public class BacktestEngine {
   /** The trade idea at one candle close, or {@code null}. */
   private DetectedSetup idea(
       BacktestInput in,
+      int index,
       Candle candle,
       RegimeAssessment label,
       IndicatorSnapshot snapshot,
@@ -146,6 +216,14 @@ public class BacktestEngine {
       return recorded == null
           ? null
           : new DetectedSetup(recorded, SetupType.TREND_PULLBACK, "Recorded AI signal");
+    }
+    if (priceAction != null) {
+      List<Candle> window =
+          in.signalCandles().subList(Math.max(0, index + 1 - priceActionCandles), index + 1);
+      var setup = priceAction.read(window).setup();
+      if (setup.isPresent()) {
+        return DetectedSetup.of(setup.get());
+      }
     }
     if (label == null) {
       return null;
@@ -367,8 +445,21 @@ public class BacktestEngine {
       Evaluation evaluation;
       try {
         evaluation =
-            evaluator.evaluate(
-                judgement, regime, snapshot, c.close(), in.instrument(), strategy.targetPoints());
+            idea.priceAction() != null
+                ? evaluator.evaluatePriceAction(
+                    judgement,
+                    idea,
+                    c.close(),
+                    snapshot.atr14(),
+                    in.instrument(),
+                    strategy.targetPoints())
+                : evaluator.evaluate(
+                    judgement,
+                    regime,
+                    snapshot,
+                    c.close(),
+                    in.instrument(),
+                    strategy.targetPoints());
       } catch (IllegalArgumentException e) {
         log.debug("Backtest idea at {} skipped: {}", now, e.getMessage());
         skip("NO_LEVELS");
