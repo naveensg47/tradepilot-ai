@@ -131,7 +131,7 @@ function Tiles({ line }: { line: ScoreLine }) {
 function MarketTable({ lines }: { lines: readonly ScoreLine[] }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm tabular-nums">
+      <table className="w-full text-sm whitespace-nowrap tabular-nums [&_td]:px-1.5 [&_th]:px-1.5">
         <thead className="text-left text-xs text-slate-400">
           <tr>
             <th className="py-1 font-normal">Market</th>
