@@ -42,7 +42,7 @@ const RESULT_CLASS = { gain: 'text-emerald-300', loss: 'text-rose-300', neutral:
 export function PositionsPage() {
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Positions &amp; Orders</h1>
+      <h1 className="text-2xl font-bold">Trades</h1>
       <TradesSection />
       <OnDeltaSection />
     </div>
