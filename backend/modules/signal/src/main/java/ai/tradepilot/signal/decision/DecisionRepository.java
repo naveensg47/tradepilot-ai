@@ -72,6 +72,18 @@ public interface DecisionRepository {
   List<OutcomeCount> countOutcomes(Instant since);
 
   /**
+   * Counts decisions by instrument and result in a window (the nightly review, ADR-0043).
+   * Implementations that keep no history may count from {@code since} only.
+   *
+   * @param since earliest decision time, inclusive
+   * @param until latest decision time, exclusive
+   * @return one row per instrument and result, largest first
+   */
+  default List<OutcomeCount> countOutcomes(Instant since, Instant until) {
+    return countOutcomes(since);
+  }
+
+  /**
    * How many decisions of one instrument ended one way.
    *
    * @param symbol instrument symbol

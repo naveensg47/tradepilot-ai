@@ -57,6 +57,35 @@ class RecentCallsTest {
         .contains("- 3 finished calls");
   }
 
+  @Test
+  void theLatestReviewsLessonsAreListed() {
+    String text =
+        RecentCalls.lessonLines(
+            new ai.tradepilot.signal.review.DailyReview(
+                1L,
+                java.time.LocalDate.of(2026, 12, 11),
+                "Asia/Kolkata",
+                T,
+                T,
+                4,
+                2,
+                2,
+                BigDecimal.ONE,
+                "ok",
+                List.of("Wait for a close below 3,700 before shorting."),
+                true,
+                "report",
+                "facts",
+                "claude-opus-5-5",
+                10,
+                10,
+                T));
+
+    assertThat(text)
+        .contains("lessons you wrote in your review of 2026-12-11")
+        .contains("  - Wait for a close below 3,700 before shorting.");
+  }
+
   /** One call with its result. */
   private static Prediction call(
       String direction, String setup, CallResult result, int best, String points) {

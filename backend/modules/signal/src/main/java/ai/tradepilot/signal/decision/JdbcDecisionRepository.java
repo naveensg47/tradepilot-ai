@@ -176,6 +176,27 @@ public class JdbcDecisionRepository implements DecisionRepository {
         });
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public List<OutcomeCount> countOutcomes(Instant since, Instant until) {
+    return jdbc.query(
+        """
+        SELECT symbol, COALESCE(skip_reason, 'SIGNAL') AS result, count(*) AS n,
+               round(avg(ai_latency_ms)) AS latency
+        FROM analysis_run WHERE decided_at >= :since AND decided_at < :until
+        GROUP BY 1, 2 ORDER BY 1, 3 DESC
+        """,
+        new MapSqlParameterSource("since", utc(since)).addValue("until", utc(until)),
+        (rs, row) -> {
+          long latency = rs.getLong("latency");
+          return new OutcomeCount(
+              rs.getString("symbol"),
+              rs.getString("result"),
+              rs.getLong("n"),
+              rs.wasNull() ? null : latency);
+        });
+  }
+
   /** Binds the analysis_run columns. */
   private MapSqlParameterSource runParams(Decision d) {
     AiCallInfo ai = d.aiCall();
