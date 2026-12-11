@@ -34,16 +34,25 @@ export function AutopilotPage() {
       {status.isPending && <p className="text-slate-400">Loading…</p>}
       {status.error && <p className="text-rose-300">Could not load the autopilot status.</p>}
       {status.data && (
-        <>
-          <StatusCard status={status.data} />
-          <ScorecardCard />
-          <TradingModeCard />
-          <WhyNoTradesCard />
+        // Top row: can it trade, and how much room is left today (ADR-0040 layout).
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className="space-y-2">
+            <StatusCard status={status.data} />
+            <PricesLine status={status.data} />
+          </div>
           <TodayMeters status={status.data} />
-          <PricesLine status={status.data} />
-        </>
+        </div>
       )}
-      <DecisionFeed />
+      <ScorecardCard />
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <DecisionFeed />
+        {status.data && (
+          <div className="space-y-4">
+            <TradingModeCard />
+            <WhyNoTradesCard />
+          </div>
+        )}
+      </div>
       {status.data && <History status={status.data} />}
     </div>
   )
@@ -105,7 +114,7 @@ function TodayMeters({ status }: { status: AutopilotStatus }) {
   const m = status.meters
   const loss = lossToday(m.pnlToday)
   return (
-    <section aria-label="Today" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <section aria-label="Today" className="grid gap-3 sm:grid-cols-2">
       <Meter
         label="Loss today"
         value={`${formatUsd(loss)} of ${formatUsd(m.lossLimit)}`}
@@ -145,9 +154,9 @@ function Meter({
 }) {
   const colour = fraction >= 1 ? 'bg-rose-500' : fraction >= 0.5 ? 'bg-amber-400' : 'bg-emerald-500'
   return (
-    <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+    <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
       <p className="text-xs text-slate-400">{label}</p>
-      <p className="text-sm font-medium text-slate-100">{value}</p>
+      <p className="text-base font-semibold text-slate-100 tabular-nums">{value}</p>
       <div
         role="meter"
         aria-label={label}
@@ -167,7 +176,7 @@ function Meter({
 function PricesLine({ status }: { status: AutopilotStatus }) {
   const l = status.latency
   return (
-    <p className="text-sm text-slate-300">
+    <p className="px-1 text-sm text-slate-300">
       Prices:{' '}
       {l.state === 'HEALTHY' ? (
         <span className="text-emerald-300">on time ({formatDelay(l.p95Ms)} delay)</span>
@@ -207,10 +216,19 @@ function DecisionFeed() {
 /** One signal: taken, or blocked with the reasons. */
 function CheckRow({ check, now }: { check: PreTradeCheck; now: number }) {
   return (
-    <li className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 text-sm">
+    <li className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
+        <span
+          className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+            check.direction === 'SHORT'
+              ? 'bg-rose-500/15 text-rose-300'
+              : 'bg-emerald-500/15 text-emerald-300'
+          }`}
+        >
+          {check.direction === 'SHORT' ? 'Sell' : 'Buy'}
+        </span>
         <Link to={`/insights/${check.decisionId}`} className="font-medium hover:underline">
-          {assetName(check.symbol)} · {check.direction === 'SHORT' ? 'Sell' : 'Buy'}
+          {assetName(check.symbol)}
         </Link>
         <ScoreBadge score={check.checklistScore} />
         <span

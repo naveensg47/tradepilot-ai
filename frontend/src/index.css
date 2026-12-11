@@ -1,5 +1,10 @@
 @import 'tailwindcss';
 
+/* Dark native controls and scrollbars, matching the dark theme (ADR-0040). */
+:root {
+  color-scheme: dark;
+}
+
 /* Short colour flash when a price ticks up or down. */
 @keyframes flash-up {
   from {

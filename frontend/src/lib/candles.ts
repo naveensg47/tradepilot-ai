@@ -157,11 +157,19 @@ export interface ChartMarker {
   text: string
 }
 
-/** A horizontal price line, for example the stop of a signal. */
+/**
+ * A horizontal price line, for example the stop of a signal.
+ *
+ * - entry, stop, target: a trade's own lines (solid entry, dashed stop and targets).
+ * - key: a key level such as yesterday's high (thin dotted grey).
+ * - readyLong, readyShort: a trade the AI is waiting to enter (dashed green or red).
+ */
 export interface ChartLevel {
   price: number
   title: string
-  kind: 'entry' | 'stop' | 'target'
+  kind: 'entry' | 'stop' | 'target' | 'key' | 'readyLong' | 'readyShort'
+  /** Text shown when the pointer rests on the line, for example the AI's reason. */
+  note?: string
 }
 
 /**

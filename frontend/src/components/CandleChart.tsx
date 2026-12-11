@@ -2,11 +2,14 @@ import {
   CandlestickSeries,
   ColorType,
   createChart,
+  CrosshairMode,
   createSeriesMarkers,
   HistogramSeries,
   LineSeries,
   LineStyle,
+  type CandlestickData,
   type IChartApi,
+  type MouseEventParams,
   type IPriceLine,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
@@ -14,7 +17,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ema,
   EMA_LINES,
@@ -24,7 +27,7 @@ import {
   type ChartMarker,
   type PlanZone,
 } from '../lib/candles'
-import { tickDecimals } from '../lib/format'
+import { formatNumber, tickDecimals } from '../lib/format'
 import { PlanZonesPrimitive } from './planZones'
 
 /** Props of {@link CandleChart}. */
@@ -43,11 +46,29 @@ export interface CandleChartProps {
   resetKey: string
   /** CSS height class of the chart area. */
   heightClass?: string
+  /** Name shown at the top left, for example "Gold · 15m". */
+  title?: string
+  /** How many of the newest candles are in view when a chart opens; older ones are a scroll away. */
+  visibleBars?: number
 }
 
 const UP = '#10b981'
 const DOWN = '#f43f5e'
-const LEVEL_COLOURS = { entry: '#38bdf8', stop: DOWN, target: UP } as const
+const GRID = '#1e293b'
+const AXIS = '#334155'
+/** Colour, width and dash of each kind of price line (see ChartLevel). */
+const LEVEL_STYLE = {
+  entry: { color: '#38bdf8', lineWidth: 2, lineStyle: LineStyle.Solid },
+  stop: { color: DOWN, lineWidth: 1, lineStyle: LineStyle.Dashed },
+  target: { color: UP, lineWidth: 1, lineStyle: LineStyle.Dashed },
+  key: { color: '#64748b', lineWidth: 1, lineStyle: LineStyle.Dotted },
+  readyLong: { color: UP, lineWidth: 1, lineStyle: LineStyle.LargeDashed },
+  readyShort: { color: DOWN, lineWidth: 1, lineStyle: LineStyle.LargeDashed },
+} as const
+/** A line counts as hovered when the pointer is this many pixels from it. */
+const HOVER_PX = 6
+/** Width of the hover note in pixels (Tailwind w-72). */
+const NOTE_WIDTH = 288
 const MARKER_STYLE = {
   long: { position: 'belowBar', color: UP, shape: 'arrowUp' },
   short: { position: 'aboveBar', color: DOWN, shape: 'arrowDown' },
@@ -59,9 +80,14 @@ const MARKER_STYLE = {
 const t = (seconds: number) => seconds as UTCTimestamp
 
 /**
- * Candlestick chart in the TradingView style, built on TradingView Lightweight Charts (ADR-0017):
- * candles with a volume pane underneath, optional EMA lines, AI decision markers, horizontal
- * lines for entry, stop and targets, and a shaded plan (red stop zone, green target zone).
+ * Candlestick chart in the TradingView style, built on TradingView Lightweight Charts (ADR-0017,
+ * ADR-0040): candles with a volume pane underneath, optional EMA lines, AI decision markers,
+ * horizontal lines for entry, stop, targets, key levels and the AI's waiting trades, and a shaded
+ * plan (red stop zone, green target zone).
+ *
+ * Like TradingView it shows the hovered candle's open, high, low, close and change at the top left
+ * (the newest candle when the pointer is away), opens zoomed in on the newest candles, and explains
+ * a line (for example why the AI waits to buy there) when the pointer rests on it.
  *
  * The library is imperative, so the chart and its series are created once in an effect and kept in
  * refs; each later effect updates only the part whose input changed. A live price changes only the
@@ -76,7 +102,9 @@ export function CandleChart({
   levels = [],
   zone = null,
   resetKey,
-  heightClass = 'h-[28rem]',
+  heightClass = 'h-[clamp(26rem,62vh,44rem)]',
+  title,
+  visibleBars = 120,
 }: CandleChartProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
@@ -88,6 +116,9 @@ export function CandleChart({
   const zonesRef = useRef<PlanZonesPrimitive | null>(null)
   const drawnRef = useRef<readonly Bar[]>([])
   const pendingFitRef = useRef(true)
+  const levelsRef = useRef<readonly ChartLevel[]>(levels)
+  const markersByTimeRef = useRef(new Map<number, string>())
+  const [hover, setHover] = useState<Hover | null>(null)
 
   // Create the chart once: candles in pane 0, volume in pane 1, one line per EMA period.
   useEffect(() => {
@@ -99,16 +130,23 @@ export function CandleChart({
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' },
         textColor: '#94a3b8',
-        panes: { separatorColor: '#1e293b' },
+        fontSize: 12,
+        panes: { separatorColor: GRID },
       },
-      grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
+      grid: { vertLines: { color: `${GRID}99` }, horzLines: { color: `${GRID}99` } },
+      // Free crosshair (not snapped to closes), dashed like TradingView's.
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: { color: '#64748b', style: LineStyle.Dashed, labelBackgroundColor: AXIS },
+        horzLine: { color: '#64748b', style: LineStyle.Dashed, labelBackgroundColor: AXIS },
+      },
       timeScale: {
         timeVisible: true,
         secondsVisible: false,
-        borderColor: '#334155',
+        borderColor: AXIS,
         rightOffset: 6,
       },
-      rightPriceScale: { borderColor: '#334155' },
+      rightPriceScale: { borderColor: AXIS, scaleMargins: { top: 0.08, bottom: 0.08 } },
     })
     candlesRef.current = chart.addSeries(CandlestickSeries, {
       upColor: UP,
@@ -140,8 +178,38 @@ export function CandleChart({
     candlesRef.current.attachPrimitive(zones)
     zonesRef.current = zones
     chartRef.current = chart
+
+    // Hover: the candle under the pointer for the legend, and a line near the pointer for its note.
+    const onMove = (param: MouseEventParams<Time>) => {
+      const series = candlesRef.current
+      if (!series || !param.point || param.time == null) {
+        setHover(null)
+        return
+      }
+      const bar = param.seriesData.get(series) as CandlestickData<Time> | undefined
+      const y = param.point.y
+      const line = levelsRef.current.find((level) => {
+        const ly = level.note ? series.priceToCoordinate(level.price) : null
+        return ly != null && Math.abs(ly - y) <= HOVER_PX
+      })
+      setHover({
+        bar: bar && 'open' in bar ? bar : null,
+        marker: markersByTimeRef.current.get(Number(param.time)) ?? null,
+        line: line
+          ? {
+              level: line,
+              x: param.point.x,
+              y,
+              // near the right edge the note opens to the left of the pointer
+              flip: param.point.x > (containerRef.current?.clientWidth ?? 0) - NOTE_WIDTH - 24,
+            }
+          : null,
+      })
+    }
+    chart.subscribeCrosshairMove(onMove)
     const emaSeries = emaRefs.current
     return () => {
+      chart.unsubscribeCrosshairMove(onMove)
       chart.remove()
       chartRef.current = null
       candlesRef.current = null
@@ -189,12 +257,21 @@ export function CandleChart({
       candles.setData(bars.map(barOhlc))
       volume.setData(bars.map(volumeBar))
       if (pendingFitRef.current && bars.length > 0) {
-        chartRef.current?.timeScale().fitContent()
+        // Open zoomed in on the newest candles, as TradingView does; older ones are a scroll away.
+        const timeScale = chartRef.current?.timeScale()
+        if (bars.length > visibleBars) {
+          timeScale?.setVisibleLogicalRange({
+            from: bars.length - visibleBars,
+            to: bars.length + 4,
+          })
+        } else {
+          timeScale?.fitContent()
+        }
         pendingFitRef.current = false
       }
     }
     drawnRef.current = bars
-  }, [bars])
+  }, [bars, visibleBars])
 
   // Volume pane on or off.
   useEffect(() => {
@@ -217,18 +294,28 @@ export function CandleChart({
 
   // Decision markers. The library needs them sorted by time.
   useEffect(() => {
+    // Decisions are bare arrows (their text shows in the legend on hover), so labels never pile up;
+    // the trade manager's notes keep their short text on the chart.
     const sorted = [...markers].sort((a, b) => a.time - b.time)
     const drawn: SeriesMarker<Time>[] = sorted.map((m) => ({
       time: t(m.time),
       ...MARKER_STYLE[m.kind],
-      text: m.text,
+      text: m.kind === 'note' ? m.text : undefined,
       size: m.kind === 'skip' || m.kind === 'note' ? 0.5 : 1,
     }))
     markersRef.current?.setMarkers(drawn)
+    const byTime = new Map<number, string>()
+    for (const m of sorted) {
+      if (m.text) {
+        byTime.set(m.time, [byTime.get(m.time), m.text].filter(Boolean).join(' · '))
+      }
+    }
+    markersByTimeRef.current = byTime
   }, [markers])
 
-  // Entry, stop and target lines.
+  // Price lines: the trade's entry, stop and targets, key levels and the AI's waiting trades.
   useEffect(() => {
+    levelsRef.current = levels
     const candles = candlesRef.current
     if (!candles) {
       return
@@ -237,9 +324,7 @@ export function CandleChart({
     levelRefs.current = levels.map((level) =>
       candles.createPriceLine({
         price: level.price,
-        color: LEVEL_COLOURS[level.kind],
-        lineWidth: 1,
-        lineStyle: level.kind === 'entry' ? LineStyle.Solid : LineStyle.Dashed,
+        ...LEVEL_STYLE[level.kind],
         axisLabelVisible: true,
         title: level.title,
       }),
@@ -251,10 +336,113 @@ export function CandleChart({
     zonesRef.current?.setZone(zone)
   }, [zone])
 
-  // Fit the whole history into view once the data for a new instrument or timeframe arrives.
-  // Declared before the data effect, so on the render that brings new bars the flag is already set.
+  const shown = hover?.bar ?? lastOhlc(bars)
+  const decimals = tickSize && Number(tickSize) > 0 ? tickDecimals(tickSize) : 2
+  return (
+    <div className={`relative ${heightClass} w-full`}>
+      <div ref={containerRef} className="h-full w-full" data-testid="candle-chart" />
+      <OhlcLegend title={title} bar={shown} decimals={decimals} marker={hover?.marker ?? null} />
+      {hover?.line && <LineNote hovered={hover.line} />}
+    </div>
+  )
+}
 
-  return <div ref={containerRef} className={`${heightClass} w-full`} data-testid="candle-chart" />
+/** What the pointer is over: a candle, a decision marker on it, and maybe a price line. */
+interface Hover {
+  bar: OhlcValues | null
+  marker: string | null
+  line: HoveredLine | null
+}
+
+/** A price line under the pointer and where to show its note. */
+interface HoveredLine {
+  level: ChartLevel
+  x: number
+  y: number
+  flip: boolean
+}
+
+/** Open, high, low and close of one candle. */
+interface OhlcValues {
+  open: number
+  high: number
+  low: number
+  close: number
+}
+
+/**
+ * TradingView-style legend at the top left: name, then O H L C and the change of the candle under
+ * the pointer, green when it closed up and red when down.
+ */
+function OhlcLegend({
+  title,
+  bar,
+  decimals,
+  marker,
+}: {
+  title?: string
+  bar: OhlcValues | null
+  decimals: number
+  marker: string | null
+}) {
+  const up = bar ? bar.close >= bar.open : true
+  const change = bar ? bar.close - bar.open : 0
+  const pct = bar && bar.open ? (change / bar.open) * 100 : 0
+  const tone = up ? 'text-emerald-300' : 'text-rose-300'
+  const value = (v: number) => formatNumber(v, decimals)
+  return (
+    <div
+      className="pointer-events-none absolute top-1 left-2 z-10 space-y-0.5 text-xs"
+      data-testid="chart-legend"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 font-mono tabular-nums">
+        {title && <span className="font-sans font-semibold text-slate-200">{title}</span>}
+        {bar && (
+          <>
+            <span className="text-slate-500">
+              O <span className={tone}>{value(bar.open)}</span>
+            </span>
+            <span className="text-slate-500">
+              H <span className={tone}>{value(bar.high)}</span>
+            </span>
+            <span className="text-slate-500">
+              L <span className={tone}>{value(bar.low)}</span>
+            </span>
+            <span className="text-slate-500">
+              C <span className={tone}>{value(bar.close)}</span>
+            </span>
+            <span className={tone}>
+              {change >= 0 ? '+' : ''}
+              {value(change)} ({pct >= 0 ? '+' : ''}
+              {pct.toFixed(2)}%)
+            </span>
+          </>
+        )}
+      </div>
+      {marker && <div className="text-amber-200">{marker}</div>}
+    </div>
+  )
+}
+
+/** The note of the price line under the pointer, in a small card beside it. */
+function LineNote({ hovered }: { hovered: HoveredLine }) {
+  const { level, x, y, flip } = hovered
+  return (
+    <div
+      role="tooltip"
+      className="pointer-events-none absolute z-20 w-72 rounded-md border border-slate-700 bg-slate-900/95 px-3 py-2 text-xs text-slate-200 shadow-lg"
+      style={{ left: flip ? Math.max(8, x - NOTE_WIDTH - 14) : x + 14, top: Math.max(8, y + 10) }}
+    >
+      <p className="font-semibold">{level.title}</p>
+      <p className="mt-0.5 text-slate-300">{level.note}</p>
+    </div>
+  )
+}
+
+/** The newest candle's values, for the legend while the pointer is off the chart. */
+function lastOhlc(bars: readonly Bar[]): OhlcValues | null {
+  const last = bars.at(-1)
+  return last ? { open: last.open, high: last.high, low: last.low, close: last.close } : null
 }
 
 /** Volume column of a bar, tinted by the candle's direction. */

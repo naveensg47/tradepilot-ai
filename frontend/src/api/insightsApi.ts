@@ -1,5 +1,11 @@
-import { getAuthJson } from './http'
-import type { DecisionDetail, DecisionOutcome, DecisionSummary, Scorecard } from './insightsTypes'
+import { ApiError, getAuthJson } from './http'
+import type {
+  DecisionDetail,
+  DecisionOutcome,
+  DecisionSummary,
+  ReadyTrade,
+  Scorecard,
+} from './insightsTypes'
 
 const INSIGHTS_API = '/api/v1/insights'
 
@@ -40,4 +46,24 @@ export function fetchDecision(id: number): Promise<DecisionDetail> {
  */
 export function fetchScorecard(days: number): Promise<Scorecard> {
   return getAuthJson<Scorecard>(`${INSIGHTS_API}/scorecard?days=${days}`)
+}
+
+/**
+ * Fetches the trades the AI is waiting to enter on one instrument, oldest first. A backend that
+ * does not have the endpoint yet answers 404; that is read as "no waiting trades", so the chart
+ * simply shows none.
+ *
+ * @param symbol exchange symbol
+ */
+export async function fetchReadyTrades(symbol: string): Promise<ReadyTrade[]> {
+  try {
+    return await getAuthJson<ReadyTrade[]>(
+      `${INSIGHTS_API}/ready-trades?symbol=${encodeURIComponent(symbol)}`,
+    )
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return []
+    }
+    throw error
+  }
 }

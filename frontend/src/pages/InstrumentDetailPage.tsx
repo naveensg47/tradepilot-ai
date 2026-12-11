@@ -2,11 +2,10 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { fetchTrade, fetchTrades } from '../api/autopilotApi'
-import { fetchDecisions } from '../api/insightsApi'
+import { fetchDecision, fetchDecisions, fetchReadyTrades } from '../api/insightsApi'
 import { ApiError } from '../api/http'
 import { fetchMarketContext, fetchMarketNews } from '../api/marketApi'
 import { analyseNow } from '../api/signalsApi'
-import type { ChartTimeframe } from '../api/types'
 import { AnalyseNowPanel } from '../components/AnalyseNowPanel'
 import { BigPictureBadge } from '../components/BigPictureBadge'
 import { CandleChart } from '../components/CandleChart'
@@ -14,9 +13,11 @@ import { MarketContextPanel } from '../components/MarketContextPanel'
 import { NewsPanel } from '../components/NewsPanel'
 import { RegimeBadge } from '../components/RegimeBadge'
 import { DecisionPill } from '../components/DecisionPill'
+import { ReadyTradesPanel } from '../components/ReadyTradesPanel'
 import { TimeframeTabs } from '../components/TimeframeTabs'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { useChartBars } from '../hooks/useChartBars'
+import { useChartTimeframe } from '../hooks/useChartTimeframe'
 import { useInstruments } from '../hooks/useInstruments'
 import {
   bucketStart,
@@ -27,6 +28,7 @@ import {
 } from '../lib/candles'
 import { decisionLevels, decisionMarkers, plainResult, skipLabel } from '../lib/decisions'
 import { formatAge, formatPriceToTick } from '../lib/format'
+import { keyLevelLines, readyTradeLines } from '../lib/chartLevels'
 import { instrumentName } from '../lib/instruments'
 import { framesLine } from '../lib/bigPicture'
 import { liveTradeLevels, liveTradeNotes, liveTradeOn, liveTradeZone } from '../lib/liveTrade'
@@ -38,6 +40,10 @@ const ZONE_LEAD_CANDLES = 12
 const DECISION_POLL_MS = 60_000
 /** The trade manager moves stops within seconds, so an open trade is refreshed this often. */
 const LIVE_TRADE_POLL_MS = 5_000
+/** The AI rereads the market every few minutes and may replace its waiting trades. */
+const READY_TRADES_POLL_MS = 30_000
+/** Candles loaded for the chart: about five days of 15m, so scrolling back has history. */
+const CHART_CANDLES = 500
 
 /**
  * Instrument detail (/markets/:symbol): a TradingView-style candle chart (ADR-0017) with a timeframe
@@ -46,19 +52,25 @@ const LIVE_TRADE_POLL_MS = 5_000
  * zone, green target zone, ADR-0029); plus funding and open interest, news and market mood (Phase
  * 3b), and the recent decisions for this instrument. An open trade is drawn live (ADR-0033): entry,
  * the stop the trade manager moves, targets, and notes such as "Stop moved to break-even".
+ *
+ * Since ADR-0040 the chart also draws the newest key levels (yesterday's high and low, support,
+ * resistance, round numbers) and the AI's waiting trades as dashed lines, explained on hover and
+ * listed under the chart; the timeframe is remembered and opens on 15m.
  */
 export function InstrumentDetailPage() {
   const symbol = (useParams().symbol ?? '').toUpperCase()
   const { book } = useSharedLivePrices()
   const tickSize = useInstruments()[symbol]?.tickSize
   const ticker = book[symbol]?.ticker
-  const [timeframe, setTimeframe] = useState<ChartTimeframe>('1h')
+  const [timeframe, setTimeframe] = useChartTimeframe()
   const [emas, setEmas] = useState<number[]>([20, 50])
   const [showVolume, setShowVolume] = useState(true)
   const [showSkipped, setShowSkipped] = useState(false)
   const [showLevels, setShowLevels] = useState(true)
+  const [showKeyLevels, setShowKeyLevels] = useState(true)
+  const [showReady, setShowReady] = useState(true)
 
-  const { bars, loading, error } = useChartBars(symbol, timeframe, ticker)
+  const { bars, loading, error } = useChartBars(symbol, timeframe, ticker, CHART_CANDLES)
   const context = useQuery({
     queryKey: ['market', 'context', symbol],
     queryFn: () => fetchMarketContext(symbol),
@@ -90,6 +102,19 @@ export function InstrumentDetailPage() {
 
   const list = useMemo(() => decisions.data ?? [], [decisions.data])
   const latest = list[0]
+  // Key levels come with every decision's price-action read; the newest one is current.
+  const latestDetail = useQuery({
+    queryKey: ['insights', 'decision', latest?.id],
+    queryFn: () => fetchDecision(latest!.id),
+    enabled: latest !== undefined,
+    staleTime: Infinity,
+  })
+  const readyTrades = useQuery({
+    queryKey: ['insights', 'ready-trades', symbol],
+    queryFn: () => fetchReadyTrades(symbol),
+    refetchInterval: READY_TRADES_POLL_MS,
+  })
+  const waiting = useMemo(() => readyTrades.data ?? [], [readyTrades.data])
   const latestSignal = list.find((d) => d.outcome === 'SIGNAL')
   const markers = useMemo(
     () => [
@@ -121,20 +146,33 @@ export function InstrumentDetailPage() {
           : null,
     [plan, timeframe, liveTrade],
   )
-  const levels = useMemo<ChartLevel[]>(() => {
+  const tradeLevels = useMemo<ChartLevel[]>(() => {
     if (liveTrade) {
       return liveTradeLevels(liveTrade)
     }
     if (plan?.levels) {
+      const l = plan.levels
       return [
-        { price: plan.levels.entry, title: 'Entry', kind: 'entry' },
-        { price: plan.levels.stop, title: 'Stop-loss', kind: 'stop' },
-        { price: plan.levels.target1, title: 'Target 1', kind: 'target' },
-        { price: plan.levels.target3, title: 'Final target', kind: 'target' },
+        { price: l.entry, title: 'Entry', kind: 'entry' },
+        { price: l.stop, title: 'Stop-loss', kind: 'stop' },
+        { price: l.target1, title: 'TP1', kind: 'target' },
+        ...(l.target2 > 0 && l.target2 !== l.target3
+          ? [{ price: l.target2, title: 'TP2', kind: 'target' } as const]
+          : []),
+        { price: l.target3, title: 'TP3', kind: 'target' },
       ]
     }
     return showLevels && latestSignal ? decisionLevels(latestSignal) : []
   }, [plan, showLevels, latestSignal, liveTrade])
+  const priceAction = latestDetail.data?.priceAction
+  const levels = useMemo<ChartLevel[]>(
+    () => [
+      ...tradeLevels,
+      ...(showKeyLevels ? keyLevelLines(priceAction) : []),
+      ...(showReady ? readyTradeLines(waiting, (p) => formatPriceToTick(p, tickSize)) : []),
+    ],
+    [tradeLevels, showKeyLevels, priceAction, showReady, waiting, tickSize],
+  )
   const analysisError = analysis.error
     ? analysis.error instanceof ApiError && analysis.error.detail
       ? analysis.error.detail
@@ -175,25 +213,6 @@ export function InstrumentDetailPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <TimeframeTabs value={timeframe} onChange={setTimeframe} />
-        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-300">
-          {EMA_LINES.map((line) => (
-            <label key={line.period} className="flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={emas.includes(line.period)}
-                onChange={() => toggleEma(line.period)}
-              />
-              <span style={{ color: line.color }}>EMA {line.period}</span>
-            </label>
-          ))}
-          <Toggle label="Volume" checked={showVolume} onChange={setShowVolume} />
-          <Toggle label="Skipped candles" checked={showSkipped} onChange={setShowSkipped} />
-          <Toggle label="Latest signal levels" checked={showLevels} onChange={setShowLevels} />
-        </div>
-      </div>
-
       {liveTrade && (
         <p
           className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-100"
@@ -207,20 +226,50 @@ export function InstrumentDetailPage() {
         </p>
       )}
 
-      <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-        {error && <p className="text-sm text-rose-300">Could not load candles: {error.message}</p>}
-        {loading && <p className="text-sm text-slate-400">Loading candles…</p>}
-        <CandleChart
-          bars={bars}
-          tickSize={tickSize}
-          emas={emas}
-          showVolume={showVolume}
-          markers={markers}
-          levels={levels}
-          zone={zone}
-          resetKey={`${symbol}:${timeframe}`}
-        />
+      <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-3 py-2">
+          <TimeframeTabs value={timeframe} onChange={setTimeframe} />
+          <div
+            role="group"
+            aria-label="Chart layers"
+            className="flex flex-wrap items-center gap-1.5 text-xs"
+          >
+            {EMA_LINES.map((line) => (
+              <Chip
+                key={line.period}
+                label={`EMA ${line.period}`}
+                colour={line.color}
+                checked={emas.includes(line.period)}
+                onChange={() => toggleEma(line.period)}
+              />
+            ))}
+            <Chip label="Key levels" checked={showKeyLevels} onChange={setShowKeyLevels} />
+            <Chip label="Waiting trades" checked={showReady} onChange={setShowReady} />
+            <Chip label="Latest signal" checked={showLevels} onChange={setShowLevels} />
+            <Chip label="Skipped candles" checked={showSkipped} onChange={setShowSkipped} />
+            <Chip label="Volume" checked={showVolume} onChange={setShowVolume} />
+          </div>
+        </div>
+        {error && (
+          <p className="px-3 pt-2 text-sm text-rose-300">Could not load candles: {error.message}</p>
+        )}
+        {loading && <p className="px-3 pt-2 text-sm text-slate-400">Loading candles…</p>}
+        <div className="p-2">
+          <CandleChart
+            bars={bars}
+            tickSize={tickSize}
+            emas={emas}
+            showVolume={showVolume}
+            markers={markers}
+            levels={levels}
+            zone={zone}
+            title={`${instrumentName(symbol) ?? symbol} · ${timeframe === '1d' ? '1D' : timeframe}`}
+            resetKey={`${symbol}:${timeframe}`}
+          />
+        </div>
       </section>
+
+      {showReady && <ReadyTradesPanel trades={waiting} tickSize={tickSize} />}
 
       <AnalyseNowPanel
         analysis={analysis.data}
@@ -275,19 +324,43 @@ function lastClose(bars: readonly { close: number }[]): string | undefined {
   return last ? String(last.close) : undefined
 }
 
-/** Labelled checkbox. */
-function Toggle({
+/**
+ * A chart layer switch drawn as a pill, like the indicator chips on TradingView. It is a checkbox
+ * underneath, so keyboards and screen readers treat it as one.
+ */
+function Chip({
   label,
   checked,
   onChange,
+  colour,
 }: {
   label: string
   checked: boolean
   onChange: (value: boolean) => void
+  /** Colour of the dot, for lines such as EMAs. */
+  colour?: string
 }) {
   return (
-    <label className="flex items-center gap-1">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label
+      className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 select-none ${
+        checked
+          ? 'border-slate-600 bg-slate-800 text-slate-100'
+          : 'border-slate-800 text-slate-500 hover:text-slate-300'
+      }`}
+    >
+      <input
+        type="checkbox"
+        className="sr-only"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      {colour && (
+        <span
+          aria-hidden
+          className="h-2 w-2 rounded-full"
+          style={{ backgroundColor: checked ? colour : '#475569' }}
+        />
+      )}
       {label}
     </label>
   )
