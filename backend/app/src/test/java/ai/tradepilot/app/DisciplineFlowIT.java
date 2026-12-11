@@ -64,7 +64,7 @@ class DisciplineFlowIT {
             put("/api/v1/discipline")
                 .header("Authorization", bearer)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"values\":{\"riskPct\":2}}"))
+                .content("{\"values\":{\"riskPct\":60}}"))
         .andExpect(status().isBadRequest());
 
     // Resume without a kill is refused; the kill holds even without an exchange key.
