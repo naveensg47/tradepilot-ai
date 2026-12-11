@@ -22,7 +22,7 @@ class StrategyConfigTest {
 
   @Test
   void equalRulesHaveEqualFingerprintsWhateverTheNumberScale() {
-    StrategyConfig same = live.with(overrides(new BigDecimal("0.50"), null));
+    StrategyConfig same = live.with(overrides(new BigDecimal("3.00"), null));
 
     assertThat(same.fingerprint()).isEqualTo(live.fingerprint()).hasSize(16);
   }
@@ -47,7 +47,7 @@ class StrategyConfigTest {
 
   @Test
   void valuesNoLiveSettingCouldHoldAreRefused() {
-    assertThatThrownBy(() -> live.with(overrides(new BigDecimal("2"), null)))
+    assertThatThrownBy(() -> live.with(overrides(new BigDecimal("60"), null)))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> live.with(overrides(null, new BigDecimal("0.1"))))
         .isInstanceOf(IllegalArgumentException.class);

@@ -7,24 +7,25 @@ import java.math.BigDecimal;
  * is stricter (ADR-0014). "Tighten now, loosen tomorrow": a change in the stricter direction
  * applies at once; a change the other way waits for the next daily reset.
  *
- * <p>Defaults are the testnet defaults from the HLD "Discipline layer" table. The upper bounds of
- * risk per trade (1%) and leverage (5x) are hard caps no setting can pass.
+ * <p>Defaults are the testnet defaults. Naveen (2026-12-11, ADR-0038): risk per trade defaults to
+ * 3%, and the trader may set any limit up to 50 (50% risk or daily loss, 50x leverage, 50 trades a
+ * day); the defaults stay sensible, the ranges do not second-guess a manual choice.
  */
 public enum DisciplineSetting {
   /** Daily loss limit in percent of equity at the daily reset. */
-  DAILY_LOSS_PCT("dailyLossPct", "Daily loss limit (% of balance)", false, "3", "0.5", "10", false),
+  DAILY_LOSS_PCT("dailyLossPct", "Daily loss limit (% of balance)", false, "3", "0.5", "50", false),
   /** Most new trades per day. */
-  MAX_TRADES_PER_DAY("maxTradesPerDay", "Trades per day", false, "4", "1", "20", true),
+  MAX_TRADES_PER_DAY("maxTradesPerDay", "Trades per day", false, "4", "1", "50", true),
   /** Most positions open at the same time. */
-  MAX_OPEN_POSITIONS("maxOpenPositions", "Open trades at once", false, "2", "1", "5", true),
+  MAX_OPEN_POSITIONS("maxOpenPositions", "Open trades at once", false, "2", "1", "50", true),
   /** Losses in a row that start a cooldown. */
-  LOSS_STREAK("lossStreak", "Losses in a row before a break", false, "2", "1", "10", true),
+  LOSS_STREAK("lossStreak", "Losses in a row before a break", false, "2", "1", "50", true),
   /** Length of the cooldown in minutes. */
   COOLDOWN_MINUTES("cooldownMinutes", "Break length (minutes)", true, "60", "15", "1440", true),
-  /** Risk per trade in percent of equity; hard cap 1%. */
-  RISK_PCT("riskPct", "Risk per trade (% of balance)", false, "0.5", "0.1", "1", false),
-  /** Largest position as a multiple of equity; hard cap 5x. */
-  MAX_LEVERAGE("maxLeverage", "Maximum leverage", false, "5", "1", "5", false),
+  /** Risk per trade in percent of equity; default 3%, at most 50%. */
+  RISK_PCT("riskPct", "Risk per trade (% of balance)", false, "3", "0.1", "50", false),
+  /** Largest position as a multiple of equity; at most 50x. */
+  MAX_LEVERAGE("maxLeverage", "Maximum leverage", false, "5", "1", "50", false),
   /** Minutes before a high-impact event when new entries stop. */
   BLACKOUT_BEFORE_MINUTES(
       "blackoutBeforeMinutes", "Pause before big news (minutes)", true, "30", "0", "240", true),
@@ -48,7 +49,7 @@ public enum DisciplineSetting {
    * @param higherIsStricter {@code true} if raising the value tightens the rule
    * @param defaultValue testnet default
    * @param min smallest allowed value
-   * @param max largest allowed value (hard cap)
+   * @param max largest allowed value
    * @param whole {@code true} if only whole numbers are allowed
    */
   DisciplineSetting(

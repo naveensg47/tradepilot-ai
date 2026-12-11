@@ -75,11 +75,11 @@ class DisciplineSettingsServiceTest extends DisciplineFixture {
   }
 
   @Test
-  void hardCapsCannotBePassed() {
+  void limitsAboveFiftyCannotBeSet() {
     assertThatThrownBy(
-            () -> service.update(USER, Map.of(DisciplineSetting.RISK_PCT, new BigDecimal("1.5"))))
+            () -> service.update(USER, Map.of(DisciplineSetting.RISK_PCT, new BigDecimal("60"))))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("between 0.1 and 1");
+        .hasMessageContaining("between 0.1 and 50");
     assertThatThrownBy(() ->
             service.update(
                 USER, Map.of(DisciplineSetting.MAX_TRADES_PER_DAY, new BigDecimal("2.5"))))

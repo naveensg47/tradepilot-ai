@@ -7,13 +7,13 @@ import java.math.BigDecimal;
  * left {@code null} keeps the live value. Only the settings a trader most often wants to compare
  * are offered; ranges are checked when the changed {@link StrategyConfig} is built.
  *
- * @param riskPct risk per trade, percent of the balance (0.1-1)
+ * @param riskPct risk per trade, percent of the balance (0.1-50)
  * @param minRewardToRisk smallest room to the opposing swing level, in R
  * @param partialFraction share sold at target 1 (0-1)
- * @param trailAtrMultiple trailing stop distance, in ATR (0.5-10)
+ * @param trailAtrMultiple trailing stop distance, in ATR (0.5-50)
  * @param timeStopBars candles allowed to reach target 1 (1-500)
- * @param maxTradesPerDay entries per day (1-20)
- * @param dailyLossPct daily loss limit, percent (0.5-10)
+ * @param maxTradesPerDay entries per day (1-50)
+ * @param dailyLossPct daily loss limit, percent (0.5-50)
  */
 public record StrategyOverrides(
     BigDecimal riskPct,
