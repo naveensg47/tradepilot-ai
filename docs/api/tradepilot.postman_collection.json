@@ -794,6 +794,63 @@
               }
             }
           ]
+        },
+        {
+          "name": "Daily review (morning report)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/daily-review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "daily-review"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "",
+                  "disabled": true,
+                  "description": "yyyy-MM-dd; newest review when left out"
+                }
+              ]
+            },
+            "description": "The nightly review (ADR-0042): yesterday's numbers, the AI's lessons for today and the morning report. 404 before the first review."
+          }
+        },
+        {
+          "name": "Daily review run now",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/daily-review/run",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "daily-review",
+                "run"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "",
+                  "disabled": true,
+                  "description": "yyyy-MM-dd; yesterday when left out"
+                }
+              ]
+            },
+            "description": "Writes (or rewrites) a day's review now. One AI call inside the daily budget. 400 for today or a future day."
+          }
         }
       ]
     },
