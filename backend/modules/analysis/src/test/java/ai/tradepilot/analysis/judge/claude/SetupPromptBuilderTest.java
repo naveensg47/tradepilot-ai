@@ -17,12 +17,38 @@ class SetupPromptBuilderTest {
   private final SetupPromptBuilder builder = new SetupPromptBuilder();
 
   @Test
-  void systemPromptKeepsPricesAndSizeWithCode() {
+  void systemPromptKeepsSizeWithCodeAndLetsTheAiPlanItsOwnRead() {
     assertThat(builder.systemPrompt())
-        .contains("Never")
-        .contains("give prices, sizes or leverage")
-        .contains("confirm or reject the code candidate")
-        .contains("Name that reason");
+        .contains("Never give sizes or leverage")
+        .contains("confirm or reject it")
+        .contains("Name that reason")
+        .contains("There is no fixed strategy")
+        .contains("give the stop price and the TP1, TP2 and TP3 prices");
+  }
+
+  @Test
+  void ownReadCarriesTheLimitsAndAsksForPrices() {
+    SetupRequest base = ClaudeSetupJudgeTest.request();
+    SetupRequest own =
+        new SetupRequest(
+            base.symbol(),
+            base.timeframe(),
+            base.candleOpenTime(),
+            base.regime(),
+            base.indicators(),
+            base.derivatives(),
+            base.recentCandles(),
+            base.news(),
+            null,
+            "Structure: uptrend",
+            "- stop between 4 and 12 points from the entry");
+
+    String message = builder.userMessage(own);
+
+    assertThat(own.aiLed()).isTrue();
+    assertThat(message)
+        .contains("Your limits (from the trader's settings):\n- stop between 4 and 12 points")
+        .contains("give your stop and TP1, TP2 and TP3 prices");
   }
 
   @Test

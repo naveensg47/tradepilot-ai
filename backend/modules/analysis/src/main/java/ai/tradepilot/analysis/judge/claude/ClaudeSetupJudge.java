@@ -1,6 +1,7 @@
 package ai.tradepilot.analysis.judge.claude;
 
 import ai.tradepilot.analysis.judge.AiCallInfo;
+import ai.tradepilot.analysis.judge.AiTradePlan;
 import ai.tradepilot.analysis.judge.JudgeResult;
 import ai.tradepilot.analysis.judge.SetupJudge;
 import ai.tradepilot.analysis.judge.SetupJudgement;
@@ -214,7 +215,23 @@ public class ClaudeSetupJudge implements SetupJudge {
         clip(verdict.invalidation(), 500),
         clip(verdict.reasoning(), 1500),
         factors,
-        verdict.summary() == null ? null : clip(verdict.summary(), 250));
+        verdict.summary() == null ? null : clip(verdict.summary(), 250),
+        trade ? planOf(verdict) : null);
+  }
+
+  /**
+   * The AI's own prices (prompt v6), or {@code null} when it gave no stop or first target; code
+   * checks the prices before anything trades (ADR-0037).
+   */
+  private static AiTradePlan planOf(ClaudeVerdict verdict) {
+    if (!(verdict.stopPrice() > 0) || !(verdict.target1Price() > 0)) {
+      return null;
+    }
+    return new AiTradePlan(
+        verdict.stopPrice(),
+        verdict.target1Price(),
+        verdict.target2Price(),
+        verdict.target3Price());
   }
 
   /** Builds an unavailable result and logs it at the right level. */

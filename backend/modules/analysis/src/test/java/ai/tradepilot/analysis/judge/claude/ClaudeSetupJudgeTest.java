@@ -70,7 +70,11 @@ class ClaudeSetupJudgeTest {
                 "Close below EMA 50",
                 "Pullback to EMA 20 in an uptrend.",
                 List.of("ADX 31", "RSI 52"),
-                "  Buying: the price dipped in a steady uptrend and buyers are back.  "));
+                "  Buying: the price dipped in a steady uptrend and buyers are back.  ",
+                0,
+                0,
+                0,
+                0));
 
     assertThat(judgement.trade()).isTrue();
     assertThat(judgement.direction()).isEqualTo(Direction.LONG);
@@ -78,6 +82,30 @@ class ClaudeSetupJudgeTest {
     assertThat(judgement.conviction()).isEqualTo(4);
     assertThat(judgement.summary())
         .isEqualTo("Buying: the price dipped in a steady uptrend and buyers are back.");
+    assertThat(judgement.plan()).as("no prices given, so no plan of its own").isNull();
+  }
+
+  @Test
+  void tradeVerdictKeepsTheAisOwnPrices() {
+    SetupJudgement judgement =
+        ClaudeSetupJudge.toJudgement(
+            new ClaudeVerdict(
+                ClaudeVerdict.Decision.TRADE,
+                ClaudeVerdict.Side.SHORT,
+                ClaudeVerdict.Kind.LIQUIDITY_SWEEP,
+                3,
+                "Close back above 3782",
+                "Swept yesterday's high and closed back below with a big red candle.",
+                List.of("PDH 3782 swept", "Dollar firmer"),
+                "Selling: price poked above yesterday's high and got pushed straight back.",
+                3786,
+                3768,
+                3755,
+                3734));
+
+    assertThat(judgement.plan().stop()).isEqualTo(3786);
+    assertThat(judgement.plan().target1()).isEqualTo(3768);
+    assertThat(judgement.plan().target3()).isEqualTo(3734);
   }
 
   @Test
@@ -92,7 +120,11 @@ class ClaudeSetupJudgeTest {
                 "A pullback to EMA 20",
                 "Price is extended.",
                 null,
-                " "));
+                " ",
+                0,
+                0,
+                0,
+                0));
 
     assertThat(judgement.trade()).isFalse();
     assertThat(judgement.direction()).isNull();
@@ -113,7 +145,11 @@ class ClaudeSetupJudgeTest {
                     "x",
                     "y",
                     List.of(),
-                    "z")))
+                    "z",
+                    0,
+                    0,
+                    0,
+                    0)))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

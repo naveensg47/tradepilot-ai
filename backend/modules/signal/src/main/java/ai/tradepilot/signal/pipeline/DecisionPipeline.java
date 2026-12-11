@@ -11,6 +11,7 @@ import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.judge.claude.SetupPromptBuilder;
+import ai.tradepilot.analysis.priceaction.PriceActionSetup;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.analysis.regime.RegimeAssessment;
 import ai.tradepilot.analysis.regime.RegimeClassifier;
@@ -35,6 +36,7 @@ import ai.tradepilot.marketdata.CandleRepository;
 import ai.tradepilot.marketdata.ConditionalOnMarketDataEnabled;
 import ai.tradepilot.marketdata.InstrumentCatalog;
 import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.ailed.AiLedRead;
 import ai.tradepilot.signal.candidate.DetectedSetup;
 import ai.tradepilot.signal.candidate.SetupDetector;
 import ai.tradepilot.signal.checklist.Checklist;
@@ -51,6 +53,8 @@ import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.decision.TradeSignal;
 import ai.tradepilot.signal.filter.BigPicture;
 import ai.tradepilot.signal.filter.EntryFilters;
+import ai.tradepilot.signal.priceaction.PriceActionAnalyst;
+import ai.tradepilot.signal.priceaction.PriceActionSnapshot;
 import ai.tradepilot.signal.style.StyleProfile;
 import ai.tradepilot.signal.style.TradingStyleService;
 import java.math.BigDecimal;
@@ -81,16 +85,26 @@ import org.springframework.stereotype.Service;
  *   <li>skip while the instrument's underlying market is closed (gold at the weekend), no AI call;
  *   <li>Scalp waits for busy hours (London or New York open), no AI call (ADR-0033);
  *   <li>load candles and compute indicators;
- *   <li>label the regime; <b>chaotic means stay out</b>, without an AI call;
+ *   <li>label the regime and read the price action (ADR-0035); <b>chaotic means stay out</b>,
+ *       without an AI call, unless the chart shows a price action setup (big fast moves are where
+ *       sweeps and momentum breaks happen);
  *   <li>read the big picture (1 hour and 4 hour trends, ADR-0033); once code has a candidate, a
  *       scalp against it, or while it is mixed, is skipped without an AI call ({@code
  *       BIG_PICTURE_DISAGREES});
- *   <li>look for a code candidate (pullback, breakout, range reversal) and check its stop and
- *       reward with the style's rules; <b>no candidate means no AI call</b> ({@code NO_CODE_SETUP})
- *       or the rule's own skip reason. When a strategy from the strategy lab is adopted for the
- *       instrument's style (ADR-0031), its own entry rule, fixed stop and target replace these.
- *       When a regime playbook is adopted (ADR-0032), the regime picks its trending or sideways
- *       strategy; a market kind without one means stand aside ({@code PLAYBOOK_STANDS_ASIDE});
+ *   <li>a price action setup (liquidity sweep, break and retest, momentum break, trend
+ *       continuation) comes first, with the chart's own stop and next level; the big picture only
+ *       holds back a continuation-type setup straight against an agreed bigger trend;
+ *   <li>otherwise look for a code candidate (pullback, breakout, range reversal) and check its stop
+ *       and reward with the style's rules; <b>no candidate means no AI call</b> ({@code
+ *       NO_CODE_SETUP}) or the rule's own skip reason. When a strategy from the strategy lab is
+ *       adopted for the instrument's style (ADR-0031), its own entry rule, fixed stop and target
+ *       replace these. When a regime playbook is adopted (ADR-0032), the regime picks its trending
+ *       or sideways strategy; a market kind without one means stand aside ({@code
+ *       PLAYBOOK_STANDS_ASIDE});
+ *   <li>no candidate (or a chaotic market, or a big picture against it) is no longer the end
+ *       (ADR-0037): for an instrument the AI reads itself, at a steady pace (every 15 minutes by
+ *       default) and within its share of the AI budget, the AI reads the levels, candles and news
+ *       and may plan its own trade with its own stop and three targets, which code checks;
  *   <li>fetch funding, open interest, news and sentiment;
  *   <li>ask the AI to confirm or reject the candidate;
  *   <li>apply the code rules again to the AI's verdict: levels, reward-to-risk, size;
@@ -132,6 +146,8 @@ public class DecisionPipeline {
   private final SetupDetector detector;
   private final MarketHours marketHours;
   private final EntryFilters filters;
+  private final PriceActionAnalyst priceAction;
+  private final AiLedRead aiLed;
   private final Clock clock;
 
   /**
@@ -192,7 +208,7 @@ public class DecisionPipeline {
   }
 
   /**
-   * The constructor Spring uses, with the entry filters (ADR-0033).
+   * With the entry filters (ADR-0033) and without price action: for tests written before ADR-0035.
    *
    * @param candles stored candles
    * @param indicators indicator calculator
@@ -210,6 +226,132 @@ public class DecisionPipeline {
    * @param detector code setup detector
    * @param marketHours weekly market closures (gold weekend pause)
    * @param filters busy hours and the big-picture check
+   * @param clock time source
+   */
+  public DecisionPipeline(
+      CandleRepository candles,
+      IndicatorCalculator indicators,
+      RegimeClassifier regimes,
+      MarketContextService context,
+      SetupJudge judge,
+      SetupEvaluator evaluator,
+      ChecklistScorer checklist,
+      EventCalendar calendar,
+      InstrumentCatalog instruments,
+      DecisionRepository decisions,
+      ApplicationEventPublisher events,
+      SignalSettings settings,
+      TradingStyleService styles,
+      SetupDetector detector,
+      MarketHours marketHours,
+      EntryFilters filters,
+      Clock clock) {
+    this(
+        candles,
+        indicators,
+        regimes,
+        context,
+        judge,
+        evaluator,
+        checklist,
+        calendar,
+        instruments,
+        decisions,
+        events,
+        settings,
+        styles,
+        detector,
+        marketHours,
+        filters,
+        null,
+        clock);
+  }
+
+  /**
+   * With price action (ADR-0035) and without the AI's own read: for tests written before ADR-0037.
+   *
+   * @param candles stored candles
+   * @param indicators indicator calculator
+   * @param regimes regime classifier
+   * @param context funding and open interest
+   * @param judge AI setup judge
+   * @param evaluator code rules
+   * @param checklist pre-trade checklist scorer
+   * @param calendar high-impact events for the checklist
+   * @param instruments contract specifications
+   * @param decisions decision store
+   * @param events event publisher
+   * @param settings signal settings
+   * @param styles each instrument's trading style
+   * @param detector code setup detector
+   * @param marketHours weekly market closures (gold weekend pause)
+   * @param filters busy hours and the big-picture check
+   * @param priceAction price action analyst, or {@code null} for none
+   * @param clock time source
+   */
+  public DecisionPipeline(
+      CandleRepository candles,
+      IndicatorCalculator indicators,
+      RegimeClassifier regimes,
+      MarketContextService context,
+      SetupJudge judge,
+      SetupEvaluator evaluator,
+      ChecklistScorer checklist,
+      EventCalendar calendar,
+      InstrumentCatalog instruments,
+      DecisionRepository decisions,
+      ApplicationEventPublisher events,
+      SignalSettings settings,
+      TradingStyleService styles,
+      SetupDetector detector,
+      MarketHours marketHours,
+      EntryFilters filters,
+      PriceActionAnalyst priceAction,
+      Clock clock) {
+    this(
+        candles,
+        indicators,
+        regimes,
+        context,
+        judge,
+        evaluator,
+        checklist,
+        calendar,
+        instruments,
+        decisions,
+        events,
+        settings,
+        styles,
+        detector,
+        marketHours,
+        filters,
+        priceAction,
+        null,
+        clock);
+  }
+
+  /**
+   * The constructor Spring uses, with the entry filters (ADR-0033), price action (ADR-0035) and the
+   * AI's own read (ADR-0037).
+   *
+   * @param candles stored candles
+   * @param indicators indicator calculator
+   * @param regimes regime classifier
+   * @param context funding and open interest
+   * @param judge AI setup judge
+   * @param evaluator code rules
+   * @param checklist pre-trade checklist scorer
+   * @param calendar high-impact events for the checklist
+   * @param instruments contract specifications
+   * @param decisions decision store
+   * @param events event publisher
+   * @param settings signal settings
+   * @param styles each instrument's trading style
+   * @param detector code setup detector
+   * @param marketHours weekly market closures (gold weekend pause)
+   * @param filters busy hours and the big-picture check
+   * @param priceAction price action analyst, or {@code null} for none
+   * @param aiLed the AI's own read, or {@code null} for none
    * @param clock time source
    */
   @Autowired
@@ -230,6 +372,8 @@ public class DecisionPipeline {
       SetupDetector detector,
       MarketHours marketHours,
       EntryFilters filters,
+      PriceActionAnalyst priceAction,
+      AiLedRead aiLed,
       Clock clock) {
     this.candles = candles;
     this.indicators = indicators;
@@ -247,6 +391,8 @@ public class DecisionPipeline {
     this.detector = detector;
     this.marketHours = marketHours;
     this.filters = filters;
+    this.priceAction = priceAction;
+    this.aiLed = aiLed;
     this.clock = clock;
   }
 
@@ -325,11 +471,23 @@ public class DecisionPipeline {
     draft.regime = regime;
     log.info("{} regime {}: {}", symbol, regime.regime(), regime.reason());
     draft.bigPicture = filters.bigPicture(symbol, closeTime).orElse(null);
-    if (regime.regime() == MarketRegime.CHAOTIC) {
+    draft.priceAction =
+        priceAction == null ? null : priceAction.read(symbol, history, closeTime).orElse(null);
+    Optional<DetectedSetup> chart =
+        Optional.ofNullable(draft.priceAction)
+            .map(PriceActionSnapshot::setup)
+            .map(DetectedSetup::of);
+    chart.ifPresent(c -> log.info("{} price action: {} {}", symbol, c.direction(), c.reason()));
+    boolean chaotic = regime.regime() == MarketRegime.CHAOTIC;
+    if (chaotic && (chart.isEmpty() || !priceAction.settings().tradeChoppyMarkets())) {
+      boolean adoptedInForce =
+          styles.adoptedFor(symbol).filter(a -> a.timeframe() == closed.timeframe()).isPresent();
+      Decision chaoticSkip =
+          draft.skip(SkipReason.REGIME_CHAOTIC, "Regime chaotic: " + regime.reason());
       return Optional.of(
-          record(
-              draft.skip(SkipReason.REGIME_CHAOTIC, "Regime chaotic: " + regime.reason()),
-              MarketNews.none()));
+          adoptedInForce
+              ? record(chaoticSkip, MarketNews.none())
+              : ownReadOr(chaoticSkip, draft, history));
     }
 
     TradingStyle style = styles.styleOf(symbol);
@@ -346,6 +504,12 @@ public class DecisionPipeline {
         styles.adoptedFor(symbol).filter(a -> a.timeframe() == closed.timeframe());
     PlaybookRegime slot = PlaybookRegime.ofLabel(regime.regime().name());
     Optional<AdoptedStrategy> adopted = inForce.flatMap(s -> s.forRegime(slot));
+    if (chaotic && inForce.isPresent()) {
+      return Optional.of(
+          record(
+              draft.skip(SkipReason.REGIME_CHAOTIC, "Regime chaotic: " + regime.reason()),
+              MarketNews.none()));
+    }
     if (inForce.isPresent() && adopted.isEmpty()) {
       String detail =
           "Your playbook has no strategy for %s markets, so it stands aside; AI not asked"
@@ -357,19 +521,29 @@ public class DecisionPipeline {
     Candidate candidate =
         adopted.isPresent()
             ? adoptedCandidate(adopted.get(), draft, history, instrument, profile)
-            : styleCandidate(style, series, draft, instrument, profile);
+            : chart.isPresent()
+                ? chartCandidate(chart.get(), draft, instrument, profile)
+                : styleCandidate(style, series, draft, instrument, profile);
     if (candidate.skipped() != null) {
-      return Optional.of(record(candidate.skipped(), MarketNews.none()));
+      return Optional.of(
+          adopted.isPresent()
+              ? record(candidate.skipped(), MarketNews.none())
+              : ownReadOr(candidate.skipped(), draft, history));
     }
     TradeSignal plan = candidate.plan();
     Optional<String> against =
-        filters.bigPictureConflict(style, plan.direction(), draft.bigPicture);
+        candidate.chart() != null
+            ? filters.priceActionConflict(
+                style, plan.direction(), draft.bigPicture, candidate.chart().reversal())
+            : filters.bigPictureConflict(style, plan.direction(), draft.bigPicture);
     if (against.isPresent()) {
       log.info("{} {} candidate held back: {}", symbol, plan.direction(), against.get());
+      Decision heldBack =
+          draft.skip(SkipReason.BIG_PICTURE_DISAGREES, against.get() + "; AI not asked");
       return Optional.of(
-          record(
-              draft.skip(SkipReason.BIG_PICTURE_DISAGREES, against.get() + "; AI not asked"),
-              MarketNews.none()));
+          adopted.isPresent()
+              ? record(heldBack, MarketNews.none())
+              : ownReadOr(heldBack, draft, history));
     }
 
     draft.derivatives = context.derivatives(symbol).orElse(null);
@@ -394,7 +568,8 @@ public class DecisionPipeline {
                 plan.levels().entry(),
                 plan.levels().stop(),
                 plan.levels().target1(),
-                plan.levels().rewardToRisk()));
+                plan.levels().rewardToRisk()),
+            draft.priceAction == null ? null : draft.priceAction.describe());
 
     JudgeResult result = judge.judge(request);
     draft.promptVersion = SetupPromptBuilder.PROMPT_VERSION;
@@ -403,6 +578,108 @@ public class DecisionPipeline {
             ? history.get(history.size() - 1 - OI_PRICE_LOOKBACK).close()
             : null;
     return Optional.of(record(evaluate(draft, result, candidate.rules()), news));
+  }
+
+  /**
+   * The AI's own read (ADR-0037) where code found nothing to ask about: when the instrument is
+   * covered and a read is due, the AI sees the levels, candles, news and the trader's limits and
+   * may plan its own trade, which {@link SetupEvaluator#evaluateAiPlan} checks. Otherwise the
+   * code's skip is stored as before.
+   *
+   * @param skipped the decision code would store
+   * @param draft the facts gathered so far
+   * @param history the candles read for this close
+   * @return the stored decision
+   */
+  private Decision ownReadOr(Decision skipped, Draft draft, List<Candle> history) {
+    if (aiLed == null) {
+      return record(skipped, MarketNews.none());
+    }
+    String symbol = draft.closed.symbol();
+    Instant closeTime = draft.closed.openTime().plus(draft.closed.timeframe().duration());
+    Optional<String> notNow = aiLed.notNow(symbol, closeTime);
+    if (notNow.isPresent()) {
+      log.debug("{} AI's own read not now: {}", symbol, notNow.get());
+      return record(skipped, MarketNews.none());
+    }
+    Instrument instrument;
+    try {
+      instrument = instruments.get(symbol);
+    } catch (RuntimeException e) {
+      log.warn("Instrument {} unavailable: {}", symbol, e.getMessage());
+      return record(skipped, MarketNews.none());
+    }
+    StyleProfile profile = styles.profileOf(symbol);
+    double atr = draft.indicators.atr14();
+    log.info(
+        "{} code found nothing to ask ({}); the AI reads the market itself",
+        symbol,
+        skipped.skipReason());
+    draft.derivatives = context.derivatives(symbol).orElse(null);
+    MarketNews news = context.news(symbol);
+    List<Candle> recent =
+        history.subList(Math.max(0, history.size() - settings.recentCandles()), history.size());
+    String scan =
+        skipped.skipDetail() == null ? "" : skipped.skipDetail().replace("; AI not asked", "");
+    SetupRequest request =
+        new SetupRequest(
+            symbol,
+            draft.closed.timeframe(),
+            draft.closed.openTime(),
+            draft.regime,
+            draft.indicators,
+            draft.derivatives,
+            recent,
+            news,
+            null,
+            draft.priceAction == null ? null : draft.priceAction.describe(),
+            aiLed.brief(symbol, atr, profile)
+                + (scan.isBlank() ? "" : "- code's own scan of this candle: " + scan + "\n"));
+    JudgeResult result = judge.judge(request);
+    draft.promptVersion = SetupPromptBuilder.PROMPT_VERSION;
+    draft.closeBefore =
+        history.size() > OI_PRICE_LOOKBACK
+            ? history.get(history.size() - 1 - OI_PRICE_LOOKBACK).close()
+            : null;
+    BigDecimal minFirst = aiLed.minFirstTarget(symbol, profile);
+    return record(
+        evaluate(
+            draft,
+            result,
+            judgement ->
+                evaluator.evaluateAiPlan(
+                    judgement, draft.closed.close(), atr, instrument, profile, minFirst)),
+        news);
+  }
+
+  /**
+   * A price action candidate (ADR-0035): the chart's setup with its own stop and next level,
+   * checked with the style's limits before any AI call.
+   */
+  private Candidate chartCandidate(
+      DetectedSetup idea, Draft draft, Instrument instrument, StyleProfile profile) {
+    String symbol = draft.closed.symbol();
+    double atr = draft.indicators.atr14();
+    Evaluation precheck =
+        evaluator.evaluatePriceAction(
+            asIfAgreed(idea.direction(), idea.setupType(), idea.reason(), profile),
+            idea,
+            draft.closed.close(),
+            atr,
+            instrument,
+            profile);
+    if (precheck instanceof Evaluation.Rejected r) {
+      log.info("{} price action candidate rejected before AI: {}", symbol, r.detail());
+      return Candidate.skip(draft.skip(r.reason(), idea.reason() + "; " + r.detail()));
+    }
+    return new Candidate(
+        ((Evaluation.Accepted) precheck).signal(),
+        idea.reason(),
+        judgement ->
+            evaluator.evaluatePriceAction(
+                judgement, idea, draft.closed.close(), atr, instrument, profile),
+        null,
+        idea.priceAction());
   }
 
   /**
@@ -443,6 +720,7 @@ public class DecisionPipeline {
                 draft.closed.close(),
                 instrument,
                 profile),
+        null,
         null);
   }
 
@@ -506,6 +784,7 @@ public class DecisionPipeline {
         judgement ->
             evaluator.evaluateAdopted(
                 judgement, direction, draft.closed.close(), instrument, profile, strategy),
+        null,
         null);
   }
 
@@ -678,16 +957,18 @@ public class DecisionPipeline {
    * @param reason why code proposed it, shown to the AI
    * @param rules the code rules for the AI's verdict
    * @param skipped the skip decision when there is nothing to ask, else {@code null}
+   * @param chart the price action setup behind the plan (ADR-0035), else {@code null}
    */
   private record Candidate(
       TradeSignal plan,
       String reason,
       Function<SetupJudgement, Evaluation> rules,
-      Decision skipped) {
+      Decision skipped,
+      PriceActionSetup chart) {
 
     /** A candle with nothing to ask the AI. */
     static Candidate skip(Decision skipped) {
-      return new Candidate(null, null, null, skipped);
+      return new Candidate(null, null, null, skipped, null);
     }
   }
 
@@ -702,6 +983,7 @@ public class DecisionPipeline {
     private String promptVersion;
     private BigDecimal closeBefore;
     private BigPicture bigPicture;
+    private PriceActionSnapshot priceAction;
 
     /** Starts a draft for one closed candle. */
     private Draft(Candle closed) {
@@ -739,7 +1021,8 @@ public class DecisionPipeline {
           aiCall,
           promptVersion,
           signal,
-          bigPicture);
+          bigPicture,
+          priceAction);
     }
   }
 }

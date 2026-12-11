@@ -188,6 +188,32 @@ tradepilot:
           close-time: "17:00"
           open-day: SUNDAY
           open-time: "18:00"
+    # Price action (ADR-0035): reads structure, key levels (yesterday's and today's high/low, major
+    # swings) and candle shapes, and proposes a sweep, break-and-retest, momentum break or trend
+    # continuation with the chart's own stop and next level. It comes before the indicator setups.
+    # trade-choppy-markets lets such a setup trade when the regime is chaotic (big fast days).
+    price-action:
+      enabled: ${TRADEPILOT_PRICE_ACTION:true}
+      candles: 600
+      higher-timeframe: 1h
+      higher-candles: 200
+      trade-choppy-markets: true
+    # The AI's own read (ADR-0037, Naveen 2026-12-11: no fixed strategy, adapt to today's market).
+    # When code finds no setup, the AI still reads levels, candles and news every 15 minutes (aligned
+    # to the clock) and may plan its own trade: stop plus TP1/TP2/TP3, checked by code (stop range
+    # from the style, TP1 at least min-first-target-points, final target >= the style's reward).
+    # Uses at most budget-share of the $5 daily AI budget. Add BTCUSD to symbols if the budget fits.
+    ai-led:
+      enabled: ${TRADEPILOT_AI_LED:true}
+      symbols: [XAUTUSD]
+      every: 15m
+      budget-share: 0.8
+      min-first-target-points:
+        XAUTUSD: 5
+        BTCUSD: 100
+      cost-points:
+        XAUTUSD: 3
+        BTCUSD: 60
     # Entry filters (ADR-0033). Big picture: a scalp is taken only when the 1h and 4h trends both go
     # its way (price and EMA 20 above EMA 50 for up). Every decision still shows the badge.
     # OFF for now (ADR-0033 amendment 2): on real candles for 9-11 Dec 2026 the 1h and 4h trends
@@ -277,7 +303,7 @@ tradepilot:
       enabled: true
       refresh-every: 10m
       max-age: 12h
-      max-headlines: 8
+      max-headlines: 10
       # High-impact calendar events this far ahead are told to the AI.
       event-horizon: 6h
       # Public RSS/Atom feeds, no key. Only titles, links and times are kept.
@@ -288,10 +314,13 @@ tradepilot:
           url: https://cointelegraph.com/rss
         - name: Google News
           url: https://news.google.com/rss/search?q=gold+price+when:1d&hl=en-US&gl=US&ceid=US:en
+        # Gold's macro drivers (ADR-0035): crude oil, the dollar, US yields and the Fed.
+        - name: Google News macro
+          url: https://news.google.com/rss/search?q=(crude+oil+OR+dollar+index+OR+treasury+yields+OR+federal+reserve)+when:1d&hl=en-US&gl=US&ceid=US:en
       # A headline belongs to an instrument when it contains one of these words (whole words).
       keywords:
-        BTCUSD: [bitcoin, btc, crypto, cryptocurrency]
-        XAUTUSD: [gold, bullion, xau, precious metals]
+        BTCUSD: [bitcoin, btc, crypto, cryptocurrency, fed, federal reserve, powell]
+        XAUTUSD: [gold, bullion, xau, precious metals, crude, oil, opec, dollar, dxy, yields, treasury, fed, federal reserve, powell, inflation, cpi]
     # Crypto Fear and Greed Index by alternative.me (free, no key, attribution shown in the UI).
     fear-greed:
       enabled: true

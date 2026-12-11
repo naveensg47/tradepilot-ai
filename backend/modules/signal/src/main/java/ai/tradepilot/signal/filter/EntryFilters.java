@@ -80,6 +80,35 @@ public class EntryFilters {
   }
 
   /**
+   * The big-picture check for a price action setup (ADR-0035). Lighter than {@link
+   * #bigPictureConflict}: a sweep or a structure turn is a reversal by nature and is never blocked,
+   * and a mixed picture blocks nothing, because levels and candles decide in a mixed market. Only a
+   * continuation-type setup straight against an agreed bigger trend is held back.
+   *
+   * @param style the instrument's trading style
+   * @param direction the setup's direction
+   * @param picture the big picture, or {@code null} when not read
+   * @param reversal {@code true} for a sweep or a structure turn
+   * @return why the setup is held back, or empty
+   */
+  public Optional<String> priceActionConflict(
+      TradingStyle style, Direction direction, BigPicture picture, boolean reversal) {
+    if (reversal || !bigPicture.blocks(style) || picture == null) {
+      return Optional.empty();
+    }
+    Trend against = direction == Direction.LONG ? Trend.DOWN : Trend.UP;
+    if (picture.overall() != against) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        "Big picture is %s (%s), so no %s against it"
+            .formatted(
+                picture.overall().plain(),
+                picture.plain(),
+                direction == Direction.LONG ? "buy" : "sell"));
+  }
+
+  /**
    * Returns why a trade goes against the big picture, or empty when it may go ahead (also when the
    * style is not checked or the check is off).
    *
