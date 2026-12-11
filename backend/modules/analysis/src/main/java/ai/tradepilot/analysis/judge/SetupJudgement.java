@@ -19,6 +19,8 @@ import java.util.Objects;
  * @param summary one plain-language sentence for everyday traders, shown first on AI Insights;
  *     {@code null} for decisions made before prompt {@code setup-judge-v2}
  * @param plan the AI's own stop and targets (prompt {@code setup-judge-v6}), or {@code null}
+ * @param readyTrades trades the AI expects may set up soon, armed by code (ADR-0039); empty when
+ *     none
  */
 public record SetupJudgement(
     boolean trade,
@@ -29,7 +31,8 @@ public record SetupJudgement(
     String reasoning,
     List<String> keyFactors,
     String summary,
-    AiTradePlan plan) {
+    AiTradePlan plan,
+    List<ReadyTrade> readyTrades) {
 
   /** Enforces internal consistency, so an invalid verdict can never reach the signal stage. */
   public SetupJudgement {
@@ -47,6 +50,43 @@ public record SetupJudgement(
       throw new IllegalArgumentException("no-trade verdict must not carry a direction");
     }
     plan = trade ? plan : null;
+    readyTrades = readyTrades == null ? List.of() : List.copyOf(readyTrades);
+  }
+
+  /**
+   * A verdict without ready trades, as before ADR-0039.
+   *
+   * @param trade {@code true} when the AI sees a setup worth taking now
+   * @param direction trade direction, {@code null} when {@code trade} is false
+   * @param setupType kind of setup
+   * @param conviction 1 (weak) to 5 (very strong)
+   * @param invalidation what would prove the idea wrong
+   * @param reasoning short explanation
+   * @param keyFactors the few facts that mattered most
+   * @param summary one plain-language sentence, or {@code null}
+   * @param plan the AI's own stop and targets, or {@code null}
+   */
+  public SetupJudgement(
+      boolean trade,
+      Direction direction,
+      SetupType setupType,
+      int conviction,
+      String invalidation,
+      String reasoning,
+      List<String> keyFactors,
+      String summary,
+      AiTradePlan plan) {
+    this(
+        trade,
+        direction,
+        setupType,
+        conviction,
+        invalidation,
+        reasoning,
+        keyFactors,
+        summary,
+        plan,
+        List.of());
   }
 
   /**
