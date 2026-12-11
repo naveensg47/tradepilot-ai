@@ -28,7 +28,7 @@ export function KillSwitchButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-md bg-rose-600 px-3 py-1 text-sm font-semibold text-white hover:bg-rose-500"
+        className="rounded-md bg-rose-600 px-3 py-1 text-sm font-semibold whitespace-nowrap text-white hover:bg-rose-500"
       >
         Stop everything
       </button>

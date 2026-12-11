@@ -138,7 +138,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
     <div className="space-y-2">
       <h2 className="text-lg font-semibold">Finished</h2>
       <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
-        <table className="w-full text-sm tabular-nums">
+        <table className="w-full text-sm whitespace-nowrap tabular-nums">
           <thead className="text-left text-xs text-slate-400">
             <tr className="border-b border-slate-800">
               <th className="px-3 py-2 font-normal">When</th>

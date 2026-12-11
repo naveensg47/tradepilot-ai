@@ -52,3 +52,11 @@ The Trades page (`/positions`) follows the same rules:
 - Prices are rounded to the instrument's tick.
 
 Helpers: `closedSummary` and `closedPoints` in `lib/money.ts`.
+
+## Amendment 2 (2026-12-11): small screens
+Below 1024 px (Tailwind `lg`), the page list becomes a drawer opened by a menu button in the top
+bar. It closes when a page is picked or the dimmed background is tapped, and it starts under the
+top bar so the button stays reachable. On phones the top bar keeps only the menu button, the name
+and "Stop everything". The TESTNET tag, autopilot pill and feed status return from `sm`/`md` up,
+and Sign out moves into the drawer. Tables scroll sideways instead of wrapping numbers. Page
+padding is smaller on phones. The kill switch is reachable on every screen size.
