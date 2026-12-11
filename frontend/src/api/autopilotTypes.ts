@@ -159,7 +159,7 @@ export type ExitReason =
   | 'OTHER'
 
 /** Where the trade manager has an open trade (ADR-0026). */
-export type ManagementStage = 'INITIAL' | 'BREAK_EVEN' | 'TRAILING' | 'EXITING'
+export type ManagementStage = 'INITIAL' | 'BREAK_EVEN' | 'SECURED' | 'TRAILING' | 'EXITING'
 
 /**
  * Which exits the trade manager follows (ADR-0031): STANDARD for the trading style's own trades;
@@ -177,6 +177,10 @@ export interface TradePlan {
   stopNow: string
   /** Target 1: part is taken off here and the stop moves to break-even. */
   target1: string
+  /** Target 2 (ADR-0041 smarter exits); null for older trades or when there is none. */
+  target2?: string | null
+  /** When target 2 was reached and the stop was locked in profit; null until then. */
+  target2HitAt?: string | null
   openContracts: number
   partialContracts: number
   target1HitAt: string | null

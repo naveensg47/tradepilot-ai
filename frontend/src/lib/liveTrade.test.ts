@@ -82,6 +82,31 @@ describe('liveTradeLevels', () => {
     ])
   })
 
+  it('draws target 2 until it is hit, then shows the stop locked in profit', () => {
+    const before = trade({ plan: plan({ target2: '96300' }) })
+    expect(liveTradeLevels(before).map((l) => l.title)).toEqual([
+      'Your entry',
+      'Stop-loss',
+      'Target 1',
+      'Target 2',
+      'Take-profit',
+    ])
+    const secured = trade({
+      plan: plan({
+        stage: 'SECURED',
+        stopNow: '96150',
+        target1HitAt: '2026-12-11T10:20:00Z',
+        target2: '96300',
+        target2HitAt: '2026-12-11T10:40:00Z',
+      }),
+    })
+    expect(liveTradeLevels(secured)).toEqual([
+      { price: 96010, title: 'Your entry', kind: 'entry' },
+      { price: 96150, title: 'Stop (profit locked)', kind: 'stop' },
+      { price: 96400, title: 'Take-profit', kind: 'target' },
+    ])
+  })
+
   it('shows the planned entry and the placed stop while the entry waits', () => {
     const t = trade({ status: 'WAITING_FOR_ENTRY', entryPrice: null, plan: null })
 
