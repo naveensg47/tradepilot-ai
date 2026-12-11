@@ -13,13 +13,34 @@ import java.math.BigDecimal;
  *     when the trading style's own rules made the signal (ADR-0031)
  * @param timeStopBars an adopted strategy's time limit in candles, {@code null} for the standard
  *     plan
+ * @param signalEntry the signal's entry on the analysed market, {@code null} when unknown; when the
+ *     order was moved to the exchange's price (ADR-0034) target 1 moves by the same amount
  */
 public record PlanSeed(
     Timeframe timeframe,
     BigDecimal target1,
     BigDecimal atr,
     BigDecimal breakEvenAtR,
-    Integer timeStopBars) {
+    Integer timeStopBars,
+    BigDecimal signalEntry) {
+
+  /**
+   * A seed without the signal's entry.
+   *
+   * @param timeframe candle size of the signal
+   * @param target1 first target
+   * @param atr ATR of the signal candle, or {@code null}
+   * @param breakEvenAtR an adopted strategy's break-even trigger, or {@code null}
+   * @param timeStopBars an adopted strategy's time limit, or {@code null}
+   */
+  public PlanSeed(
+      Timeframe timeframe,
+      BigDecimal target1,
+      BigDecimal atr,
+      BigDecimal breakEvenAtR,
+      Integer timeStopBars) {
+    this(timeframe, target1, atr, breakEvenAtR, timeStopBars, null);
+  }
 
   /**
    * A seed for the standard plan.
@@ -29,11 +50,25 @@ public record PlanSeed(
    * @param atr ATR of the signal candle, or {@code null}
    */
   public PlanSeed(Timeframe timeframe, BigDecimal target1, BigDecimal atr) {
-    this(timeframe, target1, atr, null, null);
+    this(timeframe, target1, atr, null, null, null);
   }
 
   /** Returns {@code true} when an adopted strategy made the signal. */
   public boolean fromStrategy() {
     return timeStopBars != null;
+  }
+
+  /**
+   * Target 1 moved by the same amount as the order's entry (ADR-0034): the analysed market and the
+   * exchange may trade at slightly different prices, and the order was placed at the exchange's.
+   *
+   * @param plannedEntry the order's entry
+   * @return target 1 on the exchange's prices
+   */
+  public BigDecimal target1For(BigDecimal plannedEntry) {
+    if (signalEntry == null || plannedEntry == null) {
+      return target1;
+    }
+    return target1.add(plannedEntry.subtract(signalEntry));
   }
 }
