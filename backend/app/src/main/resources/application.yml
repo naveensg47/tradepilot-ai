@@ -71,9 +71,13 @@ tradepilot:
         heartbeat-timeout: 35s
         # Channel names differ between Delta hosts and API versions. Each list is tried in order,
         # one channel per subscribe, until Delta accepts a name (ADR-0021). Empty list = feed off.
-        ticker-channels: v2/ticker,ticker
-        top-of-book-channels: ob_l1,l1_orderbook,l2_orderbook,mark_price
-        trade-channels: trades,all_trades
+        # The India testnet refuses every order book channel ("Invalid channel array") and
+        # "trades"/"ticker" ("Use appropriate pod"), so its defaults skip straight to the names it
+        # accepts (ADR-0021 amendment 5). For production set DELTA_WS_TOP_OF_BOOK_CHANNELS to
+        # ob_l1,l1_orderbook,l2_orderbook,mark_price so the faster order book wins where offered.
+        ticker-channels: ${DELTA_WS_TICKER_CHANNELS:v2/ticker,ticker}
+        top-of-book-channels: ${DELTA_WS_TOP_OF_BOOK_CHANNELS:mark_price}
+        trade-channels: ${DELTA_WS_TRADE_CHANNELS:all_trades,trades}
         subscribe-timeout: 3s
         # Reconnect if heartbeats arrive but no price data for this long (lost subscription).
         data-timeout: 30s
