@@ -47,3 +47,13 @@ might happen (waiting trades), then what already happened (calls, closed trades)
   the answer in the cache, so the card updates without a second request.
 - `lib/liveTrade.ts` draws Target 2 until it is hit. `SECURED` (target 2 reached, stop locked in
   profit) gets its own stop label and plan sentence. Backend: ADR-0041 smarter exits.
+
+## 6. Thumbs up/down on AI calls (backend ADR-0046)
+- `api/insightsApi.ts`: `fetchCallFeedback` (404 counts as none), `saveCallFeedback` (PUT) and
+  `deleteCallFeedback`.
+- `hooks/useCallFeedback.ts`: one shared query turned into a `Map` by decision id with `select`.
+  Every view reads the same cache.
+- `components/CallFeedbackButtons.tsx`: pressing the active thumb again removes the rating. After
+  saving, `setQueryData` updates the shared list, so the Autopilot card, the Insights list (👍/👎
+  mark) and the decision panel all change at once with no refetch. This is the same "write the
+  server's answer into the cache" pattern as the morning report.

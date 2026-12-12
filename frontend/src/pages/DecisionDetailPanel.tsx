@@ -18,6 +18,7 @@ import { BigPictureBadge } from '../components/BigPictureBadge'
 import { RegimeBadge } from '../components/RegimeBadge'
 import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
+import { CallFeedbackButtons } from '../components/CallFeedbackButtons'
 import { DecisionPill } from '../components/DecisionPill'
 import {
   assetName,
@@ -95,6 +96,13 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
         {summary.outcome === 'SIGNAL' && confidence && (
           <p className="text-sm text-slate-400">AI confidence: {confidence}</p>
         )}
+      </section>
+
+      <section
+        aria-label="Your view"
+        className="rounded-lg border border-slate-800 bg-slate-950/40 p-3"
+      >
+        <CallFeedbackButtons decisionId={summary.id} withNote />
       </section>
 
       {plan && (

@@ -27,6 +27,8 @@ import java.util.Objects;
  * @param brief when the AI reads the market itself (ADR-0037): the trader's limits for its own plan
  *     (minimum first target, stop range, costs) as plain lines; {@code null} when the AI only
  *     confirms or rejects a code candidate
+ * @param marketInputs live market inputs (ADR-0047): order book liquidity, the dollar, yields,
+ *     crude and high-impact news alerts, as plain lines; {@code null} or blank for none
  */
 public record SetupRequest(
     String symbol,
@@ -39,7 +41,8 @@ public record SetupRequest(
     MarketNews news,
     CodeCandidate candidate,
     String priceAction,
-    String brief) {
+    String brief,
+    String marketInputs) {
 
   /** Validates mandatory fields and copies the candle list. */
   public SetupRequest {
@@ -50,6 +53,70 @@ public record SetupRequest(
     Objects.requireNonNull(indicators, "indicators");
     recentCandles = List.copyOf(recentCandles);
     news = news == null ? MarketNews.none() : news;
+  }
+
+  /**
+   * A request without live market inputs (before ADR-0047).
+   *
+   * @param symbol instrument symbol
+   * @param timeframe candle timeframe
+   * @param candleOpenTime open time of the candle that just closed
+   * @param regime regime label from code
+   * @param indicators indicator values at the closed candle
+   * @param derivatives funding and open interest, or {@code null}
+   * @param recentCandles the last few candles, oldest first
+   * @param news recent headlines and Fear and Greed
+   * @param candidate the plan code rules found, or {@code null}
+   * @param priceAction the price action read, or {@code null}
+   * @param brief the trader's limits for the AI's own plan, or {@code null}
+   */
+  public SetupRequest(
+      String symbol,
+      Timeframe timeframe,
+      Instant candleOpenTime,
+      RegimeAssessment regime,
+      IndicatorSnapshot indicators,
+      DerivativesStats derivatives,
+      List<Candle> recentCandles,
+      MarketNews news,
+      CodeCandidate candidate,
+      String priceAction,
+      String brief) {
+    this(
+        symbol,
+        timeframe,
+        candleOpenTime,
+        regime,
+        indicators,
+        derivatives,
+        recentCandles,
+        news,
+        candidate,
+        priceAction,
+        brief,
+        null);
+  }
+
+  /**
+   * The same request with live market inputs added (ADR-0047).
+   *
+   * @param inputs the lines, or {@code null}
+   * @return a copy carrying them
+   */
+  public SetupRequest withMarketInputs(String inputs) {
+    return new SetupRequest(
+        symbol,
+        timeframe,
+        candleOpenTime,
+        regime,
+        indicators,
+        derivatives,
+        recentCandles,
+        news,
+        candidate,
+        priceAction,
+        brief,
+        inputs);
   }
 
   /**
@@ -88,6 +155,7 @@ public record SetupRequest(
         news,
         candidate,
         priceAction,
+        null,
         null);
   }
 

@@ -1,5 +1,6 @@
 package ai.tradepilot.signal.ailed;
 
+import ai.tradepilot.signal.feedback.CallFeedbackService;
 import ai.tradepilot.signal.review.DailyReview;
 import ai.tradepilot.signal.review.DailyReviewService;
 import ai.tradepilot.signal.scorecard.Prediction;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Component;
  * The AI's own track record, written for its next read (ADR-0037, daily learning): how its recent
  * calls on one instrument went, by direction and by kind of setup, and the last few results. The AI
  * leans on what worked and is pickier where it lost, so its read improves day by day without any
- * fixed rule set.
+ * fixed rule set. The trader's own thumbs up or down on recent reads (ADR-0046) is added too.
  */
 @Component
 public class RecentCalls {
@@ -41,20 +42,27 @@ public class RecentCalls {
 
   private final ScorecardService scorecard;
   private final ObjectProvider<DailyReviewService> reviews;
+  private final ObjectProvider<CallFeedbackService> feedback;
 
   /**
    * @param scorecard the calls and what happened to them (ADR-0036)
    * @param reviews the nightly review, whose lessons are added (ADR-0043); may be absent
+   * @param feedback the trader's feedback on calls (ADR-0046); may be absent
    */
-  public RecentCalls(ScorecardService scorecard, ObjectProvider<DailyReviewService> reviews) {
+  public RecentCalls(
+      ScorecardService scorecard,
+      ObjectProvider<DailyReviewService> reviews,
+      ObjectProvider<CallFeedbackService> feedback) {
     this.scorecard = scorecard;
     this.reviews = reviews;
+    this.feedback = feedback;
   }
 
   /**
-   * The track record of one instrument as plain lines, followed by the lessons of the latest
-   * nightly review (ADR-0043), or an empty string when there is neither yet. A failure to read them
-   * is logged and treated as none, so a read never fails because of it.
+   * The track record of one instrument as plain lines, followed by the trader's feedback on recent
+   * reads (ADR-0046) and the lessons of the latest nightly review (ADR-0043), or an empty string
+   * when there is none of them yet. A failure to read them is logged and treated as none, so a read
+   * never fails because of it.
    *
    * @param symbol instrument symbol
    * @return the lines
@@ -65,11 +73,17 @@ public class RecentCalls {
           scorecard.lastDays(DAYS).predictions().stream()
               .filter(p -> p.symbol().equals(symbol))
               .toList();
-      return describe(symbol, calls) + lessons();
+      return describe(symbol, calls) + traderFeedback(symbol) + lessons();
     } catch (RuntimeException e) {
       log.warn("Recent calls of {} unavailable for the AI: {}", symbol, e.getMessage());
-      return lessons();
+      return traderFeedback(symbol) + lessons();
     }
+  }
+
+  /** The trader's recent feedback on this instrument, or an empty string. */
+  private String traderFeedback(String symbol) {
+    CallFeedbackService service = feedback.getIfAvailable();
+    return service == null ? "" : service.forRead(symbol);
   }
 
   /** The latest review's lessons as lines, or an empty string. */

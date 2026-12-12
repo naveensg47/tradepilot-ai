@@ -1,5 +1,7 @@
 import { ApiError, getAuthJson, requestJson } from './http'
 import type {
+  CallFeedback,
+  CallVerdict,
   DailyReview,
   DecisionDetail,
   DecisionOutcome,
@@ -96,6 +98,54 @@ export function runDailyReview(date?: string): Promise<DailyReview> {
   const query = date ? `?date=${encodeURIComponent(date)}` : ''
   return requestJson<DailyReview>(`${INSIGHTS_API}/daily-review/run${query}`, {
     method: 'POST',
+    auth: true,
+  })
+}
+
+/**
+ * Fetches your ratings of the AI's calls in the last days, newest first. A backend without the
+ * endpoint answers 404, read as "none yet".
+ *
+ * @param days how far back
+ */
+export async function fetchCallFeedback(days = 30): Promise<CallFeedback[]> {
+  try {
+    return await getAuthJson<CallFeedback[]>(`${INSIGHTS_API}/calls/feedback?days=${days}`)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return []
+    }
+    throw error
+  }
+}
+
+/**
+ * Saves (or replaces) your rating of one call.
+ *
+ * @param decisionId the call
+ * @param verdict thumbs up (GOOD) or down (BAD)
+ * @param note optional, at most 500 characters
+ */
+export function saveCallFeedback(
+  decisionId: number,
+  verdict: CallVerdict,
+  note?: string,
+): Promise<CallFeedback> {
+  return requestJson<CallFeedback>(`${INSIGHTS_API}/calls/${decisionId}/feedback`, {
+    method: 'PUT',
+    auth: true,
+    body: { verdict, note: note?.trim() ? note.trim() : null },
+  })
+}
+
+/**
+ * Removes your rating of one call.
+ *
+ * @param decisionId the call
+ */
+export function deleteCallFeedback(decisionId: number): Promise<void> {
+  return requestJson<void>(`${INSIGHTS_API}/calls/${decisionId}/feedback`, {
+    method: 'DELETE',
     auth: true,
   })
 }

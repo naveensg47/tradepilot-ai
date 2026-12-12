@@ -239,16 +239,17 @@ public class LiveAnalysisService {
     JudgeResult result =
         judge.judge(
             new SetupRequest(
-                symbol,
-                size,
-                last.openTime(),
-                regime,
-                snap,
-                context.derivatives(symbol).orElse(null),
-                recentCandles,
-                context.news(symbol),
-                candidate,
-                r.priceAction == null ? null : r.priceAction.describe()));
+                    symbol,
+                    size,
+                    last.openTime(),
+                    regime,
+                    snap,
+                    context.derivatives(symbol).orElse(null),
+                    recentCandles,
+                    context.news(symbol),
+                    candidate,
+                    r.priceAction == null ? null : r.priceAction.describe())
+                .withMarketInputs(context.marketInputs(symbol)));
     return switch (result) {
       case JudgeResult.Unavailable u -> {
         r.aiUnavailable = u.detail();

@@ -3,6 +3,7 @@ import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useParams } from 'react-router'
 import { fetchDecisions } from '../api/insightsApi'
 import type { DecisionOutcome } from '../api/insightsTypes'
+import { FeedbackMark } from '../components/CallFeedbackButtons'
 import { DecisionPill } from '../components/DecisionPill'
 import { ScoreBadge } from '../components/ScoreBadge'
 import { useInstruments } from '../hooks/useInstruments'
@@ -109,6 +110,7 @@ export function InsightsPage() {
                         {assetName(d.symbol)}
                         <DecisionPill decision={d} />
                         <ScoreBadge score={d.checklistScore} />
+                        <FeedbackMark decisionId={d.id} />
                       </span>
                       <span className="text-xs text-slate-500">{formatAge(d.decidedAt, now)}</span>
                     </div>

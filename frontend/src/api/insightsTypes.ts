@@ -330,3 +330,22 @@ export interface DailyReview {
   report: string
   createdAt: string
 }
+
+/** Your verdict on one AI call. */
+export type CallVerdict = 'GOOD' | 'BAD'
+
+/**
+ * Your thumbs up or down, and an optional note, on one AI call (ADR-0046). The AI reads it at its
+ * next market read and in the nightly review.
+ */
+export interface CallFeedback {
+  decisionId: number
+  symbol: string
+  readAt: string
+  outcome: DecisionOutcome
+  direction: TradeDirection | null
+  setupType: string | null
+  verdict: CallVerdict
+  note: string | null
+  updatedAt: string
+}
