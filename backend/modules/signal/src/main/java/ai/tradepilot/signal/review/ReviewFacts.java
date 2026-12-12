@@ -1,6 +1,8 @@
 package ai.tradepilot.signal.review;
 
 import ai.tradepilot.signal.decision.DecisionRepository.OutcomeCount;
+import ai.tradepilot.signal.feedback.CallFeedback;
+import ai.tradepilot.signal.feedback.Verdict;
 import ai.tradepilot.signal.scorecard.Prediction;
 import ai.tradepilot.signal.scorecard.ScoreLine;
 import java.math.BigDecimal;
@@ -41,6 +43,7 @@ final class ReviewFacts {
    * @param calls the day's calls, newest first
    * @param skips decisions of the day by instrument and result
    * @param earlierLessons the previous review's lessons, so the AI can say whether they held
+   * @param traderNotes the trader's thumbs up or down on calls since the day began (ADR-0046)
    * @return plain text
    */
   static String facts(
@@ -48,7 +51,8 @@ final class ReviewFacts {
       ZoneId zone,
       List<Prediction> calls,
       List<OutcomeCount> skips,
-      List<String> earlierLessons) {
+      List<String> earlierLessons,
+      List<CallFeedback> traderNotes) {
     StringBuilder t = new StringBuilder(2048);
     t.append("Day reviewed: %s (%s time)%n".formatted(DAY.format(day), zone.getId()));
     ScoreLine all = ScoreLine.of("ALL", calls);
@@ -85,6 +89,20 @@ final class ReviewFacts {
       t.append("Market reads by outcome (SIGNAL = a call was made; others = why not):\n");
       skips.forEach(s -> t.append("- %s %s: %d%n".formatted(s.symbol(), s.result(), s.count())));
     }
+    if (!traderNotes.isEmpty()) {
+      t.append(
+          "The trader's own feedback on your reads (weigh it heavily; turn it into lessons):\n");
+      traderNotes.stream()
+          .limit(MAX_CALLS_LISTED)
+          .forEach(f ->
+              t.append("- ")
+                  .append(
+                      f.line(
+                          DAY.format(f.readAt().atZone(zone))
+                              + " "
+                              + TIME.format(f.readAt().atZone(zone))))
+                  .append('\n'));
+    }
     if (!earlierLessons.isEmpty()) {
       t.append("Lessons you wrote the day before (say if they held):\n");
       earlierLessons.forEach(l -> t.append("- ").append(l).append('\n'));
@@ -97,10 +115,16 @@ final class ReviewFacts {
    *
    * @param calls the day's calls
    * @param skips decisions by outcome
+   * @param traderNotes the trader's feedback; thumbs-down notes come first
    * @return two to four lessons
    */
-  static List<String> codeLessons(List<Prediction> calls, List<OutcomeCount> skips) {
+  static List<String> codeLessons(
+      List<Prediction> calls, List<OutcomeCount> skips, List<CallFeedback> traderNotes) {
     List<String> lessons = new ArrayList<>();
+    traderNotes.stream()
+        .filter(f -> f.verdict() == Verdict.BAD && f.note() != null && !f.note().isBlank())
+        .limit(2)
+        .forEach(f -> lessons.add("The trader flagged a " + f.symbol() + " call: " + f.note()));
     List<Prediction> decided = calls.stream().filter(p -> p.result().decided()).toList();
     if (decided.isEmpty()) {
       lessons.add(
