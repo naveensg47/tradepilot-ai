@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { fetchScorecard } from '../api/insightsApi'
 import type { Prediction, ScoreLine } from '../api/insightsTypes'
 import { useNow } from '../hooks/useNow'
+import { CallFeedbackButtons } from './CallFeedbackButtons'
 import { formatAge } from '../lib/format'
 import {
   RESULT_LABELS,
@@ -196,6 +197,9 @@ function CallRow({ call: p, now }: { call: Prediction; now: number }) {
         {formatAge(p.madeAt, now)}
       </span>
       <span className="col-start-2 col-end-4 text-xs text-slate-400">{outcomeLine(p)}</span>
+      <span className="col-start-2 col-end-4 pt-1">
+        <CallFeedbackButtons decisionId={p.decisionId} />
+      </span>
     </li>
   )
 }

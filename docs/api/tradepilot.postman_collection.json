@@ -854,11 +854,13 @@
         },
         {
           "name": "Live market inputs",
+          "name": "Trader feedback on calls",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/v1/insights/market-inputs?symbol=XAUTUSD",
+              "raw": "{{baseUrl}}/api/v1/insights/calls/feedback?days=7",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -876,6 +878,71 @@
               ]
             },
             "description": "What the AI sees at each read besides the chart (ADR-0047): order book liquidity and walls, dollar index, US 10-year yield, crude, and high-impact news alerts with forecasts."
+                "calls",
+                "feedback"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "7",
+                  "description": "1 to 90"
+                }
+              ]
+            },
+            "description": "Thumbs up or down given on AI reads in the last days, newest first (ADR-0046)."
+          }
+        },
+        {
+          "name": "Give feedback on a call",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verdict\": \"BAD\",\n  \"note\": \"Shorted straight into the 3,684 support\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/calls/1/feedback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "calls",
+                "1",
+                "feedback"
+              ]
+            },
+            "description": "Thumbs up (GOOD) or down (BAD) plus an optional note (max 500 characters) on one AI read; the id is the decisionId from the scorecard. The AI sees it at its next reads and in the nightly review (ADR-0046). 404 for an unknown read."
+          }
+        },
+        {
+          "name": "Remove feedback on a call",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/calls/1/feedback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "calls",
+                "1",
+                "feedback"
+              ]
+            },
+            "description": "Takes the feedback off one read. 204, or 404 when there was none."
           }
         }
       ]
