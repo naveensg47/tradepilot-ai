@@ -853,11 +853,13 @@
           }
         },
         {
+          "name": "Live market inputs",
           "name": "Trader feedback on calls",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/market-inputs?symbol=XAUTUSD",
               "raw": "{{baseUrl}}/api/v1/insights/calls/feedback?days=7",
               "host": [
                 "{{baseUrl}}"
@@ -866,6 +868,16 @@
                 "api",
                 "v1",
                 "insights",
+                "market-inputs"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "XAUTUSD"
+                }
+              ]
+            },
+            "description": "What the AI sees at each read besides the chart (ADR-0047): order book liquidity and walls, dollar index, US 10-year yield, crude, and high-impact news alerts with forecasts."
                 "calls",
                 "feedback"
               ],

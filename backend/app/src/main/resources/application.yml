@@ -384,6 +384,38 @@ tradepilot:
       refresh-every: 12h
       # Events closer than this are never moved or removed by a sync (a blackout may be running).
       lock-before: 2h
+    # Live market inputs for every AI read (ADR-0047). Each source fails soft: a read never waits
+    # long for it and goes ahead without it.
+    # Order book liquidity from Delta's public real-market book (no key): which side is heavier
+    # near the price and where the biggest resting orders sit.
+    order-book:
+      enabled: true
+      base-url: https://api.india.delta.exchange
+      depth: 1000
+      band-pct: 1.0
+      near-pct: 0.25
+      walls: 2
+      wall-multiple: 3
+      cache-for: 20s
+    # Dollar index, US 10-year yield and WTI crude from Yahoo Finance's free chart endpoint (no
+    # key), read every 5 minutes; quotes older than stale-after-minutes (weekends) are left out.
+    macro:
+      enabled: true
+      url-template: https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=15m&range=2d
+      refresh-every: 5m
+      applies-to: [XAUTUSD, BTCUSD]
+      stale-after-minutes: 120
+    # High-impact releases this week with forecasts (ForexFactory export, free, no key; read every
+    # 30 minutes as its publisher asks). "News alert" is logged before and just after each one.
+    news-alerts:
+      enabled: true
+      url: https://nfs.faireconomy.media/ff_calendar_thisweek.json
+      refresh-every: 30m
+      countries: [USD]
+      impacts: [High]
+      alert-before: 30m
+      released-for: 45m
+      look-ahead: 6h
   # Backtests (ADR-0027): replay stored candles through the live rules with a simulated broker.
   # Fees are Delta India's published futures rates; check them on delta.exchange/fees and adjust.
   backtest:

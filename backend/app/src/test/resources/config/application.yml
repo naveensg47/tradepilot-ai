@@ -23,3 +23,9 @@ tradepilot:
       enabled: false
     calendar-feed:
       api-key: ""
+    order-book:
+      enabled: false
+    macro:
+      enabled: false
+    news-alerts:
+      enabled: false

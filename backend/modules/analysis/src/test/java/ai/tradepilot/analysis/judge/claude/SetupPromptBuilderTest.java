@@ -66,6 +66,25 @@ class SetupPromptBuilderTest {
   }
 
   @Test
+  void liveMarketInputsAreShownOnlyWhenGiven() {
+    SetupRequest base = ClaudeSetupJudgeTest.request();
+    assertThat(builder.userMessage(base)).doesNotContain("Live market inputs");
+
+    String message =
+        builder.userMessage(
+            base.withMarketInputs(
+                "- biggest resting asks (possible resistance): 3716.6\n"
+                    + "- HIGH-IMPACT NEWS ALERT: USD CPI m/m in 10 min\n"));
+
+    assertThat(message)
+        .contains(
+            "Live market inputs (order book, dollar, yields, crude, news alerts):\n"
+                + "- biggest resting asks (possible resistance): 3716.6\n"
+                + "- HIGH-IMPACT NEWS ALERT: USD CPI m/m in 10 min\n");
+    assertThat(builder.systemPrompt()).contains("A HIGH-IMPACT NEWS ALERT means");
+  }
+
+  @Test
   void withoutNewsTheMessageSaysSo() {
     assertThat(builder.userMessage(ClaudeSetupJudgeTest.request()))
         .contains("News and sentiment: none available for this candle.");
