@@ -109,8 +109,11 @@ tradepilot:
       stale-after: 30s
     # Latency watchdog (ADR-0020): pause new entries when prices lag; resume after 30 s healthy.
     # Needs a time-synced clock (docs/setup/credentials.md, "Clock sync").
+    # 2500 ms (ADR-0053): Delta's mark price channel stamps a price about once a second, so a
+    # healthy feed already measures about 1000 ms. The old 1000 ms limit paused entries dozens of
+    # times a day (8 of 17 signals on 11 Dec 2026 were blocked by 30-60 s pauses).
     health:
-      max-lag-p95: 1000ms
+      max-lag-p95: 2500ms
       window: 10s
       max-silence: 5s
       max-clock-ahead: 500ms
