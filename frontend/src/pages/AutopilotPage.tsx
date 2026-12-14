@@ -8,6 +8,7 @@ import { ScorecardCard } from '../components/ScorecardCard'
 import { WhyNoTradesCard } from '../components/WhyNoTradesCard'
 import { ApiError } from '../api/http'
 import { ScoreBadge } from '../components/ScoreBadge'
+import { SectionHeader } from '../components/SectionHeader'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useNow } from '../hooks/useNow'
 import { assetName, formatUsd } from '../lib/decisions'
@@ -18,7 +19,6 @@ import {
   meterFraction,
   STATE_LABELS,
   stateTone,
-  TONE_CLASS,
 } from '../lib/discipline'
 import { formatAge, formatDelay } from '../lib/format'
 import { formatSignedUsd } from '../lib/money'
@@ -31,26 +31,22 @@ import { formatSignedUsd } from '../lib/money'
 export function AutopilotPage() {
   const status = useAutopilotStatus()
   return (
-    <div className="space-y-5">
-      <h1 className="text-2xl font-bold">Autopilot</h1>
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight">Autopilot</h1>
+        <p className="text-sm text-slate-400">
+          Whether your AI trader can trade now, how it did, and every call it made.
+        </p>
+      </header>
       {status.isPending && <p className="text-slate-400">Loading…</p>}
       {status.error && <p className="text-rose-300">Could not load the autopilot status.</p>}
-      {status.data && (
-        // Top row: can it trade, and how much room is left today (ADR-0040 layout).
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <div className="space-y-2">
-            <StatusCard status={status.data} />
-            <PricesLine status={status.data} />
-          </div>
-          <TodayMeters status={status.data} />
-        </div>
-      )}
+      {status.data && <StatusHero status={status.data} />}
       <MorningReportCard />
       <ScorecardCard />
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <DecisionFeed />
         {status.data && (
-          <div className="space-y-4">
+          <div className="space-y-6">
             <TradingModeCard />
             <WhyNoTradesCard />
           </div>
@@ -61,8 +57,26 @@ export function AutopilotPage() {
   )
 }
 
-/** The big answer: can it trade, why not, until when. */
-function StatusCard({ status }: { status: AutopilotStatus }) {
+/** Dot colour of each status tone; the dot pulses while trading is allowed. */
+const DOT_CLASS = {
+  ok: 'bg-emerald-400',
+  wait: 'bg-amber-400',
+  stop: 'bg-rose-400',
+} as const
+
+/** Tinted left panel of the status hero, by tone. */
+const HERO_TINT = {
+  ok: 'from-emerald-500/15 to-transparent text-emerald-200',
+  wait: 'from-amber-500/15 to-transparent text-amber-100',
+  stop: 'from-rose-500/15 to-transparent text-rose-100',
+} as const
+
+/**
+ * The top of the page in one panel (ADR-0049): on the left the big answer (can it trade, why not,
+ * until when, where orders go, whether prices are on time); on the right today's four limits as
+ * ring gauges.
+ */
+function StatusHero({ status }: { status: AutopilotStatus }) {
   const now = useNow(30_000)
   const queryClient = useQueryClient()
   const resume = useMutation({
@@ -71,53 +85,76 @@ function StatusCard({ status }: { status: AutopilotStatus }) {
   })
   const tone = stateTone(status.state)
   return (
-    <section aria-label="Status" className={`space-y-2 rounded-xl border p-5 ${TONE_CLASS[tone]}`}>
-      <p className="text-xl font-semibold">{STATE_LABELS[status.state]}</p>
-      {status.reasons.length > 0 && (
-        <ul className="space-y-1 text-sm">
-          {status.reasons.map((r) => (
-            <li key={r}>{r}</li>
+    <section
+      aria-label="Status"
+      className="surface grid overflow-hidden lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+    >
+      <div className={`space-y-3 bg-gradient-to-br p-6 ${HERO_TINT[tone]}`}>
+        <div className="flex items-center gap-3">
+          <span className="relative flex size-3" aria-hidden="true">
+            {tone === 'ok' && (
+              <span
+                className={`absolute inline-flex size-full animate-ping rounded-full opacity-60 ${DOT_CLASS[tone]}`}
+              />
+            )}
+            <span className={`relative inline-flex size-3 rounded-full ${DOT_CLASS[tone]}`} />
+          </span>
+          <p className="text-2xl font-semibold tracking-tight">{STATE_LABELS[status.state]}</p>
+        </div>
+        {status.reasons.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {status.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        )}
+        {status.until && status.state !== 'KILLED' && (
+          <p className="text-sm opacity-80">Until {formatClock(status.until, now)}</p>
+        )}
+        {status.state === 'KILLED' &&
+          (status.resumeAt ? (
+            <p className="text-sm">Starts again at {formatClock(status.resumeAt, now)}.</p>
+          ) : (
+            <button
+              type="button"
+              disabled={resume.isPending}
+              onClick={() => resume.mutate()}
+              className="rounded-md border border-slate-500 px-3 py-1 text-sm text-slate-100 hover:border-slate-300"
+            >
+              Ask to resume at midnight
+            </button>
           ))}
-        </ul>
-      )}
-      {status.until && status.state !== 'KILLED' && (
-        <p className="text-sm opacity-80">Until {formatClock(status.until, now)}</p>
-      )}
-      {status.state === 'KILLED' &&
-        (status.resumeAt ? (
-          <p className="text-sm">Starts again at {formatClock(status.resumeAt, now)}.</p>
-        ) : (
-          <button
-            type="button"
-            disabled={resume.isPending}
-            onClick={() => resume.mutate()}
-            className="rounded-md border border-slate-500 px-3 py-1 text-sm text-slate-100 hover:border-slate-300"
-          >
-            Ask to resume at midnight
-          </button>
-        ))}
-      {resume.error && (
-        <p role="alert" className="text-sm">
-          {resume.error instanceof ApiError && resume.error.detail
-            ? resume.error.detail
-            : 'Could not ask to resume.'}
-        </p>
-      )}
-      <p className="text-xs opacity-70">
-        {status.mode === 'EXCHANGE'
-          ? 'Allowed trades go to the Delta testnet with their stop-loss and take-profit.'
-          : 'Practice: every signal is checked against your rules, but no orders are sent.'}
-      </p>
+        {resume.error && (
+          <p role="alert" className="text-sm">
+            {resume.error instanceof ApiError && resume.error.detail
+              ? resume.error.detail
+              : 'Could not ask to resume.'}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2 pt-1 text-xs">
+          <span className="rounded-full bg-slate-950/50 px-2.5 py-1 text-slate-300 ring-1 ring-slate-700/60">
+            {status.mode === 'EXCHANGE'
+              ? 'Orders go to the Delta testnet'
+              : 'Practice: no orders sent'}
+          </span>
+          <PricesChip status={status} />
+        </div>
+      </div>
+      <TodayMeters status={status} />
     </section>
   )
 }
 
-/** Today's limits as meters. */
+/** Today's limits as ring gauges. */
 function TodayMeters({ status }: { status: AutopilotStatus }) {
   const m = status.meters
   const loss = lossToday(m.pnlToday)
   return (
-    <section aria-label="Today" className="grid gap-3 sm:grid-cols-2">
+    <div
+      aria-label="Today"
+      role="group"
+      className="grid grid-cols-1 gap-px bg-slate-800/60 sm:grid-cols-2"
+    >
       <Meter
         label="Loss today"
         value={`${formatUsd(loss)} of ${formatUsd(m.lossLimit)}`}
@@ -139,11 +176,15 @@ function TodayMeters({ status }: { status: AutopilotStatus }) {
         value={`${m.lossStreak} (break after ${m.lossStreakLimit})`}
         fraction={meterFraction(m.lossStreak, m.lossStreakLimit)}
       />
-    </section>
+    </div>
   )
 }
 
-/** One meter card with a bar that turns amber then red as the limit gets close. */
+/** Radius of the ring gauge, in SVG units of a 40 x 40 box. */
+const RING_R = 16
+const RING_LENGTH = 2 * Math.PI * RING_R
+
+/** One limit: a ring that fills green, then amber, then red as the limit gets close. */
 function Meter({
   label,
   value,
@@ -155,38 +196,58 @@ function Meter({
   fraction: number
   hint?: string
 }) {
-  const colour = fraction >= 1 ? 'bg-rose-500' : fraction >= 0.5 ? 'bg-amber-400' : 'bg-emerald-500'
+  const colour =
+    fraction >= 1 ? 'text-rose-400' : fraction >= 0.5 ? 'text-amber-400' : 'text-emerald-400'
   return (
-    <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
-      <p className="text-xs text-slate-400">{label}</p>
-      <p className="text-base font-semibold text-slate-100 tabular-nums">{value}</p>
-      <div
+    <div className="flex items-center gap-4 bg-slate-900/80 p-5">
+      <svg
         role="meter"
         aria-label={label}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(fraction * 100)}
-        className="h-1.5 rounded-full bg-slate-800"
+        viewBox="0 0 40 40"
+        className={`size-12 shrink-0 -rotate-90 ${colour}`}
       >
-        <div className={`h-1.5 rounded-full ${colour}`} style={{ width: `${fraction * 100}%` }} />
+        <circle
+          cx="20"
+          cy="20"
+          r={RING_R}
+          fill="none"
+          strokeWidth="4"
+          className="stroke-slate-800"
+        />
+        <circle
+          cx="20"
+          cy="20"
+          r={RING_R}
+          fill="none"
+          strokeWidth="4"
+          strokeLinecap="round"
+          stroke="currentColor"
+          strokeDasharray={`${Math.max(fraction, 0.001) * RING_LENGTH} ${RING_LENGTH}`}
+        />
+      </svg>
+      <div className="min-w-0">
+        <p className="text-xs text-slate-400">{label}</p>
+        <p className="text-lg font-semibold text-slate-100 tabular-nums">{value}</p>
+        {hint && <p className="text-xs text-emerald-300">{hint}</p>}
       </div>
-      {hint && <p className="text-xs text-emerald-300">{hint}</p>}
     </div>
   )
 }
 
-/** Whether prices are on time (latency watchdog). */
-function PricesLine({ status }: { status: AutopilotStatus }) {
+/** Whether prices are on time (latency watchdog), as a chip in the status panel. */
+function PricesChip({ status }: { status: AutopilotStatus }) {
   const l = status.latency
-  return (
-    <p className="px-1 text-sm text-slate-300">
-      Prices:{' '}
-      {l.state === 'HEALTHY' ? (
-        <span className="text-emerald-300">on time ({formatDelay(l.p95Ms)} delay)</span>
-      ) : (
-        <span className="text-amber-200">{l.reason ?? 'late'}</span>
-      )}
-    </p>
+  return l.state === 'HEALTHY' ? (
+    <span className="rounded-full bg-slate-950/50 px-2.5 py-1 text-emerald-300 ring-1 ring-slate-700/60">
+      Prices on time ({formatDelay(l.p95Ms)} delay)
+    </span>
+  ) : (
+    <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-amber-200 ring-1 ring-amber-500/30">
+      Prices: {l.reason ?? 'late'}
+    </span>
   )
 }
 
@@ -199,15 +260,19 @@ function DecisionFeed() {
     refetchInterval: 30_000,
   })
   return (
-    <section aria-label="Signals" className="space-y-2">
-      <h2 className="text-lg font-semibold">Signals and what the rules said</h2>
+    <section aria-label="Signals" className="surface space-y-3 p-5">
+      <SectionHeader
+        icon="pulse"
+        title="Signals and what the rules said"
+        subtitle="Each trade idea, and whether your limits let it through"
+      />
       {checks.isSuccess && checks.data.length === 0 && (
         <p className="text-sm text-slate-400">
           No signals yet. When the AI finds a trade, you will see here whether your rules allowed
           it.
         </p>
       )}
-      <ul className="space-y-2">
+      <ul className="divide-y divide-slate-800/80">
         {checks.data?.map((c) => (
           <CheckRow key={`${c.decisionId}`} check={c} now={now} />
         ))}
@@ -219,7 +284,7 @@ function DecisionFeed() {
 /** One signal: taken, or blocked with the reasons. */
 function CheckRow({ check, now }: { check: PreTradeCheck; now: number }) {
   return (
-    <li className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-sm">
+    <li className="py-3 text-sm first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
@@ -278,7 +343,7 @@ function History({ status }: { status: AutopilotStatus }) {
     return null
   }
   return (
-    <details className="rounded-lg border border-slate-800 bg-slate-950/40 p-3">
+    <details className="surface p-4">
       <summary className="cursor-pointer text-sm font-medium text-slate-300">
         History: stops, breaks and limit changes
       </summary>
