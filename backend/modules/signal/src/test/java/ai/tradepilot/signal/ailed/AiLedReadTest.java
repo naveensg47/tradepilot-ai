@@ -55,6 +55,67 @@ class AiLedReadTest {
   }
 
   @Test
+  void countsTheMarketOpensStillAheadOnTheBudgetDay() {
+    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("0"));
+
+    // Thursday 10 Dec 2026: London opens 07:00 UTC, New York 13:00 UTC.
+    assertThat(read.windowsAheadToday(Instant.parse("2026-12-10T05:00:00Z"))).isEqualTo(2);
+    assertThat(read.windowsAheadToday(Instant.parse("2026-12-10T10:00:00Z"))).isEqualTo(1);
+    assertThat(read.windowsAheadToday(QUIET)).isZero();
+    assertThat(read.windowsAheadToday(Instant.parse("2026-12-12T05:00:00Z")))
+        .as("Saturday")
+        .isZero();
+  }
+
+  @Test
+  void quietReadsKeepADollarForEachMarketOpenAhead() {
+    Instant early = Instant.parse("2026-12-10T05:00:00Z");
+
+    // $4.50 for own reads, $2 kept for the two opens ahead: quiet reads stop at $2.50.
+    assertThat(new AiLedRead(AiLedSettings.defaults(), () -> spent("2.4")).notNow("XAUTUSD", early))
+        .isEmpty();
+    assertThat(new AiLedRead(AiLedSettings.defaults(), () -> spent("2.6")).notNow("XAUTUSD", early))
+        .get()
+        .asString()
+        .contains("kept for the market opens");
+    assertThat(
+            new AiLedRead(AiLedSettings.defaults(), () -> spent("2.6"))
+                .notNow("XAUTUSD", early, 13, 8))
+        .as("a big candle is still read")
+        .isEmpty();
+    assertThat(
+            new AiLedRead(AiLedSettings.defaults(), () -> spent("2.6")).notNow("XAUTUSD", QUARTER))
+        .as("inside the New York open the whole share is there")
+        .isEmpty();
+  }
+
+  @Test
+  void bitcoinIsReadHourlyOutsideTheFastWindows() {
+    AiLedSettings d = AiLedSettings.defaults();
+    AiLedSettings both =
+        new AiLedSettings(
+            true,
+            java.util.List.of("XAUTUSD", "BTCUSD"),
+            d.every(),
+            d.fastEvery(),
+            d.fastWindows(),
+            d.bigCandleAtr(),
+            d.baseTimeframe(),
+            d.contextTimeframes(),
+            d.budgetShare(),
+            d.minFirstTargetPoints(),
+            d.costPoints(),
+            d.tp1CostMultiple(),
+            Map.of("BTCUSD", java.time.Duration.ofHours(1)),
+            d.openReserveDollars());
+    AiLedRead read = new AiLedRead(both, () -> spent("1"));
+
+    assertThat(read.notNow("XAUTUSD", QUARTER)).isEmpty();
+    assertThat(read.notNow("BTCUSD", QUARTER)).get().asString().contains("every 60 minutes");
+    assertThat(read.notNow("BTCUSD", Instant.parse("2026-12-11T14:00:00Z"))).isEmpty();
+  }
+
+  @Test
   void offMeansNeverAsked() {
     AiLedRead read = new AiLedRead(AiLedSettings.off(), () -> spent("0"));
 

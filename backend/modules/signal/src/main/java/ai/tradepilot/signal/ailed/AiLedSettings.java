@@ -10,6 +10,7 @@ import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -35,6 +36,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     told to the AI so its targets pay more than the costs
  * @param tp1CostMultiple every trade's TP1 is at least this many times the costs from the entry
  *     (ADR-0044); 0 turns the floor off
+ * @param everyBySymbol instruments read at their own fixed interval, without the fast windows
+ *     (ADR-0053: Bitcoin hourly, so gold keeps its 5-minute reads in the market opens)
+ * @param openReserveDollars dollars of the daily AI budget kept back for each fast window still
+ *     ahead today (UTC day): reads outside the windows stop before eating into it (ADR-0053)
  */
 @ConfigurationProperties("tradepilot.signal.ai-led")
 public record AiLedSettings(
@@ -49,7 +54,9 @@ public record AiLedSettings(
     @DefaultValue("0.9") BigDecimal budgetShare,
     Map<String, BigDecimal> minFirstTargetPoints,
     Map<String, BigDecimal> costPoints,
-    @DefaultValue("2") BigDecimal tp1CostMultiple) {
+    @DefaultValue("2") BigDecimal tp1CostMultiple,
+    Map<String, Duration> everyBySymbol,
+    @DefaultValue("1") BigDecimal openReserveDollars) {
 
   /** Validates the settings and copies the collections. */
   public AiLedSettings {
@@ -63,6 +70,17 @@ public record AiLedSettings(
     minFirstTargetPoints =
         minFirstTargetPoints == null ? Map.of() : Map.copyOf(minFirstTargetPoints);
     costPoints = costPoints == null ? Map.of() : Map.copyOf(costPoints);
+    everyBySymbol = everyBySymbol == null ? Map.of() : Map.copyOf(everyBySymbol);
+    openReserveDollars = openReserveDollars == null ? BigDecimal.ZERO : openReserveDollars;
+    if (openReserveDollars.signum() < 0) {
+      throw new IllegalArgumentException("ai-led.open-reserve-dollars must not be negative");
+    }
+    everyBySymbol.forEach((symbol, step) -> {
+      if (step.compareTo(Duration.ofMinutes(1)) < 0) {
+        throw new IllegalArgumentException(
+            "ai-led.every-by-symbol." + symbol + " must be at least 1 minute");
+      }
+    });
     tp1CostMultiple = tp1CostMultiple == null ? BigDecimal.ZERO : tp1CostMultiple;
     if (tp1CostMultiple.signum() < 0) {
       throw new IllegalArgumentException("ai-led.tp1-cost-multiple must not be negative");
@@ -100,7 +118,9 @@ public record AiLedSettings(
         new BigDecimal("0.9"),
         Map.of("XAUTUSD", BigDecimal.valueOf(5), "BTCUSD", BigDecimal.valueOf(100)),
         Map.of("XAUTUSD", BigDecimal.valueOf(3), "BTCUSD", BigDecimal.valueOf(60)),
-        BigDecimal.TWO);
+        BigDecimal.TWO,
+        Map.of(),
+        BigDecimal.ONE);
   }
 
   /**
@@ -120,6 +140,8 @@ public record AiLedSettings(
         List.of(),
         BigDecimal.ONE,
         Map.of(),
+        Map.of(),
+        BigDecimal.ZERO,
         Map.of(),
         BigDecimal.ZERO);
   }
@@ -160,6 +182,17 @@ public record AiLedSettings(
    *
    * @return the timeframe
    */
+  /**
+   * The fixed read interval of an instrument that does not follow the fast windows (ADR-0053), so a
+   * second instrument can be read without eating the budget the gold market opens need.
+   *
+   * @param symbol instrument symbol
+   * @return its own interval, or empty to follow {@code every} and the fast windows
+   */
+  public Optional<Duration> everyOf(String symbol) {
+    return Optional.ofNullable(everyBySymbol.get(symbol));
+  }
+
   public Timeframe base() {
     return Timeframe.fromCode(baseTimeframe);
   }
