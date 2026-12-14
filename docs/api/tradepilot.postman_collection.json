@@ -2736,6 +2736,90 @@
           }
         }
       ]
+    },
+    {
+      "name": "Trade journal",
+      "item": [
+        {
+          "name": "Note on a trade",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/journal/trades/1/note",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "journal",
+                "trades",
+                "1",
+                "note"
+              ]
+            },
+            "description": "The note and tags on one trade; 204 when there is none."
+          }
+        },
+        {
+          "name": "Save note",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Stopped by the CPI spike\",\n  \"tags\": [\n    \"news\"\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/journal/trades/1/note",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "journal",
+                "trades",
+                "1",
+                "note"
+              ]
+            },
+            "description": "Creates or replaces the note; empty note and no tags removes it. Read by the nightly review."
+          }
+        },
+        {
+          "name": "Notes on trades",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/journal/notes?tradeIds=1,2,3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "journal",
+                "notes"
+              ],
+              "query": [
+                {
+                  "key": "tradeIds",
+                  "value": "1,2,3"
+                }
+              ]
+            },
+            "description": "Notes for the Trades list."
+          }
+        }
+      ]
     }
   ],
   "variable": [
