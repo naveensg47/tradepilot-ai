@@ -2685,6 +2685,57 @@
           }
         }
       ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Performance report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/performance?period=month",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "performance"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "month"
+                }
+              ]
+            },
+            "description": "Win rate, expectancy, profit factor, drawdown, streaks, per instrument, equity curve and discipline record. period = week, month, quarter or all."
+          }
+        },
+        {
+          "name": "Go-live readiness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/go-live",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "go-live"
+              ]
+            },
+            "description": "Whether the testnet record is good enough for real money, check by check."
+          }
+        }
+      ]
     }
   ],
   "variable": [

@@ -1,0 +1,98 @@
+package ai.tradepilot.journal.performance;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** Every number of the report, checked by hand on a small set of trades. */
+class PerformanceCalculatorTest {
+
+  private static final DisciplineRecord CLEAN = new DisciplineRecord(3, 0, 1, 0);
+  private static final Instant T0 = Instant.parse("2026-12-01T00:00:00Z");
+
+  @Test
+  void computesTheStandardNumbers() {
+    // +30, -10, +20, -15, -5 on a 1000 balance, each risking 10.
+    List<ClosedTrade> trades =
+        List.of(
+            trade(1, "BTCUSD", "30"),
+            trade(2, "BTCUSD", "-10"),
+            trade(3, "XAUTUSD", "20"),
+            trade(4, "XAUTUSD", "-15"),
+            trade(5, "BTCUSD", "-5"));
+
+    PerformanceReport r = PerformanceCalculator.compute(null, trades, CLEAN);
+
+    assertThat(r.trades()).isEqualTo(5);
+    assertThat(r.wins()).isEqualTo(2);
+    assertThat(r.winRatePct()).isEqualTo(40.0);
+    assertThat(r.netPnl()).isEqualByComparingTo("20");
+    assertThat(r.fees()).isEqualByComparingTo("2.5");
+    assertThat(r.averageWin()).isEqualByComparingTo("25");
+    assertThat(r.averageLoss()).isEqualByComparingTo("-10");
+    assertThat(r.expectancy()).isEqualByComparingTo("4");
+    assertThat(r.expectancyR()).isEqualTo(0.4);
+    assertThat(r.profitFactor()).isEqualTo(1.67); // 50 won / 30 lost
+    assertThat(r.bestTrade()).isEqualByComparingTo("30");
+    assertThat(r.worstTrade()).isEqualByComparingTo("-15");
+    // Running result 30, 20, 40, 25, 20: deepest fall 40 -> 20 = 20 below a 1040 high.
+    assertThat(r.maxDrawdown()).isEqualByComparingTo("20");
+    assertThat(r.maxDrawdownPct()).isEqualTo(1.92);
+    assertThat(r.longestWinStreak()).isEqualTo(1);
+    assertThat(r.longestLossStreak()).isEqualTo(2);
+    assertThat(r.currentStreak()).isEqualTo(-2);
+    assertThat(r.bySymbol())
+        .extracting(PerformanceReport.SymbolLine::symbol, PerformanceReport.SymbolLine::trades)
+        .containsExactly(
+            org.assertj.core.groups.Tuple.tuple("BTCUSD", 3),
+            org.assertj.core.groups.Tuple.tuple("XAUTUSD", 2));
+    assertThat(r.bySymbol().getFirst().netPnl()).isEqualByComparingTo("15");
+    assertThat(r.equityCurve()).hasSize(5);
+    assertThat(r.equityCurve().get(2).cumulativePnl()).isEqualByComparingTo("40");
+    assertThat(r.discipline()).isEqualTo(CLEAN);
+  }
+
+  @Test
+  void emptyAndAllWinningPeriodsHaveNoDivisionByZero() {
+    PerformanceReport empty = PerformanceCalculator.compute(T0, List.of(), CLEAN);
+    assertThat(empty.winRatePct()).isNull();
+    assertThat(empty.expectancy()).isEqualByComparingTo("0");
+    assertThat(empty.profitFactor()).isNull();
+    assertThat(empty.maxDrawdownPct()).isNull();
+    assertThat(empty.currentStreak()).isZero();
+
+    PerformanceReport allWins =
+        PerformanceCalculator.compute(
+            T0, List.of(trade(1, "BTCUSD", "5"), trade(2, "BTCUSD", "7")), CLEAN);
+    assertThat(allWins.profitFactor()).isNull();
+    assertThat(allWins.averageLoss()).isNull();
+    assertThat(allWins.maxDrawdown()).isEqualByComparingTo("0");
+    assertThat(allWins.currentStreak()).isEqualTo(2);
+  }
+
+  @Test
+  void breakEvenCountsAsALoss() {
+    PerformanceReport r =
+        PerformanceCalculator.compute(null, List.of(trade(1, "BTCUSD", "0")), CLEAN);
+    assertThat(r.wins()).isZero();
+    assertThat(r.losses()).isEqualTo(1);
+  }
+
+  /** A trade on a 1000 balance that risked 10 and paid 0.5 in fees. */
+  static ClosedTrade trade(long id, String symbol, String pnl) {
+    Instant closed = T0.plusSeconds(id * 3600);
+    return new ClosedTrade(
+        id,
+        symbol,
+        "LONG",
+        closed.minusSeconds(600),
+        closed,
+        new BigDecimal(pnl),
+        new BigDecimal("0.5"),
+        BigDecimal.TEN,
+        new BigDecimal("1000"));
+  }
+}
