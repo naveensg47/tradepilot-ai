@@ -2761,6 +2761,87 @@
             },
             "description": "The AI's finished calls replayed in R under other rules (ADR-0058): scenarios with win rate, total and average R and drawdown, plus plain-language findings. Proposals only."
           }
+        },
+        {
+          "name": "Execution quality",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/execution?period=week",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "execution"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "week",
+                  "description": "week, month, quarter or all"
+                }
+              ]
+            },
+            "description": "How the autopilot's orders turned plans into fills (ADR-0063): slippage in points and R, signal-to-send and send-to-fill times, fill rate, rejects, fees as a share of risk, by instrument and by source."
+          }
+        },
+        {
+          "name": "Opportunity funnel",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/funnel?period=week",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "funnel"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "week",
+                  "description": "week, month, quarter or all"
+                }
+              ]
+            },
+            "description": "Where ideas are lost (ADR-0063): reads, ideas, triggered, signals, allowed, sent, filled, won, per instrument, with how ideas ended and the top skip and veto reasons."
+          }
+        },
+        {
+          "name": "Trade-map replay",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/map-replay?days=14",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "map-replay"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "14",
+                  "description": "1 to 30"
+                }
+              ]
+            },
+            "description": "Replays the AI's stored ready trades on real-market 1m candles with the live arming rules, as lived and to expiry, exit at TP1 or by the plan, after fees (ADR-0063). One at a time: 409 while a replay runs."
+          }
         }
       ]
     },

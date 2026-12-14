@@ -346,6 +346,7 @@ The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014
 | 6: Deploy and go live | AWS ap-south-1 (EC2, RDS, Secrets Manager/KMS, static IP), monitoring and alerting, paper autopilot around the clock, then live trading at reduced size once the gate passes. | Planned |
 | Later | Zerodha adapter, more instruments and indexes, visual strategy builder, splitting services if load demands. | Later |
 | End of development (agreed 2026-12-14) | Stop-hunt-proof stops (buffer beyond swings and round numbers by wick size, one re-entry after a wick stop-out); BTC and gold treated as one bet when the same driver (for example the dollar) moves both, with a shared risk cap; "Ask the AI" box on the chart (free-text question answered from the live read, zones drawn). | Stop-hunt-proof stops and one re-entry built (ADR-0060); shared BTC and gold risk cap built (ADR-0062); "Ask the AI" parked until the end |
+| Opportunity pipeline (agreed 2026-12-14, ADR-0063) | A measure: execution quality, opportunity funnel, replay of stored trade maps on real-market 1m candles. B execution reliability. C 1m event detection and one opportunity ledger. D shadow sources promoted by evidence. E missed-entry re-arm on retest. F calibration. Each later phase needs its own ADR and agreement. | A in progress (reports only, no trading change); B-F proposed |
 
 ## Go-live gate
 
