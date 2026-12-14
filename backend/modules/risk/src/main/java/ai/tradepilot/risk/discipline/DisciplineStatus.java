@@ -1,6 +1,7 @@
 package ai.tradepilot.risk.discipline;
 
 import ai.tradepilot.marketdata.health.FeedHealth;
+import ai.tradepilot.risk.sleep.SleepStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -19,7 +20,8 @@ import java.util.List;
  * @param resumeAt when trading resumes after a kill; {@code null} until a resume is requested
  * @param lastReset start of today's trading day
  * @param nextReset start of the next trading day
- * @param settings limits in force
+ * @param settings limits in force (the safer sleep-mode limits while asleep, ADR-0052)
+ * @param sleep whether the trader is asleep or away, and until when
  */
 public record DisciplineStatus(
     DisciplineState state,
@@ -31,7 +33,8 @@ public record DisciplineStatus(
     Instant resumeAt,
     Instant lastReset,
     Instant nextReset,
-    DisciplineSettings settings) {
+    DisciplineSettings settings,
+    SleepStatus sleep) {
 
   /** Copies the reasons. */
   public DisciplineStatus {

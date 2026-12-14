@@ -30,6 +30,8 @@ class OutageWatcherTest {
   private final AtomicReference<String> deltaProblem = new AtomicReference<>();
   private final MutableClock clock = new MutableClock(Instant.parse("2026-12-14T10:00:00Z"));
   private final LatencyWatchdog watchdog = mock(LatencyWatchdog.class);
+  private boolean asleep;
+  private final QuietHours quiet = new QuietHours(() -> asleep);
   private OutageWatcher watcher;
 
   @BeforeEach
@@ -39,8 +41,10 @@ class OutageWatcherTest {
     when(watchdog.health()).thenReturn(health(true));
     ExchangeSyncStatus sync = user -> Optional.ofNullable(deltaProblem.get());
     AlertService alerts =
-        new AlertService(channel, new InMemoryAlertPreferences(), TestSettings.settings(), clock);
-    watcher = new OutageWatcher(sync, accounts, watchdog, alerts, TestSettings.settings(), clock);
+        new AlertService(
+            channel, new InMemoryAlertPreferences(), TestSettings.settings(), quiet, clock);
+    watcher =
+        new OutageWatcher(sync, accounts, watchdog, alerts, TestSettings.settings(), quiet, clock);
   }
 
   @Test
@@ -53,6 +57,22 @@ class OutageWatcherTest {
     watcher.check();
 
     assertThat(channel.sent).isEmpty();
+  }
+
+  @Test
+  void inSleepModeOnlyAProblemOfFiveMinutesWakesTheTrader() {
+    asleep = true;
+    deltaProblem.set("The app cannot reach Delta to check your trades.");
+    watcher.check();
+    clock.advance(Duration.ofMinutes(4));
+    watcher.check();
+    assertThat(channel.sent).isEmpty();
+
+    clock.advance(Duration.ofMinutes(1));
+    watcher.check();
+
+    assertThat(channel.sent).hasSize(1);
+    assertThat(channel.sent.getFirst()).contains("New trades paused", "/panic");
   }
 
   @Test

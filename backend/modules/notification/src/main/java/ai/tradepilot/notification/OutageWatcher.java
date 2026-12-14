@@ -52,6 +52,7 @@ public class OutageWatcher {
   private final LatencyWatchdog watchdog;
   private final AlertService alerts;
   private final AlertSettings settings;
+  private final QuietHours quiet;
   private final Clock clock;
   private final Map<Source, Open> open = new EnumMap<>(Source.class);
 
@@ -61,6 +62,7 @@ public class OutageWatcher {
    * @param watchdog live price health
    * @param alerts sends the alerts
    * @param settings minimum duration
+   * @param quiet sleep mode, which needs a problem to last longer before waking the trader
    * @param clock time source
    */
   public OutageWatcher(
@@ -69,12 +71,14 @@ public class OutageWatcher {
       LatencyWatchdog watchdog,
       AlertService alerts,
       AlertSettings settings,
+      QuietHours quiet,
       Clock clock) {
     this.exchangeSync = exchangeSync;
     this.accounts = accounts;
     this.watchdog = watchdog;
     this.alerts = alerts;
     this.settings = settings;
+    this.quiet = quiet;
     this.clock = clock;
   }
 
@@ -131,8 +135,9 @@ public class OutageWatcher {
       log.debug("{} problem seen: {}", source, problem.get());
       return;
     }
-    boolean longEnough =
-        !Duration.between(current.since(), now).minus(settings.outageMinDuration()).isNegative();
+    Duration minimum =
+        quiet.asleep() ? settings.asleepOutageMinDuration() : settings.outageMinDuration();
+    boolean longEnough = !Duration.between(current.since(), now).minus(minimum).isNegative();
     if (!current.reported() && longEnough) {
       boolean sent =
           send(

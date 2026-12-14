@@ -17,6 +17,7 @@ public final class TestSettings {
         true,
         ZoneId.of("Asia/Kolkata"),
         Duration.ofSeconds(60),
+        Duration.ofMinutes(5),
         3,
         Map.of("XAUTUSD", "Gold", "BTCUSD", "Bitcoin"),
         new AlertSettings.Telegram(

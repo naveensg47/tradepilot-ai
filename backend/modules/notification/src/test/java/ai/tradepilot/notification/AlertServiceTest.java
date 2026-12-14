@@ -19,6 +19,7 @@ class AlertServiceTest {
           channel,
           preferences,
           TestSettings.settings(),
+          new QuietHours(() -> false),
           Clock.fixed(Instant.parse("2026-12-14T00:00:00Z"), ZoneOffset.UTC));
 
   @Test

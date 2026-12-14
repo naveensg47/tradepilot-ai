@@ -88,6 +88,16 @@ public enum AlertType {
   }
 
   /**
+   * Whether this alert is unusual enough to wake the trader in sleep mode (ADR-0052): safety stops
+   * and Delta or price problems. Everything else waits for the wake-up summary.
+   *
+   * @return {@code true} when it is sent even while asleep
+   */
+  public boolean unusual() {
+    return this == DISCIPLINE || this == OUTAGE;
+  }
+
+  /**
    * Finds a type by its key, ignoring case.
    *
    * @param key the key, for example {@code tradeOpened}

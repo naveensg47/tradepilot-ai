@@ -4,11 +4,15 @@ import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
 import ai.tradepilot.marketdata.health.FeedHealth;
 import ai.tradepilot.marketdata.health.LatencyWatchdog;
+import ai.tradepilot.risk.sleep.SleepMode;
+import ai.tradepilot.risk.sleep.SleepSettings;
+import ai.tradepilot.risk.sleep.SleepStatus;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -50,6 +54,7 @@ public class DisciplineEngine {
   private final EventCalendar calendar;
   private final LatencyWatchdog watchdog;
   private final ExchangeSyncStatus sync;
+  private final SleepMode sleep;
   private final DisciplineProperties properties;
   private final Clock clock;
 
@@ -59,6 +64,7 @@ public class DisciplineEngine {
    * @param calendar high-impact events
    * @param watchdog feed latency
    * @param sync whether the account matches the exchange (Phase 2c reconciliation)
+   * @param sleep whether the trader is asleep or away (safer limits, ADR-0052)
    * @param properties reset zone and freshness rules
    * @param clock time source
    */
@@ -68,6 +74,7 @@ public class DisciplineEngine {
       EventCalendar calendar,
       LatencyWatchdog watchdog,
       ExchangeSyncStatus sync,
+      SleepMode sleep,
       DisciplineProperties properties,
       Clock clock) {
     this.repository = repository;
@@ -75,6 +82,7 @@ public class DisciplineEngine {
     this.calendar = calendar;
     this.watchdog = watchdog;
     this.sync = sync;
+    this.sleep = sleep;
     this.properties = properties;
     this.clock = clock;
   }
@@ -169,7 +177,10 @@ public class DisciplineEngine {
   /** Computes the status from the profile, the ledger, the calendar and the watchdog. */
   DisciplineStatus compute(DisciplineProfile profile, Instant now) {
     UUID user = profile.userId();
-    DisciplineSettings s = profile.settings();
+    SleepStatus asleep = sleepStatus(user);
+    // While asleep the safer overlay is what every check below, the gate and sizing see (ADR-0052).
+    DisciplineSettings s =
+        asleep.asleep() ? SleepOverlay.apply(profile.settings()) : profile.settings();
     Instant lastReset = DailyReset.last(now, properties.resetZone());
     Instant nextReset = DailyReset.next(now, properties.resetZone());
 
@@ -233,8 +244,11 @@ public class DisciplineEngine {
       reasons.put(
           DisciplineState.COOLDOWN,
           new Reason(
-              "%d losses in a row. Taking a %d-minute break."
-                  .formatted(streak, s.cooldownMinutes()),
+              "%d losses in a row. Taking a %d-minute break%s."
+                  .formatted(
+                      streak,
+                      s.cooldownMinutes(),
+                      asleep.asleep() ? " (an hour longer in sleep mode)" : ""),
               cooldownUntil));
     }
 
@@ -266,7 +280,22 @@ public class DisciplineEngine {
         profile.resumeAt(),
         lastReset,
         nextReset,
-        s);
+        s,
+        asleep);
+  }
+
+  /**
+   * The account's sleep status. If it cannot be read the account counts as awake: the trader's own
+   * limits still apply, which are the normal ones, never looser.
+   */
+  private SleepStatus sleepStatus(UUID user) {
+    try {
+      return sleep.status(user);
+    } catch (RuntimeException e) {
+      log.warn("Sleep mode unavailable for user {}; using normal limits: {}", user, e.getMessage());
+      return SleepStatus.awake(
+          new SleepSettings(false, LocalTime.of(23, 30), LocalTime.of(7, 0), null, null), null);
+    }
   }
 
   /**
