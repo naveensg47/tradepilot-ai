@@ -14,6 +14,7 @@ final class FakeLedger implements TradeLedger {
   final List<ClosedTrade> closed = new ArrayList<>();
   final List<Instant> entries = new ArrayList<>();
   final List<String> open = new ArrayList<>();
+  final List<OpenTrade> openTrades = new ArrayList<>();
 
   /** Adds a closed trade with the given profit, risking 0.5%. */
   void close(String pnl, Instant at) {
@@ -52,5 +53,10 @@ final class FakeLedger implements TradeLedger {
   @Override
   public List<String> openSymbols(UUID userId) {
     return List.copyOf(open);
+  }
+
+  @Override
+  public List<OpenTrade> openTrades(UUID userId) {
+    return List.copyOf(openTrades);
   }
 }

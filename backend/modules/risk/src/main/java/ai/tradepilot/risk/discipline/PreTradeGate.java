@@ -1,6 +1,8 @@
 package ai.tradepilot.risk.discipline;
 
 import ai.tradepilot.marketdata.health.LatencyWatchdog;
+import ai.tradepilot.risk.shared.SharedRiskCap;
+import ai.tradepilot.risk.shared.SharedRiskRule;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -10,6 +12,7 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -38,6 +41,7 @@ public class PreTradeGate {
   private final LatencyWatchdog watchdog;
   private final DisciplineProperties properties;
   private final Clock clock;
+  private final SharedRiskCap shared;
 
   /**
    * @param engine discipline state of the account
@@ -52,11 +56,31 @@ public class PreTradeGate {
       LatencyWatchdog watchdog,
       DisciplineProperties properties,
       Clock clock) {
+    this(engine, ledger, watchdog, properties, clock, null);
+  }
+
+  /**
+   * @param engine discipline state of the account
+   * @param ledger trades taken
+   * @param watchdog per-instrument price freshness
+   * @param properties freshness limits
+   * @param clock time source
+   * @param shared the shared risk cap on trades that are the same bet (ADR-0061), or {@code null}
+   */
+  @Autowired
+  public PreTradeGate(
+      DisciplineEngine engine,
+      TradeLedger ledger,
+      LatencyWatchdog watchdog,
+      DisciplineProperties properties,
+      Clock clock,
+      SharedRiskCap shared) {
     this.engine = engine;
     this.ledger = ledger;
     this.watchdog = watchdog;
     this.properties = properties;
     this.clock = clock;
+    this.shared = shared;
   }
 
   /**
@@ -119,6 +143,17 @@ public class PreTradeGate {
     BigDecimal risk =
         DisciplineRules.allowedRisk(
             s, last.isEmpty() ? null : last.getFirst(), request.requestedRiskPct());
+    if (shared != null && !open.isEmpty()) {
+      SharedRiskRule.Result capped =
+          shared.cap(
+              request.symbol(), request.direction(), risk, s.riskPct(), ledger.openTrades(userId));
+      if (capped.riskPct().signum() > 0) {
+        risk = capped.riskPct();
+      } else {
+        // Nothing left: vetoed; the stored check keeps the uncapped figure (it must be positive).
+        vetoes.add(new Veto(VetoCode.SHARED_RISK, capped.why()));
+      }
+    }
 
     PreTradeVerdict verdict = new PreTradeVerdict(vetoes.isEmpty(), status.state(), vetoes, risk);
     if (verdict.allowed()) {

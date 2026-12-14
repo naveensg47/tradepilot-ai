@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.precheck;
 
+import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.risk.discipline.TradeLedger;
 import ai.tradepilot.signal.SignalSettings;
 import java.math.BigDecimal;
@@ -116,6 +117,22 @@ public class PaperTradeLedger implements TradeLedger {
     return jdbc.sql("SELECT s.symbol" + ALLOWED + " AND s.status IN ('NEW', 'ACTIVE')")
         .param("user", userId)
         .query(String.class)
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<OpenTrade> openTrades(UUID userId) {
+    return jdbc.sql(
+            "SELECT s.symbol, s.direction, c.allowed_risk_pct"
+                + ALLOWED
+                + " AND s.status IN ('NEW', 'ACTIVE')")
+        .param("user", userId)
+        .query((rs, row) ->
+            new OpenTrade(
+                rs.getString("symbol"),
+                Direction.valueOf(rs.getString("direction")),
+                rs.getBigDecimal("allowed_risk_pct")))
         .list();
   }
 

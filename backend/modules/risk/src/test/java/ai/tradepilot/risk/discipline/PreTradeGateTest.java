@@ -4,8 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.risk.shared.SharedRiskCap;
+import ai.tradepilot.risk.shared.SharedRiskSettings;
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.OptionalDouble;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -87,6 +90,47 @@ class PreTradeGateTest extends DisciplineFixture {
             new BigDecimal("0.3")));
 
     assertThat(gate.check(USER, request(80, 10)).allowedRiskPct()).isEqualByComparingTo("0.3");
+  }
+
+  @Test
+  void secondTradeOnTheSameBetIsSizedDownToTheSharedCap() {
+    // 3% per trade by default, so one bet may risk 4.5% in all.
+    PreTradeGate capped =
+        new PreTradeGate(
+            engine,
+            ledger,
+            watchdog,
+            DisciplineProperties.defaults(),
+            clock,
+            new SharedRiskCap(SharedRiskSettings.defaults(), (a, b) -> OptionalDouble.of(0.8)));
+    ledger.open.add("XAUTUSD");
+    ledger.openTrades.add(
+        new TradeLedger.OpenTrade("XAUTUSD", Direction.LONG, new BigDecimal("4.25")));
+
+    PreTradeVerdict v = capped.check(USER, request(80, 10));
+
+    assertThat(v.allowed()).isTrue();
+    assertThat(v.allowedRiskPct()).isEqualByComparingTo("0.25");
+  }
+
+  @Test
+  void sharedCapUsedUpIsVetoed() {
+    PreTradeGate capped =
+        new PreTradeGate(
+            engine,
+            ledger,
+            watchdog,
+            DisciplineProperties.defaults(),
+            clock,
+            new SharedRiskCap(SharedRiskSettings.defaults(), (a, b) -> OptionalDouble.of(0.8)));
+    ledger.open.add("XAUTUSD");
+    ledger.openTrades.add(
+        new TradeLedger.OpenTrade("XAUTUSD", Direction.LONG, new BigDecimal("4.5")));
+
+    PreTradeVerdict v = capped.check(USER, request(80, 10));
+
+    assertThat(v.vetoes()).extracting(Veto::code).containsExactly(VetoCode.SHARED_RISK);
+    assertThat(v.allowedRiskPct().signum()).isPositive();
   }
 
   /** A long BTC request with the given score, made {@code ageSeconds} after the candle close. */

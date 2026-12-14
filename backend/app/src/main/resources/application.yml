@@ -356,6 +356,16 @@ tradepilot:
     # An instrument with no live price for this long cannot be entered.
     max-tick-age: 5s
     evaluate-every: 15s
+    # Shared risk cap (ADR-0061): when two markets' hourly moves over the last 72 h correlate at
+    # least min-correlation (either way), trades pointing the same way through that link are one
+    # bet and may risk together at most cap-multiple times the per-trade risk; the newer trade is
+    # sized down to what is left. Unrelated markets and hedges are not touched.
+    shared-risk:
+      enabled: true
+      min-correlation: 0.5
+      cap-multiple: 1.5
+      lookback: 72h
+      refresh: 15m
   # Paper-trade tracking of every signal on live prices (ADR-0019).
   tracker:
     # Candles after the signal's close in which the price may reach the entry, else EXPIRED.

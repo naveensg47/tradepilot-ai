@@ -105,4 +105,12 @@ public class AutopilotTradeLedger implements TradeLedger {
     all.addAll(exchange.openSymbols(userId));
     return List.copyOf(all);
   }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<OpenTrade> openTrades(UUID userId) {
+    List<OpenTrade> all = new ArrayList<>(paper.openTrades(userId));
+    all.addAll(exchange.openTrades(userId));
+    return List.copyOf(all);
+  }
 }
