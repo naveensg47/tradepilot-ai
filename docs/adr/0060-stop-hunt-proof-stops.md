@@ -1,0 +1,58 @@
+# ADR-0060: Stop-hunt-proof stops and one re-entry after a wick stop-out
+
+**Status:** Accepted (2026-12-14; first of the "end of development" ideas, picked by Naveen)
+
+## Context
+The AI writes its own stop for each trade (ADR-0036). Stops often land where everyone else's are:
+just under a recent swing low, just under a round number like 3650 or 96,000, or closer than the
+market's normal wick. Large players push the price through those places, fill against the stops
+and let it snap back, so a right idea loses a full R and then the move happens without us.
+
+## Decision
+1. **Stop guard (no schema change).** A `StopPlacement` port is applied in
+   `SetupEvaluator.evaluateAiPlan`, so both a fresh read and a fired ready trade get it.
+   `CandleStopPlacement` reads the last 24 entry-chart candles and `StopGuard` (pure) moves the
+   stop:
+   - buffer = larger of half the average wick against the trade and 0.1 average ranges;
+   - a recent swing low (buy) or high (sell) within one buffer of the stop: stop goes one buffer
+     past the furthest such level;
+   - a round number (BTCUSD every 500, XAUTUSD every 10) within one buffer: stop goes one buffer
+     past it;
+   - it moves at most one average range, and only ever further from the entry.
+   The moved stop is used only when the trade still passes the style's widest stop, the minimum
+   reward-to-risk and fits one contract. Otherwise the AI's stop stays: the guard never turns a
+   trade away. Position size follows the wider stop, so the money at risk is unchanged.
+2. **One re-entry after a wick stop-out (Flyway V34).** `ReEntryWatcher` runs at each close of the
+   AI's entry-chart candle. For a trade closed at its original stop (`exit_reason = STOP_LOSS`)
+   within the last 30 minutes, `ReEntryRule` (pure) re-enters when:
+   - the wick went at most one average range past the stop (deeper is a real break);
+   - the candle closed back at least 0.1 average ranges past the stop;
+   - Target 1 has not traded and is still ahead.
+   The re-entry keeps the original targets with a stop 0.2 average ranges beyond the wick. It is
+   stored as a ready trade that fired at once, with `ready_trade.re_entry_of_trade` (unique) naming
+   the stopped trade, then goes through `ReadyTradeFirer`: the same price checks, sizing, pre-trade
+   check and discipline layer (cooldown, loss streak, daily loss) decide whether it trades. A
+   re-entry that is stopped again is never re-entered.
+3. **Settings** `tradepilot.signal.stop-guard.*` and `tradepilot.signal.re-entry.*`; both on by
+   default and can be switched off.
+
+## Alternatives considered
+- **Ask the AI to place stops further:** it already reads the chart; a code rule is consistent,
+  testable and costs no tokens.
+- **A fixed extra buffer on every stop:** simpler, but wastes risk where no level is near; a
+  buffer from the market's own wicks fits quiet and busy days.
+- **Mental stops (no stop order until a candle closes past it):** removes wick stop-outs entirely
+  but leaves a trade unprotected in a real crash; unacceptable while unattended.
+- **Unlimited re-entries:** turns one idea into a revenge loop; one re-entry, still behind the
+  discipline layer, keeps the emotional-trading guard (ADR-0014) intact.
+- **Re-entry from the trade manager in execution:** would need execution to build signals; reading
+  the closed trade from the signal module (like `JdbcTakenCalls`) keeps module directions as they
+  are.
+
+## Consequences
+- Fewer stop-outs by noise, at the cost of a slightly smaller size when the stop moves.
+- With Naveen's 15-minute cooldown after a loss, a re-entry within that time is refused by the
+  discipline layer; the 30-minute window leaves room after it.
+- The stop guard and re-entries are logged ("Stop guard …", "RE-ENTRY #…"); re-entries show as
+  ready trades whose reason starts with "Re-entry:".
+- The backtest does not model either rule yet.
