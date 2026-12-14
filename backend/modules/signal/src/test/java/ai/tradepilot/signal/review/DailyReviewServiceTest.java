@@ -61,6 +61,7 @@ class DailyReviewServiceTest {
             reviews,
             new ReviewSettings(true, IST, true),
             feedback,
+            (from, to) -> List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
             Clock.fixed(NOW, ZoneOffset.UTC));
     List<Prediction> calls =
         List.of(
@@ -105,7 +106,9 @@ class DailyReviewServiceTest {
     assertThat(facts.getValue())
         .contains("XAUTUSD: 2 calls, 1 won, 1 lost")
         .contains("XAUTUSD NO_SETUP: 40")
-        .contains("15:30 XAUTUSD LONG");
+        .contains("15:30 XAUTUSD LONG")
+        .contains("journal notes on trades")
+        .contains("- BTCUSD LONG closed -12.40: stopped by the CPI spike [news]");
   }
 
   @Test
@@ -177,6 +180,7 @@ class DailyReviewServiceTest {
             reviews,
             new ReviewSettings(true, IST, false),
             feedback,
+            (from, to) -> List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
             Clock.fixed(NOW, ZoneOffset.UTC));
     assertThat(off.latestForReads()).isEmpty();
     verify(decisions, never()).countOutcomes(any());
