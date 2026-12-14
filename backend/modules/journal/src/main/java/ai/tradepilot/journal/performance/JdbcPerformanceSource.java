@@ -1,0 +1,117 @@
+package ai.tradepilot.journal.performance;
+
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * PostgreSQL implementation of {@link PerformanceSource}. Reads tables owned by other modules
+ * ({@code trade}, {@code trade_event}, {@code pre_trade_check}, {@code discipline_event}) the same
+ * way the alert feed does: plain SQL, no write, so the report cannot change trading behaviour.
+ */
+@Repository
+public class JdbcPerformanceSource implements PerformanceSource {
+
+  /** The far past, so "all time" is the same query as a period. */
+  private static final OffsetDateTime BEGINNING = Instant.EPOCH.atOffset(ZoneOffset.UTC);
+
+  private final JdbcClient jdbc;
+
+  /**
+   * @param jdbc client bound to the application data source
+   */
+  public JdbcPerformanceSource(JdbcClient jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<ClosedTrade> closedTrades(UUID userId, Instant since) {
+    return jdbc.sql(
+            "SELECT id, symbol, direction, opened_at, closed_at, pnl, fees, risk_amount,"
+                + " equity_at_entry FROM trade"
+                + " WHERE user_id = :user AND status = 'CLOSED' AND pnl IS NOT NULL"
+                + " AND opened_at IS NOT NULL AND closed_at >= :since"
+                + " ORDER BY closed_at, id")
+        .param("user", userId)
+        .param("since", from(since))
+        .query(JdbcPerformanceSource::mapRow)
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public DisciplineRecord discipline(UUID userId, Instant since) {
+    OffsetDateTime start = from(since);
+    int blocked =
+        count(
+            "SELECT count(*) FROM pre_trade_check"
+                + " WHERE user_id = :user AND NOT allowed AND checked_at >= :since",
+            userId,
+            start);
+    int bypassed =
+        count(
+            "SELECT count(*) FROM trade t JOIN pre_trade_check c ON c.id = t.pre_trade_check_id"
+                + " WHERE t.user_id = :user AND NOT c.allowed AND t.created_at >= :since",
+            userId,
+            start);
+    int stops =
+        count(
+            "SELECT count(*) FROM discipline_event WHERE user_id = :user"
+                + " AND event_type = 'STATE_CHANGED'"
+                + " AND reason IN ('KILLED', 'LOCKED_FOR_DAY', 'COOLDOWN') AND occurred_at >= :since",
+            userId,
+            start);
+    int mismatches =
+        count(
+            "SELECT count(*) FROM trade_event e JOIN trade t ON t.id = e.trade_id"
+                + " WHERE t.user_id = :user AND e.event_type = 'MISMATCH'"
+                + " AND e.at >= :since",
+            userId,
+            start);
+    return new DisciplineRecord(blocked, bypassed, stops, mismatches);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<Instant> firstTradeOpenedAt(UUID userId) {
+    return jdbc.sql("SELECT min(opened_at) FROM trade WHERE user_id = :user")
+        .param("user", userId)
+        .query((rs, n) -> rs.getObject(1, OffsetDateTime.class))
+        .optional()
+        .map(OffsetDateTime::toInstant);
+  }
+
+  /** Runs a count query for one account and period. */
+  private int count(String sql, UUID userId, OffsetDateTime since) {
+    return jdbc.sql(sql).param("user", userId).param("since", since).query(Integer.class).single();
+  }
+
+  /** Converts the period start for the driver; null means all time. */
+  private static OffsetDateTime from(Instant since) {
+    return since == null ? BEGINNING : since.atOffset(ZoneOffset.UTC);
+  }
+
+  /** Maps one trade row. */
+  private static ClosedTrade mapRow(ResultSet rs, int rowNum) throws SQLException {
+    BigDecimal fees = rs.getBigDecimal("fees");
+    return new ClosedTrade(
+        rs.getLong("id"),
+        rs.getString("symbol"),
+        rs.getString("direction"),
+        rs.getObject("opened_at", OffsetDateTime.class).toInstant(),
+        rs.getObject("closed_at", OffsetDateTime.class).toInstant(),
+        rs.getBigDecimal("pnl"),
+        fees == null ? BigDecimal.ZERO : fees,
+        rs.getBigDecimal("risk_amount"),
+        rs.getBigDecimal("equity_at_entry"));
+  }
+}

@@ -53,6 +53,12 @@ tradepilot:
     login:
       max-failures: 5
       lockout: 15m
+  # Go-live readiness check (ADR-0055): what the testnet record must show before real money.
+  go-live:
+    min-testnet-time: 28d
+    min-trades: 50
+    max-drawdown-pct: 10
+    clean-operations-for: 14d
   exchange:
     # Strategy research history (ADR-0030): real-market public candles, no key, never traded on.
     delta-history:
