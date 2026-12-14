@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { fetchMe, login, logout, type CurrentUser } from '../api/authApi'
+import {
+  fetchMe,
+  isCodeChallenge,
+  login,
+  loginWithCode,
+  logout,
+  type CurrentUser,
+  type TokenResponse,
+} from '../api/authApi'
 import { AuthContext, type AuthStatus } from './authContext'
 import { session as defaultSession, type Session } from './session'
 
@@ -54,14 +62,33 @@ export function AuthProvider({ children, session = defaultSession }: AuthProvide
     [session],
   )
 
-  const signIn = useCallback(
-    async (email: string, password: string) => {
-      const tokens = await login(email, password)
+  /** Stores the tokens and loads who signed in. */
+  const start = useCallback(
+    async (tokens: TokenResponse) => {
       session.setTokens(tokens)
       setUser(await fetchMe(tokens.accessToken).catch(() => null))
       setStatus('signedIn')
     },
     [session],
+  )
+
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const answer = await login(email, password)
+      if (isCodeChallenge(answer)) {
+        return answer
+      }
+      await start(answer)
+      return null
+    },
+    [start],
+  )
+
+  const completeSignIn = useCallback(
+    async (challenge: string, code: string) => {
+      await start(await loginWithCode(challenge, code))
+    },
+    [start],
   )
 
   const signOut = useCallback(async () => {
@@ -72,6 +99,9 @@ export function AuthProvider({ children, session = defaultSession }: AuthProvide
     }
   }, [session])
 
-  const value = useMemo(() => ({ status, user, signIn, signOut }), [status, user, signIn, signOut])
+  const value = useMemo(
+    () => ({ status, user, signIn, completeSignIn, signOut }),
+    [status, user, signIn, completeSignIn, signOut],
+  )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
