@@ -1,0 +1,19 @@
+{
+  "name": "TradePilot Panic button",
+  "short_name": "Panic",
+  "description": "Close every trade and stop the TradePilot autopilot from your phone.",
+  "start_url": "/panic",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    { "src": "/panic-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    {
+      "src": "/panic-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

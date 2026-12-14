@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { AppShell } from './components/AppShell'
@@ -38,6 +38,7 @@ const DisciplineSettingsPage = lazy(() =>
 const StrategiesPage = lazy(() =>
   import('./pages/StrategiesPage').then((m) => ({ default: m.StrategiesPage })),
 )
+const PanicPage = lazy(() => import('./pages/PanicPage').then((m) => ({ default: m.PanicPage })))
 const DecisionDetailPanel = lazy(() =>
   import('./pages/DecisionDetailPanel').then((m) => ({ default: m.DecisionDetailPanel })),
 )
@@ -46,11 +47,24 @@ const DecisionDetailPanel = lazy(() =>
  * Routes of the web app (ADR-0011). /login is public and has no shell; every other page needs a
  * signed-in user and renders inside the app shell, which also opens the shared live price stream.
  * / opens Home (ADR-0042): today's result, open trades, limits and the AI's calls on one screen.
+ * /panic (ADR-0051) is signed in but has no shell: a full-screen phone page with one big button.
  */
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/panic"
+        element={
+          <RequireAuth>
+            <LivePricesProvider>
+              <Suspense fallback={<p className="p-8 text-slate-400">Loading…</p>}>
+                <PanicPage />
+              </Suspense>
+            </LivePricesProvider>
+          </RequireAuth>
+        }
+      />
       <Route
         element={
           <RequireAuth>

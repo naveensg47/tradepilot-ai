@@ -86,8 +86,8 @@ export function KillSwitchButton() {
   )
 }
 
-/** What the kill switch did, in a few lines. */
-function KillResult({ summary }: { summary: KillSummary }) {
+/** What the kill switch did, in a few lines. Also shown on the phone Panic page. */
+export function KillResult({ summary }: { summary: KillSummary }) {
   const nothing = summary.closedPositions.length === 0 && summary.cancelledOrders.length === 0
   return (
     <div className="space-y-2 text-sm">
