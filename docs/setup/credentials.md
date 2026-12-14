@@ -23,7 +23,7 @@ A variable set in the real environment (or in IntelliJ's run configuration) over
 | Phase 3b | financecalendar.com free key (automatic economic calendar) | No: without it only events you type in start a blackout. News and Fear and Greed need **no key** | `FINANCECALENDAR_API_KEY` |
 | Phase 3c | Delta India real-market candle history (strategy search) | **No key needed**: history is public and nothing is traded through it. Only the URL is configurable | `DELTA_HISTORY_BASE_URL` (default `https://api.india.delta.exchange`) |
 | Phase 4 | Telegram bot token and your chat id (push alerts) | No: without them no alerts are sent, the rest runs | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
-| Phase 4 | Two-step sign-in encryption key (you generate it, no sign-up) | No: without it two-step sign-in cannot be switched on, the rest runs | `TRADEPILOT_2FA_KEY` |
+| Phase 4 | Encryption key for stored secrets (you generate it, no sign-up) | No: without it two-step sign-in and saving the Delta key in Settings are off, the rest runs | `TRADEPILOT_ENCRYPTION_KEY` (old name `TRADEPILOT_2FA_KEY` still works) |
 
 ## 1. Local database (Phase 0)
 Nothing to sign up for. `docker compose up -d` creates database `tradepilot` with user and password
@@ -64,7 +64,14 @@ with `ip_not_whitelisted_for_api_key`, update the whitelist. A static IP (VPS) c
 5. Click **Create New Key** and complete the OTP/2FA prompt. (Five wrong codes block key creation for 30 minutes.)
 6. **Copy the API key and the secret immediately. The secret is shown only once.** If you lose it, delete the key and create a new one.
 
-### d. Put it in `.env`
+### d. Put it in the app (Settings › Exchange) or in `.env`
+**Easiest (needs the encryption key from section 8):** open Settings › Exchange, paste the key and
+the secret, and press **Save and check**. The app asks Delta for your wallet balance straight
+away: "Delta accepted the key" means it works; if Delta refuses it, nothing changes and the old
+key stays. The key is stored encrypted, takes effect without a restart, and wins over `.env`.
+Remove it there to go back to `.env`.
+
+**Or in `.env`** (the app falls back to this when no key is saved in Settings):
 ```bash
 cp .env.example .env   # first time only
 ```
@@ -252,23 +259,27 @@ answer. Two things to know:
 
 To switch commands off but keep alerts: `TRADEPILOT_TELEGRAM_COMMANDS_ENABLED=false` in `.env`.
 
-## 8. Two-step sign-in key (Phase 4)
-Two-step sign-in asks for a six-digit code from an authenticator app on your phone after the
-password (Settings › Security). The server must keep each account's authenticator secret so it
-can check codes, and it stores that secret encrypted with a key that only you hold. Nobody issues
-the key: you generate it yourself.
+## 8. Encryption key for stored secrets (Phase 4)
+Two things are stored encrypted with a key that only you hold:
+- the authenticator secret for two-step sign-in (Settings › Security), which the server must read
+  back to check codes, and
+- the Delta API key and secret saved in Settings › Exchange (section 2d).
+
+Nobody issues the key: you generate it yourself.
 
 1. Generate exactly 32 random bytes, Base64 encoded:
    - macOS / Linux / Git Bash: `openssl rand -base64 32`
    - PowerShell 7: `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`
-2. Put it in the root `.env`: `TRADEPILOT_2FA_KEY=<the value>` and restart the backend. A value
-   that is not Base64 of 32 bytes stops the app at start-up with a clear message.
+2. Put it in the root `.env`: `TRADEPILOT_ENCRYPTION_KEY=<the value>` and restart the backend. A
+   value that is not Base64 of 32 bytes stops the app at start-up with a clear message. If you
+   already set `TRADEPILOT_2FA_KEY`, it keeps working; rename it when convenient (same value).
 3. Install any authenticator app on your phone: Google Authenticator, Microsoft Authenticator,
    2FAS, Aegis or 1Password all work. Then open Settings › Security and follow the steps.
 
-Rules: never commit the key and **do not change it** once two-step sign-in is on. With a different
-key the stored secrets cannot be read, so app codes stop working. If that happens, sign in with
-one of your recovery codes and set it up again. Keep the recovery codes somewhere safe and offline.
+Rules: never commit the key and **do not change it** once it is in use. With a different key the
+stored secrets cannot be read: app codes stop working (sign in with a recovery code and set it up
+again) and the saved Delta key is ignored, so trading falls back to `.env` (save the key again in
+Settings). Keep the recovery codes somewhere safe and offline.
 
 ## Coming in later phases (details added when needed)
 - **AWS** credentials, KMS key and Secrets Manager (deployment and user key encryption).

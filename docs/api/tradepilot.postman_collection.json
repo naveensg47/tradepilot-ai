@@ -2820,6 +2820,81 @@
           }
         }
       ]
+    },
+    {
+      "name": "Exchange key",
+      "description": "Delta API key saved in Settings, stored encrypted (ADR-0057). Responses never contain the key or secret.",
+      "item": [
+        {
+          "name": "Exchange key status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/settings/exchange-key",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings",
+                "exchange-key"
+              ]
+            },
+            "description": "Whether keys can be saved (TRADEPILOT_ENCRYPTION_KEY set), whether this account has one (last four characters only) and where the key in use comes from: SETTINGS, ENV or NONE."
+          }
+        },
+        {
+          "name": "Save and check key",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/settings/exchange-key",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings",
+                "exchange-key"
+              ]
+            },
+            "description": "Encrypts and saves the key, then reads the wallet balance with it. check is ACCEPTED or NOT_CHECKED (Delta unreachable or not the exchange account). 400 REFUSED when Delta refuses it (the previous key is kept), 400 INVALID for a malformed paste, 409 UNAVAILABLE without an encryption key.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"apiKey\": \"<Delta API key>\",\n  \"apiSecret\": \"<Delta API secret>\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Remove key",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/settings/exchange-key",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "settings",
+                "exchange-key"
+              ]
+            },
+            "description": "Deletes the saved key; signing falls back to DELTA_API_KEY / DELTA_API_SECRET in .env."
+          }
+        }
+      ]
     }
   ],
   "variable": [

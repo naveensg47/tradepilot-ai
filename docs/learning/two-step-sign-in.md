@@ -3,7 +3,7 @@
 ## What changed
 Settings › Security can switch on two-step sign-in. After your password the app asks for the
 six-digit code your authenticator app shows. Each code works once. You get ten recovery codes
-for when the phone is lost. Off until you switch it on, and it needs `TRADEPILOT_2FA_KEY` in
+for when the phone is lost. Off until you switch it on, and it needs `TRADEPILOT_ENCRYPTION_KEY` (older name `TRADEPILOT_2FA_KEY`) in
 `.env` (docs/setup/credentials.md section 8).
 
 ## Flow
@@ -41,6 +41,6 @@ Sign-in
 
 ## Explore
 - Run `TotpCodesTest`: it checks the RFC 6238 appendix B vectors.
-- Put `TRADEPILOT_2FA_KEY` in `.env`, start the app, set it up in Settings › Security, then sign
+- Put `TRADEPILOT_ENCRYPTION_KEY` in `.env`, start the app, set it up in Settings › Security, then sign
   out and in. Watch the log: `typed the right password; asking for an authenticator code`.
 - `TwoFactorFlowIT` drives the whole thing over HTTP and computes codes like a phone would.

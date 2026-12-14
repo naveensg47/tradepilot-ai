@@ -343,7 +343,8 @@ public class DeltaExchangeGateway implements ExchangeGateway {
   /** {@inheritDoc} */
   @Override
   public boolean tradingConfigured() {
-    return properties.credentials().isConfigured();
+    // The key may come from Settings and change at runtime (ADR-0057), so ask the signer.
+    return client.canSign();
   }
 
   /** {@inheritDoc} Delta's test hosts all carry "testnet" in their name. */

@@ -59,23 +59,29 @@ public class DeltaRestClient {
    * adapter settings.
    *
    * @param properties adapter configuration
+   * @param keys the key to sign with: saved in Settings, else from .env (ADR-0057)
    * @param jsonMapper application JSON mapper
    * @param clock application clock, used for request signatures
    */
   @Autowired
-  public DeltaRestClient(DeltaProperties properties, JsonMapper jsonMapper, Clock clock) {
+  public DeltaRestClient(
+      DeltaProperties properties, DeltaKeys keys, JsonMapper jsonMapper, Clock clock) {
     this(
         DeltaHttpPolicies.restClient(properties),
-        new DeltaSigner(properties.credentials(), clock),
+        new DeltaSigner(keys::current, clock),
         jsonMapper,
         DeltaHttpPolicies.rateLimiter(properties),
         DeltaHttpPolicies.retry(properties));
-    DeltaCredentials credentials = properties.credentials();
     log.info(
-        "Delta adapter configured: baseUrl={}, apiKey={}, signedCalls={}",
+        "Delta adapter configured: baseUrl={}, apiKey={} from {}",
         properties.baseUrl(),
-        credentials.maskedApiKey(),
-        credentials.isConfigured() ? "enabled" : "disabled");
+        keys.current().maskedApiKey(),
+        keys.source());
+  }
+
+  /** Returns whether a key is available now, so signed (trading) calls can work. */
+  public boolean canSign() {
+    return signer.canSign();
   }
 
   /**

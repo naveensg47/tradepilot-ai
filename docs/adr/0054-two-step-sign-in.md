@@ -25,7 +25,7 @@ factor before the app is ever reachable from outside a laptop.
 4. **Each code works once.** The last accepted 30-second step is stored and a conditional SQL
    update refuses that step or an earlier one, so a code seen over a shoulder cannot be replayed.
 5. **Secret encrypted at rest.** The server must read the secret back, so it cannot be hashed.
-   It is stored AES-256-GCM encrypted (`v1:` + Base64(IV + ciphertext)) with `TRADEPILOT_2FA_KEY`
+   It is stored AES-256-GCM encrypted (`v1:` + Base64(IV + ciphertext)) with `TRADEPILOT_2FA_KEY` (renamed `TRADEPILOT_ENCRYPTION_KEY` by ADR-0057; the old name still works)
    from `.env` (credentials.md section 8). Without a key it simply cannot be switched on; a bad
    key stops start-up. Per-user exchange keys (later, with AWS KMS) can reuse the same idea.
 6. **Ten one-time recovery codes**, shown once at enable, stored as SHA-256. They do not depend

@@ -53,10 +53,11 @@ tradepilot:
     login:
       max-failures: 5
       lockout: 15m
-    # Two-step sign-in (ADR-0054). Base64 key of exactly 32 bytes; blank = cannot be switched on.
-    # Never commit it: set TRADEPILOT_2FA_KEY (docs/setup/credentials.md section 8).
+    # Two-step sign-in (ADR-0054). The key also encrypts exchange keys saved in Settings (ADR-0057).
+    # Base64 key of exactly 32 bytes; blank = neither can be used. Never commit it: set
+    # TRADEPILOT_ENCRYPTION_KEY (docs/setup/credentials.md section 8). The old name still works.
     two-factor:
-      key: ${TRADEPILOT_2FA_KEY:}
+      key: ${TRADEPILOT_ENCRYPTION_KEY:${TRADEPILOT_2FA_KEY:}}
       issuer: TradePilot
       challenge-ttl: 5m
       max-code-attempts: 5
