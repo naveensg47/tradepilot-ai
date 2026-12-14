@@ -101,3 +101,143 @@ export interface WhatIfReport {
   scenarios: WhatIfScenario[]
   findings: string[]
 }
+
+/** A reason and how often it happened. */
+export interface ReasonCount {
+  reason: string
+  count: number
+}
+
+/** Execution numbers for one instrument or one source (ADR-0063). */
+export interface ExecutionLine {
+  /** Instrument, or READY_TRADE / READ for the source. */
+  key: string
+  sent: number
+  filled: number
+  unfilled: number
+  rejected: number
+  fillRatePct: number | null
+  averageSlippagePoints: number | null
+  medianSlippagePoints: number | null
+  worstSlippagePoints: number | null
+  averageSlippageR: number | null
+}
+
+/** One recent order, planned vs. filled. */
+export interface ExecutionOrder {
+  tradeId: number
+  symbol: string
+  source: string
+  status: string
+  sentAt: string
+  plannedEntry: number
+  entryPrice: number | null
+  /** Positive = filled worse than planned. */
+  slippagePoints: number | null
+  slippageR: number | null
+  signalToSendSeconds: number | null
+  sendToFillSeconds: number | null
+  note: string | null
+}
+
+/** Mirrors the backend's ExecutionQualityReport (ADR-0063). */
+export interface ExecutionQualityReport {
+  since: string | null
+  sent: number
+  rejected: number
+  filled: number
+  unfilled: number
+  pending: number
+  fillRatePct: number | null
+  /** Positive = worse than planned, in R of the planned risk. */
+  averageSlippageR: number | null
+  betterOrEqualPct: number | null
+  signalToSendMedianSeconds: number | null
+  signalToSendP90Seconds: number | null
+  sendToFillMedianSeconds: number | null
+  sendToFillP90Seconds: number | null
+  totalFees: number
+  averageFeesR: number | null
+  topRejectReasons: ReasonCount[]
+  bySymbol: ExecutionLine[]
+  bySource: ExecutionLine[]
+  recent: ExecutionOrder[]
+}
+
+/** One step of the funnel, with counts per instrument. */
+export interface FunnelStep {
+  key: string
+  label: string
+  total: number
+  bySymbol: Record<string, number>
+}
+
+/** A key (status, skip reason, veto code) and its count. */
+export interface FunnelCount {
+  key: string
+  count: number
+}
+
+/** Mirrors the backend's OpportunityFunnel (ADR-0063). */
+export interface OpportunityFunnel {
+  since: string | null
+  steps: FunnelStep[]
+  ideaEnds: FunnelCount[]
+  firedButSkipped: FunnelCount[]
+  readSkips: FunnelCount[]
+  vetoes: FunnelCount[]
+}
+
+/** The two replay windows. */
+export type ReplayWindow = 'AS_LIVED' | 'TO_EXPIRY'
+
+/** Replay results under one exit rule. */
+export interface ReplayStats {
+  trades: number
+  wins: number
+  winRatePct: number | null
+  averageR: number | null
+  /** 95% range of the average, only with 10+ trades. */
+  lowR: number | null
+  highR: number | null
+  totalR: number
+  netPointsBySymbol: Record<string, number>
+}
+
+/** What happened to the ideas in one window. */
+export interface ReplayWindowSummary {
+  window: ReplayWindow
+  ideas: number
+  noData: number
+  notTriggered: number
+  stoppedFirst: number
+  chased: number
+  stillOpen: number
+  tp1Rule: ReplayStats
+  planRule: ReplayStats
+}
+
+/** Plan-rule results for one group of ideas. */
+export interface ReplaySplit {
+  key: string
+  ideas: number
+  trades: number
+  winRatePct: number | null
+  averageR: number | null
+  totalR: number
+}
+
+/** Mirrors the backend's MapReplayReport (ADR-0063). */
+export interface MapReplayReport {
+  since: string
+  ranAt: string
+  days: number
+  windows: ReplayWindowSummary[]
+  bySymbol: ReplaySplit[]
+  bySetup: ReplaySplit[]
+  byConviction: ReplaySplit[]
+  /** To-expiry results, grouped by how the idea ended live. */
+  byLiveEnd: ReplaySplit[]
+  timeStopMinutes: number
+  maxHoldHours: number
+}
