@@ -23,7 +23,11 @@ public class SecurityConfiguration {
 
   /** Endpoints a client calls to obtain or end a session, so they cannot require a token. */
   static final String[] AUTH_PUBLIC_PATHS = {
-    "/api/v1/auth/signup", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout"
+    "/api/v1/auth/signup",
+    "/api/v1/auth/login",
+    "/api/v1/auth/login/code",
+    "/api/v1/auth/refresh",
+    "/api/v1/auth/logout"
   };
 
   /**

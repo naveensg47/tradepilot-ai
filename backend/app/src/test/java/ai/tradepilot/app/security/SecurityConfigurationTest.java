@@ -13,6 +13,7 @@ import ai.tradepilot.user.auth.AuthConfiguration;
 import ai.tradepilot.user.auth.AuthException;
 import ai.tradepilot.user.auth.AuthService;
 import ai.tradepilot.user.auth.AuthTokens;
+import ai.tradepilot.user.auth.LoginResult;
 import ai.tradepilot.user.web.AuthController;
 import ai.tradepilot.user.web.AuthExceptionHandler;
 import java.time.Duration;
@@ -103,7 +104,9 @@ class SecurityConfigurationTest {
     mvc.perform(get("/api/v1/market/probe")).andExpect(status().isOk());
 
     given(authService.login(anyString(), anyString()))
-        .willReturn(new AuthTokens("access", Instant.now(), "refresh", Instant.now()));
+        .willReturn(
+            new LoginResult.SignedIn(
+                new AuthTokens("access", Instant.now(), "refresh", Instant.now())));
     mvc.perform(
             post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)

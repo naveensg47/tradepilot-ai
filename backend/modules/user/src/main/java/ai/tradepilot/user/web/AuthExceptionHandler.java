@@ -14,12 +14,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
  * Turns authentication failures into RFC 7807 problem details (TDD section 9). Scoped to {@link
- * AuthController} so it cannot change how other modules' errors look. Highest precedence so it wins
- * over Spring Boot's generic problem-details handler (spring.mvc.problemdetails.enabled) for
- * validation errors, keeping the {@code code} property clients rely on.
+ * AuthController} and {@link TwoFactorController} so it cannot change how other modules' errors
+ * look. Highest precedence so it wins over Spring Boot's generic problem-details handler
+ * (spring.mvc.problemdetails.enabled) for validation errors, keeping the {@code code} property
+ * clients rely on.
  */
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = AuthController.class)
+@RestControllerAdvice(assignableTypes = {AuthController.class, TwoFactorController.class})
 public class AuthExceptionHandler {
 
   /**
@@ -32,7 +33,10 @@ public class AuthExceptionHandler {
   public ResponseEntity<ProblemDetail> handleAuth(AuthException e) {
     HttpStatus status =
         switch (e.reason()) {
-          case INVALID_CREDENTIALS, INVALID_REFRESH_TOKEN -> HttpStatus.UNAUTHORIZED;
+          case INVALID_CREDENTIALS, INVALID_REFRESH_TOKEN, INVALID_CHALLENGE ->
+              HttpStatus.UNAUTHORIZED;
+          case INVALID_CODE, WRONG_PASSWORD -> HttpStatus.BAD_REQUEST;
+          case TWO_FACTOR_STATE, TWO_FACTOR_UNAVAILABLE -> HttpStatus.CONFLICT;
           case LOGIN_LOCKED -> HttpStatus.TOO_MANY_REQUESTS;
           case SIGNUP_DISABLED -> HttpStatus.FORBIDDEN;
           case EMAIL_TAKEN -> HttpStatus.CONFLICT;

@@ -21,8 +21,19 @@ export interface CurrentUser {
   roles: string[]
 }
 
+/**
+ * Login answer when two-step sign-in is on (ADR-0054): the password was right, now send the
+ * challenge back with the code from the authenticator app.
+ */
+export interface CodeChallenge {
+  codeRequired: true
+  challenge: string
+  /** ISO-8601 time the code step closes (5 minutes). */
+  challengeExpiresAt: string
+}
+
 /** Why a sign-in failed, in terms the page can show. */
-export type LoginFailure = 'invalid' | 'locked' | 'unavailable'
+export type LoginFailure = 'invalid' | 'locked' | 'unavailable' | 'wrongCode' | 'expired'
 
 /** Error thrown by {@link login}. */
 export class LoginError extends Error {
@@ -59,10 +70,14 @@ function post(path: string, body: unknown, token?: string): Promise<Response> {
 /**
  * Signs in with email and password.
  *
+ * @returns tokens, or a challenge when the account also needs an authenticator code
  * @throws LoginError invalid credentials (401), locked after repeated failures (423 or 429), or
  *     anything else
  */
-export async function login(email: string, password: string): Promise<TokenResponse> {
+export async function login(
+  email: string,
+  password: string,
+): Promise<TokenResponse | CodeChallenge> {
   let response: Response
   try {
     response = await post('/login', { email, password })
@@ -70,10 +85,45 @@ export async function login(email: string, password: string): Promise<TokenRespo
     throw new LoginError('unavailable')
   }
   if (response.ok) {
-    return (await response.json()) as TokenResponse
+    return (await response.json()) as TokenResponse | CodeChallenge
   }
   if (response.status === 401 || response.status === 400) {
     throw new LoginError('invalid')
+  }
+  if (response.status === 423 || response.status === 429) {
+    throw new LoginError('locked')
+  }
+  throw new LoginError('unavailable')
+}
+
+/** Whether a login answer asks for an authenticator code instead of giving tokens. */
+export function isCodeChallenge(answer: TokenResponse | CodeChallenge): answer is CodeChallenge {
+  return 'codeRequired' in answer && answer.codeRequired === true
+}
+
+/**
+ * Finishes a two-step sign-in with the six-digit app code or a recovery code.
+ *
+ * @param challenge the value {@link login} returned
+ * @param code what the trader typed
+ * @throws LoginError wrongCode (400), expired (401: timed out or too many wrong codes, type the
+ *     password again), locked (429), or unavailable
+ */
+export async function loginWithCode(challenge: string, code: string): Promise<TokenResponse> {
+  let response: Response
+  try {
+    response = await post('/login/code', { challenge, code: code.trim() })
+  } catch {
+    throw new LoginError('unavailable')
+  }
+  if (response.ok) {
+    return (await response.json()) as TokenResponse
+  }
+  if (response.status === 400) {
+    throw new LoginError('wrongCode')
+  }
+  if (response.status === 401) {
+    throw new LoginError('expired')
   }
   if (response.status === 423 || response.status === 429) {
     throw new LoginError('locked')

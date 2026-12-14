@@ -45,6 +45,8 @@ public class AuthService {
   private final PasswordEncoder passwordEncoder;
   private final AccessTokenIssuer accessTokenIssuer;
   private final LoginAttemptLimiter loginLimiter;
+  private final TwoFactorService twoFactor;
+  private final LoginChallenges challenges;
   private final SecurityProperties settings;
   private final Clock clock;
 
@@ -57,6 +59,8 @@ public class AuthService {
    * @param passwordEncoder hashes and verifies passwords
    * @param accessTokenIssuer mints JWT access tokens
    * @param loginLimiter brute-force protection
+   * @param twoFactor two-step sign-in (authenticator app codes)
+   * @param challenges open "type your code" steps
    * @param settings security settings
    * @param clock time source
    */
@@ -66,6 +70,8 @@ public class AuthService {
       PasswordEncoder passwordEncoder,
       AccessTokenIssuer accessTokenIssuer,
       LoginAttemptLimiter loginLimiter,
+      TwoFactorService twoFactor,
+      LoginChallenges challenges,
       SecurityProperties settings,
       Clock clock) {
     this.users = users;
@@ -73,6 +79,8 @@ public class AuthService {
     this.passwordEncoder = passwordEncoder;
     this.accessTokenIssuer = accessTokenIssuer;
     this.loginLimiter = loginLimiter;
+    this.twoFactor = twoFactor;
+    this.challenges = challenges;
     this.settings = settings;
     this.clock = clock;
     this.dummyHash = passwordEncoder.encode(OpaqueTokens.generate());
@@ -114,11 +122,11 @@ public class AuthService {
    *
    * @param email email as typed
    * @param password plain-text password
-   * @return a fresh access token and refresh token
+   * @return fresh tokens, or a challenge when the account also needs an authenticator code
    * @throws AuthException on bad credentials, a disabled account or too many failures
    */
   @Transactional
-  public AuthTokens login(String email, String password) {
+  public LoginResult login(String email, String password) {
     String normalised = AppUser.normaliseEmail(email);
     loginLimiter.checkAllowed(normalised);
     AppUser user = users.findByEmail(normalised).orElse(null);
@@ -130,8 +138,55 @@ public class AuthService {
       throw new AuthException(
           AuthException.Reason.INVALID_CREDENTIALS, "Invalid email or password.");
     }
+    if (twoFactor.isEnabled(user.id())) {
+      // The limiter is only cleared once the code is right too, so password guesses and code
+      // guesses count against the same lock.
+      LoginChallenges.Issued challenge = challenges.open(user.id(), normalised);
+      log.info("User {} typed the right password; asking for an authenticator code", user.id());
+      return new LoginResult.CodeNeeded(challenge.value(), challenge.expiresAt());
+    }
     loginLimiter.recordSuccess(normalised);
     log.info("User {} logged in", user.id());
+    return new LoginResult.SignedIn(issueTokens(user, UUID.randomUUID()));
+  }
+
+  /**
+   * Finishes a two-step sign-in with a code from the authenticator app or a recovery code.
+   *
+   * <p>{@code noRollbackFor}: a wrong code must still count, and a right code still uses up a
+   * recovery code, even though the method then throws.
+   *
+   * @param challenge the value {@link #login} returned
+   * @param code six-digit app code or a recovery code
+   * @return a fresh access token and refresh token
+   * @throws AuthException when the challenge is closed, the code is wrong or too many failed
+   */
+  @Transactional(noRollbackFor = AuthException.class)
+  public AuthTokens completeLogin(String challenge, String code) {
+    LoginChallenges.Pending pending =
+        challenges
+            .find(challenge)
+            .orElseThrow(() ->
+                new AuthException(
+                    AuthException.Reason.INVALID_CHALLENGE,
+                    "This sign-in timed out. Type your password again."));
+    loginLimiter.checkAllowed(pending.email());
+    if (!twoFactor.verify(pending.userId(), code)) {
+      loginLimiter.recordFailure(pending.email());
+      boolean stillOpen = challenges.recordWrongCode(challenge);
+      log.info("Wrong authenticator code for user {}", pending.userId());
+      throw stillOpen
+          ? new AuthException(
+              AuthException.Reason.INVALID_CODE, "That code is not right. Try the newest one.")
+          : new AuthException(
+              AuthException.Reason.INVALID_CHALLENGE,
+              "Too many wrong codes. Type your password again.");
+    }
+    challenges.close(challenge);
+    AppUser user =
+        users.findById(pending.userId()).filter(AppUser::isActive).orElseThrow(this::disabled);
+    loginLimiter.recordSuccess(pending.email());
+    log.info("User {} logged in with two-step sign-in", user.id());
     return issueTokens(user, UUID.randomUUID());
   }
 
@@ -219,6 +274,12 @@ public class AuthService {
           AuthException.Reason.WEAK_PASSWORD,
           "Password must be at most %d bytes.".formatted(MAX_PASSWORD_BYTES));
     }
+  }
+
+  /** The error for an account that was disabled between the password and the code. */
+  private AuthException disabled() {
+    return new AuthException(
+        AuthException.Reason.INVALID_CREDENTIALS, "Invalid email or password.");
   }
 
   /** Builds the one error returned for every refresh failure. */

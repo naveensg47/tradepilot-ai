@@ -53,6 +53,14 @@ tradepilot:
     login:
       max-failures: 5
       lockout: 15m
+    # Two-step sign-in (ADR-0054). Base64 key of exactly 32 bytes; blank = cannot be switched on.
+    # Never commit it: set TRADEPILOT_2FA_KEY (docs/setup/credentials.md section 8).
+    two-factor:
+      key: ${TRADEPILOT_2FA_KEY:}
+      issuer: TradePilot
+      challenge-ttl: 5m
+      max-code-attempts: 5
+      recovery-codes: 10
   exchange:
     # Strategy research history (ADR-0030): real-market public candles, no key, never traded on.
     delta-history:
