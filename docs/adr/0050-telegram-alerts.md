@@ -1,4 +1,4 @@
-# ADR-0049: Telegram alerts from a change feed over the audit tables
+# ADR-0050: Telegram alerts from a change feed over the audit tables
 
 **Status:** Accepted (2026-12-14; starts Phase 4)
 

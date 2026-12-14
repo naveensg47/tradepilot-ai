@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Settings › Alerts (ADR-0049): which Telegram alerts are sent, and a test message to check the
+ * Settings › Alerts (ADR-0050): which Telegram alerts are sent, and a test message to check the
  * set-up. Requires a signed-in user, like every other setting.
  */
 @RestController

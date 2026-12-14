@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
  * <p>It reads, never writes, the audit tables of other modules ({@code trade_event} with {@code
  * trade}, {@code discipline_event}, {@code ready_trade}, {@code daily_review}). These tables are
  * append-only logs kept for exactly this kind of reader (debrief, go-live gate), so a read model
- * here keeps the trading code free of any alert call (ADR-0049). Its own table is {@code
+ * here keeps the trading code free of any alert call (ADR-0050). Its own table is {@code
  * alert_cursor}.
  *
  * <p><b>Why {@code alert_cursor} exists:</b> the poller must remember, across restarts, the last

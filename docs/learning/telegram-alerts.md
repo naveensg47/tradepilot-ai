@@ -1,4 +1,4 @@
-# Telegram alerts (ADR-0049, Phase 4)
+# Telegram alerts (ADR-0050, Phase 4)
 
 ## What changed
 The app now sends short messages to your Telegram: trade opened, target reached, trade closed

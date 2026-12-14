@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Alert settings, bound from {@code tradepilot.alerts.*} (ADR-0049). Which alerts are on is not
+ * Alert settings, bound from {@code tradepilot.alerts.*} (ADR-0050). Which alerts are on is not
  * here: the trader switches them in Settings and they are stored in {@code alert_preference}.
  *
  * @param enabled master switch; off stops every alert (the feed still moves on, so switching it on

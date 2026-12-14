@@ -309,7 +309,7 @@ tradepilot:
     max-hold-bars: 24
   # Autopilot execution (ADR-0024). Each account chooses Paper or Exchange on the Autopilot page;
   # Exchange sends bracket orders with the owner's Delta key from the repo-root .env.
-  # Telegram alerts (ADR-0049): short push messages for trades, targets, stops, ready trades, the
+  # Telegram alerts (ADR-0050): short push messages for trades, targets, stops, ready trades, the
   # morning report, safety stops and Delta/price problems. Free Telegram Bot API; set
   # TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in the repo-root .env (docs/setup/credentials.md).
   # Which alerts are on is chosen in Settings › Alerts. Without a token everything else runs.

@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Follows every feed source every few seconds, sends an alert for each new row that deserves one,
- * and moves that source's cursor on (transactional-outbox style "change feed", ADR-0049).
+ * and moves that source's cursor on (transactional-outbox style "change feed", ADR-0050).
  *
  * <p>Delivery rules: a row moves the cursor once its alert is sent, switched off, or not needed. A
  * delivery that may work later (network, rate limit) stops that source for this pass and is tried

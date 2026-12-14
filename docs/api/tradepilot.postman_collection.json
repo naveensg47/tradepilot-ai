@@ -2394,7 +2394,7 @@
     },
     {
       "name": "Alerts",
-      "description": "Telegram alerts (ADR-0049). Set up the bot first: docs/setup/credentials.md section 7.",
+      "description": "Telegram alerts (ADR-0050). Set up the bot first: docs/setup/credentials.md section 7.",
       "item": [
         {
           "name": "Settings",

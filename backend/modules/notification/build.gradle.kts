@@ -1,4 +1,4 @@
-// Notification (Phase 4, ADR-0049): push alerts to the trader's Telegram for trades, targets,
+// Notification (Phase 4, ADR-0050): push alerts to the trader's Telegram for trades, targets,
 // stops, ready trades, the morning report, discipline lockouts and outages. Reads the other
 // modules' append-only audit tables as a change feed, so trading code never waits on, or breaks
 // because of, an alert.

@@ -36,7 +36,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Telegram alerts against a real database (Flyway V29, ADR-0049): the change feed over the audit
+ * Telegram alerts against a real database (Flyway V29, ADR-0050): the change feed over the audit
  * tables, the cursors, and the Settings › Alerts endpoints.
  */
 @Testcontainers(disabledWithoutDocker = true)

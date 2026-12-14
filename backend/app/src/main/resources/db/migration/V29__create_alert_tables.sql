@@ -1,4 +1,4 @@
--- Telegram alerts (ADR-0049): the trader's per-type alert switches, and how far the alert poller
+-- Telegram alerts (ADR-0050): the trader's per-type alert switches, and how far the alert poller
 -- has read each audit table, so a restart neither resends nor skips alerts.
 
 CREATE TABLE alert_preference (
