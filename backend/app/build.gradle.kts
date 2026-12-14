@@ -24,6 +24,7 @@ dependencies {
     implementation(project(":modules:reconciliation"))
     // Phase 3a backtests and strategy versions (ADR-0027).
     implementation(project(":modules:backtest"))
+    implementation(project(":modules:notification"))
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")

@@ -853,13 +853,11 @@
           }
         },
         {
-          "name": "Live market inputs",
           "name": "Trader feedback on calls",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/insights/market-inputs?symbol=XAUTUSD",
               "raw": "{{baseUrl}}/api/v1/insights/calls/feedback?days=7",
               "host": [
                 "{{baseUrl}}"
@@ -868,16 +866,6 @@
                 "api",
                 "v1",
                 "insights",
-                "market-inputs"
-              ],
-              "query": [
-                {
-                  "key": "symbol",
-                  "value": "XAUTUSD"
-                }
-              ]
-            },
-            "description": "What the AI sees at each read besides the chart (ADR-0047): order book liquidity and walls, dollar index, US 10-year yield, crude, and high-impact news alerts with forecasts."
                 "calls",
                 "feedback"
               ],
@@ -943,6 +931,32 @@
               ]
             },
             "description": "Takes the feedback off one read. 204, or 404 when there was none."
+          }
+        },
+        {
+          "name": "Live market inputs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/market-inputs?symbol=XAUTUSD",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "market-inputs"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "XAUTUSD"
+                }
+              ]
+            },
+            "description": "What the AI sees at each read besides the chart (ADR-0047): order book liquidity and walls, dollar index, US 10-year yield, crude, and high-impact news alerts with forecasts."
           }
         }
       ]
@@ -2374,6 +2388,81 @@
               ]
             },
             "description": "For a playbook part, stops the whole playbook."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Alerts",
+      "description": "Telegram alerts (ADR-0050). Set up the bot first: docs/setup/credentials.md section 7.",
+      "item": [
+        {
+          "name": "Settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/alerts/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "alerts",
+                "settings"
+              ]
+            },
+            "description": "Every alert type, whether it is on, and whether Telegram is set up (configured)."
+          }
+        },
+        {
+          "name": "Switch alerts",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/alerts/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "alerts",
+                "settings"
+              ]
+            },
+            "description": "Switch alert types on or off; keys left out keep their value. Keys: tradeOpened, targetHit, tradeClosed, readyArmed, readyFired, morningReport, discipline, outage.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"values\": {\n    \"readyArmed\": true,\n    \"tradeOpened\": true\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Send test message",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/alerts/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "alerts",
+                "test"
+              ]
+            },
+            "description": "Sends a test message to your Telegram whatever the switches say. 409 when the token or chat id is missing, 502 when Telegram refused (the reason is in detail)."
           }
         }
       ]

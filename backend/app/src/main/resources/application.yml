@@ -309,6 +309,24 @@ tradepilot:
     max-hold-bars: 24
   # Autopilot execution (ADR-0024). Each account chooses Paper or Exchange on the Autopilot page;
   # Exchange sends bracket orders with the owner's Delta key from the repo-root .env.
+  # Telegram alerts (ADR-0050): short push messages for trades, targets, stops, ready trades, the
+  # morning report, safety stops and Delta/price problems. Free Telegram Bot API; set
+  # TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in the repo-root .env (docs/setup/credentials.md).
+  # Which alerts are on is chosen in Settings › Alerts. Without a token everything else runs.
+  alerts:
+    enabled: ${TRADEPILOT_ALERTS_ENABLED:true}
+    zone: Asia/Kolkata
+    # New rows in the audit tables are checked this often.
+    poll-every: 5s
+    # A Delta or live-price problem must last this long before it is reported.
+    outage-min-duration: 60s
+    max-attempts: 5
+    names:
+      XAUTUSD: Gold
+      BTCUSD: Bitcoin
+    telegram:
+      bot-token: ${TELEGRAM_BOT_TOKEN:}
+      chat-id: ${TELEGRAM_CHAT_ID:}
   # Nightly review (ADR-0043): each morning the AI reviews yesterday's calls, writes 3-5 lessons
   # (shown to it at every read that day) and a short morning report. One AI call a day, inside the
   # daily AI budget. Also runs at start-up when yesterday's review is missing.

@@ -1,0 +1,167 @@
+package ai.tradepilot.notification.feed;
+
+import ai.tradepilot.notification.Alert;
+import ai.tradepilot.notification.AlertDeliveryException;
+import ai.tradepilot.notification.AlertService;
+import ai.tradepilot.notification.AlertSettings;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/**
+ * Follows every feed source every few seconds, sends an alert for each new row that deserves one,
+ * and moves that source's cursor on (transactional-outbox style "change feed", ADR-0050).
+ *
+ * <p>Delivery rules: a row moves the cursor once its alert is sent, switched off, or not needed. A
+ * delivery that may work later (network, rate limit) stops that source for this pass and is tried
+ * again next pass, up to {@code tradepilot.alerts.max-attempts}; then it is given up with an error
+ * log, so one bad message never blocks the ones after it. On the very first start each source
+ * begins at the present: old events are never replayed.
+ */
+@Component
+public class AlertPoller {
+
+  private static final Logger log = LoggerFactory.getLogger(AlertPoller.class);
+
+  /** Rows read per source per pass; a backlog drains over a few passes. */
+  static final int BATCH = 20;
+
+  private final AlertFeed feed;
+  private final AlertComposer composer;
+  private final AlertService alerts;
+  private final AlertSettings settings;
+
+  /** Failed tries per row, keyed by source and row id; cleared once the row is passed. */
+  private final Map<String, Integer> attempts = new HashMap<>();
+
+  /**
+   * @param feed new rows and cursors
+   * @param composer turns rows into messages
+   * @param alerts sends what the trader switched on
+   * @param settings retry limit
+   */
+  public AlertPoller(
+      AlertFeed feed, AlertComposer composer, AlertService alerts, AlertSettings settings) {
+    this.feed = feed;
+    this.composer = composer;
+    this.alerts = alerts;
+    this.settings = settings;
+  }
+
+  /** Scheduled entry point; never throws, so the schedule keeps running. */
+  @Scheduled(
+      initialDelayString = "${tradepilot.alerts.poll-initial-delay:20s}",
+      fixedDelayString = "${tradepilot.alerts.poll-every:5s}")
+  @SchedulerLock(name = "alert-poller", lockAtMostFor = "PT2M")
+  public void run() {
+    try {
+      poll();
+    } catch (RuntimeException e) {
+      log.error("Alert pass failed", e);
+    }
+  }
+
+  /** One pass over every source. */
+  public synchronized void poll() {
+    follow(
+        FeedSource.TRADE_STEPS,
+        c -> feed.tradeSteps(c, BATCH),
+        s -> new Cursor(s.eventId(), null),
+        composer::tradeStep);
+    follow(
+        FeedSource.DISCIPLINE,
+        c -> feed.discipline(c, BATCH),
+        s -> new Cursor(s.id(), null),
+        composer::discipline);
+    follow(
+        FeedSource.READY_ARMED,
+        c -> feed.readyArmed(c, BATCH),
+        r -> new Cursor(r.id(), null),
+        r -> Optional.of(composer.readyArmed(r)));
+    follow(
+        FeedSource.READY_FIRED,
+        c -> feed.readyFired(c, BATCH),
+        r -> new Cursor(r.id(), r.closedAt()),
+        r -> Optional.of(composer.readyFired(r)));
+    follow(
+        FeedSource.REVIEWS,
+        c -> feed.reviews(c, BATCH),
+        r -> new Cursor(r.id(), null),
+        r -> Optional.of(composer.morningReport(r)));
+  }
+
+  /**
+   * Handles the new rows of one source, oldest first.
+   *
+   * @param source the source
+   * @param read reads rows after a cursor
+   * @param cursorOf the cursor just past a row
+   * @param compose the row's alert, empty when it is not one
+   * @param <T> row type
+   */
+  private <T> void follow(
+      FeedSource source,
+      Function<Cursor, List<T>> read,
+      Function<T, Cursor> cursorOf,
+      Function<T, Optional<Alert>> compose) {
+    Optional<Cursor> stored = feed.cursor(source);
+    if (stored.isEmpty()) {
+      Cursor head = feed.head(source);
+      feed.saveCursor(source, head);
+      log.info("Alerts for {} start now (from row {})", source, head.lastId());
+      return;
+    }
+    for (T row : read.apply(stored.get())) {
+      Cursor next = cursorOf.apply(row);
+      if (!handle(source, next, compose.apply(row))) {
+        break;
+      }
+      feed.saveCursor(source, next);
+    }
+  }
+
+  /**
+   * Sends one row's alert.
+   *
+   * @return {@code true} when the cursor may move past the row; {@code false} to try it again next
+   *     pass
+   */
+  private boolean handle(FeedSource source, Cursor at, Optional<Alert> alert) {
+    if (alert.isEmpty()) {
+      return true;
+    }
+    String key = source + ":" + at.lastId();
+    try {
+      alerts.deliver(alert.get());
+      attempts.remove(key);
+      return true;
+    } catch (AlertDeliveryException e) {
+      int tries = attempts.merge(key, 1, Integer::sum);
+      if (e.retryable() && tries < settings.maxAttempts()) {
+        log.warn(
+            "Alert {} for {} not delivered (try {} of {}): {}",
+            alert.get().type(),
+            key,
+            tries,
+            settings.maxAttempts(),
+            e.getMessage());
+        return false;
+      }
+      attempts.remove(key);
+      log.error(
+          "Alert {} for {} given up after {} tries: {}",
+          alert.get().type(),
+          key,
+          tries,
+          e.getMessage());
+      return true;
+    }
+  }
+}

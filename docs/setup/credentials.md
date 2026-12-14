@@ -22,6 +22,7 @@ A variable set in the real environment (or in IntelliJ's run configuration) over
 | Phase 2a | Claude API key (the AI setup judge) | No: without it every setup is skipped as `AI_DISABLED`, the rest runs | `ANTHROPIC_API_KEY` (optional `TRADEPILOT_AI_MODEL`) |
 | Phase 3b | financecalendar.com free key (automatic economic calendar) | No: without it only events you type in start a blackout. News and Fear and Greed need **no key** | `FINANCECALENDAR_API_KEY` |
 | Phase 3c | Delta India real-market candle history (strategy search) | **No key needed**: history is public and nothing is traded through it. Only the URL is configurable | `DELTA_HISTORY_BASE_URL` (default `https://api.india.delta.exchange`) |
+| Phase 4 | Telegram bot token and your chat id (push alerts) | No: without them no alerts are sent, the rest runs | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
 
 ## 1. Local database (Phase 0)
 Nothing to sign up for. `docker compose up -d` creates database `tradepilot` with user and password
@@ -195,7 +196,44 @@ entered events keep working exactly as before.
 **If the log says `HTTP 401` or `HTTP 403`:** the key is wrong or not approved yet. **`HTTP 429`:**
 the daily or monthly allowance is used up; the next sync after it resets fills the gap.
 
+## 7. Telegram bot for alerts (Phase 4)
+
+Free, no card needed. The app sends short messages to your own Telegram chat: trade opened,
+target reached, trade closed, ready trades, the 06:30 morning report, safety stops (kill switch,
+daily limit, cooldown) and Delta or price problems. You choose which ones in **Settings › Alerts**.
+
+### a. Create the bot (2 minutes, on your phone or Telegram Desktop)
+1. In Telegram, search for **@BotFather** (blue tick) and open it. Press **Start**.
+2. Send `/newbot`.
+3. Give it a display name, for example `TradePilot Alerts`.
+4. Give it a username ending in `bot`, for example `naveen_tradepilot_bot` (must be unique).
+5. BotFather answers with a **token** like `1234567890:AAH...`. This is a password for the bot:
+   anyone with it can send messages as your bot. Never paste it in chat, Git or a screenshot.
+6. Open your new bot (BotFather gives a `t.me/...` link) and press **Start**. A bot can only write
+   to someone who started it first.
+
+### b. Find your chat id
+1. After pressing Start in your bot, send it any message, for example `hi`.
+2. In a browser on your own machine open (put your token in place of `<TOKEN>`):
+   `https://api.telegram.org/bot<TOKEN>/getUpdates`
+3. Find `"chat":{"id":` in the answer. The number after it (for example `987654321`) is your chat
+   id. If the answer is `{"ok":true,"result":[]}`, send the bot another message and reload.
+
+### c. Put both in the repo-root `.env` and restart
+```
+TELEGRAM_BOT_TOKEN=1234567890:AAH...
+TELEGRAM_CHAT_ID=987654321
+```
+Restart the backend. The log shows `Telegram alerts set up` (it never prints the token). Then open
+**Settings › Alerts** and press **Send test message**: it should arrive within a few seconds.
+
+**If the test says `Unauthorized`:** the token is wrong (copy it again from BotFather; `/token`
+there shows it). **`chat not found`:** the chat id is wrong, or you have not pressed Start in your
+bot. **`Forbidden: bot was blocked by the user`:** unblock the bot in Telegram.
+
+If the token ever leaks, send `/revoke` to @BotFather, pick the bot, and put the new token in
+`.env`.
+
 ## Coming in later phases (details added when needed)
-- **Telegram bot token** (notifications): from @BotFather in Telegram.
 - **AWS** credentials, KMS key and Secrets Manager (deployment and user key encryption).
 - **Google OAuth client** (sign-in).

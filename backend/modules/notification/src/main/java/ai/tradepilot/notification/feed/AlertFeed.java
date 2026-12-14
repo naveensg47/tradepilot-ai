@@ -1,0 +1,81 @@
+package ai.tradepilot.notification.feed;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Port: the new rows that may become alerts, read from other modules' audit tables. Every method
+ * returns rows strictly after the cursor, oldest first.
+ */
+public interface AlertFeed {
+
+  /**
+   * Where a source stands now, so a first start begins at the present instead of replaying the
+   * past.
+   *
+   * @param source the source
+   * @return the newest row's cursor
+   */
+  Cursor head(FeedSource source);
+
+  /**
+   * First fills, partial exits and closes of trades.
+   *
+   * @param after cursor
+   * @param limit maximum rows
+   * @return rows, oldest first
+   */
+  List<TradeStep> tradeSteps(Cursor after, int limit);
+
+  /**
+   * Discipline events.
+   *
+   * @param after cursor
+   * @param limit maximum rows
+   * @return rows, oldest first
+   */
+  List<DisciplineStep> discipline(Cursor after, int limit);
+
+  /**
+   * Ready trades armed.
+   *
+   * @param after cursor (by id)
+   * @param limit maximum rows
+   * @return rows, oldest first
+   */
+  List<ReadyTradeRow> readyArmed(Cursor after, int limit);
+
+  /**
+   * Ready trades that fired.
+   *
+   * @param after cursor (by time fired, then id)
+   * @param limit maximum rows
+   * @return rows, oldest first
+   */
+  List<ReadyTradeRow> readyFired(Cursor after, int limit);
+
+  /**
+   * Nightly reviews written.
+   *
+   * @param after cursor
+   * @param limit maximum rows
+   * @return rows, oldest first
+   */
+  List<ReviewRow> reviews(Cursor after, int limit);
+
+  /**
+   * The stored cursor of a source.
+   *
+   * @param source the source
+   * @return its cursor, empty before the first start
+   */
+  Optional<Cursor> cursor(FeedSource source);
+
+  /**
+   * Stores a source's cursor.
+   *
+   * @param source the source
+   * @param cursor where it got to
+   */
+  void saveCursor(FeedSource source, Cursor cursor);
+}

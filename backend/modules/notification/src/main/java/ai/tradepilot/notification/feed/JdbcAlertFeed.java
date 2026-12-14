@@ -1,0 +1,228 @@
+package ai.tradepilot.notification.feed;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * PostgreSQL implementation of {@link AlertFeed}.
+ *
+ * <p>It reads, never writes, the audit tables of other modules ({@code trade_event} with {@code
+ * trade}, {@code discipline_event}, {@code ready_trade}, {@code daily_review}). These tables are
+ * append-only logs kept for exactly this kind of reader (debrief, go-live gate), so a read model
+ * here keeps the trading code free of any alert call (ADR-0050). Its own table is {@code
+ * alert_cursor}.
+ *
+ * <p><b>Why {@code alert_cursor} exists:</b> the poller must remember, across restarts, the last
+ * row it turned into an alert for each source; otherwise a restart would either resend old alerts
+ * or skip new ones.
+ */
+@Repository
+public class JdbcAlertFeed implements AlertFeed {
+
+  private static final Instant EPOCH = Instant.EPOCH;
+
+  private final JdbcClient jdbc;
+
+  /**
+   * @param jdbc client bound to the application data source
+   */
+  public JdbcAlertFeed(JdbcClient jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Cursor head(FeedSource source) {
+    return switch (source) {
+      case TRADE_STEPS -> new Cursor(maxId("trade_event"), null);
+      case DISCIPLINE -> new Cursor(maxId("discipline_event"), null);
+      case READY_ARMED -> new Cursor(maxId("ready_trade"), null);
+      case REVIEWS -> new Cursor(maxId("daily_review"), null);
+      case READY_FIRED ->
+          jdbc.sql(
+                  """
+                  SELECT id, closed_at FROM ready_trade WHERE status = 'FIRED'
+                  ORDER BY closed_at DESC, id DESC LIMIT 1
+                  """)
+              .query((rs, n) -> new Cursor(rs.getLong("id"), instant(rs, "closed_at")))
+              .optional()
+              .orElse(new Cursor(0, EPOCH));
+    };
+  }
+
+  /** {@inheritDoc} Only the first fill of a trade counts as "opened". */
+  @Override
+  public List<TradeStep> tradeSteps(Cursor after, int limit) {
+    return jdbc.sql(
+            """
+            SELECT e.id AS event_id, e.event_type, e.detail, e.at, t.id AS trade_id, t.symbol,
+                   t.direction, t.entry_price, t.stop_price, t.take_profit_price,
+                   t.filled_contracts, t.risk_amount, t.exit_price, t.pnl, t.exit_reason
+            FROM trade_event e JOIN trade t ON t.id = e.trade_id
+            WHERE e.id > :after
+              AND (e.event_type IN ('PARTIAL_EXIT', 'CLOSED')
+                   OR (e.event_type = 'FILLED' AND NOT EXISTS (
+                         SELECT 1 FROM trade_event f
+                         WHERE f.trade_id = e.trade_id AND f.event_type = 'FILLED'
+                           AND f.id < e.id)))
+            ORDER BY e.id
+            LIMIT :limit
+            """)
+        .param("after", after.lastId())
+        .param("limit", limit)
+        .query((rs, n) ->
+            new TradeStep(
+                rs.getLong("event_id"),
+                rs.getString("event_type"),
+                rs.getString("detail"),
+                instant(rs, "at"),
+                rs.getLong("trade_id"),
+                rs.getString("symbol"),
+                rs.getString("direction"),
+                rs.getBigDecimal("entry_price"),
+                rs.getBigDecimal("stop_price"),
+                rs.getBigDecimal("take_profit_price"),
+                rs.getLong("filled_contracts"),
+                rs.getBigDecimal("risk_amount"),
+                rs.getBigDecimal("exit_price"),
+                rs.getBigDecimal("pnl"),
+                rs.getString("exit_reason")))
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<DisciplineStep> discipline(Cursor after, int limit) {
+    return jdbc.sql(
+            """
+            SELECT e.id, e.event_type, e.reason, e.detail, e.occurred_at,
+                   (SELECT p.reason FROM discipline_event p
+                    WHERE p.user_id IS NOT DISTINCT FROM e.user_id
+                      AND p.event_type = 'STATE_CHANGED' AND p.id < e.id
+                    ORDER BY p.id DESC LIMIT 1) AS previous_state
+            FROM discipline_event e
+            WHERE e.id > :after AND e.event_type IN ('KILL', 'STATE_CHANGED')
+            ORDER BY e.id
+            LIMIT :limit
+            """)
+        .param("after", after.lastId())
+        .param("limit", limit)
+        .query((rs, n) ->
+            new DisciplineStep(
+                rs.getLong("id"),
+                rs.getString("event_type"),
+                rs.getString("reason"),
+                rs.getString("detail"),
+                rs.getString("previous_state"),
+                instant(rs, "occurred_at")))
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<ReadyTradeRow> readyArmed(Cursor after, int limit) {
+    return jdbc.sql("SELECT * FROM ready_trade WHERE id > :after ORDER BY id LIMIT :limit")
+        .param("after", after.lastId())
+        .param("limit", limit)
+        .query(JdbcAlertFeed::readyTrade)
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<ReadyTradeRow> readyFired(Cursor after, int limit) {
+    return jdbc.sql(
+            """
+            SELECT * FROM ready_trade
+            WHERE status = 'FIRED' AND closed_at IS NOT NULL
+              AND (closed_at, id) > (:at, :id)
+            ORDER BY closed_at, id
+            LIMIT :limit
+            """)
+        .param("at", utc(after.lastAt() == null ? EPOCH : after.lastAt()))
+        .param("id", after.lastId())
+        .param("limit", limit)
+        .query(JdbcAlertFeed::readyTrade)
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<ReviewRow> reviews(Cursor after, int limit) {
+    return jdbc.sql(
+            "SELECT id, review_date, report FROM daily_review WHERE id > :after"
+                + " ORDER BY id LIMIT :limit")
+        .param("after", after.lastId())
+        .param("limit", limit)
+        .query((rs, n) ->
+            new ReviewRow(
+                rs.getLong("id"),
+                rs.getObject("review_date", LocalDate.class),
+                rs.getString("report")))
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<Cursor> cursor(FeedSource source) {
+    return jdbc.sql("SELECT last_id, last_at FROM alert_cursor WHERE source = :source")
+        .param("source", source.name())
+        .query((rs, n) -> new Cursor(rs.getLong("last_id"), instant(rs, "last_at")))
+        .optional();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void saveCursor(FeedSource source, Cursor cursor) {
+    jdbc.sql(
+            """
+            INSERT INTO alert_cursor (source, last_id, last_at, updated_at)
+            VALUES (:source, :id, :at, now())
+            ON CONFLICT (source) DO UPDATE
+                SET last_id = EXCLUDED.last_id, last_at = EXCLUDED.last_at,
+                    updated_at = EXCLUDED.updated_at
+            """)
+        .param("source", source.name())
+        .param("id", cursor.lastId())
+        .param("at", utc(cursor.lastAt()))
+        .update();
+  }
+
+  /** Highest id of a table, 0 when empty. The table name is a constant, never user input. */
+  private long maxId(String table) {
+    return jdbc.sql("SELECT COALESCE(MAX(id), 0) FROM " + table).query(Long.class).single();
+  }
+
+  /** Maps a {@code ready_trade} row. */
+  private static ReadyTradeRow readyTrade(ResultSet rs, int rowNum) throws SQLException {
+    return new ReadyTradeRow(
+        rs.getLong("id"),
+        rs.getString("symbol"),
+        rs.getString("direction"),
+        rs.getBigDecimal("trigger_price"),
+        rs.getBigDecimal("stop_price"),
+        rs.getBigDecimal("target1_price"),
+        rs.getBigDecimal("target3_price"),
+        instant(rs, "expires_at"),
+        instant(rs, "closed_at"));
+  }
+
+  /** Reads a nullable TIMESTAMPTZ column. */
+  private static Instant instant(ResultSet rs, String column) throws SQLException {
+    OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
+    return value == null ? null : value.toInstant();
+  }
+
+  /** Converts a nullable instant for TIMESTAMPTZ parameters. */
+  private static OffsetDateTime utc(Instant instant) {
+    return instant == null ? null : instant.atOffset(ZoneOffset.UTC);
+  }
+}

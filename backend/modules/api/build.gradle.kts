@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":modules:risk"))
     implementation(project(":modules:execution"))
     implementation(project(":modules:backtest"))
+    implementation(project(":modules:notification"))
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.springframework:spring-webmvc")
     implementation("jakarta.servlet:jakarta.servlet-api")

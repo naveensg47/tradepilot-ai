@@ -15,6 +15,14 @@ tradepilot:
   trading:
     # Reconciliation never runs on its own in tests; tests drive it directly.
     reconcile-initial-delay: 1h
+  alerts:
+    # Tests never send Telegram messages; the poller and outage watcher are driven directly.
+    enabled: false
+    poll-initial-delay: 1h
+    outage-initial-delay: 1h
+    telegram:
+      bot-token: ""
+      chat-id: ""
   context:
     # Tests never read the public news, sentiment or calendar feeds.
     news:
