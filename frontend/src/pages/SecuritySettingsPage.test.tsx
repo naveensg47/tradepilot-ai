@@ -30,7 +30,7 @@ describe('SecuritySettingsPage', () => {
     })
     renderPage()
 
-    expect(await screen.findByText(/TRADEPILOT_2FA_KEY/)).toBeTruthy()
+    expect(await screen.findByText(/TRADEPILOT_ENCRYPTION_KEY/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Set up two-step sign-in' })).toBeNull()
   })
 
