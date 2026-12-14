@@ -41,6 +41,7 @@ public class DailyReviewService {
   private final ReviewSettings settings;
   private final CallFeedbackService feedback;
   private final TraderTradeNotes tradeNotes;
+  private final ReviewPatterns patterns;
   private final Clock clock;
 
   /**
@@ -51,6 +52,7 @@ public class DailyReviewService {
    * @param settings time zone and switches
    * @param feedback the trader's feedback on calls (ADR-0046)
    * @param tradeNotes the trader's journal notes on trades (ADR-0056)
+   * @param patterns what the "what if" report found over the last weeks (ADR-0058)
    * @param clock time source
    */
   public DailyReviewService(
@@ -61,6 +63,7 @@ public class DailyReviewService {
       ReviewSettings settings,
       CallFeedbackService feedback,
       TraderTradeNotes tradeNotes,
+      ReviewPatterns patterns,
       Clock clock) {
     this.scorecard = scorecard;
     this.decisions = decisions;
@@ -69,6 +72,7 @@ public class DailyReviewService {
     this.settings = settings;
     this.feedback = feedback;
     this.tradeNotes = tradeNotes;
+    this.patterns = patterns;
     this.clock = clock;
   }
 
@@ -121,7 +125,8 @@ public class DailyReviewService {
     List<String> journal = tradeNotes.linesBetween(start, clock.instant());
     String facts =
         ReviewFacts.facts(day, zone, calls, skips, earlier, traderNotes)
-            + ReviewFacts.journal(journal);
+            + ReviewFacts.journal(journal)
+            + ReviewFacts.patterns(patterns());
     log.info(
         "Nightly review of {}: {} call(s), {} read outcome row(s), {} trader feedback,"
             + " {} journal note(s); asking the AI for lessons",
@@ -193,6 +198,16 @@ public class DailyReviewService {
     } catch (RuntimeException e) {
       log.warn("Latest review unavailable for the AI: {}", e.getMessage());
       return Optional.empty();
+    }
+  }
+
+  /** The "what if" findings; a failure there must never stop the review. */
+  private List<String> patterns() {
+    try {
+      return patterns.findingsForReview();
+    } catch (RuntimeException e) {
+      log.warn("What-if findings unavailable for the review: {}", e.getMessage());
+      return List.of();
     }
   }
 }
