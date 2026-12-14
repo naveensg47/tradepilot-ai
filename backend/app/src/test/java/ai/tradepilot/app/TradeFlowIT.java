@@ -116,12 +116,6 @@ class TradeFlowIT {
 
     assertThat(trades.findLive()).isEmpty();
     assertThat(ledger.entriesSince(user, now.minusSeconds(5))).isEqualTo(1);
-    // ADR-0053: an entry that expired unfilled uses up none of the day's trades; a part fill does.
-    insertEndedEntry(user, 9002, "EXPIRED", 0);
-    insertEndedEntry(user, 9003, "CANCELLED", 0);
-    assertThat(ledger.entriesSince(user, now.minusSeconds(5))).isEqualTo(1);
-    insertEndedEntry(user, 9004, "EXPIRED", 3);
-    assertThat(ledger.entriesSince(user, now.minusSeconds(5))).isEqualTo(2);
     assertThat(ledger.realizedPnlSince(user, now.minusSeconds(5))).isEqualByComparingTo("-51.6");
     assertThat(ledger.recentClosed(user, 5))
         .singleElement()
@@ -134,6 +128,13 @@ class TradeFlowIT {
     mvc.perform(get("/api/v1/autopilot/trades/" + saved.id()).header("Authorization", bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.events[0].type").value("FILLED"));
+
+    // ADR-0053: an entry that expired unfilled uses up none of the day's trades; a part fill does.
+    insertEndedEntry(user, 9002, "EXPIRED", 0);
+    insertEndedEntry(user, 9003, "CANCELLED", 0);
+    assertThat(ledger.entriesSince(user, now.minusSeconds(5))).isEqualTo(1);
+    insertEndedEntry(user, 9004, "EXPIRED", 3);
+    assertThat(ledger.entriesSince(user, now.minusSeconds(5))).isEqualTo(2);
   }
 
   /** Inserts a decision, its passed check and a trade that ended with this status. */
