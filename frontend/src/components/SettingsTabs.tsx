@@ -3,6 +3,7 @@ import { NavLink } from 'react-router'
 const TABS = [
   { to: '/settings/discipline', label: 'Discipline' },
   { to: '/settings/signals', label: 'Signals' },
+  { to: '/settings/alerts', label: 'Alerts' },
 ] as const
 
 /** The sections of Settings, shown at the top of each settings page. */

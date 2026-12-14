@@ -1,0 +1,167 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { fetchAlertSettings, sendTestAlert, updateAlertSettings } from '../api/alertsApi'
+import type { AlertItem, AlertSettings } from '../api/alertsTypes'
+import { ApiError } from '../api/http'
+import { SettingsTabs } from '../components/SettingsTabs'
+
+/** Query key of the alert settings. */
+const ALERTS_KEY = ['alerts', 'settings'] as const
+
+/** Error text from a failed call: the server's explanation when it gave one. */
+function errorText(error: unknown, fallback: string): string {
+  return error instanceof ApiError && error.detail ? error.detail : fallback
+}
+
+/**
+ * Settings › Alerts (/settings/alerts, ADR-0050): which Telegram messages reach the phone, whether
+ * Telegram is set up, and a test message.
+ */
+export function AlertSettingsPage() {
+  const settings = useQuery({ queryKey: ALERTS_KEY, queryFn: fetchAlertSettings })
+  return (
+    <div className="max-w-3xl space-y-8">
+      <h1 className="text-2xl font-bold">Settings · Alerts</h1>
+      <SettingsTabs />
+      {settings.isPending && <p className="text-slate-400">Loading…</p>}
+      {settings.error && <p className="text-rose-300">Could not load the alert settings.</p>}
+      {settings.data && (
+        <>
+          <TelegramStatus view={settings.data} />
+          <AlertSwitches view={settings.data} />
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Whether Telegram is set up, how to set it up, and the test button. */
+function TelegramStatus({ view }: { view: AlertSettings }) {
+  const test = useMutation({ mutationFn: sendTestAlert })
+  if (!view.configured) {
+    return (
+      <section
+        aria-label="Telegram"
+        className="space-y-2 rounded-lg border border-amber-700/60 bg-amber-950/30 p-4"
+      >
+        <h2 className="text-lg font-semibold">Telegram is not set up yet</h2>
+        <p className="text-sm text-slate-300">
+          Alerts go to your own Telegram chat through a free bot. It takes about two minutes:
+        </p>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-300">
+          <li>
+            In Telegram, open <strong>@BotFather</strong>, send <code>/newbot</code> and copy the
+            token it gives you.
+          </li>
+          <li>Open your new bot, press Start and send it any message.</li>
+          <li>
+            Put <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> in the{' '}
+            <code>.env</code> file and restart the app.
+          </li>
+        </ol>
+        <p className="text-sm text-slate-400">
+          Full steps, including how to find your chat id: docs/setup/credentials.md, section 7.
+        </p>
+      </section>
+    )
+  }
+  return (
+    <section
+      aria-label="Telegram"
+      className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-700/60 bg-emerald-950/30 p-4"
+    >
+      <div className="flex-1">
+        <h2 className="text-lg font-semibold">Telegram is connected</h2>
+        <p className="text-sm text-slate-300">
+          {view.enabled
+            ? 'Alerts you switch on below arrive within a few seconds.'
+            : 'Alerts are switched off on the server (TRADEPILOT_ALERTS_ENABLED=false).'}
+        </p>
+        {test.isSuccess && (
+          <p role="status" className="text-sm text-emerald-300">
+            Test message sent. Check Telegram.
+          </p>
+        )}
+        {test.error && (
+          <p role="alert" className="text-sm text-rose-300">
+            {errorText(test.error, 'The test message could not be sent.')}
+          </p>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => test.mutate()}
+        disabled={test.isPending}
+        className="rounded-md bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-500 disabled:opacity-50"
+      >
+        {test.isPending ? 'Sending…' : 'Send test message'}
+      </button>
+    </section>
+  )
+}
+
+/** One switch per alert kind. */
+function AlertSwitches({ view }: { view: AlertSettings }) {
+  const queryClient = useQueryClient()
+  const change = useMutation({
+    mutationFn: (values: Record<string, boolean>) => updateAlertSettings(values),
+    onSuccess: (next) => queryClient.setQueryData(ALERTS_KEY, next),
+  })
+  return (
+    <section aria-label="Which alerts" className="space-y-3">
+      <h2 className="text-lg font-semibold">Which alerts</h2>
+      <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
+        {view.alerts.map((item) => (
+          <AlertRow
+            key={item.key}
+            item={item}
+            busy={change.isPending}
+            onChange={(on) => change.mutate({ [item.key]: on })}
+          />
+        ))}
+      </ul>
+      {change.error && (
+        <p role="alert" className="text-sm text-rose-300">
+          {errorText(change.error, 'Could not save. Try again.')}
+        </p>
+      )}
+    </section>
+  )
+}
+
+/** One alert kind: name, when it is sent, and an on/off switch. */
+function AlertRow({
+  item,
+  busy,
+  onChange,
+}: {
+  item: AlertItem
+  busy: boolean
+  onChange: (on: boolean) => void
+}) {
+  return (
+    <li className="flex items-center gap-4 px-4 py-3">
+      <div className="flex-1">
+        <p className="font-medium">{item.label}</p>
+        <p className="text-sm text-slate-400">{item.description}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={item.enabled}
+        aria-label={item.label}
+        disabled={busy}
+        onClick={() => onChange(!item.enabled)}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60 ${
+          item.enabled ? 'bg-emerald-500' : 'bg-slate-600'
+        }`}
+      >
+        <span
+          aria-hidden
+          className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
+            item.enabled ? 'translate-x-5' : ''
+          }`}
+        />
+      </button>
+    </li>
+  )
+}
