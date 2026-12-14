@@ -13,8 +13,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Encrypts authenticator secrets before they are stored, with AES-256-GCM and a key that lives only
- * in the {@code TRADEPILOT_2FA_KEY} environment variable.
+ * Encrypts secrets before they are stored (authenticator secrets, exchange API keys), with
+ * AES-256-GCM and a key that lives only in the {@code TRADEPILOT_ENCRYPTION_KEY} environment
+ * variable.
  *
  * <p>Why encrypt: unlike a password, the server must be able to read the secret back to check
  * codes, so it cannot be hashed. Encrypting it means a leaked database backup alone does not let
@@ -47,18 +48,19 @@ public class SecretCipher {
     String encoded = properties.key() == null ? "" : properties.key().strip();
     if (encoded.isEmpty()) {
       this.key = null;
-      log.info("Two-step sign-in is unavailable: TRADEPILOT_2FA_KEY is not set");
+      log.info(
+          "Encryption key not set (TRADEPILOT_ENCRYPTION_KEY): two-step sign-in and keys saved in Settings are unavailable");
       return;
     }
     byte[] raw;
     try {
       raw = Base64.getDecoder().decode(encoded);
     } catch (IllegalArgumentException e) {
-      throw new IllegalStateException("TRADEPILOT_2FA_KEY must be Base64", e);
+      throw new IllegalStateException("TRADEPILOT_ENCRYPTION_KEY must be Base64", e);
     }
     if (raw.length != KEY_BYTES) {
       throw new IllegalStateException(
-          "TRADEPILOT_2FA_KEY must decode to exactly 32 bytes (openssl rand -base64 32)");
+          "TRADEPILOT_ENCRYPTION_KEY must decode to exactly 32 bytes (openssl rand -base64 32)");
     }
     this.key = new SecretKeySpec(raw, "AES");
   }
@@ -74,7 +76,7 @@ public class SecretCipher {
    * @param plain the secret
    * @return text safe to store
    */
-  String encrypt(byte[] plain) {
+  public String encrypt(byte[] plain) {
     requireKey();
     byte[] iv = new byte[IV_BYTES];
     RANDOM.nextBytes(iv);
@@ -96,7 +98,7 @@ public class SecretCipher {
    * @return the secret bytes
    * @throws IllegalStateException when the key changed or the row was tampered with
    */
-  byte[] decrypt(String stored) {
+  public byte[] decrypt(String stored) {
     requireKey();
     if (stored == null || !stored.startsWith(PREFIX)) {
       throw new IllegalStateException("Unknown secret format");
@@ -108,7 +110,7 @@ public class SecretCipher {
       return cipher.doFinal(all, IV_BYTES, all.length - IV_BYTES);
     } catch (GeneralSecurityException e) {
       throw new IllegalStateException(
-          "Cannot decrypt an authenticator secret: TRADEPILOT_2FA_KEY changed or the row was altered",
+          "Cannot decrypt a stored secret: TRADEPILOT_ENCRYPTION_KEY changed or the row was altered",
           e);
     }
   }
@@ -116,7 +118,7 @@ public class SecretCipher {
   /** Fails clearly when called without a key; callers check {@link #available()} first. */
   private void requireKey() {
     if (key == null) {
-      throw new IllegalStateException("TRADEPILOT_2FA_KEY is not set");
+      throw new IllegalStateException("TRADEPILOT_ENCRYPTION_KEY is not set");
     }
   }
 }

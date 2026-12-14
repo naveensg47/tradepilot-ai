@@ -274,7 +274,7 @@ public class TwoFactorService {
     if (!cipher.available()) {
       throw new AuthException(
           AuthException.Reason.TWO_FACTOR_UNAVAILABLE,
-          "Two-step sign-in needs TRADEPILOT_2FA_KEY on the server (docs/setup/credentials.md).");
+          "Two-step sign-in needs TRADEPILOT_ENCRYPTION_KEY on the server (docs/setup/credentials.md).");
     }
   }
 

@@ -8,8 +8,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Two-step sign-in settings, bound from {@code tradepilot.security.two-factor.*} (ADR-0054).
  *
  * @param key Base64 AES key of exactly 32 bytes that encrypts each authenticator secret at rest,
- *     from {@code TRADEPILOT_2FA_KEY}; blank means two-step sign-in cannot be switched on (see
- *     docs/setup/credentials.md)
+ *     from {@code TRADEPILOT_ENCRYPTION_KEY}; blank means two-step sign-in cannot be switched on
+ *     (see docs/setup/credentials.md)
  * @param issuer name the authenticator app shows next to the code
  * @param challengeTtl how long the "type your code" step stays open after the password was right
  * @param maxCodeAttempts wrong codes allowed in one sign-in before the password must be typed again
