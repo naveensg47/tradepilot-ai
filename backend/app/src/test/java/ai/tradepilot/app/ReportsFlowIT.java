@@ -1,0 +1,62 @@
+package ai.tradepilot.app;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/**
+ * The Reports endpoints over HTTP against real PostgreSQL (ADR-0055): every report query runs
+ * against the real schema, and a new account gets an empty report and "not yet" for go-live.
+ */
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresTestContainer.class)
+class ReportsFlowIT {
+
+  private static final String CREDENTIALS =
+      "{\"email\":\"reports@example.com\",\"password\":\"correct horse battery\"}";
+
+  @Autowired private MockMvc mvc;
+
+  @Test
+  void emptyAccountHasAnEmptyReportAndIsNotReady() throws Exception {
+    mvc.perform(
+            post("/api/v1/auth/signup")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(CREDENTIALS))
+        .andExpect(status().isCreated());
+    String login =
+        mvc.perform(
+                post("/api/v1/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(CREDENTIALS))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String bearer = "Bearer " + JsonPath.read(login, "$.accessToken");
+
+    mvc.perform(get("/api/v1/reports/performance?period=all").header("Authorization", bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.trades").value(0))
+        .andExpect(jsonPath("$.discipline.tradesPastARule").value(0));
+    mvc.perform(get("/api/v1/reports/performance?period=year").header("Authorization", bearer))
+        .andExpect(status().isBadRequest());
+    mvc.perform(get("/api/v1/reports/go-live").header("Authorization", bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ready").value(false))
+        .andExpect(jsonPath("$.checks.length()").value(7));
+    mvc.perform(get("/api/v1/reports/go-live")).andExpect(status().isUnauthorized());
+  }
+}
