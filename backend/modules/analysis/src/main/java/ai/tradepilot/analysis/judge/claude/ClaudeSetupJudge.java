@@ -17,8 +17,10 @@ import com.anthropic.errors.AnthropicServiceException;
 import com.anthropic.errors.RateLimitException;
 import com.anthropic.errors.UnauthorizedException;
 import com.anthropic.models.beta.AnthropicBeta;
+import com.anthropic.models.beta.messages.BetaCacheControlEphemeral;
 import com.anthropic.models.beta.messages.BetaOutputConfig;
 import com.anthropic.models.beta.messages.BetaStopReason;
+import com.anthropic.models.beta.messages.BetaTextBlockParam;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.models.beta.messages.StructuredMessage;
 import com.anthropic.models.beta.messages.StructuredMessageCreateParams;
@@ -51,6 +53,7 @@ public class ClaudeSetupJudge implements SetupJudge {
 
   private final ClaudeSettings settings;
   private final StrongModelSettings strong;
+  private final PromptCacheSettings cache;
   private final SetupPromptBuilder prompts;
   private final DailyAiBudget budget;
   private final Clock clock;
@@ -67,7 +70,7 @@ public class ClaudeSetupJudge implements SetupJudge {
    */
   public ClaudeSetupJudge(
       ClaudeSettings settings, SetupPromptBuilder prompts, DailyAiBudget budget, Clock clock) {
-    this(settings, StrongModelSettings.off(), prompts, budget, clock);
+    this(settings, StrongModelSettings.off(), PromptCacheSettings.off(), prompts, budget, clock);
   }
 
   /**
@@ -77,15 +80,34 @@ public class ClaudeSetupJudge implements SetupJudge {
    * @param budget daily dollar and call caps
    * @param clock time source for latency
    */
-  @Autowired
   public ClaudeSetupJudge(
       ClaudeSettings settings,
       StrongModelSettings strong,
       SetupPromptBuilder prompts,
       DailyAiBudget budget,
       Clock clock) {
+    this(settings, strong, PromptCacheSettings.off(), prompts, budget, clock);
+  }
+
+  /**
+   * @param settings model, key and limits
+   * @param strong the stronger model for key moments (ADR-0045)
+   * @param cache prompt caching of the system prompt (ADR-0059)
+   * @param prompts prompt builder
+   * @param budget daily dollar and call caps
+   * @param clock time source for latency
+   */
+  @Autowired
+  public ClaudeSetupJudge(
+      ClaudeSettings settings,
+      StrongModelSettings strong,
+      PromptCacheSettings cache,
+      SetupPromptBuilder prompts,
+      DailyAiBudget budget,
+      Clock clock) {
     this.settings = settings;
     this.strong = strong;
+    this.cache = cache;
     this.prompts = prompts;
     this.clock = clock;
     this.budget = budget;
@@ -160,16 +182,23 @@ public class ClaudeSetupJudge implements SetupJudge {
     try {
       StructuredMessage<ClaudeVerdict> message =
           (useStrong ? strongClient : client).beta().messages().create(params(request, useStrong));
+      long uncached = message.usage().inputTokens();
+      long written = message.usage().cacheCreationInputTokens().orElse(0L);
+      long cached = message.usage().cacheReadInputTokens().orElse(0L);
       AiCallInfo call =
           new AiCallInfo(
               message.model().asString(),
-              message.usage().inputTokens(),
+              cacheFor(useStrong).inputEquivalent(uncached, written, cached),
               message.usage().outputTokens(),
               clock.millis() - started);
       log.info(
-          "Claude judged {} in {} ms ({} in / {} out tokens, model {})",
+          "Claude judged {} in {} ms ({} in, {} cache write, {} cache read = {} billed-equivalent"
+              + " in / {} out tokens, model {})",
           request.symbol(),
           call.latencyMillis(),
+          uncached,
+          written,
+          cached,
           call.inputTokens(),
           call.outputTokens(),
           call.model());
@@ -200,7 +229,7 @@ public class ClaudeSetupJudge implements SetupJudge {
     return MessageCreateParams.builder()
         .model(useStrong ? strong.model() : settings.model())
         .maxTokens(useStrong ? strong.maxTokens() : settings.maxTokens())
-        .system(prompts.systemPrompt())
+        .systemOfBetaTextBlockParams(List.of(systemBlock(useStrong)))
         .addUserMessage(prompts.userMessage(request))
         .outputConfig(
             StructuredOutputConfig.<ClaudeVerdict>builder()
@@ -210,6 +239,29 @@ public class ClaudeSetupJudge implements SetupJudge {
         .fallbacksDefault()
         .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
         .build();
+  }
+
+  /**
+   * The fixed system prompt as one block, marked for caching on the usual model (ADR-0059). The
+   * stronger model is used a few times a day, so a cache write there would cost more than it saves.
+   */
+  private BetaTextBlockParam systemBlock(boolean useStrong) {
+    BetaTextBlockParam.Builder block = BetaTextBlockParam.builder().text(prompts.systemPrompt());
+    if (!useStrong && cache.enabled()) {
+      block.cacheControl(
+          BetaCacheControlEphemeral.builder()
+              .ttl(
+                  cache.oneHour()
+                      ? BetaCacheControlEphemeral.Ttl.TTL_1H
+                      : BetaCacheControlEphemeral.Ttl.TTL_5M)
+              .build());
+    }
+    return block.build();
+  }
+
+  /** The cache prices that apply to an answer from the usual or the stronger model. */
+  private PromptCacheSettings cacheFor(boolean useStrong) {
+    return useStrong ? PromptCacheSettings.off() : cache;
   }
 
   /** Maps the configured effort name to the SDK value. */

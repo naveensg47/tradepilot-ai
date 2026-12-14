@@ -91,6 +91,44 @@ class ClaudeSetupJudgeTest {
   }
 
   @Test
+  void systemPromptIsCachedForAnHourOnTheUsualModelOnly() {
+    var judge =
+        new ClaudeSetupJudge(
+            settings("test-key"),
+            StrongModelSettings.off(),
+            new PromptCacheSettings(true, true, new BigDecimal("0.05")),
+            new SetupPromptBuilder(),
+            budget(settings("test-key")),
+            CLOCK);
+
+    var usual = judge.params(request()).rawParams().system().orElseThrow().asBetaTextBlockParams();
+    var strong =
+        judge.params(request(), true).rawParams().system().orElseThrow().asBetaTextBlockParams();
+
+    assertThat(usual)
+        .singleElement()
+        .satisfies(b -> {
+          assertThat(b.text()).isEqualTo(new SetupPromptBuilder().systemPrompt());
+          assertThat(b.cacheControl().orElseThrow().ttl())
+              .contains(com.anthropic.models.beta.messages.BetaCacheControlEphemeral.Ttl.TTL_1H);
+        });
+    assertThat(strong).singleElement().satisfies(b -> assertThat(b.cacheControl()).isEmpty());
+    judge.close();
+  }
+
+  @Test
+  void cacheTokensArePricedAsInputEquivalents() {
+    PromptCacheSettings hour = new PromptCacheSettings(true, true, new BigDecimal("0.05"));
+    PromptCacheSettings fiveMinutes = new PromptCacheSettings(true, false, new BigDecimal("0.1"));
+
+    // 5,700 plain + 2,300 written at 2x + 0 read.
+    assertThat(hour.inputEquivalent(5_700, 2_300, 0)).isEqualTo(10_300);
+    // 5,700 plain + 2,300 read at 0.05x = 115.
+    assertThat(hour.inputEquivalent(5_700, 0, 2_300)).isEqualTo(5_815);
+    assertThat(fiveMinutes.inputEquivalent(0, 1_000, 1_000)).isEqualTo(1_350);
+  }
+
+  @Test
   void tradeVerdictMapsToTheDomain() {
     SetupJudgement judgement =
         ClaudeSetupJudge.toJudgement(
