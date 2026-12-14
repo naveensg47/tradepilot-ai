@@ -719,11 +719,12 @@ public class DecisionPipeline {
                         judgement, draft.closed.close(), atr, instrument, profile, minFirst)),
             news);
     if (result instanceof JudgeResult.Judged j) {
-      // Every answer replaces the earlier ready trades, an empty list included (ADR-0039).
+      // Every answer updates the trade map: new ideas, cancels; the rest stay armed (ADR-0061).
       aiLed.arm(
           symbol,
           stored.id(),
           j.judgement().readyTrades(),
+          j.judgement().cancelReadyTrades(),
           atr,
           draft.closed.close().doubleValue());
     }

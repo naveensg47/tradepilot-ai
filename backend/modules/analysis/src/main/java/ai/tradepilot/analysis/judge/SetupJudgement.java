@@ -21,6 +21,8 @@ import java.util.Objects;
  * @param plan the AI's own stop and targets (prompt {@code setup-judge-v6}), or {@code null}
  * @param readyTrades trades the AI expects may set up soon, armed by code (ADR-0039); empty when
  *     none
+ * @param cancelReadyTrades numbers of earlier waiting ready trades the AI cancels; the others stay
+ *     armed until they fire or expire (trade map, ADR-0061)
  */
 public record SetupJudgement(
     boolean trade,
@@ -32,7 +34,8 @@ public record SetupJudgement(
     List<String> keyFactors,
     String summary,
     AiTradePlan plan,
-    List<ReadyTrade> readyTrades) {
+    List<ReadyTrade> readyTrades,
+    List<Long> cancelReadyTrades) {
 
   /** Enforces internal consistency, so an invalid verdict can never reach the signal stage. */
   public SetupJudgement {
@@ -51,6 +54,46 @@ public record SetupJudgement(
     }
     plan = trade ? plan : null;
     readyTrades = readyTrades == null ? List.of() : List.copyOf(readyTrades);
+    cancelReadyTrades = cancelReadyTrades == null ? List.of() : List.copyOf(cancelReadyTrades);
+  }
+
+  /**
+   * A verdict that cancels no earlier ready trade, as before ADR-0061.
+   *
+   * @param trade {@code true} when the AI sees a setup worth taking now
+   * @param direction trade direction, {@code null} when {@code trade} is false
+   * @param setupType kind of setup
+   * @param conviction 1 (weak) to 5 (very strong)
+   * @param invalidation what would prove the idea wrong
+   * @param reasoning short explanation
+   * @param keyFactors the few facts that mattered most
+   * @param summary one plain-language sentence, or {@code null}
+   * @param plan the AI's own stop and targets, or {@code null}
+   * @param readyTrades trades the AI expects may set up soon
+   */
+  public SetupJudgement(
+      boolean trade,
+      Direction direction,
+      SetupType setupType,
+      int conviction,
+      String invalidation,
+      String reasoning,
+      List<String> keyFactors,
+      String summary,
+      AiTradePlan plan,
+      List<ReadyTrade> readyTrades) {
+    this(
+        trade,
+        direction,
+        setupType,
+        conviction,
+        invalidation,
+        reasoning,
+        keyFactors,
+        summary,
+        plan,
+        readyTrades,
+        List.of());
   }
 
   /**
