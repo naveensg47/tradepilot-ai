@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { fetchAlertSettings, sendTestAlert, updateAlertSettings } from '../api/alertsApi'
 import type { AlertItem, AlertSettings } from '../api/alertsTypes'
 import { ApiError } from '../api/http'
@@ -14,7 +15,7 @@ function errorText(error: unknown, fallback: string): string {
 
 /**
  * Settings › Alerts (/settings/alerts, ADR-0050): which Telegram messages reach the phone, whether
- * Telegram is set up, and a test message.
+ * Telegram is set up, a test message, and how to act from the phone (ADR-0051).
  */
 export function AlertSettingsPage() {
   const settings = useQuery({ queryKey: ALERTS_KEY, queryFn: fetchAlertSettings })
@@ -30,6 +31,7 @@ export function AlertSettingsPage() {
           <AlertSwitches view={settings.data} />
         </>
       )}
+      <PhoneControls />
     </div>
   )
 }
@@ -163,5 +165,33 @@ function AlertRow({
         />
       </button>
     </li>
+  )
+}
+
+/** How to act from the phone: the Telegram commands and the Panic page (ADR-0051). */
+function PhoneControls() {
+  return (
+    <section aria-label="Act from your phone" className="space-y-3">
+      <h2 className="text-lg font-semibold">Act from your phone</h2>
+      <ul className="space-y-2 text-sm text-slate-300">
+        <li>
+          <span className="font-mono text-slate-100">/status</span> in your Telegram chat with the
+          bot: is the autopilot on, today&apos;s result and what is open.
+        </li>
+        <li>
+          <span className="font-mono text-slate-100">/panic</span>: shows what is open and a{' '}
+          <span className="font-medium">Yes, close everything</span> button that works once, for 60
+          seconds.
+        </li>
+        <li>
+          Or open the{' '}
+          <Link to="/panic" className="text-sky-300 underline hover:text-sky-200">
+            Panic page
+          </Link>{' '}
+          on your phone and add it to your home screen (browser menu › Add to Home Screen). It opens
+          straight on one big button you hold for 2 seconds.
+        </li>
+      </ul>
+    </section>
   )
 }
