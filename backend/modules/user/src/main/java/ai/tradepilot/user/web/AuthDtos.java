@@ -66,4 +66,45 @@ final class AuthDtos {
    * @param roles granted roles
    */
   record UserResponse(UUID id, String email, List<String> roles) {}
+
+  /**
+   * Second step of a two-step sign-in.
+   *
+   * @param challenge value the login response returned
+   * @param code six-digit app code or a recovery code such as {@code k7pm-x3dq}
+   */
+  record LoginCodeRequest(
+      @NotBlank @Size(max = 128) String challenge, @NotBlank @Size(max = 16) String code) {}
+
+  /**
+   * Login response when the account also needs an authenticator code.
+   *
+   * @param codeRequired always true, so the client can tell this apart from a token response
+   * @param challenge send back with the code to {@code POST /api/v1/auth/login/code}
+   * @param challengeExpiresAt when the challenge stops working
+   */
+  record CodeRequiredResponse(boolean codeRequired, String challenge, Instant challengeExpiresAt) {}
+
+  /**
+   * A code from the authenticator app.
+   *
+   * @param code six digits (or a recovery code where allowed)
+   */
+  record CodeRequest(@NotBlank @Size(max = 16) String code) {}
+
+  /**
+   * Switching two-step sign-in off.
+   *
+   * @param password the account password
+   * @param code current app code or a recovery code
+   */
+  record DisableTwoFactorRequest(
+      @NotBlank @Size(max = 72) String password, @NotBlank @Size(max = 16) String code) {}
+
+  /**
+   * Recovery codes, shown once when two-step sign-in is switched on.
+   *
+   * @param recoveryCodes one-time codes for when the phone is lost
+   */
+  record RecoveryCodesResponse(List<String> recoveryCodes) {}
 }
