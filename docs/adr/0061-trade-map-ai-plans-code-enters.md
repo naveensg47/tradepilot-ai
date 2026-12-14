@@ -1,6 +1,6 @@
 # ADR-0061: Trade map: the AI plans ahead, code enters at the level
 
-**Status:** Proposed (2026-12-14; changes ADR-0039 ready trades, builds on ADR-0037, ADR-0053)
+**Status:** Accepted (2026-12-14, merged as PR 94; changes ADR-0039 ready trades, builds on ADR-0037, ADR-0053)
 
 ## Context
 Naveen (14 Dec 2026) saw four problems: the AI overthinks and doesn't decide, it identifies trades
