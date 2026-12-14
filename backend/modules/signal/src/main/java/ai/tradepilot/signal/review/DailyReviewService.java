@@ -40,6 +40,7 @@ public class DailyReviewService {
   private final DailyReviewRepository reviews;
   private final ReviewSettings settings;
   private final CallFeedbackService feedback;
+  private final TraderTradeNotes tradeNotes;
   private final Clock clock;
 
   /**
@@ -49,6 +50,7 @@ public class DailyReviewService {
    * @param reviews stored reviews
    * @param settings time zone and switches
    * @param feedback the trader's feedback on calls (ADR-0046)
+   * @param tradeNotes the trader's journal notes on trades (ADR-0056)
    * @param clock time source
    */
   public DailyReviewService(
@@ -58,6 +60,7 @@ public class DailyReviewService {
       DailyReviewRepository reviews,
       ReviewSettings settings,
       CallFeedbackService feedback,
+      TraderTradeNotes tradeNotes,
       Clock clock) {
     this.scorecard = scorecard;
     this.decisions = decisions;
@@ -65,6 +68,7 @@ public class DailyReviewService {
     this.reviews = reviews;
     this.settings = settings;
     this.feedback = feedback;
+    this.tradeNotes = tradeNotes;
     this.clock = clock;
   }
 
@@ -114,14 +118,18 @@ public class DailyReviewService {
             .map(DailyReview::lessons)
             .orElse(List.of());
     List<CallFeedback> traderNotes = feedback.forReview(start, clock.instant());
-    String facts = ReviewFacts.facts(day, zone, calls, skips, earlier, traderNotes);
+    List<String> journal = tradeNotes.linesBetween(start, clock.instant());
+    String facts =
+        ReviewFacts.facts(day, zone, calls, skips, earlier, traderNotes)
+            + ReviewFacts.journal(journal);
     log.info(
-        "Nightly review of {}: {} call(s), {} read outcome row(s), {} trader feedback;"
-            + " asking the AI for lessons",
+        "Nightly review of {}: {} call(s), {} read outcome row(s), {} trader feedback,"
+            + " {} journal note(s); asking the AI for lessons",
         day,
         calls.size(),
         skips.size(),
-        traderNotes.size());
+        traderNotes.size(),
+        journal.size());
     ReviewNotes notes = writer.write(facts);
     boolean byAi = notes.written() && !notes.lessons().isEmpty();
     List<String> lessons =

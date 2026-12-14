@@ -267,4 +267,21 @@ final class ReviewFacts {
     }
     return value.setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
   }
+
+  /**
+   * The trader's journal notes on trades (ADR-0056), as a section of the facts.
+   *
+   * @param lines one line per note, newest first
+   * @return the section, or an empty string when there are no notes
+   */
+  static String journal(List<String> lines) {
+    if (lines.isEmpty()) {
+      return "";
+    }
+    StringBuilder t =
+        new StringBuilder(
+            "The trader's journal notes on trades (what they saw; weigh it heavily):\n");
+    lines.forEach(l -> t.append("- ").append(l).append('\n'));
+    return t.toString();
+  }
 }
