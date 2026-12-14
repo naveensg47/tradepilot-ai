@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { closeTrade, fetchExchangeAccount, fetchTrade, fetchTrades } from '../api/autopilotApi'
+import { fetchTradeNotes } from '../api/journalApi'
+import { TradeNoteEditor } from '../components/TradeNoteEditor'
+import { TRADE_NOTES_KEY } from '../lib/tradeNotes'
 import type { ExchangeAccount, Trade } from '../api/autopilotTypes'
 import { ApiError } from '../api/http'
 import { SideBadge } from '../components/SideBadge'
@@ -134,6 +137,12 @@ function Totals({ trades, running }: { trades: readonly Trade[]; running: number
 function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number }) {
   const instruments = useInstruments()
   const [open, setOpen] = useState<number | null>(null)
+  const ids = trades.map((t) => t.id)
+  const notes = useQuery({
+    queryKey: [...TRADE_NOTES_KEY, ids],
+    queryFn: () => fetchTradeNotes(ids),
+  })
+  const noteFor = (id: number) => notes.data?.find((n) => n.tradeId === id)
   return (
     <div className="space-y-2">
       <h2 className="text-lg font-semibold">Finished</h2>
@@ -168,6 +177,11 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
                         <Link to={`/insights/${t.decisionId}`} className="hover:underline">
                           {assetName(t.symbol)}
                         </Link>
+                        {noteFor(t.id) && (
+                          <span title={noteFor(t.id)?.note} aria-label="Has a note">
+                            📝
+                          </span>
+                        )}
                       </span>
                     </td>
                     <td className="px-3 py-2 text-right">
@@ -192,13 +206,14 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
                         onClick={() => setOpen(open === t.id ? null : t.id)}
                         className="text-xs text-sky-300 hover:underline"
                       >
-                        {open === t.id ? 'Hide' : 'Steps'}
+                        {open === t.id ? 'Hide' : 'Steps & note'}
                       </button>
                     </td>
                   </tr>
                   {open === t.id && (
                     <tr className="border-b border-slate-800/70">
                       <td colSpan={8} className="px-3 pb-3">
+                        <TradeNoteEditor tradeId={t.id} note={noteFor(t.id)} />
                         <TradeSteps id={t.id} now={now} />
                       </td>
                     </tr>
