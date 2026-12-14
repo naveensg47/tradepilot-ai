@@ -153,6 +153,14 @@ tradepilot:
       estimated-dollars-per-call: 0.04
       # Backstop against a runaway loop; the dollar cap is the real limit.
       max-calls-per-day: 300
+      # Prompt caching (ADR-0059): the fixed instructions are cached for an hour on the model above,
+      # so each 15-minute read pays 5% of the input price for them instead of 100%. A cache write
+      # costs 2x (one hour) or 1.25x (five minutes). read-multiple is claude-opus-5-5's cache-read
+      # price as a share of its input price; change it with the model.
+      cache:
+        enabled: true
+        one-hour: true
+        read-multiple: 0.05
       # Stronger model for key moments (ADR-0045): a read within 30 minutes of a high-impact news
       # event, on a breakout setup or after a candle 1.5 average ranges tall goes to this model.
       # It may use at most 40% of the daily dollar cap; routine reads stay on the model above.
