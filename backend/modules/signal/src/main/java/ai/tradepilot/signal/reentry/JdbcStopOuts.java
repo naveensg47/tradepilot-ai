@@ -1,0 +1,54 @@
+package ai.tradepilot.signal.reentry;
+
+import ai.tradepilot.common.domain.Direction;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * Reads, never writes, table {@code trade} (owned by execution) for {@link StopOuts}. A read model
+ * here keeps the signal module free of a dependency on execution, as {@code JdbcTakenCalls} does.
+ */
+@Repository
+public class JdbcStopOuts implements StopOuts {
+
+  private final JdbcClient jdbc;
+
+  /**
+   * @param jdbc client bound to the application data source
+   */
+  public JdbcStopOuts(JdbcClient jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<StopOut> since(String symbol, Instant since) {
+    return jdbc.sql(
+            """
+            SELECT t.id, t.decision_id, t.symbol, t.direction, t.stop_price, t.closed_at
+            FROM trade t
+            WHERE t.symbol = :symbol AND t.status = 'CLOSED' AND t.exit_reason = 'STOP_LOSS'
+              AND t.closed_at >= :since
+              AND NOT EXISTS (SELECT 1 FROM ready_trade r WHERE r.re_entry_of_trade = t.id)
+              AND NOT EXISTS (SELECT 1 FROM ready_trade r
+                              WHERE r.fired_decision_id = t.decision_id
+                                AND r.re_entry_of_trade IS NOT NULL)
+            ORDER BY t.closed_at
+            """)
+        .param("symbol", symbol)
+        .param("since", since.atOffset(ZoneOffset.UTC))
+        .query((rs, row) ->
+            new StopOut(
+                rs.getLong("id"),
+                rs.getLong("decision_id"),
+                rs.getString("symbol"),
+                Direction.valueOf(rs.getString("direction")),
+                rs.getDouble("stop_price"),
+                rs.getObject("closed_at", OffsetDateTime.class).toInstant()))
+        .list();
+  }
+}

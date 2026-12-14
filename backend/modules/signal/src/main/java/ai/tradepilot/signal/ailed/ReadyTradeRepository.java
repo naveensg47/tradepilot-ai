@@ -2,6 +2,7 @@ package ai.tradepilot.signal.ailed;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /** Stores ready trades (ADR-0039, table {@code ready_trade}). */
 public interface ReadyTradeRepository {
@@ -39,4 +40,17 @@ public interface ReadyTradeRepository {
    * @param decisionId the decision
    */
   void linkDecision(long id, long decisionId);
+
+  /**
+   * Stores a re-entry after a wick stop-out (ADR-0060) as already fired, at most once per stopped
+   * trade.
+   *
+   * @param trade the re-entry, without an id
+   * @param stoppedTradeId the trade whose stop a wick took
+   * @param detail why it fired
+   * @param at when
+   * @return the stored re-entry, or empty when that trade already had one
+   */
+  Optional<ArmedTrade> saveReEntry(
+      ArmedTrade trade, long stoppedTradeId, String detail, Instant at);
 }

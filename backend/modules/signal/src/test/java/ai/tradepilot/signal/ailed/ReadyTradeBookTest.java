@@ -163,5 +163,11 @@ class ReadyTradeBookTest {
     public void linkDecision(long id, long decisionId) {
       // not needed here
     }
+
+    @Override
+    public java.util.Optional<ArmedTrade> saveReEntry(
+        ArmedTrade trade, long stoppedTradeId, String detail, Instant at) {
+      return java.util.Optional.empty();
+    }
   }
 }
