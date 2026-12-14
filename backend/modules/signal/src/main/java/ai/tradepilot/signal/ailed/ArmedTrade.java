@@ -69,10 +69,18 @@ public record ArmedTrade(
   /**
    * {@code true} when the price reached the stop before the trigger (the idea was wrong).
    *
+   * <p>Only when the price was on the safe side of the stop at arming (ADR-0053). A breakout often
+   * has its stop between the price now and the trigger: a sell below 3654 with its stop at 3664,
+   * armed at 3673. The price is already "past" that stop, which says nothing about the idea, and on
+   * 10-11 Dec 2026 this dropped 19 such breakouts within a second of arming. Those wait for the
+   * trigger, a newer read or the end of their time.
+   *
    * @param price the live price
    * @return whether to drop it
    */
   public boolean stoppedBy(double price) {
-    return (idea.stop() - price) * idea.direction().sign() >= 0;
+    int sign = idea.direction().sign();
+    boolean armedOnSafeSide = (priceAtArming - idea.stop()) * sign > 0;
+    return armedOnSafeSide && (idea.stop() - price) * sign >= 0;
   }
 }
