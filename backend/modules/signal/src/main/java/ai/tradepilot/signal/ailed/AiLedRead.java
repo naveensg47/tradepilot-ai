@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -35,6 +36,8 @@ import org.springframework.stereotype.Component;
 public class AiLedRead {
 
   private static final Logger log = LoggerFactory.getLogger(AiLedRead.class);
+  private static final DateTimeFormatter HHMM =
+      DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).withZone(ZoneOffset.UTC);
 
   private final AiLedSettings settings;
   private final Supplier<AiBudgetStatus> budget;
@@ -128,10 +131,48 @@ public class AiLedRead {
    * @param price the price at the read
    */
   public void arm(
-      String symbol, long decisionId, List<ReadyTrade> ideas, double atr, double price) {
+      String symbol,
+      long decisionId,
+      List<ReadyTrade> ideas,
+      List<Long> cancels,
+      double atr,
+      double price) {
     if (book != null) {
-      book.arm(symbol, decisionId, ideas, atr, price);
+      book.arm(symbol, decisionId, ideas, cancels, atr, price);
     }
+  }
+
+  /**
+   * The instrument's trade map as the AI sees it in the brief (ADR-0061): each waiting ready trade
+   * with its number, so the next read neither repeats nor forgets it.
+   *
+   * @param symbol instrument
+   * @return lines for the brief, or an empty string when nothing waits
+   */
+  public String tradeMap(String symbol) {
+    if (book == null) {
+      return "";
+    }
+    List<ArmedTrade> waiting = book.waiting(symbol);
+    if (waiting.isEmpty()) {
+      return "";
+    }
+    StringBuilder text = new StringBuilder("Your trade map (still waiting; cancel by number):\n");
+    for (ArmedTrade t : waiting) {
+      ReadyTrade i = t.idea();
+      text.append(
+          f(
+              "- #%d %s %s, trigger %s, stop %s, TP1 %s, valid until %s UTC: %s%n",
+              t.id(),
+              i.direction(),
+              i.setupType(),
+              points(i.trigger()),
+              points(i.stop()),
+              points(i.target1()),
+              HHMM.format(t.expiresAt()),
+              i.reason()));
+    }
+    return text.toString();
   }
 
   /**
@@ -305,6 +346,7 @@ public class AiLedRead {
               cost.toPlainString()));
     }
     text.append("- the entry is the close of this candle, at market\n");
+    text.append(tradeMap(symbol));
     String record = recentCalls.apply(symbol);
     if (record != null && !record.isBlank()) {
       text.append(

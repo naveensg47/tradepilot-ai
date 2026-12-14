@@ -29,6 +29,9 @@ public record ArmedTrade(
     Instant expiresAt) {
 
   /** Rejects missing values. */
+  /** Share of the trigger-to-TP1 distance past which entering counts as chasing (ADR-0061). */
+  public static final double CHASE_SHARE = 1.0 / 3.0;
+
   public ArmedTrade {
     Objects.requireNonNull(symbol, "symbol");
     Objects.requireNonNull(idea, "idea");
@@ -64,6 +67,22 @@ public record ArmedTrade(
    */
   public boolean triggeredBy(double price) {
     return idea.trigger() >= priceAtArming ? price >= idea.trigger() : price <= idea.trigger();
+  }
+
+  /**
+   * {@code true} when the price is already more than a third of the way from the trigger to TP1
+   * (ADR-0061): the move happened without us, typically after a gap or a restart, and entering now
+   * would be chasing with a worse reward. A buy below its trigger or a sell above it is a better
+   * price, never a chase.
+   *
+   * @param price the live price
+   * @return whether to drop it instead of entering
+   */
+  public boolean chasedBy(double price) {
+    int sign = idea.direction().sign();
+    double toTarget = (idea.target1() - idea.trigger()) * sign;
+    double past = (price - idea.trigger()) * sign;
+    return toTarget > 0 && past > toTarget * CHASE_SHARE;
   }
 
   /**

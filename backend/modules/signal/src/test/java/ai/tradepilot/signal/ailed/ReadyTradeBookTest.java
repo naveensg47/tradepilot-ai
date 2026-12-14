@@ -94,6 +94,65 @@ class ReadyTradeBookTest {
   }
 
   @Test
+  void theTradeMapKeepsEarlierIdeasThroughANewRead() {
+    book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), List.of(), 8, 4005);
+    book.arm("XAUTUSD", 2, List.of(shortAt(3990, 3998, 3980)), List.of(), 8, 4005);
+
+    assertThat(book.waiting("XAUTUSD")).hasSize(2);
+    assertThat(repository.status).isEmpty();
+  }
+
+  @Test
+  void aNewIdeaNearTheSameTriggerReplacesTheOldOne() {
+    book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), List.of(), 8, 4005);
+    book.arm("XAUTUSD", 2, List.of(longAt(4013.5, 4005, 4022)), List.of(), 8, 4005);
+
+    assertThat(book.waiting("XAUTUSD"))
+        .singleElement()
+        .satisfies(t -> assertThat(t.idea().trigger()).isEqualTo(4013.5));
+    assertThat(repository.status.values()).containsExactly(ReadyTradeStatus.REPLACED);
+  }
+
+  @Test
+  void theAiCancelsAnIdeaByNumber() {
+    List<ArmedTrade> first =
+        book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), List.of(), 8, 4005);
+
+    book.arm("XAUTUSD", 2, List.of(), List.of(first.getFirst().id()), 8, 4005);
+
+    assertThat(book.waiting("XAUTUSD")).isEmpty();
+  }
+
+  @Test
+  void theMapHoldsFourAndTheOldestGivesWay() {
+    for (int i = 0; i < 5; i++) {
+      clock.now = T.plusSeconds(i);
+      book.arm(
+          "XAUTUSD", i, List.of(longAt(4012 + 10 * i, 4004, 4040 + 10 * i)), List.of(), 8, 4005);
+    }
+
+    assertThat(book.waiting("XAUTUSD"))
+        .hasSize(ReadyTradeBook.MAX_WAITING)
+        .noneMatch(t -> t.idea().trigger() == 4012);
+  }
+
+  @Test
+  void neverChasesAPriceThatJumpedPastTheTrigger() {
+    // Buy above 4012 with TP1 4021: a third of the way is 3 points.
+    book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4021)), List.of(), 8, 4005);
+
+    assertThat(book.onPrice("XAUTUSD", 4016)).isEmpty();
+    assertThat(repository.status.values()).containsExactly(ReadyTradeStatus.EXPIRED);
+  }
+
+  @Test
+  void entersWhenThePriceIsJustPastTheTrigger() {
+    book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4021)), List.of(), 8, 4005);
+
+    assertThat(book.onPrice("XAUTUSD", 4014)).hasSize(1);
+  }
+
+  @Test
   void waitingTradesSurviveARestart() {
     book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), 8, 4005);
     ReadyTradeBook restarted = new ReadyTradeBook(repository, clock);
