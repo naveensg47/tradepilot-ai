@@ -69,5 +69,20 @@ class ReportsFlowIT {
             jsonPath("$.findings[0]").value(org.hamcrest.Matchers.containsString("too few")));
     mvc.perform(get("/api/v1/reports/what-if?days=0").header("Authorization", bearer))
         .andExpect(status().isBadRequest());
+
+    // Execution quality and opportunity funnel (ADR-0063, Phase A): empty account, empty numbers.
+    mvc.perform(get("/api/v1/reports/execution?period=week").header("Authorization", bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sent").value(0))
+        .andExpect(jsonPath("$.fillRatePct").doesNotExist());
+    mvc.perform(get("/api/v1/reports/execution?period=year").header("Authorization", bearer))
+        .andExpect(status().isBadRequest());
+    mvc.perform(get("/api/v1/reports/funnel?period=all").header("Authorization", bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.steps[0].key").value("READS"))
+        .andExpect(jsonPath("$.steps[0].total").value(0))
+        .andExpect(jsonPath("$.steps.length()").value(8));
+    mvc.perform(post("/api/v1/reports/map-replay?days=0").header("Authorization", bearer))
+        .andExpect(status().isBadRequest());
   }
 }
