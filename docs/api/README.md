@@ -4,7 +4,7 @@ Two files let you call every backend endpoint from Postman without typing URLs o
 
 | File | What it is |
 |------|------------|
-| `tradepilot.postman_collection.json` | The requests, grouped into **Auth**, **Market**, **Insights**, **Signals**, **Autopilot**, **Discipline**, **Calendar**, **Backtests** and **Actuator**, each with a description and a small test. |
+| `tradepilot.postman_collection.json` | The requests, grouped into **Auth**, **Market**, **Insights**, **Signals**, **Autopilot**, **Discipline**, **Calendar**, **Backtests**, **Actuator**, **Strategy research** and **Alerts**, each with a description and a small test. |
 | `tradepilot-local.postman_environment.json` | Variables for your local backend: `baseUrl`, the login `email`/`password`, the `symbol` to look up, the `decisionId` to open, and empty slots the scripts fill with tokens. |
 
 Format: Postman Collection v2.1, which Postman, Insomnia, Bruno and the `newman` CLI all import.
