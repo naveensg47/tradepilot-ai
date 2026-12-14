@@ -31,8 +31,13 @@ public class PerformanceService {
       this.length = length;
     }
 
-    /** Returns the start of the period ending now, or null for all time. */
-    Instant since(Instant now) {
+    /**
+     * Returns the start of the period ending at {@code now}, or null for all time.
+     *
+     * @param now the end of the period
+     * @return the start, or {@code null}
+     */
+    public Instant since(Instant now) {
       return length == null ? null : now.minus(length);
     }
   }

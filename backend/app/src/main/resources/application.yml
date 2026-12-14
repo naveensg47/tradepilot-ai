@@ -548,6 +548,19 @@ tradepilot:
     # Longest range; candles older than tradepilot.marketdata.backfill-days are not stored.
     max-days: 365
     keep-runs: 50
+  # Trade-map replay (ADR-0063, Phase A): every ready trade the AI left on its map, replayed on
+  # real-market 1-minute candles with the live arming rules and the backtest's fees and slippage.
+  # No AI calls and no orders. 1-minute candles are fetched once into research_candle.
+  map-replay:
+    default-days: 14
+    max-days: 30
+    # Before TP1, a replayed trade closes after this long (the trade manager's 24 x 5m time stop).
+    time-stop: 120m
+    max-hold: 24h
+    # Tick sizes for slippage when the trading exchange cannot be asked (Delta India's values).
+    fallback-tick-sizes:
+      XAUTUSD: 0.01
+      BTCUSD: 0.5
   # Strategy search (ADR-0030): code-only, no AI calls. Chooses strategies on the older months and
   # judges them on the newest holdout-pct% of the history, which played no part in choosing.
   research:

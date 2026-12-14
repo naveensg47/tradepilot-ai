@@ -48,8 +48,9 @@ Reading every 5 minutes all day is about 290 AI calls, over the $5 daily budget.
   - the analysis prices are real-market prices, the orders are on the testnet (ADR-0034);
   - the discipline layer must check every entry at the moment it happens.
 
-  Code enters at market on the trigger instead, and the order placer moves the plan to the testnet
-  price.
+  Code enters on the trigger instead, and the order placer moves the plan to the testnet price.
+  (Amended by ADR-0063: the entry is a LIMIT order at the live price, cancelled after one candle
+  if unfilled, not a market order.)
 
 ## Consequences
 - A fast move between reads is caught if the AI foresaw its level. Moves it did not foresee still
