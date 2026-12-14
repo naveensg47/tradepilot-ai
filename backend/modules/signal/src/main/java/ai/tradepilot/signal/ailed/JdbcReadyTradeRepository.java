@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -114,6 +115,46 @@ public class JdbcReadyTradeRepository implements ReadyTradeRepository {
         .param("decision", decisionId)
         .param("id", id)
         .update();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<ArmedTrade> saveReEntry(
+      ArmedTrade t, long stoppedTradeId, String detail, Instant at) {
+    ReadyTrade r = t.idea();
+    return jdbc.sql(
+            """
+            INSERT INTO ready_trade (symbol, source_decision_id, direction, setup_type,
+              conviction, trigger_price, stop_price, target1_price, target2_price,
+              target3_price, atr, price_at_arming, reason, created_at, expires_at, status,
+              closed_at, closed_detail, re_entry_of_trade)
+            VALUES (:symbol, :source, :direction, :setup, :conviction, :trigger, :stop, :t1,
+              :t2, :t3, :atr, :price, :reason, :created, :expires, 'FIRED', :at, :detail,
+              :stopped)
+            ON CONFLICT (re_entry_of_trade) DO NOTHING
+            RETURNING id
+            """)
+        .param("symbol", t.symbol())
+        .param("source", t.sourceDecisionId())
+        .param("direction", r.direction().name())
+        .param("setup", r.setupType().name())
+        .param("conviction", t.conviction())
+        .param("trigger", BigDecimal.valueOf(r.trigger()))
+        .param("stop", BigDecimal.valueOf(r.stop()))
+        .param("t1", BigDecimal.valueOf(r.target1()))
+        .param("t2", BigDecimal.valueOf(r.target2()))
+        .param("t3", BigDecimal.valueOf(r.target3()))
+        .param("atr", BigDecimal.valueOf(t.atr()))
+        .param("price", BigDecimal.valueOf(t.priceAtArming()))
+        .param("reason", r.reason())
+        .param("created", utc(t.createdAt()))
+        .param("expires", utc(t.expiresAt()))
+        .param("at", utc(at))
+        .param("detail", detail)
+        .param("stopped", stoppedTradeId)
+        .query(Long.class)
+        .optional()
+        .map(t::withId);
   }
 
   /** An instant as a UTC timestamp for PostgreSQL. */
