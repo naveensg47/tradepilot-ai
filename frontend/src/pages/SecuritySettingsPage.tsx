@@ -85,8 +85,8 @@ function NotAvailable() {
         </li>
         <li>
           Put the result in <code className="rounded bg-slate-800 px-1">.env</code> as{' '}
-          <code className="rounded bg-slate-800 px-1">TRADEPILOT_2FA_KEY=…</code> and restart the
-          backend.
+          <code className="rounded bg-slate-800 px-1">TRADEPILOT_ENCRYPTION_KEY=…</code> and restart
+          the backend.
         </li>
       </ol>
       <p className="text-xs text-slate-500">Details: docs/setup/credentials.md, section 8.</p>

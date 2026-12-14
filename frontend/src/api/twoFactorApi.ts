@@ -4,7 +4,7 @@ const TWO_FACTOR_API = '/api/v1/auth/two-factor'
 
 /** Two-step sign-in state for Settings › Security (ADR-0054). */
 export interface TwoFactorStatus {
-  /** False when the server has no TRADEPILOT_2FA_KEY, so it cannot be switched on. */
+  /** False when the server has no TRADEPILOT_ENCRYPTION_KEY, so it cannot be switched on. */
   available: boolean
   /** Whether sign-in asks for a code. */
   enabled: boolean
