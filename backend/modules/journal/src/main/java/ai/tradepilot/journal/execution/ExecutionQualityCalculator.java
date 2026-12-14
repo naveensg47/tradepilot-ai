@@ -163,32 +163,30 @@ public final class ExecutionQualityCalculator {
     Map<String, List<ExecutionTrade>> groups =
         trades.stream().collect(Collectors.groupingBy(key, TreeMap::new, Collectors.toList()));
     List<Line> lines = new ArrayList<>();
-    groups.forEach(
-        (k, group) -> {
-          List<ExecutionTrade> filled = group.stream().filter(ExecutionTrade::filled).toList();
-          List<Double> points =
-              filled.stream().map(ExecutionQualityCalculator::slippagePoints).toList();
-          int unfilled =
-              (int) group.stream().filter(ExecutionQualityCalculator::endedUnfilled).count();
-          lines.add(
-              new Line(
-                  k,
-                  group.size(),
-                  filled.size(),
-                  unfilled,
-                  count(group, "REJECTED"),
-                  pct(filled.size(), filled.size() + unfilled),
-                  withPoints ? average(points) : null,
-                  withPoints ? median(points) : null,
-                  withPoints && !points.isEmpty()
-                      ? round(points.stream().mapToDouble(Double::doubleValue).max().orElse(0))
-                      : null,
-                  average(
-                      filled.stream()
-                          .map(ExecutionQualityCalculator::slippageR)
-                          .filter(java.util.Objects::nonNull)
-                          .toList())));
-        });
+    groups.forEach((k, group) -> {
+      List<ExecutionTrade> filled = group.stream().filter(ExecutionTrade::filled).toList();
+      List<Double> points =
+          filled.stream().map(ExecutionQualityCalculator::slippagePoints).toList();
+      int unfilled = (int) group.stream().filter(ExecutionQualityCalculator::endedUnfilled).count();
+      lines.add(
+          new Line(
+              k,
+              group.size(),
+              filled.size(),
+              unfilled,
+              count(group, "REJECTED"),
+              pct(filled.size(), filled.size() + unfilled),
+              withPoints ? average(points) : null,
+              withPoints ? median(points) : null,
+              withPoints && !points.isEmpty()
+                  ? round(points.stream().mapToDouble(Double::doubleValue).max().orElse(0))
+                  : null,
+              average(
+                  filled.stream()
+                      .map(ExecutionQualityCalculator::slippageR)
+                      .filter(java.util.Objects::nonNull)
+                      .toList())));
+    });
     return lines;
   }
 
@@ -200,21 +198,20 @@ public final class ExecutionQualityCalculator {
                 .thenComparing(ExecutionTrade::id)
                 .reversed())
         .limit(RECENT_ROWS)
-        .map(
-            t ->
-                new Order(
-                    t.id(),
-                    t.symbol(),
-                    t.fromReadyTrade() ? READY_TRADE : READ,
-                    t.status(),
-                    t.createdAt(),
-                    t.plannedEntry(),
-                    t.entryPrice(),
-                    t.filled() ? round(slippagePoints(t)) : null,
-                    t.filled() && slippageR(t) != null ? round(slippageR(t)) : null,
-                    signalToSend(t),
-                    t.filled() ? sendToFill(t) : null,
-                    t.note()))
+        .map(t ->
+            new Order(
+                t.id(),
+                t.symbol(),
+                t.fromReadyTrade() ? READY_TRADE : READ,
+                t.status(),
+                t.createdAt(),
+                t.plannedEntry(),
+                t.entryPrice(),
+                t.filled() ? round(slippagePoints(t)) : null,
+                t.filled() && slippageR(t) != null ? round(slippageR(t)) : null,
+                signalToSend(t),
+                t.filled() ? sendToFill(t) : null,
+                t.note()))
         .toList();
   }
 

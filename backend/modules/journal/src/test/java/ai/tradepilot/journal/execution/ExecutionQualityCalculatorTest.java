@@ -80,9 +80,21 @@ class ExecutionQualityCalculatorTest {
   void feesAreMeasuredAgainstTheMoneyRisked() {
     ExecutionTrade closed =
         new ExecutionTrade(
-            9, "BTCUSD", "LONG", "CLOSED", false, T0, T0, T0.plusSeconds(5),
-            new BigDecimal("90000"), new BigDecimal("90000"), new BigDecimal("89800"), 1,
-            new BigDecimal("0.4"), new BigDecimal("2"), null);
+            9,
+            "BTCUSD",
+            "LONG",
+            "CLOSED",
+            false,
+            T0,
+            T0,
+            T0.plusSeconds(5),
+            new BigDecimal("90000"),
+            new BigDecimal("90000"),
+            new BigDecimal("89800"),
+            1,
+            new BigDecimal("0.4"),
+            new BigDecimal("2"),
+            null);
 
     ExecutionQualityReport r = ExecutionQualityCalculator.compute(null, List.of(closed));
 
@@ -103,24 +115,62 @@ class ExecutionQualityCalculatorTest {
       int toFill) {
     Instant sent = T0.plusSeconds(id * 60);
     return new ExecutionTrade(
-        id, symbol, direction, "OPEN", ready, sent.minusSeconds(toSend), sent,
-        sent.plusSeconds(toFill), new BigDecimal(planned), new BigDecimal(fill),
-        new BigDecimal(stop), 1, null, null, null);
+        id,
+        symbol,
+        direction,
+        "OPEN",
+        ready,
+        sent.minusSeconds(toSend),
+        sent,
+        sent.plusSeconds(toFill),
+        new BigDecimal(planned),
+        new BigDecimal(fill),
+        new BigDecimal(stop),
+        1,
+        null,
+        null,
+        null);
   }
 
   /** An order with nothing filled. */
   private static ExecutionTrade unfilled(long id, String symbol, String status) {
     Instant sent = T0.plusSeconds(id * 60);
     return new ExecutionTrade(
-        id, symbol, "LONG", status, false, sent, sent, null, new BigDecimal("100"), null,
-        new BigDecimal("99"), 0, null, null, null);
+        id,
+        symbol,
+        "LONG",
+        status,
+        false,
+        sent,
+        sent,
+        null,
+        new BigDecimal("100"),
+        null,
+        new BigDecimal("99"),
+        0,
+        null,
+        null,
+        null);
   }
 
   /** A refused order. */
   private static ExecutionTrade rejected(long id, String symbol, String why) {
     Instant sent = T0.plusSeconds(id * 60);
     return new ExecutionTrade(
-        id, symbol, "LONG", "REJECTED", true, sent, sent, null, new BigDecimal("100"), null,
-        new BigDecimal("99"), 0, null, null, why);
+        id,
+        symbol,
+        "LONG",
+        "REJECTED",
+        true,
+        sent,
+        sent,
+        null,
+        new BigDecimal("100"),
+        null,
+        new BigDecimal("99"),
+        0,
+        null,
+        null,
+        why);
   }
 }

@@ -40,12 +40,7 @@ public class ExecutionQualityService {
     ExecutionQualityReport report = ExecutionQualityCalculator.compute(since, trades);
     log.debug(
         "Execution report for {} since {}: {} sent, {} filled, {} unfilled, fill rate {}%",
-        userId,
-        since,
-        report.sent(),
-        report.filled(),
-        report.unfilled(),
-        report.fillRatePct());
+        userId, since, report.sent(), report.filled(), report.unfilled(), report.fillRatePct());
     return report;
   }
 }

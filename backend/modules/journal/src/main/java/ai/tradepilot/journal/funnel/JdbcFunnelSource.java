@@ -68,9 +68,7 @@ public class JdbcFunnelSource implements FunnelSource {
     if (sql.contains(":user")) {
       statement = statement.param("user", userId);
     }
-    statement
-        .query((rs, n) -> counts.put(rs.getString("symbol"), rs.getInt("n")))
-        .list();
+    statement.query((rs, n) -> counts.put(rs.getString("symbol"), rs.getInt("n"))).list();
     return counts;
   }
 
