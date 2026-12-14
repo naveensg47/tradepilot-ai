@@ -22,7 +22,7 @@ export interface CurrentUser {
 }
 
 /**
- * Login answer when two-step sign-in is on (ADR-0053): the password was right, now send the
+ * Login answer when two-step sign-in is on (ADR-0054): the password was right, now send the
  * challenge back with the code from the authenticator app.
  */
 export interface CodeChallenge {

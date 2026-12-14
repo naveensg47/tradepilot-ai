@@ -26,7 +26,7 @@ function errorText(error: unknown): string {
 }
 
 /**
- * Settings › Security (/settings/security, ADR-0053): switch two-step sign-in on or off. On means
+ * Settings › Security (/settings/security, ADR-0054): switch two-step sign-in on or off. On means
  * sign-in asks for a six-digit code from an authenticator app after the password.
  */
 export function SecuritySettingsPage() {
