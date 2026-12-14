@@ -23,6 +23,7 @@ A variable set in the real environment (or in IntelliJ's run configuration) over
 | Phase 3b | financecalendar.com free key (automatic economic calendar) | No: without it only events you type in start a blackout. News and Fear and Greed need **no key** | `FINANCECALENDAR_API_KEY` |
 | Phase 3c | Delta India real-market candle history (strategy search) | **No key needed**: history is public and nothing is traded through it. Only the URL is configurable | `DELTA_HISTORY_BASE_URL` (default `https://api.india.delta.exchange`) |
 | Phase 4 | Telegram bot token and your chat id (push alerts) | No: without them no alerts are sent, the rest runs | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
+| Phase 4 | Two-step sign-in encryption key (you generate it, no sign-up) | No: without it two-step sign-in cannot be switched on, the rest runs | `TRADEPILOT_2FA_KEY` |
 
 ## 1. Local database (Phase 0)
 Nothing to sign up for. `docker compose up -d` creates database `tradepilot` with user and password
@@ -250,6 +251,24 @@ answer. Two things to know:
   one logs `HTTP 409 ... Another copy of the app is reading this bot`.
 
 To switch commands off but keep alerts: `TRADEPILOT_TELEGRAM_COMMANDS_ENABLED=false` in `.env`.
+
+## 8. Two-step sign-in key (Phase 4)
+Two-step sign-in asks for a six-digit code from an authenticator app on your phone after the
+password (Settings › Security). The server must keep each account's authenticator secret so it
+can check codes, and it stores that secret encrypted with a key that only you hold. Nobody issues
+the key: you generate it yourself.
+
+1. Generate exactly 32 random bytes, Base64 encoded:
+   - macOS / Linux / Git Bash: `openssl rand -base64 32`
+   - PowerShell 7: `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`
+2. Put it in the root `.env`: `TRADEPILOT_2FA_KEY=<the value>` and restart the backend. A value
+   that is not Base64 of 32 bytes stops the app at start-up with a clear message.
+3. Install any authenticator app on your phone: Google Authenticator, Microsoft Authenticator,
+   2FAS, Aegis or 1Password all work. Then open Settings › Security and follow the steps.
+
+Rules: never commit the key and **do not change it** once two-step sign-in is on. With a different
+key the stored secrets cannot be read, so app codes stop working. If that happens, sign in with
+one of your recovery codes and set it up again. Keep the recovery codes somewhere safe and offline.
 
 ## Coming in later phases (details added when needed)
 - **AWS** credentials, KMS key and Secrets Manager (deployment and user key encryption).
