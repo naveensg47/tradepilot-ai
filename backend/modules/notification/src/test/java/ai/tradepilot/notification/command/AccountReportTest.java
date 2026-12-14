@@ -130,6 +130,7 @@ class AccountReportTest {
         null,
         null,
         null,
+        null,
         null);
   }
 }

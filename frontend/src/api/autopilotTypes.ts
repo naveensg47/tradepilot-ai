@@ -57,6 +57,8 @@ export interface AutopilotStatus {
   resumeAt: string | null
   nextReset: string
   recentEvents: DisciplineEventEntry[]
+  /** Sleep mode (ADR-0052): safer limits apply while asleep. Absent on older servers. */
+  sleep?: { asleep: boolean; until: string | null }
 }
 
 /** POST /api/v1/autopilot/kill. */

@@ -2466,6 +2466,89 @@
           }
         }
       ]
+    },
+    {
+      "name": "Sleep mode",
+      "description": "Phase 4 (ADR-0052): safer limits while the trader is asleep or away, and only unusual alerts. Signed in.",
+      "item": [
+        {
+          "name": "Sleep mode",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sleep-mode",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sleep-mode"
+              ]
+            },
+            "description": "Whether sleep mode is on now and until when, the schedule, away time and what changes while asleep."
+          }
+        },
+        {
+          "name": "Set schedule",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sleep-mode/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sleep-mode",
+                "schedule"
+              ]
+            },
+            "description": "Daily schedule in the trader's time zone. Switching on during its hours starts sleep at once; switching off does not end a sleep in progress.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": true,\n  \"start\": \"23:30\",\n  \"end\": \"07:00\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Away until",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sleep-mode/away",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sleep-mode",
+                "away"
+              ]
+            },
+            "description": "Sleep mode from now until the given time (at most 7 days). null clears it for next time; a sleep in progress keeps its end.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"until\": \"2026-12-15T01:30:00Z\"\n}"
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [

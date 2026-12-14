@@ -7,6 +7,7 @@ import ai.tradepilot.notification.AlertService;
 import ai.tradepilot.notification.AlertType;
 import ai.tradepilot.notification.FakeChannel;
 import ai.tradepilot.notification.InMemoryAlertPreferences;
+import ai.tradepilot.notification.QuietHours;
 import ai.tradepilot.notification.TestSettings;
 import java.time.Clock;
 import java.time.Instant;
@@ -26,6 +27,7 @@ class AlertPollerTest {
           channel,
           new InMemoryAlertPreferences(),
           TestSettings.settings(),
+          new QuietHours(() -> false),
           Clock.fixed(Instant.parse("2026-12-14T00:00:00Z"), ZoneOffset.UTC));
   private final AlertPoller poller =
       new AlertPoller(

@@ -32,6 +32,9 @@ const SignalSettingsPage = lazy(() =>
 const AlertSettingsPage = lazy(() =>
   import('./pages/AlertSettingsPage').then((m) => ({ default: m.AlertSettingsPage })),
 )
+const SleepSettingsPage = lazy(() =>
+  import('./pages/SleepSettingsPage').then((m) => ({ default: m.SleepSettingsPage })),
+)
 const DisciplineSettingsPage = lazy(() =>
   import('./pages/DisciplineSettingsPage').then((m) => ({ default: m.DisciplineSettingsPage })),
 )
@@ -87,6 +90,7 @@ export default function App() {
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
         <Route path="settings/signals" element={<SignalSettingsPage />} />
         <Route path="settings/alerts" element={<AlertSettingsPage />} />
+        <Route path="settings/sleep" element={<SleepSettingsPage />} />
         <Route path="settings" element={<Navigate to="/settings/discipline" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
