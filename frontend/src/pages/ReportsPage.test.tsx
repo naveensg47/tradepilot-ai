@@ -2,9 +2,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../api/http'
 import * as api from '../api/reportsApi'
-import type { GoLiveReadiness, PerformanceReport, WhatIfReport } from '../api/reportsTypes'
+import type {
+  ExecutionQualityReport,
+  GoLiveReadiness,
+  MapReplayReport,
+  OpportunityFunnel,
+  PerformanceReport,
+  WhatIfReport,
+} from '../api/reportsTypes'
 import { ReportsPage } from './ReportsPage'
 
 const report: PerformanceReport = {
@@ -52,6 +60,100 @@ const notReady: GoLiveReadiness = {
       detail: 'Average result per trade +$4.00 after fees',
     },
   ],
+}
+
+const execution: ExecutionQualityReport = {
+  since: null,
+  sent: 6,
+  rejected: 1,
+  filled: 4,
+  unfilled: 1,
+  pending: 0,
+  fillRatePct: 80,
+  averageSlippageR: 0.05,
+  betterOrEqualPct: 50,
+  signalToSendMedianSeconds: 2,
+  signalToSendP90Seconds: 9,
+  sendToFillMedianSeconds: 3,
+  sendToFillP90Seconds: 400,
+  totalFees: 1.2,
+  averageFeesR: 0.08,
+  topRejectReasons: [{ reason: 'insufficient_margin', count: 1 }],
+  bySymbol: [
+    {
+      key: 'XAUTUSD',
+      sent: 6,
+      filled: 4,
+      unfilled: 1,
+      rejected: 1,
+      fillRatePct: 80,
+      averageSlippagePoints: 0.3,
+      medianSlippagePoints: 0.25,
+      worstSlippagePoints: 1.1,
+      averageSlippageR: 0.05,
+    },
+  ],
+  bySource: [],
+  recent: [],
+}
+
+const funnel: OpportunityFunnel = {
+  since: null,
+  steps: [
+    { key: 'READS', label: 'AI reads', total: 40, bySymbol: {} },
+    { key: 'IDEAS', label: 'Trade-map ideas', total: 60, bySymbol: {} },
+    { key: 'TRIGGERED', label: 'Ideas that reached their trigger', total: 6, bySymbol: {} },
+    { key: 'SENT', label: 'Orders sent', total: 5, bySymbol: {} },
+  ],
+  ideaEnds: [{ key: 'REPLACED', count: 30 }],
+  firedButSkipped: [],
+  readSkips: [],
+  vetoes: [{ key: 'SHARED_RISK', count: 2 }],
+}
+
+const replay: MapReplayReport = {
+  since: '2026-12-07T00:00:00Z',
+  ranAt: '2026-12-14T00:00:00Z',
+  days: 7,
+  windows: [
+    {
+      window: 'AS_LIVED',
+      ideas: 18,
+      noData: 0,
+      notTriggered: 4,
+      stoppedFirst: 6,
+      chased: 0,
+      stillOpen: 0,
+      tp1Rule: {
+        trades: 8,
+        wins: 3,
+        winRatePct: 37.5,
+        averageR: -0.99,
+        lowR: null,
+        highR: null,
+        totalR: -7.95,
+        netPointsBySymbol: {},
+      },
+      planRule: {
+        trades: 8,
+        wins: 2,
+        winRatePct: 25,
+        averageR: -0.94,
+        lowR: null,
+        highR: null,
+        totalR: -7.51,
+        netPointsBySymbol: {},
+      },
+    },
+  ],
+  bySymbol: [
+    { key: 'XAUTUSD', ideas: 18, trades: 8, winRatePct: 25, averageR: -0.94, totalR: -7.51 },
+  ],
+  bySetup: [],
+  byConviction: [],
+  byLiveEnd: [],
+  timeStopMinutes: 120,
+  maxHoldHours: 24,
 }
 
 /** Renders the page with a fresh query cache. */
@@ -108,7 +210,49 @@ const whatIf: WhatIfReport = {
 }
 
 describe('ReportsPage', () => {
+  beforeEach(() => {
+    vi.spyOn(api, 'fetchExecution').mockResolvedValue(execution)
+    vi.spyOn(api, 'fetchFunnel').mockResolvedValue(funnel)
+  })
   afterEach(() => vi.restoreAllMocks())
+
+  it('shows the funnel with its biggest drop and the order quality', async () => {
+    vi.spyOn(api, 'fetchPerformance').mockResolvedValue(report)
+    vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
+    vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
+    renderPage()
+
+    expect(
+      await screen.findByText(/Most are lost before “Ideas that reached their trigger”/),
+    ).toBeTruthy()
+    expect(screen.getByText('Replaced by a newer idea')).toBeTruthy()
+    expect(screen.getByText('Shared risk')).toBeTruthy()
+    expect((await screen.findAllByText('80%')).length).toBe(2)
+    expect(screen.getByText('−0.05 R')).toBeTruthy()
+    expect(screen.getByText('0.25 worse')).toBeTruthy()
+    expect(screen.getByText(/insufficient_margin/)).toBeTruthy()
+  })
+
+  it('runs the trade-map replay on demand and says when one is already running', async () => {
+    vi.spyOn(api, 'fetchPerformance').mockResolvedValue(report)
+    vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
+    vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
+    const run = vi
+      .spyOn(api, 'runMapReplay')
+      .mockRejectedValueOnce(new ApiError(409, 'busy', null))
+      .mockResolvedValueOnce(replay)
+    renderPage()
+
+    const tabs = screen.getByRole('tablist', { name: 'Replay days' })
+    await userEvent.click(within(tabs).getByRole('tab', { name: '14 days' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Run replay' }))
+    expect(await screen.findByText(/already running/)).toBeTruthy()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Run replay' }))
+    expect(await screen.findByText('As it happened')).toBeTruthy()
+    expect(screen.getByText('−7.95 R')).toBeTruthy()
+    expect(run).toHaveBeenCalledWith(14)
+  })
 
   it('shows the what-if findings and tables, and switches days', async () => {
     vi.spyOn(api, 'fetchPerformance').mockResolvedValue(report)
