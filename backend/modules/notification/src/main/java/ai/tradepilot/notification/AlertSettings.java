@@ -15,6 +15,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param zone time zone for times in messages (the trader's)
  * @param outageMinDuration a Delta or price problem must last this long before it is reported, so
  *     short blips stay quiet
+ * @param asleepOutageMinDuration the same in sleep mode, longer so the trader is only woken for a
+ *     problem that lasts (ADR-0052)
  * @param maxAttempts tries per alert before it is given up, so one bad message never blocks the
  *     rest
  * @param names friendly instrument names, for example {@code XAUTUSD: Gold}; the symbol otherwise
@@ -25,6 +27,7 @@ public record AlertSettings(
     @DefaultValue("true") boolean enabled,
     @DefaultValue("Asia/Kolkata") ZoneId zone,
     @DefaultValue("60s") Duration outageMinDuration,
+    @DefaultValue("5m") Duration asleepOutageMinDuration,
     @DefaultValue("5") int maxAttempts,
     @DefaultValue Map<String, String> names,
     @DefaultValue Telegram telegram) {

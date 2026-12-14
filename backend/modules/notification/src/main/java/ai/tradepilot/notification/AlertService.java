@@ -23,8 +23,13 @@ public class AlertService {
     /** Not sent: the trader switched this type off, or all alerts are off. */
     SWITCHED_OFF,
     /** Not sent: no bot token or chat id in {@code .env}. */
-    NOT_CONFIGURED
+    NOT_CONFIGURED,
+    /** Not sent now: the trader is in sleep mode; counted in the wake-up summary (ADR-0052). */
+    HELD_FOR_MORNING
   }
+
+  /** Added to every alert sent while the trader is in sleep mode. */
+  static final String ASLEEP_HINT = "\n\n😴 Sleep mode is on. Send /panic to close everything.";
 
   /**
    * Whether alerts can go out, for the Settings page.
@@ -37,22 +42,26 @@ public class AlertService {
   private final AlertChannel channel;
   private final AlertPreferenceRepository preferences;
   private final AlertSettings settings;
+  private final QuietHours quiet;
   private final Clock clock;
 
   /**
    * @param channel where alerts go (Telegram)
    * @param preferences the trader's switches
    * @param settings master switch and limits
+   * @param quiet sleep mode: which alerts wait for the morning
    * @param clock time source
    */
   public AlertService(
       AlertChannel channel,
       AlertPreferenceRepository preferences,
       AlertSettings settings,
+      QuietHours quiet,
       Clock clock) {
     this.channel = channel;
     this.preferences = preferences;
     this.settings = settings;
+    this.quiet = quiet;
     this.clock = clock;
   }
 
@@ -72,9 +81,32 @@ public class AlertService {
       log.debug("Alert {} not sent: Telegram is not set up", alert.type());
       return Outcome.NOT_CONFIGURED;
     }
-    channel.send(alert.text());
+    String text = alert.text();
+    if (quiet.asleep()) {
+      if (!alert.type().unusual()) {
+        quiet.hold(alert);
+        return Outcome.HELD_FOR_MORNING;
+      }
+      text = new Alert(alert.type(), text + ASLEEP_HINT).text();
+    }
+    channel.send(text);
     log.info("Alert {} sent", alert.type());
     return Outcome.SENT;
+  }
+
+  /**
+   * Sends a message at once, whatever the switches and sleep mode say; for the wake-up summary.
+   * Nothing is sent when alerts are off or Telegram is not set up.
+   *
+   * @param text the message
+   * @throws AlertDeliveryException when it could not be delivered
+   */
+  public void deliverNow(String text) {
+    if (!settings.enabled() || !channel.configured()) {
+      return;
+    }
+    channel.send(new Alert(AlertType.MORNING_REPORT, text).text());
+    log.info("Wake-up summary sent");
   }
 
   /**

@@ -327,6 +327,8 @@ tradepilot:
     telegram:
       bot-token: ${TELEGRAM_BOT_TOKEN:}
       chat-id: ${TELEGRAM_CHAT_ID:}
+    # In sleep mode a Delta or price problem must last this long before it wakes the trader.
+    asleep-outage-min-duration: 5m
     # Phone commands (ADR-0051): /status and /panic from the same chat. Only that private chat is
     # obeyed. /panic shows a "Yes, close everything" button that works once, for confirm-for.
     commands:
@@ -335,6 +337,14 @@ tradepilot:
       confirm-for: 60s
       # Commands older than this (sent while the app was off) are ignored.
       max-age: 2m
+  # Sleep mode (ADR-0052): safer limits while the trader is asleep or away (half risk, one open
+  # trade, minimum score +15, break after losses +60 min) and only unusual alerts. The schedule is
+  # set per account in Settings › Sleep mode and is off until switched on.
+  sleep:
+    zone: Asia/Kolkata
+    default-start: "23:30"
+    default-end: "07:00"
+    max-away: 7d
   # Nightly review (ADR-0043): each morning the AI reviews yesterday's calls, writes 3-5 lessons
   # (shown to it at every read that day) and a short morning report. One AI call a day, inside the
   # daily AI budget. Also runs at start-up when yesterday's review is missing.
