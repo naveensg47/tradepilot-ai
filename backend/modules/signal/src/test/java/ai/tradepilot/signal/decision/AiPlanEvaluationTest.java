@@ -132,6 +132,57 @@ class AiPlanEvaluationTest {
         "Middle of the range");
   }
 
+  @Test
+  void stopGuardMovesTheStopWhenTheTradeStillPays() {
+    SetupEvaluator guarded = withStopAt(95400);
+
+    TradeLevels levels =
+        accepted(
+            guarded.evaluateAiPlan(
+                judgement(Direction.LONG, new AiTradePlan(95600, 96500, 0, 97000)),
+                ENTRY,
+                ATR,
+                Fixtures.BTC,
+                STYLE,
+                MIN_FIRST));
+
+    assertThat(levels.stop()).isEqualByComparingTo("95400");
+    assertThat(levels.target3()).isEqualByComparingTo("97000");
+  }
+
+  @Test
+  void stopGuardIsIgnoredWhenTheMovedStopWouldPayTooLittle() {
+    SetupEvaluator guarded = withStopAt(95100);
+
+    TradeLevels levels =
+        accepted(
+            guarded.evaluateAiPlan(
+                judgement(Direction.LONG, new AiTradePlan(95600, 96500, 0, 97000)),
+                ENTRY,
+                ATR,
+                Fixtures.BTC,
+                STYLE,
+                MIN_FIRST));
+
+    assertThat(levels.stop()).isEqualByComparingTo("95600");
+  }
+
+  /** An evaluator whose stop guard always proposes one stop. */
+  private SetupEvaluator withStopAt(double stop) {
+    return new SetupEvaluator(
+        settings,
+        new LevelCalculator(settings),
+        new PositionSizer(),
+        TargetFloor.NONE,
+        (symbol, direction, entry, planned, atr) -> new StopPlacement.Placed(stop, "test"));
+  }
+
+  /** A verdict with the AI's own prices. */
+  private static SetupJudgement judgement(Direction direction, AiTradePlan plan) {
+    return new SetupJudgement(
+        true, direction, SetupType.LIQUIDITY_SWEEP, 3, "x", "y", List.of(), null, plan);
+  }
+
   /** Runs the checks on a verdict with the AI's own prices. */
   private Evaluation evaluate(Direction direction, int conviction, AiTradePlan plan) {
     SetupJudgement judgement =

@@ -69,6 +69,7 @@ public class SetupEvaluator {
   private final LevelCalculator levels;
   private final PositionSizer sizer;
   private final TargetFloor floor;
+  private final StopPlacement stops;
 
   /**
    * Without a cost floor on the first target; used by backtests and tests.
@@ -78,7 +79,20 @@ public class SetupEvaluator {
    * @param sizer position sizer
    */
   public SetupEvaluator(SignalSettings settings, LevelCalculator levels, PositionSizer sizer) {
-    this(settings, levels, sizer, TargetFloor.NONE);
+    this(settings, levels, sizer, TargetFloor.NONE, StopPlacement.NONE);
+  }
+
+  /**
+   * Without stop placement; used by tests.
+   *
+   * @param settings signal rules
+   * @param levels level calculator
+   * @param sizer position sizer
+   * @param floor smallest first target per instrument (ADR-0044)
+   */
+  public SetupEvaluator(
+      SignalSettings settings, LevelCalculator levels, PositionSizer sizer, TargetFloor floor) {
+    this(settings, levels, sizer, floor, StopPlacement.NONE);
   }
 
   /**
@@ -86,14 +100,20 @@ public class SetupEvaluator {
    * @param levels level calculator
    * @param sizer position sizer
    * @param floor smallest first target per instrument, so every trade clears its costs (ADR-0044)
+   * @param stops moves the AI's stops out of stop-hunt zones (ADR-0060)
    */
   @Autowired
   public SetupEvaluator(
-      SignalSettings settings, LevelCalculator levels, PositionSizer sizer, TargetFloor floor) {
+      SignalSettings settings,
+      LevelCalculator levels,
+      PositionSizer sizer,
+      TargetFloor floor,
+      StopPlacement stops) {
     this.settings = settings;
     this.levels = levels;
     this.sizer = sizer;
     this.floor = floor == null ? TargetFloor.NONE : floor;
+    this.stops = stops == null ? StopPlacement.NONE : stops;
   }
 
   /**
@@ -440,6 +460,8 @@ public class SetupEvaluator {
    *       others;
    *   <li>the final target must pay the style's minimum reward-to-risk ({@code
    *       LOW_REWARD_TO_RISK});
+   *   <li>the stop is moved out of stop-hunt zones (ADR-0060) when the moved stop still passes the
+   *       two rules above;
    *   <li>at least one contract must fit the risk budget ({@code SIZE_TOO_SMALL}).
    * </ol>
    *
@@ -526,6 +548,7 @@ public class SetupEvaluator {
           "The AI's final target pays %s points for %s points of risk (%.2fR), below %s"
               .formatted(points(last), points(risk), reward, s.minRewardToRisk().toPlainString()));
     }
+    risk = guarded(instrument, direction, entry, risk, atr, widest, last, s);
     BigDecimal tick = instrument.tickSize();
     BigDecimal sign1 = BigDecimal.valueOf(sign);
     BigDecimal stop = at(entry, -risk, sign1, tick);
@@ -566,6 +589,53 @@ public class SetupEvaluator {
                 s.referenceEquity(),
                 SignalTracking.created(),
                 null)));
+  }
+
+  /**
+   * The stop distance after the stop-hunt guard (ADR-0060). A moved stop is used only while it
+   * stays within the style's widest stop, the final target still pays the minimum reward-to-risk
+   * and at least one contract still fits the risk budget; otherwise the planned stop stays, so the
+   * guard never turns a trade away.
+   */
+  private double guarded(
+      Instrument instrument,
+      Direction direction,
+      BigDecimal entry,
+      double risk,
+      double atr,
+      double widest,
+      double last,
+      SignalSettings s) {
+    int sign = direction.sign();
+    String symbol = instrument.symbol();
+    double close = entry.doubleValue();
+    StopPlacement.Placed placed = stops.place(symbol, direction, close, close - risk * sign, atr);
+    if (!placed.moved()) {
+      return risk;
+    }
+    double moved = (close - placed.stop()) * sign;
+    BigDecimal contractValue =
+        instrument.contractValue() == null ? BigDecimal.ONE : instrument.contractValue();
+    boolean fits =
+        sizer
+                .size(
+                    entry,
+                    BigDecimal.valueOf(placed.stop()),
+                    contractValue,
+                    s.referenceEquity(),
+                    s.riskPct(),
+                    s.maxLeverage())
+                .contracts()
+            > 0;
+    if (moved > widest || last / moved < s.minRewardToRisk().doubleValue() || !fits) {
+      log.info(
+          "Stop guard for {} not used: a stop {} points away would be too wide, pay too little"
+              + " or not fit one contract",
+          symbol,
+          points(moved));
+      return risk;
+    }
+    return Math.max(risk, moved);
   }
 
   /** A price a distance from the entry in the trade's direction, rounded to the tick. */
