@@ -26,9 +26,16 @@ public enum TradeStatus {
   public static final Set<TradeStatus> LIVE =
       EnumSet.of(PLACING, UNCONFIRMED, WAITING_FOR_ENTRY, OPEN);
 
-  /** Statuses that count as a trade entered (sent to the exchange). */
+  /**
+   * Statuses that count toward the daily trade limit: a trade that may fill or did fill. An entry
+   * that expired or was cancelled without filling is left out (ADR-0053): it took no risk, so it
+   * must not use up one of the day's trades. One that part-filled first still counts.
+   */
   public static final Set<TradeStatus> ENTERED =
-      EnumSet.of(UNCONFIRMED, WAITING_FOR_ENTRY, OPEN, CLOSED, EXPIRED, CANCELLED);
+      EnumSet.of(UNCONFIRMED, WAITING_FOR_ENTRY, OPEN, CLOSED);
+
+  /** Statuses of an entry that ended before filling, unless it part-filled first. */
+  public static final Set<TradeStatus> ENDED_BEFORE_FILL = EnumSet.of(EXPIRED, CANCELLED);
 
   /** Returns {@code true} while reconciliation still follows the trade. */
   public boolean isLive() {
