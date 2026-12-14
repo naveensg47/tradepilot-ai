@@ -35,6 +35,7 @@ export const CHECK_LABELS: Readonly<Record<string, string>> = {
   LOW_SCORE: 'Checklist score too low',
   STALE_DECISION: 'Signal came too late (slow AI answer)',
   NO_LIVE_PRICE: 'No live price at that moment',
+  SHARED_RISK: 'Same bet as an open trade (shared risk used up)',
 }
 
 /** One reason with how often it happened. */
