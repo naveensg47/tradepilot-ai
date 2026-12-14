@@ -9,6 +9,8 @@ dependencies {
     implementation(project(":modules:marketdata"))
     implementation(project(":modules:risk"))
     implementation(project(":modules:execution"))
+    // Morning report and the weekly "what if" report for /debrief, /whatif and the Sunday alert.
+    implementation(project(":modules:signal"))
     implementation(libs.shedlock.spring)
     implementation("org.springframework.boot:spring-boot")
     implementation("org.springframework:spring-context")

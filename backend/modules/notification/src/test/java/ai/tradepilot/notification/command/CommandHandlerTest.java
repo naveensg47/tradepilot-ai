@@ -38,6 +38,7 @@ class CommandHandlerTest {
   private final KillSwitch killSwitch = mock(KillSwitch.class);
   private final AccountReport report = mock(AccountReport.class);
   private final CommandAccount account = mock(CommandAccount.class);
+  private final ReportTexts reports = mock(ReportTexts.class);
   private final FakeReplies replies = new FakeReplies();
   private CommandHandler handler;
 
@@ -53,11 +54,23 @@ class CommandHandlerTest {
         new CommandHandler(
             account,
             report,
+            reports,
             killSwitch,
             new PanicConfirmations(settings, clock),
             settings,
             TestSettings.settings(),
             clock);
+  }
+
+  @Test
+  void debriefAndWhatIfAnswerWithTheReports() {
+    when(reports.debrief()).thenReturn("morning text");
+    when(reports.whatIf()).thenReturn("what-if text");
+
+    handler.handle(command("/debrief"), replies);
+    handler.handle(command("/whatif@TradePilotBot"), replies);
+
+    assertThat(replies.sent).containsExactly("morning text", "what-if text");
   }
 
   @Test
