@@ -327,6 +327,14 @@ tradepilot:
     telegram:
       bot-token: ${TELEGRAM_BOT_TOKEN:}
       chat-id: ${TELEGRAM_CHAT_ID:}
+    # Phone commands (ADR-0051): /status and /panic from the same chat. Only that private chat is
+    # obeyed. /panic shows a "Yes, close everything" button that works once, for confirm-for.
+    commands:
+      enabled: ${TRADEPILOT_TELEGRAM_COMMANDS_ENABLED:true}
+      poll-wait: 25s
+      confirm-for: 60s
+      # Commands older than this (sent while the app was off) are ignored.
+      max-age: 2m
   # Nightly review (ADR-0043): each morning the AI reviews yesterday's calls, writes 3-5 lessons
   # (shown to it at every read that day) and a short morning report. One AI call a day, inside the
   # daily AI budget. Also runs at start-up when yesterday's review is missing.
