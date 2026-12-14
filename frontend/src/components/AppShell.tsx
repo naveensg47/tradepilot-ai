@@ -31,6 +31,12 @@ const NAV_ITEMS = [
     label: 'Settings',
     icon: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
   },
+  // Phone-first full-screen page (ADR-0051); last, so it is never tapped by accident.
+  {
+    to: '/panic',
+    label: 'Panic button',
+    icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8v5M12 16h0',
+  },
 ] as const
 
 /**
