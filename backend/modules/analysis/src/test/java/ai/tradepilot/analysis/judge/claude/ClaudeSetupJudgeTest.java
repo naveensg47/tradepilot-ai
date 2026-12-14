@@ -145,6 +145,7 @@ class ClaudeSetupJudgeTest {
                 0,
                 0,
                 0,
+                List.of(),
                 List.of()));
 
     assertThat(judgement.trade()).isTrue();
@@ -195,7 +196,8 @@ class ClaudeSetupJudgeTest {
                         0,
                         0,
                         30,
-                        "Wrong side: the stop is below a short's entry."))));
+                        "Wrong side: the stop is below a short's entry.")),
+                List.of()));
 
     assertThat(judgement.plan().stop()).isEqualTo(3786);
     assertThat(judgement.plan().target1()).isEqualTo(3768);
@@ -226,6 +228,7 @@ class ClaudeSetupJudgeTest {
                 0,
                 0,
                 0,
+                List.of(),
                 List.of()));
 
     assertThat(judgement.trade()).isFalse();
@@ -252,6 +255,7 @@ class ClaudeSetupJudgeTest {
                     0,
                     0,
                     0,
+                    List.of(),
                     List.of())))
         .isInstanceOf(IllegalArgumentException.class);
   }

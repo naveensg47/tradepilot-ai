@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,6 +27,13 @@ public class ReadyTradeBook {
 
   private final ReadyTradeRepository repository;
   private final Clock clock;
+
+  /** Ready trades that may wait per instrument (the trade map, ADR-0061). */
+  public static final int MAX_WAITING = 4;
+
+  /** A new idea within this many average ranges of an old trigger on the same side replaces it. */
+  public static final double SAME_LEVEL_ATR = 0.3;
+
   private final Map<String, List<ArmedTrade>> waiting = new ConcurrentHashMap<>();
   private volatile boolean loaded;
 
@@ -39,24 +47,42 @@ public class ReadyTradeBook {
   }
 
   /**
-   * Replaces an instrument's ready trades with those of a new read.
+   * Updates the instrument's trade map with a new read (ADR-0061). Earlier ready trades stay armed
+   * unless the AI cancels them by number, or a new idea on the same side lies within {@value
+   * #SAME_LEVEL_ATR} average ranges of the same trigger (the newer one replaces it). At most
+   * {@value #MAX_WAITING} wait per instrument; the oldest give way.
    *
    * @param symbol instrument
-   * @param sourceDecisionId the read
-   * @param ideas the AI's ready trades (possibly empty)
-   * @param atr average candle range at the read
-   * @param price the price at the read
-   * @return the armed trades
+   * @param sourceDecisionId the read that gave the ideas
+   * @param ideas new ready trades
+   * @param cancels numbers of earlier ready trades the AI cancels
+   * @param atr the entry chart's average range, kept for the trade's own checks
+   * @param price the price at arming, which decides the trigger's side
+   * @return the trades armed now
    */
   public synchronized List<ArmedTrade> arm(
-      String symbol, long sourceDecisionId, List<ReadyTrade> ideas, double atr, double price) {
+      String symbol,
+      long sourceDecisionId,
+      List<ReadyTrade> ideas,
+      List<Long> cancels,
+      double atr,
+      double price) {
     load();
     Instant now = clock.instant();
-    for (ArmedTrade old : waiting.getOrDefault(symbol, List.of())) {
-      repository.close(old.id(), ReadyTradeStatus.REPLACED, "A newer read replaced it", now);
+    List<ArmedTrade> list = waiting.computeIfAbsent(symbol, s -> new CopyOnWriteArrayList<>());
+    for (ArmedTrade old : List.copyOf(list)) {
+      if (cancels.contains(old.id())) {
+        close(list, old, ReadyTradeStatus.REPLACED, "Cancelled by the AI's newer read", now);
+      }
     }
-    List<ArmedTrade> armed = new CopyOnWriteArrayList<>();
+    List<ArmedTrade> armed = new ArrayList<>();
     for (ReadyTrade idea : ideas) {
+      for (ArmedTrade old : List.copyOf(list)) {
+        if (old.idea().direction() == idea.direction()
+            && Math.abs(old.idea().trigger() - idea.trigger()) <= SAME_LEVEL_ATR * atr) {
+          close(list, old, ReadyTradeStatus.REPLACED, "A newer read moved it", now);
+        }
+      }
       ArmedTrade saved =
           repository.save(
               new ArmedTrade(
@@ -69,6 +95,7 @@ public class ReadyTradeBook {
                   price,
                   now,
                   now.plus(Duration.ofMinutes(idea.validMinutes()))));
+      list.add(saved);
       armed.add(saved);
       log.info(
           "Ready trade #{} armed for {}: {} {} at {} (stop {}, TP1 {}), valid {} min: {}",
@@ -82,8 +109,35 @@ public class ReadyTradeBook {
           idea.validMinutes(),
           idea.reason());
     }
-    waiting.put(symbol, armed);
+    while (list.size() > MAX_WAITING) {
+      ArmedTrade oldest =
+          list.stream().min(Comparator.comparing(ArmedTrade::createdAt)).orElseThrow();
+      close(
+          list,
+          oldest,
+          ReadyTradeStatus.REPLACED,
+          "The trade map holds four; oldest gave way",
+          now);
+    }
+    log.info("{} trade map: {} waiting", symbol, list.size());
     return List.copyOf(armed);
+  }
+
+  /**
+   * Replaces every waiting ready trade with these, as before the trade map (ADR-0039).
+   *
+   * @param symbol instrument
+   * @param sourceDecisionId the read that gave the ideas
+   * @param ideas new ready trades
+   * @param atr the entry chart's average range
+   * @param price the price at arming
+   * @return the trades armed now
+   */
+  public synchronized List<ArmedTrade> arm(
+      String symbol, long sourceDecisionId, List<ReadyTrade> ideas, double atr, double price) {
+    load();
+    List<Long> all = waiting.getOrDefault(symbol, List.of()).stream().map(ArmedTrade::id).toList();
+    return arm(symbol, sourceDecisionId, ideas, all, atr, price);
   }
 
   /**
@@ -116,6 +170,14 @@ public class ReadyTradeBook {
             t,
             ReadyTradeStatus.STOPPED_OUT_FIRST,
             "The price reached the stop %s before the trigger".formatted(t.idea().stop()),
+            now);
+      } else if (t.triggeredBy(price) && t.chasedBy(price)) {
+        close(
+            list,
+            t,
+            ReadyTradeStatus.EXPIRED,
+            "The price jumped to %s, a third of the way to TP1 past the trigger; not chasing"
+                .formatted(price),
             now);
       } else if (t.triggeredBy(price)
           && close(

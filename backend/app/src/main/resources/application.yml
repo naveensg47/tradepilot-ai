@@ -275,10 +275,11 @@ tradepilot:
       valid-minutes: 15
     # The AI's own read (ADR-0037, ADR-0039; Naveen 2026-12-11: no fixed strategy, adapt to today's
     # market, don't miss fast scalps). When code finds no setup, the AI reads 4h/1h/15m/5m top down
-    # and may plan its own trade (stop plus TP1/TP2/TP3, checked by code) and leave up to two ready
-    # trades that code enters the moment the live price reaches their trigger. Reads run every 5 min
-    # in the London and New York opens (fast-windows), every 30 min otherwise, and at once after a
-    # candle big-candle-atr average ranges tall; within budget-share of the $5 daily AI budget.
+    # and may plan its own trade (stop plus TP1/TP2/TP3, checked by code) and keeps a trade map of up
+    # to four ready trades that code enters the moment the live price reaches their trigger
+    # (ADR-0061: they persist across reads; the AI cancels by number). Reads run every 10 min in the
+    # London and New York opens (fast-windows), every 15 min otherwise, and at once after a candle
+    # big-candle-atr average ranges tall; within budget-share of the $5 daily AI budget.
     # Bitcoin too (ADR-0053): its code setups failed reward-to-risk 43 times in three days, so the
     # AI reads it itself, but hourly (every-by-symbol) and outside the fast windows, so gold keeps
     # its 5-minute reads in the opens. Reads outside the opens keep open-reserve-dollars back for
@@ -289,8 +290,8 @@ tradepilot:
       every-by-symbol:
         BTCUSD: 1h
       open-reserve-dollars: 1
-      every: 30m
-      fast-every: 5m
+      every: 15m
+      fast-every: 10m
       fast-windows:
         - name: London open
           zone: Europe/London

@@ -51,6 +51,9 @@ public class ClaudeSetupJudge implements SetupJudge {
 
   private static final Logger log = LoggerFactory.getLogger(ClaudeSetupJudge.class);
 
+  /** New ready trades kept from one answer (the trade map, ADR-0061). */
+  static final int MAX_READY_TRADES = 4;
+
   private final ClaudeSettings settings;
   private final StrongModelSettings strong;
   private final PromptCacheSettings cache;
@@ -334,12 +337,20 @@ public class ClaudeSetupJudge implements SetupJudge {
         factors,
         verdict.summary() == null ? null : clip(verdict.summary(), 250),
         trade ? planOf(verdict) : null,
-        readyOf(verdict));
+        readyOf(verdict),
+        verdict.cancelReadyTrades() == null
+            ? List.of()
+            : verdict.cancelReadyTrades().stream()
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .limit(MAX_READY_TRADES * 2L)
+                .toList());
   }
 
   /**
    * The ready trades (prompt v7, ADR-0039); an inconsistent one (wrong side, missing prices) is
-   * dropped with a log line instead of failing the whole verdict. At most two are kept.
+   * dropped with a log line instead of failing the whole verdict. At most {@value
+   * #MAX_READY_TRADES} are kept (the trade map, ADR-0061).
    */
   private static List<ReadyTrade> readyOf(ClaudeVerdict verdict) {
     if (verdict.readyTrades() == null) {
@@ -347,7 +358,7 @@ public class ClaudeSetupJudge implements SetupJudge {
     }
     List<ReadyTrade> ready = new java.util.ArrayList<>();
     for (ClaudeVerdict.Ready r : verdict.readyTrades()) {
-      if (ready.size() == 2) {
+      if (ready.size() == MAX_READY_TRADES) {
         break;
       }
       try {

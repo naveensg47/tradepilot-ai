@@ -20,8 +20,9 @@ import java.util.List;
  * @param target1Price first target: the minimum move the AI expects to capture, else 0
  * @param target2Price second target, else 0
  * @param target3Price final target, else 0
- * @param readyTrades up to two trades that may set up soon, entered by code when the price reaches
- *     the trigger (prompt v7, ADR-0039)
+ * @param readyTrades up to four trades that may set up soon, entered by code when the price reaches
+ *     the trigger (prompt v7, ADR-0039; four since the trade map, v9, ADR-0061)
+ * @param cancelReadyTrades numbers of earlier waiting ready trades to cancel (prompt v9)
  */
 record ClaudeVerdict(
     @JsonPropertyDescription(
@@ -59,10 +60,14 @@ record ClaudeVerdict(
             "For TRADE: TP3, the furthest realistic level for this move. 0 for NO_TRADE.")
         double target3Price,
     @JsonPropertyDescription(
-            "Up to 2 trades that may set up within the next hour, entered automatically the moment"
-                + " the price reaches the trigger (empty list when none). Give them whether or not"
-                + " you trade now.")
-        List<Ready> readyTrades) {
+            "Your trade map: up to 4 new trades that may set up within the next two hours, entered"
+                + " automatically the moment the price reaches the trigger (empty list when none)."
+                + " Give them whether or not you trade now.")
+        List<Ready> readyTrades,
+    @JsonPropertyDescription(
+            "Numbers (#) of earlier waiting trades from your map to cancel because the market"
+                + " proved them wrong; empty to keep them all")
+        List<Long> cancelReadyTrades) {
 
   /**
    * A trade that may set up soon.
@@ -91,7 +96,7 @@ record ClaudeVerdict(
       @JsonPropertyDescription("TP1 price") double target1Price,
       @JsonPropertyDescription("TP2 price, or 0") double target2Price,
       @JsonPropertyDescription("TP3 price, or 0") double target3Price,
-      @JsonPropertyDescription("Minutes the idea stays valid, 15 to 90") int validMinutes,
+      @JsonPropertyDescription("Minutes the idea stays valid, 15 to 120") int validMinutes,
       @JsonPropertyDescription("Why, in one plain sentence") String reason) {}
 
   /** Trade or not. */
