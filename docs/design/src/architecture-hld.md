@@ -345,7 +345,7 @@ The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014
 | 5: Journal, reports and go-live gate | Trade journal with notes, P&L, performance scorecard (expectancy, win rate, profit factor, maximum drawdown, discipline record), go-live readiness check; **shadow mode** (AI's simulated twin compared with the user's own trades). UI: Portfolio / Reports with a You vs AI tab. | Performance report and go-live readiness check built (ADR-0055); trade journal notes built (ADR-0056); the rest planned |
 | 6: Deploy and go live | AWS ap-south-1 (EC2, RDS, Secrets Manager/KMS, static IP), monitoring and alerting, paper autopilot around the clock, then live trading at reduced size once the gate passes. | Planned |
 | Later | Zerodha adapter, more instruments and indexes, visual strategy builder, splitting services if load demands. | Later |
-| End of development (agreed 2026-12-14) | Stop-hunt-proof stops (buffer beyond swings and round numbers by wick size, one re-entry after a wick stop-out); BTC and gold treated as one bet when the same driver (for example the dollar) moves both, with a shared risk cap; "Ask the AI" box on the chart (free-text question answered from the live read, zones drawn). | Parked until the end |
+| End of development (agreed 2026-12-14) | Stop-hunt-proof stops (buffer beyond swings and round numbers by wick size, one re-entry after a wick stop-out); BTC and gold treated as one bet when the same driver (for example the dollar) moves both, with a shared risk cap; "Ask the AI" box on the chart (free-text question answered from the live read, zones drawn). | Stop-hunt-proof stops and one re-entry built (ADR-0060); the rest parked until the end |
 
 ## Go-live gate
 
@@ -429,3 +429,4 @@ Each ADR in `docs/adr/` records the context, the alternatives and the consequenc
 | Stale price | A price older than 30 seconds; never used for a trading decision |
 | Tilt | Emotional, rule-breaking trading after losses or frustration, such as revenge trades |
 | What-if report | Weekly replay of the AI's tracked calls in R under other rules (traded or not, conviction, instrument, side, session, exit at Target 1 or 2), with findings only when both sides have 8+ calls; sent Sunday 20:00 IST and read by the nightly review (ADR-0058) |
+| Stop guard and re-entry | The AI's stop moved past a nearby swing or round number by a buffer from the market's wicks, used only if the trade still passes every check; one re-entry when a wick took the stop and the price closed back within 30 minutes (ADR-0060) |
