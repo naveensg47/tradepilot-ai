@@ -2734,6 +2734,33 @@
             },
             "description": "Whether the testnet record is good enough for real money, check by check."
           }
+        },
+        {
+          "name": "What if",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/what-if?days=7",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "what-if"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "7",
+                  "description": "1 to 90; the app offers 7, 14 and 30"
+                }
+              ]
+            },
+            "description": "The AI's finished calls replayed in R under other rules (ADR-0058): scenarios with win rate, total and average R and drawdown, plus plain-language findings. Proposals only."
+          }
         }
       ]
     },
