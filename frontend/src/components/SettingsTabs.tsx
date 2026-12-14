@@ -5,6 +5,7 @@ const TABS = [
   { to: '/settings/signals', label: 'Signals' },
   { to: '/settings/alerts', label: 'Alerts' },
   { to: '/settings/sleep', label: 'Sleep mode' },
+  { to: '/settings/exchange', label: 'Exchange' },
   { to: '/settings/security', label: 'Security' },
 ] as const
 
