@@ -2551,6 +2551,142 @@
       ]
     },
     {
+      "name": "Two-step sign-in",
+      "item": [
+        {
+          "name": "Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/two-factor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "two-factor"
+              ]
+            },
+            "description": "Whether it can be switched on (server key set), whether it is on, and recovery codes left."
+          }
+        },
+        {
+          "name": "Start setup",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/two-factor/setup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "two-factor",
+                "setup"
+              ]
+            },
+            "description": "New secret and otpauth:// link for the QR code. Nothing changes at sign-in until Enable."
+          }
+        },
+        {
+          "name": "Enable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/two-factor/enable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "two-factor",
+                "enable"
+              ]
+            },
+            "description": "First code from the app; returns 10 one-time recovery codes, shown once.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Disable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/two-factor/disable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "two-factor",
+                "disable"
+              ]
+            },
+            "description": "Needs the password and a current or recovery code.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"your password\",\n  \"code\": \"123456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login code step",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login/code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login",
+                "code"
+              ]
+            },
+            "description": "Second step when login returned codeRequired: true. Public, like login.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"challenge\": \"from the login response\",\n  \"code\": \"123456\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Reports",
       "item": [
         {
