@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { CurrentUser } from '../api/authApi'
+import type { CodeChallenge, CurrentUser } from '../api/authApi'
 
 /** Where the app is in signing the user in. */
 export type AuthStatus = 'checking' | 'signedIn' | 'signedOut'
@@ -8,8 +8,13 @@ export type AuthStatus = 'checking' | 'signedIn' | 'signedOut'
 export interface AuthState {
   status: AuthStatus
   user: CurrentUser | null
-  /** Signs in; throws LoginError so the page can say why it failed. */
-  signIn: (email: string, password: string) => Promise<void>
+  /**
+   * Signs in; throws LoginError so the page can say why it failed. Returns a challenge instead
+   * when the account also needs an authenticator code (two-step sign-in).
+   */
+  signIn: (email: string, password: string) => Promise<CodeChallenge | null>
+  /** Finishes a two-step sign-in with the code; throws LoginError. */
+  completeSignIn: (challenge: string, code: string) => Promise<void>
   /** Signs out on the server and in the browser. */
   signOut: () => Promise<void>
 }
