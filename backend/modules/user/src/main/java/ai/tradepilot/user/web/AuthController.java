@@ -4,6 +4,9 @@ import ai.tradepilot.user.AppUser;
 import ai.tradepilot.user.auth.AccessTokenIssuer;
 import ai.tradepilot.user.auth.AuthService;
 import ai.tradepilot.user.auth.AuthTokens;
+import ai.tradepilot.user.auth.LoginResult;
+import ai.tradepilot.user.web.AuthDtos.CodeRequiredResponse;
+import ai.tradepilot.user.web.AuthDtos.LoginCodeRequest;
 import ai.tradepilot.user.web.AuthDtos.LoginRequest;
 import ai.tradepilot.user.web.AuthDtos.RefreshRequest;
 import ai.tradepilot.user.web.AuthDtos.SignupRequest;
@@ -59,11 +62,29 @@ public class AuthController {
    * Logs in with email and password.
    *
    * @param request email and password
-   * @return access and refresh tokens; never cached by browsers or proxies
+   * @return access and refresh tokens, or (with two-step sign-in on) a challenge to send back with
+   *     an authenticator code; never cached by browsers or proxies
    */
   @PostMapping("/login")
-  public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
-    return tokens(authService.login(request.email(), request.password()));
+  public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
+    return switch (authService.login(request.email(), request.password())) {
+      case LoginResult.SignedIn signedIn -> tokens(signedIn.tokens());
+      case LoginResult.CodeNeeded needed ->
+          ResponseEntity.ok()
+              .cacheControl(CacheControl.noStore())
+              .body(new CodeRequiredResponse(true, needed.challenge(), needed.expiresAt()));
+    };
+  }
+
+  /**
+   * Second step of a two-step sign-in: the challenge from {@link #login} plus a code.
+   *
+   * @param request challenge and code
+   * @return access and refresh tokens
+   */
+  @PostMapping("/login/code")
+  public ResponseEntity<TokenResponse> loginCode(@Valid @RequestBody LoginCodeRequest request) {
+    return tokens(authService.completeLogin(request.challenge(), request.code()));
   }
 
   /**
