@@ -1,0 +1,15 @@
+package ai.tradepilot.notification.feed;
+
+/** The streams the alert poller follows; each keeps its own row in {@code alert_cursor}. */
+public enum FeedSource {
+  /** Trade fills, target hits and closes ({@code trade_event}). */
+  TRADE_STEPS,
+  /** Kill switch, lockouts and cooldowns ({@code discipline_event}). */
+  DISCIPLINE,
+  /** Ready trades armed ({@code ready_trade} by id). */
+  READY_ARMED,
+  /** Ready trades fired ({@code ready_trade} by time it fired). */
+  READY_FIRED,
+  /** Morning reports ({@code daily_review}). */
+  REVIEWS
+}

@@ -1,0 +1,281 @@
+package ai.tradepilot.notification.feed;
+
+import ai.tradepilot.notification.Alert;
+import ai.tradepilot.notification.AlertSettings;
+import ai.tradepilot.notification.AlertType;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
+
+/**
+ * Turns feed rows into short, plain-language alerts a trader can read at a glance on a phone: what
+ * happened first, then the few numbers that matter. No jargon, no ids, no secrets.
+ */
+@Component
+public class AlertComposer {
+
+  /**
+   * The trade manager writes target hits as "Target N (price) reached at price." (TradeManager).
+   * Its other partial-exit notes (contracts taken off, a refused exit) are not alerts.
+   */
+  private static final Pattern TARGET_HIT =
+      Pattern.compile("^Target ([12]) \\(([^)]+)\\) reached at ([^\\s]+?)\\.?$");
+
+  /** States that stop new trades for a while; leaving one of them is worth a "trading again". */
+  private static final Set<String> STOPPED = Set.of("LOCKED_FOR_DAY", "COOLDOWN", "KILLED");
+
+  private static final DateTimeFormatter DAY =
+      DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH);
+
+  private final AlertSettings settings;
+  private final DateTimeFormatter time;
+
+  /**
+   * @param settings instrument names and the trader's time zone
+   */
+  public AlertComposer(AlertSettings settings) {
+    this.settings = settings;
+    this.time = DateTimeFormatter.ofPattern("HH:mm z", Locale.ENGLISH).withZone(settings.zone());
+  }
+
+  /**
+   * The alert for a trade step, if it is one worth sending.
+   *
+   * @param step the step
+   * @return the alert; empty for steps that are not alerts
+   */
+  public Optional<Alert> tradeStep(TradeStep step) {
+    String head = name(step.symbol()) + " " + side(step.direction());
+    return switch (step.type()) {
+      case "FILLED" -> Optional.of(opened(step, head));
+      case "PARTIAL_EXIT" -> targetHit(step, head);
+      case "CLOSED" -> Optional.of(closed(step, head));
+      default -> Optional.empty();
+    };
+  }
+
+  /** "Trade opened" with entry, stop, final target, size and risk. */
+  private Alert opened(TradeStep s, String head) {
+    StringBuilder text =
+        new StringBuilder("🟢 Trade opened: ")
+            .append(head)
+            .append(" at ")
+            .append(price(s.entryPrice()))
+            .append("\nStop ")
+            .append(price(s.stopPrice()))
+            .append(" · Final target ")
+            .append(price(s.takeProfitPrice()))
+            .append("\nSize ")
+            .append(s.filledContracts())
+            .append(s.filledContracts() == 1 ? " contract" : " contracts");
+    if (s.riskAmount() != null) {
+      text.append(" · Risk ").append(money(s.riskAmount().abs()));
+    }
+    return new Alert(AlertType.TRADE_OPENED, text.toString());
+  }
+
+  /** "Target N reached", only for the trade manager's target-hit notes. */
+  private Optional<Alert> targetHit(TradeStep s, String head) {
+    Matcher m = TARGET_HIT.matcher(s.detail() == null ? "" : s.detail().trim());
+    if (!m.matches()) {
+      return Optional.empty();
+    }
+    String n = m.group(1);
+    String text =
+        "🎯 Target "
+            + n
+            + " reached: "
+            + head
+            + " at "
+            + m.group(3)
+            + "\nPart of the trade is banked; the rest keeps running"
+            + ("1".equals(n) ? "." : " with a tighter stop.");
+    return Optional.of(new Alert(AlertType.TARGET_HIT, text));
+  }
+
+  /** "Trade closed" with the result after fees and how it ended. */
+  private Alert closed(TradeStep s, String head) {
+    BigDecimal pnl = s.pnl();
+    String icon = pnl == null || pnl.signum() == 0 ? "⚪" : pnl.signum() > 0 ? "✅" : "🔴";
+    StringBuilder text =
+        new StringBuilder(icon)
+            .append(" Trade closed: ")
+            .append(head)
+            .append(", ")
+            .append(howItEnded(s.exitReason()));
+    if (pnl != null) {
+      text.append("\nResult ").append(signedMoney(pnl)).append(" after fees");
+    }
+    points(s).ifPresent(p -> text.append(" (").append(p).append(" points)"));
+    if (s.exitPrice() != null) {
+      text.append("\nExit ").append(price(s.exitPrice()));
+      if (s.entryPrice() != null) {
+        text.append(" · Entry ").append(price(s.entryPrice()));
+      }
+    }
+    return new Alert(AlertType.TRADE_CLOSED, text.toString());
+  }
+
+  /**
+   * The alert for a discipline event, if it is one worth sending.
+   *
+   * @param step the event
+   * @return the alert; empty for events that are not alerts (price pauses are reported by the
+   *     outage watcher, news blackouts are routine)
+   */
+  public Optional<Alert> discipline(DisciplineStep step) {
+    if ("KILL".equals(step.type())) {
+      return Optional.of(
+          new Alert(
+              AlertType.DISCIPLINE,
+              "🛑 Kill switch pressed. Open trades are being closed and the autopilot is stopped."
+                  + "\nPress Resume in the app to trade again from the next daily reset."));
+    }
+    if (!"STATE_CHANGED".equals(step.type()) || step.reason() == null) {
+      return Optional.empty();
+    }
+    String detail = step.detail() == null || step.detail().isBlank() ? "" : step.detail().trim();
+    return switch (step.reason()) {
+      case "LOCKED_FOR_DAY" ->
+          Optional.of(
+              new Alert(
+                  AlertType.DISCIPLINE,
+                  "🔒 No more trades today. "
+                      + detail
+                      + "\nTrading starts again at the daily reset. Open trades keep their stops."));
+      case "COOLDOWN" ->
+          Optional.of(
+              new Alert(AlertType.DISCIPLINE, "⏸ Short break after losses in a row. " + detail));
+      case "ACTIVE" ->
+          STOPPED.contains(step.previousState())
+              ? Optional.of(
+                  new Alert(AlertType.DISCIPLINE, "▶️ The autopilot can take new trades again."))
+              : Optional.empty();
+      default -> Optional.empty();
+    };
+  }
+
+  /**
+   * "Ready trade waiting".
+   *
+   * @param row the armed trade
+   * @return the alert
+   */
+  public Alert readyArmed(ReadyTradeRow row) {
+    return new Alert(
+        AlertType.READY_ARMED,
+        "⏳ Ready trade waiting: "
+            + side(row.direction())
+            + " "
+            + name(row.symbol())
+            + " if the price reaches "
+            + price(row.triggerPrice())
+            + "\nStop "
+            + price(row.stopPrice())
+            + " · Target 1 "
+            + price(row.target1())
+            + " · Final "
+            + price(row.target3())
+            + "\nWaits until "
+            + at(row.expiresAt()));
+  }
+
+  /**
+   * "Ready trade fired".
+   *
+   * @param row the fired trade
+   * @return the alert
+   */
+  public Alert readyFired(ReadyTradeRow row) {
+    return new Alert(
+        AlertType.READY_FIRED,
+        "⚡ Ready trade fired: "
+            + side(row.direction())
+            + " "
+            + name(row.symbol())
+            + " at the "
+            + price(row.triggerPrice())
+            + " trigger. The entry order is on its way.");
+  }
+
+  /**
+   * The morning report.
+   *
+   * @param row the review
+   * @return the alert
+   */
+  public Alert morningReport(ReviewRow row) {
+    String report = row.report() == null ? "" : row.report().trim();
+    return new Alert(
+        AlertType.MORNING_REPORT,
+        "☀️ Morning report for " + DAY.format(row.reviewDate()) + "\n\n" + report);
+  }
+
+  /** Plain words for an exit reason. */
+  private static String howItEnded(String reason) {
+    if (reason == null) {
+      return "closed";
+    }
+    return switch (reason) {
+      case "STOP_LOSS" -> "stop-loss hit";
+      case "TAKE_PROFIT" -> "final target reached";
+      case "KILL_SWITCH" -> "closed by the kill switch";
+      case "BREAK_EVEN" -> "stopped out at entry (break-even)";
+      case "TRAILING_STOP" -> "closed by the trailing stop";
+      case "TIME_STOP" -> "closed: Target 1 did not come in time";
+      case "EARLY_EXIT" -> "closed early: the AI saw a setup the other way";
+      case "MANUAL" -> "closed by hand";
+      default -> "closed";
+    };
+  }
+
+  /** Points won or lost on the whole move, entry to exit, signed. */
+  private static Optional<String> points(TradeStep s) {
+    if (s.entryPrice() == null || s.exitPrice() == null) {
+      return Optional.empty();
+    }
+    BigDecimal move = s.exitPrice().subtract(s.entryPrice());
+    if ("SHORT".equals(s.direction())) {
+      move = move.negate();
+    }
+    move = move.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros();
+    return Optional.of((move.signum() > 0 ? "+" : "") + move.toPlainString());
+  }
+
+  /** The friendly instrument name. */
+  private String name(String symbol) {
+    return settings.nameOf(symbol);
+  }
+
+  /** Buy for a long, Sell for a short. */
+  private static String side(String direction) {
+    return "SHORT".equals(direction) ? "Sell" : "Buy";
+  }
+
+  /** A price without trailing zeros, or a dash when unknown. */
+  private static String price(BigDecimal value) {
+    return value == null ? "–" : value.stripTrailingZeros().toPlainString();
+  }
+
+  /** Dollars with two decimals, for example {@code $12.40}. */
+  private static String money(BigDecimal value) {
+    return "$" + value.setScale(2, RoundingMode.HALF_UP).toPlainString();
+  }
+
+  /** Signed dollars, for example {@code +$12.40} or {@code -$3.10}. */
+  private static String signedMoney(BigDecimal value) {
+    return (value.signum() < 0 ? "-" : "+") + money(value.abs());
+  }
+
+  /** A time in the trader's zone, for example {@code 14:30 IST}. */
+  private String at(Instant instant) {
+    return instant == null ? "–" : time.format(instant);
+  }
+}
