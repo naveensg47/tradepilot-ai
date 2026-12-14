@@ -35,6 +35,9 @@ const AlertSettingsPage = lazy(() =>
 const SleepSettingsPage = lazy(() =>
   import('./pages/SleepSettingsPage').then((m) => ({ default: m.SleepSettingsPage })),
 )
+const ReportsPage = lazy(() =>
+  import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+)
 const SecuritySettingsPage = lazy(() =>
   import('./pages/SecuritySettingsPage').then((m) => ({ default: m.SecuritySettingsPage })),
 )
@@ -90,6 +93,7 @@ export default function App() {
           <Route path=":decisionId" element={<DecisionDetailPanel />} />
         </Route>
         <Route path="strategies" element={<StrategiesPage />} />
+        <Route path="reports" element={<ReportsPage />} />
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
         <Route path="settings/signals" element={<SignalSettingsPage />} />
         <Route path="settings/alerts" element={<AlertSettingsPage />} />
