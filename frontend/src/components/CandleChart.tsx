@@ -74,6 +74,7 @@ const MARKER_STYLE = {
   short: { position: 'aboveBar', color: DOWN, shape: 'arrowDown' },
   skip: { position: 'aboveBar', color: '#64748b', shape: 'circle' },
   note: { position: 'aboveBar', color: '#f59e0b', shape: 'square' },
+  step: { position: 'aboveBar', color: '#f59e0b', shape: 'circle' },
 } as const
 
 /** Chart time from Unix seconds. */
@@ -301,7 +302,7 @@ export function CandleChart({
       time: t(m.time),
       ...MARKER_STYLE[m.kind],
       text: m.kind === 'note' ? m.text : undefined,
-      size: m.kind === 'skip' || m.kind === 'note' ? 0.5 : 1,
+      size: m.kind === 'long' || m.kind === 'short' ? 1 : 0.5,
     }))
     markersRef.current?.setMarkers(drawn)
     const byTime = new Map<number, string>()

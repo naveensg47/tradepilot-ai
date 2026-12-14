@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/http'
 import { fetchDecision } from '../api/insightsApi'
@@ -35,6 +35,8 @@ import {
   type ResultTone,
 } from '../lib/decisions'
 import { formatNumber, formatPriceToTick } from '../lib/format'
+import { bucketStart } from '../lib/candles'
+import { callEndTime, callWindow, stepMarkers } from '../lib/callReplay'
 
 /**
  * One decision in full (/insights/:decisionId). The top reads like a note from a trading friend:
@@ -75,7 +77,10 @@ function Panel({ children }: { children: ReactNode }) {
 function DecisionView({ detail }: { detail: DecisionDetail }) {
   const { summary, judgement, plan } = detail
   const tickSize = useInstruments()[summary.symbol]?.tickSize
-  const price = (value: string | null | undefined) => formatPriceToTick(value, tickSize)
+  const price = useCallback(
+    (value: string | null | undefined) => formatPriceToTick(value, tickSize),
+    [tickSize],
+  )
   const decidedAt = new Date(Date.parse(summary.decidedAt)).toLocaleString()
   const result = plainResult(summary.signalStatus, summary.resultUsd)
   const confidence = confidenceLabel(judgement?.conviction ?? null)
@@ -130,7 +135,9 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
 
       {detail.checklist && <ChecklistPanel checklist={detail.checklist} />}
 
-      <DecisionChart detail={detail} tickSize={tickSize} />
+      {summary.outcome === 'SIGNAL' && plan && (
+        <CallReplay detail={detail} tickSize={tickSize} price={price} />
+      )}
 
       {detail.news && <NewsPanel news={detail.news} title="What the AI read" live={false} />}
 
@@ -331,23 +338,58 @@ function PaperTrade({
   )
 }
 
-/** Chart of the decision's timeframe with its candle marked and, for a signal, its levels. */
-function DecisionChart({ detail, tickSize }: { detail: DecisionDetail; tickSize?: string }) {
+/**
+ * "How this call played out": only for a buy or sell call. The chart is cut to the call's own
+ * story, from a little before the decision candle to just after it ended (or now while it runs),
+ * with the entry, stop and targets drawn and each step marked where it happened. A "no trade" read
+ * gets no chart, because the market chart one click away says more.
+ */
+function CallReplay({
+  detail,
+  tickSize,
+  price,
+}: {
+  detail: DecisionDetail
+  tickSize?: string
+  price: (value: string | null | undefined) => string
+}) {
   const { summary } = detail
-  const timeframe = (summary.timeframe as ChartTimeframe) ?? '1h'
-  const { bars } = useChartBars(summary.symbol, timeframe, undefined, 150)
-  const markers = useMemo(() => decisionMarkers([summary], timeframe, true), [summary, timeframe])
+  const timeframe = (summary.timeframe as ChartTimeframe) ?? '15m'
+  const { bars } = useChartBars(summary.symbol, timeframe, undefined, 500)
+  const fromSec = bucketStart(Date.parse(summary.candleOpenTime) / 1000, timeframe)
+  const endSec = callEndTime(detail.tracker)
+  const story = useMemo(() => callWindow(bars, fromSec, endSec), [bars, fromSec, endSec])
+  const markers = useMemo(
+    () => [
+      ...decisionMarkers([summary], timeframe, true),
+      ...stepMarkers(detail.tracker, timeframe, (p) => price(p)),
+    ],
+    [summary, timeframe, detail.tracker, price],
+  )
   const levels = useMemo(() => decisionLevels(summary), [summary])
   return (
-    <CandleChart
-      bars={bars}
-      tickSize={tickSize}
-      emas={[20, 50]}
-      markers={markers}
-      levels={levels}
-      resetKey={`${summary.id}`}
-      heightClass="h-80"
-    />
+    <section aria-label="How this call played out" className="space-y-2">
+      <h3 className="text-sm font-medium text-slate-300">
+        How this call played out
+        <span className="ml-2 font-normal text-slate-500">
+          {endSec == null ? 'still running' : 'from the call to its end'}
+        </span>
+      </h3>
+      {story ? (
+        <CandleChart
+          bars={story}
+          tickSize={tickSize}
+          markers={markers}
+          levels={levels}
+          showVolume={false}
+          resetKey={`${summary.id}-${story.length > 0 ? story[0].time : 0}`}
+          visibleBars={story.length}
+          heightClass="h-72"
+        />
+      ) : (
+        <p className="text-sm text-slate-400">This call is older than the loaded chart history.</p>
+      )}
+    </section>
   )
 }
 
