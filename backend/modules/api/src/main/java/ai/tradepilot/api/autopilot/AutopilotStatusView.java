@@ -22,6 +22,7 @@ import java.util.Map;
  * @param resumeAt when trading resumes after a kill; null until a resume is requested
  * @param nextReset next daily reset (00:00 IST)
  * @param recentEvents newest discipline events, newest first
+ * @param sleep whether sleep mode's safer limits apply now, and until when (ADR-0052)
  */
 public record AutopilotStatusView(
     String mode,
@@ -33,7 +34,8 @@ public record AutopilotStatusView(
     Instant killedAt,
     Instant resumeAt,
     Instant nextReset,
-    List<EventView> recentEvents) {
+    List<EventView> recentEvents,
+    SleepView sleep) {
 
   /** Converts a status, the newest events and the trading mode. */
   static AutopilotStatusView from(
@@ -48,8 +50,19 @@ public record AutopilotStatusView(
         s.killedAt(),
         s.resumeAt(),
         s.nextReset(),
-        events.stream().map(EventView::from).toList());
+        events.stream().map(EventView::from).toList(),
+        s.sleep() == null
+            ? new SleepView(false, null)
+            : new SleepView(s.sleep().asleep(), s.sleep().until()));
   }
+
+  /**
+   * Sleep mode right now, for the top-bar badge.
+   *
+   * @param asleep whether the safer limits apply
+   * @param until when this sleep ends; null when awake
+   */
+  public record SleepView(boolean asleep, Instant until) {}
 
   /**
    * Latency watchdog snapshot (ADR-0020).
