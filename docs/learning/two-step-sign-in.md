@@ -1,4 +1,4 @@
-# Two-step sign-in (ADR-0053, Phase 4)
+# Two-step sign-in (ADR-0054, Phase 4)
 
 ## What changed
 Settings › Security can switch on two-step sign-in. After your password the app asks for the

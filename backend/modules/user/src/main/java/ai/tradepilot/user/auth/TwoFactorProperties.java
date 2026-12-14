@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Two-step sign-in settings, bound from {@code tradepilot.security.two-factor.*} (ADR-0053).
+ * Two-step sign-in settings, bound from {@code tradepilot.security.two-factor.*} (ADR-0054).
  *
  * @param key Base64 AES key of exactly 32 bytes that encrypts each authenticator secret at rest,
  *     from {@code TRADEPILOT_2FA_KEY}; blank means two-step sign-in cannot be switched on (see

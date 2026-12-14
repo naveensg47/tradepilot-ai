@@ -18,7 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Two-step sign-in with an authenticator app (ADR-0053): setting it up, switching it on and off,
+ * Two-step sign-in with an authenticator app (ADR-0054): setting it up, switching it on and off,
  * and checking a code during sign-in.
  *
  * <p>Setup is two steps on purpose. The secret is shown first (as a QR code in the app) but sign-in

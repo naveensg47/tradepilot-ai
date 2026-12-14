@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Two-step sign-in through the HTTP API (ADR-0053): set up, confirm, sign in with password then
+ * Two-step sign-in through the HTTP API (ADR-0054): set up, confirm, sign in with password then
  * code, and check that the code step is public while the settings endpoints are not. Codes are
  * computed here independently of the production class, the way a phone would.
  */

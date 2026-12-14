@@ -15,7 +15,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Integration test: Flyway V31 {@code user_two_factor} / {@code user_recovery_code} and their
- * repository (ADR-0053). The conditional updates are what stop a code or recovery code from being
+ * repository (ADR-0054). The conditional updates are what stop a code or recovery code from being
  * used twice, so they are checked against real PostgreSQL.
  */
 @Testcontainers(disabledWithoutDocker = true)

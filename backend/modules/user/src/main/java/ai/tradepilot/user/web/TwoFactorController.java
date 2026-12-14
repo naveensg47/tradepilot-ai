@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Settings › Security: switching two-step sign-in with an authenticator app on and off (ADR-0053).
+ * Settings › Security: switching two-step sign-in with an authenticator app on and off (ADR-0054).
  * Every endpoint needs a signed-in user and acts only on that user's own account.
  */
 @RestController

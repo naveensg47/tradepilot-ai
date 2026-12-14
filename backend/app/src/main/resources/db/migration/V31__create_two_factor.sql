@@ -1,4 +1,4 @@
--- Two-step sign-in with an authenticator app (ADR-0053): the shared secret per account and the
+-- Two-step sign-in with an authenticator app (ADR-0054): the shared secret per account and the
 -- one-time recovery codes handed out when it is switched on.
 
 CREATE TABLE user_two_factor (

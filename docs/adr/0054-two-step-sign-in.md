@@ -1,4 +1,4 @@
-# ADR-0053: Two-step sign-in with an authenticator app
+# ADR-0054: Two-step sign-in with an authenticator app
 
 **Status:** Accepted (2026-12-14; Phase 4, builds on ADR-0009 security baseline)
 
