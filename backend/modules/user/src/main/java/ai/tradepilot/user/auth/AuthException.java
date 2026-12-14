@@ -24,7 +24,15 @@ public class AuthException extends RuntimeException {
     /** An account with this email already exists. */
     EMAIL_TAKEN,
     /** Password does not meet the policy. */
-    WEAK_PASSWORD
+    WEAK_PASSWORD,
+    /** The sign-in code step is unknown, expired, or closed after too many wrong codes. */
+    INVALID_CHALLENGE,
+    /** The authenticator or recovery code is wrong or was already used. */
+    INVALID_CODE,
+    /** Two-step sign-in cannot be switched on: the server has no encryption key. */
+    TWO_FACTOR_UNAVAILABLE,
+    /** Two-step sign-in is not in the state the request needs (already on, or not started). */
+    TWO_FACTOR_STATE
   }
 
   private final Reason reason;

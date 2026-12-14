@@ -57,8 +57,21 @@ class AuthServiceTest {
         encoder,
         new AccessTokenIssuer(new NimbusJwtEncoder(new ImmutableSecret<>(key)), props, clock),
         new LoginAttemptLimiter(props, clock),
+        new TwoFactorService(
+            new InMemoryStores.TwoFactor(),
+            new SecretCipher(TwoFactorFixture.SETTINGS),
+            users,
+            encoder,
+            TwoFactorFixture.SETTINGS,
+            clock),
+        new LoginChallenges(TwoFactorFixture.SETTINGS, clock),
         props,
         clock);
+  }
+
+  /** Unwraps a login that needed no authenticator code. */
+  private static AuthTokens tokensOf(LoginResult result) {
+    return ((LoginResult.SignedIn) result).tokens();
   }
 
   @Test
@@ -87,7 +100,7 @@ class AuthServiceTest {
     AuthService service = service(true);
     AppUser user = service.signup("a@x.io", PASSWORD);
 
-    AuthTokens issued = service.login("A@X.io", PASSWORD);
+    AuthTokens issued = tokensOf(service.login("A@X.io", PASSWORD));
 
     Jwt jwt = decoderAt(clock.instant()).decode(issued.accessToken());
     assertThat(jwt.getSubject()).isEqualTo(user.id().toString());
@@ -137,7 +150,7 @@ class AuthServiceTest {
   void refreshRotatesTheToken() {
     AuthService service = service(true);
     service.signup("a@x.io", PASSWORD);
-    AuthTokens first = service.login("a@x.io", PASSWORD);
+    AuthTokens first = tokensOf(service.login("a@x.io", PASSWORD));
 
     AuthTokens second = service.refresh(first.refreshToken());
 
@@ -149,7 +162,7 @@ class AuthServiceTest {
   void reusingAnOldRefreshTokenRevokesTheWholeSession() {
     AuthService service = service(true);
     service.signup("a@x.io", PASSWORD);
-    AuthTokens first = service.login("a@x.io", PASSWORD);
+    AuthTokens first = tokensOf(service.login("a@x.io", PASSWORD));
     AuthTokens second = service.refresh(first.refreshToken());
 
     // An attacker replays the stolen first token...
@@ -166,13 +179,13 @@ class AuthServiceTest {
     service.signup("a@x.io", PASSWORD);
     assertReason(() -> service.refresh("never-issued"), AuthException.Reason.INVALID_REFRESH_TOKEN);
 
-    AuthTokens loggedOut = service.login("a@x.io", PASSWORD);
+    AuthTokens loggedOut = tokensOf(service.login("a@x.io", PASSWORD));
     service.logout(loggedOut.refreshToken());
     assertReason(
         () -> service.refresh(loggedOut.refreshToken()),
         AuthException.Reason.INVALID_REFRESH_TOKEN);
 
-    AuthTokens expiring = service.login("a@x.io", PASSWORD);
+    AuthTokens expiring = tokensOf(service.login("a@x.io", PASSWORD));
     clock.advance(Duration.ofDays(14));
     assertReason(
         () -> service.refresh(expiring.refreshToken()), AuthException.Reason.INVALID_REFRESH_TOKEN);

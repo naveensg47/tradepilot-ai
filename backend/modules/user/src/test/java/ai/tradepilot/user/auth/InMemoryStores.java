@@ -81,4 +81,71 @@ final class InMemoryStores {
           t.id(), t.userId(), t.familyId(), t.tokenHash(), t.createdAt(), t.expiresAt(), at);
     }
   }
+
+  /** Authenticator secrets and recovery codes, with the same conditional-update rules as SQL. */
+  static final class TwoFactor implements TwoFactorRepository {
+    final Map<UUID, TwoFactorSecret> rows = new ConcurrentHashMap<>();
+    final Map<UUID, Map<String, Instant>> codes = new ConcurrentHashMap<>();
+
+    @Override
+    public Optional<TwoFactorSecret> find(UUID userId) {
+      return Optional.ofNullable(rows.get(userId));
+    }
+
+    @Override
+    public boolean savePending(UUID userId, String secretCipher, Instant at) {
+      TwoFactorSecret old = rows.get(userId);
+      if (old != null && old.enabled()) {
+        return false;
+      }
+      rows.put(userId, new TwoFactorSecret(userId, secretCipher, null, 0, at));
+      return true;
+    }
+
+    @Override
+    public boolean enable(UUID userId, long step, java.util.List<String> hashes, Instant at) {
+      TwoFactorSecret old = rows.get(userId);
+      if (old == null || old.enabled()) {
+        return false;
+      }
+      rows.put(userId, new TwoFactorSecret(userId, old.secretCipher(), at, step, old.createdAt()));
+      Map<String, Instant> fresh = new ConcurrentHashMap<>();
+      hashes.forEach(h -> fresh.put(h, Instant.EPOCH));
+      codes.put(userId, fresh);
+      return true;
+    }
+
+    @Override
+    public boolean markStepUsed(UUID userId, long step) {
+      TwoFactorSecret old = rows.get(userId);
+      if (old == null || old.lastUsedStep() >= step) {
+        return false;
+      }
+      rows.put(
+          userId,
+          new TwoFactorSecret(userId, old.secretCipher(), old.enabledAt(), step, old.createdAt()));
+      return true;
+    }
+
+    @Override
+    public boolean useRecoveryCode(UUID userId, String codeHash, Instant at) {
+      Map<String, Instant> mine = codes.getOrDefault(userId, Map.of());
+      // Instant.EPOCH marks "unused" so ConcurrentHashMap needs no null values.
+      return mine.replace(codeHash, Instant.EPOCH, at);
+    }
+
+    @Override
+    public int recoveryCodesLeft(UUID userId) {
+      return (int)
+          codes.getOrDefault(userId, Map.of()).values().stream()
+              .filter(Instant.EPOCH::equals)
+              .count();
+    }
+
+    @Override
+    public void delete(UUID userId) {
+      rows.remove(userId);
+      codes.remove(userId);
+    }
+  }
 }
