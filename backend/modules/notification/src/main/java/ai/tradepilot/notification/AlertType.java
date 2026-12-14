@@ -28,6 +28,12 @@ public enum AlertType {
       "readyFired", "Ready trade fired", "When a waiting trade's trigger is reached.", true),
   /** The 06:30 morning report from the nightly review. */
   MORNING_REPORT("morningReport", "Morning report", "The 06:30 review of yesterday.", true),
+  /** Sunday 20:00: the week's calls replayed under other rules (ADR-0058). */
+  WHAT_IF(
+      "whatIf",
+      "Weekly what-if",
+      "Sunday evening: which rules would have earned more on the week's calls.",
+      true),
   /** Kill switch, locked for the day, a cooldown, and trading allowed again. */
   DISCIPLINE(
       "discipline",

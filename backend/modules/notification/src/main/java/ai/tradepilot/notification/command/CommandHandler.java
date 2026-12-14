@@ -44,12 +44,15 @@ public class CommandHandler {
       """
       TradePilot commands:
       /status – is the autopilot on, today's result, what is open
+      /debrief – the latest morning report
+      /whatif – the week's calls replayed under other rules
       /panic – close everything and stop the autopilot (asks you to confirm)
       Alerts arrive here by themselves; choose them in Settings › Alerts.\
       """;
 
   private final CommandAccount account;
   private final AccountReport report;
+  private final ReportTexts reports;
   private final KillSwitch killSwitch;
   private final PanicConfirmations confirmations;
   private final CommandSettings settings;
@@ -59,6 +62,7 @@ public class CommandHandler {
   /**
    * @param account which account the commands act on
    * @param report writes the answers
+   * @param reports the morning report and the "what if" report
    * @param killSwitch the panic button
    * @param confirmations one-time codes for the confirm button
    * @param settings command age and confirm window
@@ -68,6 +72,7 @@ public class CommandHandler {
   public CommandHandler(
       CommandAccount account,
       AccountReport report,
+      ReportTexts reports,
       KillSwitch killSwitch,
       PanicConfirmations confirmations,
       CommandSettings settings,
@@ -75,6 +80,7 @@ public class CommandHandler {
       Clock clock) {
     this.account = account;
     this.report = report;
+    this.reports = reports;
     this.killSwitch = killSwitch;
     this.confirmations = confirmations;
     this.settings = settings;
@@ -113,6 +119,8 @@ public class CommandHandler {
     log.info("Telegram command {}", name.isEmpty() ? "(text)" : name);
     switch (name) {
       case "/status" -> withAccount(replies, user -> replies.send(report.status(user)));
+      case "/debrief" -> replies.send(reports.debrief());
+      case "/whatif" -> replies.send(reports.whatIf());
       case "/panic" -> withAccount(replies, user -> askToConfirm(user, replies));
       case "/start", "/help" -> replies.send(HELP);
       default -> replies.send("I only know a few commands.\n\n" + HELP);

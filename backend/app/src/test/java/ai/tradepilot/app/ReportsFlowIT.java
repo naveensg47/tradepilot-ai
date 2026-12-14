@@ -58,5 +58,16 @@ class ReportsFlowIT {
         .andExpect(jsonPath("$.ready").value(false))
         .andExpect(jsonPath("$.checks.length()").value(7));
     mvc.perform(get("/api/v1/reports/go-live")).andExpect(status().isUnauthorized());
+
+    // What-if (ADR-0058): reads the shared calls and the trade tables; empty here.
+    mvc.perform(get("/api/v1/reports/what-if?days=14").header("Authorization", bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.days").value(14))
+        .andExpect(jsonPath("$.finishedCalls").value(0))
+        .andExpect(jsonPath("$.scenarios[0].key").value("every"))
+        .andExpect(
+            jsonPath("$.findings[0]").value(org.hamcrest.Matchers.containsString("too few")));
+    mvc.perform(get("/api/v1/reports/what-if?days=0").header("Authorization", bearer))
+        .andExpect(status().isBadRequest());
   }
 }

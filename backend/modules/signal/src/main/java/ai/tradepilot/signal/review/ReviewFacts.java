@@ -284,4 +284,22 @@ final class ReviewFacts {
     lines.forEach(l -> t.append("- ").append(l).append('\n'));
     return t.toString();
   }
+
+  /**
+   * Patterns over the last weeks from the "what if" report (ADR-0058), as a section of the facts.
+   *
+   * @param findings plain-language findings
+   * @return the section, or an empty string when there are none
+   */
+  static String patterns(List<String> findings) {
+    if (findings.isEmpty()) {
+      return "";
+    }
+    StringBuilder t =
+        new StringBuilder(
+            "Patterns over the last two weeks of calls (replayed by code; turn the strong ones"
+                + " into lessons):\n");
+    findings.forEach(f -> t.append("- ").append(f).append('\n'));
+    return t.toString();
+  }
 }

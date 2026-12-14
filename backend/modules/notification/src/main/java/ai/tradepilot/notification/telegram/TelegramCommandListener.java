@@ -108,7 +108,7 @@ public class TelegramCommandListener implements SmartLifecycle, BotReplies {
     }
     running = true;
     worker = Thread.ofVirtual().name("telegram-commands").start(this::listen);
-    log.info("Telegram phone commands listening: /status, /panic, /help");
+    log.info("Telegram phone commands listening: /status, /debrief, /whatif, /panic, /help");
   }
 
   /** Stops listening; an open long poll is interrupted. */
@@ -184,10 +184,12 @@ public class TelegramCommandListener implements SmartLifecycle, BotReplies {
     }
   }
 
-  /** Shows /status, /panic and /help in the phone's command menu; not needed to work. */
+  /** Shows the commands in the phone's command menu; not needed to work. */
   private void registerCommandMenu() {
     ArrayNode commands = json.createArrayNode();
     commands.add(command("status", "Autopilot on? Today's result, what is open"));
+    commands.add(command("debrief", "The latest morning report"));
+    commands.add(command("whatif", "The week's calls replayed under other rules"));
     commands.add(command("panic", "Close everything and stop the autopilot"));
     commands.add(command("help", "What I can do"));
     try {
