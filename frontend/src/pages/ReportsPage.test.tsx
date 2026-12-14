@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api/reportsApi'
-import type { GoLiveReadiness, PerformanceReport } from '../api/reportsTypes'
+import type { GoLiveReadiness, PerformanceReport, WhatIfReport } from '../api/reportsTypes'
 import { ReportsPage } from './ReportsPage'
 
 const report: PerformanceReport = {
@@ -67,12 +67,69 @@ function renderPage() {
   )
 }
 
+const whatIf: WhatIfReport = {
+  since: '2026-12-07T00:00:00Z',
+  days: 7,
+  finishedCalls: 18,
+  openCalls: 2,
+  missedCalls: 4,
+  minCalls: 8,
+  scenarios: [
+    {
+      key: 'every',
+      label: 'Every call',
+      group: 'overall',
+      calls: 18,
+      wins: 10,
+      losses: 8,
+      winRatePct: 55.6,
+      totalR: 3.2,
+      averageR: 0.18,
+      maxDrawdownR: 2,
+      estimate: false,
+    },
+    {
+      key: 'symbol-xautusd',
+      label: 'XAUTUSD only',
+      group: 'instrument',
+      calls: 9,
+      wins: 6,
+      losses: 3,
+      winRatePct: 66.7,
+      totalR: 4.1,
+      averageR: 0.46,
+      maxDrawdownR: 1,
+      estimate: false,
+    },
+  ],
+  findings: [
+    'XAUTUSD only averaged +0.46 R a call over 9 calls, against -0.10 R for BTCUSD only (9 calls).',
+  ],
+}
+
 describe('ReportsPage', () => {
   afterEach(() => vi.restoreAllMocks())
+
+  it('shows the what-if findings and tables, and switches days', async () => {
+    vi.spyOn(api, 'fetchPerformance').mockResolvedValue(report)
+    vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
+    const fetch = vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
+    renderPage()
+
+    expect(await screen.findByText(/Gold only averaged \+0.46 R/)).toBeTruthy()
+    expect(screen.getByText('Gold only')).toBeTruthy()
+    expect(screen.getByText('+3.20 R')).toBeTruthy()
+    expect(screen.getByText(/Proposals only/)).toBeTruthy()
+    const whatIfTabs = screen.getByRole('tablist', { name: 'What-if days' })
+    await userEvent.click(within(whatIfTabs).getByRole('tab', { name: '30 days' }))
+    expect(fetch).toHaveBeenCalledWith(7)
+    expect(fetch).toHaveBeenCalledWith(30)
+  })
 
   it('shows the key numbers, discipline record and go-live checks', async () => {
     vi.spyOn(api, 'fetchPerformance').mockResolvedValue(report)
     vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
+    vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
     renderPage()
 
     expect(await screen.findByText('40.0%')).toBeTruthy()
@@ -87,6 +144,7 @@ describe('ReportsPage', () => {
   it('switches the period', async () => {
     const fetch = vi.spyOn(api, 'fetchPerformance').mockResolvedValue(report)
     vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
+    vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
     renderPage()
 
     await userEvent.click(screen.getByRole('tab', { name: 'All time' }))

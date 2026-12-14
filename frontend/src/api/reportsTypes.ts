@@ -72,3 +72,32 @@ export interface GoLiveReadiness {
 
 /** Report periods. */
 export type ReportPeriod = 'week' | 'month' | 'quarter' | 'all'
+
+/** One rule replayed over the AI's finished calls, in R (ADR-0058). */
+export interface WhatIfScenario {
+  key: string
+  label: string
+  /** overall, conviction, instrument, side, session or exit. */
+  group: string
+  calls: number
+  wins: number
+  losses: number
+  winRatePct: number | null
+  totalR: number
+  averageR: number | null
+  maxDrawdownR: number
+  /** True for the exit rules, estimated from the highest target reached. */
+  estimate: boolean
+}
+
+/** The "what if" report: scenarios and plain-language findings (proposals only). */
+export interface WhatIfReport {
+  since: string
+  days: number
+  finishedCalls: number
+  openCalls: number
+  missedCalls: number
+  minCalls: number
+  scenarios: WhatIfScenario[]
+  findings: string[]
+}
