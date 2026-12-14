@@ -193,7 +193,7 @@ public class TwoFactorService {
     }
     if (password == null || !passwordEncoder.matches(password, user.passwordHash())) {
       log.info("User {} typed a wrong password while switching two-step sign-in off", userId);
-      throw new AuthException(AuthException.Reason.INVALID_CREDENTIALS, "Wrong password.");
+      throw new AuthException(AuthException.Reason.WRONG_PASSWORD, "Wrong password.");
     }
     if (!verify(userId, code)) {
       throw wrongCode();

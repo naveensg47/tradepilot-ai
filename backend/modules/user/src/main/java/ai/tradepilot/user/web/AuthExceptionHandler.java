@@ -35,7 +35,7 @@ public class AuthExceptionHandler {
         switch (e.reason()) {
           case INVALID_CREDENTIALS, INVALID_REFRESH_TOKEN, INVALID_CHALLENGE ->
               HttpStatus.UNAUTHORIZED;
-          case INVALID_CODE -> HttpStatus.BAD_REQUEST;
+          case INVALID_CODE, WRONG_PASSWORD -> HttpStatus.BAD_REQUEST;
           case TWO_FACTOR_STATE, TWO_FACTOR_UNAVAILABLE -> HttpStatus.CONFLICT;
           case LOGIN_LOCKED -> HttpStatus.TOO_MANY_REQUESTS;
           case SIGNUP_DISABLED -> HttpStatus.FORBIDDEN;

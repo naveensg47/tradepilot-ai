@@ -145,7 +145,7 @@ class TwoFactorServiceTest {
 
     assertReason(
         () -> twoFactor.disable(user.id(), "wrong password!!", codeNow(setup)),
-        AuthException.Reason.INVALID_CREDENTIALS);
+        AuthException.Reason.WRONG_PASSWORD);
     assertReason(
         () -> twoFactor.disable(user.id(), PASSWORD, "000000"), AuthException.Reason.INVALID_CODE);
 

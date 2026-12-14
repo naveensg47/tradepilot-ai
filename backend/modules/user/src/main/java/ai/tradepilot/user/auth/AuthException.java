@@ -32,7 +32,12 @@ public class AuthException extends RuntimeException {
     /** Two-step sign-in cannot be switched on: the server has no encryption key. */
     TWO_FACTOR_UNAVAILABLE,
     /** Two-step sign-in is not in the state the request needs (already on, or not started). */
-    TWO_FACTOR_STATE
+    TWO_FACTOR_STATE,
+    /**
+     * A signed-in user typed the wrong password to confirm a change. Not 401, because the session
+     * itself is fine and a 401 would make the client sign out.
+     */
+    WRONG_PASSWORD
   }
 
   private final Reason reason;
