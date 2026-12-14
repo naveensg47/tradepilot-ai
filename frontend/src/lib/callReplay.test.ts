@@ -47,6 +47,6 @@ describe('callEndTime', () => {
 describe('stepMarkers', () => {
   it('puts each step on its candle with plain text', () => {
     const m = stepMarkers([step('TARGET1', 1000)], '15m', (p) => p)
-    expect(m).toEqual([{ time: 900, kind: 'note', text: 'Target 1 hit at 3700' }])
+    expect(m).toEqual([{ time: 900, kind: 'step', text: 'Target 1 hit at 3700' }])
   })
 })

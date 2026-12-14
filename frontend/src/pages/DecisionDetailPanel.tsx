@@ -387,9 +387,7 @@ function CallReplay({
           heightClass="h-72"
         />
       ) : (
-        <p className="text-sm text-slate-400">
-          This call is older than the loaded chart history.
-        </p>
+        <p className="text-sm text-slate-400">This call is older than the loaded chart history.</p>
       )}
     </section>
   )

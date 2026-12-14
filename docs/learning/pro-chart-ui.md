@@ -54,3 +54,13 @@ then the client treats 404 as an empty list, so the frontend can merge first wit
    `tradepilot.chart.timeframe`).
 4. In `CandleChart.tsx` change `visibleBars` default to 60 and watch the zoom change.
 5. Run `npx vitest run src/lib/chartLevels.test.ts` and break `dedupe` to see the test fail.
+
+## 7. Modern Autopilot page and the call replay (ADR-0049)
+
+- **Show only what answers a question.** A chart on a "No trade" read answered nothing, so it is gone.
+  On a buy/sell call the chart answers "what happened next?", so it is cut to that call's candles
+  (`lib/callReplay.ts`, pure functions with tests) instead of "the newest 150".
+- **Design tokens as utilities.** Tailwind v4's `@utility surface { @apply … }` in `index.css` gives
+  one name to the card look, so every card changes together.
+- **Accessible custom gauges.** The ring gauges are SVG circles with `stroke-dasharray`; the `<svg>`
+  keeps `role="meter"` and `aria-valuenow`, so screen readers and tests still read the value.

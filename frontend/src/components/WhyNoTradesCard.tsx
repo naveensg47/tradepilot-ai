@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchWhyNoTrades } from '../api/autopilotApi'
 import { fetchDecisions } from '../api/insightsApi'
 import { formatUsd } from '../lib/decisions'
+import { SectionHeader } from './SectionHeader'
 import { CHECK_LABELS, firstBlocker, headline, resultsOf, rightNow } from '../lib/whyNoTrades'
 
 /** How far back the report looks, in hours. */
@@ -32,11 +33,12 @@ export function WhyNoTradesCard() {
   const blocker = view ? firstBlocker(view) : null
   const checks = view ? Object.entries(view.checks).sort((a, b) => b[1] - a[1]) : []
   return (
-    <section
-      aria-label="Why no trades"
-      className="space-y-3 rounded-lg border border-slate-800 bg-slate-900 p-4"
-    >
-      <h2 className="text-lg font-semibold">Why no trades?</h2>
+    <section aria-label="Why no trades" className="surface space-y-3 p-5">
+      <SectionHeader
+        icon="question"
+        title="Why no trades?"
+        subtitle="What held the autopilot back lately"
+      />
       {report.isPending && <p className="text-sm text-slate-400">Loading…</p>}
       {report.error && <p className="text-sm text-rose-300">Could not load the report.</p>}
       {view && (

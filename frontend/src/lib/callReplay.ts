@@ -80,7 +80,7 @@ export function stepMarkers(
 ): ChartMarker[] {
   return events.map((e) => ({
     time: bucketStart(Date.parse(e.at) / 1000, timeframe),
-    kind: 'note',
+    kind: 'step',
     text: `${STEP_TEXT[e.type]} at ${price(e.price)}`,
   }))
 }

@@ -5,6 +5,7 @@ import type { Prediction, ScoreLine } from '../api/insightsTypes'
 import { useNow } from '../hooks/useNow'
 import { CallFeedbackButtons } from './CallFeedbackButtons'
 import { formatAge } from '../lib/format'
+import { SectionHeader } from './SectionHeader'
 import {
   RESULT_LABELS,
   RESULT_TONES,
@@ -42,26 +43,30 @@ export function ScorecardCard() {
   const data = card.data
   const [all, ...markets] = data?.lines ?? []
   return (
-    <section
-      aria-label="Your calls"
-      className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Calls and results</h2>
-        <div role="group" aria-label="Period" className="flex gap-1 text-sm">
+    <section aria-label="Your calls" className="surface space-y-5 p-5">
+      <SectionHeader
+        icon="target"
+        title="Calls and results"
+        subtitle="Every buy or sell call the AI made and how it ended"
+      >
+        <div
+          role="group"
+          aria-label="Period"
+          className="flex gap-1 rounded-lg bg-slate-950/60 p-1 text-sm ring-1 ring-slate-800"
+        >
           {PERIODS.map((p) => (
             <button
               key={p}
               type="button"
               aria-pressed={days === p}
               onClick={() => setDays(p)}
-              className={`rounded-md px-2.5 py-1 ${days === p ? 'bg-sky-500/20 text-sky-200' : 'text-slate-400 hover:bg-slate-800'}`}
+              className={`rounded-md px-3 py-1 ${days === p ? 'bg-sky-500/20 text-sky-100 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
             >
               {p === 1 ? 'Today' : `${p} days`}
             </button>
           ))}
         </div>
-      </div>
+      </SectionHeader>
       {card.isPending && <p className="text-sm text-slate-400">Loading…</p>}
       {card.error && <p className="text-sm text-rose-300">Could not load the calls.</p>}
       {data && all && (
@@ -118,7 +123,7 @@ function Tiles({ line }: { line: ScoreLine }) {
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {tiles.map((t) => (
-        <div key={t.label} className="rounded-lg bg-slate-950/60 p-3">
+        <div key={t.label} className="rounded-xl bg-slate-950/60 p-4 ring-1 ring-slate-800/80">
           <dt className="text-xs text-slate-400">{t.label}</dt>
           <dd className={`mt-1 text-2xl font-semibold tabular-nums ${t.tone}`}>{t.value}</dd>
           <dd className="text-xs text-slate-500">{t.hint}</dd>

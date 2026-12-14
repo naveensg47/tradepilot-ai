@@ -4,6 +4,7 @@ import { fetchTradingMode, setTradingMode } from '../api/autopilotApi'
 import type { TradingMode } from '../api/autopilotTypes'
 import { ApiError } from '../api/http'
 import { AUTOPILOT_STATUS_KEY } from '../hooks/useAutopilotStatus'
+import { SectionHeader } from './SectionHeader'
 import { MODE_HINTS, MODE_LABELS } from '../lib/trades'
 
 /** Query key of the trading mode. */
@@ -43,11 +44,12 @@ export function TradingModeCard() {
     }
   }
   return (
-    <section
-      aria-label="Where trades go"
-      className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-    >
-      <h2 className="text-sm font-semibold text-slate-200">Where trades go</h2>
+    <section aria-label="Where trades go" className="surface space-y-4 p-5">
+      <SectionHeader
+        icon="route"
+        title="Where trades go"
+        subtitle="Practice or real testnet orders"
+      />
       <div role="radiogroup" aria-label="Where trades go" className="grid gap-2 sm:grid-cols-2">
         {(['PAPER', 'EXCHANGE'] as const).map((m) => {
           const disabled = m === 'EXCHANGE' && !mode.data.exchangeAvailable && current !== m

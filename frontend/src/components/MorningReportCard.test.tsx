@@ -37,8 +37,8 @@ describe('MorningReportCard', () => {
   it('shows yesterday in numbers, the summary and the lessons', async () => {
     vi.spyOn(api, 'fetchDailyReview').mockResolvedValue(review)
     renderCard()
-    expect(await screen.findByText('+23.5 pts')).toBeInTheDocument()
-    expect(screen.getByText('4 won')).toBeInTheDocument()
+    expect(await screen.findByText('+23.5')).toBeInTheDocument()
+    expect(screen.getByText('Won').nextSibling).toHaveTextContent('4')
     expect(screen.getByText('Skip sells while 1h is rising.')).toBeInTheDocument()
     expect(screen.getByText('Lessons for today (by the AI)')).toBeInTheDocument()
   })
@@ -49,6 +49,6 @@ describe('MorningReportCard', () => {
     renderCard()
     await userEvent.click(await screen.findByRole('button', { name: 'Review now' }))
     expect(run).toHaveBeenCalled()
-    expect(await screen.findByText('+23.5 pts')).toBeInTheDocument()
+    expect(await screen.findByText('+23.5')).toBeInTheDocument()
   })
 })

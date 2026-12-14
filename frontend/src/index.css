@@ -31,3 +31,11 @@
 .flash-down {
   animation: flash-down 0.35s ease-out;
 }
+
+/*
+ * One card look for every section (ADR-0049): soft rounded corners, a faint top-to-bottom
+ * gradient and a shadow, so sections read as raised panels on the dark page.
+ */
+@utility surface {
+  @apply rounded-2xl border border-slate-800/80 bg-gradient-to-b from-slate-900/90 to-slate-900/50 shadow-lg shadow-black/20;
+}
