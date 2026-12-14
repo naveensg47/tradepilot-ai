@@ -7,6 +7,7 @@ import type {
   PerformanceReport,
   ReportPeriod,
 } from '../api/reportsTypes'
+import { WhatIfSection } from '../components/WhatIfSection'
 import { formatSignedUsd, moneyTone } from '../lib/money'
 import { equityPath, headline, profitFactorLabel, streakLabel } from '../lib/reports'
 
@@ -20,7 +21,7 @@ const PERIODS: { value: ReportPeriod; label: string }[] = [
 
 /**
  * Reports (/reports, Phase 5, ADR-0055): how the autopilot's trades did, and whether its testnet
- * record is good enough for real money yet.
+ * record is good enough for real money yet, plus the "what if" replay of the AI's calls (ADR-0058).
  */
 export function ReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>('month')
@@ -61,6 +62,7 @@ export function ReportsPage() {
       {report.error && <p className="text-rose-300">Could not load the report.</p>}
       {report.data && <Performance report={report.data} />}
       {goLive.data && <GoLive readiness={goLive.data} />}
+      <WhatIfSection />
     </div>
   )
 }
