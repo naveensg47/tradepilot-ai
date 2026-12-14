@@ -21,7 +21,9 @@ public enum VetoCode {
   /** Too long since the candle closed: the setup is out of date. */
   STALE_DECISION,
   /** No recent live price for the instrument. */
-  NO_LIVE_PRICE;
+  NO_LIVE_PRICE,
+  /** Open trades on the same bet (ADR-0061) already use the whole shared risk cap. */
+  SHARED_RISK;
 
   /**
    * The veto that a non-active state causes.

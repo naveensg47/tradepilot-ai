@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.ledger;
 
+import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.execution.trade.TradeStatus;
 import ai.tradepilot.risk.discipline.TradeLedger;
 import java.math.BigDecimal;
@@ -104,6 +105,22 @@ public class ExchangeTradeLedger implements TradeLedger {
     return jdbc.sql("SELECT symbol FROM trade WHERE user_id = :user AND status IN (" + OPEN + ")")
         .param("user", userId)
         .query(String.class)
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<OpenTrade> openTrades(UUID userId) {
+    return jdbc.sql(
+            "SELECT symbol, direction, risk_pct FROM trade WHERE user_id = :user AND status IN ("
+                + OPEN
+                + ")")
+        .param("user", userId)
+        .query((rs, row) ->
+            new OpenTrade(
+                rs.getString("symbol"),
+                Direction.valueOf(rs.getString("direction")),
+                rs.getBigDecimal("risk_pct")))
         .list();
   }
 

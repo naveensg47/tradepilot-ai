@@ -1,5 +1,6 @@
 package ai.tradepilot.risk.discipline;
 
+import ai.tradepilot.common.domain.Direction;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -56,6 +57,26 @@ public interface TradeLedger {
    * @return symbols, one per open trade
    */
   List<String> openSymbols(UUID userId);
+
+  /**
+   * Open trades (or entries waiting to fill) with their side and risk, for the shared risk cap
+   * (ADR-0061). Ledgers that cannot tell return none, so the cap is then not applied.
+   *
+   * @param userId account owner
+   * @return the trades
+   */
+  default List<OpenTrade> openTrades(UUID userId) {
+    return List.of();
+  }
+
+  /**
+   * An open trade as the shared risk cap needs it.
+   *
+   * @param symbol instrument
+   * @param direction side
+   * @param riskPct risk it was allowed, in percent of equity
+   */
+  record OpenTrade(String symbol, Direction direction, BigDecimal riskPct) {}
 
   /**
    * One closed trade.
