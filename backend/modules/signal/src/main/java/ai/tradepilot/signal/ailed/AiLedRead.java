@@ -7,7 +7,10 @@ import ai.tradepilot.signal.filter.BusyHoursSettings.Session;
 import ai.tradepilot.signal.style.StyleProfile;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -157,8 +160,9 @@ public class AiLedRead {
       return Optional.of("the AI's own read is off for " + symbol);
     }
     boolean bigCandle = atr > 0 && candleRange >= settings.bigCandleAtr() * atr;
-    boolean fast = inFastWindow(closeTime);
-    long step = (fast ? settings.fastEvery() : settings.every()).toSeconds();
+    Optional<Duration> own = settings.everyOf(symbol);
+    boolean fast = own.isEmpty() && inFastWindow(closeTime);
+    long step = own.orElse(fast ? settings.fastEvery() : settings.every()).toSeconds();
     if (!bigCandle && closeTime.getEpochSecond() % step != 0) {
       return Optional.of(
           "the AI reads the market itself every %d minutes%s"
@@ -174,6 +178,22 @@ public class AiLedRead {
     AiBudgetStatus status = budget.get();
     if (status != null && status.limitDollars() != null && status.limitDollars().signum() > 0) {
       BigDecimal allowed = status.limitDollars().multiply(settings.budgetShare());
+      int ahead = fast ? 0 : windowsAheadToday(closeTime);
+      BigDecimal reserve = settings.openReserveDollars().multiply(BigDecimal.valueOf(ahead));
+      if (ahead > 0
+          && !bigCandle
+          && status.spentDollars() != null
+          && status.spentDollars().compareTo(allowed.subtract(reserve)) >= 0
+          && status.spentDollars().compareTo(allowed) < 0) {
+        log.info(
+            "AI's own read of {} waits: ${} spent, ${} kept for the {} market open(s) still ahead",
+            symbol,
+            status.spentDollars().toPlainString(),
+            reserve.toPlainString(),
+            ahead);
+        return Optional.of(
+            "the rest of today's AI budget is kept for the market opens still ahead");
+      }
       if (status.spentDollars() != null && status.spentDollars().compareTo(allowed) >= 0) {
         log.info(
             "AI's own read paused for {}: ${} of ${} spent today (share {})",
@@ -206,6 +226,30 @@ public class AiLedRead {
    * @param at the moment
    * @return whether a window is open
    */
+  /**
+   * Fast windows that open later on the same UTC day as {@code at}, the day the AI budget counts
+   * (ADR-0053). Reads outside the windows keep a reserve for each of these.
+   *
+   * @param at the time of the read
+   * @return how many windows are still ahead today
+   */
+  public int windowsAheadToday(Instant at) {
+    LocalDate day = at.atZone(ZoneOffset.UTC).toLocalDate();
+    int ahead = 0;
+    for (Session s : settings.fastWindows()) {
+      for (int shift = -1; shift <= 1; shift++) {
+        ZonedDateTime open = day.plusDays(shift).atTime(s.open()).atZone(s.zone());
+        Instant opensAt = open.toInstant();
+        if (s.days().contains(open.getDayOfWeek())
+            && opensAt.isAfter(at)
+            && opensAt.atZone(ZoneOffset.UTC).toLocalDate().equals(day)) {
+          ahead++;
+        }
+      }
+    }
+    return ahead;
+  }
+
   public boolean inFastWindow(Instant at) {
     for (Session s : settings.fastWindows()) {
       ZonedDateTime local = at.atZone(s.zone());

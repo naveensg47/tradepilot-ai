@@ -235,11 +235,12 @@ public class BracketOrderPlacer {
     BigDecimal equity;
     try {
       instrument = exchange.getInstrument(trade.symbol());
-      equity = wallet.fresh();
+      equity = wallet.forSizing();
     } catch (RuntimeException e) {
       log.error("Trade {}: could not read the instrument or wallet", trade.id(), e);
       return reject(trade, "Could not read your Delta balance, so no order was sent.");
     }
+    BigDecimal freeMargin = freeMargin(trade, equity, maxLeverage);
     PositionSize size =
         sizer.size(
             trade.plannedEntry(),
@@ -247,14 +248,18 @@ public class BracketOrderPlacer {
             instrument.contractValue(),
             equity,
             trade.riskPct(),
-            maxLeverage);
+            maxLeverage,
+            freeMargin);
     Instant now = clock.instant();
     trade =
         trade.sized(size.contracts(), instrument.contractValue(), size.riskAmount(), equity, now);
     if (size.contracts() <= 0) {
       return reject(
           trade,
-          "The trade is too small for your balance: one contract would risk more than allowed.");
+          size.cappedByLeverage()
+              ? "Not enough free margin for one contract next to your open trades, so no order was sent."
+              : "The trade is too small for your balance: one contract would risk more than"
+                  + " allowed.");
     }
     try {
       exchange.setLeverage(trade.symbol(), maxLeverage);
@@ -370,6 +375,39 @@ public class BracketOrderPlacer {
       }
     }
     return Optional.empty();
+  }
+
+  /**
+   * Balance free to back a new trade as margin (ADR-0053): the usable share of the balance ({@code
+   * margin-use}, a cushion for fees and moves) minus the margin the user's other live trades
+   * already hold at this leverage. Without it Delta refused a gold order with insufficient_margin
+   * while a Bitcoin trade was open.
+   */
+  BigDecimal freeMargin(ManagedTrade trade, BigDecimal equity, BigDecimal maxLeverage) {
+    BigDecimal usable = equity.multiply(properties.marginUse());
+    BigDecimal held = BigDecimal.ZERO;
+    for (ManagedTrade other : trades.findLive()) {
+      if (!other.userId().equals(trade.userId())
+          || other.id() == null
+          || other.id().equals(trade.id())
+          || other.contractValue() == null) {
+        continue;
+      }
+      BigDecimal price = other.entryPrice() != null ? other.entryPrice() : other.plannedEntry();
+      BigDecimal notional =
+          price.multiply(other.contractValue()).multiply(BigDecimal.valueOf(other.contracts()));
+      held = held.add(notional.divide(maxLeverage, 8, RoundingMode.UP));
+    }
+    BigDecimal free = usable.subtract(held);
+    if (held.signum() > 0) {
+      log.info(
+          "Trade {}: {} of margin held by open trades; {} free of {} usable",
+          trade.id(),
+          held.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+          free.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+          usable.setScale(2, RoundingMode.HALF_UP).toPlainString());
+    }
+    return free;
   }
 
   /** Records a trade that was not placed. */

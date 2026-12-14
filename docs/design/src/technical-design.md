@@ -433,7 +433,7 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.signal.market-hours.weekly.*` | XAUTUSD closed Fri 17:00 to Sun 18:00 America/New_York | - |
 | `tradepilot.analysis.indicators.pivot-bars` | 3 (candles each side of a swing point) | - |
 | `tradepilot.signal.target-check.points` / `days` / `max-hold-bars` | BTCUSD 200, XAUTUSD 8 / 90 / 24 | - |
-| `tradepilot.marketdata.health.max-lag-p95` / `window` / `max-silence` / `max-clock-ahead` / `slow-ack` / `max-slow-acks-per-hour` / `recover-after` | 1000 ms / 10 s / 5 s / 500 ms / 3 s / 3 / 30 s | - |
+| `tradepilot.marketdata.health.max-lag-p95` / `window` / `max-silence` / `max-clock-ahead` / `slow-ack` / `max-slow-acks-per-hour` / `recover-after` | 2500 ms (ADR-0053) / 10 s / 5 s / 500 ms / 3 s / 3 / 30 s | - |
 | `tradepilot.trading.manager.enabled` / `every` / `partial-fraction` / `break-even-buffer-pct` / `trail-atr-multiple` / `min-stop-gap-atr` / `time-stop-bars` / `max-exit-attempts` / `pending-give-up-after` | true / 2 s / 0.5 / 0.1 % / 2.0 / 0.25 / 24 / 3 / 2 min | `TRADEPILOT_TRADING_MANAGER_ENABLED` |
 | `tradepilot.backtest.maker-fee-pct` / `taker-fee-pct` / `fee-tax-pct` / `slippage-ticks` / `default-days` / `max-days` / `keep-runs` | 0.02 % / 0.05 % / 18 % / 1 / 90 / 365 / 50 | - |
 | `tradepilot.context.news.feeds` / `keywords` / `refresh-every` / `max-age` / `max-headlines` / `event-horizon` | CoinDesk, Cointelegraph, Google News gold / BTCUSD bitcoin, btc, crypto; XAUTUSD gold, bullion / 10 min / 12 h / 8 / 6 h | - |

@@ -262,6 +262,8 @@ class DecisionPipelineOwnReadTest {
             new BigDecimal("0.8"),
             Map.of(),
             Map.of("BTCUSD", BigDecimal.TEN),
+            BigDecimal.ZERO,
+            Map.of(),
             BigDecimal.ZERO);
     return new AiLedRead(
         own,

@@ -20,7 +20,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties("tradepilot.marketdata.health")
 public record FeedHealthSettings(
-    @DefaultValue("1000ms") Duration maxLagP95,
+    @DefaultValue("2500ms") Duration maxLagP95,
     @DefaultValue("10s") Duration window,
     @DefaultValue("5s") Duration maxSilence,
     @DefaultValue("500ms") Duration maxClockAhead,

@@ -26,6 +26,8 @@ public class ExchangeTradeLedger implements TradeLedger {
 
   private static final String ENTERED =
       quoted(TradeStatus.ENTERED.stream().map(Enum::name).toList());
+  private static final String ENDED_BEFORE_FILL =
+      quoted(TradeStatus.ENDED_BEFORE_FILL.stream().map(Enum::name).toList());
   private static final String OPEN = "'PLACING', 'UNCONFIRMED', 'WAITING_FOR_ENTRY', 'OPEN'";
 
   private final JdbcClient jdbc;
@@ -59,14 +61,19 @@ public class ExchangeTradeLedger implements TradeLedger {
         .single();
   }
 
-  /** {@inheritDoc} Every trade sent to the exchange, filled or not. */
+  /**
+   * {@inheritDoc} Trades sent to the exchange that may fill or did fill; an entry that expired or
+   * was cancelled with nothing filled is not counted (ADR-0053).
+   */
   @Override
   public int entriesSince(UUID userId, Instant since) {
     Integer count =
         jdbc.sql(
-                "SELECT count(*) FROM trade WHERE user_id = :user AND status IN ("
+                "SELECT count(*) FROM trade WHERE user_id = :user AND (status IN ("
                     + ENTERED
-                    + ") AND created_at >= :since")
+                    + ") OR (status IN ("
+                    + ENDED_BEFORE_FILL
+                    + ") AND filled_contracts > 0)) AND created_at >= :since")
             .param("user", userId)
             .param("since", utc(since))
             .query(Integer.class)

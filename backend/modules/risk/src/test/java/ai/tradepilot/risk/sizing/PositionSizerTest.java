@@ -44,6 +44,26 @@ class PositionSizerTest {
   }
 
   @Test
+  void theLeverageCapUsesOnlyTheFreeMargin() {
+    // Risk is still 0.5% of 10,000, but only 2,000 is free next to open trades: 2,000 x 5 / 96.
+    PositionSize size =
+        sizer.size(
+            bd("96000"), bd("95990"), bd("0.001"), bd("10000"), bd("0.5"), bd("5"), bd("2000"));
+
+    assertThat(size.contracts()).isEqualTo(104);
+    assertThat(size.cappedByLeverage()).isTrue();
+  }
+
+  @Test
+  void noFreeMarginGivesZeroContracts() {
+    PositionSize size =
+        sizer.size(
+            bd("96000"), bd("95500"), bd("0.001"), bd("10000"), bd("0.5"), bd("5"), bd("-5"));
+
+    assertThat(size.contracts()).isZero();
+  }
+
+  @Test
   void rejectsAStopEqualToTheEntry() {
     assertThatThrownBy(() -> sizer.size(bd("1"), bd("1"), bd("1"), bd("1"), bd("1"), bd("1")))
         .isInstanceOf(IllegalArgumentException.class);

@@ -55,6 +55,27 @@ class ReadyTradeBookTest {
   }
 
   @Test
+  void aBreakoutWithItsStopBetweenPriceAndTriggerWaitsForTheTrigger() {
+    // ADR-0053, from 11 Dec 2026: sell below 3654 with the stop at 3664, armed at 3673.
+    book.arm("XAUTUSD", 1, List.of(shortAt(3654, 3664, 3647.5)), 8, 3673);
+
+    assertThat(book.onPrice("XAUTUSD", 3672)).as("not stopped: never was below the stop").isEmpty();
+    assertThat(book.waiting("XAUTUSD")).hasSize(1);
+    assertThat(book.onPrice("XAUTUSD", 3660)).isEmpty();
+    assertThat(book.onPrice("XAUTUSD", 3653.5)).hasSize(1);
+    assertThat(repository.status.values()).containsExactly(ReadyTradeStatus.FIRED);
+  }
+
+  @Test
+  void aBuyBreakoutArmedBelowItsStopWaitsForTheTrigger() {
+    book.arm("XAUTUSD", 1, List.of(longAt(3708, 3700.5, 3713)), 8, 3697.83);
+
+    assertThat(book.onPrice("XAUTUSD", 3697)).isEmpty();
+    assertThat(book.waiting("XAUTUSD")).hasSize(1);
+    assertThat(book.onPrice("XAUTUSD", 3708)).hasSize(1);
+  }
+
+  @Test
   void anIdeaExpires() {
     book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), 8, 4005);
     clock.now = T.plus(Duration.ofMinutes(31));
@@ -84,6 +105,12 @@ class ReadyTradeBookTest {
   private static ReadyTrade longAt(double trigger, double stop, double target1) {
     return new ReadyTrade(
         Direction.LONG, SetupType.BREAKOUT, 3, trigger, stop, target1, 0, 0, 30, "test");
+  }
+
+  /** A short idea valid for 30 minutes. */
+  private static ReadyTrade shortAt(double trigger, double stop, double target1) {
+    return new ReadyTrade(
+        Direction.SHORT, SetupType.BREAKOUT, 3, trigger, stop, target1, 0, 0, 30, "test");
   }
 
   /** A clock the test moves. */

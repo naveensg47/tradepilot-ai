@@ -128,6 +128,43 @@ class TradeFlowIT {
     mvc.perform(get("/api/v1/autopilot/trades/" + saved.id()).header("Authorization", bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.events[0].type").value("FILLED"));
+
+    // ADR-0053: an entry that expired unfilled uses up none of the day's trades; a part fill does.
+    insertEndedEntry(user, 9002, "EXPIRED", 0);
+    insertEndedEntry(user, 9003, "CANCELLED", 0);
+    assertThat(ledger.entriesSince(user, now.minusSeconds(5))).isEqualTo(1);
+    insertEndedEntry(user, 9004, "EXPIRED", 3);
+    assertThat(ledger.entriesSince(user, now.minusSeconds(5))).isEqualTo(2);
+  }
+
+  /** Inserts a decision, its passed check and a trade that ended with this status. */
+  private void insertEndedEntry(UUID user, long decisionId, String status, int filled) {
+    jdbc.update(
+        "INSERT INTO analysis_run (id, symbol, timeframe, candle_open_time, decided_at,"
+            + " close_price, outcome, skip_reason) VALUES (?, 'BTCUSD', '1h',"
+            + " now() - (? * interval '1 hour'), now(), 96000, 'SKIPPED', 'TEST')",
+        decisionId,
+        decisionId);
+    Long checkId =
+        jdbc.queryForObject(
+            "INSERT INTO pre_trade_check (decision_id, user_id, allowed, state, vetoes,"
+                + " allowed_risk_pct, checked_at, trading_mode) VALUES (?, ?, true, 'ACTIVE', '[]',"
+                + " 0.5, now(), 'EXCHANGE') RETURNING id",
+            Long.class,
+            decisionId,
+            user);
+    jdbc.update(
+        "INSERT INTO trade (pre_trade_check_id, decision_id, user_id, symbol, direction, status,"
+            + " client_order_id, contracts, filled_contracts, planned_entry, stop_price,"
+            + " take_profit_price, risk_pct, entry_expires_at, created_at, updated_at)"
+            + " VALUES (?, ?, ?, 'BTCUSD', 'LONG', ?, ?, 5, ?, 96000, 95000, 99000, 0.5, now(),"
+            + " now(), now())",
+        checkId,
+        decisionId,
+        user,
+        status,
+        "tp-" + checkId,
+        filled);
   }
 
   @Test

@@ -73,11 +73,16 @@ public class PaperTradeLedger implements TradeLedger {
         .single();
   }
 
-  /** {@inheritDoc} */
+  /**
+   * {@inheritDoc} A paper signal whose entry was never reached (EXPIRED) is not counted (ADR-0053).
+   */
   @Override
   public int entriesSince(UUID userId, Instant since) {
     Integer count =
-        jdbc.sql("SELECT count(*)" + ALLOWED + " AND c.checked_at >= :since")
+        jdbc.sql(
+                "SELECT count(*)"
+                    + ALLOWED
+                    + " AND s.status <> 'EXPIRED' AND c.checked_at >= :since")
             .param("user", userId)
             .param("since", utc(since))
             .query(Integer.class)
