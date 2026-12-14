@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DecisionSummary } from '../api/insightsTypes'
-import { rightNow } from './whyNoTrades'
+import { CHECK_LABELS, rightNow } from './whyNoTrades'
 
 /** A skipped decision with a reason and its detail. */
 function skipped(symbol: string, skipReason: string, headline: string): DecisionSummary {
@@ -44,5 +44,11 @@ describe('rightNow', () => {
   it('stays silent when the newest decision was about the chart itself', () => {
     expect(rightNow([skipped('BTCUSD', 'NO_CODE_SETUP', 'No setup')], 'BTCUSD')).toBeNull()
     expect(rightNow([], 'XAUTUSD')).toBeNull()
+  })
+})
+
+describe('CHECK_LABELS', () => {
+  it('names the shared risk veto in plain words', () => {
+    expect(CHECK_LABELS.SHARED_RISK).toBe('Same bet as an open trade (shared risk used up)')
   })
 })
