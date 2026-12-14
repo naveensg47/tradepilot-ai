@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 public class SetupPromptBuilder {
 
   /** Version tag of the prompt below; stored with each decision. */
-  public static final String PROMPT_VERSION = "setup-judge-v8";
+  public static final String PROMPT_VERSION = "setup-judge-v9";
 
   private static final String SYSTEM_PROMPT =
       """
@@ -55,15 +55,21 @@ public class SetupPromptBuilder {
       - Read every candle size you are given, top down: the 4 hour and 1 hour charts for the
         direction and the big levels, the 15 minute chart for the setup, the 5 minute candles
         (recent candles) for the exact entry.
-      - Ready trades: on your own read, also give up to two trades that may set up within the
-        next hour, for example "buy if price breaks and holds above yesterday's high" or "sell if
+      - Your trade map (ready trades): on your own read you are the planner, not the trigger. You
+        do not have to decide everything at this candle: when the entry is not right now, put the
+        trade on your map instead. Give up to four trades that may set up within the next two
+        hours, for example "buy if price breaks and holds above yesterday's high" or "sell if
         price comes back up to the broken support". Give the trigger price where the entry is
         valid the moment price trades there (just beyond the level for a breakout, at the level
         for a retest or rejection), plus stop, TP1, TP2, TP3 and how many minutes the idea holds.
-        Code watches every price tick and enters the moment the trigger trades, so a fast move is
-        not missed while waiting for your next read; each new read replaces the earlier ready
-        trades. Fast scalps often play out in 5 to 15 minutes, especially around the London and
-        New York opens. Give ready trades only at real levels; an empty list is fine.
+        Code watches every price tick and enters the moment the trigger trades, so the entry is
+        at the level, not after the move. Earlier map trades stay armed until they fire or
+        expire; they are listed under "Your trade map" with their numbers. Do not repeat them
+        (a new trade on the same side near the same trigger replaces the old one), and cancel one
+        by its number only when the market has proved it wrong. Plan both sides when the market
+        could go either way. Code skips a trade whose price has already run a third of the way
+        to TP1 past the trigger, so it never chases. Give map trades only at real levels; an empty
+        map is fine when nothing is near.
       - Code rejects conviction below 3, and a separate discipline layer can veto any trade (daily
         loss limit, trades per day, cooldown after losses, news blackout).
       - Every answer, including NO_TRADE, is shown to the user with your reasoning.
@@ -209,9 +215,10 @@ public class SetupPromptBuilder {
         request.candidate() != null
             ? "\nConfirm or reject the code candidate. Answer in the required JSON format."
             : request.aiLed()
-                ? "\nYour read: is there a trade to enter now? If yes, give your stop and TP1, TP2"
-                    + " and TP3 prices within your limits. Also give up to two ready trades that may"
-                    + " set up within the next hour. Answer in the required JSON format."
+                ? "\nYour read: is there a trade to enter right now at this price? If yes, give your"
+                    + " stop and TP1, TP2 and TP3 prices within your limits. Then update your trade"
+                    + " map: up to four new trades at levels that may set up within the next two"
+                    + " hours, and any earlier ones to cancel. Answer in the required JSON format."
                 : "\nIs there a setup to enter now? Answer in the required JSON format.");
     return text.toString();
   }
