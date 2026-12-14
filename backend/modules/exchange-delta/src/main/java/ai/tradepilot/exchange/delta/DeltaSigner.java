@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.Clock;
 import java.util.HexFormat;
+import java.util.function.Supplier;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -20,7 +21,7 @@ public class DeltaSigner {
 
   private static final String HMAC_ALGORITHM = "HmacSHA256";
 
-  private final DeltaCredentials credentials;
+  private final Supplier<DeltaCredentials> credentials;
   private final Clock clock;
 
   /**
@@ -28,13 +29,24 @@ public class DeltaSigner {
    * @param clock time source, injectable for tests
    */
   public DeltaSigner(DeltaCredentials credentials, Clock clock) {
+    this(() -> credentials, clock);
+  }
+
+  /**
+   * Signs with whatever key the supplier returns at the time of each request, so a key saved in
+   * Settings takes effect at once (ADR-0057).
+   *
+   * @param credentials supplies the current key pair
+   * @param clock time source, injectable for tests
+   */
+  public DeltaSigner(Supplier<DeltaCredentials> credentials, Clock clock) {
     this.credentials = credentials;
     this.clock = clock;
   }
 
   /** Returns {@code true} if credentials are available for signing. */
   public boolean canSign() {
-    return credentials.isConfigured();
+    return credentials.get().isConfigured();
   }
 
   /**
@@ -48,13 +60,13 @@ public class DeltaSigner {
    * @throws IllegalStateException if credentials are not configured
    */
   public SignedHeaders sign(String method, String path, String queryString, String body) {
-    if (!canSign()) {
+    DeltaCredentials key = credentials.get();
+    if (!key.isConfigured()) {
       throw new IllegalStateException("Delta API credentials are not configured");
     }
     String timestamp = Long.toString(clock.instant().getEpochSecond());
     String prehash = method + timestamp + path + queryString + body;
-    return new SignedHeaders(
-        credentials.apiKey(), timestamp, hmacSha256Hex(credentials.apiSecret(), prehash));
+    return new SignedHeaders(key.apiKey(), timestamp, hmacSha256Hex(key.apiSecret(), prehash));
   }
 
   /**
