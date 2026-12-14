@@ -227,6 +227,89 @@ class BracketOrderPlacerTest {
     verify(exchange, never()).placeOrder(any());
   }
 
+  @Test
+  void retriesAFailedBalanceReadInsteadOfSkippingTheTrade() {
+    // ADR-0053: four trades were skipped on 11 Dec 2026 by one failed balance read each.
+    when(exchange.getBalance("USD"))
+        .thenThrow(new IllegalStateException("503"))
+        .thenReturn(new BigDecimal("10000"));
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
+
+    ManagedTrade trade = noPausePlacer().place(longSignal(), 41, USER, bd("0.5"), FIVE).get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(trade.contracts()).isEqualTo(50);
+  }
+
+  @Test
+  void usesARecentBalanceWhenDeltaDoesNotAnswer() {
+    WalletEquity wallet =
+        new WalletEquity(exchange, TradingProperties.defaults(), clock, Duration.ZERO);
+    wallet.fresh(); // read a minute ago by the discipline check, say
+    when(exchange.getBalance("USD")).thenThrow(new IllegalStateException("503"));
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
+
+    ManagedTrade trade =
+        placerWith(wallet, TradingProperties.defaults())
+            .place(longSignal(), 41, USER, bd("0.5"), FIVE)
+            .get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(trade.equityAtEntry()).isEqualByComparingTo("10000");
+  }
+
+  @Test
+  void stillSkipsWhenNoBalanceWasEverRead() {
+    when(exchange.getBalance("USD")).thenThrow(new IllegalStateException("503"));
+
+    ManagedTrade trade = noPausePlacer().place(longSignal(), 41, USER, bd("0.5"), FIVE).get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
+    assertThat(trade.note()).contains("balance");
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  @Test
+  void leavesRoomForTheMarginOfTradesAlreadyOpen() {
+    // ADR-0053: Delta refused a gold order (insufficient_margin) while a Bitcoin trade was open.
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.FILLED));
+    placer.place(longSignal(), 41, USER, bd("0.5"), FIVE); // 50 contracts open = 4,800 notional
+
+    ManagedTrade second = placer.place(longSignal(), 42, USER, bd("10"), FIVE).get();
+
+    // 10% risk would be 1,000 contracts; usable margin 90% of 10,000 = 9,000, minus 960 held by
+    // the open trade at 5x = 8,040, x 5 = 40,200 notional / 96 per contract = 418 contracts.
+    assertThat(second.contracts()).isEqualTo(418);
+  }
+
+  @Test
+  void skipsWhenOpenTradesHoldAllTheMargin() {
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.FILLED));
+    placer.place(longSignal(), 41, USER, bd("100"), FIVE); // fills the whole usable margin
+
+    ManagedTrade second = placer.place(longSignal(), 42, USER, bd("0.5"), FIVE).get();
+
+    assertThat(second.status()).isEqualTo(TradeStatus.REJECTED);
+    assertThat(second.note()).contains("margin");
+  }
+
+  /** The placer with a wallet that retries without pausing. */
+  private BracketOrderPlacer noPausePlacer() {
+    return placerWith(
+        new WalletEquity(exchange, TradingProperties.defaults(), clock, Duration.ZERO),
+        TradingProperties.defaults());
+  }
+
+  /** A placer with this wallet and settings. */
+  private BracketOrderPlacer placerWith(WalletEquity wallet, TradingProperties properties) {
+    return new BracketOrderPlacer(
+        exchange, trades, new PositionSizer(), wallet, prices, properties, clock);
+  }
+
+  private static BigDecimal bd(String value) {
+    return new BigDecimal(value);
+  }
+
   /** A long BTC plan: entry 96,000, stop 95,000 (1R = 1,000), target 99,000 (3R). */
   static Decision longSignal() {
     TradeLevels levels =
@@ -318,6 +401,8 @@ class BracketOrderPlacerTest {
         d.equityCacheFor(),
         d.requireExchangeStop(),
         false,
-        d.maxPriceGapPct());
+        d.maxPriceGapPct(),
+        d.balanceFallbackFor(),
+        d.marginUse());
   }
 }

@@ -20,6 +20,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     before sending it, keeping its distances in points (ADR-0034)
  * @param maxPriceGapPct skip the trade when the exchange's price is further than this from the
  *     analysed close, in percent (the testnet price is then not following the real market)
+ * @param balanceFallbackFor when Delta does not answer the balance read just before an order, a
+ *     balance read this recently is used instead of skipping the trade (ADR-0053)
+ * @param marginUse share of the balance that may back open positions as margin; the rest is a
+ *     cushion for fees and price moves, so Delta does not refuse with insufficient_margin
+ *     (ADR-0053)
  */
 @ConfigurationProperties("tradepilot.trading")
 public record TradingProperties(
@@ -30,7 +35,9 @@ public record TradingProperties(
     @DefaultValue("30s") Duration equityCacheFor,
     @DefaultValue("true") boolean requireExchangeStop,
     @DefaultValue("true") boolean alignToExchangePrice,
-    @DefaultValue("0.5") BigDecimal maxPriceGapPct) {
+    @DefaultValue("0.5") BigDecimal maxPriceGapPct,
+    @DefaultValue("15m") Duration balanceFallbackFor,
+    @DefaultValue("0.9") BigDecimal marginUse) {
 
   /** Returns the defaults, for tests. */
   public static TradingProperties defaults() {
@@ -42,6 +49,8 @@ public record TradingProperties(
         Duration.ofSeconds(30),
         true,
         true,
-        new BigDecimal("0.5"));
+        new BigDecimal("0.5"),
+        Duration.ofMinutes(15),
+        new BigDecimal("0.9"));
   }
 }

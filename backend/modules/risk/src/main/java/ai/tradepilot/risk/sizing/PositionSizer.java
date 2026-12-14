@@ -39,12 +39,41 @@ public class PositionSizer {
       BigDecimal equity,
       BigDecimal riskPct,
       BigDecimal maxLeverage) {
+    return size(entry, stop, contractValue, equity, riskPct, maxLeverage, equity);
+  }
+
+  /**
+   * Computes the size of one trade when only part of the balance is free to back it as margin
+   * (ADR-0053): risk is still a share of the whole balance, but the leverage cap is applied to the
+   * free margin, so the order fits next to the positions already open.
+   *
+   * @param entry planned entry price
+   * @param stop stop-loss price
+   * @param contractValue underlying quantity of one contract (for example 0.001 BTC)
+   * @param equity account equity in quote currency
+   * @param riskPct percent of equity to risk, for example 0.5
+   * @param maxLeverage largest allowed notional as a multiple of the free margin
+   * @param freeMargin balance free to back this trade; zero or less gives zero contracts
+   * @return the size; zero contracts when even one contract would exceed the budget
+   * @throws IllegalArgumentException for non-positive inputs or a stop equal to the entry
+   */
+  public PositionSize size(
+      BigDecimal entry,
+      BigDecimal stop,
+      BigDecimal contractValue,
+      BigDecimal equity,
+      BigDecimal riskPct,
+      BigDecimal maxLeverage,
+      BigDecimal freeMargin) {
     requirePositive(entry, "entry");
     requirePositive(stop, "stop");
     requirePositive(contractValue, "contractValue");
     requirePositive(equity, "equity");
     requirePositive(riskPct, "riskPct");
     requirePositive(maxLeverage, "maxLeverage");
+    if (freeMargin == null) {
+      throw new IllegalArgumentException("freeMargin is required");
+    }
     BigDecimal riskPerContract = entry.subtract(stop).abs().multiply(contractValue);
     if (riskPerContract.signum() == 0) {
       throw new IllegalArgumentException("stop must differ from entry");
@@ -53,10 +82,12 @@ public class PositionSizer {
     long byRisk = budget.divide(riskPerContract, 0, RoundingMode.DOWN).longValueExact();
     BigDecimal notionalPerContract = contractValue.multiply(entry);
     long byLeverage =
-        equity
-            .multiply(maxLeverage)
-            .divide(notionalPerContract, 0, RoundingMode.DOWN)
-            .longValueExact();
+        freeMargin.signum() <= 0
+            ? 0
+            : freeMargin
+                .multiply(maxLeverage)
+                .divide(notionalPerContract, 0, RoundingMode.DOWN)
+                .longValueExact();
     long contracts = Math.min(byRisk, byLeverage);
     BigDecimal notional = notionalPerContract.multiply(BigDecimal.valueOf(contracts));
     return new PositionSize(
