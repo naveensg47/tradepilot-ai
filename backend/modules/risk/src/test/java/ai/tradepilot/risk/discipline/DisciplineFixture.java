@@ -10,6 +10,9 @@ import ai.tradepilot.context.calendar.EventImpact;
 import ai.tradepilot.marketdata.health.FeedHealth;
 import ai.tradepilot.marketdata.health.FeedHealthState;
 import ai.tradepilot.marketdata.health.LatencyWatchdog;
+import ai.tradepilot.risk.sleep.InMemorySleepModeRepository;
+import ai.tradepilot.risk.sleep.SleepMode;
+import ai.tradepilot.risk.sleep.SleepProperties;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,6 +42,7 @@ abstract class DisciplineFixture {
   final LatencyWatchdog watchdog = mock(LatencyWatchdog.class);
   final MovableClock clock = new MovableClock(NOW);
   final Map<UUID, String> syncProblems = new HashMap<>();
+  final InMemorySleepModeRepository sleepRepository = new InMemorySleepModeRepository();
   DisciplineEngine engine;
 
   @BeforeEach
@@ -53,6 +57,7 @@ abstract class DisciplineFixture {
             calendar,
             watchdog,
             user -> Optional.ofNullable(syncProblems.get(user)),
+            new SleepMode(sleepRepository, SleepProperties.defaults(), clock),
             DisciplineProperties.defaults(),
             clock);
   }
