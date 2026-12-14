@@ -26,6 +26,7 @@ const NAV_ITEMS = [
     icon: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.5 1 2.5h6c0-1 .4-1.9 1-2.5A6 6 0 0 0 12 3z',
   },
   { to: '/strategies', label: 'Strategies', icon: 'M4 20h16M7 16V9M12 16V5M17 16v-4' },
+  { to: '/reports', label: 'Reports', icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 17v-3M12 17v-6M15 17v-4' },
   {
     to: '/settings',
     label: 'Settings',
