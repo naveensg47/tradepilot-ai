@@ -234,6 +234,23 @@ bot. **`Forbidden: bot was blocked by the user`:** unblock the bot in Telegram.
 If the token ever leaks, send `/revoke` to @BotFather, pick the bot, and put the new token in
 `.env`.
 
+### d. Phone commands: /status and /panic (ADR-0051)
+Nothing extra to set up: the same bot listens for your commands. The log shows
+`Telegram phone commands listening`. In your chat with the bot, tap the menu button (or type `/`):
+- `/status`: is the autopilot on, today's result, what is open on Delta.
+- `/panic`: shows what is open and a **Yes, close everything** button that works once, for 60
+  seconds. Yes closes every open trade at market, cancels every order and keeps trading off until
+  you resume in the app (it restarts at midnight). **No, keep trading** changes nothing.
+
+Only your own private chat with the bot (the chat id above) is obeyed; anyone else gets no
+answer. Two things to know:
+- **Find your chat id (step b) before starting the backend.** Once the app runs it reads the
+  bot's messages itself, so `getUpdates` in the browser shows an empty list.
+- **Run one copy of the backend at a time.** Telegram lets only one program read a bot; a second
+  one logs `HTTP 409 ... Another copy of the app is reading this bot`.
+
+To switch commands off but keep alerts: `TRADEPILOT_TELEGRAM_COMMANDS_ENABLED=false` in `.env`.
+
 ## Coming in later phases (details added when needed)
 - **AWS** credentials, KMS key and Secrets Manager (deployment and user key encryption).
 - **Google OAuth client** (sign-in).
