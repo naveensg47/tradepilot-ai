@@ -32,7 +32,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(
-    properties = "tradepilot.security.two-factor.key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+    properties = {"tradepilot.trading.exchange-owner-id=00000000-0000-0000-0000-000000000001",
+      "tradepilot.security.two-factor.key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
 @AutoConfigureMockMvc
 @Import(PostgresTestContainer.class)
 class ExchangeKeyFlowIT {
@@ -51,6 +52,7 @@ class ExchangeKeyFlowIT {
   @Test
   void saveCheckUseAndRemove() throws Exception {
     mvc.perform(json(post("/api/v1/auth/signup"), CREDENTIALS)).andExpect(status().isCreated());
+    jdbc.sql("UPDATE app_user SET id = '00000000-0000-0000-0000-000000000001' WHERE email = 'keys@example.com'").update();
     String login =
         mvc.perform(json(post("/api/v1/auth/login"), CREDENTIALS))
             .andReturn()
