@@ -394,6 +394,14 @@ tradepilot:
       chat-id: ${TELEGRAM_CHAT_ID:}
     # In sleep mode a Delta or price problem must last this long before it wakes the trader.
     asleep-outage-min-duration: 5m
+    # Chart picture with "trade opened" and "trade closed" alerts (ADR-0065): stored candles with
+    # entry, stop, targets 1-3 and exit. Bigger candles are used when a trade is too long to fit.
+    chart:
+      enabled: ${TRADEPILOT_ALERT_CHARTS_ENABLED:true}
+      bars-before: 48
+      max-bars: 160
+      width: 1200
+      height: 675
     # Weekly "what if" report on Telegram (ADR-0058), in the zone above; switchable in Settings.
     what-if-cron: "0 0 20 * * SUN"
     # Phone commands (ADR-0051): /status and /panic from the same chat. Only that private chat is
