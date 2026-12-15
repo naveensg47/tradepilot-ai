@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -59,6 +60,9 @@ public class BracketOrderPlacer {
   private final LivePriceBook prices;
   private final TradingProperties properties;
   private final Clock clock;
+
+  @Value("${tradepilot.trading.exchange-owner-id:}")
+  UUID exchangeOwnerId;
 
   /**
    * @param exchange the trading venue
@@ -109,6 +113,10 @@ public class BracketOrderPlacer {
    */
   public Optional<ManagedTrade> place(
       Decision decision, long checkId, UUID userId, BigDecimal riskPct, BigDecimal maxLeverage) {
+    if (!userId.equals(exchangeOwnerId)) {
+      log.warn("Exchange placement refused for non-owner {}", userId);
+      return Optional.empty();
+    }
     TradeSignal signal = decision.signal();
     Alignment alignment = align(decision);
     TradeLevels levels = signal.levels();
