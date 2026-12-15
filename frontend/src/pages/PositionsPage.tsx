@@ -28,6 +28,7 @@ import {
   tradeResult,
   tradeTone,
 } from '../lib/trades'
+import { SetupGradeBadge } from '../components/SetupGradeBadge'
 
 /** Colour of a trade's status pill; finished trades are grey. */
 const STATUS_CLASS = {
@@ -254,6 +255,7 @@ function TradeRow({ trade, now }: { trade: Trade; now: number }) {
         >
           {TRADE_STATUS_LABELS[trade.status]}
         </span>
+        <SetupGradeBadge grade={trade.setupGrade} />
         {trade.status === 'OPEN' && trade.plan && (
           <span className="rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-xs text-sky-200">
             {STAGE_LABELS[trade.plan.stage]}

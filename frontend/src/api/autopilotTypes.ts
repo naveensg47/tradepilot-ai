@@ -4,6 +4,8 @@
  * They mirror the Java records in backend/modules/api/autopilot.
  */
 
+import type { SetupGrade } from '../lib/setupGrade'
+
 /** Discipline state of the account (HLD "Discipline states"). Only ACTIVE opens new trades. */
 export type DisciplineState =
   'ACTIVE' | 'COOLDOWN' | 'BLACKOUT' | 'PAUSED' | 'LOCKED_FOR_DAY' | 'KILLED'
@@ -90,6 +92,8 @@ export interface PreTradeCheck {
   checkedAt: string
   /** PAPER: taken as practice. EXCHANGE: sent to Delta as a real (testnet) order. */
   mode: TradingMode
+  /** A_PLUS (full size) or STANDARD (half size), ADR-0064; absent on older checks. */
+  setupGrade?: SetupGrade | null
 }
 
 /** One discipline limit (GET /api/v1/discipline). Numbers are decimal strings. */
@@ -220,6 +224,8 @@ export interface Trade {
   closedAt: string | null
   /** The trade manager's plan, once the entry has filled. */
   plan: TradePlan | null
+  /** A_PLUS (full size) or STANDARD (half size), ADR-0064; absent on older trades. */
+  setupGrade?: SetupGrade | null
 }
 
 /** POST /api/v1/autopilot/trades/{id}/close. */

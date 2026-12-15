@@ -22,6 +22,7 @@ import {
 } from '../lib/discipline'
 import { formatAge, formatDelay } from '../lib/format'
 import { formatSignedUsd } from '../lib/money'
+import { SetupGradeBadge } from '../components/SetupGradeBadge'
 
 /**
  * Autopilot (/autopilot): is the autopilot allowed to trade right now, and if not, why and until
@@ -310,6 +311,7 @@ function CheckRow({ check, now }: { check: PreTradeCheck; now: number }) {
               : 'Taken (practice)'
             : 'Blocked'}
         </span>
+        {check.taken && <SetupGradeBadge grade={check.setupGrade} />}
         <span className="ml-auto text-xs text-slate-500">{formatAge(check.checkedAt, now)}</span>
       </div>
       {!check.taken && (
