@@ -19,9 +19,10 @@ import java.util.Map;
  *       EMA.
  *   <li>{@code MEAN_REVERSION(level)}: RSI(14) climbs back above {@code level} (long) or falls back
  *       below {@code 100 - level} (short).
- *   <li>{@code SWEEP_RECLAIM(lookback)} (ADR-0067): the candle's low runs below the lowest low of the
- *       previous {@code lookback} candles (where stop orders sit) and the candle closes back above
- *       that low as a green candle: the sweep failed. Shorts mirror it above the highest high.
+ *   <li>{@code SWEEP_RECLAIM(lookback)} (ADR-0067): the candle's low runs below the lowest low of
+ *       the previous {@code lookback} candles (where stop orders sit) and the candle closes back
+ *       above that low as a green candle: the sweep failed. Shorts mirror it above the highest
+ *       high.
  *   <li>{@code TREND_DIP(trend, level)} (ADR-0067): the close is above the {@code trend} EMA and
  *       RSI(14) climbs back above {@code level} after a dip below it: a short pullback inside an
  *       uptrend is over. Shorts mirror it below the EMA with {@code 100 - level}.

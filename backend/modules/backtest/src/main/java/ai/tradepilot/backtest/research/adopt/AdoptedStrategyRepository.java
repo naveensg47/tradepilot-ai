@@ -5,6 +5,7 @@ import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Storage of adopted strategies. */
@@ -61,4 +62,21 @@ public interface AdoptedStrategyRepository {
    * @return the adoptions, empty when none is in use
    */
   List<AdoptedStrategy> newestInForce(String symbol, TradingStyle style);
+
+  /**
+   * The search result an adoption was made from: its rules and the results that justified it
+   * (ADR-0067 compares fresh results with them).
+   *
+   * @param userId owner
+   * @param id adoption id
+   * @return the stored result, empty when there is no such adoption
+   */
+  Optional<CandidateResult> justification(UUID userId, long id);
+
+  /**
+   * Accounts with at least one adoption in use, for the daily health check (ADR-0067).
+   *
+   * @return account ids
+   */
+  List<UUID> usersWithActive();
 }

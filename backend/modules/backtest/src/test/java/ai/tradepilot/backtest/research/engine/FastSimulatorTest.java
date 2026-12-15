@@ -205,8 +205,7 @@ class FastSimulatorTest {
   void fundingIsChargedForEverySettlementTheTradeIsOpenOver() {
     // 0.1% per settlement on a 1000 entry is 1 point; 15-minute candles from midnight UTC, so a
     // trade entered at 00:15 and still open at 08:15 crosses the 08:00 settlement once.
-    CostModel funded =
-        new CostModel(0, 0, 0, 0, 0, 0, 0, FundingRates.flat(0.001, 8 * 3600));
+    CostModel funded = new CostModel(0, 0, 0, 0, 0, 0, 0, FundingRates.flat(0.001, 8 * 3600));
     double[][] rows = new double[34][];
     java.util.Arrays.fill(rows, flat(1000));
     ExitPlan longHold = new ExitPlan(100, 200, 0, 100);

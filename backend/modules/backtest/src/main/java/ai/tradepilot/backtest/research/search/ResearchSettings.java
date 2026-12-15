@@ -75,7 +75,8 @@ public record ResearchSettings(
           "tradepilot.research.training-folds must be 1-6 and stress-factor 1-5");
     }
     if (minEdgeConfidencePct < 50 || minEdgeConfidencePct > 99) {
-      throw new IllegalArgumentException("tradepilot.research.min-edge-confidence-pct must be 50-99");
+      throw new IllegalArgumentException(
+          "tradepilot.research.min-edge-confidence-pct must be 50-99");
     }
     costs = costs == null || costs.isEmpty() ? defaultCosts() : Map.copyOf(costs);
   }

@@ -12,9 +12,9 @@ import ai.tradepilot.backtest.research.engine.SimulatedTrade;
 import ai.tradepilot.backtest.research.engine.SliceStats;
 import ai.tradepilot.backtest.research.engine.TradingRules;
 import ai.tradepilot.backtest.research.regime.RegimeLabels;
-import ai.tradepilot.backtest.research.search.RobustnessReport.Check;
 import ai.tradepilot.backtest.research.search.ResearchSettings.PointGrid;
 import ai.tradepilot.backtest.research.search.ResearchSettings.StyleGrid;
+import ai.tradepilot.backtest.research.search.RobustnessReport.Check;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.PlaybookRegime;
@@ -224,7 +224,7 @@ public final class StrategySearch {
             for (Map<String, Integer> params : SetupRules.grid(family)) {
               byte[] raw = SetupRules.signals(family, params, ind);
               Map<Slot, byte[]> bySlot = new LinkedHashMap<>();
-              bySlot.put(Slot.ALL, labels == null ? raw : calmOnly(raw, labels));
+              bySlot.put(Slot.ALL, labels == null ? raw : RegimeLabels.calmOnly(raw, labels));
               if (parts) {
                 for (Slot slot : Slot.PARTS) {
                   byte[] masked =
@@ -294,8 +294,7 @@ public final class StrategySearch {
             });
           }
           if (parts) {
-            PlaybookResult playbook =
-                bestPlaybook(in, tf, replay, partPool, span, riskPct, tested);
+            PlaybookResult playbook = bestPlaybook(in, tf, replay, partPool, span, riskPct, tested);
             if (playbook != null) {
               stylePlaybooks.add(playbook);
             }
@@ -400,10 +399,8 @@ public final class StrategySearch {
     if (best == null) {
       return null;
     }
-    CandidateResult trendPart =
-        best[0] == null ? null : judge(in, best[0], replay, span, riskPct);
-    CandidateResult rangePart =
-        best[1] == null ? null : judge(in, best[1], replay, span, riskPct);
+    CandidateResult trendPart = best[0] == null ? null : judge(in, best[0], replay, span, riskPct);
+    CandidateResult rangePart = best[1] == null ? null : judge(in, best[1], replay, span, riskPct);
     List<SimulatedTrade> stressed =
         replay.run(bestSignals, bestExits, in.costs().stressed(settings.stressFactor()));
     int[] folds = folds(bestTrades, span, riskPct);
@@ -434,16 +431,6 @@ public final class StrategySearch {
     }
   }
 
-  /** Drops signals in choppy markets, which the live autopilot never trades (ADR-0015). */
-  private static byte[] calmOnly(byte[] signals, byte[] labels) {
-    byte[] out = new byte[signals.length];
-    for (int i = 0; i < signals.length; i++) {
-      MarketRegime regime = RegimeLabels.regime(labels[i]);
-      out[i] = regime == MarketRegime.CHAOTIC ? 0 : signals[i];
-    }
-    return out;
-  }
-
   /** Signals on candles closing in {@code [from, to)}: an upper bound on the trades there. */
   private static int count(byte[] signals, Bars bars, long from, long to) {
     int n = 0;
@@ -455,9 +442,14 @@ public final class StrategySearch {
     return n;
   }
 
-  /** The common window of an instrument's candle sizes, or {@code null} without enough data. */
+  /**
+   * The common window of an instrument's candle sizes, or {@code null} without enough data. It
+   * starts where the earliest candle size has warmed up (ADR-0067): a long candle size needs weeks
+   * more history before its indicators settle, and waiting for it would throw those weeks away for
+   * every short candle size too. A long candle size simply starts trading later in the window.
+   */
   private long[] window(SymbolInput in, List<TradingStyle> styles) {
-    long from = Long.MIN_VALUE;
+    long from = Long.MAX_VALUE;
     long to = Long.MIN_VALUE;
     boolean any = false;
     for (TradingStyle style : styles) {
@@ -471,7 +463,7 @@ public final class StrategySearch {
           continue;
         }
         any = true;
-        from = Math.max(from, bars.closeTime(WARM_UP - 1));
+        from = Math.min(from, bars.closeTime(WARM_UP - 1));
         to = Math.max(to, bars.closeTime(bars.size() - 1));
       }
     }
@@ -576,8 +568,7 @@ public final class StrategySearch {
           new Check(
               "NOT_A_LUCKY_SETTING",
               neighbourAvgR > 0,
-              "Nearby stop and target settings made %+.2fR a trade too"
-                  .formatted(neighbourAvgR)));
+              "Nearby stop and target settings made %+.2fR a trade too".formatted(neighbourAvgR)));
     }
     checks.add(
         new Check(
@@ -703,11 +694,11 @@ public final class StrategySearch {
       SymbolInput in, Scored s, Replay replay, Span span, double riskPct) {
     List<SimulatedTrade> stressed =
         replay.run(
-            s.signals(),
-            new ExitPlan[] {s.exit()},
-            in.costs().stressed(settings.stressFactor()));
-    int[] folds = s.folds() > 0 ? new int[] {s.profitableFolds(), s.folds()}
-        : folds(s.trades(), span, riskPct);
+            s.signals(), new ExitPlan[] {s.exit()}, in.costs().stressed(settings.stressFactor()));
+    int[] folds =
+        s.folds() > 0
+            ? new int[] {s.profitableFolds(), s.folds()}
+            : folds(s.trades(), span, riskPct);
     Judged j =
         judgeTrades(s.trades(), stressed, span, riskPct, s.neighbourAvgR(), folds[0], folds[1]);
     return new CandidateResult(

@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -104,6 +105,22 @@ public class JdbcAdoptedStrategyRepository implements AdoptedStrategyRepository 
         .param("symbol", symbol)
         .param("style", style.name())
         .query((rs, row) -> map(rs))
+        .list();
+  }
+
+  @Override
+  public Optional<CandidateResult> justification(UUID userId, long id) {
+    return jdbc.sql("SELECT strategy FROM adopted_strategy WHERE id = :id AND user_id = :user")
+        .param("id", id)
+        .param("user", userId)
+        .query((rs, row) -> json.readValue(rs.getString("strategy"), CandidateResult.class))
+        .optional();
+  }
+
+  @Override
+  public List<UUID> usersWithActive() {
+    return jdbc.sql("SELECT DISTINCT user_id FROM adopted_strategy WHERE retired_at IS NULL")
+        .query((rs, row) -> rs.getObject("user_id", UUID.class))
         .list();
   }
 

@@ -1,28 +1,13 @@
 package ai.tradepilot.backtest.research.search;
 
 import ai.tradepilot.analysis.setup.Bars;
-import ai.tradepilot.backtest.BacktestSettings;
-import ai.tradepilot.backtest.research.engine.CostModel;
-import ai.tradepilot.backtest.research.engine.FundingRates;
-import ai.tradepilot.backtest.research.engine.TradingRules;
-import ai.tradepilot.backtest.research.history.HistoryBackfill;
 import ai.tradepilot.backtest.research.history.HistoryCoverage;
 import ai.tradepilot.backtest.research.history.ResearchCandleRepository;
-import ai.tradepilot.backtest.research.regime.RegimeLabeller;
-import ai.tradepilot.common.domain.Candle;
-import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
-import ai.tradepilot.marketdata.InstrumentCatalog;
 import ai.tradepilot.marketdata.MarketDataProperties;
-import ai.tradepilot.risk.discipline.DisciplineProperties;
 import ai.tradepilot.risk.discipline.DisciplineSettings;
-import ai.tradepilot.risk.discipline.DisciplineSettingsService;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -56,9 +41,6 @@ public class StrategySearchService implements DisposableBean {
 
   private static final Logger log = LoggerFactory.getLogger(StrategySearchService.class);
 
-  /** Symbol prefix of an instrument's funding-rate history in the research history (ADR-0067). */
-  static final String FUNDING_PREFIX = "FUNDING:";
-
   /** Least time between two progress writes. */
   private static final long PROGRESS_EVERY_MS = 1000;
 
@@ -72,51 +54,31 @@ public class StrategySearchService implements DisposableBean {
 
   private final StrategySearchRepository searches;
   private final ResearchCandleRepository candles;
-  private final HistoryBackfill backfill;
-  private final InstrumentCatalog instruments;
+  private final ResearchInputs inputs;
   private final MarketDataProperties marketData;
-  private final DisciplineSettingsService discipline;
-  private final DisciplineProperties disciplineProperties;
-  private final BacktestSettings fees;
   private final ResearchSettings settings;
-  private final RegimeLabeller regimes;
   private final Clock clock;
 
   /**
    * @param searches stored searches
    * @param candles research candles
-   * @param backfill research history loader
-   * @param instruments tick sizes
+   * @param inputs builds candles, regime labels, costs and account rules for a replay
    * @param marketData followed instruments
-   * @param discipline the account's discipline limits
-   * @param disciplineProperties daily reset zone
-   * @param fees fee and slippage settings shared with backtests
    * @param settings search settings
-   * @param regimes labels each candle with the live regime classifier (ADR-0032)
    * @param clock time source
    */
   public StrategySearchService(
       StrategySearchRepository searches,
       ResearchCandleRepository candles,
-      HistoryBackfill backfill,
-      InstrumentCatalog instruments,
+      ResearchInputs inputs,
       MarketDataProperties marketData,
-      DisciplineSettingsService discipline,
-      DisciplineProperties disciplineProperties,
-      BacktestSettings fees,
       ResearchSettings settings,
-      RegimeLabeller regimes,
       Clock clock) {
     this.searches = searches;
     this.candles = candles;
-    this.backfill = backfill;
-    this.instruments = instruments;
+    this.inputs = inputs;
     this.marketData = marketData;
-    this.discipline = discipline;
-    this.disciplineProperties = disciplineProperties;
-    this.fees = fees;
     this.settings = settings;
-    this.regimes = regimes;
     this.clock = clock;
   }
 
@@ -228,6 +190,15 @@ public class StrategySearchService implements DisposableBean {
 
   /** Runs a search and records the outcome; never throws. */
   private void runSafely(UUID userId, long id, SearchRequest request) {
+    runSafely(userId, id, request, true);
+  }
+
+  /**
+   * Runs a search and records the outcome; never throws.
+   *
+   * @param release clear the one-at-a-time flag afterwards (the caller does it otherwise)
+   */
+  private void runSafely(UUID userId, long id, SearchRequest request, boolean release) {
     try {
       SearchResult result = run(userId, id, request);
       searches.finish(id, result, clock.instant());
@@ -244,6 +215,31 @@ public class StrategySearchService implements DisposableBean {
       log.error("Strategy search {} failed", id, e);
       searches.fail(id, plainError(e), clock.instant());
     } finally {
+      if (release) {
+        running.set(false);
+      }
+    }
+  }
+
+  /**
+   * Runs a search now, on the caller's thread, and stores it like any other (ADR-0067): the daily
+   * health check uses it to look for a replacement for an adopted strategy that stopped working.
+   *
+   * @param userId owner
+   * @param request what to search
+   * @return the finished search
+   * @throws SearchBusyException when another search is running
+   */
+  public StrategySearchRun runNow(UUID userId, SearchRequest request) {
+    SearchRequest resolved = resolve(request);
+    if (!running.compareAndSet(false, true)) {
+      throw new SearchBusyException();
+    }
+    try {
+      long id = searches.create(userId, resolved, clock.instant());
+      runSafely(userId, id, resolved, false);
+      return searches.find(userId, id).orElseThrow();
+    } finally {
       running.set(false);
     }
   }
@@ -254,41 +250,36 @@ public class StrategySearchService implements DisposableBean {
     Consumer<String> progress = throttled(id);
     int days = request.years() * 365;
     List<Timeframe> timeframes = timeframesFor(request.styles());
-    Instant now = clock.instant();
 
     List<HistoryCoverage> coverage = new ArrayList<>();
     for (String symbol : request.symbols()) {
       for (Timeframe tf : timeframes) {
-        coverage.add(backfill.ensure(symbol, tf, days, StrategySearch.WARM_UP, progress));
+        coverage.add(inputs.ensureHistory(symbol, tf, days, progress));
       }
     }
 
-    DisciplineSettings limits = discipline.view(userId).settings();
+    DisciplineSettings limits = inputs.limits(userId);
     double riskPct = limits.riskPct().doubleValue();
-    List<StrategySearch.SymbolInput> inputs = new ArrayList<>();
+    List<StrategySearch.SymbolInput> symbolInputs = new ArrayList<>();
     for (String symbol : request.symbols()) {
       progress.accept("Reading " + symbol + " candles");
       Map<Timeframe, Bars> bars = new EnumMap<>(Timeframe.class);
       Map<Timeframe, byte[]> labels = new EnumMap<>(Timeframe.class);
       for (Timeframe tf : timeframes) {
-        Instant from =
-            now.minus(days, ChronoUnit.DAYS)
-                .minus(tf.duration().multipliedBy(StrategySearch.WARM_UP));
-        List<Candle> history = candles.findRange(symbol, tf, from, now);
-        bars.put(tf, Bars.of(symbol, tf, history));
-        progress.accept("Labelling " + symbol + " " + tf.code() + " markets");
-        labels.put(tf, regimes.label(tf, history));
+        ResearchInputs.Labelled history = inputs.labelled(symbol, tf, days, progress);
+        bars.put(tf, history.bars());
+        labels.put(tf, history.labels());
       }
-      inputs.add(
+      symbolInputs.add(
           new StrategySearch.SymbolInput(
               symbol,
               bars,
-              costs(instruments.get(symbol), funding(symbol, days, progress)),
-              rules(symbol, limits),
+              inputs.costs(symbol, days, progress),
+              inputs.rules(symbol, limits),
               labels));
     }
     StrategySearch.Outcome outcome =
-        new StrategySearch(settings).run(inputs, request.styles(), riskPct, progress);
+        new StrategySearch(settings).run(symbolInputs, request.styles(), riskPct, progress);
     return new SearchResult(
         coverage,
         outcome.windows(),
@@ -307,83 +298,6 @@ public class StrategySearchService implements DisposableBean {
         .distinct()
         .sorted()
         .toList();
-  }
-
-  /**
-   * The instrument's costs (ADR-0067): its own fee rates where configured (else the backtest's),
-   * tax, slippage, spread, fast-market stop slippage, the target fill rule and funding.
-   *
-   * @param instrument the instrument, for its tick size
-   * @param funding its funding
-   * @return costs
-   */
-  CostModel costs(Instrument instrument, FundingRates funding) {
-    ResearchSettings.SymbolCosts c = settings.costsFor(instrument.symbol());
-    double tick = instrument.tickSize().doubleValue();
-    return new CostModel(
-        fraction(c.makerFeePct() != null ? c.makerFeePct() : fees.makerFeePct()),
-        fraction(c.takerFeePct() != null ? c.takerFeePct() : fees.takerFeePct()),
-        fraction(fees.feeTaxPct()),
-        tick * fees.slippageTicks(),
-        c.spreadPoints().doubleValue(),
-        c.stopSlipAtr(),
-        tick * c.targetThroughTicks(),
-        funding);
-  }
-
-  /**
-   * The instrument's real funding history from the exchange (ADR-0067), stored like candles under
-   * {@code FUNDING:<symbol>}; when it cannot be loaded, a flat fallback rate charged to both sides.
-   *
-   * @param symbol instrument
-   * @param days days of history wanted
-   * @param progress progress lines
-   * @return funding
-   */
-  FundingRates funding(String symbol, int days, Consumer<String> progress) {
-    ResearchSettings.SymbolCosts c = settings.costsFor(symbol);
-    long interval = c.fundingHours() * 3600L;
-    double fallback = fraction(c.fundingFallbackPct());
-    String fundingSymbol = FUNDING_PREFIX + symbol;
-    try {
-      backfill.ensure(fundingSymbol, Timeframe.H1, days, 0, progress);
-      Instant now = clock.instant();
-      List<Candle> rows =
-          candles.findRange(fundingSymbol, Timeframe.H1, now.minus(days + 1, ChronoUnit.DAYS), now);
-      long[] times = new long[rows.size()];
-      double[] rates = new double[rows.size()];
-      for (int i = 0; i < rows.size(); i++) {
-        times[i] = rows.get(i).openTime().getEpochSecond();
-        rates[i] = rows.get(i).close().doubleValue() / 100;
-      }
-      log.info("Funding history {}: {} hourly rate(s)", symbol, rows.size());
-      return new FundingRates(times, rates, fallback, interval);
-    } catch (RuntimeException e) {
-      log.warn(
-          "Funding history for {} unavailable ({}); charging a flat {}% per settlement",
-          symbol,
-          e.getMessage(),
-          c.fundingFallbackPct());
-      return FundingRates.flat(fallback, interval);
-    }
-  }
-
-  /** The account's limits as the replay needs them. */
-  private TradingRules rules(String symbol, DisciplineSettings limits) {
-    double dailyLossR =
-        limits.dailyLossPct().divide(limits.riskPct(), 4, RoundingMode.HALF_UP).doubleValue();
-    return new TradingRules(
-        limits.maxTradesPerDay(),
-        dailyLossR,
-        limits.lossStreak(),
-        limits.cooldownMinutes() * 60L,
-        disciplineProperties.resetZone(),
-        settings.weekendClosedSymbols().contains(symbol));
-  }
-
-  /** A percentage as a fraction. */
-  private static double fraction(BigDecimal pct) {
-    return pct.doubleValue() / 100;
   }
 
   /** Writes progress lines, at most one a second. */

@@ -22,6 +22,8 @@ public enum SetupFamily {
    * sweep failed (ADR-0067).
    */
   SWEEP_RECLAIM,
-  /** In a trend (close beyond a slow EMA), RSI recovers from a shallow dip against it (ADR-0067). */
+  /**
+   * In a trend (close beyond a slow EMA), RSI recovers from a shallow dip against it (ADR-0067).
+   */
   TREND_DIP
 }

@@ -90,7 +90,9 @@ class IndicatorCacheTest {
     rows[29] = TestBars.bar(1000, 1001, 985, 986); // breaks down and stays down: no reclaim
     byte[] s =
         SetupRules.signals(
-            SetupFamily.SWEEP_RECLAIM, Map.of("lookback", 20), new IndicatorCache(TestBars.of(rows)));
+            SetupFamily.SWEEP_RECLAIM,
+            Map.of("lookback", 20),
+            new IndicatorCache(TestBars.of(rows)));
 
     assertThat(s[28]).isEqualTo((byte) 1);
     assertThat(s[29]).isZero();
@@ -100,8 +102,7 @@ class IndicatorCacheTest {
   void trendDipNeedsTheTrendAndARecoveringRsi() {
     Bars bars = randomBars(800, 5);
     IndicatorCache ind = new IndicatorCache(bars);
-    byte[] s =
-        SetupRules.signals(SetupFamily.TREND_DIP, Map.of("trend", 50, "level", 40), ind);
+    byte[] s = SetupRules.signals(SetupFamily.TREND_DIP, Map.of("trend", 50, "level", 40), ind);
     double[] ema = ind.ema(50);
     double[] rsi = ind.rsi();
     for (int i = 1; i < s.length; i++) {
