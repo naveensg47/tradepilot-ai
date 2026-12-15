@@ -45,6 +45,12 @@ public enum AlertType {
       "outage",
       "Delta or price problems",
       "When new trades pause because Delta or live prices have a problem, and when it clears.",
+      true),
+  /** The daily check replaced or stopped an adopted strategy that stopped working (ADR-0067). */
+  STRATEGY_HEALTH(
+      "strategyHealth",
+      "Strategy check",
+      "When the morning check replaces or stops an adopted strategy that stopped working.",
       true);
 
   private final String key;

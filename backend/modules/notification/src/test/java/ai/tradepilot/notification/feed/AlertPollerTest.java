@@ -54,6 +54,28 @@ class AlertPollerTest {
   }
 
   @Test
+  void aReplacedStrategyIsAnnounced() {
+    poller.poll();
+    feed.strategyActions.add(
+        new StrategyHealthRow(
+            5,
+            "XAUTUSD",
+            "INTRADAY",
+            "REPLACED",
+            "EMA_CROSS {fast=9, slow=21} 15m, stop 8, target 12",
+            "Stopped working: loses clearly.",
+            "Replaced by TREND_DIP {level=35, trend=200} on 15m candles."));
+    poller.poll();
+
+    assertThat(channel.sent)
+        .singleElement()
+        .asString()
+        .contains("Strategy replaced")
+        .contains("intraday")
+        .contains("Replaced by TREND_DIP");
+  }
+
+  @Test
   void aTemporaryFailureIsRetriedThenGivenUpSoTheRestFlows() {
     poller.poll();
     feed.reviews.add(new ReviewRow(2, LocalDate.of(2026, 12, 13), "first"));

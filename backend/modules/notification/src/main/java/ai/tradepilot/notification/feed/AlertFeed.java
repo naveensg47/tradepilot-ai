@@ -64,6 +64,16 @@ public interface AlertFeed {
   List<ReviewRow> reviews(Cursor after, int limit);
 
   /**
+   * Health checks that replaced, stopped or suggested replacing an adopted strategy (ADR-0067); a
+   * playbook's parts checked together give one row.
+   *
+   * @param after cursor
+   * @param limit maximum rows
+   * @return rows, oldest first
+   */
+  List<StrategyHealthRow> strategyActions(Cursor after, int limit);
+
+  /**
    * The stored cursor of a source.
    *
    * @param source the source
