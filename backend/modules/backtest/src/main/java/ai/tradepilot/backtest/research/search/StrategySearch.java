@@ -7,10 +7,12 @@ import ai.tradepilot.analysis.setup.SetupRules;
 import ai.tradepilot.backtest.research.engine.CostModel;
 import ai.tradepilot.backtest.research.engine.ExitPlan;
 import ai.tradepilot.backtest.research.engine.FastSimulator;
+import ai.tradepilot.backtest.research.engine.Robustness;
 import ai.tradepilot.backtest.research.engine.SimulatedTrade;
 import ai.tradepilot.backtest.research.engine.SliceStats;
 import ai.tradepilot.backtest.research.engine.TradingRules;
 import ai.tradepilot.backtest.research.regime.RegimeLabels;
+import ai.tradepilot.backtest.research.search.RobustnessReport.Check;
 import ai.tradepilot.backtest.research.search.ResearchSettings.PointGrid;
 import ai.tradepilot.backtest.research.search.ResearchSettings.StyleGrid;
 import ai.tradepilot.common.domain.Timeframe;
@@ -51,6 +53,13 @@ import java.util.function.Consumer;
  * and only in sideways markets. The best few of each kind per candle size are combined into
  * playbooks, replayed together as one account, and the combination with the best training result is
  * judged on the unseen months like any strategy.
+ *
+ * <p><b>Realism and robustness (ADR-0067).</b> Replays pay the spread, fast-market stop slippage
+ * and funding, and a target fills only when the price trades through it. A strategy is ranked not
+ * by its own best setting but by a blend with its neighbouring stop and target settings (a lone
+ * lucky setting ranks low) and by how many consecutive parts of the training months it made money
+ * in. A "held up" verdict also needs the unseen months to stay positive with costs made {@code
+ * stressFactor} times worse, and a bootstrap of the unseen trades to be confident of the edge.
  */
 public final class StrategySearch {
 
@@ -65,6 +74,9 @@ public final class StrategySearch {
 
   private static final int CURVE_POINTS = 120;
   private static final double[] BREAK_EVEN_CHOICES = {0, 1.0};
+
+  /** Strategies kept per family before the robustness re-ranking picks the final few. */
+  private static final int SHORTLIST_FACTOR = 3;
 
   /** Signal strength tag of a playbook's trending part in a combined replay. */
   private static final byte TRENDING_TAG = 1;
@@ -165,6 +177,7 @@ public final class StrategySearch {
     List<PlaybookResult> playbooks = new ArrayList<>();
     int[] tested = {0};
     for (SymbolInput in : inputs) {
+      Map<Timeframe, Replay> replays = new HashMap<>();
       long[] window = window(in, styles);
       if (window == null) {
         progress.accept("Not enough history for " + in.symbol());
@@ -202,9 +215,12 @@ public final class StrategySearch {
           boolean parts = labels != null && settings.playbookParts() > 0;
           IndicatorCache ind = new IndicatorCache(bars);
           int start = Math.max(WARM_UP, bars.indexAtOrAfter(from - tf.duration().toSeconds()));
+          Replay replay = new Replay(bars, ind.atr(), start, in.costs(), in.rules());
+          replays.put(tf, replay);
           Map<Slot, List<Scored>> partPool = new HashMap<>();
           for (SetupFamily family : SetupFamily.values()) {
             Map<Slot, List<Scored>> familyBest = new HashMap<>();
+            Map<String, double[][]> plateau = new HashMap<>();
             for (Map<String, Integer> params : SetupRules.grid(family)) {
               byte[] raw = SetupRules.signals(family, params, ind);
               Map<Slot, byte[]> bySlot = new LinkedHashMap<>();
@@ -218,21 +234,27 @@ public final class StrategySearch {
                   }
                 }
               }
-              for (BigDecimal stop : points.stops()) {
-                for (BigDecimal target : points.targets()) {
+              int nStops = points.stops().size();
+              int nTargets = points.targets().size();
+              for (int si = 0; si < nStops; si++) {
+                for (int ti = 0; ti < nTargets; ti++) {
                   for (double be : BREAK_EVEN_CHOICES) {
                     ExitPlan exit =
                         new ExitPlan(
-                            stop.doubleValue(), target.doubleValue(), be, grid.timeStopBars());
+                            points.stops().get(si).doubleValue(),
+                            points.targets().get(ti).doubleValue(),
+                            be,
+                            grid.timeStopBars());
                     for (Map.Entry<Slot, byte[]> e : bySlot.entrySet()) {
                       Slot slot = e.getKey();
-                      List<SimulatedTrade> trades =
-                          FastSimulator.run(
-                              bars, e.getValue(), exit, in.costs(), in.rules(), start);
+                      List<SimulatedTrade> trades = replay.run(e.getValue(), exit, in.costs());
                       tested[0]++;
                       SliceStats training = SliceStats.of(trades, from, split, riskPct);
                       int minTrades =
                           slot == Slot.ALL ? settings.minTrainingTrades() : minPartTrades();
+                      String key = params + "|" + be + "|" + slot;
+                      plateau.computeIfAbsent(key, k -> nanGrid(nStops, nTargets))[si][ti] =
+                          training.trades() < minTrades ? Double.NaN : training.avgR();
                       if (training.trades() < minTrades || training.avgR() <= 0) {
                         continue;
                       }
@@ -249,13 +271,21 @@ public final class StrategySearch {
                               training,
                               score,
                               slot,
-                              e.getValue()),
-                          settings.keepPerFamily());
+                              e.getValue(),
+                              key,
+                              si,
+                              ti,
+                              null,
+                              0,
+                              0),
+                          settings.keepPerFamily() * SHORTLIST_FACTOR);
                     }
                   }
                 }
               }
             }
+            familyBest.replaceAll(
+                (slot, list) -> rerank(list, plateau, span, riskPct, settings.keepPerFamily()));
             kept.addAll(familyBest.getOrDefault(Slot.ALL, List.of()));
             familyBest.forEach((slot, best) -> {
               if (slot != Slot.ALL) {
@@ -265,7 +295,7 @@ public final class StrategySearch {
           }
           if (parts) {
             PlaybookResult playbook =
-                bestPlaybook(in, tf, bars, labels, start, partPool, span, riskPct, tested);
+                bestPlaybook(in, tf, replay, partPool, span, riskPct, tested);
             if (playbook != null) {
               stylePlaybooks.add(playbook);
             }
@@ -273,7 +303,7 @@ public final class StrategySearch {
         }
         List<CandidateResult> styleResults = new ArrayList<>();
         for (Scored s : kept) {
-          styleResults.add(judge(in, s, span, riskPct));
+          styleResults.add(judge(in, s, replays.get(s.timeframe()), span, riskPct));
         }
         styleResults.sort(
             Comparator.comparing(CandidateResult::verdict)
@@ -308,9 +338,7 @@ public final class StrategySearch {
   private PlaybookResult bestPlaybook(
       SymbolInput in,
       Timeframe tf,
-      Bars bars,
-      byte[] labels,
-      int start,
+      Replay replay,
       Map<Slot, List<Scored>> pool,
       Span span,
       double riskPct,
@@ -331,7 +359,10 @@ public final class StrategySearch {
     rangeChoices.add(null);
     rangeChoices.addAll(ranging.subList(0, Math.min(settings.playbookParts(), ranging.size())));
 
+    Bars bars = replay.bars();
     Scored[] best = null;
+    ExitPlan[] bestExits = null;
+    byte[] bestSignals = null;
     List<SimulatedTrade> bestTrades = null;
     SliceStats bestTraining = null;
     double bestScore = 0;
@@ -349,8 +380,7 @@ public final class StrategySearch {
         }
         // A missing part's slot still needs a plan in the array; no signal ever selects it.
         ExitPlan[] exits = {t != null ? t.exit() : r.exit(), r != null ? r.exit() : t.exit()};
-        List<SimulatedTrade> trades =
-            FastSimulator.run(bars, combined, exits, in.costs(), in.rules(), start);
+        List<SimulatedTrade> trades = replay.run(combined, exits, in.costs());
         tested[0]++;
         SliceStats training = SliceStats.of(trades, span.from(), span.split(), riskPct);
         if (training.trades() < settings.minTrainingTrades() || training.avgR() <= 0) {
@@ -359,6 +389,8 @@ public final class StrategySearch {
         double score = training.avgR() * Math.sqrt(training.trades());
         if (best == null || score > bestScore) {
           best = new Scored[] {t, r};
+          bestExits = exits;
+          bestSignals = combined;
           bestTrades = trades;
           bestTraining = training;
           bestScore = score;
@@ -368,9 +400,14 @@ public final class StrategySearch {
     if (best == null) {
       return null;
     }
-    CandidateResult trendPart = best[0] == null ? null : judge(in, best[0], span, riskPct);
-    CandidateResult rangePart = best[1] == null ? null : judge(in, best[1], span, riskPct);
-    Judged judged = judgeTrades(bestTrades, span, riskPct);
+    CandidateResult trendPart =
+        best[0] == null ? null : judge(in, best[0], replay, span, riskPct);
+    CandidateResult rangePart =
+        best[1] == null ? null : judge(in, best[1], replay, span, riskPct);
+    List<SimulatedTrade> stressed =
+        replay.run(bestSignals, bestExits, in.costs().stressed(settings.stressFactor()));
+    int[] folds = folds(bestTrades, span, riskPct);
+    Judged judged = judgeTrades(bestTrades, stressed, span, riskPct, null, folds[0], folds[1]);
     return new PlaybookResult(
         playbookId(in.symbol(), trendPart, rangePart),
         in.symbol(),
@@ -384,7 +421,8 @@ public final class StrategySearch {
         judged.profitableQuarters(),
         judged.quarters(),
         judged.verdict(),
-        curve(bestTrades, span.from()));
+        curve(bestTrades, span.from()),
+        judged.robustness());
   }
 
   /** Writes a part's signals into a combined array with its tag. */
@@ -457,16 +495,36 @@ public final class StrategySearch {
    * @param profitableQuarters quarters that ended positive
    * @param quarters quarters with at least three trades
    * @param verdict how it held up
+   * @param robustness the checks behind the verdict (ADR-0067)
    */
   private record Judged(
       SliceStats unseen,
       SliceStats recent,
       int profitableQuarters,
       int quarters,
-      Verdict verdict) {}
+      Verdict verdict,
+      RobustnessReport robustness) {}
 
-  /** Judges trades on the unseen months and across quarters. */
-  private Judged judgeTrades(List<SimulatedTrade> trades, Span span, double riskPct) {
+  /**
+   * Judges trades on the unseen months, across quarters and with the ADR-0067 checks.
+   *
+   * @param trades the replay's trades
+   * @param stressed the same strategy replayed with costs made {@code stressFactor} times worse
+   * @param span training and unseen months
+   * @param riskPct risk per trade, percent
+   * @param neighbourAvgR mean training result of the neighbouring settings, or {@code null}
+   * @param profitableFolds training parts that made money
+   * @param folds training parts with enough trades
+   * @return results, verdict and checks
+   */
+  private Judged judgeTrades(
+      List<SimulatedTrade> trades,
+      List<SimulatedTrade> stressed,
+      Span span,
+      double riskPct,
+      Double neighbourAvgR,
+      int profitableFolds,
+      int folds) {
     long from = span.from();
     long split = span.split();
     long to = span.to();
@@ -481,25 +539,177 @@ public final class StrategySearch {
         profitable += slice.totalR() > 0 ? 1 : 0;
       }
     }
-    Verdict verdict;
     boolean steady = quarters == 0 || profitable * 2 >= quarters;
-    if (unseen.trades() >= settings.minHoldoutTrades()
-        && unseen.avgR() >= 0.05
-        && (unseen.profitFactor() == null || unseen.profitFactor() >= 1.15)
-        && steady) {
+    SliceStats stressedUnseen = SliceStats.of(stressed, split, to + 1, riskPct);
+    double[] unseenR = Robustness.results(trades, split, to + 1);
+    Robustness.Edge edge = Robustness.edge(unseenR);
+    double worstDrawdown = Robustness.worstLikelyDrawdown(Robustness.results(trades, from, to + 1));
+    double avgCost = Robustness.meanCost(trades, split, to + 1);
+
+    List<Check> checks = new ArrayList<>();
+    checks.add(
+        new Check(
+            "ENOUGH_TRADES",
+            unseen.trades() >= settings.minHoldoutTrades(),
+            "%d trades on the unseen months (needs %d)"
+                .formatted(unseen.trades(), settings.minHoldoutTrades())));
+    checks.add(
+        new Check(
+            "UNSEEN_PROFIT",
+            unseen.avgR() >= 0.05
+                && (unseen.profitFactor() == null || unseen.profitFactor() >= 1.15),
+            "Made %+.2fR a trade on months it never saw, after costs of %.2fR a trade"
+                .formatted(unseen.avgR(), avgCost)));
+    checks.add(
+        new Check(
+            "STEADY_QUARTERS",
+            steady,
+            "%d of %d quarters ended in profit".formatted(profitable, quarters)));
+    checks.add(
+        new Check(
+            "STEADY_TRAINING",
+            folds == 0 || profitableFolds * 2 > folds,
+            "Made money in %d of %d parts of the months it was chosen on"
+                .formatted(profitableFolds, folds)));
+    if (neighbourAvgR != null) {
+      checks.add(
+          new Check(
+              "NOT_A_LUCKY_SETTING",
+              neighbourAvgR > 0,
+              "Nearby stop and target settings made %+.2fR a trade too"
+                  .formatted(neighbourAvgR)));
+    }
+    checks.add(
+        new Check(
+            "SURVIVES_HIGHER_COSTS",
+            stressedUnseen.trades() > 0 && stressedUnseen.avgR() > 0,
+            "With costs %.1f times higher it still made %+.2fR a trade on unseen months"
+                .formatted(settings.stressFactor(), stressedUnseen.avgR())));
+    checks.add(
+        new Check(
+            "CONFIDENT_EDGE",
+            edge.confidencePct() >= settings.minEdgeConfidencePct(),
+            "%.0f%% of reshuffled samples of its unseen trades made money (needs %.0f%%)"
+                .formatted(edge.confidencePct(), settings.minEdgeConfidencePct())));
+    RobustnessReport robustness =
+        new RobustnessReport(
+            profitableFolds,
+            folds,
+            neighbourAvgR == null ? null : round(neighbourAvgR),
+            settings.stressFactor(),
+            round(stressedUnseen.avgR()),
+            round(edge.confidencePct()),
+            round(edge.lowAvgR()),
+            round(worstDrawdown),
+            round(avgCost),
+            checks);
+
+    Verdict verdict;
+    if (robustness.allPassed()) {
       verdict = Verdict.HELD_UP;
-    } else if (unseen.trades() >= 5 && unseen.avgR() >= 0.03) {
-      // A positive but tiny edge (a few hundredths of R) is noise after fees, not a promise.
+    } else if (unseen.trades() >= 5 && unseen.avgR() >= 0.03 && stressedUnseen.avgR() > 0) {
+      // A positive but tiny edge (a few hundredths of R), or one that higher costs erase, is noise
+      // after fees, not a promise.
       verdict = Verdict.PROMISING;
     } else {
       verdict = Verdict.FAILED;
     }
-    return new Judged(unseen, recent, profitable, quarters, verdict);
+    return new Judged(unseen, recent, profitable, quarters, verdict, robustness);
   }
 
-  /** Judges a chosen strategy on the unseen months and across quarters. */
-  private CandidateResult judge(SymbolInput in, Scored s, Span span, double riskPct) {
-    Judged j = judgeTrades(s.trades(), span, riskPct);
+  /**
+   * Profitable and counted parts of the training months: the training span cut into {@code
+   * trainingFolds} consecutive parts; a part counts with at least three trades.
+   *
+   * @return {profitable, counted}
+   */
+  private int[] folds(List<SimulatedTrade> trades, Span span, double riskPct) {
+    int k = settings.trainingFolds();
+    long length = (span.split() - span.from()) / k;
+    int counted = 0;
+    int profitable = 0;
+    for (int f = 0; f < k; f++) {
+      long a = span.from() + f * length;
+      long b = f == k - 1 ? span.split() : a + length;
+      SliceStats slice = SliceStats.of(trades, a, b, riskPct);
+      if (slice.trades() >= 3) {
+        counted++;
+        profitable += slice.totalR() > 0 ? 1 : 0;
+      }
+    }
+    return new int[] {profitable, counted};
+  }
+
+  /**
+   * Re-ranks a shortlist by robustness and keeps the best {@code limit}: the training result per
+   * trade is blended half and half with the mean of the neighbouring stop and target settings (a
+   * neighbour without enough trades counts as zero), and the score is scaled by the share of
+   * training parts that made money.
+   */
+  private List<Scored> rerank(
+      List<Scored> shortlist,
+      Map<String, double[][]> plateau,
+      Span span,
+      double riskPct,
+      int limit) {
+    List<Scored> out = new ArrayList<>();
+    for (Scored s : shortlist) {
+      Double neighbours = neighbourMean(plateau.get(s.gridKey()), s.stopIndex(), s.targetIndex());
+      int[] folds = folds(s.trades(), span, riskPct);
+      double own = s.training().avgR();
+      double blended = neighbours == null ? own : (own + neighbours) / 2;
+      double foldShare = folds[1] == 0 ? 1 : (double) folds[0] / folds[1];
+      double score = blended * Math.sqrt(s.training().trades()) * foldShare;
+      if (score > 0) {
+        out.add(s.ranked(score, neighbours, folds[0], folds[1]));
+      }
+    }
+    out.sort(Comparator.comparingDouble(Scored::score).reversed());
+    return out.size() > limit ? new ArrayList<>(out.subList(0, limit)) : out;
+  }
+
+  /** Mean of the up-to-four grid neighbours; missing results count as zero. */
+  static Double neighbourMean(double[][] grid, int si, int ti) {
+    if (grid == null) {
+      return null;
+    }
+    double sum = 0;
+    int n = 0;
+    int[][] steps = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    for (int[] d : steps) {
+      int a = si + d[0];
+      int b = ti + d[1];
+      if (a < 0 || b < 0 || a >= grid.length || b >= grid[a].length) {
+        continue;
+      }
+      double v = grid[a][b];
+      sum += Double.isNaN(v) ? 0 : v;
+      n++;
+    }
+    return n == 0 ? null : sum / n;
+  }
+
+  /** A stops-by-targets grid with no results yet. */
+  private static double[][] nanGrid(int stops, int targets) {
+    double[][] g = new double[stops][targets];
+    for (double[] row : g) {
+      java.util.Arrays.fill(row, Double.NaN);
+    }
+    return g;
+  }
+
+  /** Judges a chosen strategy on the unseen months, across quarters and with the checks. */
+  private CandidateResult judge(
+      SymbolInput in, Scored s, Replay replay, Span span, double riskPct) {
+    List<SimulatedTrade> stressed =
+        replay.run(
+            s.signals(),
+            new ExitPlan[] {s.exit()},
+            in.costs().stressed(settings.stressFactor()));
+    int[] folds = s.folds() > 0 ? new int[] {s.profitableFolds(), s.folds()}
+        : folds(s.trades(), span, riskPct);
+    Judged j =
+        judgeTrades(s.trades(), stressed, span, riskPct, s.neighbourAvgR(), folds[0], folds[1]);
     return new CandidateResult(
         id(in.symbol(), s),
         in.symbol(),
@@ -520,7 +730,8 @@ public final class StrategySearch {
         curve(s.trades(), span.from()),
         s.slot().regime(),
         s.slot().withTrendOnly(),
-        byRegime(s.trades(), in.bars().get(s.timeframe()), in.regimes().get(s.timeframe())));
+        byRegime(s.trades(), in.bars().get(s.timeframe()), in.regimes().get(s.timeframe())),
+        j.robustness());
   }
 
   /**
@@ -636,7 +847,16 @@ public final class StrategySearch {
     return BigDecimal.valueOf(v).stripTrailingZeros().toPlainString();
   }
 
-  /** A strategy with its trades and training score, while the search runs. */
+  /**
+   * A strategy with its trades and training score, while the search runs.
+   *
+   * @param gridKey its parameters, break-even rule and slot: the stop and target grid it belongs to
+   * @param stopIndex position of its stop in that grid
+   * @param targetIndex position of its target in that grid
+   * @param neighbourAvgR mean training result of its grid neighbours, once re-ranked
+   * @param profitableFolds training parts that made money, once re-ranked
+   * @param folds training parts with enough trades, once re-ranked (0 before)
+   */
   record Scored(
       TradingStyle style,
       Timeframe timeframe,
@@ -647,5 +867,55 @@ public final class StrategySearch {
       SliceStats training,
       double score,
       Slot slot,
-      byte[] signals) {}
+      byte[] signals,
+      String gridKey,
+      int stopIndex,
+      int targetIndex,
+      Double neighbourAvgR,
+      int profitableFolds,
+      int folds) {
+
+    /** The same strategy with its robustness score. */
+    Scored ranked(double newScore, Double neighbours, int profitable, int counted) {
+      return new Scored(
+          style,
+          timeframe,
+          family,
+          params,
+          exit,
+          trades,
+          training,
+          newScore,
+          slot,
+          signals,
+          gridKey,
+          stopIndex,
+          targetIndex,
+          neighbours,
+          profitable,
+          counted);
+    }
+  }
+
+  /**
+   * What every replay of one instrument and candle size shares.
+   *
+   * @param bars the candles
+   * @param atr average true range per candle, for fast-market stop slippage
+   * @param start first candle index whose signal may trade
+   * @param baseCosts the instrument's costs (kept for reference)
+   * @param rules discipline limits and market hours
+   */
+  record Replay(Bars bars, double[] atr, int start, CostModel baseCosts, TradingRules rules) {
+
+    /** Replays one strategy. */
+    List<SimulatedTrade> run(byte[] signals, ExitPlan exit, CostModel costs) {
+      return run(signals, new ExitPlan[] {exit}, costs);
+    }
+
+    /** Replays strategies sharing one account. */
+    List<SimulatedTrade> run(byte[] signals, ExitPlan[] exits, CostModel costs) {
+      return FastSimulator.run(bars, signals, exits, costs, rules, start, atr);
+    }
+  }
 }

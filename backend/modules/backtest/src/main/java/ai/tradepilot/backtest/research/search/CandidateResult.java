@@ -33,6 +33,8 @@ import java.util.Map;
  *     null}
  * @param byRegime its results split by the market kind at each signal; empty when the search had no
  *     regime labels (searches stored before ADR-0032 have {@code null})
+ * @param robustness the realism and robustness checks behind the verdict (ADR-0067); {@code null}
+ *     for searches stored before them
  */
 public record CandidateResult(
     String id,
@@ -54,7 +56,8 @@ public record CandidateResult(
     List<CurvePoint> curve,
     PlaybookRegime regime,
     Boolean withTrendOnly,
-    List<RegimeSplit> byRegime) {
+    List<RegimeSplit> byRegime,
+    RobustnessReport robustness) {
 
   /**
    * Treats a missing trend rule as "no": results stored before playbooks have none, and a missing

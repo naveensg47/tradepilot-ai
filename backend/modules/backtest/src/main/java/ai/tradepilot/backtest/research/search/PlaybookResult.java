@@ -28,6 +28,8 @@ import java.util.stream.Stream;
  * @param quarters quarters with at least three trades
  * @param verdict how the combination held up on the unseen months
  * @param curve combined running total in R, sampled
+ * @param robustness the realism and robustness checks of the combination (ADR-0067); {@code null}
+ *     for searches stored before them
  */
 public record PlaybookResult(
     String id,
@@ -42,7 +44,8 @@ public record PlaybookResult(
     int profitableQuarters,
     int quarters,
     Verdict verdict,
-    List<CurvePoint> curve) {
+    List<CurvePoint> curve,
+    RobustnessReport robustness) {
 
   /** The parts that exist, trending first. */
   public List<CandidateResult> parts() {
