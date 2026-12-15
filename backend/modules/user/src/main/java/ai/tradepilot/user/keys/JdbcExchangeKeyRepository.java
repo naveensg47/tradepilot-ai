@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -19,6 +20,9 @@ public class JdbcExchangeKeyRepository implements ExchangeKeyRepository {
       "user_id, api_key_cipher, api_secret_cipher, key_hint, created_at";
 
   private final JdbcClient jdbc;
+
+  @Value("${tradepilot.trading.exchange-owner-id:}")
+  UUID exchangeOwnerId;
 
   /**
    * @param jdbc client bound to the application data source
@@ -39,18 +43,7 @@ public class JdbcExchangeKeyRepository implements ExchangeKeyRepository {
   /** {@inheritDoc} */
   @Override
   public Optional<ExchangeKey> findActive() {
-    // trading_account belongs to the execution module; it is only read here, to pick whose key
-    // signs, so the user module does not need a compile dependency on execution.
-    return jdbc.sql(
-            "SELECT "
-                + COLUMNS
-                + " FROM exchange_api_key k"
-                + " WHERE EXISTS (SELECT 1 FROM trading_account t"
-                + "   WHERE t.user_id = k.user_id AND t.mode = 'EXCHANGE')"
-                + " OR NOT EXISTS (SELECT 1 FROM trading_account WHERE mode = 'EXCHANGE')"
-                + " ORDER BY created_at DESC LIMIT 1")
-        .query(JdbcExchangeKeyRepository::mapRow)
-        .optional();
+    return exchangeOwnerId == null ? Optional.empty() : find(exchangeOwnerId);
   }
 
   /** {@inheritDoc} */
