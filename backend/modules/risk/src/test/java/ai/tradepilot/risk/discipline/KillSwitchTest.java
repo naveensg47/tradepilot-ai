@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.OrderRequest;
@@ -31,6 +32,16 @@ class KillSwitchTest extends DisciplineFixture {
   void setUp() {
     killSwitch =
         new KillSwitch(engine, repository, exchange, DisciplineProperties.defaults(), clock);
+    killSwitch.exchangeOwnerId = USER;
+  }
+
+  @Test
+  void unknownOwnerOnlyPausesPersonalTrading() {
+    killSwitch.exchangeOwnerId = null;
+    KillSummary summary = killSwitch.kill(USER);
+    verifyNoInteractions(exchange);
+    assertThat(summary.closedPositions()).isEmpty();
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.KILLED);
   }
 
   @Test
