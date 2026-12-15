@@ -23,8 +23,8 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0068 |
-| Flyway migration | V37 |
+| ADR | 0069 |
+| Flyway migration | V38 |
 
 _Checked against `master` on 2026-12-15._
 
@@ -32,7 +32,7 @@ _Checked against `master` on 2026-12-15._
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| _none_ | | | | | |
+| ChatGPT | backend/account-execution-scope | Sprint 01 A1/A13: execution authority, risk emergency authorization, user credential ownership | 0068 | V37 (reserved; use only if needed) | in progress |
 
 ## Done (recent)
 
