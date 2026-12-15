@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +29,9 @@ public class TradingAccountService {
   private final ExchangeGateway exchange;
   private final TradingProperties properties;
   private final Clock clock;
+
+  @Value("${tradepilot.trading.exchange-owner-id:}")
+  UUID exchangeOwnerId;
 
   /**
    * @param repository stored modes
@@ -72,6 +76,9 @@ public class TradingAccountService {
    * @return the reason, or empty when the exchange mode is available
    */
   public Optional<String> exchangeBlocker(UUID userId) {
+    if (!userId.equals(exchangeOwnerId)) {
+      return Optional.of("Only the designated exchange owner may enable exchange trading.");
+    }
     if (!exchange.tradingConfigured()) {
       return Optional.of(
           "No Delta API key is set up yet. See docs/setup/credentials.md, then restart the app.");
@@ -98,7 +105,7 @@ public class TradingAccountService {
    */
   public TradingMode setMode(UUID userId, TradingMode mode) {
     TradingMode before = repository.modeOf(userId);
-    if (before == mode) {
+    if (before == mode && mode == TradingMode.PAPER) {
       return mode;
     }
     if (mode == TradingMode.EXCHANGE) {
