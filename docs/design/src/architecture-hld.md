@@ -347,6 +347,7 @@ The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014
 | Later | Zerodha adapter, more instruments and indexes, visual strategy builder, splitting services if load demands. | Later |
 | End of development (agreed 2026-12-14) | Stop-hunt-proof stops (buffer beyond swings and round numbers by wick size, one re-entry after a wick stop-out); BTC and gold treated as one bet when the same driver (for example the dollar) moves both, with a shared risk cap; "Ask the AI" box on the chart (free-text question answered from the live read, zones drawn). | Stop-hunt-proof stops and one re-entry built (ADR-0060); shared BTC and gold risk cap built (ADR-0062); "Ask the AI" parked until the end |
 | Opportunity pipeline (agreed 2026-12-14, ADR-0063) | A measure: execution quality, opportunity funnel, replay of stored trade maps on real-market 1m candles. B execution reliability. C 1m event detection and one opportunity ledger. D shadow sources promoted by evidence. E missed-entry re-arm on retest. F calibration. Each later phase needs its own ADR and agreement. | A in progress (reports only, no trading change); B-F proposed |
+| Daily ideas of 2026-12-15 (approved by Naveen) | Size by setup quality (A+ full risk, weaker half); chart picture with Telegram trade alerts (entry, stop, TP1-3, exit, the AI's reason); replay any past day on the chart at 10x with plans, triggers, entries and exits. | Built (ADR-0064, ADR-0065, ADR-0066) |
 
 ## Go-live gate
 
@@ -431,4 +432,6 @@ Each ADR in `docs/adr/` records the context, the alternatives and the consequenc
 | Tilt | Emotional, rule-breaking trading after losses or frustration, such as revenge trades |
 | What-if report | Weekly replay of the AI's tracked calls in R under other rules (traded or not, conviction, instrument, side, session, exit at Target 1 or 2), with findings only when both sides have 8+ calls; sent Sunday 20:00 IST and read by the nightly review (ADR-0058) |
 | Stop guard and re-entry | The AI's stop moved past a nearby swing or round number by a buffer from the market's wicks, used only if the trade still passes every check; one re-entry when a wick took the stop and the price closed back within 30 minutes (ADR-0060) |
+| Setup grade | A+ (AI conviction 4+, checklist 75+, 1h/4h trend agreeing) risks the full per-trade risk; any other allowed trade risks half; never above the user's cap or the shared cap (ADR-0064) |
+| Day replay | Any past day of one instrument rebuilt on the chart minute by minute, with the AI's plans, triggers, entries, targets and exits, and what each unfired plan would have done (ADR-0066) |
 | Shared risk cap | Open trades on markets whose hourly moves over 72 h correlate 0.5 or more, pointing the same way through that link, count as one bet and may risk together at most 1.5 times the per-trade risk; the newer trade is sized down (ADR-0062) |
