@@ -27,6 +27,8 @@ const NAV_ITEMS = [
   },
   { to: '/strategies', label: 'Strategies', icon: 'M4 20h16M7 16V9M12 16V5M17 16v-4' },
   { to: '/reports', label: 'Reports', icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 17v-3M12 17v-6M15 17v-4' },
+  // Replay a past day on the chart (ADR-0066).
+  { to: '/replay', label: 'Replay a day', icon: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4M10 9l5 3-5 3z' },
   {
     to: '/settings',
     label: 'Settings',
