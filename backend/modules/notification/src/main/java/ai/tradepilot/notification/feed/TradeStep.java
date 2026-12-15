@@ -21,6 +21,7 @@ import java.time.Instant;
  * @param exitPrice average exit, {@code null} until closed
  * @param pnl result after fees, {@code null} until closed
  * @param exitReason what closed it, {@code null} until closed
+ * @param plan the signal's plan and the AI's reason (ADR-0065), {@code null} when unknown
  */
 public record TradeStep(
     long eventId,
@@ -37,4 +38,78 @@ public record TradeStep(
     BigDecimal riskAmount,
     BigDecimal exitPrice,
     BigDecimal pnl,
-    String exitReason) {}
+    String exitReason,
+    TradePlan plan) {
+
+  /**
+   * A step without the plan, as before ADR-0065.
+   *
+   * @param eventId row id
+   * @param type step kind
+   * @param detail the step in plain words
+   * @param at when it happened
+   * @param tradeId the trade
+   * @param symbol instrument
+   * @param direction LONG or SHORT
+   * @param entryPrice average entry fill
+   * @param stopPrice stop-loss on the exchange
+   * @param takeProfitPrice final target on the exchange
+   * @param filledContracts contracts filled
+   * @param riskAmount money lost at the stop
+   * @param exitPrice average exit
+   * @param pnl result after fees
+   * @param exitReason what closed it
+   */
+  public TradeStep(
+      long eventId,
+      String type,
+      String detail,
+      Instant at,
+      long tradeId,
+      String symbol,
+      String direction,
+      BigDecimal entryPrice,
+      BigDecimal stopPrice,
+      BigDecimal takeProfitPrice,
+      long filledContracts,
+      BigDecimal riskAmount,
+      BigDecimal exitPrice,
+      BigDecimal pnl,
+      String exitReason) {
+    this(
+        eventId,
+        type,
+        detail,
+        at,
+        tradeId,
+        symbol,
+        direction,
+        entryPrice,
+        stopPrice,
+        takeProfitPrice,
+        filledContracts,
+        riskAmount,
+        exitPrice,
+        pnl,
+        exitReason,
+        null);
+  }
+
+  /**
+   * The plan behind a trade, from its signal and the AI's read.
+   *
+   * @param target1 first target, or {@code null}
+   * @param target2 second target, or {@code null}
+   * @param target3 final target, or {@code null}
+   * @param reason the AI's one-sentence reason, or {@code null}
+   * @param openedAt when the entry filled, or {@code null}
+   * @param closedAt when it closed, or {@code null}
+   */
+  public record TradePlan(
+      BigDecimal target1,
+      BigDecimal target2,
+      BigDecimal target3,
+      String reason,
+      Instant openedAt,
+      Instant closedAt) {}
+}

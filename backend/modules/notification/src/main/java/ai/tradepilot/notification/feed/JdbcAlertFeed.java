@@ -65,8 +65,12 @@ public class JdbcAlertFeed implements AlertFeed {
             """
             SELECT e.id AS event_id, e.event_type, e.detail, e.at, t.id AS trade_id, t.symbol,
                    t.direction, t.entry_price, t.stop_price, t.take_profit_price,
-                   t.filled_contracts, t.risk_amount, t.exit_price, t.pnl, t.exit_reason
+                   t.filled_contracts, t.risk_amount, t.exit_price, t.pnl, t.exit_reason,
+                   t.opened_at, t.closed_at, s.target1_price, s.target2_price, s.target3_price,
+                   COALESCE(a.ai_judgement->>'summary', a.ai_judgement->>'reasoning') AS reason
             FROM trade_event e JOIN trade t ON t.id = e.trade_id
+            LEFT JOIN signal s ON s.analysis_run_id = t.decision_id
+            LEFT JOIN analysis_run a ON a.id = t.decision_id
             WHERE e.id > :after
               AND (e.event_type IN ('PARTIAL_EXIT', 'CLOSED')
                    OR (e.event_type = 'FILLED' AND NOT EXISTS (
@@ -94,7 +98,14 @@ public class JdbcAlertFeed implements AlertFeed {
                 rs.getBigDecimal("risk_amount"),
                 rs.getBigDecimal("exit_price"),
                 rs.getBigDecimal("pnl"),
-                rs.getString("exit_reason")))
+                rs.getString("exit_reason"),
+                new TradeStep.TradePlan(
+                    rs.getBigDecimal("target1_price"),
+                    rs.getBigDecimal("target2_price"),
+                    rs.getBigDecimal("target3_price"),
+                    rs.getString("reason"),
+                    instant(rs, "opened_at"),
+                    instant(rs, "closed_at"))))
         .list();
   }
 

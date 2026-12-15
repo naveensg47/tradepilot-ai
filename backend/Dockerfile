@@ -5,6 +5,10 @@ COPY . .
 RUN ./gradlew :app:bootJar --no-daemon -x test
 
 FROM eclipse-temurin:21-jre
+# Fonts for the Telegram trade charts (ADR-0065); the slim JRE image may have none.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 1001 tradepilot
 WORKDIR /app
 COPY --from=build /workspace/app/build/libs/*.jar app.jar

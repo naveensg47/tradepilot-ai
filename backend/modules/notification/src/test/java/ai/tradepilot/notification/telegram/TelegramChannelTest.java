@@ -27,6 +27,8 @@ class TelegramChannelTest {
   private HttpServer server;
   private final AtomicReference<String> path = new AtomicReference<>();
   private final AtomicReference<String> body = new AtomicReference<>();
+  private final AtomicReference<String> raw = new AtomicReference<>();
+  private final AtomicReference<String> contentType = new AtomicReference<>();
   private final AtomicInteger status = new AtomicInteger(200);
   private final AtomicReference<String> answer = new AtomicReference<>("{\"ok\":true}");
 
@@ -37,10 +39,15 @@ class TelegramChannelTest {
         "/",
         exchange -> {
           path.set(exchange.getRequestURI().getPath());
-          body.set(
-              URLDecoder.decode(
-                  new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8),
-                  StandardCharsets.UTF_8));
+          byte[] in = exchange.getRequestBody().readAllBytes();
+          raw.set(new String(in, StandardCharsets.ISO_8859_1));
+          contentType.set(exchange.getRequestHeaders().getFirst("Content-Type"));
+          try {
+            body.set(
+                URLDecoder.decode(new String(in, StandardCharsets.UTF_8), StandardCharsets.UTF_8));
+          } catch (IllegalArgumentException notAForm) {
+            body.set("");
+          }
           byte[] out = answer.get().getBytes(StandardCharsets.UTF_8);
           exchange.sendResponseHeaders(status.get(), out.length);
           exchange.getResponseBody().write(out);
@@ -62,6 +69,31 @@ class TelegramChannelTest {
     assertThat(body.get())
         .contains("chat_id=42", "text=🟢 Trade opened & more", "disable_web_page_preview=true")
         .doesNotContain("parse_mode");
+  }
+
+  @Test
+  void uploadsTheChartAsAPhotoWithTheTextAsCaption() {
+    byte[] png = {(byte) 0x89, 'P', 'N', 'G', '%', 'z'};
+
+    channel(TOKEN, "42").sendPhoto(png, "🟢 Trade opened");
+
+    assertThat(path.get()).isEqualTo("/bot" + TOKEN + "/sendPhoto");
+    assertThat(contentType.get()).startsWith("multipart/form-data; boundary=");
+    assertThat(new String(raw.get().getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8))
+        .contains("name=\"chat_id\"", "42", "name=\"caption\"", "🟢 Trade opened")
+        .contains("name=\"photo\"; filename=\"trade.png\"", "Content-Type: image/png");
+    assertThat(raw.get()).contains("PNG%z");
+  }
+
+  @Test
+  void aCaptionOverTelegramsLimitIsSentAgainAsAMessage() {
+    String longText = "First line\n" + "x".repeat(1100);
+
+    channel(TOKEN, "42").sendPhoto(new byte[] {1, 2, 3}, longText);
+
+    // The last call is the full text as a message; the photo carried only the first line.
+    assertThat(path.get()).isEqualTo("/bot" + TOKEN + "/sendMessage");
+    assertThat(body.get()).contains("text=First line");
   }
 
   @Test

@@ -31,6 +31,44 @@ class AlertComposerTest {
   }
 
   @Test
+  void tradeOpenedListsTargetsOneToThreeAndTheAisReasonOnOneLine() {
+    TradeStep base = step("FILLED", "Entry filled", null, null, null);
+    TradeStep withPlan =
+        new TradeStep(
+            base.eventId(),
+            base.type(),
+            base.detail(),
+            base.at(),
+            base.tradeId(),
+            base.symbol(),
+            base.direction(),
+            base.entryPrice(),
+            base.stopPrice(),
+            base.takeProfitPrice(),
+            base.filledContracts(),
+            base.riskAmount(),
+            null,
+            null,
+            null,
+            new TradeStep.TradePlan(
+                new BigDecimal("2340"),
+                new BigDecimal("2335"),
+                new BigDecimal("2330"),
+                "Sellers rejected 2350 twice;\n the dollar is firm. " + "x".repeat(300),
+                AT,
+                null));
+
+    String text = composer.tradeStep(withPlan).orElseThrow().text();
+
+    assertThat(text)
+        .contains("Targets 2340 / 2335 / 2330")
+        .contains("\nWhy: Sellers rejected 2350 twice; the dollar is firm.")
+        .doesNotContain("Final target");
+    String why = text.substring(text.indexOf("Why: ") + 5);
+    assertThat(why).hasSizeLessThanOrEqualTo(AlertComposer.REASON_LENGTH).endsWith("…");
+  }
+
+  @Test
   void onlyTargetHitNotesBecomeTargetAlerts() {
     Alert tp1 =
         composer

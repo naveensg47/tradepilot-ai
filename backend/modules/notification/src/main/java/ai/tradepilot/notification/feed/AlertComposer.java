@@ -28,6 +28,9 @@ public class AlertComposer {
   private static final Pattern TARGET_HIT =
       Pattern.compile("^Target ([12]) \\(([^)]+)\\) reached at ([^\\s]+?)\\.?$");
 
+  /** The AI's reason is cut to this many characters, so it stays one line on a phone. */
+  static final int REASON_LENGTH = 160;
+
   /** States that stop new trades for a while; leaving one of them is worth a "trading again". */
   private static final Set<String> STOPPED = Set.of("LOCKED_FOR_DAY", "COOLDOWN", "KILLED");
 
@@ -70,14 +73,14 @@ public class AlertComposer {
             .append(price(s.entryPrice()))
             .append("\nStop ")
             .append(price(s.stopPrice()))
-            .append(" · Final target ")
-            .append(price(s.takeProfitPrice()))
+            .append(targets(s))
             .append("\nSize ")
             .append(s.filledContracts())
             .append(s.filledContracts() == 1 ? " contract" : " contracts");
     if (s.riskAmount() != null) {
       text.append(" · Risk ").append(money(s.riskAmount().abs()));
     }
+    reason(s).ifPresent(r -> text.append("\nWhy: ").append(r));
     return new Alert(AlertType.TRADE_OPENED, text.toString());
   }
 
@@ -237,6 +240,42 @@ public class AlertComposer {
   }
 
   /** Points won or lost on the whole move, entry to exit, signed. */
+  /**
+   * The targets: "· Targets 2650 / 2660 / 2675" when the plan is known, else the final target on
+   * the exchange.
+   */
+  private static String targets(TradeStep s) {
+    TradeStep.TradePlan p = s.plan();
+    if (p == null || p.target1() == null) {
+      return " · Final target " + price(s.takeProfitPrice());
+    }
+    StringBuilder out = new StringBuilder(" · Targets ").append(price(p.target1()));
+    if (p.target2() != null) {
+      out.append(" / ").append(price(p.target2()));
+    }
+    if (p.target3() != null) {
+      out.append(" / ").append(price(p.target3()));
+    }
+    return out.toString();
+  }
+
+  /**
+   * The AI's reason on one line, cut to {@link #REASON_LENGTH} characters.
+   *
+   * @param s the trade step
+   * @return the reason, or empty when the plan has none
+   */
+  public static Optional<String> reason(TradeStep s) {
+    if (s.plan() == null || s.plan().reason() == null || s.plan().reason().isBlank()) {
+      return Optional.empty();
+    }
+    String line = s.plan().reason().replaceAll("\\s+", " ").strip();
+    if (line.length() > REASON_LENGTH) {
+      line = line.substring(0, REASON_LENGTH - 1).stripTrailing() + "…";
+    }
+    return Optional.of(line);
+  }
+
   private static Optional<String> points(TradeStep s) {
     if (s.entryPrice() == null || s.exitPrice() == null) {
       return Optional.empty();

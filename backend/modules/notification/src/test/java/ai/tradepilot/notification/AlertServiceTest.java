@@ -76,4 +76,31 @@ class AlertServiceTest {
 
     assertThat(alert.text()).hasSizeLessThanOrEqualTo(Alert.MAX_LENGTH).endsWith("in the app)");
   }
+
+  @Test
+  void anAlertWithAChartGoesOutAsAPhoto() {
+    Alert alert = new Alert(AlertType.TRADE_OPENED, "opened").withChart(new byte[] {1});
+
+    assertThat(service.deliver(alert)).isEqualTo(AlertService.Outcome.SENT);
+    assertThat(channel.photos).containsExactly("opened");
+    assertThat(channel.sent).isEmpty();
+  }
+
+  @Test
+  void aRefusedChartStillSendsTheText() {
+    channel.photoFailures.add(new AlertDeliveryException("photo refused", false));
+
+    service.deliver(new Alert(AlertType.TRADE_CLOSED, "closed").withChart(new byte[] {1}));
+
+    assertThat(channel.sent).containsExactly("closed");
+  }
+
+  @Test
+  void aNetworkProblemWithTheChartIsRetriedLater() {
+    channel.photoFailures.add(new AlertDeliveryException("timeout", true));
+    Alert alert = new Alert(AlertType.TRADE_CLOSED, "closed").withChart(new byte[] {1});
+
+    assertThatThrownBy(() -> service.deliver(alert)).isInstanceOf(AlertDeliveryException.class);
+    assertThat(channel.sent).isEmpty();
+  }
 }

@@ -14,6 +14,12 @@ public class FakeChannel implements AlertChannel {
   /** Failures to throw on the next sends, in order. */
   public final Deque<AlertDeliveryException> failures = new ArrayDeque<>();
 
+  /** Captions of photos delivered, in order (ADR-0065). */
+  public final List<String> photos = new ArrayList<>();
+
+  /** Failures to throw on the next photo sends, in order. */
+  public final Deque<AlertDeliveryException> photoFailures = new ArrayDeque<>();
+
   /** Whether the channel reports itself set up. */
   public boolean configured = true;
 
@@ -31,5 +37,15 @@ public class FakeChannel implements AlertChannel {
       throw failure;
     }
     sent.add(text);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void sendPhoto(byte[] png, String text) {
+    AlertDeliveryException failure = photoFailures.poll();
+    if (failure != null) {
+      throw failure;
+    }
+    photos.add(text);
   }
 }

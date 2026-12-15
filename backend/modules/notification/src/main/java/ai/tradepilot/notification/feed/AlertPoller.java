@@ -12,6 +12,7 @@ import java.util.function.Function;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -37,6 +38,7 @@ public class AlertPoller {
   private final AlertComposer composer;
   private final AlertService alerts;
   private final AlertSettings settings;
+  private final TradeChartAttacher charts;
 
   /** Failed tries per row, keyed by source and row id; cleared once the row is passed. */
   private final Map<String, Integer> attempts = new HashMap<>();
@@ -49,10 +51,29 @@ public class AlertPoller {
    */
   public AlertPoller(
       AlertFeed feed, AlertComposer composer, AlertService alerts, AlertSettings settings) {
+    this(feed, composer, alerts, settings, null);
+  }
+
+  /**
+   * @param feed new rows and cursors
+   * @param composer turns rows into messages
+   * @param alerts sends what the trader switched on
+   * @param settings retry limit
+   * @param charts adds a chart picture to trade opened and closed alerts (ADR-0065), or {@code
+   *     null} for text only
+   */
+  @Autowired
+  public AlertPoller(
+      AlertFeed feed,
+      AlertComposer composer,
+      AlertService alerts,
+      AlertSettings settings,
+      TradeChartAttacher charts) {
     this.feed = feed;
     this.composer = composer;
     this.alerts = alerts;
     this.settings = settings;
+    this.charts = charts;
   }
 
   /** Scheduled entry point; never throws, so the schedule keeps running. */
@@ -74,7 +95,7 @@ public class AlertPoller {
         FeedSource.TRADE_STEPS,
         c -> feed.tradeSteps(c, BATCH),
         s -> new Cursor(s.eventId(), null),
-        composer::tradeStep);
+        this::tradeAlert);
     follow(
         FeedSource.DISCIPLINE,
         c -> feed.discipline(c, BATCH),
@@ -95,6 +116,12 @@ public class AlertPoller {
         c -> feed.reviews(c, BATCH),
         r -> new Cursor(r.id(), null),
         r -> Optional.of(composer.morningReport(r)));
+  }
+
+  /** A trade step's alert, with its chart when one can be drawn. */
+  private Optional<Alert> tradeAlert(TradeStep step) {
+    Optional<Alert> alert = composer.tradeStep(step);
+    return charts == null ? alert : alert.map(a -> charts.attach(step, a));
   }
 
   /**
