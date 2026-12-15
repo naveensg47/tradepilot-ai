@@ -4,7 +4,8 @@ import type { TradingStyle } from './signalsTypes'
 export type { TradingStyle }
 
 /** Setup families a found strategy can trade (ADR-0029). */
-export type SetupFamily = 'TREND_PULLBACK' | 'BREAKOUT' | 'EMA_CROSS' | 'MEAN_REVERSION'
+export type SetupFamily =
+  'TREND_PULLBACK' | 'BREAKOUT' | 'EMA_CROSS' | 'MEAN_REVERSION' | 'SWEEP_RECLAIM' | 'TREND_DIP'
 
 /** How a strategy did on the months it never saw while it was chosen. */
 export type Verdict = 'HELD_UP' | 'PROMISING' | 'FAILED'
@@ -65,6 +66,41 @@ export interface CandidateResult {
   withTrendOnly?: boolean
   /** Its results split by market kind; missing in searches made before playbooks. */
   byRegime?: RegimeSplit[] | null
+  /** Realism and robustness checks (ADR-0067); missing in older searches. */
+  robustness?: RobustnessReport | null
+}
+
+/** Codes of the checks a "held up" verdict needs (ADR-0067). */
+export type CheckCode =
+  | 'ENOUGH_TRADES'
+  | 'UNSEEN_PROFIT'
+  | 'STEADY_QUARTERS'
+  | 'STEADY_TRAINING'
+  | 'NOT_A_LUCKY_SETTING'
+  | 'SURVIVES_HIGHER_COSTS'
+  | 'CONFIDENT_EDGE'
+
+/** One check with its plain sentence. */
+export interface RobustnessCheck {
+  code: CheckCode
+  passed: boolean
+  detail: string
+}
+
+/** How far a strategy's replay can be trusted (ADR-0067). */
+export interface RobustnessReport {
+  profitableFolds: number
+  folds: number
+  neighbourAvgR: number | null
+  stressFactor: number
+  stressedUnseenAvgR: number
+  edgeConfidencePct: number
+  edgeLowAvgR: number
+  /** 95th percentile drawdown over all trades in shuffled order, R. */
+  worstLikelyDrawdownR: number
+  /** Mean cost per unseen trade (fees, spread, slippage, funding), R. */
+  avgCostR: number
+  checks: RobustnessCheck[]
 }
 
 /** Market kinds a playbook has a strategy slot for; choppy markets never trade. */
@@ -97,6 +133,8 @@ export interface PlaybookResult {
   quarters: number
   verdict: Verdict
   curve: CurvePoint[]
+  /** Checks of the combination (ADR-0067); missing in older searches. */
+  robustness?: RobustnessReport | null
 }
 
 /** Research history stored for one instrument and candle size. */
@@ -158,4 +196,39 @@ export interface AdoptedStrategy {
   withTrendOnly: boolean
   /** The playbook it is part of; null for a single strategy. */
   playbookId: string | null
+}
+
+/** How an adopted strategy is doing on the newest months (ADR-0067). */
+export type HealthStatus = 'HEALTHY' | 'QUIET' | 'WEAKENING' | 'BROKEN'
+
+/** What the daily check did about it. */
+export type HealthAction = 'NONE' | 'REPLACED' | 'RETIRED' | 'SUGGESTED'
+
+/** One daily health check of one adopted strategy. */
+export interface StrategyHealth {
+  id: number
+  adoptedStrategyId: number
+  symbol: string
+  style: TradingStyle
+  checkedAt: string
+  status: HealthStatus
+  action: HealthAction
+  report: {
+    description: string
+    last30: SliceStats
+    last90: SliceStats
+    expectedAvgR: number | null
+    expectedWorstDrawdownR: number | null
+    reason: string
+    outcome: string | null
+  }
+  replacementId: number | null
+  searchId: number | null
+}
+
+/** Newest check of each adopted strategy and the newest replacements and stops. */
+export interface StrategyHealthOverview {
+  latest: StrategyHealth[]
+  actions: StrategyHealth[]
+  autoAdapt: boolean
 }

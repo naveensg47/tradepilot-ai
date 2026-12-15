@@ -1,6 +1,10 @@
 import type {
   AdoptedStrategy,
   CandidateResult,
+  CheckCode,
+  HealthStatus,
+  RobustnessReport,
+  StrategyHealth,
   PlaybookResult,
   RegimeSplit,
   SearchWindow,
@@ -27,6 +31,8 @@ export const FAMILY_LABELS: Readonly<Record<SetupFamily, string>> = {
   BREAKOUT: 'Breakout',
   EMA_CROSS: 'Trend turn',
   MEAN_REVERSION: 'Bounce from an extreme',
+  SWEEP_RECLAIM: 'Failed stop hunt',
+  TREND_DIP: 'Shallow dip in a trend',
 }
 
 /** Verdicts in everyday words. */
@@ -108,6 +114,17 @@ export function entryRule(c: Pick<CandidateResult, 'family' | 'params' | 'timefr
       return (
         `Buys when price recovers from being oversold on ${candles}, and sells when it turns ` +
         'down from being overbought.'
+      )
+    case 'SWEEP_RECLAIM':
+      return (
+        `Buys when a ${candleWord(c.timeframe)} candle dips below the lowest price of the last ` +
+        `${p.lookback} candles and closes back above it (the stop hunt failed). Sells the same ` +
+        'way above the highest price.'
+      )
+    case 'TREND_DIP':
+      return (
+        `Buys when price is above its ${p.trend}-candle average and the RSI climbs back above ` +
+        `${p.level} after a short dip on ${candles}. Sells the same way in a downtrend.`
       )
   }
 }
@@ -379,4 +396,86 @@ export function groupInUse(adopted: AdoptedStrategy[]): InUseItem[] {
     }
   }
   return items
+}
+
+/** Checks in everyday words (ADR-0067). */
+export const CHECK_LABELS: Readonly<Record<CheckCode, string>> = {
+  ENOUGH_TRADES: 'Enough trades to judge',
+  UNSEEN_PROFIT: 'Made money on new months',
+  STEADY_QUARTERS: 'Steady across quarters',
+  STEADY_TRAINING: 'Steady while it was chosen',
+  NOT_A_LUCKY_SETTING: 'Not a lucky setting',
+  SURVIVES_HIGHER_COSTS: 'Still pays with higher costs',
+  CONFIDENT_EDGE: 'Edge is not luck',
+}
+
+/**
+ * One line on how many checks passed, for example "Passed 6 of 7 checks. Missing: enough trades
+ * to judge."; null for searches made before the checks.
+ *
+ * @param r the checks
+ */
+export function checksSummary(r: RobustnessReport | null | undefined): string | null {
+  if (!r || r.checks.length === 0) {
+    return null
+  }
+  const failed = r.checks.filter((c) => !c.passed)
+  const head = `Passed ${r.checks.length - failed.length} of ${r.checks.length} checks.`
+  if (failed.length === 0) {
+    return head
+  }
+  const missing = failed.map((c) => (CHECK_LABELS[c.code] ?? c.code).toLowerCase()).join(', ')
+  return `${head} Missing: ${missing}.`
+}
+
+/**
+ * Costs and the worst likely dip in one sentence.
+ *
+ * @param r the checks
+ */
+export function costSentence(r: RobustnessReport): string {
+  return (
+    `Fees, spread, slippage and funding cost ${formatNumber(r.avgCostR, 2)}R a trade on the ` +
+    `new months. Shuffling the order of its trades, the worst dip to be ready for is ` +
+    `-${formatNumber(r.worstLikelyDrawdownR, 1)}R.`
+  )
+}
+
+/** Health statuses in everyday words. */
+export const HEALTH_LABELS: Readonly<Record<HealthStatus, string>> = {
+  HEALTHY: 'Still working',
+  QUIET: 'Too quiet to judge',
+  WEAKENING: 'Weakening',
+  BROKEN: 'Stopped working',
+}
+
+/** Tailwind classes of each health badge. */
+export const HEALTH_CLASS: Readonly<Record<HealthStatus, string>> = {
+  HEALTHY: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/40',
+  QUIET: 'bg-slate-500/15 text-slate-300 ring-slate-500/40',
+  WEAKENING: 'bg-amber-500/15 text-amber-300 ring-amber-500/40',
+  BROKEN: 'bg-rose-500/15 text-rose-300 ring-rose-500/40',
+}
+
+/**
+ * The worst newest check of an item in use (a playbook has one per part), or null when it has not
+ * been checked yet.
+ *
+ * @param item the strategy or playbook in use
+ * @param latest newest checks of adoptions in use
+ */
+export function healthOf(item: InUseItem, latest: StrategyHealth[]): StrategyHealth | null {
+  const ids = [item.single, item.trending, item.ranging]
+    .filter((a): a is AdoptedStrategy => a != null)
+    .map((a) => a.id)
+  const order: HealthStatus[] = ['HEALTHY', 'QUIET', 'WEAKENING', 'BROKEN']
+  let worst: StrategyHealth | null = null
+  for (const h of latest) {
+    if (ids.includes(h.adoptedStrategyId)) {
+      if (!worst || order.indexOf(h.status) > order.indexOf(worst.status)) {
+        worst = h
+      }
+    }
+  }
+  return worst
 }

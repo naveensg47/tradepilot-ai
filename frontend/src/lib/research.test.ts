@@ -4,9 +4,13 @@ import type {
   CandidateResult,
   PlaybookResult,
   SliceStats,
+  StrategyHealth,
 } from '../api/researchTypes'
 import {
   byMarketLine,
+  checksSummary,
+  costSentence,
+  healthOf,
   durationWords,
   entryRule,
   exitRule,
@@ -185,5 +189,55 @@ describe('regime playbooks', () => {
     expect(items[1].single).toBeNull()
     expect(items[1].trending?.id).toBe(2)
     expect(items[1].ranging?.id).toBe(3)
+  })
+})
+
+describe('robustness checks and strategy health (ADR-0067)', () => {
+  const report = {
+    profitableFolds: 2,
+    folds: 3,
+    neighbourAvgR: 0.1,
+    stressFactor: 1.5,
+    stressedUnseenAvgR: 0.2,
+    edgeConfidencePct: 85,
+    edgeLowAvgR: 0.01,
+    worstLikelyDrawdownR: 6.54,
+    avgCostR: 0.153,
+    checks: [
+      { code: 'UNSEEN_PROFIT' as const, passed: true, detail: 'Made +0.40R a trade' },
+      { code: 'ENOUGH_TRADES' as const, passed: false, detail: '9 trades (needs 15)' },
+    ],
+  }
+
+  it('sums up the checks and names the missing ones', () => {
+    expect(checksSummary(report)).toBe('Passed 1 of 2 checks. Missing: enough trades to judge.')
+    expect(checksSummary({ ...report, checks: [report.checks[0]] })).toBe('Passed 1 of 1 checks.')
+    expect(checksSummary(null)).toBeNull()
+  })
+
+  it('says what costs ate and the dip to be ready for', () => {
+    expect(costSentence(report)).toContain('0.15R a trade')
+    expect(costSentence(report)).toContain('-6.5R')
+  })
+
+  it('takes the worst check of a playbook in use', () => {
+    const part = (id: number) => ({ id }) as AdoptedStrategy
+    const item = {
+      key: 'p1',
+      symbol: 'XAUTUSD',
+      style: 'INTRADAY' as const,
+      timeframe: '15m',
+      single: null,
+      trending: part(1),
+      ranging: part(2),
+      retireId: 1,
+      adoptedAt: '2026-12-15T00:00:00Z',
+    }
+    const check = (adoptedStrategyId: number, status: StrategyHealth['status']) =>
+      ({ adoptedStrategyId, status }) as StrategyHealth
+    expect(
+      healthOf(item, [check(1, 'HEALTHY'), check(2, 'WEAKENING'), check(9, 'BROKEN')])?.status,
+    ).toBe('WEAKENING')
+    expect(healthOf(item, [])).toBeNull()
   })
 })
