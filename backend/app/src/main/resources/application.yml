@@ -596,6 +596,20 @@ tradepilot:
     playbook-parts: 3
     # Gold's underlying market shuts Friday 17:00 to Sunday 18:00 New York time; no entries then.
     weekend-closed-symbols: XAUTUSD
+    # Robustness checks (ADR-0067): training months cut into this many parts (most must make
+    # money), costs multiplied by stress-factor in the "survives higher costs" check, and the share
+    # of bootstrap resamples of unseen trades that must be positive for "held up".
+    training-folds: 3
+    stress-factor: 1.5
+    min-edge-confidence-pct: 70
+    # Per-instrument costs (ADR-0067). Fee rates as Delta India lists them (/v2/products,
+    # 2026-12-15); spread is the full bid-ask spread in points (each market fill pays half);
+    # stop-slip-atr adds stop slippage as a share of the average true range; a target fills only
+    # when the price trades target-through-ticks beyond it; funding history is loaded from the
+    # exchange, and funding-fallback-pct (per settlement, both sides) is used when it is missing.
+    costs:
+      BTCUSD: { maker-fee-pct: 0.02, taker-fee-pct: 0.05, spread-points: 1.0, stop-slip-atr: 0.05, target-through-ticks: 1, funding-fallback-pct: 0.01, funding-hours: 8 }
+      XAUTUSD: { maker-fee-pct: 0.01, taker-fee-pct: 0.01, spread-points: 0.10, stop-slip-atr: 0.05, target-through-ticks: 1, funding-fallback-pct: 0.01, funding-hours: 8 }
     # Stops and targets in price points per instrument. Scalp matches the trader's targets
     # (gold 8-10 points, BTC at least 200). Add an instrument here to search it.
     styles:

@@ -13,10 +13,13 @@ import java.util.List;
  *
  * <ul>
  *   <li>A signal is known at its candle's close; the entry is a market order at the next candle's
- *       open, with slippage and the taker fee.
+ *       open, paying half the spread, slippage and the taker fee.
  *   <li>Candles do not say whether the high or the low came first, so when one candle reaches both
  *       the stop and the target, the stop wins.
- *   <li>A stop the price gapped through fills at the candle's open, not at the stop.
+ *   <li>A stop the price gapped through fills at the candle's open, not at the stop, and a stop
+ *       slips further in proportion to the average true range (ADR-0067).
+ *   <li>A target fills only when the price trades a little beyond it (ADR-0067).
+ *   <li>Perpetual funding is settled for every funding time the trade is open over (ADR-0067).
  *   <li>A move of the stop to break-even counts only from the next candle.
  *   <li>One trade at a time; the account's limits (trades per day, daily loss, break after a losing
  *       streak) and market hours apply as they do live.
@@ -61,6 +64,34 @@ public final class FastSimulator {
    */
   public static List<SimulatedTrade> run(
       Bars bars, byte[] signals, ExitPlan[] exits, CostModel costs, TradingRules rules, int from) {
+    return run(bars, signals, exits, costs, rules, from, null);
+  }
+
+  /**
+   * Replays several strategies that share one account, with fast-market stop slippage.
+   *
+   * @param bars the candles
+   * @param signals per candle {@code +k}, {@code -k} or {@code 0}, as in {@link #run(Bars, byte[],
+   *     ExitPlan[], CostModel, TradingRules, int)}
+   * @param exits exit plans, one per strategy
+   * @param costs fees, spread, slippage and funding
+   * @param rules discipline limits and market hours
+   * @param from first candle index whose signal may trade
+   * @param atr average true range per candle for {@link CostModel#stopSlipAtr()}; {@code null} for
+   *     none
+   * @return trades, oldest first
+   */
+  public static List<SimulatedTrade> run(
+      Bars bars,
+      byte[] signals,
+      ExitPlan[] exits,
+      CostModel costs,
+      TradingRules rules,
+      int from,
+      double[] atr) {
+    if (atr != null && atr.length != bars.size()) {
+      throw new IllegalArgumentException("One ATR value per candle is required");
+    }
     if (signals.length != bars.size()) {
       throw new IllegalArgumentException("One signal per candle is required");
     }
@@ -70,7 +101,8 @@ public final class FastSimulator {
     ExitPlan exit = exits[0];
     List<SimulatedTrade> trades = new ArrayList<>();
     int n = bars.size();
-    double slip = costs.slippagePoints();
+    double slip = costs.marketFillCost();
+    double through = costs.targetThroughPoints();
 
     // Open trade.
     int dir = 0;
@@ -121,15 +153,19 @@ public final class FastSimulator {
         double exitPrice = Double.NaN;
         Exit reason = null;
         boolean maker = false;
+        double exitSlip = slip;
         boolean stopHit = dir > 0 ? lo <= stop : hi >= stop;
-        boolean targetHit = dir > 0 ? hi >= target : lo <= target;
+        boolean targetHit = dir > 0 ? hi >= target + through : lo <= target - through;
         if (stopHit) {
           boolean gapped = dir > 0 ? open < stop : open > stop;
-          exitPrice = (gapped ? open : stop) - dir * slip;
+          double fast = atr == null || Double.isNaN(atr[i]) ? 0 : costs.stopSlipAtr() * atr[i];
+          exitSlip = slip + fast;
+          exitPrice = (gapped ? open : stop) - dir * exitSlip;
           reason = breakEven ? Exit.BREAK_EVEN : Exit.STOP;
         } else if (targetHit) {
           exitPrice = target;
           maker = true;
+          exitSlip = 0;
           reason = Exit.TARGET;
         } else if (i - entryIndex + 1 >= exit.timeStopBars()) {
           exitPrice = bars.close(i) - dir * slip;
@@ -139,10 +175,16 @@ public final class FastSimulator {
           reason = Exit.END_OF_DATA;
         }
         if (reason != null) {
-          double points = dir * (exitPrice - entry) - entryFee - costs.fee(exitPrice, maker);
-          double r = points / exit.stopPoints();
           long exitTime = bars.closeTime(i);
-          trades.add(new SimulatedTrade(dir, entryTime, exitTime, entry, exitPrice, r, reason));
+          double funding = costs.funding().paid(dir, entryTime, exitTime, entry);
+          double cost = entryFee + costs.fee(exitPrice, maker) + funding;
+          double points = dir * (exitPrice - entry) - cost;
+          double r = points / exit.stopPoints();
+          // Price lost to spread and slippage on both fills, measured against a perfect fill.
+          double fillLoss = dir * (entry - bars.open(entryIndex)) + exitSlip;
+          double costR = (cost + fillLoss) / exit.stopPoints();
+          trades.add(
+              new SimulatedTrade(dir, entryTime, exitTime, entry, exitPrice, r, reason, costR));
           long exitDay = rules.day(exitTime);
           if (exitDay != day) {
             day = exitDay;

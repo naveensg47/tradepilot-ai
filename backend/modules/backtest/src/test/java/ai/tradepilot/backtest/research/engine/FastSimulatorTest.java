@@ -164,6 +164,59 @@ class FastSimulatorTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
+  @Test
+  void aTargetThatIsOnlyTouchedDoesNotFill() {
+    CostModel through = new CostModel(0, 0, 0, 0, 0, 0, 1, FundingRates.NONE);
+    // The target is 1200; the high touches it but never trades a point beyond.
+    Bars bars = TestBars.of(flat(1000), flat(1000), bar(1000, 1200, 990, 1150), flat(1150));
+    SimulatedTrade t = FastSimulator.run(bars, signal(4, 0), PLAN, through, RULES, 0).getFirst();
+
+    assertThat(t.reason()).isEqualTo(Exit.END_OF_DATA);
+    assertThat(t.exitPrice()).isEqualTo(1150);
+  }
+
+  @Test
+  void theSpreadIsPaidOnBothMarketFillsAndCountsAsCost() {
+    CostModel spread = new CostModel(0, 0, 0, 0, 4, 0, 0, FundingRates.NONE);
+    Bars bars = TestBars.of(flat(1000), flat(1000), bar(1000, 1010, 850, 900));
+    SimulatedTrade t = FastSimulator.run(bars, signal(3, 0), PLAN, spread, RULES, 0).getFirst();
+
+    // Entry pays half the 4-point spread (1002); the stop at 902 fills 2 points worse.
+    assertThat(t.entryPrice()).isEqualTo(1002);
+    assertThat(t.exitPrice()).isEqualTo(902 - 2);
+    assertThat(t.r()).isCloseTo(-1.02, within(1e-9));
+    assertThat(t.costR()).isCloseTo(0.04, within(1e-9));
+  }
+
+  @Test
+  void aStopSlipsMoreInAFastMarket() {
+    CostModel fast = new CostModel(0, 0, 0, 0, 0, 0.1, 0, FundingRates.NONE);
+    Bars bars = TestBars.of(flat(1000), flat(1000), bar(1000, 1010, 850, 900));
+    double[] atr = {50, 50, 50};
+    SimulatedTrade t =
+        FastSimulator.run(bars, signal(3, 0), new ExitPlan[] {PLAN}, fast, RULES, 0, atr)
+            .getFirst();
+
+    assertThat(t.exitPrice()).isEqualTo(900 - 5);
+    assertThat(t.r()).isCloseTo(-1.05, within(1e-9));
+  }
+
+  @Test
+  void fundingIsChargedForEverySettlementTheTradeIsOpenOver() {
+    // 0.1% per settlement on a 1000 entry is 1 point; 15-minute candles from midnight UTC, so a
+    // trade entered at 00:15 and still open at 08:15 crosses the 08:00 settlement once.
+    CostModel funded =
+        new CostModel(0, 0, 0, 0, 0, 0, 0, FundingRates.flat(0.001, 8 * 3600));
+    double[][] rows = new double[34][];
+    java.util.Arrays.fill(rows, flat(1000));
+    ExitPlan longHold = new ExitPlan(100, 200, 0, 100);
+    SimulatedTrade t =
+        FastSimulator.run(TestBars.of(rows), signal(34, 0), longHold, funded, RULES, 0).getFirst();
+
+    assertThat(t.reason()).isEqualTo(Exit.END_OF_DATA);
+    assertThat(t.r()).isCloseTo(-0.01, within(1e-9));
+  }
+
   /** A long signal at {@code index} in a series of {@code size} candles. */
   private static byte[] signal(int size, int index) {
     byte[] s = new byte[size];

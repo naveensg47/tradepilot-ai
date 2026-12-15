@@ -3,6 +3,7 @@ package ai.tradepilot.backtest.research.search;
 import ai.tradepilot.analysis.setup.Bars;
 import ai.tradepilot.backtest.BacktestSettings;
 import ai.tradepilot.backtest.research.engine.CostModel;
+import ai.tradepilot.backtest.research.engine.FundingRates;
 import ai.tradepilot.backtest.research.engine.TradingRules;
 import ai.tradepilot.backtest.research.history.HistoryBackfill;
 import ai.tradepilot.backtest.research.history.HistoryCoverage;
@@ -54,6 +55,9 @@ import org.springframework.stereotype.Service;
 public class StrategySearchService implements DisposableBean {
 
   private static final Logger log = LoggerFactory.getLogger(StrategySearchService.class);
+
+  /** Symbol prefix of an instrument's funding-rate history in the research history (ADR-0067). */
+  static final String FUNDING_PREFIX = "FUNDING:";
 
   /** Least time between two progress writes. */
   private static final long PROGRESS_EVERY_MS = 1000;
@@ -277,7 +281,11 @@ public class StrategySearchService implements DisposableBean {
       }
       inputs.add(
           new StrategySearch.SymbolInput(
-              symbol, bars, costs(instruments.get(symbol)), rules(symbol, limits), labels));
+              symbol,
+              bars,
+              costs(instruments.get(symbol), funding(symbol, days, progress)),
+              rules(symbol, limits),
+              labels));
     }
     StrategySearch.Outcome outcome =
         new StrategySearch(settings).run(inputs, request.styles(), riskPct, progress);
@@ -301,13 +309,63 @@ public class StrategySearchService implements DisposableBean {
         .toList();
   }
 
-  /** The backtest's fees as fractions, and its slippage in points for this instrument. */
-  private CostModel costs(Instrument instrument) {
+  /**
+   * The instrument's costs (ADR-0067): its own fee rates where configured (else the backtest's),
+   * tax, slippage, spread, fast-market stop slippage, the target fill rule and funding.
+   *
+   * @param instrument the instrument, for its tick size
+   * @param funding its funding
+   * @return costs
+   */
+  CostModel costs(Instrument instrument, FundingRates funding) {
+    ResearchSettings.SymbolCosts c = settings.costsFor(instrument.symbol());
+    double tick = instrument.tickSize().doubleValue();
     return new CostModel(
-        fraction(fees.makerFeePct()),
-        fraction(fees.takerFeePct()),
+        fraction(c.makerFeePct() != null ? c.makerFeePct() : fees.makerFeePct()),
+        fraction(c.takerFeePct() != null ? c.takerFeePct() : fees.takerFeePct()),
         fraction(fees.feeTaxPct()),
-        instrument.tickSize().doubleValue() * fees.slippageTicks());
+        tick * fees.slippageTicks(),
+        c.spreadPoints().doubleValue(),
+        c.stopSlipAtr(),
+        tick * c.targetThroughTicks(),
+        funding);
+  }
+
+  /**
+   * The instrument's real funding history from the exchange (ADR-0067), stored like candles under
+   * {@code FUNDING:<symbol>}; when it cannot be loaded, a flat fallback rate charged to both sides.
+   *
+   * @param symbol instrument
+   * @param days days of history wanted
+   * @param progress progress lines
+   * @return funding
+   */
+  FundingRates funding(String symbol, int days, Consumer<String> progress) {
+    ResearchSettings.SymbolCosts c = settings.costsFor(symbol);
+    long interval = c.fundingHours() * 3600L;
+    double fallback = fraction(c.fundingFallbackPct());
+    String fundingSymbol = FUNDING_PREFIX + symbol;
+    try {
+      backfill.ensure(fundingSymbol, Timeframe.H1, days, 0, progress);
+      Instant now = clock.instant();
+      List<Candle> rows =
+          candles.findRange(fundingSymbol, Timeframe.H1, now.minus(days + 1, ChronoUnit.DAYS), now);
+      long[] times = new long[rows.size()];
+      double[] rates = new double[rows.size()];
+      for (int i = 0; i < rows.size(); i++) {
+        times[i] = rows.get(i).openTime().getEpochSecond();
+        rates[i] = rows.get(i).close().doubleValue() / 100;
+      }
+      log.info("Funding history {}: {} hourly rate(s)", symbol, rows.size());
+      return new FundingRates(times, rates, fallback, interval);
+    } catch (RuntimeException e) {
+      log.warn(
+          "Funding history for {} unavailable ({}); charging a flat {}% per settlement",
+          symbol,
+          e.getMessage(),
+          c.fundingFallbackPct());
+      return FundingRates.flat(fallback, interval);
+    }
   }
 
   /** The account's limits as the replay needs them. */
