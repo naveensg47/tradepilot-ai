@@ -3,6 +3,7 @@ package ai.tradepilot.api.autopilot;
 import ai.tradepilot.api.market.Decimals;
 import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.risk.quality.SetupGrade;
 import java.time.Instant;
 
 /**
@@ -32,6 +33,8 @@ import java.time.Instant;
  * @param openedAt when the entry fill was seen
  * @param closedAt when the close was seen
  * @param plan where the trade manager has it, null before the entry fills
+ * @param setupGrade A_PLUS (full size) or STANDARD (a share of the size, ADR-0064); null for trades
+ *     made before setup grades
  */
 public record TradeView(
     long id,
@@ -56,7 +59,8 @@ public record TradeView(
     Instant entryExpiresAt,
     Instant openedAt,
     Instant closedAt,
-    PlanView plan) {
+    PlanView plan,
+    String setupGrade) {
 
   /**
    * Converts a stored trade the manager has no state for.
@@ -65,7 +69,7 @@ public record TradeView(
    * @return the view without a plan
    */
   static TradeView from(ManagedTrade t) {
-    return from(t, null);
+    return from(t, null, null);
   }
 
   /**
@@ -73,9 +77,10 @@ public record TradeView(
    *
    * @param t the trade
    * @param m the manager's state, {@code null} when it has none
+   * @param grade the setup grade the trade was sized by, {@code null} when unknown
    * @return the view
    */
-  static TradeView from(ManagedTrade t, TradeManagement m) {
+  static TradeView from(ManagedTrade t, TradeManagement m, SetupGrade grade) {
     return new TradeView(
         t.id(),
         t.decisionId(),
@@ -99,7 +104,8 @@ public record TradeView(
         t.entryExpiresAt(),
         t.openedAt(),
         t.closedAt(),
-        m == null ? null : PlanView.from(m));
+        m == null ? null : PlanView.from(m),
+        grade == null ? null : grade.name());
   }
 
   /**
