@@ -366,6 +366,15 @@ tradepilot:
       cap-multiple: 1.5
       lookback: 72h
       refresh: 15m
+    # Sizing by setup quality (ADR-0064): A+ setups (AI conviction >= min-conviction, checklist
+    # score >= min-score and, when need-big-picture, the 1h/4h trends with the trade) risk the full
+    # per-trade risk; every other allowed trade risks weaker-share of it. Only ever lowers risk.
+    setup-quality:
+      enabled: true
+      min-conviction: 4
+      min-score: 75
+      need-big-picture: true
+      weaker-share: 0.5
   # Paper-trade tracking of every signal on live prices (ADR-0019).
   tracker:
     # Candles after the signal's close in which the price may reach the entry, else EXPIRED.

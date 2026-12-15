@@ -1,6 +1,7 @@
 package ai.tradepilot.risk.discipline;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -50,6 +51,25 @@ class DisciplineRulesTest {
         .isEqualByComparingTo("1");
     assertThat(DisciplineRules.allowedRisk(S, null, new BigDecimal("0.3")))
         .isEqualByComparingTo("0.3");
+  }
+
+  @Test
+  void weakerSetupGetsItsShareOfTheFullRiskNotOfTheAfterLossCap() {
+    BigDecimal half = new BigDecimal("0.5");
+    assertThat(DisciplineRules.allowedRisk(S, null, new BigDecimal("1"), half))
+        .isEqualByComparingTo("0.5");
+    assertThat(DisciplineRules.allowedRisk(S, null, new BigDecimal("1"), BigDecimal.ONE))
+        .isEqualByComparingTo("1");
+    // After a half-size loss (0.5%) a weaker setup stays at half, it does not drop to a quarter.
+    assertThat(DisciplineRules.allowedRisk(S, loss(T), new BigDecimal("1"), half))
+        .isEqualByComparingTo("0.5");
+  }
+
+  @Test
+  void aShareAboveOneIsRefused() {
+    assertThatThrownBy(
+            () -> DisciplineRules.allowedRisk(S, null, BigDecimal.ONE, new BigDecimal("1.5")))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   private static TradeLedger.ClosedTrade loss(Instant at) {

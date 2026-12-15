@@ -1,6 +1,7 @@
 package ai.tradepilot.risk.discipline;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.risk.quality.SetupQuality;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
@@ -14,19 +15,41 @@ import java.util.Objects;
  *     minimum-score rule)
  * @param candleCloseTime close of the candle the decision was made on (decision freshness)
  * @param requestedRiskPct risk the plan was sized for, in percent of equity
+ * @param quality the setup's grade and its share of the per-trade risk (ADR-0064); {@link
+ *     SetupQuality#UNGRADED} (full size) when not graded
  */
 public record PreTradeRequest(
     String symbol,
     Direction direction,
     Integer checklistScore,
     Instant candleCloseTime,
-    BigDecimal requestedRiskPct) {
+    BigDecimal requestedRiskPct,
+    SetupQuality quality) {
 
-  /** Requires every field but the score. */
+  /** Requires every field but the score; an absent quality means full size. */
   public PreTradeRequest {
     Objects.requireNonNull(symbol, "symbol");
     Objects.requireNonNull(direction, "direction");
     Objects.requireNonNull(candleCloseTime, "candleCloseTime");
     Objects.requireNonNull(requestedRiskPct, "requestedRiskPct");
+    quality = quality == null ? SetupQuality.UNGRADED : quality;
+  }
+
+  /**
+   * A request that is not graded (full size), as before ADR-0064.
+   *
+   * @param symbol instrument
+   * @param direction long or short
+   * @param checklistScore the signal's checklist score, or {@code null}
+   * @param candleCloseTime close of the candle the decision was made on
+   * @param requestedRiskPct risk the plan was sized for, in percent of equity
+   */
+  public PreTradeRequest(
+      String symbol,
+      Direction direction,
+      Integer checklistScore,
+      Instant candleCloseTime,
+      BigDecimal requestedRiskPct) {
+    this(symbol, direction, checklistScore, candleCloseTime, requestedRiskPct, null);
   }
 }
