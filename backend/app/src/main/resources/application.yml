@@ -557,6 +557,11 @@ tradepilot:
     # Longest range; candles older than tradepilot.marketdata.backfill-days are not stored.
     max-days: 365
     keep-runs: 50
+  # Replay any past day on the chart (ADR-0066): days run midnight to midnight in this zone; the
+  # first replay of a day fetches its real-market 1-minute candles (as the map replay does).
+  day-replay:
+    zone: Asia/Kolkata
+    max-days-back: 30
   # Trade-map replay (ADR-0063, Phase A): every ready trade the AI left on its map, replayed on
   # real-market 1-minute candles with the live arming rules and the backtest's fees and slippage.
   # No AI calls and no orders. 1-minute candles are fetched once into research_candle.

@@ -2842,6 +2842,38 @@
             },
             "description": "Replays the AI's stored ready trades on real-market 1m candles with the live arming rules, as lived and to expiry, exit at TP1 or by the plan, after fees (ADR-0063). One at a time: 409 while a replay runs."
           }
+        },
+        {
+          "name": "Day replay",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reports/day-replay?symbol={{symbol}}&date=2026-12-14",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "day-replay"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "{{symbol}}",
+                  "description": "Instrument, for example XAUTUSD."
+                },
+                {
+                  "key": "date",
+                  "value": "2026-12-14",
+                  "description": "The day in IST (yyyy-MM-dd), up to 30 days back."
+                }
+              ]
+            },
+            "description": "One past day for playback on the chart (ADR-0066): real-market 1m candles (5m fallback), the AI's plans with what each would have done to expiry, your trades, and every moment in time order. The first request for a day may fetch its 1-minute history."
+          }
         }
       ]
     },
