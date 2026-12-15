@@ -28,8 +28,9 @@ import org.springframework.stereotype.Service;
  *   <li>a live price for the instrument in the last 5 s.
  * </ul>
  *
- * <p>It also caps the risk: the account's risk per trade, and after a losing trade never more than
- * that trade risked ("no size increase after a loss"). There is no override parameter, on purpose.
+ * <p>It also caps the risk: the account's risk per trade, a share of it for a weaker setup
+ * (ADR-0064), and after a losing trade never more than that trade risked ("no size increase after a
+ * loss"). There is no override parameter, on purpose.
  */
 @Service
 public class PreTradeGate {
@@ -142,7 +143,10 @@ public class PreTradeGate {
     List<TradeLedger.ClosedTrade> last = ledger.recentClosed(userId, 1);
     BigDecimal risk =
         DisciplineRules.allowedRisk(
-            s, last.isEmpty() ? null : last.getFirst(), request.requestedRiskPct());
+            s,
+            last.isEmpty() ? null : last.getFirst(),
+            request.requestedRiskPct(),
+            request.quality().riskShare());
     if (shared != null && !open.isEmpty()) {
       SharedRiskRule.Result capped =
           shared.cap(
@@ -158,8 +162,13 @@ public class PreTradeGate {
     PreTradeVerdict verdict = new PreTradeVerdict(vetoes.isEmpty(), status.state(), vetoes, risk);
     if (verdict.allowed()) {
       log.info(
-          "Pre-trade check PASSED for user {} {} {} (score {}, risk {}%)",
-          userId, request.symbol(), request.direction(), score, risk.toPlainString());
+          "Pre-trade check PASSED for user {} {} {} (score {}, {}, risk {}%)",
+          userId,
+          request.symbol(),
+          request.direction(),
+          score,
+          request.quality().grade(),
+          risk.toPlainString());
     } else {
       log.info(
           "Pre-trade check VETOED for user {} {} {}: {}",
