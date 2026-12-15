@@ -70,3 +70,16 @@ describe('Session', () => {
     expect(session.hasSession()).toBe(true)
   })
 })
+
+it('ignores refresh completion after account replacement', async () => {
+  const session = new Session(
+    memoryStorage(),
+    async () => tokens('old', 'rotated'),
+    () => NOW,
+  )
+  session.setTokens(tokens('old', 'first'))
+  const pending = session.refresh()
+  session.setTokens(tokens('new', 'second'))
+  expect(await pending).toBe(false)
+  expect(await session.accessToken()).toBe('new')
+})

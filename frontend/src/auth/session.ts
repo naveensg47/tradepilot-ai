@@ -33,6 +33,7 @@ export type Refresher = (refreshToken: string) => Promise<TokenResponse | null>
 export class Session {
   private access: { token: string; expiresAt: number } | null = null
   private inFlight: Promise<boolean> | null = null
+  generation = 0
   private readonly listeners = new Set<() => void>()
   private readonly storage: TokenStorage
   private readonly refresher: Refresher
@@ -60,6 +61,12 @@ export class Session {
    * @param tokens tokens returned by the backend
    */
   setTokens(tokens: TokenResponse): void {
+    this.generation++
+    this.inFlight = null
+    this.storeTokens(tokens)
+  }
+
+  private storeTokens(tokens: TokenResponse) {
     this.access = { token: tokens.accessToken, expiresAt: Date.parse(tokens.accessTokenExpiresAt) }
     this.storage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken)
     this.notify()
@@ -68,6 +75,8 @@ export class Session {
   /** Forgets every token (sign-out, or a refresh the server refused) and notifies subscribers. */
   clear(): void {
     const hadSession = this.access != null || this.hasSession()
+    this.generation++
+    this.inFlight = null
     this.access = null
     this.storage.removeItem(REFRESH_TOKEN_KEY)
     if (hadSession) {
@@ -98,8 +107,9 @@ export class Session {
    * @returns true when the session is still valid
    */
   refresh(): Promise<boolean> {
+    const generation = this.generation
     this.inFlight ??= this.doRefresh().finally(() => {
-      this.inFlight = null
+      if (generation === this.generation) this.inFlight = null
     })
     return this.inFlight
   }
@@ -116,14 +126,16 @@ export class Session {
 
   /** Performs one refresh call; any failure ends the session. */
   private async doRefresh(): Promise<boolean> {
+    const generation = this.generation
     const token = this.refreshToken()
     if (!token) {
       return false
     }
     try {
       const tokens = await this.refresher(token)
+      if (this.generation !== generation) return false
       if (tokens) {
-        this.setTokens(tokens)
+        this.storeTokens(tokens)
         return true
       }
     } catch {
@@ -140,5 +152,5 @@ export class Session {
   }
 }
 
-/** The app's one session, backed by localStorage and the real refresh endpoint. */
-export const session = new Session(window.localStorage, refreshTokens)
+/** The app's one session, backed by sessionStorage and the real refresh endpoint. */
+export const session = new Session(window.sessionStorage, refreshTokens)

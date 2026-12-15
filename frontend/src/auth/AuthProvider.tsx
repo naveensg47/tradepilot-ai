@@ -36,11 +36,12 @@ export function AuthProvider({ children, session = defaultSession }: AuthProvide
     if (!session.hasSession()) {
       return
     }
+    const generation = session.generation
     let cancelled = false
     void (async () => {
       const token = await session.accessToken()
       const me = token ? await fetchMe(token).catch(() => null) : null
-      if (!cancelled) {
+      if (!cancelled && generation === session.generation) {
         setUser(me)
         setStatus(me ? 'signedIn' : 'signedOut')
       }
@@ -66,7 +67,14 @@ export function AuthProvider({ children, session = defaultSession }: AuthProvide
   const start = useCallback(
     async (tokens: TokenResponse) => {
       session.setTokens(tokens)
-      setUser(await fetchMe(tokens.accessToken).catch(() => null))
+      const generation = session.generation
+      const me = await fetchMe(tokens.accessToken).catch(() => null)
+      if (generation !== session.generation) return
+      if (!me) {
+        session.clear()
+        throw new Error('Could not verify identity')
+      }
+      setUser(me)
       setStatus('signedIn')
     },
     [session],
