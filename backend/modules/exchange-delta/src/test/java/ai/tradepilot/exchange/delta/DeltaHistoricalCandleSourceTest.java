@@ -91,10 +91,12 @@ class DeltaHistoricalCandleSourceTest {
     List<Candle> rates =
         source.getCandles("FUNDING:XAUTUSD", Timeframe.H1, from, from.plusSeconds(7200));
 
-    assertThat(rates).singleElement().satisfies(c -> {
-      assertThat(c.close()).isEqualByComparingTo("0.005");
-      assertThat(c.volume()).isZero();
-    });
+    assertThat(rates)
+        .singleElement()
+        .satisfies(c -> {
+          assertThat(c.close()).isEqualByComparingTo("0.005");
+          assertThat(c.volume()).isZero();
+        });
   }
 
   @Test
