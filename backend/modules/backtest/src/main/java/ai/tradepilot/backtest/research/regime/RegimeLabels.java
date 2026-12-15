@@ -91,4 +91,22 @@ public final class RegimeLabels {
     }
     return out;
   }
+
+  /**
+   * Drops signals in choppy (chaotic) markets, which the live autopilot never trades (ADR-0015).
+   *
+   * @param signals per candle
+   * @param labels regime codes, same length
+   * @return a new signal array
+   */
+  public static byte[] calmOnly(byte[] signals, byte[] labels) {
+    if (signals.length != labels.length) {
+      throw new IllegalArgumentException("One label per signal is required");
+    }
+    byte[] out = new byte[signals.length];
+    for (int i = 0; i < signals.length; i++) {
+      out[i] = regime(labels[i]) == MarketRegime.CHAOTIC ? 0 : signals[i];
+    }
+    return out;
+  }
 }

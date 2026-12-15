@@ -76,6 +76,30 @@ class DeltaHistoricalCandleSourceTest {
   }
 
   @Test
+  void fundingHistoryIsAskedForWithThePlainSymbol() {
+    Instant from = Instant.parse("2026-12-01T00:00:00Z");
+    DELTA.stubFor(
+        get(urlPathEqualTo("/v2/history/candles"))
+            .withQueryParam("symbol", equalTo("FUNDING:XAUTUSD"))
+            .willReturn(
+                okJson(
+                    "{\"success\":true,\"result\":[{\"time\":"
+                        + from.getEpochSecond()
+                        + ",\"open\":0.005,\"high\":0.005,\"low\":0.005,\"close\":0.005,"
+                        + "\"volume\":null}]}")));
+
+    List<Candle> rates =
+        source.getCandles("FUNDING:XAUTUSD", Timeframe.H1, from, from.plusSeconds(7200));
+
+    assertThat(rates)
+        .singleElement()
+        .satisfies(c -> {
+          assertThat(c.close()).isEqualByComparingTo("0.005");
+          assertThat(c.volume()).isZero();
+        });
+  }
+
+  @Test
   void namesTheSourceByHost() {
     assertThat(source.name()).isEqualTo("delta:localhost");
   }

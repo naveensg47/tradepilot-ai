@@ -116,6 +116,11 @@ public class AlertPoller {
         c -> feed.reviews(c, BATCH),
         r -> new Cursor(r.id(), null),
         r -> Optional.of(composer.morningReport(r)));
+    follow(
+        FeedSource.STRATEGY_HEALTH,
+        c -> feed.strategyActions(c, BATCH),
+        r -> new Cursor(r.id(), null),
+        r -> Optional.of(composer.strategyHealth(r)));
   }
 
   /** A trade step's alert, with its chart when one can be drawn. */

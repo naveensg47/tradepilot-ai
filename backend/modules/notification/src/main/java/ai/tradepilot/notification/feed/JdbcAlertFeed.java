@@ -46,6 +46,7 @@ public class JdbcAlertFeed implements AlertFeed {
       case DISCIPLINE -> new Cursor(maxId("discipline_event"), null);
       case READY_ARMED -> new Cursor(maxId("ready_trade"), null);
       case REVIEWS -> new Cursor(maxId("daily_review"), null);
+      case STRATEGY_HEALTH -> new Cursor(maxId("strategy_health"), null);
       case READY_FIRED ->
           jdbc.sql(
                   """
@@ -178,6 +179,36 @@ public class JdbcAlertFeed implements AlertFeed {
                 rs.getLong("id"),
                 rs.getObject("review_date", LocalDate.class),
                 rs.getString("report")))
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<StrategyHealthRow> strategyActions(Cursor after, int limit) {
+    // The parts of one playbook are checked together and share symbol, style and time: keep the
+    // first row of each such group only.
+    return jdbc.sql(
+            """
+            SELECT h.id, h.symbol, h.style, h.action, h.report ->> 'description' AS description,
+                   h.report ->> 'reason' AS reason, h.report ->> 'outcome' AS outcome
+            FROM strategy_health h
+            WHERE h.id > :after AND h.action <> 'NONE'
+              AND NOT EXISTS (SELECT 1 FROM strategy_health o WHERE o.user_id = h.user_id
+                  AND o.symbol = h.symbol AND o.style = h.style AND o.checked_at = h.checked_at
+                  AND o.action <> 'NONE' AND o.id < h.id)
+            ORDER BY h.id LIMIT :limit
+            """)
+        .param("after", after.lastId())
+        .param("limit", limit)
+        .query((rs, n) ->
+            new StrategyHealthRow(
+                rs.getLong("id"),
+                rs.getString("symbol"),
+                rs.getString("style"),
+                rs.getString("action"),
+                rs.getString("description"),
+                rs.getString("reason"),
+                rs.getString("outcome")))
         .list();
   }
 

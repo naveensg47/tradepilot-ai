@@ -1,6 +1,7 @@
 package ai.tradepilot.backtest.research.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.analysis.setup.Bars;
@@ -44,13 +45,33 @@ class StrategySearchTest {
     StrategySearch.Outcome second = search(settings, changed, List.of(TradingStyle.INTRADAY));
 
     assertThat(ids(second)).isEqualTo(ids(first));
-    assertThat(first.tested()).isEqualTo(2 * (2 + 2 + 2 + 2) * 2 * 3 * 2 * 2 / 2);
+    assertThat(first.tested()).isEqualTo(2 * (2 + 2 + 2 + 2 + 2 + 4) * 2 * 3 * 2 * 2 / 2);
     for (CandidateResult c : first.candidates()) {
       assertThat(c.training().trades()).isGreaterThanOrEqualTo(settings.minTrainingTrades());
       assertThat(c.training().avgR()).isPositive();
       assertThat(c.style()).isEqualTo(TradingStyle.INTRADAY);
       assertThat(c.curve()).isNotEmpty();
+      // ADR-0067: every result carries its checks, and "held up" means every check passed.
+      assertThat(c.robustness()).isNotNull();
+      assertThat(c.robustness().checks())
+          .extracting(RobustnessReport.Check::code)
+          .contains("UNSEEN_PROFIT", "SURVIVES_HIGHER_COSTS", "CONFIDENT_EDGE");
+      assertThat(c.verdict() == Verdict.HELD_UP).isEqualTo(c.robustness().allPassed());
     }
+  }
+
+  @Test
+  void neighbourMeanCountsMissingNeighboursAsZero() {
+    double[][] grid = {{0.2, Double.NaN, 0.1}, {0.4, 0.3, -0.1}};
+
+    // Neighbours of (0, 1): (1, 1) 0.3, (0, 0) 0.2, (0, 2) 0.1.
+    assertThat(StrategySearch.neighbourMean(grid, 0, 1)).isCloseTo(0.2, within(1e-9));
+    // Neighbours of (1, 0): (0, 0) 0.2 and (1, 1) 0.3.
+    assertThat(StrategySearch.neighbourMean(grid, 1, 0)).isCloseTo(0.25, within(1e-9));
+    // Neighbours of (0, 2): (1, 2) -0.1 and (0, 1) missing.
+    assertThat(StrategySearch.neighbourMean(grid, 0, 2)).isCloseTo(-0.05, within(1e-9));
+    assertThat(StrategySearch.neighbourMean(new double[][] {{0.5}}, 0, 0)).isNull();
+    assertThat(StrategySearch.neighbourMean(null, 0, 0)).isNull();
   }
 
   @Test

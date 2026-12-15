@@ -10,6 +10,7 @@ package ai.tradepilot.backtest.research.engine;
  * @param exitPrice exit price after slippage
  * @param r result in R after fees: {@code (points won - fees) / stop distance}
  * @param reason how it ended
+ * @param costR what fees, spread, slippage and funding cost the trade, in R (ADR-0067)
  */
 public record SimulatedTrade(
     int direction,
@@ -18,7 +19,8 @@ public record SimulatedTrade(
     double entryPrice,
     double exitPrice,
     double r,
-    Exit reason) {
+    Exit reason,
+    double costR) {
 
   /** How a research trade ended. */
   public enum Exit {

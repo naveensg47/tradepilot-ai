@@ -11,5 +11,9 @@ public enum FeedSource {
   /** Ready trades fired ({@code ready_trade} by time it fired). */
   READY_FIRED,
   /** Morning reports ({@code daily_review}). */
-  REVIEWS
+  REVIEWS,
+  /**
+   * Adopted strategies replaced, stopped or with a suggested replacement ({@code strategy_health}).
+   */
+  STRATEGY_HEALTH
 }

@@ -12,6 +12,7 @@ class InMemoryAlertFeed implements AlertFeed {
   final List<TradeStep> trades = new ArrayList<>();
   final List<DisciplineStep> discipline = new ArrayList<>();
   final List<ReviewRow> reviews = new ArrayList<>();
+  final List<StrategyHealthRow> strategyActions = new ArrayList<>();
   final Map<FeedSource, Cursor> cursors = new EnumMap<>(FeedSource.class);
 
   /** {@inheritDoc} */
@@ -22,6 +23,8 @@ class InMemoryAlertFeed implements AlertFeed {
           case TRADE_STEPS -> trades.stream().mapToLong(TradeStep::eventId).max().orElse(0);
           case DISCIPLINE -> discipline.stream().mapToLong(DisciplineStep::id).max().orElse(0);
           case REVIEWS -> reviews.stream().mapToLong(ReviewRow::id).max().orElse(0);
+          case STRATEGY_HEALTH ->
+              strategyActions.stream().mapToLong(StrategyHealthRow::id).max().orElse(0);
           default -> 0;
         };
     return new Cursor(max, null);
@@ -55,6 +58,11 @@ class InMemoryAlertFeed implements AlertFeed {
   @Override
   public List<ReviewRow> reviews(Cursor after, int limit) {
     return reviews.stream().filter(r -> r.id() > after.lastId()).limit(limit).toList();
+  }
+
+  @Override
+  public List<StrategyHealthRow> strategyActions(Cursor after, int limit) {
+    return strategyActions.stream().filter(r -> r.id() > after.lastId()).limit(limit).toList();
   }
 
   /** {@inheritDoc} */

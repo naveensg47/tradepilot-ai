@@ -119,6 +119,7 @@ class JdbcAdoptedStrategyRepositoryIT {
         List.of(),
         regime,
         withTrendOnly,
-        List.of());
+        List.of(),
+        null);
   }
 }

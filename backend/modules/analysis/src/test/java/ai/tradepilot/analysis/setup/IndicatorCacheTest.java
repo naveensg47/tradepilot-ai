@@ -80,6 +80,43 @@ class IndicatorCacheTest {
     assertThat(longs).isEqualTo(1);
   }
 
+  @Test
+  void sweepReclaimFiresWhenARunBelowTheRecentLowClosesBackAbove() {
+    double[][] rows = new double[30][];
+    for (int i = 0; i < 28; i++) {
+      rows[i] = TestBars.bar(1000, 1001, 999, 1000);
+    }
+    rows[28] = TestBars.bar(999.5, 1000.5, 990, 1000.2); // sweeps 999, closes back above, green
+    rows[29] = TestBars.bar(1000, 1001, 985, 986); // breaks down and stays down: no reclaim
+    byte[] s =
+        SetupRules.signals(
+            SetupFamily.SWEEP_RECLAIM,
+            Map.of("lookback", 20),
+            new IndicatorCache(TestBars.of(rows)));
+
+    assertThat(s[28]).isEqualTo((byte) 1);
+    assertThat(s[29]).isZero();
+  }
+
+  @Test
+  void trendDipNeedsTheTrendAndARecoveringRsi() {
+    Bars bars = randomBars(800, 5);
+    IndicatorCache ind = new IndicatorCache(bars);
+    byte[] s = SetupRules.signals(SetupFamily.TREND_DIP, Map.of("trend", 50, "level", 40), ind);
+    double[] ema = ind.ema(50);
+    double[] rsi = ind.rsi();
+    for (int i = 1; i < s.length; i++) {
+      if (s[i] == 1) {
+        assertThat(bars.close(i)).isGreaterThan(ema[i]);
+        assertThat(rsi[i - 1]).isLessThan(40);
+        assertThat(rsi[i]).isGreaterThanOrEqualTo(40);
+      } else if (s[i] == -1) {
+        assertThat(bars.close(i)).isLessThan(ema[i]);
+        assertThat(rsi[i]).isLessThanOrEqualTo(60);
+      }
+    }
+  }
+
   /** A random walk; the same seed gives the same first candles whatever the length. */
   static Bars randomBars(int n, long seed) {
     Random random = new Random(seed);

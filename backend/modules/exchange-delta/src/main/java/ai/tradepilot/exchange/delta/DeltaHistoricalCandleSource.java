@@ -37,7 +37,8 @@ public class DeltaHistoricalCandleSource implements HistoricalCandleSource {
   /** Delta's page size for candle history. */
   static final int MAX_CANDLES_PER_REQUEST = 2000;
 
-  private static final Pattern SYMBOL_PATTERN = Pattern.compile("[A-Z0-9_]{2,30}");
+  /** An instrument, or {@code FUNDING:<instrument>} for its funding-rate history (ADR-0067). */
+  private static final Pattern SYMBOL_PATTERN = Pattern.compile("(FUNDING:)?[A-Z0-9_]{2,30}");
 
   private final DeltaRestClient client;
   private final String name;

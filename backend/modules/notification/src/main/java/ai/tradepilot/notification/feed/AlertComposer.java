@@ -221,6 +221,37 @@ public class AlertComposer {
         "☀️ Morning report for " + DAY.format(row.reviewDate()) + "\n\n" + report);
   }
 
+  /**
+   * An adopted strategy replaced, stopped, or with a better one suggested (ADR-0067).
+   *
+   * @param row the check
+   * @return the alert
+   */
+  public Alert strategyHealth(StrategyHealthRow row) {
+    String head =
+        switch (row.action()) {
+          case "REPLACED" -> "🔁 Strategy replaced";
+          case "RETIRED" -> "⏸️ Strategy stopped";
+          default -> "💡 Better strategy found";
+        };
+    String style = row.style() == null ? "" : row.style().toLowerCase(java.util.Locale.ROOT);
+    StringBuilder text =
+        new StringBuilder(head)
+            .append(": ")
+            .append(name(row.symbol()))
+            .append(' ')
+            .append(style)
+            .append("\n\n")
+            .append(row.description() == null ? "" : row.description());
+    if (row.reason() != null) {
+      text.append("\n").append(row.reason());
+    }
+    if (row.outcome() != null) {
+      text.append("\n").append(row.outcome());
+    }
+    return new Alert(AlertType.STRATEGY_HEALTH, text.toString());
+  }
+
   /** Plain words for an exit reason. */
   private static String howItEnded(String reason) {
     if (reason == null) {
