@@ -28,9 +28,11 @@ import ai.tradepilot.execution.manager.ManagementStage;
 import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
 import ai.tradepilot.execution.manager.TradeManager;
+import ai.tradepilot.execution.precheck.PreTradeCheckRepository;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.risk.quality.SetupGrade;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Clock;
@@ -58,6 +60,7 @@ class TradesControllerTest {
   private final WalletEquity wallet = mock(WalletEquity.class);
   private final TradeManagementRepository plans = mock(TradeManagementRepository.class);
   private final TradeManager manager = mock(TradeManager.class);
+  private final PreTradeCheckRepository checks = mock(PreTradeCheckRepository.class);
   private MockMvc mvc;
 
   @BeforeEach
@@ -78,7 +81,8 @@ class TradesControllerTest {
                     TradingProperties.defaults(),
                     Clock.fixed(NOW, ZoneOffset.UTC),
                     plans,
-                    manager))
+                    manager,
+                    checks))
             .build();
   }
 
@@ -122,7 +126,19 @@ class TradesControllerTest {
     mvc.perform(get("/api/v1/autopilot/trades").principal(PRINCIPAL))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].status").value("WAITING_FOR_ENTRY"))
-        .andExpect(jsonPath("$[0].stopPrice").value("95000"));
+        .andExpect(jsonPath("$[0].stopPrice").value("95000"))
+        .andExpect(jsonPath("$[0].setupGrade").doesNotExist());
+  }
+
+  @Test
+  void showsTheSetupGradeTheTradeWasSizedBy() throws Exception {
+    ManagedTrade t = trade(USER);
+    when(trades.recent(USER, 50)).thenReturn(List.of(t));
+    when(checks.gradeOf(t.preTradeCheckId())).thenReturn(Optional.of(SetupGrade.STANDARD));
+
+    mvc.perform(get("/api/v1/autopilot/trades").principal(PRINCIPAL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].setupGrade").value("STANDARD"));
   }
 
   @Test

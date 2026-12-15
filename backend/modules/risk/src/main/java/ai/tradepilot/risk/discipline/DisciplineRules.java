@@ -96,10 +96,40 @@ public final class DisciplineRules {
    */
   public static BigDecimal allowedRisk(
       DisciplineSettings s, TradeLedger.ClosedTrade lastClosed, BigDecimal requested) {
+    return allowedRisk(s, lastClosed, requested, BigDecimal.ONE);
+  }
+
+  /**
+   * The risk a new trade may take when its size depends on the setup's quality (ADR-0064): the
+   * setting (never above its hard cap) and the request, times the setup's share, and then no more
+   * than the last trade's risk when that trade lost. The share is applied to the full risk, not to
+   * the after-loss cap, so weaker setups after a loss do not shrink step by step.
+   *
+   * @param s the account's settings
+   * @param lastClosed the newest closed trade, or {@code null}
+   * @param requested risk the signal asks for, percent of equity, or {@code null}
+   * @param share share of the full risk the setup may use, above 0 and at most 1
+   * @return the allowed risk, percent of equity
+   * @throws IllegalArgumentException when the share is not in (0, 1]
+   */
+  public static BigDecimal allowedRisk(
+      DisciplineSettings s,
+      TradeLedger.ClosedTrade lastClosed,
+      BigDecimal requested,
+      BigDecimal share) {
+    if (share == null || share.signum() <= 0 || share.compareTo(BigDecimal.ONE) > 0) {
+      throw new IllegalArgumentException("share must be above 0 and at most 1");
+    }
     BigDecimal risk = s.riskPct().min(DisciplineSetting.RISK_PCT.max());
+    if (requested != null) {
+      risk = risk.min(requested);
+    }
+    if (share.compareTo(BigDecimal.ONE) < 0) {
+      risk = risk.multiply(share).setScale(4, RoundingMode.DOWN).stripTrailingZeros();
+    }
     if (lastClosed != null && lastClosed.isLoss() && lastClosed.riskPct() != null) {
       risk = risk.min(lastClosed.riskPct());
     }
-    return requested == null ? risk : risk.min(requested);
+    return risk;
   }
 }
