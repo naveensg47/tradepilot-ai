@@ -304,7 +304,9 @@ public class DeltaRestClient {
 
   /**
    * Builds {@code ?k=v&k2=v2} with URL-encoded values, preserving map order. The same string is
-   * signed and sent, so ordering must be deterministic.
+   * signed and sent, so ordering must be deterministic. A colon is left as it is: it is legal in a
+   * query, and the HTTP client encodes the URI once more, which would turn {@code %3A} into {@code
+   * %253A} (Delta then rejects {@code FUNDING:XAUTUSD}, ADR-0067).
    *
    * @param query parameters, may be empty
    * @return the query string with leading {@code ?}, or empty
@@ -318,7 +320,7 @@ public class DeltaRestClient {
         joiner.add(
             URLEncoder.encode(key, StandardCharsets.UTF_8)
                 + "="
-                + URLEncoder.encode(value, StandardCharsets.UTF_8)));
+                + URLEncoder.encode(value, StandardCharsets.UTF_8).replace("%3A", ":")));
     return joiner.toString();
   }
 

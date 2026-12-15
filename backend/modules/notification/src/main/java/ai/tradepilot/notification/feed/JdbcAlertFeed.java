@@ -195,7 +195,7 @@ public class JdbcAlertFeed implements AlertFeed {
             WHERE h.id > :after AND h.action <> 'NONE'
               AND NOT EXISTS (SELECT 1 FROM strategy_health o WHERE o.user_id = h.user_id
                   AND o.symbol = h.symbol AND o.style = h.style AND o.checked_at = h.checked_at
-                  AND o.id < h.id)
+                  AND o.action <> 'NONE' AND o.id < h.id)
             ORDER BY h.id LIMIT :limit
             """)
         .param("after", after.lastId())
