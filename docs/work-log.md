@@ -32,7 +32,7 @@ _Checked against `master` on 2026-12-15._
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/account-execution-scope | Sprint 01 A1/A13: execution authority, risk emergency authorization, user credential ownership | 0068 | V37 (reserved; use only if needed) | in progress |
+| ChatGPT | backend/account-execution-scope | Sprint 01 A1/A13: execution authority, risk emergency authorization, user credential ownership | 0068 | V37 (reserved; use only if needed) | open (PR #107) |
 
 ## Done (recent)
 
