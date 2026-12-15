@@ -786,6 +786,8 @@ public class SetupEvaluator {
       case BREAKOUT -> SetupType.BREAKOUT;
       case EMA_CROSS -> SetupType.MOMENTUM_CONTINUATION;
       case MEAN_REVERSION -> SetupType.RANGE_REVERSAL;
+      case SWEEP_RECLAIM -> SetupType.LIQUIDITY_SWEEP;
+      case TREND_DIP -> SetupType.TREND_PULLBACK;
     };
   }
 

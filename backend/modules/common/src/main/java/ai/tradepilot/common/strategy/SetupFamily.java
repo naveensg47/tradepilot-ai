@@ -16,5 +16,12 @@ public enum SetupFamily {
   /**
    * RSI returning from an extreme (oversold back up for longs, overbought back down for shorts).
    */
-  MEAN_REVERSION
+  MEAN_REVERSION,
+  /**
+   * A candle runs past the recent low (or high), where stop orders sit, and closes back inside: the
+   * sweep failed (ADR-0067).
+   */
+  SWEEP_RECLAIM,
+  /** In a trend (close beyond a slow EMA), RSI recovers from a shallow dip against it (ADR-0067). */
+  TREND_DIP
 }

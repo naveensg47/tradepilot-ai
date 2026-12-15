@@ -19,6 +19,12 @@ import java.util.Map;
  *       EMA.
  *   <li>{@code MEAN_REVERSION(level)}: RSI(14) climbs back above {@code level} (long) or falls back
  *       below {@code 100 - level} (short).
+ *   <li>{@code SWEEP_RECLAIM(lookback)} (ADR-0067): the candle's low runs below the lowest low of the
+ *       previous {@code lookback} candles (where stop orders sit) and the candle closes back above
+ *       that low as a green candle: the sweep failed. Shorts mirror it above the highest high.
+ *   <li>{@code TREND_DIP(trend, level)} (ADR-0067): the close is above the {@code trend} EMA and
+ *       RSI(14) climbs back above {@code level} after a dip below it: a short pullback inside an
+ *       uptrend is over. Shorts mirror it below the EMA with {@code 100 - level}.
  * </ul>
  */
 public final class SetupRules {
@@ -38,6 +44,13 @@ public final class SetupRules {
           List.of(Map.of("lookback", 20, "trend", 50), Map.of("lookback", 55, "trend", 200));
       case EMA_CROSS -> List.of(Map.of("fast", 9, "slow", 21), Map.of("fast", 20, "slow", 50));
       case MEAN_REVERSION -> List.of(Map.of("level", 25), Map.of("level", 30));
+      case SWEEP_RECLAIM -> List.of(Map.of("lookback", 20), Map.of("lookback", 50));
+      case TREND_DIP ->
+          List.of(
+              Map.of("trend", 50, "level", 40),
+              Map.of("trend", 50, "level", 35),
+              Map.of("trend", 200, "level", 40),
+              Map.of("trend", 200, "level", 35));
     };
   }
 
@@ -124,6 +137,41 @@ public final class SetupRules {
           if (rsi[i - 1] < level && rsi[i] >= level) {
             out[i] = 1;
           } else if (rsi[i - 1] > 100 - level && rsi[i] <= 100 - level) {
+            out[i] = -1;
+          }
+        }
+      }
+      case SWEEP_RECLAIM -> {
+        int lookback = param(params, "lookback");
+        double[] hi = ind.highestBefore(lookback);
+        double[] lo = ind.lowestBefore(lookback);
+        for (int i = 1; i < n; i++) {
+          if (Double.isNaN(hi[i]) || Double.isNaN(lo[i])) {
+            continue;
+          }
+          double c = b.close(i);
+          if (b.low(i) < lo[i] && c > lo[i] && c > b.open(i)) {
+            out[i] = 1;
+          } else if (b.high(i) > hi[i] && c < hi[i] && c < b.open(i)) {
+            out[i] = -1;
+          }
+        }
+      }
+      case TREND_DIP -> {
+        int level = param(params, "level");
+        if (level >= 50) {
+          throw new IllegalArgumentException("level must be below 50");
+        }
+        double[] trend = ind.ema(param(params, "trend"));
+        double[] rsi = ind.rsi();
+        for (int i = 1; i < n; i++) {
+          if (Double.isNaN(rsi[i - 1]) || Double.isNaN(trend[i])) {
+            continue;
+          }
+          double c = b.close(i);
+          if (c > trend[i] && rsi[i - 1] < level && rsi[i] >= level) {
+            out[i] = 1;
+          } else if (c < trend[i] && rsi[i - 1] > 100 - level && rsi[i] <= 100 - level) {
             out[i] = -1;
           }
         }
