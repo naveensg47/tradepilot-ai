@@ -2,6 +2,7 @@ package ai.tradepilot.notification.telegram;
 
 import ai.tradepilot.notification.AlertDeliveryException;
 import ai.tradepilot.notification.AlertSettings;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -11,6 +12,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -77,6 +79,38 @@ public final class TelegramBotApi {
    * @throws AlertDeliveryException when the call failed; the message never holds the token
    */
   public JsonNode call(String method, Map<String, String> form, Duration timeout) {
+    return send(
+        method,
+        "application/x-www-form-urlencoded",
+        HttpRequest.BodyPublishers.ofString(encode(form)),
+        timeout);
+  }
+
+  /**
+   * Uploads one picture with a Bot API method such as {@code sendPhoto}, as {@code
+   * multipart/form-data} (https://core.telegram.org/bots/api#inputfile).
+   *
+   * @param method method name, for example {@code sendPhoto}
+   * @param form text fields; values are sent as given
+   * @param fileField name of the file field, for example {@code photo}
+   * @param fileName file name Telegram sees, for example {@code trade.png}
+   * @param png the picture
+   * @return the {@code result} part of Telegram's answer
+   * @throws AlertDeliveryException when the call failed; the message never holds the token
+   */
+  public JsonNode upload(
+      String method, Map<String, String> form, String fileField, String fileName, byte[] png) {
+    String boundary = "tradepilot-" + UUID.randomUUID();
+    return send(
+        method,
+        "multipart/form-data; boundary=" + boundary,
+        HttpRequest.BodyPublishers.ofByteArray(multipart(boundary, form, fileField, fileName, png)),
+        settings.timeout().multipliedBy(2));
+  }
+
+  /** Sends one request and reads the answer; the URL (with the token) never reaches a message. */
+  private JsonNode send(
+      String method, String contentType, HttpRequest.BodyPublisher body, Duration timeout) {
     if (!configured()) {
       throw new AlertDeliveryException("Telegram is not set up", false);
     }
@@ -84,8 +118,8 @@ public final class TelegramBotApi {
         HttpRequest.newBuilder(
                 URI.create(settings.apiUrl() + "/bot" + settings.botToken() + "/" + method))
             .timeout(timeout)
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .POST(HttpRequest.BodyPublishers.ofString(encode(form)))
+            .header("Content-Type", contentType)
+            .POST(body)
             .build();
     HttpResponse<String> response;
     try {
@@ -105,6 +139,34 @@ public final class TelegramBotApi {
     String why = "Telegram answered HTTP " + status + ": " + description(response.body());
     boolean retryable = status == 429 || status >= 500;
     throw new AlertDeliveryException(why, retryable);
+  }
+
+  /** Builds a multipart/form-data body: the text fields, then the file. */
+  static byte[] multipart(
+      String boundary, Map<String, String> form, String fileField, String fileName, byte[] file) {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    String dash = "--" + boundary + "\r\n";
+    form.forEach((name, value) -> {
+      write(out, dash);
+      write(out, "Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n");
+      write(out, value + "\r\n");
+    });
+    write(out, dash);
+    write(
+        out,
+        "Content-Disposition: form-data; name=\""
+            + fileField
+            + "\"; filename=\""
+            + fileName
+            + "\"\r\nContent-Type: image/png\r\n\r\n");
+    out.writeBytes(file);
+    write(out, "\r\n--" + boundary + "--\r\n");
+    return out.toByteArray();
+  }
+
+  /** Writes UTF-8 text. */
+  private static void write(ByteArrayOutputStream out, String text) {
+    out.writeBytes(text.getBytes(StandardCharsets.UTF_8));
   }
 
   /** The {@code result} field of a successful answer, or an empty object. */

@@ -20,4 +20,15 @@ public interface AlertChannel {
    * @throws AlertDeliveryException when it was not delivered; the message never holds a secret
    */
   void send(String text);
+
+  /**
+   * Delivers a picture with a caption (ADR-0065). Channels that cannot send pictures send the text.
+   *
+   * @param png the picture
+   * @param text the caption, at most {@link Alert#MAX_LENGTH} characters
+   * @throws AlertDeliveryException when it was not delivered; the message never holds a secret
+   */
+  default void sendPhoto(byte[] png, String text) {
+    send(text);
+  }
 }

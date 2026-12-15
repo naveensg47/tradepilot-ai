@@ -24,6 +24,9 @@ public class TelegramChannel implements AlertChannel {
 
   private static final Logger log = LoggerFactory.getLogger(TelegramChannel.class);
 
+  /** Telegram's limit on a photo caption. */
+  static final int CAPTION_LIMIT = 1024;
+
   private final AlertSettings.Telegram settings;
   private final TelegramBotApi api;
 
@@ -67,5 +70,24 @@ public class TelegramChannel implements AlertChannel {
     form.put("disable_web_page_preview", "true");
     api.call("sendMessage", form);
     log.debug("Telegram accepted the message");
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Telegram allows captions of up to 1024 characters. A longer text goes as the photo's first
+   * line, then the whole text as a message, so nothing is lost.
+   */
+  @Override
+  public void sendPhoto(byte[] png, String text) {
+    boolean fits = text.length() <= CAPTION_LIMIT;
+    Map<String, String> form = new LinkedHashMap<>();
+    form.put("chat_id", settings.chatId());
+    form.put("caption", fits ? text : text.lines().findFirst().orElse(""));
+    api.upload("sendPhoto", form, "photo", "trade.png", png);
+    log.debug("Telegram accepted the chart ({} bytes)", png.length);
+    if (!fits) {
+      send(text);
+    }
   }
 }

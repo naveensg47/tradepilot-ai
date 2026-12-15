@@ -89,9 +89,30 @@ public class AlertService {
       }
       text = new Alert(alert.type(), text + ASLEEP_HINT).text();
     }
-    channel.send(text);
-    log.info("Alert {} sent", alert.type());
+    if (alert.hasChart()) {
+      sendWithChart(alert, text);
+    } else {
+      channel.send(text);
+    }
+    log.info("Alert {} sent{}", alert.type(), alert.hasChart() ? " with a chart" : "");
     return Outcome.SENT;
+  }
+
+  /**
+   * Sends the chart with the text as its caption. When Telegram refuses the picture for good (not a
+   * network problem), the text alone still goes out, so a chart can never cost the trader an alert.
+   */
+  private void sendWithChart(Alert alert, String text) {
+    try {
+      channel.sendPhoto(alert.chart(), text);
+    } catch (AlertDeliveryException e) {
+      if (e.retryable()) {
+        throw e;
+      }
+      log.warn(
+          "Chart for alert {} refused ({}); sending the text only", alert.type(), e.getMessage());
+      channel.send(text);
+    }
   }
 
   /**
