@@ -1,5 +1,7 @@
 package ai.tradepilot.api.reports;
 
+import ai.tradepilot.backtest.dayreplay.DayReplay;
+import ai.tradepilot.backtest.dayreplay.DayReplayService;
 import ai.tradepilot.backtest.mapreplay.MapReplayReport;
 import ai.tradepilot.backtest.mapreplay.MapReplayService;
 import ai.tradepilot.journal.execution.ExecutionQualityReport;
@@ -12,8 +14,11 @@ import ai.tradepilot.journal.performance.PerformanceService;
 import ai.tradepilot.signal.whatif.WhatIfReport;
 import ai.tradepilot.signal.whatif.WhatIfService;
 import java.security.Principal;
+import java.time.LocalDate;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,18 +30,23 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * The Reports page (Phase 5, ADR-0055): how the autopilot's trades did, and whether it has earned
  * real money yet, plus the "what if" replay of the AI's calls (ADR-0058). Phase A of ADR-0063 adds
- * execution quality, the opportunity funnel and the trade-map replay on real-market candles. Read
- * only; nothing here changes how the autopilot trades.
+ * execution quality, the opportunity funnel and the trade-map replay on real-market candles;
+ * ADR-0066 adds the replay of one past day on the chart. Read only; nothing here changes how the
+ * autopilot trades.
  */
 @RestController
 @RequestMapping("/api/v1/reports")
 public class ReportsController {
+
+  /** Exchange symbols are short upper-case codes, for example {@code XAUTUSD}. */
+  private static final Pattern SYMBOL = Pattern.compile("[A-Z0-9]{2,20}");
 
   private final PerformanceService performance;
   private final WhatIfService whatIf;
   private final ExecutionQualityService execution;
   private final FunnelService funnel;
   private final MapReplayService mapReplay;
+  private final DayReplayService dayReplay;
 
   /**
    * @param performance builds the report and the readiness check
@@ -44,18 +54,47 @@ public class ReportsController {
    * @param execution measures fills, slippage and timings (ADR-0063)
    * @param funnel counts the opportunity funnel (ADR-0063)
    * @param mapReplay replays the AI's trade maps on real-market candles (ADR-0063)
+   * @param dayReplay builds one past day for playback on the chart (ADR-0066)
    */
   public ReportsController(
       PerformanceService performance,
       WhatIfService whatIf,
       ExecutionQualityService execution,
       FunnelService funnel,
-      MapReplayService mapReplay) {
+      MapReplayService mapReplay,
+      DayReplayService dayReplay) {
     this.performance = performance;
     this.whatIf = whatIf;
     this.execution = execution;
     this.funnel = funnel;
     this.mapReplay = mapReplay;
+    this.dayReplay = dayReplay;
+  }
+
+  /**
+   * One past day of one instrument for playback on the chart (ADR-0066): candles, the AI's plans
+   * with what each would have done, the account's trades and every moment in time order. The first
+   * request for a day may fetch its 1-minute history, so it can take a few seconds.
+   *
+   * @param principal signed-in user
+   * @param symbol instrument, for example {@code XAUTUSD}
+   * @param date the day in the trader's time zone, {@code yyyy-MM-dd}
+   * @return the day
+   * @throws ResponseStatusException 400 for a bad symbol, a future day or one too far back
+   */
+  @GetMapping("/day-replay")
+  public DayReplay dayReplay(
+      Principal principal,
+      @RequestParam String symbol,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    if (!SYMBOL.matcher(symbol).matches()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown instrument");
+    }
+    try {
+      return dayReplay.day(user(principal), symbol, date);
+    } catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
   }
 
   /**
