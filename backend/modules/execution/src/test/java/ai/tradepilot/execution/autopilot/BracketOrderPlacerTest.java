@@ -80,6 +80,13 @@ class BracketOrderPlacerTest {
             prices,
             TradingProperties.defaults(),
             clock);
+    placer.exchangeOwnerId = USER;
+  }
+
+  @Test
+  void nonOwnerCannotPlaceOrders() {
+    assertThat(placer.place(longSignal(), 41, UUID.randomUUID(), FIVE, FIVE)).isEmpty();
+    verify(exchange, never()).placeOrder(any());
   }
 
   @Test
@@ -302,8 +309,10 @@ class BracketOrderPlacerTest {
 
   /** A placer with this wallet and settings. */
   private BracketOrderPlacer placerWith(WalletEquity wallet, TradingProperties properties) {
-    return new BracketOrderPlacer(
+    BracketOrderPlacer configured = new BracketOrderPlacer(
         exchange, trades, new PositionSizer(), wallet, prices, properties, clock);
+    configured.exchangeOwnerId = USER;
+    return configured;
   }
 
   private static BigDecimal bd(String value) {
@@ -388,6 +397,8 @@ class BracketOrderPlacerTest {
         prices,
         properties,
         c);
+    configured.exchangeOwnerId = USER;
+    return configured;
   }
 
   /** The default settings without moving plans to the exchange's price. */
