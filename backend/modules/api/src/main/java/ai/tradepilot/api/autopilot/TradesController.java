@@ -10,6 +10,7 @@ import ai.tradepilot.execution.autopilot.TradingProperties;
 import ai.tradepilot.execution.autopilot.WalletEquity;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
 import ai.tradepilot.execution.manager.TradeManager;
+import ai.tradepilot.execution.precheck.PreTradeCheckRepository;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeRepository;
 import java.security.Principal;
@@ -54,6 +55,7 @@ public class TradesController {
   private final Clock clock;
   private final TradeManagementRepository plans;
   private final TradeManager manager;
+  private final PreTradeCheckRepository checks;
 
   /**
    * @param accounts trading modes
@@ -64,6 +66,7 @@ public class TradesController {
    * @param clock time source
    * @param plans the trade manager's state per trade
    * @param manager closes a trade by hand
+   * @param checks the setup grade each trade was sized by (ADR-0064)
    */
   public TradesController(
       TradingAccountService accounts,
@@ -73,7 +76,8 @@ public class TradesController {
       TradingProperties properties,
       Clock clock,
       TradeManagementRepository plans,
-      TradeManager manager) {
+      TradeManager manager,
+      PreTradeCheckRepository checks) {
     this.accounts = accounts;
     this.trades = trades;
     this.exchange = exchange;
@@ -82,6 +86,7 @@ public class TradesController {
     this.clock = clock;
     this.plans = plans;
     this.manager = manager;
+    this.checks = checks;
   }
 
   /**
@@ -223,9 +228,10 @@ public class TradesController {
     }
   }
 
-  /** A trade with the manager's state. */
+  /** A trade with the manager's state and the setup grade it was sized by. */
   private TradeView view(ManagedTrade t) {
-    return TradeView.from(t, plans.find(t.id()).orElse(null));
+    return TradeView.from(
+        t, plans.find(t.id()).orElse(null), checks.gradeOf(t.preTradeCheckId()).orElse(null));
   }
 
   /** Builds the mode view. */

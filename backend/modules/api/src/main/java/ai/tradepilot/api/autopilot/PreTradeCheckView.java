@@ -18,6 +18,8 @@ import java.util.List;
  * @param riskPct risk the trade was allowed, percent of balance
  * @param checkedAt when the check ran
  * @param mode PAPER (taken as a paper trade) or EXCHANGE (taken as a real trade on the exchange)
+ * @param setupGrade A_PLUS (full size) or STANDARD (a share of the size, ADR-0064); null for checks
+ *     made before setup grades
  */
 public record PreTradeCheckView(
     long decisionId,
@@ -29,7 +31,8 @@ public record PreTradeCheckView(
     List<Veto> vetoes,
     String riskPct,
     Instant checkedAt,
-    String mode) {
+    String mode,
+    String setupGrade) {
 
   /** Converts a stored check. */
   static PreTradeCheckView from(PreTradeCheck c) {
@@ -43,6 +46,7 @@ public record PreTradeCheckView(
         c.vetoes(),
         c.allowedRiskPct().stripTrailingZeros().toPlainString(),
         c.checkedAt(),
-        c.tradingMode().name());
+        c.tradingMode().name(),
+        c.setupGrade() == null ? null : c.setupGrade().name());
   }
 }

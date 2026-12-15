@@ -3,6 +3,7 @@ package ai.tradepilot.execution.precheck;
 import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.risk.discipline.DisciplineState;
 import ai.tradepilot.risk.discipline.Veto;
+import ai.tradepilot.risk.quality.SetupGrade;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -30,6 +31,8 @@ import java.util.UUID;
  * @param checkedAt when the check ran
  * @param tradingMode the account's mode at check time: an allowed check in paper mode is a paper
  *     trade, in exchange mode it leads to a real trade (Phase 2c)
+ * @param setupGrade the setup's grade for sizing (ADR-0064, V35); {@code null} for checks made
+ *     before it existed
  */
 public record PreTradeCheck(
     Long id,
@@ -43,11 +46,57 @@ public record PreTradeCheck(
     List<Veto> vetoes,
     BigDecimal allowedRiskPct,
     Instant checkedAt,
-    TradingMode tradingMode) {
+    TradingMode tradingMode,
+    SetupGrade setupGrade) {
 
   /** Copies the vetoes. */
   public PreTradeCheck {
     vetoes = List.copyOf(vetoes);
     tradingMode = tradingMode == null ? TradingMode.PAPER : tradingMode;
+  }
+
+  /**
+   * A check without a setup grade, as before ADR-0064.
+   *
+   * @param id database id, {@code null} before it is saved
+   * @param decisionId the decision whose signal was checked
+   * @param userId account
+   * @param symbol instrument
+   * @param direction long or short
+   * @param checklistScore the signal's score, may be {@code null}
+   * @param allowed {@code true} when there was no veto
+   * @param state account state at check time
+   * @param vetoes every reason the trade was refused
+   * @param allowedRiskPct most risk the trade may take
+   * @param checkedAt when the check ran
+   * @param tradingMode the account's mode at check time
+   */
+  public PreTradeCheck(
+      Long id,
+      long decisionId,
+      UUID userId,
+      String symbol,
+      String direction,
+      Integer checklistScore,
+      boolean allowed,
+      DisciplineState state,
+      List<Veto> vetoes,
+      BigDecimal allowedRiskPct,
+      Instant checkedAt,
+      TradingMode tradingMode) {
+    this(
+        id,
+        decisionId,
+        userId,
+        symbol,
+        direction,
+        checklistScore,
+        allowed,
+        state,
+        vetoes,
+        allowedRiskPct,
+        checkedAt,
+        tradingMode,
+        null);
   }
 }

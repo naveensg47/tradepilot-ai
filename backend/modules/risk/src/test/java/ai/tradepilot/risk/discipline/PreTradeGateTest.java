@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.risk.quality.SetupGrade;
+import ai.tradepilot.risk.quality.SetupQuality;
 import ai.tradepilot.risk.shared.SharedRiskCap;
 import ai.tradepilot.risk.shared.SharedRiskSettings;
 import java.math.BigDecimal;
@@ -131,6 +133,23 @@ class PreTradeGateTest extends DisciplineFixture {
 
     assertThat(v.vetoes()).extracting(Veto::code).containsExactly(VetoCode.SHARED_RISK);
     assertThat(v.allowedRiskPct().signum()).isPositive();
+  }
+
+  @Test
+  void weakerSetupIsSizedAtItsShareAndStillTrades() {
+    PreTradeRequest weaker =
+        new PreTradeRequest(
+            "BTCUSD",
+            Direction.LONG,
+            80,
+            NOW.minusSeconds(10),
+            new BigDecimal("0.5"),
+            new SetupQuality(SetupGrade.STANDARD, new BigDecimal("0.5"), "weaker"));
+
+    PreTradeVerdict v = gate.check(USER, weaker);
+
+    assertThat(v.allowed()).isTrue();
+    assertThat(v.allowedRiskPct()).isEqualByComparingTo("0.25");
   }
 
   /** A long BTC request with the given score, made {@code ageSeconds} after the candle close. */
