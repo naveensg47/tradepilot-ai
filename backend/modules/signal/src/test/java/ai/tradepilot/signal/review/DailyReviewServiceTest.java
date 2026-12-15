@@ -108,10 +108,7 @@ class DailyReviewServiceTest {
         .contains("XAUTUSD: 2 calls, 1 won, 1 lost")
         .contains("XAUTUSD NO_SETUP: 40")
         .contains("15:30 XAUTUSD LONG")
-        .contains("journal notes on trades")
-        .contains("- BTCUSD LONG closed -12.40: stopped by the CPI spike [news]")
-        .contains("Patterns over the last two weeks")
-        .contains("- Conviction 4-5 only averaged +0.40 R a call over 9 calls.");
+        .doesNotContain("CPI spike", "Conviction 4-5");
   }
 
   @Test
@@ -133,7 +130,7 @@ class DailyReviewServiceTest {
   }
 
   @Test
-  void theTradersFeedbackIsInTheFactsAndInTheCodeNotes() {
+  void privateFeedbackIsExcludedFromSharedReviews() {
     CallFeedback flagged =
         new CallFeedback(
             3L,
@@ -152,11 +149,9 @@ class DailyReviewServiceTest {
 
     DailyReview r = service.review(DAY);
 
-    assertThat(r.facts())
-        .contains("The trader's own feedback on your reads")
-        .contains("Fri Dec 11 13:30 XAUTUSD SHORT SWEEP: thumbs down - Shorted straight into");
-    assertThat(r.lessons().get(0))
-        .isEqualTo("The trader flagged a XAUTUSD call: Shorted straight into the 3,684 support");
+    org.mockito.Mockito.verifyNoInteractions(feedback);
+    assertThat(r.facts()).doesNotContain("Shorted straight", "CPI spike");
+    assertThat(r.lessons().toString()).doesNotContain("Shorted straight");
   }
 
   @Test

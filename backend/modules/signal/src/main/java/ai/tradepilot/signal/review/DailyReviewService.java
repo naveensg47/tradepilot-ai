@@ -121,12 +121,12 @@ public class DailyReviewService {
             .filter(r -> r.reviewDate().isBefore(day))
             .map(DailyReview::lessons)
             .orElse(List.of());
-    List<CallFeedback> traderNotes = feedback.forReview(start, clock.instant());
-    List<String> journal = tradeNotes.linesBetween(start, clock.instant());
+    List<CallFeedback> traderNotes = List.of();
+    List<String> journal = List.of();
     String facts =
         ReviewFacts.facts(day, zone, calls, skips, earlier, traderNotes)
             + ReviewFacts.journal(journal)
-            + ReviewFacts.patterns(patterns());
+            + ReviewFacts.patterns(List.of());
     log.info(
         "Nightly review of {}: {} call(s), {} read outcome row(s), {} trader feedback,"
             + " {} journal note(s); asking the AI for lessons",

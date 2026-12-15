@@ -23,8 +23,8 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0071 |
-| Flyway migration | V40 |
+| ADR | 0072 |
+| Flyway migration | V41 |
 
 _Checked against `master` on 2026-12-15._
 
@@ -37,6 +37,8 @@ _Checked against `master` on 2026-12-15._
 | ChatGPT | backend/emergency-verification | A5 | 0069 | V38 reserved | in progress |
 
 | ChatGPT | frontend/session-isolation | H5/M3 | 0070 | V39 reserved | in progress |
+
+| ChatGPT | backend/private-review-isolation | A10 | 0071 | V40 reserved | in progress |
 
 ## Done (recent)
 
