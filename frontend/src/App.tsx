@@ -38,6 +38,9 @@ const SleepSettingsPage = lazy(() =>
 const ReportsPage = lazy(() =>
   import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 )
+const DayReplayPage = lazy(() =>
+  import('./pages/DayReplayPage').then((m) => ({ default: m.DayReplayPage })),
+)
 const ExchangeSettingsPage = lazy(() =>
   import('./pages/ExchangeSettingsPage').then((m) => ({ default: m.ExchangeSettingsPage })),
 )
@@ -97,6 +100,7 @@ export default function App() {
         </Route>
         <Route path="strategies" element={<StrategiesPage />} />
         <Route path="reports" element={<ReportsPage />} />
+        <Route path="replay" element={<DayReplayPage />} />
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
         <Route path="settings/signals" element={<SignalSettingsPage />} />
         <Route path="settings/alerts" element={<AlertSettingsPage />} />
