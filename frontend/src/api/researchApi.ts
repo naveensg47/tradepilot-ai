@@ -1,9 +1,16 @@
 import { getAuthJson, requestJson } from './http'
-import type { AdoptedStrategy, SearchRequest, StrategySearch } from './researchTypes'
+import type {
+  AdoptedStrategy,
+  SearchRequest,
+  StrategyHealth,
+  StrategyHealthOverview,
+  StrategySearch,
+} from './researchTypes'
 
 const SEARCHES_API = '/api/v1/strategy-searches'
 const ADOPTED_API = '/api/v1/adopted-strategies'
 const PLAYBOOKS_API = '/api/v1/adopted-playbooks'
+const HEALTH_API = '/api/v1/strategy-health'
 
 /**
  * Starts a strategy search in the background (ADR-0029). No AI call; live settings never change.
@@ -69,4 +76,14 @@ export function adoptPlaybook(searchId: number, playbookId: string): Promise<Ado
  */
 export function retireStrategy(id: number): Promise<void> {
   return requestJson<void>(`${ADOPTED_API}/${id}`, { method: 'DELETE', auth: true })
+}
+
+/** Newest health check of each adopted strategy and what the checks did (ADR-0067). */
+export function fetchStrategyHealth(): Promise<StrategyHealthOverview> {
+  return getAuthJson<StrategyHealthOverview>(HEALTH_API)
+}
+
+/** Checks every adopted strategy now; may take a minute when one needs a replacement search. */
+export function checkStrategyHealthNow(): Promise<StrategyHealth[]> {
+  return requestJson<StrategyHealth[]>(`${HEALTH_API}/check`, { method: 'POST', auth: true })
 }

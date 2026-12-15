@@ -6,9 +6,11 @@ import { fetchInstruments } from '../api/marketApi'
 import {
   adoptPlaybook,
   adoptStrategy,
+  checkStrategyHealthNow,
   fetchAdopted,
   fetchSearch,
   fetchSearches,
+  fetchStrategyHealth,
   retireStrategy,
   startSearch,
 } from '../api/researchApi'
@@ -18,9 +20,11 @@ import type {
   PlaybookResult,
   SearchWindow,
   SliceStats,
+  StrategyHealth,
   StrategySearch,
   TradingStyle,
 } from '../api/researchTypes'
+import { RobustnessChecks } from '../components/RobustnessChecks'
 import { RCurveChart } from '../components/RCurveChart'
 import { assetName } from '../lib/decisions'
 import { formatClock } from '../lib/discipline'
@@ -29,6 +33,10 @@ import { STYLES } from '../lib/signals'
 import {
   byMarketLine,
   candleWord,
+  checksSummary,
+  HEALTH_CLASS,
+  HEALTH_LABELS,
+  healthOf,
   entryRule,
   exitRule,
   FAMILY_LABELS,
@@ -50,6 +58,7 @@ import {
 
 const SEARCHES_KEY = ['strategy-searches'] as const
 const ADOPTED_KEY = ['adopted-strategies'] as const
+const HEALTH_KEY = ['strategy-health'] as const
 
 /** Strategies shown per style before "Show more". */
 const SHOWN_PER_STYLE = 3
@@ -249,17 +258,48 @@ function InUse({ adopted }: { adopted: AdoptedStrategy[] }) {
     mutationFn: retireStrategy,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ADOPTED_KEY }),
   })
+  const health = useQuery({ queryKey: HEALTH_KEY, queryFn: fetchStrategyHealth })
+  const checkNow = useMutation({
+    mutationFn: checkStrategyHealthNow,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: HEALTH_KEY })
+      void queryClient.invalidateQueries({ queryKey: ADOPTED_KEY })
+      void queryClient.invalidateQueries({ queryKey: SEARCHES_KEY })
+    },
+  })
   const items = groupInUse(adopted)
-  if (items.length === 0) {
+  const actions = health.data?.actions ?? []
+  if (items.length === 0 && actions.length === 0) {
     return null
   }
   return (
     <section aria-label="Strategies in use" className="space-y-2">
-      <h2 className="text-lg font-semibold">In use</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">In use</h2>
+        {items.length > 0 && (
+          <button
+            type="button"
+            disabled={checkNow.isPending}
+            onClick={() => checkNow.mutate()}
+            className="rounded-md border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:border-slate-400 disabled:opacity-50"
+          >
+            {checkNow.isPending ? 'Checking…' : 'Check now'}
+          </button>
+        )}
+      </div>
       <p className="text-sm text-slate-600">
         The autopilot trades these as tested: their candle size, entry rule, stop and target. A
         playbook switches strategy with the market. The AI still has to agree before each trade.
+        Every morning at 07:00 each one is replayed on the last 90 days
+        {health.data?.autoAdapt === false
+          ? '; when one stops working you get a suggestion.'
+          : '; one that stops working is replaced by a better one, or stopped.'}
       </p>
+      {checkNow.error && (
+        <p role="alert" className="text-xs text-rose-300">
+          {errorText(checkNow.error, 'Could not check them now.')}
+        </p>
+      )}
       <ul className="grid gap-2 md:grid-cols-2">
         {items.map((item) => (
           <li
@@ -277,6 +317,7 @@ function InUse({ adopted }: { adopted: AdoptedStrategy[] }) {
                 <PlaybookParts item={item} />
               )}
               <p className="text-xs text-slate-500">Adopted {formatClock(item.adoptedAt)}</p>
+              <HealthLine health={healthOf(item, health.data?.latest ?? [])} />
             </div>
             <button
               type="button"
@@ -288,7 +329,50 @@ function InUse({ adopted }: { adopted: AdoptedStrategy[] }) {
           </li>
         ))}
       </ul>
+      {actions.length > 0 && <HealthActions actions={actions} />}
     </section>
+  )
+}
+
+/** The newest health check of a strategy in use: a badge and its reason. */
+function HealthLine({ health }: { health: StrategyHealth | null }) {
+  if (!health) {
+    return <p className="text-xs text-slate-500">Not checked yet: the first check runs at 07:00.</p>
+  }
+  return (
+    <div className="space-y-0.5 pt-1">
+      <span className={`rounded-full px-2 py-0.5 text-xs ring-1 ${HEALTH_CLASS[health.status]}`}>
+        {HEALTH_LABELS[health.status]}
+      </span>
+      <p className="text-xs text-slate-400">
+        {health.report.reason} Checked {formatClock(health.checkedAt)}.
+      </p>
+    </div>
+  )
+}
+
+/** What the daily checks did lately: replacements, stops and suggestions. */
+function HealthActions({ actions }: { actions: StrategyHealth[] }) {
+  const word = { REPLACED: 'Replaced', RETIRED: 'Stopped', SUGGESTED: 'Suggestion', NONE: '' }
+  return (
+    <details className="rounded-lg border border-slate-800 p-3">
+      <summary className="cursor-pointer text-sm text-slate-300">
+        What the daily check changed ({actions.length})
+      </summary>
+      <ul className="mt-2 space-y-2 text-xs">
+        {actions.map((a) => (
+          <li key={a.id} className="space-y-0.5">
+            <p className="text-slate-200">
+              <span className="font-medium">{word[a.action]}</span> · {assetName(a.symbol)} ·{' '}
+              {STYLE_LABELS[a.style]} · {formatClock(a.checkedAt)}
+            </p>
+            <p className="text-slate-400">
+              {a.report.description}. {a.report.reason} {a.report.outcome ?? ''}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 
@@ -507,6 +591,9 @@ function PlaybookCard({
           >
             {playbookHeadline(p, window)}
           </p>
+          {checksSummary(p.robustness) && (
+            <p className="text-xs text-slate-400">{checksSummary(p.robustness)}</p>
+          )}
           {versus && <p className="text-sm text-slate-300">{versus}</p>}
           <dl className="mt-2 grid gap-1 text-sm sm:grid-cols-[7rem_1fr]">
             <PlaybookSlot label="Trending" part={p.trending} />
@@ -563,6 +650,7 @@ function PlaybookCard({
             {p.profitableQuarters} of {p.quarters} quarters. The market kind comes from the same
             rules the autopilot uses live.
           </p>
+          {p.robustness && <RobustnessChecks report={p.robustness} />}
         </div>
       </details>
     </li>
@@ -630,6 +718,9 @@ function CandidateCard({
           >
             {unseenHeadline(c, window)}
           </p>
+          {checksSummary(c.robustness) && (
+            <p className="text-xs text-slate-400">{checksSummary(c.robustness)}</p>
+          )}
           <p className="text-sm text-slate-300">{entryRule(c)}</p>
           <p className="text-sm text-slate-400">{exitRule(c)}</p>
         </div>
@@ -689,6 +780,7 @@ function CandidateCard({
               when the market is choppy.
             </p>
           )}
+          {c.robustness && <RobustnessChecks report={c.robustness} />}
         </div>
       </details>
     </li>
