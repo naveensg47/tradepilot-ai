@@ -56,6 +56,7 @@ class TradingAccountServiceTest {
             exchange,
             TradingProperties.defaults(),
             Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC));
+    service.exchangeOwnerId = OWNER;
   }
 
   @Test
@@ -67,6 +68,14 @@ class TradingAccountServiceTest {
 
     service.setMode(OWNER, TradingMode.PAPER);
     assertThat(service.exchangeAccount()).isEmpty();
+  }
+
+  @Test
+  void paperSwitchDoesNotTransferOwnership() {
+    service.setMode(OWNER, TradingMode.EXCHANGE);
+    service.setMode(OWNER, TradingMode.PAPER);
+    assertThatThrownBy(() -> service.setMode(OTHER, TradingMode.EXCHANGE))
+        .hasMessageContaining("designated exchange owner");
   }
 
   @Test
@@ -93,7 +102,7 @@ class TradingAccountServiceTest {
     service.setMode(OWNER, TradingMode.EXCHANGE);
 
     assertThatThrownBy(() -> service.setMode(OTHER, TradingMode.EXCHANGE))
-        .hasMessageContaining("Another account");
+        .hasMessageContaining("designated exchange owner");
     assertThat(service.modeOf(OTHER)).isEqualTo(TradingMode.PAPER);
   }
 }
