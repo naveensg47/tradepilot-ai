@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -47,6 +48,9 @@ public class KillSwitch {
   private final ExchangeGateway exchange;
   private final DisciplineProperties properties;
   private final Clock clock;
+
+  @Value("${tradepilot.trading.exchange-owner-id:}")
+  UUID exchangeOwnerId;
 
   /**
    * @param engine records the state change
@@ -86,6 +90,12 @@ public class KillSwitch {
     List<String> closed = new ArrayList<>();
     List<String> cancelled = new ArrayList<>();
     List<String> failures = new ArrayList<>();
+    if (!userId.equals(exchangeOwnerId)) {
+      engine.evaluate(userId);
+      return new KillSummary(
+          now, closed, cancelled, failures,
+          "Personal trading paused. No exchange actions were attempted.");
+    }
     closePositions(now, 1, closed, failures);
     cancelOrders(cancelled, failures);
     if (!cancelled.isEmpty()) {
