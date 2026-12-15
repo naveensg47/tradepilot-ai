@@ -8,6 +8,7 @@ import type {
   ReportPeriod,
   WhatIfReport,
 } from './reportsTypes'
+import type { DayReplay } from './dayReplayTypes'
 
 const REPORTS_API = '/api/v1/reports'
 
@@ -63,4 +64,16 @@ export function runMapReplay(days: number): Promise<MapReplayReport> {
     method: 'POST',
     auth: true,
   })
+}
+
+/**
+ * One past day of one instrument for playback on the chart (ADR-0066). The first request for a day
+ * may fetch its 1-minute history, so it can take a few seconds.
+ *
+ * @param symbol instrument, for example XAUTUSD
+ * @param date the day in IST, yyyy-MM-dd
+ */
+export function fetchDayReplay(symbol: string, date: string): Promise<DayReplay> {
+  const query = new URLSearchParams({ symbol, date })
+  return getAuthJson<DayReplay>(`${REPORTS_API}/day-replay?${query}`)
 }
