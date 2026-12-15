@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.precheck;
 
+import ai.tradepilot.risk.quality.SetupGrade;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -35,4 +36,14 @@ public interface PreTradeCheckRepository {
    * @return counts by {@code ALLOWED} or veto code
    */
   Map<String, Long> countResults(UUID userId, Instant since);
+
+  /**
+   * The setup grade a check sized its trade by (ADR-0064).
+   *
+   * @param checkId the check
+   * @return the grade; empty when the check does not exist or was made before grades existed
+   */
+  default Optional<SetupGrade> gradeOf(long checkId) {
+    return Optional.empty();
+  }
 }

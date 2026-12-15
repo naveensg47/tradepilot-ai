@@ -3,6 +3,7 @@ package ai.tradepilot.execution.precheck;
 import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.risk.discipline.DisciplineState;
 import ai.tradepilot.risk.discipline.Veto;
+import ai.tradepilot.risk.quality.SetupGrade;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -47,8 +48,8 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
   public Optional<Long> save(PreTradeCheck c) {
     return jdbc.sql(
             "INSERT INTO pre_trade_check (decision_id, user_id, allowed, state, vetoes,"
-                + " allowed_risk_pct, checked_at, trading_mode) VALUES (:decision, :user, :allowed,"
-                + " :state, CAST(:vetoes AS JSONB), :risk, :at, :mode)"
+                + " allowed_risk_pct, checked_at, trading_mode, setup_grade) VALUES (:decision,"
+                + " :user, :allowed, :state, CAST(:vetoes AS JSONB), :risk, :at, :mode, :grade)"
                 + " ON CONFLICT (decision_id, user_id) DO NOTHING RETURNING id")
         .param("decision", c.decisionId())
         .param("user", c.userId())
@@ -58,6 +59,7 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
         .param("risk", c.allowedRiskPct())
         .param("at", c.checkedAt().atOffset(ZoneOffset.UTC))
         .param("mode", c.tradingMode().name())
+        .param("grade", c.setupGrade() == null ? null : c.setupGrade().name())
         .query(Long.class)
         .optional();
   }
@@ -112,7 +114,30 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
         json.readValue(rs.getString("vetoes"), VETOES),
         rs.getBigDecimal("allowed_risk_pct"),
         instant(rs.getObject("checked_at", OffsetDateTime.class)),
-        TradingMode.valueOf(rs.getString("trading_mode")));
+        TradingMode.valueOf(rs.getString("trading_mode")),
+        grade(rs.getString("setup_grade")));
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<SetupGrade> gradeOf(long checkId) {
+    return jdbc.sql("SELECT setup_grade FROM pre_trade_check WHERE id = :id")
+        .param("id", checkId)
+        .query((rs, n) -> Optional.ofNullable(grade(rs.getString("setup_grade"))))
+        .optional()
+        .flatMap(g -> g);
+  }
+
+  /** Reads a stored grade; {@code null} for checks made before ADR-0064 or an unknown name. */
+  private static SetupGrade grade(String stored) {
+    if (stored == null) {
+      return null;
+    }
+    try {
+      return SetupGrade.valueOf(stored);
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
   }
 
   /** Converts a TIMESTAMPTZ value. */
