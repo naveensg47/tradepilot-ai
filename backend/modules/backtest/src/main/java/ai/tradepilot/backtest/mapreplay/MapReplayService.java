@@ -169,6 +169,40 @@ public class MapReplayService {
     return report;
   }
 
+  /**
+   * Real-market 1-minute candles over a window, fetched once into {@code research_candle} when
+   * missing (ADR-0066 reuses them for the day replay).
+   *
+   * @param symbol instrument
+   * @param from start of the window
+   * @param to end of the window
+   * @return candles, oldest first; empty when the history could not be loaded
+   */
+  public List<Candle> oneMinuteCandles(String symbol, Instant from, Instant to) {
+    long days = Math.max(1, ChronoUnit.DAYS.between(from, clock.instant()) + EXTRA_DAYS);
+    backfill.ensure(
+        symbol, Timeframe.M1, (int) Math.min(days, settings.maxDays() + 1L), 0, l -> {});
+    return candles.findRange(symbol, Timeframe.M1, from, to);
+  }
+
+  /**
+   * Replays one idea to its expiry with the replay's costs and limits: "what if it had been left to
+   * run" (ADR-0066).
+   *
+   * @param idea the idea
+   * @param series 1-minute candles from before its arming
+   * @return the result
+   */
+  public ReplayResult toExpiry(ReplayIdea idea, List<Candle> series) {
+    return MapReplayEngine.replay(
+        idea,
+        series,
+        ReplayWindow.TO_EXPIRY,
+        costs(idea.symbol()),
+        settings.timeStop(),
+        settings.maxHold());
+  }
+
   /** The backtest's costs for an instrument, slippage in its own points. */
   private CostModel costs(String symbol) {
     double tick = tickSize(symbol);
