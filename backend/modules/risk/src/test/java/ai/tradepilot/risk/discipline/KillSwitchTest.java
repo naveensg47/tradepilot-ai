@@ -45,11 +45,22 @@ class KillSwitchTest extends DisciplineFixture {
   }
 
   @Test
+  void acknowledgementsDoNotProveClosure() {
+    when(exchange.getPositions())
+        .thenReturn(List.of(new Position("BTCUSD", 3, new BigDecimal("96000"))));
+    when(exchange.getOpenOrders()).thenReturn(List.of(order(9001)));
+    KillSummary result = killSwitch.kill(USER);
+    assertThat(result.closedPositions()).isEmpty();
+    assertThat(result.cancelledOrders()).isEmpty();
+    assertThat(result.failures()).hasSize(2);
+  }
+
+  @Test
   void closesPositionsReduceOnlyThenCancelsOrders() {
     when(exchange.getPositions())
         .thenReturn(List.of(new Position("BTCUSD", 3, new BigDecimal("96000"))))
         .thenReturn(List.of());
-    when(exchange.getOpenOrders()).thenReturn(List.of(order(9001)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(order(9001))).thenReturn(List.of());
 
     KillSummary summary = killSwitch.kill(USER);
 
@@ -75,7 +86,7 @@ class KillSwitchTest extends DisciplineFixture {
 
     KillSummary summary = killSwitch.kill(USER);
 
-    assertThat(summary.failures()).hasSize(2).allMatch(f -> f.contains("no exchange key"));
+    assertThat(summary.failures()).hasSize(4).allMatch(f -> f.contains("no exchange key"));
     assertThat(repository.profiles.get(USER).killedAt()).isEqualTo(NOW);
   }
 

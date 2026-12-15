@@ -102,6 +102,25 @@ public class KillSwitch {
       // An entry order may have filled between the two steps.
       closePositions(now, 2, closed, failures);
     }
+    // Acknowledgements alone do not establish that the account is flat.
+    try {
+      if (exchange.getPositions().stream().anyMatch(Position::isOpen)) {
+        failures.add("Positions remain open. Check the exchange immediately.");
+        closed.clear();
+      }
+    } catch (RuntimeException e) {
+      failures.add("Position closure unverified: " + plain(e));
+      closed.clear();
+    }
+    try {
+      if (!exchange.getOpenOrders().isEmpty()) {
+        failures.add("Orders remain open. Check the exchange immediately.");
+        cancelled.clear();
+      }
+    } catch (RuntimeException e) {
+      failures.add("Order cancellation unverified: " + plain(e));
+      cancelled.clear();
+    }
     engine.evaluate(userId);
 
     log.warn(
@@ -173,7 +192,9 @@ public class KillSwitch {
                 null,
                 null,
                 true));
-        closed.add(what);
+        if (!closed.contains(what)) {
+          closed.add(what);
+        }
       } catch (RuntimeException e) {
         failures.add("Could not close " + what + ": " + plain(e));
       }
