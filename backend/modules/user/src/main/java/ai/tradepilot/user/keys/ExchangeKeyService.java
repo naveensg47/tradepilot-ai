@@ -174,7 +174,7 @@ public class ExchangeKeyService implements StoredApiKeys {
       return new SaveResult(
           status(userId),
           Check.NOT_CHECKED,
-          "Saved. It is used once this account is the one trading on Delta (Autopilot › Mode).");
+          "Saved. Only the designated exchange owner’s saved keys can be used.");
     }
     Check check = tryKey(userId, previous);
     String message =

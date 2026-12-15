@@ -93,7 +93,7 @@ export function KillResult({ summary }: { summary: KillSummary }) {
     <div className="space-y-2 text-sm">
       <p className="font-medium text-rose-200">Autopilot stopped.</p>
       {nothing && summary.failures.length === 0 && (
-        <p className="text-slate-300">There were no open trades or orders.</p>
+        <p className="text-slate-300">No exchange closures or cancellations reported.</p>
       )}
       {summary.closedPositions.length > 0 && (
         <p className="text-slate-300">Closed: {summary.closedPositions.join(', ')}.</p>

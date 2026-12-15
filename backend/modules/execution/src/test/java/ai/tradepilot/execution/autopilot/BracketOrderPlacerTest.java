@@ -389,7 +389,7 @@ class BracketOrderPlacerTest {
   /** A placer with other settings. */
   private BracketOrderPlacer placerWith(TradingProperties properties) {
     Clock c = Clock.fixed(NOW, ZoneOffset.UTC);
-    return new BracketOrderPlacer(
+    BracketOrderPlacer configured = new BracketOrderPlacer(
         exchange,
         trades,
         new PositionSizer(),

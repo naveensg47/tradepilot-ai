@@ -57,7 +57,7 @@ class TradeReconcilerTest {
   @BeforeEach
   void setUp() {
     when(exchange.tradingConfigured()).thenReturn(true);
-    when(accounts.exchangeAccount()).thenReturn(Optional.of(USER));
+    when(accounts.designatedOwner()).thenReturn(Optional.of(USER));
     when(exchange.getPositions()).thenReturn(List.of());
     when(exchange.getOpenOrders()).thenReturn(List.of());
     reconciler =

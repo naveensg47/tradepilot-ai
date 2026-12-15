@@ -66,7 +66,12 @@ public class TradingAccountService {
    * @return the account
    */
   public Optional<UUID> exchangeAccount() {
-    return repository.exchangeAccount();
+    return repository.exchangeAccount().filter(id -> id.equals(exchangeOwnerId));
+  }
+
+  /** Ownership persists when switching to paper. */
+  public Optional<UUID> designatedOwner() {
+    return Optional.ofNullable(exchangeOwnerId);
   }
 
   /**

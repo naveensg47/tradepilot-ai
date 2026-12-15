@@ -91,6 +91,7 @@ class TradeManagerTest {
             new TradeLock(),
             TradeManagerSettings.defaults(),
             clock);
+    manager.exchangeOwnerId = USER;
   }
 
   @Test
