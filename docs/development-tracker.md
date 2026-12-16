@@ -27,10 +27,10 @@ Owners: **R-thread** = the Claude thread "Build the development requirements roa
 | IR-17 | MEDIUM | Mode-aware discipline (paper vs exchange P&L) | PR OPEN | R-thread, #120 (ADR-0076) | Naveen decided 16 Dec: separate per mode | Full backend 865/865; AutopilotTradeLedgerTest | Counts/streak/open trades stay combined; triggered protections hold across a switch | Owner decision recorded, then separate or combined ledgers tested |
 | IR-18 | MEDIUM | Durable, idempotent good-day activation | PR OPEN | R-thread, #120 (ADR-0076) | none | GoodDayTest (win-then-loss, race, restart, midnight), GoodDayPersistenceIT | Activation from peak running profit; event written under advisory lock | Win-then-loss, restart and midnight tests pass |
 | IR-15 | MEDIUM | Swing trail needs contiguous 5m bars | MERGED | V-thread, #117 | none | See #117 | | Gap falls back to ATR trail; never loosens |
-| IR-19 | MEDIUM | Opening-bell lifecycle and dedupe | NOT STARTED | R-thread | IR-11 | | | Stable setup identity; DST and missing-bar tests |
+| IR-19 | MEDIUM | Opening-bell lifecycle and dedupe | PR OPEN | R-thread | IR-11 | backend/opening-bell-lifecycle #127 | OpeningBellTest 10/10, backend 864/864 (ADR-0074 am. 1) | Stable setup identity; DST and missing-bar tests |
 | IR-06/07 | MEDIUM | Telegram caption bound + per-part delivery receipts | PR OPEN | R-thread, #118 (ADR-0065 amendment) | none | notification 76/76 | Receipts in memory; after a restart a half-delivered alert may repeat once | Photo-ok/text-fail does not resend the photo; restart keeps receipts |
 | IR-08 | MEDIUM | Truthful setup grade | PR OPEN | R-thread, #115 backend, #116 frontend | none | Backend: risk, execution, api module tests; frontend: 224/224 vitest, tsc, oxlint, prettier | Grading-off stored as NULL (no migration; ADR-0064 amendment 1) | Grading off never shows A+; badge shows the actual risk |
-| IR-09 | LOW | Day-replay decimal contract | NOT STARTED | R-thread | none | | Sprint 00 B00-18 | Schema, types and fixtures agree |
+| IR-09 | LOW | Day-replay decimal contract | PR OPEN | R-thread | none | backend/replay-decimal-contract #126 | Sprint 00 B00-18; DayTradeJsonTest 2/2, ReportsFlowIT 2/2, backend 863/863 | Schema, types and fixtures agree |
 | IR-11 | MEDIUM | Truthful opening-bell status | IN PROGRESS | V-thread, wording merged in #119 | none | See #119 | Persisting each stage separately (detection, AI request, decision, veto, submit, fill) is a follow-up | Exhausted budget never shows "AI asked" |
 | IR-20 | LOW | Evidence consistency (work log vs migrations) | IN PROGRESS | V-thread updates the #113 rows | none | | V37-V40 burned | Work log matches `db/migration` |
 | IR-16 | MEDIUM | Policy parity research/paper/exchange (Sprint 03) | NOT STARTED | R-thread | R12 | | Keep ADR-0067 | Same data and costs compared |
@@ -67,9 +67,8 @@ or enable exchange trading.
 ## Next executable action
 
 1. Naveen reviews and merges PRs #115/#116 (grade + this tracker), #118 (Telegram), #120 (profit per
-   mode, good day), #121/#122 (fence, zero risk), #123 (private re-entry), #124 (panic keeps stops on unclosed positions, names unconfirmed entries), #125 (key change lock). Merge #115 first: the
+   mode, good day), #121/#122 (fence, zero risk), #123 (private re-entry), #124 (panic keeps stops on unclosed positions, names unconfirmed entries), #125 (key change lock), #126 (replay decimals), #127 (opening bell missing bars). Merge #115 first: the
    others only touch the work-log rows, which may need a one-line merge.
-2. R-thread next: IR-09 replay decimal contract, then IR-19 opening-bell lifecycle, IR-02
-   provenance, IR-16 policy parity, then R04+.
+2. R-thread next: IR-02 provenance, IR-16 policy parity, then R04+.
 3. Migrations: next free V43. Durable Telegram receipts (IR-07) and a widened setup-grade
    constraint (IR-08) are candidate follow-ups that need one.
