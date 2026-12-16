@@ -1,5 +1,6 @@
 package ai.tradepilot.notification.feed;
 
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -30,12 +31,15 @@ public class JdbcAlertFeed implements AlertFeed {
   private static final Instant EPOCH = Instant.EPOCH;
 
   private final JdbcClient jdbc;
+  private final ExchangeOwner owner;
 
   /**
    * @param jdbc client bound to the application data source
+   * @param owner the exchange owner; reviews taught by another account are not sent (IR-02)
    */
-  public JdbcAlertFeed(JdbcClient jdbc) {
+  public JdbcAlertFeed(JdbcClient jdbc, ExchangeOwner owner) {
     this.jdbc = jdbc;
+    this.owner = owner;
   }
 
   /** {@inheritDoc} */
@@ -171,8 +175,11 @@ public class JdbcAlertFeed implements AlertFeed {
   public List<ReviewRow> reviews(Cursor after, int limit) {
     return jdbc.sql(
             "SELECT id, review_date, report FROM daily_review WHERE id > :after"
+                // IR-02: a review taught by another account's private inputs is not sent.
+                + " AND (NOT owner_inputs OR inputs_from = CAST(:owner AS uuid))"
                 + " ORDER BY id LIMIT :limit")
         .param("after", after.lastId())
+        .param("owner", owner.id().orElse(null), java.sql.Types.OTHER)
         .param("limit", limit)
         .query((rs, n) ->
             new ReviewRow(

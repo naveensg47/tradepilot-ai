@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0076 |
-| Flyway migration | V43 |
+| ADR | 0078 |
+| Flyway migration | V44 |
 
-_Checked against `master` on 2026-12-16 after #113; Claude holds ADR 0075 and V42 (branch `claude/project-thread-7ganjo`)._
+_Checked 2026-12-16: ADR 0076 (#120) and 0077 (#121) are held by open PRs; V43 by `backend/review-lesson-provenance`._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -35,6 +35,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, this PR |
+| 2026-12-16 | Claude | IR-02: each nightly review records whose private inputs taught it (V43); another owner's or unknown reviews are kept but not fed to the AI, shown or sent; earlier reviews go to the current owner at first start unless `tradepilot.review.claim-legacy=false` (ADR-0071 amendment 1) | this PR |
 
 ## Done (recent)
 

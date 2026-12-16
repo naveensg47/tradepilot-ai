@@ -65,6 +65,13 @@ class SprintMigrationIT {
       latest.migrate();
       latest.validate();
       assertThat(snapshot(jdbc)).isEqualTo(before);
+      // V43 (IR-02): an existing review keeps its text but its provenance is unknown, so it is
+      // marked as taught by private inputs of no known owner and is no longer fed to the AI.
+      assertThat(
+              jdbc.sql("select owner_inputs and inputs_from is null from daily_review")
+                  .query(Boolean.class)
+                  .single())
+          .isTrue();
     }
   }
 
@@ -83,7 +90,8 @@ class SprintMigrationIT {
         .stream()
         .map(table ->
             jdbc.sql(
-                    "SELECT (to_jsonb(t)-'good_day_pct'-'good_day_stop')::text FROM "
+                    "SELECT (to_jsonb(t)-'good_day_pct'-'good_day_stop'-'owner_inputs'-'inputs_from')::text"
+                        + " FROM "
                         + table
                         + " t")
                 .query(String.class)
