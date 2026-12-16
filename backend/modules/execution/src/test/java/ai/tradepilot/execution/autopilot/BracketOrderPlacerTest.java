@@ -20,6 +20,7 @@ import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import ai.tradepilot.common.exchange.ExchangeRejectedException;
 import ai.tradepilot.execution.trade.InMemoryTradeRepository;
 import ai.tradepilot.execution.trade.ManagedTrade;
@@ -90,8 +91,8 @@ class BracketOrderPlacerTest {
             new WalletEquity(exchange, TradingProperties.defaults(), clock),
             prices,
             TradingProperties.defaults(),
-            clock);
-    placer.exchangeOwnerId = USER;
+            clock,
+            ExchangeOwner.of(USER));
   }
 
   @Test
@@ -322,8 +323,15 @@ class BracketOrderPlacerTest {
   private BracketOrderPlacer placerWith(WalletEquity wallet, TradingProperties properties) {
     BracketOrderPlacer configured =
         new BracketOrderPlacer(
-            exchange, sync, trades, new PositionSizer(), wallet, prices, properties, clock);
-    configured.exchangeOwnerId = USER;
+            exchange,
+            sync,
+            trades,
+            new PositionSizer(),
+            wallet,
+            prices,
+            properties,
+            clock,
+            ExchangeOwner.of(USER));
     return configured;
   }
 
@@ -410,8 +418,8 @@ class BracketOrderPlacerTest {
             new WalletEquity(exchange, properties, c),
             prices,
             properties,
-            c);
-    configured.exchangeOwnerId = USER;
+            c,
+            ExchangeOwner.of(USER));
     return configured;
   }
 

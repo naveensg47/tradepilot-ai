@@ -7,6 +7,7 @@ import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import ai.tradepilot.common.exchange.ExchangeRejectedException;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeEventType;
@@ -26,7 +27,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -62,9 +62,7 @@ public class BracketOrderPlacer {
   private final LivePriceBook prices;
   private final TradingProperties properties;
   private final Clock clock;
-
-  @Value("${tradepilot.trading.exchange-owner-id:}")
-  UUID exchangeOwnerId;
+  private final ExchangeOwner owner;
 
   /**
    * @param exchange the trading venue
@@ -74,6 +72,7 @@ public class BracketOrderPlacer {
    * @param prices newest live prices
    * @param properties live-trading switch
    * @param clock time source
+   * @param owner the account allowed to act on the exchange key (ADR-0068)
    */
   public BracketOrderPlacer(
       ExchangeGateway exchange,
@@ -83,7 +82,9 @@ public class BracketOrderPlacer {
       WalletEquity wallet,
       LivePriceBook prices,
       TradingProperties properties,
-      Clock clock) {
+      Clock clock,
+      ExchangeOwner owner) {
+    this.owner = owner;
     this.exchange = exchange;
     this.sync = sync;
     this.trades = trades;
@@ -117,7 +118,7 @@ public class BracketOrderPlacer {
    */
   public Optional<ManagedTrade> place(
       Decision decision, long checkId, UUID userId, BigDecimal riskPct, BigDecimal maxLeverage) {
-    if (!userId.equals(exchangeOwnerId)) {
+    if (!owner.is(userId)) {
       log.warn("Exchange placement refused for non-owner {}", userId);
       return Optional.empty();
     }

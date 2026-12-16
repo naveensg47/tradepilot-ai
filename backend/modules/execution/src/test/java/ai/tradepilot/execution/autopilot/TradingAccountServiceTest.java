@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -62,8 +63,8 @@ class TradingAccountServiceTest {
             repository,
             exchange,
             TradingProperties.defaults(),
-            Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC));
-    service.exchangeOwnerId = OWNER;
+            Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC),
+            ExchangeOwner.of(OWNER));
   }
 
   @Test

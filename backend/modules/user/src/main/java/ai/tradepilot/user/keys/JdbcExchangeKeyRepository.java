@@ -1,11 +1,11 @@
 package ai.tradepilot.user.keys;
 
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -20,14 +20,14 @@ public class JdbcExchangeKeyRepository implements ExchangeKeyRepository {
       "user_id, api_key_cipher, api_secret_cipher, key_hint, created_at";
 
   private final JdbcClient jdbc;
-
-  @Value("${tradepilot.trading.exchange-owner-id:}")
-  UUID exchangeOwnerId;
+  private final ExchangeOwner owner;
 
   /**
    * @param jdbc client bound to the application data source
+   * @param owner the account allowed to act on the exchange key (ADR-0068)
    */
-  public JdbcExchangeKeyRepository(JdbcClient jdbc) {
+  public JdbcExchangeKeyRepository(JdbcClient jdbc, ExchangeOwner owner) {
+    this.owner = owner;
     this.jdbc = jdbc;
   }
 
@@ -43,19 +43,26 @@ public class JdbcExchangeKeyRepository implements ExchangeKeyRepository {
   /** {@inheritDoc} */
   @Override
   public Optional<ExchangeKey> findActive() {
-    return exchangeOwnerId == null ? Optional.empty() : find(exchangeOwnerId);
+    return owner.id().flatMap(this::find);
   }
 
-  /** {@inheritDoc} */
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Only the owner's key signs orders, so only the owner is checked: its own mode, and any live
+   * trade at all (every live trade was sent with the owner's key).
+   */
   @Override
   public void requireMutable(UUID userId) {
-    if (userId.equals(exchangeOwnerId)
+    if (owner.is(userId)
         && jdbc.sql(
                 """
-                SELECT EXISTS (SELECT 1 FROM trading_account WHERE mode = 'EXCHANGE')
+                SELECT EXISTS (SELECT 1 FROM trading_account
+                        WHERE user_id = :user AND mode = 'EXCHANGE')
                     OR EXISTS (SELECT 1 FROM trade WHERE status IN
                         ('PLACING', 'UNCONFIRMED', 'WAITING_FOR_ENTRY', 'OPEN'))
                 """)
+            .param("user", userId)
             .query(Boolean.class)
             .single()) {
       throw new ExchangeKeyException(
