@@ -25,7 +25,12 @@ public enum VetoCode {
   /** Open trades on the same bet (ADR-0061) already use the whole shared risk cap. */
   SHARED_RISK,
   /** Exchange mode, but the app has not yet checked the exchange clean (ADR-0068). */
-  EXCHANGE_NOT_VERIFIED;
+  EXCHANGE_NOT_VERIFIED,
+  /**
+   * The risk left after every cap, share and overlay rounds to zero (IR-05, ADR-0077): there is no
+   * positive size to trade, so the trade is refused instead of failing on the way to the database.
+   */
+  RISK_TOO_SMALL;
 
   /**
    * The veto that a non-active state causes.

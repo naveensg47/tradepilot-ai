@@ -199,7 +199,13 @@ public class PreTradeCheckRunner {
       log.info(
           "Decision {} {} TAKEN for user {} at {}% risk ({}): sending the bracket order",
           d.id(), d.symbol(), account.userId(), risk.toPlainString(), request.quality().grade());
-      placer.place(d, stored.get(), account.userId(), risk, account.settings().maxLeverage());
+      placer.place(
+          d,
+          stored.get(),
+          account.userId(),
+          risk,
+          account.settings().maxLeverage(),
+          () -> gate.fence(account.userId(), request, risk));
     }
   }
 }
