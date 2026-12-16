@@ -18,4 +18,9 @@ public interface ExchangeSyncStatus {
    * @return the problem, or empty when the account is in sync (or does not trade on an exchange)
    */
   Optional<String> problem(UUID userId);
+
+  /** Only a completed, clean owner reconciliation permits new exchange exposure. */
+  default boolean readyForEntry(UUID userId) {
+    return false;
+  }
 }

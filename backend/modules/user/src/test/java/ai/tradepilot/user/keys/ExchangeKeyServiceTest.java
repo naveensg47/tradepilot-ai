@@ -143,7 +143,7 @@ class ExchangeKeyServiceTest {
   }
 
   @Test
-  void keyFromAnotherEncryptionKeyIsIgnored() {
+  void unreadableOwnerKeyBlocksFallback() {
     when(gateway.getBalance("USD")).thenReturn(BigDecimal.TEN);
     service.save(ME, KEY, SECRET);
     byte[] other = new byte[32];
@@ -151,7 +151,7 @@ class ExchangeKeyServiceTest {
 
     ExchangeKeyService rotated = service(cipher(Base64.getEncoder().encodeToString(other)));
 
-    assertThat(rotated.active()).isEmpty();
+    assertThatThrownBy(rotated::active).isInstanceOf(ExchangeKeyException.class);
   }
 
   @Test
@@ -194,6 +194,9 @@ class ExchangeKeyServiceTest {
       }
       return rows.values().stream().max((a, b) -> a.createdAt().compareTo(b.createdAt()));
     }
+
+    @Override
+    public void requireMutable(UUID userId) {}
 
     @Override
     public void save(ExchangeKey key) {

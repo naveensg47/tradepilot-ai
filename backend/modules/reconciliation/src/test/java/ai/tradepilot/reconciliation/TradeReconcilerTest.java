@@ -57,7 +57,7 @@ class TradeReconcilerTest {
   @BeforeEach
   void setUp() {
     when(exchange.tradingConfigured()).thenReturn(true);
-    when(accounts.exchangeAccount()).thenReturn(Optional.of(USER));
+    when(accounts.designatedOwner()).thenReturn(Optional.of(USER));
     when(exchange.getPositions()).thenReturn(List.of());
     when(exchange.getOpenOrders()).thenReturn(List.of());
     reconciler =
@@ -314,6 +314,24 @@ class TradeReconcilerTest {
     reconciler.reconcile();
 
     assertThat(status.problem(USER)).isEmpty();
+  }
+
+  @Test
+  void requiresCleanSnapshotAndRevokesReadinessOnReadFailure() {
+    assertThat(status.readyForEntry(USER)).isFalse();
+    reconciler.reconcile();
+    assertThat(status.readyForEntry(USER)).isTrue();
+    when(exchange.getPositions()).thenThrow(new IllegalStateException("offline"));
+    reconciler.reconcile();
+    assertThat(status.readyForEntry(USER)).isFalse();
+  }
+
+  @Test
+  void orphanOrderAndLegacyOwnerAreNotRecognizedAsSafe() {
+    assertThat(reconciler.mismatch(USER, List.of(), List.of(), List.of(entry(OrderState.OPEN, 50))))
+        .contains("untracked order");
+    assertThat(reconciler.mismatch(UUID.randomUUID(), List.of(open()), List.of(), List.of()))
+        .contains("Legacy live trades");
   }
 
   @Test

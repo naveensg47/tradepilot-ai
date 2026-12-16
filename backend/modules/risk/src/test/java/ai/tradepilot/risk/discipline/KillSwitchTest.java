@@ -13,6 +13,7 @@ import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -30,7 +31,51 @@ class KillSwitchTest extends DisciplineFixture {
   @BeforeEach
   void setUp() {
     killSwitch =
-        new KillSwitch(engine, repository, exchange, DisciplineProperties.defaults(), clock);
+        new KillSwitch(
+            engine,
+            repository,
+            exchange,
+            DisciplineProperties.defaults(),
+            clock,
+            ExchangeOwner.of(USER));
+  }
+
+  @Test
+  void unknownOwnerOnlyPausesPersonalTrading() {
+    killSwitch =
+        new KillSwitch(
+            engine,
+            repository,
+            exchange,
+            DisciplineProperties.defaults(),
+            clock,
+            ExchangeOwner.none());
+    when(exchange.tradingConfigured()).thenReturn(false);
+    KillSummary summary = killSwitch.kill(USER);
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).getPositions();
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).getOpenOrders();
+    assertThat(summary.closedPositions()).isEmpty();
+    assertThat(summary.failures()).isEmpty();
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.KILLED);
+  }
+
+  @Test
+  void unknownOwnerWithAKeyWarnsThatNothingWasClosed() {
+    killSwitch =
+        new KillSwitch(
+            engine,
+            repository,
+            exchange,
+            DisciplineProperties.defaults(),
+            clock,
+            ExchangeOwner.none());
+    when(exchange.tradingConfigured()).thenReturn(true);
+    KillSummary summary = killSwitch.kill(USER);
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).getPositions();
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never())
+        .placeOrder(org.mockito.ArgumentMatchers.any());
+    assertThat(summary.failures()).singleElement().asString().contains("No exchange owner is set");
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.KILLED);
   }
 
   @Test

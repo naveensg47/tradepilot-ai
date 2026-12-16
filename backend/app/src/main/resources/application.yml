@@ -443,6 +443,7 @@ tradepilot:
     min-calls: 8
     review-days: 14
   trading:
+    exchange-owner-id: ${TRADEPILOT_TRADING_EXCHANGE_OWNER_ID:}
     # Real-money orders. Stays false until the Phase 5 go-live gate: with it false, orders are
     # only ever sent when tradepilot.exchange.delta.base-url is a testnet host.
     live-enabled: false
