@@ -99,3 +99,22 @@ the app agree again (for example after the kill switch).
   20 s pass is enough for hourly trades and also catches anything a socket would miss.
 - *Pausing only on "unknown position"*: an open trade without its stop is the more dangerous case
   and must pause too.
+
+## Amendment 1 (2026-12-16): a partly filled entry that still rests is on record and must have its stop (R05)
+
+**Problem.** While an entry limit order rested on the book, reconciliation only checked whether
+it was still there. If part of it filled, the trade stayed "waiting for entry" with 0 filled
+contracts until the rest filled or the order expired, so the trades page, the ledger and the
+panic report did not show contracts that were already held, and nothing checked that those
+contracts had a stop on Delta (the stop check covered open trades only).
+
+**Decision.** `TradeReconciler` records each new partial fill of a resting entry once
+(`ManagedTrade.partlyFilled`: filled contracts, average price so far, a plain note, and a FILLED
+event "Entry partly filled: 20 of 50 contracts…"). The trade keeps waiting for the rest; when the
+entry expires, the rest is cancelled and the trade opens with what filled, as before. The
+mismatch check now also requires a stop-loss on Delta for a waiting trade that already holds
+contracts (when `requireExchangeStop` is on), so new trades pause until it is there. No
+migration; no change to when or how orders are sent.
+
+Evidence: `TradeReconcilerTest.aPartlyFilledRestingEntryRecordsItsExposureOnce` and
+`aPartlyFilledEntryThatExpiresOpensWithWhatFilled`.
