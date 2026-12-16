@@ -997,7 +997,9 @@ describe('App', () => {
     renderAt('/markets', true)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Stop everything' }))
-    expect(screen.getByRole('dialog')).toHaveTextContent('closes all open trades')
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'For the designated owner, it also attempts to close',
+    )
     await user.click(screen.getByRole('button', { name: 'Yes, stop everything' }))
     expect(await screen.findByText('Autopilot stopped.')).toBeInTheDocument()
     expect(screen.getByText('Closed: BTCUSD long 3 contracts.')).toBeInTheDocument()
