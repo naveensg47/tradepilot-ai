@@ -1,0 +1,9 @@
+test,extract,observation,disposition
+rejectFutureDecisionProbe,logs/probes.txt,Decision 120 seconds in the future admitted,open
+rejectZeroSizeProbe,logs/probes.txt,0.0001 percent request at half share allowed with zero risk,open
+previousLessonWithoutOwnerProbe,logs/extra.txt,Synthetic prior owner lesson reached review input with no owner,open
+oversizedFirstLineProbe,logs/extra2.txt,Loopback upload preserved a 1025-character first line,open
+rejects a response decoded after logout,logs/httpprobe.txt,Successful response returned old account data after logout during decoding,open
+bankedGainDoesNotOverrideSharedCapOrDailyLoss,logs/probes.txt,Initial fake ledger listed the trade but omitted the open symbol,fixture corrected and passed in cross and final suites
+configuredWeekdayAndOpenOverrideDefaults,logs/extra.txt,Initial test expected empty status instead of the next configured open,expectation corrected and passed in extra2 and final suites
+concurrentSignalsSeeTheSameUnreservedSharedBudget,logs/cross.txt,Two approvals totaled 6 percent before fills against a 4.5 percent cap,open despite passing characterization test

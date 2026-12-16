@@ -1,0 +1,58 @@
+> Task :buildSrc:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :buildSrc:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :buildSrc:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :buildSrc:compilePluginsBlocks UP-TO-DATE
+> Task :buildSrc:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :buildSrc:generateScriptPluginAdapters UP-TO-DATE
+> Task :buildSrc:compileKotlin UP-TO-DATE
+> Task :buildSrc:compileJava NO-SOURCE
+> Task :buildSrc:compileGroovy NO-SOURCE
+> Task :buildSrc:pluginDescriptors UP-TO-DATE
+> Task :buildSrc:processResources UP-TO-DATE
+> Task :buildSrc:classes UP-TO-DATE
+> Task :buildSrc:jar UP-TO-DATE
+> Task :modules:common:compileJava UP-TO-DATE
+> Task :modules:analysis:compileJava UP-TO-DATE
+> Task :modules:context:compileJava UP-TO-DATE
+> Task :modules:marketdata:compileJava UP-TO-DATE
+> Task :modules:risk:compileJava UP-TO-DATE
+> Task :modules:signal:compileJava UP-TO-DATE
+> Task :modules:signal:processResources NO-SOURCE
+> Task :modules:signal:classes UP-TO-DATE
+> Task :modules:signal:jar UP-TO-DATE
+> Task :modules:analysis:processResources NO-SOURCE
+> Task :modules:analysis:classes UP-TO-DATE
+> Task :modules:analysis:jar UP-TO-DATE
+> Task :modules:common:processResources NO-SOURCE
+> Task :modules:common:classes UP-TO-DATE
+> Task :modules:common:jar UP-TO-DATE
+> Task :modules:context:processResources NO-SOURCE
+> Task :modules:context:classes UP-TO-DATE
+> Task :modules:context:jar UP-TO-DATE
+> Task :modules:marketdata:processResources NO-SOURCE
+> Task :modules:marketdata:classes UP-TO-DATE
+> Task :modules:marketdata:jar UP-TO-DATE
+> Task :modules:risk:processResources NO-SOURCE
+> Task :modules:risk:classes UP-TO-DATE
+> Task :modules:risk:jar UP-TO-DATE
+> Task :modules:signal:compileTestJava
+> Task :modules:signal:processTestResources NO-SOURCE
+> Task :modules:signal:testClasses
+> Task :modules:signal:test FAILED
+OpeningBellTest > configuredWeekdayAndOpenOverrideDefaults() FAILED
+DailyReviewServiceTest > previousLessonWithoutOwnerProbe() FAILED
+14 tests completed, 2 failed
+> Task :modules:execution:compileJava UP-TO-DATE
+> Task :modules:execution:processResources NO-SOURCE
+> Task :modules:execution:classes UP-TO-DATE
+> Task :modules:execution:jar UP-TO-DATE
+> Task :modules:execution:compileTestFixturesJava UP-TO-DATE
+> Task :modules:execution:processTestFixturesResources NO-SOURCE
+> Task :modules:execution:testFixturesClasses UP-TO-DATE
+> Task :modules:execution:testFixturesJar UP-TO-DATE
+> Task :modules:execution:compileTestJava
+> Task :modules:execution:processTestResources NO-SOURCE
+> Task :modules:execution:testClasses
+> Task :modules:execution:test
+BUILD FAILED in 5s
+29 actionable tasks: 4 executed, 25 up-to-date

@@ -1,0 +1,63 @@
+> Task :buildSrc:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :buildSrc:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :buildSrc:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :buildSrc:compilePluginsBlocks UP-TO-DATE
+> Task :buildSrc:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :buildSrc:generateScriptPluginAdapters UP-TO-DATE
+> Task :buildSrc:compileKotlin UP-TO-DATE
+> Task :buildSrc:compileJava NO-SOURCE
+> Task :buildSrc:compileGroovy NO-SOURCE
+> Task :buildSrc:pluginDescriptors UP-TO-DATE
+> Task :buildSrc:processResources UP-TO-DATE
+> Task :buildSrc:classes UP-TO-DATE
+> Task :buildSrc:jar UP-TO-DATE
+> Task :app:spotlessJava
+> Task :app:spotlessJavaApply
+> Task :app:spotlessApply
+> Task :modules:analysis:spotlessJava UP-TO-DATE
+> Task :modules:analysis:spotlessJavaApply UP-TO-DATE
+> Task :modules:analysis:spotlessApply UP-TO-DATE
+> Task :modules:api:spotlessJava UP-TO-DATE
+> Task :modules:api:spotlessJavaApply UP-TO-DATE
+> Task :modules:api:spotlessApply UP-TO-DATE
+> Task :modules:backtest:spotlessJava UP-TO-DATE
+> Task :modules:backtest:spotlessJavaApply UP-TO-DATE
+> Task :modules:backtest:spotlessApply UP-TO-DATE
+> Task :modules:common:spotlessJava UP-TO-DATE
+> Task :modules:common:spotlessJavaApply UP-TO-DATE
+> Task :modules:common:spotlessApply UP-TO-DATE
+> Task :modules:context:spotlessJava UP-TO-DATE
+> Task :modules:context:spotlessJavaApply UP-TO-DATE
+> Task :modules:context:spotlessApply UP-TO-DATE
+> Task :modules:exchange-delta:spotlessJava UP-TO-DATE
+> Task :modules:exchange-delta:spotlessJavaApply UP-TO-DATE
+> Task :modules:exchange-delta:spotlessApply UP-TO-DATE
+> Task :modules:execution:spotlessJava
+> Task :modules:execution:spotlessJavaApply
+> Task :modules:execution:spotlessApply
+> Task :modules:journal:spotlessJava UP-TO-DATE
+> Task :modules:journal:spotlessJavaApply UP-TO-DATE
+> Task :modules:journal:spotlessApply UP-TO-DATE
+> Task :modules:marketdata:spotlessJava UP-TO-DATE
+> Task :modules:marketdata:spotlessJavaApply UP-TO-DATE
+> Task :modules:marketdata:spotlessApply UP-TO-DATE
+> Task :modules:notification:spotlessJava UP-TO-DATE
+> Task :modules:notification:spotlessJavaApply UP-TO-DATE
+> Task :modules:notification:spotlessApply UP-TO-DATE
+> Task :modules:reconciliation:spotlessJava UP-TO-DATE
+> Task :modules:reconciliation:spotlessJavaApply UP-TO-DATE
+> Task :modules:reconciliation:spotlessApply UP-TO-DATE
+> Task :modules:risk:spotlessJava UP-TO-DATE
+> Task :modules:risk:spotlessJavaApply UP-TO-DATE
+> Task :modules:risk:spotlessApply UP-TO-DATE
+> Task :modules:signal:spotlessJava
+> Task :modules:signal:spotlessJavaApply
+> Task :modules:signal:spotlessApply
+> Task :modules:tracker:spotlessJava UP-TO-DATE
+> Task :modules:tracker:spotlessJavaApply UP-TO-DATE
+> Task :modules:tracker:spotlessApply UP-TO-DATE
+> Task :modules:user:spotlessJava UP-TO-DATE
+> Task :modules:user:spotlessJavaApply UP-TO-DATE
+> Task :modules:user:spotlessApply UP-TO-DATE
+BUILD SUCCESSFUL in 2s
+41 actionable tasks: 6 executed, 35 up-to-date

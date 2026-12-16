@@ -1,0 +1,17 @@
+> tradepilot-frontend@0.1.0 check
+> npm run format:check && npm run lint && npm run test && npm run build
+> tradepilot-frontend@0.1.0 format:check
+> prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+> tradepilot-frontend@0.1.0 lint
+> oxlint
+> tradepilot-frontend@0.1.0 test
+> vitest run
+Test Files  48 passed (48)
+Tests  222 passed (222)
+Duration  14.88s (environment 61%, tests 17%, setup 15%, import 4%, transform 2%)
+> tradepilot-frontend@0.1.0 build
+> tsc -b && vite build
+✓ 287 modules transformed.
+✓ built in 264ms

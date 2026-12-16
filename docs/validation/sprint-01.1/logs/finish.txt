@@ -1,0 +1,249 @@
+> Task :buildSrc:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :buildSrc:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :buildSrc:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :buildSrc:compilePluginsBlocks UP-TO-DATE
+> Task :buildSrc:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :buildSrc:generateScriptPluginAdapters UP-TO-DATE
+> Task :buildSrc:compileKotlin UP-TO-DATE
+> Task :buildSrc:compileJava NO-SOURCE
+> Task :buildSrc:compileGroovy NO-SOURCE
+> Task :buildSrc:pluginDescriptors UP-TO-DATE
+> Task :buildSrc:processResources UP-TO-DATE
+> Task :buildSrc:classes UP-TO-DATE
+> Task :buildSrc:jar UP-TO-DATE
+> Task :modules:common:compileJava UP-TO-DATE
+> Task :modules:analysis:compileJava UP-TO-DATE
+> Task :modules:context:compileJava UP-TO-DATE
+> Task :modules:marketdata:compileJava UP-TO-DATE
+> Task :modules:risk:compileJava UP-TO-DATE
+> Task :modules:signal:compileJava UP-TO-DATE
+> Task :modules:execution:compileJava UP-TO-DATE
+> Task :modules:backtest:compileJava UP-TO-DATE
+> Task :modules:journal:compileJava UP-TO-DATE
+> Task :modules:notification:compileJava UP-TO-DATE
+> Task :modules:tracker:compileJava UP-TO-DATE
+> Task :modules:api:compileJava UP-TO-DATE
+> Task :modules:exchange-delta:compileJava UP-TO-DATE
+> Task :modules:reconciliation:compileJava UP-TO-DATE
+> Task :modules:user:compileJava UP-TO-DATE
+> Task :app:compileJava UP-TO-DATE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:resolveMainClassName UP-TO-DATE
+> Task :modules:analysis:processResources NO-SOURCE
+> Task :modules:analysis:classes UP-TO-DATE
+> Task :modules:analysis:jar UP-TO-DATE
+> Task :modules:api:processResources NO-SOURCE
+> Task :modules:api:classes UP-TO-DATE
+> Task :modules:api:jar UP-TO-DATE
+> Task :modules:backtest:processResources NO-SOURCE
+> Task :modules:backtest:classes UP-TO-DATE
+> Task :modules:backtest:jar UP-TO-DATE
+> Task :modules:common:processResources NO-SOURCE
+> Task :modules:common:classes UP-TO-DATE
+> Task :modules:common:jar UP-TO-DATE
+> Task :modules:context:processResources NO-SOURCE
+> Task :modules:context:classes UP-TO-DATE
+> Task :modules:context:jar UP-TO-DATE
+> Task :modules:exchange-delta:processResources NO-SOURCE
+> Task :modules:exchange-delta:classes UP-TO-DATE
+> Task :modules:exchange-delta:jar UP-TO-DATE
+> Task :modules:execution:processResources NO-SOURCE
+> Task :modules:execution:classes UP-TO-DATE
+> Task :modules:execution:jar UP-TO-DATE
+> Task :modules:journal:processResources NO-SOURCE
+> Task :modules:journal:classes UP-TO-DATE
+> Task :modules:journal:jar UP-TO-DATE
+> Task :modules:marketdata:processResources NO-SOURCE
+> Task :modules:marketdata:classes UP-TO-DATE
+> Task :modules:marketdata:jar UP-TO-DATE
+> Task :modules:notification:processResources NO-SOURCE
+> Task :modules:notification:classes UP-TO-DATE
+> Task :modules:notification:jar UP-TO-DATE
+> Task :modules:reconciliation:processResources NO-SOURCE
+> Task :modules:reconciliation:classes UP-TO-DATE
+> Task :modules:reconciliation:jar UP-TO-DATE
+> Task :modules:risk:processResources NO-SOURCE
+> Task :modules:risk:classes UP-TO-DATE
+> Task :modules:risk:jar UP-TO-DATE
+> Task :modules:signal:processResources NO-SOURCE
+> Task :modules:signal:classes UP-TO-DATE
+> Task :modules:signal:jar UP-TO-DATE
+> Task :modules:tracker:processResources NO-SOURCE
+> Task :modules:tracker:classes UP-TO-DATE
+> Task :modules:tracker:jar UP-TO-DATE
+> Task :modules:user:processResources NO-SOURCE
+> Task :modules:user:classes UP-TO-DATE
+> Task :modules:user:jar UP-TO-DATE
+> Task :app:bootJar UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :app:assemble UP-TO-DATE
+> Task :app:spotlessJava
+> Task :app:spotlessJavaCheck
+> Task :app:spotlessCheck
+> Task :app:compileTestJava
+> Task :app:processTestResources UP-TO-DATE
+> Task :app:testClasses
+> Task :app:test
+> Task :app:check
+> Task :app:build
+> Task :modules:analysis:assemble UP-TO-DATE
+> Task :modules:analysis:spotlessJava UP-TO-DATE
+> Task :modules:analysis:spotlessJavaCheck UP-TO-DATE
+> Task :modules:analysis:spotlessCheck UP-TO-DATE
+> Task :modules:analysis:compileTestFixturesJava UP-TO-DATE
+> Task :modules:analysis:processTestFixturesResources NO-SOURCE
+> Task :modules:analysis:testFixturesClasses UP-TO-DATE
+> Task :modules:analysis:testFixturesJar UP-TO-DATE
+> Task :modules:analysis:compileTestJava UP-TO-DATE
+> Task :modules:analysis:processTestResources NO-SOURCE
+> Task :modules:analysis:testClasses UP-TO-DATE
+> Task :modules:analysis:test UP-TO-DATE
+> Task :modules:analysis:check UP-TO-DATE
+> Task :modules:analysis:build UP-TO-DATE
+> Task :modules:api:assemble UP-TO-DATE
+> Task :modules:api:spotlessJava UP-TO-DATE
+> Task :modules:api:spotlessJavaCheck UP-TO-DATE
+> Task :modules:api:spotlessCheck UP-TO-DATE
+> Task :modules:api:compileTestJava UP-TO-DATE
+> Task :modules:api:processTestResources NO-SOURCE
+> Task :modules:api:testClasses UP-TO-DATE
+> Task :modules:api:test UP-TO-DATE
+> Task :modules:api:check UP-TO-DATE
+> Task :modules:api:build UP-TO-DATE
+> Task :modules:backtest:assemble UP-TO-DATE
+> Task :modules:backtest:spotlessJava UP-TO-DATE
+> Task :modules:backtest:spotlessJavaCheck UP-TO-DATE
+> Task :modules:backtest:spotlessCheck UP-TO-DATE
+> Task :modules:backtest:compileTestJava UP-TO-DATE
+> Task :modules:backtest:processTestResources NO-SOURCE
+> Task :modules:backtest:testClasses UP-TO-DATE
+> Task :modules:backtest:test UP-TO-DATE
+> Task :modules:backtest:check UP-TO-DATE
+> Task :modules:backtest:build UP-TO-DATE
+> Task :modules:common:assemble UP-TO-DATE
+> Task :modules:common:spotlessJava UP-TO-DATE
+> Task :modules:common:spotlessJavaCheck UP-TO-DATE
+> Task :modules:common:spotlessCheck UP-TO-DATE
+> Task :modules:common:compileTestJava UP-TO-DATE
+> Task :modules:common:processTestResources NO-SOURCE
+> Task :modules:common:testClasses UP-TO-DATE
+> Task :modules:common:test UP-TO-DATE
+> Task :modules:common:check UP-TO-DATE
+> Task :modules:common:build UP-TO-DATE
+> Task :modules:context:assemble UP-TO-DATE
+> Task :modules:context:spotlessJava UP-TO-DATE
+> Task :modules:context:spotlessJavaCheck UP-TO-DATE
+> Task :modules:context:spotlessCheck UP-TO-DATE
+> Task :modules:context:compileTestJava UP-TO-DATE
+> Task :modules:context:processTestResources NO-SOURCE
+> Task :modules:context:testClasses UP-TO-DATE
+> Task :modules:context:test UP-TO-DATE
+> Task :modules:context:check UP-TO-DATE
+> Task :modules:context:build UP-TO-DATE
+> Task :modules:exchange-delta:assemble UP-TO-DATE
+> Task :modules:exchange-delta:spotlessJava UP-TO-DATE
+> Task :modules:exchange-delta:spotlessJavaCheck UP-TO-DATE
+> Task :modules:exchange-delta:spotlessCheck UP-TO-DATE
+> Task :modules:exchange-delta:compileTestJava UP-TO-DATE
+> Task :modules:exchange-delta:processTestResources NO-SOURCE
+> Task :modules:exchange-delta:testClasses UP-TO-DATE
+> Task :modules:exchange-delta:test UP-TO-DATE
+> Task :modules:exchange-delta:check UP-TO-DATE
+> Task :modules:exchange-delta:build UP-TO-DATE
+> Task :modules:execution:assemble UP-TO-DATE
+> Task :modules:execution:spotlessJava
+> Task :modules:execution:spotlessJavaCheck
+> Task :modules:execution:spotlessCheck
+> Task :modules:execution:compileTestFixturesJava UP-TO-DATE
+> Task :modules:execution:processTestFixturesResources NO-SOURCE
+> Task :modules:execution:testFixturesClasses UP-TO-DATE
+> Task :modules:execution:testFixturesJar UP-TO-DATE
+> Task :modules:execution:compileTestJava
+> Task :modules:execution:processTestResources NO-SOURCE
+> Task :modules:execution:testClasses
+> Task :modules:execution:test
+> Task :modules:execution:check
+> Task :modules:execution:build
+> Task :modules:journal:assemble UP-TO-DATE
+> Task :modules:journal:spotlessJava UP-TO-DATE
+> Task :modules:journal:spotlessJavaCheck UP-TO-DATE
+> Task :modules:journal:spotlessCheck UP-TO-DATE
+> Task :modules:journal:compileTestJava UP-TO-DATE
+> Task :modules:journal:processTestResources NO-SOURCE
+> Task :modules:journal:testClasses UP-TO-DATE
+> Task :modules:journal:test UP-TO-DATE
+> Task :modules:journal:check UP-TO-DATE
+> Task :modules:journal:build UP-TO-DATE
+> Task :modules:marketdata:assemble UP-TO-DATE
+> Task :modules:marketdata:spotlessJava UP-TO-DATE
+> Task :modules:marketdata:spotlessJavaCheck UP-TO-DATE
+> Task :modules:marketdata:spotlessCheck UP-TO-DATE
+> Task :modules:marketdata:compileTestJava UP-TO-DATE
+> Task :modules:marketdata:processTestResources NO-SOURCE
+> Task :modules:marketdata:testClasses UP-TO-DATE
+> Task :modules:marketdata:test UP-TO-DATE
+> Task :modules:marketdata:check UP-TO-DATE
+> Task :modules:marketdata:build UP-TO-DATE
+> Task :modules:notification:assemble UP-TO-DATE
+> Task :modules:notification:spotlessJava UP-TO-DATE
+> Task :modules:notification:spotlessJavaCheck UP-TO-DATE
+> Task :modules:notification:spotlessCheck UP-TO-DATE
+> Task :modules:notification:compileTestJava
+> Task :modules:notification:processTestResources NO-SOURCE
+> Task :modules:notification:testClasses
+> Task :modules:notification:test
+> Task :modules:notification:check
+> Task :modules:notification:build
+> Task :modules:reconciliation:assemble UP-TO-DATE
+> Task :modules:reconciliation:spotlessJava UP-TO-DATE
+> Task :modules:reconciliation:spotlessJavaCheck UP-TO-DATE
+> Task :modules:reconciliation:spotlessCheck UP-TO-DATE
+> Task :modules:reconciliation:compileTestJava UP-TO-DATE
+> Task :modules:reconciliation:processTestResources NO-SOURCE
+> Task :modules:reconciliation:testClasses UP-TO-DATE
+> Task :modules:reconciliation:test UP-TO-DATE
+> Task :modules:reconciliation:check UP-TO-DATE
+> Task :modules:reconciliation:build UP-TO-DATE
+> Task :modules:risk:assemble UP-TO-DATE
+> Task :modules:risk:spotlessJava UP-TO-DATE
+> Task :modules:risk:spotlessJavaCheck UP-TO-DATE
+> Task :modules:risk:spotlessCheck UP-TO-DATE
+> Task :modules:risk:compileTestJava UP-TO-DATE
+> Task :modules:risk:processTestResources NO-SOURCE
+> Task :modules:risk:testClasses UP-TO-DATE
+> Task :modules:risk:test UP-TO-DATE
+> Task :modules:risk:check UP-TO-DATE
+> Task :modules:risk:build UP-TO-DATE
+> Task :modules:signal:assemble UP-TO-DATE
+> Task :modules:signal:spotlessJava
+> Task :modules:signal:spotlessJavaCheck
+> Task :modules:signal:spotlessCheck
+> Task :modules:signal:compileTestJava
+> Task :modules:signal:processTestResources NO-SOURCE
+> Task :modules:signal:testClasses
+> Task :modules:signal:test
+> Task :modules:signal:check
+> Task :modules:signal:build
+> Task :modules:tracker:assemble UP-TO-DATE
+> Task :modules:tracker:spotlessJava UP-TO-DATE
+> Task :modules:tracker:spotlessJavaCheck UP-TO-DATE
+> Task :modules:tracker:spotlessCheck UP-TO-DATE
+> Task :modules:tracker:compileTestJava UP-TO-DATE
+> Task :modules:tracker:processTestResources NO-SOURCE
+> Task :modules:tracker:testClasses UP-TO-DATE
+> Task :modules:tracker:test UP-TO-DATE
+> Task :modules:tracker:check UP-TO-DATE
+> Task :modules:tracker:build UP-TO-DATE
+> Task :modules:user:assemble UP-TO-DATE
+> Task :modules:user:spotlessJava UP-TO-DATE
+> Task :modules:user:spotlessJavaCheck UP-TO-DATE
+> Task :modules:user:spotlessCheck UP-TO-DATE
+> Task :modules:user:compileTestJava UP-TO-DATE
+> Task :modules:user:processTestResources NO-SOURCE
+> Task :modules:user:testClasses UP-TO-DATE
+> Task :modules:user:test UP-TO-DATE
+> Task :modules:user:check UP-TO-DATE
+> Task :modules:user:build UP-TO-DATE
+BUILD SUCCESSFUL in 1m 4s
+113 actionable tasks: 14 executed, 99 up-to-date

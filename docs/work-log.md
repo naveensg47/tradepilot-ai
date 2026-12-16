@@ -34,11 +34,13 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| Claude | `backend/opening-bell-good-day-swing-trail`, `frontend/opening-bell-good-day` | Protect a good day (risk/discipline), swing-point trailing stop (execution/manager), opening-bell setup (signal/openingbell, AI read) | 0072, 0073, 0074 | V41 | open (PR #111 backend) |
+| ChatGPT | chore/sprint-01-1-validation | Post-merge safety validation and synthetic tests | none | none | open (PR #113) |
+| ChatGPT | docs/sprint-01-validation | [Sprint 01.1 evidence](validation/sprint-01.1/README.md) for 9cee086. Exchange rollout on hold pending findings. | none | none | in progress |
 
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-16 | Claude | Good-day protection, swing trail and opening bell (ADR-0072–0074, V41) | #111, #112 |
 | 2026-12-16 | ChatGPT, fixes by Claude | Sprint 01: designated exchange owner + start-up check (ADR-0068), verified panic closure + kill gate (ADR-0069), one identity per browser session (ADR-0070), owner-only private review inputs (ADR-0071). No migration. | #107, #108, #109, #110 |
 | 2026-12-15 | ChatGPT plan / Claude | Sprint 00 baseline validation (no code changes). Sprint 01 not started. | none |

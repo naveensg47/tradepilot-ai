@@ -1,0 +1,265 @@
+> Task :buildSrc:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :buildSrc:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :buildSrc:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :buildSrc:compilePluginsBlocks UP-TO-DATE
+> Task :buildSrc:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :buildSrc:generateScriptPluginAdapters UP-TO-DATE
+> Task :buildSrc:compileKotlin UP-TO-DATE
+> Task :buildSrc:compileJava NO-SOURCE
+> Task :buildSrc:compileGroovy NO-SOURCE
+> Task :buildSrc:pluginDescriptors UP-TO-DATE
+> Task :buildSrc:processResources UP-TO-DATE
+> Task :buildSrc:classes UP-TO-DATE
+> Task :buildSrc:jar UP-TO-DATE
+> Task :app:clean
+> Task :modules:analysis:clean
+> Task :modules:api:clean
+> Task :modules:backtest:clean
+> Task :modules:common:clean
+> Task :modules:context:clean
+> Task :modules:exchange-delta:clean
+> Task :modules:execution:clean
+> Task :modules:journal:clean
+> Task :modules:marketdata:clean
+> Task :modules:notification:clean
+> Task :modules:reconciliation:clean
+> Task :modules:risk:clean
+> Task :modules:signal:clean
+> Task :modules:tracker:clean
+> Task :modules:user:clean
+> Task :modules:common:compileJava
+> Task :modules:analysis:compileJava
+> Task :modules:context:compileJava
+> Task :modules:marketdata:compileJava
+> Task :modules:risk:compileJava
+> Task :modules:signal:compileJava
+> Task :modules:execution:compileJava
+> Task :modules:backtest:compileJava
+> Task :modules:journal:compileJava
+> Task :modules:notification:compileJava
+> Task :modules:tracker:compileJava
+> Task :modules:api:compileJava
+> Task :modules:exchange-delta:compileJava
+> Task :modules:reconciliation:compileJava
+> Task :modules:user:compileJava
+> Task :app:compileJava
+> Task :app:processResources
+> Task :app:classes
+> Task :app:resolveMainClassName
+> Task :modules:analysis:processResources NO-SOURCE
+> Task :modules:analysis:classes
+> Task :modules:analysis:jar
+> Task :modules:api:processResources NO-SOURCE
+> Task :modules:api:classes
+> Task :modules:api:jar
+> Task :modules:backtest:processResources NO-SOURCE
+> Task :modules:backtest:classes
+> Task :modules:backtest:jar
+> Task :modules:common:processResources NO-SOURCE
+> Task :modules:common:classes
+> Task :modules:common:jar
+> Task :modules:context:processResources NO-SOURCE
+> Task :modules:context:classes
+> Task :modules:context:jar
+> Task :modules:exchange-delta:processResources NO-SOURCE
+> Task :modules:exchange-delta:classes
+> Task :modules:exchange-delta:jar
+> Task :modules:execution:processResources NO-SOURCE
+> Task :modules:execution:classes
+> Task :modules:execution:jar
+> Task :modules:journal:processResources NO-SOURCE
+> Task :modules:journal:classes
+> Task :modules:journal:jar
+> Task :modules:marketdata:processResources NO-SOURCE
+> Task :modules:marketdata:classes
+> Task :modules:marketdata:jar
+> Task :modules:notification:processResources NO-SOURCE
+> Task :modules:notification:classes
+> Task :modules:notification:jar
+> Task :modules:reconciliation:processResources NO-SOURCE
+> Task :modules:reconciliation:classes
+> Task :modules:reconciliation:jar
+> Task :modules:risk:processResources NO-SOURCE
+> Task :modules:risk:classes
+> Task :modules:risk:jar
+> Task :modules:signal:processResources NO-SOURCE
+> Task :modules:signal:classes
+> Task :modules:signal:jar
+> Task :modules:tracker:processResources NO-SOURCE
+> Task :modules:tracker:classes
+> Task :modules:tracker:jar
+> Task :modules:user:processResources NO-SOURCE
+> Task :modules:user:classes
+> Task :modules:user:jar
+> Task :app:bootJar
+> Task :app:jar
+> Task :app:assemble
+> Task :app:spotlessJava
+> Task :app:spotlessJavaCheck
+> Task :app:spotlessCheck
+> Task :app:compileTestJava
+> Task :app:processTestResources
+> Task :app:testClasses
+> Task :app:test
+> Task :app:check
+> Task :app:build
+> Task :modules:analysis:assemble
+> Task :modules:analysis:spotlessJava
+> Task :modules:analysis:spotlessJavaCheck
+> Task :modules:analysis:spotlessCheck
+> Task :modules:analysis:compileTestFixturesJava
+> Task :modules:analysis:processTestFixturesResources NO-SOURCE
+> Task :modules:analysis:testFixturesClasses
+> Task :modules:analysis:testFixturesJar
+> Task :modules:analysis:compileTestJava
+> Task :modules:analysis:processTestResources NO-SOURCE
+> Task :modules:analysis:testClasses
+> Task :modules:analysis:test
+> Task :modules:analysis:check
+> Task :modules:analysis:build
+> Task :modules:api:assemble
+> Task :modules:api:spotlessJava
+> Task :modules:api:spotlessJavaCheck
+> Task :modules:api:spotlessCheck
+> Task :modules:api:compileTestJava
+> Task :modules:api:processTestResources NO-SOURCE
+> Task :modules:api:testClasses
+> Task :modules:api:test
+> Task :modules:api:check
+> Task :modules:api:build
+> Task :modules:backtest:assemble
+> Task :modules:backtest:spotlessJava
+> Task :modules:backtest:spotlessJavaCheck
+> Task :modules:backtest:spotlessCheck
+> Task :modules:backtest:compileTestJava
+> Task :modules:backtest:processTestResources NO-SOURCE
+> Task :modules:backtest:testClasses
+> Task :modules:backtest:test
+> Task :modules:backtest:check
+> Task :modules:backtest:build
+> Task :modules:common:assemble
+> Task :modules:common:spotlessJava
+> Task :modules:common:spotlessJavaCheck
+> Task :modules:common:spotlessCheck
+> Task :modules:common:compileTestJava
+> Task :modules:common:processTestResources NO-SOURCE
+> Task :modules:common:testClasses
+> Task :modules:common:test
+> Task :modules:common:check
+> Task :modules:common:build
+> Task :modules:context:assemble
+> Task :modules:context:spotlessJava
+> Task :modules:context:spotlessJavaCheck
+> Task :modules:context:spotlessCheck
+> Task :modules:context:compileTestJava
+> Task :modules:context:processTestResources NO-SOURCE
+> Task :modules:context:testClasses
+> Task :modules:context:test
+> Task :modules:context:check
+> Task :modules:context:build
+> Task :modules:exchange-delta:assemble
+> Task :modules:exchange-delta:spotlessJava
+> Task :modules:exchange-delta:spotlessJavaCheck
+> Task :modules:exchange-delta:spotlessCheck
+> Task :modules:exchange-delta:compileTestJava
+> Task :modules:exchange-delta:processTestResources NO-SOURCE
+> Task :modules:exchange-delta:testClasses
+> Task :modules:exchange-delta:test
+> Task :modules:exchange-delta:check
+> Task :modules:exchange-delta:build
+> Task :modules:execution:assemble
+> Task :modules:execution:spotlessJava
+> Task :modules:execution:spotlessJavaCheck
+> Task :modules:execution:spotlessCheck
+> Task :modules:execution:compileTestFixturesJava
+> Task :modules:execution:processTestFixturesResources NO-SOURCE
+> Task :modules:execution:testFixturesClasses
+> Task :modules:execution:testFixturesJar
+> Task :modules:execution:compileTestJava
+> Task :modules:execution:processTestResources NO-SOURCE
+> Task :modules:execution:testClasses
+> Task :modules:execution:test
+> Task :modules:execution:check
+> Task :modules:execution:build
+> Task :modules:journal:assemble
+> Task :modules:journal:spotlessJava
+> Task :modules:journal:spotlessJavaCheck
+> Task :modules:journal:spotlessCheck
+> Task :modules:journal:compileTestJava
+> Task :modules:journal:processTestResources NO-SOURCE
+> Task :modules:journal:testClasses
+> Task :modules:journal:test
+> Task :modules:journal:check
+> Task :modules:journal:build
+> Task :modules:marketdata:assemble
+> Task :modules:marketdata:spotlessJava
+> Task :modules:marketdata:spotlessJavaCheck
+> Task :modules:marketdata:spotlessCheck
+> Task :modules:marketdata:compileTestJava
+> Task :modules:marketdata:processTestResources NO-SOURCE
+> Task :modules:marketdata:testClasses
+> Task :modules:marketdata:test
+> Task :modules:marketdata:check
+> Task :modules:marketdata:build
+> Task :modules:notification:assemble
+> Task :modules:notification:spotlessJava
+> Task :modules:notification:spotlessJavaCheck
+> Task :modules:notification:spotlessCheck
+> Task :modules:notification:compileTestJava
+> Task :modules:notification:processTestResources NO-SOURCE
+> Task :modules:notification:testClasses
+> Task :modules:notification:test
+> Task :modules:notification:check
+> Task :modules:notification:build
+> Task :modules:reconciliation:assemble
+> Task :modules:reconciliation:spotlessJava
+> Task :modules:reconciliation:spotlessJavaCheck
+> Task :modules:reconciliation:spotlessCheck
+> Task :modules:reconciliation:compileTestJava
+> Task :modules:reconciliation:processTestResources NO-SOURCE
+> Task :modules:reconciliation:testClasses
+> Task :modules:reconciliation:test
+> Task :modules:reconciliation:check
+> Task :modules:reconciliation:build
+> Task :modules:risk:assemble
+> Task :modules:risk:spotlessJava
+> Task :modules:risk:spotlessJavaCheck
+> Task :modules:risk:spotlessCheck
+> Task :modules:risk:compileTestJava
+> Task :modules:risk:processTestResources NO-SOURCE
+> Task :modules:risk:testClasses
+> Task :modules:risk:test
+> Task :modules:risk:check
+> Task :modules:risk:build
+> Task :modules:signal:assemble
+> Task :modules:signal:spotlessJava
+> Task :modules:signal:spotlessJavaCheck
+> Task :modules:signal:spotlessCheck
+> Task :modules:signal:compileTestJava
+> Task :modules:signal:processTestResources NO-SOURCE
+> Task :modules:signal:testClasses
+> Task :modules:signal:test
+> Task :modules:signal:check
+> Task :modules:signal:build
+> Task :modules:tracker:assemble
+> Task :modules:tracker:spotlessJava
+> Task :modules:tracker:spotlessJavaCheck
+> Task :modules:tracker:spotlessCheck
+> Task :modules:tracker:compileTestJava
+> Task :modules:tracker:processTestResources NO-SOURCE
+> Task :modules:tracker:testClasses
+> Task :modules:tracker:test
+> Task :modules:tracker:check
+> Task :modules:tracker:build
+> Task :modules:user:assemble
+> Task :modules:user:spotlessJava
+> Task :modules:user:spotlessJavaCheck
+> Task :modules:user:spotlessCheck
+> Task :modules:user:compileTestJava
+> Task :modules:user:processTestResources NO-SOURCE
+> Task :modules:user:testClasses
+> Task :modules:user:test
+> Task :modules:user:check
+> Task :modules:user:build
+BUILD SUCCESSFUL in 2m 30s
+129 actionable tasks: 120 executed, 9 up-to-date

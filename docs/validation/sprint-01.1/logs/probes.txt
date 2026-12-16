@@ -1,0 +1,41 @@
+> Task :buildSrc:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :buildSrc:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :buildSrc:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :buildSrc:compilePluginsBlocks UP-TO-DATE
+> Task :buildSrc:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :buildSrc:generateScriptPluginAdapters UP-TO-DATE
+> Task :buildSrc:compileKotlin UP-TO-DATE
+> Task :buildSrc:compileJava NO-SOURCE
+> Task :buildSrc:compileGroovy NO-SOURCE
+> Task :buildSrc:pluginDescriptors UP-TO-DATE
+> Task :buildSrc:processResources UP-TO-DATE
+> Task :buildSrc:classes UP-TO-DATE
+> Task :buildSrc:jar UP-TO-DATE
+> Task :modules:common:compileJava UP-TO-DATE
+> Task :modules:common:processResources NO-SOURCE
+> Task :modules:common:classes UP-TO-DATE
+> Task :modules:common:jar UP-TO-DATE
+> Task :modules:context:compileJava UP-TO-DATE
+> Task :modules:context:processResources NO-SOURCE
+> Task :modules:context:classes UP-TO-DATE
+> Task :modules:context:jar UP-TO-DATE
+> Task :modules:marketdata:compileJava UP-TO-DATE
+> Task :modules:marketdata:processResources NO-SOURCE
+> Task :modules:marketdata:classes UP-TO-DATE
+> Task :modules:marketdata:jar UP-TO-DATE
+> Task :modules:risk:compileJava UP-TO-DATE
+> Task :modules:risk:processResources NO-SOURCE
+> Task :modules:risk:classes UP-TO-DATE
+> Task :modules:risk:compileTestJava
+> Task :modules:risk:processTestResources NO-SOURCE
+> Task :modules:risk:testClasses
+> Task :modules:risk:test
+PreTradeGateTest > rejectFutureDecisionProbe() FAILED
+Expecting value to be false but was true
+PreTradeGateTest > bankedGainDoesNotOverrideSharedCapOrDailyLoss() FAILED
+PreTradeGateTest > rejectZeroSizeProbe() FAILED
+Expecting value to be false but was true
+13 tests completed, 3 failed
+> Task :modules:risk:test FAILED
+BUILD FAILED in 5s
+18 actionable tasks: 2 executed, 16 up-to-date

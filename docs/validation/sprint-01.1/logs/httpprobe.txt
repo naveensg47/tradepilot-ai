@@ -1,0 +1,5 @@
+> tradepilot-frontend@0.1.0 test
+FAIL  src/api/http.test.ts > http client > rejects a response decoded after logout
+Test Files  1 failed (1)
+Tests  1 failed | 5 passed (6)
+Duration  1.09s (environment 75%, setup 18%, transform 5%, tests 1%, worker 1%)

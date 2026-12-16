@@ -1,0 +1,92 @@
+> Task :buildSrc:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :buildSrc:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :buildSrc:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :buildSrc:compilePluginsBlocks UP-TO-DATE
+> Task :buildSrc:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :buildSrc:generateScriptPluginAdapters UP-TO-DATE
+> Task :buildSrc:compileKotlin UP-TO-DATE
+> Task :buildSrc:compileJava NO-SOURCE
+> Task :buildSrc:compileGroovy NO-SOURCE
+> Task :buildSrc:pluginDescriptors UP-TO-DATE
+> Task :buildSrc:processResources UP-TO-DATE
+> Task :buildSrc:classes UP-TO-DATE
+> Task :buildSrc:jar UP-TO-DATE
+> Task :modules:common:compileJava UP-TO-DATE
+> Task :modules:analysis:compileJava UP-TO-DATE
+> Task :modules:context:compileJava UP-TO-DATE
+> Task :modules:marketdata:compileJava UP-TO-DATE
+> Task :modules:risk:compileJava UP-TO-DATE
+> Task :modules:signal:compileJava UP-TO-DATE
+> Task :modules:execution:compileJava UP-TO-DATE
+> Task :modules:notification:compileJava UP-TO-DATE
+> Task :modules:notification:processResources NO-SOURCE
+> Task :modules:notification:classes UP-TO-DATE
+> Task :modules:notification:jar UP-TO-DATE
+> Task :modules:analysis:processResources NO-SOURCE
+> Task :modules:analysis:classes UP-TO-DATE
+> Task :modules:analysis:jar UP-TO-DATE
+> Task :modules:common:processResources NO-SOURCE
+> Task :modules:common:classes UP-TO-DATE
+> Task :modules:common:jar UP-TO-DATE
+> Task :modules:context:processResources NO-SOURCE
+> Task :modules:context:classes UP-TO-DATE
+> Task :modules:context:jar UP-TO-DATE
+> Task :modules:execution:processResources NO-SOURCE
+> Task :modules:execution:classes UP-TO-DATE
+> Task :modules:execution:jar UP-TO-DATE
+> Task :modules:marketdata:processResources NO-SOURCE
+> Task :modules:marketdata:classes UP-TO-DATE
+> Task :modules:marketdata:jar UP-TO-DATE
+> Task :modules:notification:compileTestJava
+> Task :modules:notification:processTestResources NO-SOURCE
+> Task :modules:notification:testClasses
+> Task :modules:risk:processResources NO-SOURCE
+> Task :modules:risk:classes UP-TO-DATE
+> Task :modules:risk:jar UP-TO-DATE
+> Task :modules:signal:processResources NO-SOURCE
+> Task :modules:signal:classes UP-TO-DATE
+> Task :modules:signal:jar UP-TO-DATE
+> Task :modules:notification:test FAILED
+TelegramChannelTest > oversizedFirstLineProbe() FAILED
+8 tests completed, 1 failed
+> Task :modules:signal:compileTestJava
+> Task :modules:signal:processTestResources NO-SOURCE
+> Task :modules:signal:testClasses
+> Task :modules:signal:test
+> Task :modules:backtest:compileJava UP-TO-DATE
+> Task :modules:journal:compileJava UP-TO-DATE
+> Task :modules:tracker:compileJava UP-TO-DATE
+> Task :modules:api:compileJava UP-TO-DATE
+> Task :modules:exchange-delta:compileJava UP-TO-DATE
+> Task :modules:reconciliation:compileJava UP-TO-DATE
+> Task :modules:user:compileJava UP-TO-DATE
+> Task :app:compileJava UP-TO-DATE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:compileTestJava
+> Task :app:processTestResources UP-TO-DATE
+> Task :app:testClasses
+> Task :modules:api:processResources NO-SOURCE
+> Task :modules:api:classes UP-TO-DATE
+> Task :modules:api:jar UP-TO-DATE
+> Task :modules:backtest:processResources NO-SOURCE
+> Task :modules:backtest:classes UP-TO-DATE
+> Task :modules:backtest:jar UP-TO-DATE
+> Task :modules:exchange-delta:processResources NO-SOURCE
+> Task :modules:exchange-delta:classes UP-TO-DATE
+> Task :modules:exchange-delta:jar UP-TO-DATE
+> Task :modules:journal:processResources NO-SOURCE
+> Task :modules:journal:classes UP-TO-DATE
+> Task :modules:journal:jar UP-TO-DATE
+> Task :modules:reconciliation:processResources NO-SOURCE
+> Task :modules:reconciliation:classes UP-TO-DATE
+> Task :modules:reconciliation:jar UP-TO-DATE
+> Task :modules:tracker:processResources NO-SOURCE
+> Task :modules:tracker:classes UP-TO-DATE
+> Task :modules:tracker:jar UP-TO-DATE
+> Task :modules:user:processResources NO-SOURCE
+> Task :modules:user:classes UP-TO-DATE
+> Task :modules:user:jar UP-TO-DATE
+> Task :app:test
+BUILD FAILED in 19s
+48 actionable tasks: 6 executed, 42 up-to-date
