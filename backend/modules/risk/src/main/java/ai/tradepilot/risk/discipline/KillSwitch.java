@@ -10,7 +10,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -49,6 +51,7 @@ public class KillSwitch {
   private final DisciplineProperties properties;
   private final Clock clock;
   private final ExchangeOwner owner;
+  private final KillGate gate;
 
   /**
    * @param engine records the state change
@@ -57,6 +60,7 @@ public class KillSwitch {
    * @param properties reset zone
    * @param clock time source
    * @param owner the account allowed to act on the exchange key (ADR-0068)
+   * @param gate shared with new entries, so none goes out mid-kill (ADR-0069)
    */
   public KillSwitch(
       DisciplineEngine engine,
@@ -64,7 +68,9 @@ public class KillSwitch {
       ExchangeGateway exchange,
       DisciplineProperties properties,
       Clock clock,
-      ExchangeOwner owner) {
+      ExchangeOwner owner,
+      KillGate gate) {
+    this.gate = gate;
     this.owner = owner;
     this.engine = engine;
     this.repository = repository;
@@ -107,12 +113,7 @@ public class KillSwitch {
           failures,
           "Personal trading paused. No exchange actions were attempted.");
     }
-    closePositions(now, 1, closed, failures);
-    cancelOrders(cancelled, failures);
-    if (!cancelled.isEmpty()) {
-      // An entry order may have filled between the two steps.
-      closePositions(now, 2, closed, failures);
-    }
+    gate.exclusive(() -> flatten(now, closed, cancelled, failures));
     engine.evaluate(userId);
 
     log.warn(
@@ -127,7 +128,97 @@ public class KillSwitch {
         closed,
         cancelled,
         failures,
-        "Trading stays off. Ask to resume and it restarts at midnight.");
+        (failures.isEmpty()
+                ? "No open orders or positions seen in two checks. "
+                : "Check exchange exposure before resuming. ")
+            + "Trading stays off. Ask to resume and it restarts at midnight.");
+  }
+
+  /**
+   * Closes every position, cancels every order, then checks what is really left (ADR-0069). A
+   * position still open at the first check (a close that did not fill, or an entry that filled
+   * late) gets exactly one more reduce-only close; after a short pause the final check decides what
+   * the summary may call closed or cancelled. Never a loop.
+   */
+  private void flatten(
+      Instant now, List<String> closed, List<String> cancelled, List<String> failures) {
+    closePositions(now, 1, closed, failures);
+    cancelOrders(cancelled, failures);
+    if (!cancelled.isEmpty()) {
+      // An entry order may have filled between the two steps.
+      closePositions(now, 2, closed, failures);
+    }
+    Snapshot first = snapshot();
+    if (first.positions() != null && !first.positions().isEmpty()) {
+      log.warn("Kill switch: {} position(s) still open, one more close", first.positions().size());
+      closeEach(first.positions(), now, 3, closed, failures);
+    }
+    try {
+      Thread.sleep(properties.killVerifyPause().toMillis());
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      closed.clear();
+      cancelled.clear();
+      failures.add("Final check interrupted. Check the exchange now.");
+      return;
+    }
+    confirm(snapshot(), closed, cancelled, failures);
+  }
+
+  /** Open orders and open positions as the exchange reports them; a part is null if unreadable. */
+  private record Snapshot(List<ExchangeOrder> orders, List<Position> positions, String error) {}
+
+  /** Reads orders first and positions last, so a fill during the read still shows. */
+  private Snapshot snapshot() {
+    List<ExchangeOrder> orders = null;
+    List<Position> positions = null;
+    String error = null;
+    try {
+      orders = exchange.getOpenOrders();
+    } catch (RuntimeException e) {
+      error = plain(e);
+    }
+    try {
+      positions = exchange.getPositions().stream().filter(Position::isOpen).toList();
+    } catch (RuntimeException e) {
+      error = plain(e);
+    }
+    return new Snapshot(orders, positions, error);
+  }
+
+  /**
+   * Keeps in the summary only what the final check confirms, symbol by symbol and order by order,
+   * and names whatever is still open.
+   */
+  private static void confirm(
+      Snapshot last, List<String> closed, List<String> cancelled, List<String> failures) {
+    if (last.orders() == null) {
+      cancelled.clear();
+      failures.add("Order cancellation unverified: " + last.error());
+    } else if (!last.orders().isEmpty()) {
+      Set<String> stillOpen =
+          last.orders().stream()
+              .map(o -> "%s order %d".formatted(o.symbol(), o.exchangeOrderId()))
+              .collect(Collectors.toSet());
+      cancelled.removeIf(stillOpen::contains);
+      failures.add(
+          last.orders().size() + " order(s) still open on the exchange. Cancel them there now.");
+    }
+    if (last.positions() == null) {
+      closed.clear();
+      failures.add("Position closure unverified: " + last.error());
+      return;
+    }
+    for (Position p : last.positions()) {
+      closed.removeIf(c -> c.startsWith(p.symbol() + " "));
+      failures.add(describe(p) + " still open. Close it on the exchange now.");
+    }
+  }
+
+  /** For example "BTCUSD long 3 contracts". */
+  private static String describe(Position p) {
+    return "%s %s %d contracts"
+        .formatted(p.symbol(), p.size() > 0 ? "long" : "short", Math.abs(p.size()));
   }
 
   /**
@@ -174,13 +265,17 @@ public class KillSwitch {
       failures.add("Could not read positions: " + plain(e));
       return;
     }
+    closeEach(positions, now, pass, closed, failures);
+  }
+
+  /** Sends one reduce-only market close per open position. */
+  private void closeEach(
+      List<Position> positions, Instant now, int pass, List<String> closed, List<String> failures) {
     for (Position p : positions) {
       if (!p.isOpen()) {
         continue;
       }
-      String what =
-          "%s %s %d contracts"
-              .formatted(p.symbol(), p.size() > 0 ? "long" : "short", Math.abs(p.size()));
+      String what = describe(p);
       try {
         exchange.placeOrder(
             new OrderRequest(
@@ -193,7 +288,9 @@ public class KillSwitch {
                 null,
                 null,
                 true));
-        closed.add(what);
+        if (closed.stream().noneMatch(c -> c.startsWith(p.symbol() + " "))) {
+          closed.add(what);
+        }
       } catch (RuntimeException e) {
         failures.add("Could not close " + what + ": " + plain(e));
       }
