@@ -50,7 +50,8 @@ public class JdbcExchangeKeyRepository implements ExchangeKeyRepository {
   @Override
   public void requireMutable(UUID userId) {
     if (userId.equals(exchangeOwnerId)
-        && jdbc.sql("""
+        && jdbc.sql(
+                """
                 SELECT EXISTS (SELECT 1 FROM trading_account WHERE mode = 'EXCHANGE')
                     OR EXISTS (SELECT 1 FROM trade WHERE status IN
                         ('PLACING', 'UNCONFIRMED', 'WAITING_FOR_ENTRY', 'OPEN'))

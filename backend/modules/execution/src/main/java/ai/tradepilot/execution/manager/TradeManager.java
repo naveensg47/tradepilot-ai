@@ -72,7 +72,6 @@ public class TradeManager {
   @org.springframework.beans.factory.annotation.Value("${tradepilot.trading.exchange-owner-id:}")
   UUID exchangeOwnerId;
 
-
   private static final Logger log = LoggerFactory.getLogger(TradeManager.class);
 
   /** Client order id prefix of the partial exit at target 1. */
@@ -169,7 +168,9 @@ public class TradeManager {
   /** One pass over every open trade. */
   public void manageAll() {
     List<ManagedTrade> open =
-        trades.findLive().stream().filter(t -> t.userId().equals(exchangeOwnerId) && t.status() == TradeStatus.OPEN).toList();
+        trades.findLive().stream()
+            .filter(t -> t.userId().equals(exchangeOwnerId) && t.status() == TradeStatus.OPEN)
+            .toList();
     if (open.isEmpty() || !exchange.tradingConfigured()) {
       return;
     }
