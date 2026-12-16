@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TokenResponse } from '../api/authApi'
-import { REFRESH_TOKEN_KEY, Session, type TokenStorage } from './session'
+import { REFRESH_TOKEN_KEY, SESSION_ID_KEY, Session, type TokenStorage } from './session'
 
 /** In-memory stand-in for localStorage. */
 function memoryStorage(initial: Record<string, string> = {}): TokenStorage {
@@ -68,5 +68,64 @@ describe('Session', () => {
     })
     expect(await session.refresh()).toBe(false)
     expect(session.hasSession()).toBe(true)
+  })
+})
+
+it('ignores refresh completion after account replacement', async () => {
+  const session = new Session(
+    memoryStorage(),
+    async () => tokens('old', 'rotated'),
+    () => NOW,
+  )
+  session.setTokens(tokens('old', 'first'))
+  const pending = session.refresh()
+  session.setTokens(tokens('new', 'second'))
+  expect(await pending).toBe(false)
+  expect(await session.accessToken()).toBe('new')
+})
+
+describe('Session across tabs', () => {
+  it('signs out here when another tab signs out', async () => {
+    const storage = memoryStorage()
+    const session = new Session(
+      storage,
+      async () => null,
+      () => NOW,
+    )
+    session.setTokens(tokens('a1', 'r1'))
+    const before = session.generation
+    storage.removeItem(REFRESH_TOKEN_KEY)
+    session.onOtherTab(REFRESH_TOKEN_KEY, null, () => {})
+    expect(session.generation).toBeGreaterThan(before)
+    expect(await session.accessToken()).toBeNull()
+  })
+
+  it('reloads when another tab signs in, but not when it only rotates the token', () => {
+    const storage = memoryStorage()
+    const session = new Session(
+      storage,
+      async () => null,
+      () => NOW,
+    )
+    session.setTokens(tokens('a1', 'r1'))
+    const reload = vi.fn()
+    session.onOtherTab(REFRESH_TOKEN_KEY, 'r2', reload)
+    session.onOtherTab(SESSION_ID_KEY, storage.getItem(SESSION_ID_KEY), reload)
+    expect(reload).not.toHaveBeenCalled()
+    session.onOtherTab(SESSION_ID_KEY, 'someone-else', reload)
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the same sign-in id when the token is refreshed', async () => {
+    const storage = memoryStorage()
+    const session = new Session(
+      storage,
+      async () => tokens('a2', 'r2'),
+      () => NOW,
+    )
+    session.setTokens(tokens('a1', 'r1', 0))
+    const id = storage.getItem(SESSION_ID_KEY)
+    expect(await session.accessToken()).toBe('a2')
+    expect(storage.getItem(SESSION_ID_KEY)).toBe(id)
   })
 })

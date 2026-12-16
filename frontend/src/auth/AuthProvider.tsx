@@ -36,11 +36,12 @@ export function AuthProvider({ children, session = defaultSession }: AuthProvide
     if (!session.hasSession()) {
       return
     }
+    const generation = session.generation
     let cancelled = false
     void (async () => {
       const token = await session.accessToken()
       const me = token ? await fetchMe(token).catch(() => null) : null
-      if (!cancelled) {
+      if (!cancelled && generation === session.generation) {
         setUser(me)
         setStatus(me ? 'signedIn' : 'signedOut')
       }
@@ -66,7 +67,14 @@ export function AuthProvider({ children, session = defaultSession }: AuthProvide
   const start = useCallback(
     async (tokens: TokenResponse) => {
       session.setTokens(tokens)
-      setUser(await fetchMe(tokens.accessToken).catch(() => null))
+      const generation = session.generation
+      const me = await fetchMe(tokens.accessToken).catch(() => null)
+      if (generation !== session.generation) return
+      if (!me) {
+        session.clear()
+        throw new Error('Could not verify identity')
+      }
+      setUser(me)
       setStatus('signedIn')
     },
     [session],
@@ -74,21 +82,26 @@ export function AuthProvider({ children, session = defaultSession }: AuthProvide
 
   const signIn = useCallback(
     async (email: string, password: string) => {
+      const generation = session.generation
       const answer = await login(email, password)
+      if (generation !== session.generation) throw new Error('Session changed')
       if (isCodeChallenge(answer)) {
         return answer
       }
       await start(answer)
       return null
     },
-    [start],
+    [session, start],
   )
 
   const completeSignIn = useCallback(
     async (challenge: string, code: string) => {
-      await start(await loginWithCode(challenge, code))
+      const generation = session.generation
+      const tokens = await loginWithCode(challenge, code)
+      if (generation !== session.generation) throw new Error('Session changed')
+      await start(tokens)
     },
-    [start],
+    [session, start],
   )
 
   const signOut = useCallback(async () => {
