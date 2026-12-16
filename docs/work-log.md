@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0076 |
+| ADR | 0077 |
 | Flyway migration | V43 |
 
 _Checked against `master` on 2026-12-16 after #113; Claude holds ADR 0075 and V42 (branch `claude/project-thread-7ganjo`)._
@@ -34,7 +34,8 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, this PR |
+| ADR | 0077 |
+| Flyway migration | V43 |
 
 ## Done (recent)
 
