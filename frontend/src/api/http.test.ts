@@ -20,6 +20,17 @@ describe('http client', () => {
     fetchMock.mockReset()
   })
 
+  it('never retries an old account request after a session change', async () => {
+    const refresh = vi.spyOn(session, 'refresh')
+    fetchMock.mockImplementationOnce(async () => {
+      session.clear()
+      return json(401)
+    })
+    await expect(getAuthJson('/private')).rejects.toThrow('Session changed')
+    expect(refresh).not.toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it('sends public requests without a token', async () => {
     fetchMock.mockResolvedValue(json(200, [1]))
     await expect(getJson('/api/v1/market/tickers')).resolves.toEqual([1])

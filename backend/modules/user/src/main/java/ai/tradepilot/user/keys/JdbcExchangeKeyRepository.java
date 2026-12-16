@@ -48,6 +48,22 @@ public class JdbcExchangeKeyRepository implements ExchangeKeyRepository {
 
   /** {@inheritDoc} */
   @Override
+  public void requireMutable(UUID userId) {
+    if (userId.equals(exchangeOwnerId)
+        && jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM trading_account WHERE mode = 'EXCHANGE')
+                    OR EXISTS (SELECT 1 FROM trade WHERE status IN
+                        ('PLACING', 'UNCONFIRMED', 'WAITING_FOR_ENTRY', 'OPEN'))
+                """)
+            .query(Boolean.class)
+            .single()) {
+      throw new ExchangeKeyException(
+          ExchangeKeyException.Reason.UNAVAILABLE,
+          "Switch to paper and resolve outstanding exchange trades before changing credentials.");
+    }
+  }
+
+  @Override
   public void save(ExchangeKey key) {
     jdbc.sql(
             "INSERT INTO exchange_api_key ("

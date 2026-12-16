@@ -6,7 +6,7 @@ export const REFRESH_TOKEN_KEY = 'tradepilot.refreshToken'
 /** Refresh the access token this long before it expires, so a request never races the expiry. */
 const EXPIRY_MARGIN_MS = 30_000
 
-/** Minimal storage the session needs; the browser's localStorage, or a fake in tests. */
+/** Minimal storage the session needs; the browser's sessionStorage, or a fake in tests. */
 export interface TokenStorage {
   getItem(key: string): string | null
   setItem(key: string, value: string): void
@@ -21,7 +21,7 @@ export type Refresher = (refreshToken: string) => Promise<TokenResponse | null>
  *
  * - The **access token** (15 minutes) lives only in memory, so a script that reads storage cannot
  *   find it and it disappears when the tab closes.
- * - The **refresh token** (14 days, single use) is kept in localStorage so a reload or a new tab
+ * - The **refresh token** (14 days, single use) is kept in sessionStorage so a reload
  *   stays signed in. The backend rotates it on every use and revokes the whole session if an old one
  *   is replayed, which limits the damage if it leaks.
  * - Refreshing is **single-flight**: when several requests find the token expired at once, they all
@@ -153,4 +153,5 @@ export class Session {
 }
 
 /** The app's one session, backed by sessionStorage and the real refresh endpoint. */
+window.localStorage.removeItem(REFRESH_TOKEN_KEY)
 export const session = new Session(window.sessionStorage, refreshTokens)
