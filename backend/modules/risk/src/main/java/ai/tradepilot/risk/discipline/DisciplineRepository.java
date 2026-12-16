@@ -122,6 +122,16 @@ public interface DisciplineRepository {
   boolean enteredStateSince(UUID userId, DisciplineState state, Instant since);
 
   /**
+   * Tells whether an account logged an event of one type since {@code since} (ADR-0068).
+   *
+   * @param userId account owner
+   * @param type event type
+   * @param since lower bound
+   * @return {@code true} if such an event exists
+   */
+  boolean hasEventSince(UUID userId, DisciplineEventType type, Instant since);
+
+  /**
    * Lists the newest events of one account, including platform-wide ones.
    *
    * @param userId account owner

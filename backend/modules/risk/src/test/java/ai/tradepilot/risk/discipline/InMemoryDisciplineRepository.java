@@ -121,6 +121,13 @@ final class InMemoryDisciplineRepository implements DisciplineRepository {
   }
 
   @Override
+  public boolean hasEventSince(UUID userId, DisciplineEventType type, Instant since) {
+    return events.stream()
+        .anyMatch(e ->
+            userId.equals(e.userId()) && e.type() == type && !e.occurredAt().isBefore(since));
+  }
+
+  @Override
   public List<DisciplineEvent> recentEvents(UUID userId, int limit) {
     return events.stream()
         .sorted(Comparator.comparing(DisciplineEvent::occurredAt).reversed())

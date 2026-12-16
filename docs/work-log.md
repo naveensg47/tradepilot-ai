@@ -23,16 +23,16 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0068 |
-| Flyway migration | V37 |
+| ADR | 0071 |
+| Flyway migration | V38 |
 
-_Checked against `master` on 2026-12-15._
+_Checked against `master` on 2026-12-16._
 
 ## In progress
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| _none_ | | | | | |
+| Claude | `backend/opening-bell-good-day-swing-trail`, `frontend/opening-bell-good-day` | Protect a good day (risk/discipline), swing-point trailing stop (execution/manager), opening-bell setup (signal/openingbell, AI read) | 0068, 0069, 0070 | V37 | in progress |
 
 ## Done (recent)
 
