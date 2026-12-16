@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | chore/sprint-01-1-validation | Post-merge safety validation and synthetic tests | none | none | in progress |
+| ChatGPT | chore/sprint-01-1-validation | Post-merge safety validation and synthetic tests | none | none | open (PR #113) |
 
 ## Done (recent)
 
