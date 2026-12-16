@@ -160,6 +160,8 @@ export interface DisciplineSettingRow {
   pendingAppliesAt: string | null
   /** 0 turns the limit off, so 0 is its loosest value (ADR-0072). Absent on older servers. */
   offAtZero?: boolean
+  /** Only whole numbers are allowed (counts and minutes). Absent on older servers. */
+  whole?: boolean
 }
 
 /** GET/PUT /api/v1/discipline. */
