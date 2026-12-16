@@ -82,21 +82,26 @@ export function AuthProvider({ children, session = defaultSession }: AuthProvide
 
   const signIn = useCallback(
     async (email: string, password: string) => {
+      const generation = session.generation
       const answer = await login(email, password)
+      if (generation !== session.generation) throw new Error('Session changed')
       if (isCodeChallenge(answer)) {
         return answer
       }
       await start(answer)
       return null
     },
-    [start],
+    [session, start],
   )
 
   const completeSignIn = useCallback(
     async (challenge: string, code: string) => {
-      await start(await loginWithCode(challenge, code))
+      const generation = session.generation
+      const tokens = await loginWithCode(challenge, code)
+      if (generation !== session.generation) throw new Error('Session changed')
+      await start(tokens)
     },
-    [start],
+    [session, start],
   )
 
   const signOut = useCallback(async () => {
