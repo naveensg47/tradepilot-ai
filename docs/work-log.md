@@ -35,7 +35,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | chore/sprint-01-1-validation | Post-merge safety validation and synthetic tests | none | none | open (PR #113) |
-| ChatGPT | docs/sprint-01-validation | [Sprint 01.1 evidence](validation/sprint-01.1/README.md) for 9cee086. Exchange rollout on hold pending findings. | none | none | in progress |
+| ChatGPT | docs/sprint-01-validation | [Sprint 01.1 evidence](validation/sprint-01.1/README.md) for 9cee086. Exchange rollout on hold pending findings. | none | none | open (PR #114) |
 
 ## Done (recent)
 
