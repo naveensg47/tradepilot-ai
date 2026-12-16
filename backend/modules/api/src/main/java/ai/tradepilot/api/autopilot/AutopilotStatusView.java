@@ -24,7 +24,7 @@ import java.util.Map;
  * @param nextReset next daily reset (00:00 IST)
  * @param recentEvents newest discipline events, newest first
  * @param sleep whether sleep mode's safer limits apply now, and until when (ADR-0052)
- * @param goodDay today against the good-day level (ADR-0068)
+ * @param goodDay today against the good-day level (ADR-0072)
  */
 public record AutopilotStatusView(
     String mode,
@@ -61,7 +61,7 @@ public record AutopilotStatusView(
   }
 
   /**
-   * Protect a good day right now (ADR-0068), for the Autopilot page.
+   * Protect a good day right now (ADR-0072), for the Autopilot page.
    *
    * @param on whether the rule is on
    * @param target today's gain at which the day is protected, in money; null when off

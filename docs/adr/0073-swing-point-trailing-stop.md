@@ -1,4 +1,4 @@
-# ADR-0069: Trail the stop under 5 minute swing points after target 1
+# ADR-0073: Trail the stop under 5 minute swing points after target 1
 
 **Status:** Accepted (2026-12-16; daily idea approved by Naveen)
 

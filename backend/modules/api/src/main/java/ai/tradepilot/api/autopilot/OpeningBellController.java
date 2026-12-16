@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The opening-bell card on the Autopilot page (ADR-0070): each watched instrument's London and New
+ * The opening-bell card on the Autopilot page (ADR-0074): each watched instrument's London and New
  * York opens today, their opening ranges and the breakouts or fake-outs found. Requires a signed-in
  * user.
  */

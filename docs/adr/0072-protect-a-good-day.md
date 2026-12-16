@@ -1,4 +1,4 @@
-# ADR-0068: Protect a good day (half size or stop once the day is up)
+# ADR-0072: Protect a good day (half size or stop once the day is up)
 
 **Status:** Accepted (2026-12-16; daily idea approved by Naveen)
 
@@ -13,7 +13,7 @@ ADR-0014 forbids promising profit. This rule promises nothing: it only changes w
 does *after* a gain has already been banked.
 
 ## Decision
-1. **Two new discipline settings** (per account, `discipline_profile`, Flyway V37):
+1. **Two new discipline settings** (per account, `discipline_profile`, Flyway V41):
    - `goodDayPct` (default **2**, range 0-50, **0 = off**): today's realised profit, in percent of
      the balance at the 00:00 IST reset, at which the day is protected.
    - `goodDayStop` (default **0**): 0 = keep trading at **half size**, 1 = **stop new trades until

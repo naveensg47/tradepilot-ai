@@ -47,7 +47,7 @@ import org.springframework.stereotype.Service;
  *   <li><b>Target 1</b> (1R): take part of the position off at market (half by default, when there
  *       are at least two contracts) and move the stop to break-even plus fees.
  *   <li><b>Trailing stop</b>: after target 1, at each 5 minute close the stop moves just under the
- *       newest swing low (above the newest swing high on a short), if that is tighter (ADR-0069);
+ *       newest swing low (above the newest swing high on a short), if that is tighter (ADR-0073);
  *       until a swing forms, and with the swing trail off, it trails a fixed number of ATRs behind
  *       the best price at each close of the signal's candle size.
  *   <li><b>Target 2</b> (ADR-0041): bank a second part of what is left (half by default, always
@@ -99,7 +99,7 @@ public class TradeManager {
   /** Newest signal per instrument, applied by the loop (early exit). */
   private final Map<String, NewSignal> newSignals = new ConcurrentHashMap<>();
 
-  /** Newest candles of the swing trail's size per instrument, oldest first (ADR-0069). */
+  /** Newest candles of the swing trail's size per instrument, oldest first (ADR-0073). */
   private final Map<String, List<Candle>> swingCandles = new ConcurrentHashMap<>();
 
   /** Last candle whose close was applied to each trade, so one candle trails once. */
@@ -501,7 +501,7 @@ public class TradeManager {
 
   /**
    * At a new candle close, trails the stop if that tightens it: under the newest swing of the swing
-   * trail's candles (ADR-0069), else a fixed number of ATRs behind the best price. After target 2
+   * trail's candles (ADR-0073), else a fixed number of ATRs behind the best price. After target 2
    * the tighter of the swing stop and the close ATR trail is used.
    */
   private void trail(ManagedTrade t, TradeManagement m, BigDecimal price) {

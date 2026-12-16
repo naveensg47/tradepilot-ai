@@ -23,16 +23,16 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0071 |
-| Flyway migration | V38 |
+| ADR | 0075 |
+| Flyway migration | V42 |
 
-_Checked against `master` on 2026-12-16._
+_Checked against `master` and the open PRs #107-#110 (ChatGPT holds ADR 0068-0071, V37-V40) on 2026-12-16._
 
 ## In progress
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| Claude | `backend/opening-bell-good-day-swing-trail`, `frontend/opening-bell-good-day` | Protect a good day (risk/discipline), swing-point trailing stop (execution/manager), opening-bell setup (signal/openingbell, AI read) | 0068, 0069, 0070 | V37 | open (backend PR) |
+| Claude | `backend/opening-bell-good-day-swing-trail`, `frontend/opening-bell-good-day` | Protect a good day (risk/discipline), swing-point trailing stop (execution/manager), opening-bell setup (signal/openingbell, AI read) | 0072, 0073, 0074 | V41 | open (PR #111 backend) |
 
 ## Done (recent)
 

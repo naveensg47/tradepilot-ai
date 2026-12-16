@@ -81,7 +81,7 @@ public final class StopRules {
   }
 
   /**
-   * The swing stop (ADR-0069): just beyond the newest confirmed swing low for a long (swing high for
+   * The swing stop (ADR-0073): just beyond the newest confirmed swing low for a long (swing high for
    * a short) in the candles given. A candle is a swing low when its low is below the lows of the
    * {@code strength} candles on each side (ties are not swings), so the newest {@code strength}
    * candles can never be one yet. Rounded to the tick on the loose side.

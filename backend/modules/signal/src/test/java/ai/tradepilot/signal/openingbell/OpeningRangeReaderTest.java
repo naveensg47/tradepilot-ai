@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-/** Opening range breakouts and fake-outs on 5 minute candles (ADR-0070). */
+/** Opening range breakouts and fake-outs on 5 minute candles (ADR-0074). */
 class OpeningRangeReaderTest {
 
   private static final OpeningBellSettings SETTINGS = OpeningBellSettings.defaults();

@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
-/** Tests "protect a good day" (ADR-0068): half size or stop once today's gain reaches the level. */
+/** Tests "protect a good day" (ADR-0072): half size or stop once today's gain reaches the level. */
 class GoodDayTest extends DisciplineFixture {
 
   @Test

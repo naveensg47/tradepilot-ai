@@ -694,7 +694,7 @@ class TradeManagerTest {
                 clock.instant())));
   }
 
-  /** Switches the manager to the ATR trail only, as before ADR-0069. */
+  /** Switches the manager to the ATR trail only, as before ADR-0073. */
   private void useAtrTrailOnly() {
     TradeManagerSettings d = TradeManagerSettings.defaults();
     manager =

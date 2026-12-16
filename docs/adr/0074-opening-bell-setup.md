@@ -1,4 +1,4 @@
-# ADR-0070: Opening-bell setup (opening range breakout or fake-out at the London and New York opens)
+# ADR-0074: Opening-bell setup (opening range breakout or fake-out at the London and New York opens)
 
 **Status:** Accepted (2026-12-16; daily idea approved by Naveen)
 

@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * An opening-bell setup code found at a 5 minute close (ADR-0070), with the plan it suggests. The
+ * An opening-bell setup code found at a 5 minute close (ADR-0074), with the plan it suggests. The
  * AI writes the real plan; code's discipline and safety checks still apply to it.
  *
  * @param session the open, for example {@code London open}

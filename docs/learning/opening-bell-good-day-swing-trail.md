@@ -1,4 +1,4 @@
-# Opening bell, protect a good day, swing trail (ADR-0068, 0069, 0070)
+# Opening bell, protect a good day, swing trail (ADR-0072, 0073, 0074)
 
 Three daily ideas from 2026-12-16, each in a different layer of the app. Reading them together
 shows where each kind of rule belongs.

@@ -1,4 +1,4 @@
--- ADR-0068 (Naveen, 2026-12-16): protect a good day. Once today's realised profit reaches a share
+-- ADR-0072 (Naveen, 2026-12-16): protect a good day. Once today's realised profit reaches a share
 -- of the balance, the rest of the day trades at half size, or stops if the trader chooses.
 
 ALTER TABLE discipline_profile
@@ -11,10 +11,10 @@ ALTER TABLE discipline_profile
 
 COMMENT ON COLUMN discipline_profile.good_day_pct IS
   'Why: a green day often turns red when size stays the same after a big win. Today''s gain in '
-  'percent of the balance at the reset at which the day is protected; 0 = off (ADR-0068).';
+  'percent of the balance at the reset at which the day is protected; 0 = off (ADR-0072).';
 COMMENT ON COLUMN discipline_profile.good_day_stop IS
   'What protecting a good day does: 0 = the rest of the day risks half as much per trade, '
-  '1 = no new trades until midnight (ADR-0068).';
+  '1 = no new trades until midnight (ADR-0072).';
 
 -- The half-size switch is logged once a day so it holds until midnight.
 ALTER TABLE discipline_event DROP CONSTRAINT discipline_event_type_ck;

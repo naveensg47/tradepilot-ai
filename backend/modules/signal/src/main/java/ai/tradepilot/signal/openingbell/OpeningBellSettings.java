@@ -12,7 +12,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Opening-bell settings, bound from {@code tradepilot.signal.opening-bell.*} (ADR-0070).
+ * Opening-bell settings, bound from {@code tradepilot.signal.opening-bell.*} (ADR-0074).
  *
  * @param enabled {@code true} turns the setup on
  * @param symbols instruments it watches

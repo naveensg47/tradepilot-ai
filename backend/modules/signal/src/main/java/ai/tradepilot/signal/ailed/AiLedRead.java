@@ -55,7 +55,7 @@ public class AiLedRead {
    * @param recentCalls the AI's own track record (daily learning)
    * @param frames the bigger charts around the entry chart (ADR-0039)
    * @param book the ready trades code watches (ADR-0039)
-   * @param openingBell breakouts and fake-outs right after the market opens (ADR-0070)
+   * @param openingBell breakouts and fake-outs right after the market opens (ADR-0074)
    */
   @Autowired
   public AiLedRead(
@@ -118,7 +118,7 @@ public class AiLedRead {
    * @param recentCalls the track record of an instrument as plain lines ("" for none)
    * @param frames the bigger charts, or {@code null} for none
    * @param book the ready trades, or {@code null} for none
-   * @param openingBell the opening-bell setup, or {@code null} for none (ADR-0070)
+   * @param openingBell the opening-bell setup, or {@code null} for none (ADR-0074)
    */
   public AiLedRead(
       AiLedSettings settings,
@@ -214,7 +214,7 @@ public class AiLedRead {
    * AiLedSettings#fastEvery()} in the fast windows (market opens), every {@link
    * AiLedSettings#every()} otherwise, and at once after a candle at least {@link
    * AiLedSettings#bigCandleAtr()} average ranges tall or an opening-bell breakout or fake-out
-   * (ADR-0070); always within the budget share.
+   * (ADR-0074); always within the budget share.
    *
    * @param symbol instrument symbol
    * @param closeTime close time of the candle that just closed
@@ -346,7 +346,7 @@ public class AiLedRead {
 
   /**
    * The brief, with the opening-bell block first when this close made an opening-bell setup
-   * (ADR-0070).
+   * (ADR-0074).
    *
    * @param symbol instrument symbol
    * @param atr average candle range at the close

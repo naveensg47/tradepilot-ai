@@ -43,7 +43,7 @@ public record DisciplineSettingsView(
    * @param stricter {@code HIGHER} or {@code LOWER}: which direction tightens and applies at once
    * @param pendingValue looser value waiting for the reset, null when none
    * @param pendingAppliesAt when the waiting value applies, null when none
-   * @param offAtZero whether 0 turns the limit off, so 0 is its loosest value (ADR-0068)
+   * @param offAtZero whether 0 turns the limit off, so 0 is its loosest value (ADR-0072)
    */
   public record SettingView(
       String key,

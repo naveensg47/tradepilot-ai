@@ -22,7 +22,7 @@ import java.util.List;
  * @param nextReset start of the next trading day
  * @param settings limits in force (the safer sleep-mode limits while asleep, ADR-0052)
  * @param sleep whether the trader is asleep or away, and until when
- * @param goodDay where today stands against the good-day level (ADR-0068)
+ * @param goodDay where today stands against the good-day level (ADR-0072)
  */
 public record DisciplineStatus(
     DisciplineState state,
@@ -45,7 +45,7 @@ public record DisciplineStatus(
   }
 
   /**
-   * A status without a good-day view (rule off), as before ADR-0068.
+   * A status without a good-day view (rule off), as before ADR-0072.
    *
    * @param state strongest state that applies
    * @param reasons every reason that blocks new trades
@@ -110,7 +110,7 @@ public record DisciplineStatus(
       String nextEvent) {}
 
   /**
-   * Today against the good-day level (ADR-0068). The wording never promises a profit: it only says
+   * Today against the good-day level (ADR-0072). The wording never promises a profit: it only says
    * what the autopilot does once a gain has been made.
    *
    * @param target today's gain at which the day is protected, in money; {@code null} when off

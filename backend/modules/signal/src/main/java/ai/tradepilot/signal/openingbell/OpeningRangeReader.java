@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.function.IntPredicate;
 
 /**
- * Reads one market open on 5 minute candles (ADR-0070). Pure logic, no I/O and no memory: the same
+ * Reads one market open on 5 minute candles (ADR-0074). Pure logic, no I/O and no memory: the same
  * candles always give the same answer, so a restart never fires a setup twice or misses one.
  *
  * <ul>

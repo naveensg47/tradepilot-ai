@@ -20,7 +20,7 @@ public enum DisciplineEventType {
   SETTING_CANCELLED,
   /**
    * Today's gain reached the trader's good-day level, so the rest of the day trades at half size
-   * (ADR-0068). Written once a day; it keeps the half size even if a later trade gives some back.
+   * (ADR-0072). Written once a day; it keeps the half size even if a later trade gives some back.
    */
   GOOD_DAY_PROTECTED
 }

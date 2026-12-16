@@ -35,7 +35,7 @@ public enum DisciplineSetting {
   /** Lowest checklist score a signal needs (ADR-0020). */
   MIN_CHECKLIST_SCORE("minChecklistScore", "Minimum signal score", true, "60", "0", "100", true),
   /**
-   * Protect a good day (ADR-0068): once today's realised profit reaches this percent of the balance
+   * Protect a good day (ADR-0072): once today's realised profit reaches this percent of the balance
    * at the reset, the rest of the day trades smaller or stops. 0 turns it off, which is the loosest
    * value; otherwise a lower value is stricter (protection starts sooner).
    */
@@ -43,7 +43,7 @@ public enum DisciplineSetting {
       "goodDayPct", "Protect a good day once up (% of balance, 0 = off)", false, "2", "0", "50",
       false, true),
   /**
-   * What protecting a good day does (ADR-0068): 0 = keep trading at half size, 1 = stop new trades
+   * What protecting a good day does (ADR-0072): 0 = keep trading at half size, 1 = stop new trades
    * until midnight. Stopping is stricter.
    */
   GOOD_DAY_STOP(
@@ -138,7 +138,7 @@ public enum DisciplineSetting {
     return higherIsStricter;
   }
 
-  /** Returns {@code true} if 0 turns the rule off, so 0 is its loosest value (ADR-0068). */
+  /** Returns {@code true} if 0 turns the rule off, so 0 is its loosest value (ADR-0072). */
   public boolean offAtZero() {
     return offAtZero;
   }

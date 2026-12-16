@@ -41,7 +41,7 @@ public final class DisciplineRules {
   }
 
   /**
-   * The day's gain, in money, at which a good day is protected (ADR-0068).
+   * The day's gain, in money, at which a good day is protected (ADR-0072).
    *
    * @param equity equity at the last daily reset
    * @param s the account's settings
@@ -66,7 +66,7 @@ public final class DisciplineRules {
   }
 
   /**
-   * The settings for the rest of a protected good day traded at half size (ADR-0068): risk per
+   * The settings for the rest of a protected good day traded at half size (ADR-0072): risk per
    * trade halved, never below the setting's minimum. Never stored, so the trader's own setting is
    * back at the next reset.
    *

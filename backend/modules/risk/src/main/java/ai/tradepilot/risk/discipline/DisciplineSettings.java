@@ -103,7 +103,7 @@ public record DisciplineSettings(Map<DisciplineSetting, BigDecimal> values) {
 
   /**
    * Today's gain, in percent of the balance at the reset, at which a good day is protected
-   * (ADR-0068); 0 when off.
+   * (ADR-0072); 0 when off.
    */
   public BigDecimal goodDayPct() {
     return get(DisciplineSetting.GOOD_DAY_PCT);

@@ -122,7 +122,7 @@ public interface DisciplineRepository {
   boolean enteredStateSince(UUID userId, DisciplineState state, Instant since);
 
   /**
-   * Tells whether an account logged an event of one type since {@code since} (ADR-0068).
+   * Tells whether an account logged an event of one type since {@code since} (ADR-0072).
    *
    * @param userId account owner
    * @param type event type

@@ -315,7 +315,7 @@ tradepilot:
       # gold 3 x 2 = 6 points. A closer TP1 is moved out when the final target allows; otherwise the
       # trade is skipped (TARGET_BELOW_COSTS). 0 turns the floor off.
       tp1-cost-multiple: 2
-    # Opening bell (ADR-0070): after each London and New York open, the first 15 minutes on 5m candles
+    # Opening bell (ADR-0074): after each London and New York open, the first 15 minutes on 5m candles
     # make the opening range; for the next 30 minutes a strong close beyond it (breakout) or a poke
     # beyond and a strong close back inside (fake-out) makes the AI read the market at once, with
     # the range and code's suggested plan in its brief. Times are each city's own (DST handled).
@@ -486,9 +486,9 @@ tradepilot:
       partial-fraction: 0.5
       break-even-buffer-pct: 0.1
       # After target 1 the stop trails this many ATRs behind the best price, at each candle close.
-      # With swing-trail on (ADR-0069) this is only the fallback until a swing has formed.
+      # With swing-trail on (ADR-0073) this is only the fallback until a swing has formed.
       trail-atr-multiple: 2.0
-      # Swing trail (ADR-0069): after target 1, at each 5m close the stop moves just under the newest
+      # Swing trail (ADR-0073): after target 1, at each 5m close the stop moves just under the newest
       # swing low (above the swing high on a short): a low below the 2 candles on each side, minus
       # 0.1 ATR. Winners get room in clean trends; the stop still tightens fast when the move ends.
       swing-trail: true

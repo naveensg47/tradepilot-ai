@@ -35,13 +35,13 @@ import org.springframework.stereotype.Service;
  *   <li><b>KILLED</b>: kill switch pressed; ends only at the reset after a resume is requested;
  *   <li><b>LOCKED_FOR_DAY</b>: today's realised loss reached the limit, the day's trades are used
  *       up, or today's gain reached the good-day level and the trader chose to stop then
- *       (ADR-0068); once entered, it holds until the next daily reset even if the numbers change;
+ *       (ADR-0072); once entered, it holds until the next daily reset even if the numbers change;
  *   <li><b>PAUSED</b>: the latency watchdog reports late, missing or untrustworthy prices;
  *   <li><b>BLACKOUT</b>: a high-impact event is within the configured window;
  *   <li><b>COOLDOWN</b>: the newest closed trades are a losing streak and the break has not ended.
  * </ol>
  *
- * <p>A good day the trader chose to keep trading after (ADR-0068) is not a state: the rest of the
+ * <p>A good day the trader chose to keep trading after (ADR-0072) is not a state: the rest of the
  * day's trades risk half as much, shown in {@link DisciplineStatus#goodDay()}.
  *
  * <p>Each change of state is written once to {@code discipline_event} (compare-and-set on the
@@ -268,7 +268,7 @@ public class DisciplineEngine {
               cooldownUntil));
     }
 
-    // A good day kept trading at half size (ADR-0068); applied after the sleep overlay, so asleep on
+    // A good day kept trading at half size (ADR-0072); applied after the sleep overlay, so asleep on
     // a good day is a quarter of the trader's risk.
     DisciplineSettings inForce = goodDay && !goodDayStop ? DisciplineRules.halfSize(s) : s;
     DisciplineState state =
@@ -305,7 +305,7 @@ public class DisciplineEngine {
   }
 
   /**
-   * Logs the first time today that a good day switches to half size (ADR-0068), so the half size
+   * Logs the first time today that a good day switches to half size (ADR-0072), so the half size
    * holds until midnight even if a later trade gives some of the gain back.
    */
   private void noteGoodDay(UUID user, DisciplineStatus status) {

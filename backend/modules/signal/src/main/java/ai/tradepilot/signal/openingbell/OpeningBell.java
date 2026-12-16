@@ -22,7 +22,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * The opening-bell setup (ADR-0070). At each 5 minute close in the minutes after a London or New
+ * The opening-bell setup (ADR-0074). At each 5 minute close in the minutes after a London or New
  * York open it reads the stored real-market candles with {@link OpeningRangeReader}; a breakout or
  * fake-out makes the AI read the market at once ({@code AiLedRead}), with the range and the
  * suggested plan in its brief. It also tells the Autopilot page where each open stands today.
