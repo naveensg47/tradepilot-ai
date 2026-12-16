@@ -15,13 +15,16 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maxTickAge an instrument without a live price for this long cannot be entered
  * @param evaluateEvery how often every account's state is re-evaluated, so trips are recorded even
  *     when nobody is looking
+ * @param killVerifyPause how long the kill switch waits before its final check of the exchange, so
+ *     a fill that arrives late still shows (ADR-0069)
  */
 @ConfigurationProperties("tradepilot.discipline")
 public record DisciplineProperties(
     @DefaultValue("Asia/Kolkata") ZoneId resetZone,
     @DefaultValue("60s") Duration maxDecisionAge,
     @DefaultValue("5s") Duration maxTickAge,
-    @DefaultValue("15s") Duration evaluateEvery) {
+    @DefaultValue("15s") Duration evaluateEvery,
+    @DefaultValue("500ms") Duration killVerifyPause) {
 
   /** Returns the defaults, for tests. */
   public static DisciplineProperties defaults() {
@@ -29,6 +32,7 @@ public record DisciplineProperties(
         ZoneId.of("Asia/Kolkata"),
         Duration.ofSeconds(60),
         Duration.ofSeconds(5),
-        Duration.ofSeconds(15));
+        Duration.ofSeconds(15),
+        Duration.ofMillis(500));
   }
 }

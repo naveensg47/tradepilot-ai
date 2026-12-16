@@ -5,9 +5,12 @@ import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.risk.discipline.DisciplineEngine;
 import ai.tradepilot.risk.discipline.DisciplineProfile;
+import ai.tradepilot.risk.discipline.ExchangeSyncStatus;
 import ai.tradepilot.risk.discipline.PreTradeGate;
 import ai.tradepilot.risk.discipline.PreTradeRequest;
 import ai.tradepilot.risk.discipline.PreTradeVerdict;
+import ai.tradepilot.risk.discipline.Veto;
+import ai.tradepilot.risk.discipline.VetoCode;
 import ai.tradepilot.risk.quality.SetupQuality;
 import ai.tradepilot.risk.quality.SetupQualityRule;
 import ai.tradepilot.signal.SignalSettings;
@@ -17,6 +20,7 @@ import ai.tradepilot.signal.decision.TradeSignal;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,6 +50,7 @@ public class PreTradeCheckRunner {
   private final BracketOrderPlacer placer;
   private final Clock clock;
   private final SetupQualityRule quality;
+  private final ExchangeSyncStatus sync;
 
   /**
    * @param gate the discipline layer's pre-trade gate
@@ -56,6 +61,7 @@ public class PreTradeCheckRunner {
    * @param placer sends bracket orders
    * @param clock time source
    * @param quality grades each setup for its size (ADR-0064)
+   * @param sync whether the exchange was checked clean since the last pass (ADR-0068)
    */
   public PreTradeCheckRunner(
       PreTradeGate gate,
@@ -65,7 +71,9 @@ public class PreTradeCheckRunner {
       TradingAccountService accounts,
       BracketOrderPlacer placer,
       Clock clock,
-      SetupQualityRule quality) {
+      SetupQualityRule quality,
+      ExchangeSyncStatus sync) {
+    this.sync = sync;
     this.gate = gate;
     this.engine = engine;
     this.checks = checks;
@@ -113,10 +121,39 @@ public class PreTradeCheckRunner {
     }
   }
 
+  /**
+   * Turns an allowed exchange-mode verdict into a veto while the app has not yet finished a clean
+   * check of the exchange (ADR-0068), so the stored check says why no order was sent instead of
+   * recording a trade that never reached the exchange.
+   *
+   * @param v the gate's verdict
+   * @param mode the account's trading mode
+   * @param exchangeReady whether the last exchange check was clean
+   * @return the verdict, or a veto when exchange orders must wait
+   */
+  static PreTradeVerdict notVerifiedYet(
+      PreTradeVerdict v, TradingMode mode, boolean exchangeReady) {
+    if (!v.allowed() || mode != TradingMode.EXCHANGE || exchangeReady) {
+      return v;
+    }
+    return new PreTradeVerdict(
+        false,
+        v.state(),
+        List.of(
+            new Veto(
+                VetoCode.EXCHANGE_NOT_VERIFIED,
+                "Waiting for a clean check of the exchange before new orders")),
+        v.allowedRiskPct());
+  }
+
   /** Runs and stores one account's check, and sends the order when allowed in exchange mode. */
   private void check(Decision d, PreTradeRequest request, DisciplineProfile account) {
-    PreTradeVerdict v = gate.check(account.userId(), request);
     TradingMode mode = accounts.modeOf(account.userId());
+    PreTradeVerdict v =
+        notVerifiedYet(
+            gate.check(account.userId(), request),
+            mode,
+            mode == TradingMode.EXCHANGE && sync.readyForEntry(account.userId()));
     Instant now = clock.instant();
     BigDecimal risk = v.allowedRiskPct();
     Optional<Long> stored =

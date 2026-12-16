@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.common.domain.ExchangeOrder;
@@ -14,6 +13,7 @@ import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -31,16 +31,53 @@ class KillSwitchTest extends DisciplineFixture {
   @BeforeEach
   void setUp() {
     killSwitch =
-        new KillSwitch(engine, repository, exchange, DisciplineProperties.defaults(), clock);
-    killSwitch.exchangeOwnerId = USER;
+        new KillSwitch(
+            engine,
+            repository,
+            exchange,
+            DisciplineProperties.defaults(),
+            clock,
+            ExchangeOwner.of(USER),
+            new KillGate(engine, clock));
   }
 
   @Test
   void unknownOwnerOnlyPausesPersonalTrading() {
-    killSwitch.exchangeOwnerId = null;
+    killSwitch =
+        new KillSwitch(
+            engine,
+            repository,
+            exchange,
+            DisciplineProperties.defaults(),
+            clock,
+            ExchangeOwner.none(),
+            new KillGate(engine, clock));
+    when(exchange.tradingConfigured()).thenReturn(false);
     KillSummary summary = killSwitch.kill(USER);
-    verifyNoInteractions(exchange);
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).getPositions();
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).getOpenOrders();
     assertThat(summary.closedPositions()).isEmpty();
+    assertThat(summary.failures()).isEmpty();
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.KILLED);
+  }
+
+  @Test
+  void unknownOwnerWithAKeyWarnsThatNothingWasClosed() {
+    killSwitch =
+        new KillSwitch(
+            engine,
+            repository,
+            exchange,
+            DisciplineProperties.defaults(),
+            clock,
+            ExchangeOwner.none(),
+            new KillGate(engine, clock));
+    when(exchange.tradingConfigured()).thenReturn(true);
+    KillSummary summary = killSwitch.kill(USER);
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).getPositions();
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never())
+        .placeOrder(org.mockito.ArgumentMatchers.any());
+    assertThat(summary.failures()).singleElement().asString().contains("No exchange owner is set");
     assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.KILLED);
   }
 
@@ -52,7 +89,7 @@ class KillSwitchTest extends DisciplineFixture {
         .thenReturn(List.of(new Position("BTCUSD", 3, new BigDecimal("96000"))));
     KillSummary result = killSwitch.kill(USER);
     assertThat(result.failures())
-        .containsExactly("Positions remain open. Check the exchange immediately.");
+        .containsExactly("BTCUSD long 3 contracts still open. Close it on the exchange now.");
     org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never())
         .placeOrder(org.mockito.ArgumentMatchers.any());
     assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.KILLED);
@@ -66,6 +103,39 @@ class KillSwitchTest extends DisciplineFixture {
     KillSummary result = killSwitch.kill(USER);
     assertThat(result.closedPositions()).isEmpty();
     assertThat(result.failures()).containsExactly("Position closure unverified: timeout");
+  }
+
+  @Test
+  void aPositionLeftAfterTheFirstCheckGetsExactlyOneMoreClose() {
+    when(exchange.getPositions())
+        .thenReturn(List.of(new Position("BTCUSD", 3, new BigDecimal("96000"))))
+        .thenReturn(List.of(new Position("BTCUSD", 3, new BigDecimal("96000"))))
+        .thenReturn(List.of());
+    KillSummary result = killSwitch.kill(USER);
+    assertThat(result.failures()).isEmpty();
+    assertThat(result.closedPositions()).containsExactly("BTCUSD long 3 contracts");
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.times(2))
+        .placeOrder(org.mockito.ArgumentMatchers.any());
+  }
+
+  @Test
+  void oneStuckPositionDoesNotHideAnotherThatClosed() {
+    Position gold = new Position("XAUTUSD", -2, new BigDecimal("2650"));
+    Position btc = new Position("BTCUSD", 3, new BigDecimal("96000"));
+    when(exchange.getPositions()).thenReturn(List.of(gold, btc)).thenReturn(List.of(btc));
+    KillSummary result = killSwitch.kill(USER);
+    assertThat(result.closedPositions()).containsExactly("XAUTUSD short 2 contracts");
+    assertThat(result.failures())
+        .containsExactly("BTCUSD long 3 contracts still open. Close it on the exchange now.");
+  }
+
+  @Test
+  void anEntryWaitingOnTheGateIsNotSentAfterAKill() {
+    KillGate gate = new KillGate(engine, clock);
+    killSwitch.kill(USER);
+    boolean[] sent = {false};
+    assertThat(gate.runIfNotKilled(USER, () -> sent[0] = true)).isFalse();
+    assertThat(sent[0]).isFalse();
   }
 
   @Test
