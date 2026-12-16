@@ -15,14 +15,14 @@ public interface ExchangeKeyRepository {
   Optional<ExchangeKey> find(UUID userId);
 
   /**
-   * Returns the key the exchange adapter should sign with (ADR-0057): the key of the account set to
-   * trade on the exchange; when no account is, the most recently saved key. When the exchange
-   * account has no saved key, nothing is returned, so another account's key is never used for its
-   * orders and signing falls back to {@code .env}.
+   * Returns only the designated owner’s saved key, independent of trading mode.
    *
    * @return the row, if any
    */
   Optional<ExchangeKey> findActive();
+
+  /** Prevent rotating the shared credentials during exchange trading or known exposure. */
+  void requireMutable(UUID userId);
 
   /**
    * Inserts or replaces the account's key.

@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -25,6 +26,13 @@ class TradingAccountServiceTest {
   private final ExchangeGateway exchange = mock(ExchangeGateway.class);
   private final Map<UUID, TradingMode> modes = new HashMap<>();
   private TradingAccountService service;
+
+  @Test
+  void staleExchangeModeCannotAuthorizeAnotherAccount() {
+    modes.put(OTHER, TradingMode.EXCHANGE);
+    assertThat(service.modeOf(OTHER)).isEqualTo(TradingMode.PAPER);
+    assertThat(service.exchangeAccount()).isEmpty();
+  }
 
   @BeforeEach
   void setUp() {
@@ -55,7 +63,8 @@ class TradingAccountServiceTest {
             repository,
             exchange,
             TradingProperties.defaults(),
-            Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC));
+            Clock.fixed(Instant.parse("2026-12-09T10:00:00Z"), ZoneOffset.UTC),
+            ExchangeOwner.of(OWNER));
   }
 
   @Test
@@ -67,6 +76,14 @@ class TradingAccountServiceTest {
 
     service.setMode(OWNER, TradingMode.PAPER);
     assertThat(service.exchangeAccount()).isEmpty();
+  }
+
+  @Test
+  void paperSwitchDoesNotTransferOwnership() {
+    service.setMode(OWNER, TradingMode.EXCHANGE);
+    service.setMode(OWNER, TradingMode.PAPER);
+    assertThatThrownBy(() -> service.setMode(OTHER, TradingMode.EXCHANGE))
+        .hasMessageContaining("designated exchange owner");
   }
 
   @Test
@@ -93,7 +110,7 @@ class TradingAccountServiceTest {
     service.setMode(OWNER, TradingMode.EXCHANGE);
 
     assertThatThrownBy(() -> service.setMode(OTHER, TradingMode.EXCHANGE))
-        .hasMessageContaining("Another account");
+        .hasMessageContaining("designated exchange owner");
     assertThat(service.modeOf(OTHER)).isEqualTo(TradingMode.PAPER);
   }
 }

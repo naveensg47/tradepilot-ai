@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.review.ReviewNotes;
 import ai.tradepilot.analysis.review.ReviewWriter;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.signal.decision.DecisionRepository.OutcomeCount;
 import ai.tradepilot.signal.feedback.CallFeedback;
@@ -40,6 +41,8 @@ import org.mockito.ArgumentCaptor;
  */
 class DailyReviewServiceTest {
 
+  private static final java.util.UUID OWNER = java.util.UUID.randomUUID();
+
   static final ZoneId IST = ZoneId.of("Asia/Kolkata");
   static final Instant NOW = Instant.parse("2026-12-12T01:00:00Z");
   static final LocalDate DAY = LocalDate.of(2026, 12, 11);
@@ -61,9 +64,11 @@ class DailyReviewServiceTest {
             reviews,
             new ReviewSettings(true, IST, true),
             feedback,
-            (from, to) -> List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
+            (user, from, to) ->
+                List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
             () -> List.of("Conviction 4-5 only averaged +0.40 R a call over 9 calls."),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            ExchangeOwner.of(OWNER));
     List<Prediction> calls =
         List.of(
             call("2026-12-11T18:45:00Z", "LONG", CallResult.WIN, "12"), // Dec 12 IST: not counted
@@ -112,6 +117,29 @@ class DailyReviewServiceTest {
         .contains("- BTCUSD LONG closed -12.40: stopped by the CPI spike [news]")
         .contains("Patterns over the last two weeks")
         .contains("- Conviction 4-5 only averaged +0.40 R a call over 9 calls.");
+  }
+
+  @Test
+  void withoutAnExchangeOwnerNoPrivateInputIsRead() {
+    DailyReviewService noOwner =
+        new DailyReviewService(
+            scorecard,
+            decisions,
+            writer,
+            reviews,
+            new ReviewSettings(true, IST, true),
+            feedback,
+            (user, from, to) ->
+                List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
+            () -> List.of("Conviction 4-5 only averaged +0.40 R a call over 9 calls."),
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            ExchangeOwner.none());
+    when(writer.write(anyString())).thenReturn(ReviewNotes.unavailable("off", null));
+
+    DailyReview r = noOwner.review(DAY);
+
+    assertThat(r.facts()).doesNotContain("CPI spike", "Conviction 4-5");
+    verify(feedback, never()).forReview(any(), any());
   }
 
   @Test
@@ -183,9 +211,11 @@ class DailyReviewServiceTest {
             reviews,
             new ReviewSettings(true, IST, false),
             feedback,
-            (from, to) -> List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
+            (user, from, to) ->
+                List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
             () -> List.of("Conviction 4-5 only averaged +0.40 R a call over 9 calls."),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            ExchangeOwner.of(OWNER));
     assertThat(off.latestForReads()).isEmpty();
     verify(decisions, never()).countOutcomes(any());
   }

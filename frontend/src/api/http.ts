@@ -80,11 +80,18 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
  * @returns the parsed body, or undefined for 204 No Content
  */
 export async function requestJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const generation = session.generation
+  const checkIdentity = () => {
+    if (options.auth && generation !== session.generation) throw new Error('Session changed')
+  }
   let response = await send(path, options)
+  checkIdentity()
   if (response.status === 401 && options.auth) {
     const refreshed = await session.refresh()
+    checkIdentity()
     if (refreshed) {
       response = await send(path, options)
+      checkIdentity()
     }
     if (response.status === 401) {
       session.clear()

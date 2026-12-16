@@ -156,6 +156,7 @@ public class ExchangeKeyService implements StoredApiKeys {
           ExchangeKeyException.Reason.UNAVAILABLE,
           "Saving keys is off: set TRADEPILOT_ENCRYPTION_KEY on the server first.");
     }
+    repository.requireMutable(userId);
     String key = clean(apiKey, "API key");
     String secret = clean(apiSecret, "API secret");
     Optional<ExchangeKey> previous = repository.find(userId);
@@ -174,7 +175,7 @@ public class ExchangeKeyService implements StoredApiKeys {
       return new SaveResult(
           status(userId),
           Check.NOT_CHECKED,
-          "Saved. It is used once this account is the one trading on Delta (Autopilot › Mode).");
+          "Saved. Only the designated exchange owner’s saved keys can be used.");
     }
     Check check = tryKey(userId, previous);
     String message =
@@ -191,6 +192,7 @@ public class ExchangeKeyService implements StoredApiKeys {
    * @return the new state
    */
   public synchronized Status remove(UUID userId) {
+    repository.requireMutable(userId);
     if (repository.delete(userId)) {
       log.info("Exchange key removed for user {}", userId);
     }
@@ -212,7 +214,7 @@ public class ExchangeKeyService implements StoredApiKeys {
   }
 
   /** The key in use with its owner, loading it on first use. */
-  private Optional<ActiveKey> activeKey() {
+  private synchronized Optional<ActiveKey> activeKey() {
     Cached current = active;
     Instant now = clock.instant();
     if (current == null || current.loadedAt().plus(RELOAD_AFTER).isBefore(now)) {
@@ -267,9 +269,6 @@ public class ExchangeKeyService implements StoredApiKeys {
 
   /** Decrypts the newest saved key; empty when none, or when it cannot be decrypted. */
   private Optional<ActiveKey> load() {
-    if (!cipher.available()) {
-      return Optional.empty();
-    }
     Optional<ExchangeKey> latest = repository.findActive();
     if (latest.isEmpty()) {
       return Optional.empty();
@@ -285,9 +284,10 @@ public class ExchangeKeyService implements StoredApiKeys {
     } catch (RuntimeException e) {
       log.error(
           "Saved exchange key ****{} cannot be decrypted (was TRADEPILOT_ENCRYPTION_KEY"
-              + " changed?); falling back to .env",
+              + " changed?); signing disabled",
           row.keyHint());
-      return Optional.empty();
+      throw new ExchangeKeyException(
+          ExchangeKeyException.Reason.UNAVAILABLE, "Saved owner credentials cannot be read.");
     }
   }
 

@@ -3,6 +3,7 @@ package ai.tradepilot.signal.review;
 import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.review.ReviewNotes;
 import ai.tradepilot.analysis.review.ReviewWriter;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.signal.decision.DecisionRepository.OutcomeCount;
 import ai.tradepilot.signal.feedback.CallFeedback;
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -43,6 +45,7 @@ public class DailyReviewService {
   private final TraderTradeNotes tradeNotes;
   private final ReviewPatterns patterns;
   private final Clock clock;
+  private final ExchangeOwner owner;
 
   /**
    * @param scorecard calls and their results (ADR-0036)
@@ -54,6 +57,7 @@ public class DailyReviewService {
    * @param tradeNotes the trader's journal notes on trades (ADR-0056)
    * @param patterns what the "what if" report found over the last weeks (ADR-0058)
    * @param clock time source
+   * @param owner whose private inputs the review may read (ADR-0071)
    */
   public DailyReviewService(
       ScorecardService scorecard,
@@ -64,7 +68,9 @@ public class DailyReviewService {
       CallFeedbackService feedback,
       TraderTradeNotes tradeNotes,
       ReviewPatterns patterns,
-      Clock clock) {
+      Clock clock,
+      ExchangeOwner owner) {
+    this.owner = owner;
     this.scorecard = scorecard;
     this.decisions = decisions;
     this.writer = writer;
@@ -121,12 +127,18 @@ public class DailyReviewService {
             .filter(r -> r.reviewDate().isBefore(day))
             .map(DailyReview::lessons)
             .orElse(List.of());
-    List<CallFeedback> traderNotes = feedback.forReview(start, clock.instant());
-    List<String> journal = tradeNotes.linesBetween(start, clock.instant());
+    // The trader's own inputs (thumbs, journal notes, what-if findings) teach the review, but only
+    // the exchange owner's: they steer the AI that trades the owner's key, and only the owner sees
+    // the review (ADR-0071). With no owner configured the review uses calls and outcomes only.
+    Optional<UUID> trader = owner.id();
+    List<CallFeedback> traderNotes =
+        trader.isPresent() ? feedback.forReview(start, clock.instant()) : List.of();
+    List<String> journal =
+        trader.map(u -> tradeNotes.linesBetween(u, start, clock.instant())).orElse(List.of());
     String facts =
         ReviewFacts.facts(day, zone, calls, skips, earlier, traderNotes)
             + ReviewFacts.journal(journal)
-            + ReviewFacts.patterns(patterns());
+            + ReviewFacts.patterns(trader.isPresent() ? patterns() : List.of());
     log.info(
         "Nightly review of {}: {} call(s), {} read outcome row(s), {} trader feedback,"
             + " {} journal note(s); asking the AI for lessons",

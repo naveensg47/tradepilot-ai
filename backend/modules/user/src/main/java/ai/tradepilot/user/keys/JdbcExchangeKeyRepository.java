@@ -1,5 +1,6 @@
 package ai.tradepilot.user.keys;
 
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.ZoneOffset;
@@ -19,11 +20,14 @@ public class JdbcExchangeKeyRepository implements ExchangeKeyRepository {
       "user_id, api_key_cipher, api_secret_cipher, key_hint, created_at";
 
   private final JdbcClient jdbc;
+  private final ExchangeOwner owner;
 
   /**
    * @param jdbc client bound to the application data source
+   * @param owner the account allowed to act on the exchange key (ADR-0068)
    */
-  public JdbcExchangeKeyRepository(JdbcClient jdbc) {
+  public JdbcExchangeKeyRepository(JdbcClient jdbc, ExchangeOwner owner) {
+    this.owner = owner;
     this.jdbc = jdbc;
   }
 
@@ -39,21 +43,34 @@ public class JdbcExchangeKeyRepository implements ExchangeKeyRepository {
   /** {@inheritDoc} */
   @Override
   public Optional<ExchangeKey> findActive() {
-    // trading_account belongs to the execution module; it is only read here, to pick whose key
-    // signs, so the user module does not need a compile dependency on execution.
-    return jdbc.sql(
-            "SELECT "
-                + COLUMNS
-                + " FROM exchange_api_key k"
-                + " WHERE EXISTS (SELECT 1 FROM trading_account t"
-                + "   WHERE t.user_id = k.user_id AND t.mode = 'EXCHANGE')"
-                + " OR NOT EXISTS (SELECT 1 FROM trading_account WHERE mode = 'EXCHANGE')"
-                + " ORDER BY created_at DESC LIMIT 1")
-        .query(JdbcExchangeKeyRepository::mapRow)
-        .optional();
+    return owner.id().flatMap(this::find);
   }
 
-  /** {@inheritDoc} */
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Only the owner's key signs orders, so only the owner is checked: its own mode, and any live
+   * trade at all (every live trade was sent with the owner's key).
+   */
+  @Override
+  public void requireMutable(UUID userId) {
+    if (owner.is(userId)
+        && jdbc.sql(
+                """
+                SELECT EXISTS (SELECT 1 FROM trading_account
+                        WHERE user_id = :user AND mode = 'EXCHANGE')
+                    OR EXISTS (SELECT 1 FROM trade WHERE status IN
+                        ('PLACING', 'UNCONFIRMED', 'WAITING_FOR_ENTRY', 'OPEN'))
+                """)
+            .param("user", userId)
+            .query(Boolean.class)
+            .single()) {
+      throw new ExchangeKeyException(
+          ExchangeKeyException.Reason.UNAVAILABLE,
+          "Switch to paper and resolve outstanding exchange trades before changing credentials.");
+    }
+  }
+
   @Override
   public void save(ExchangeKey key) {
     jdbc.sql(

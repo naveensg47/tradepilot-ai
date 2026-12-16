@@ -32,7 +32,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(
-    properties = "tradepilot.security.two-factor.key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+    properties = {
+      "tradepilot.trading.exchange-owner-id=00000000-0000-0000-0000-000000000001",
+      "tradepilot.security.two-factor.key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    })
 @AutoConfigureMockMvc
 @Import(PostgresTestContainer.class)
 class ExchangeKeyFlowIT {
@@ -51,6 +54,9 @@ class ExchangeKeyFlowIT {
   @Test
   void saveCheckUseAndRemove() throws Exception {
     mvc.perform(json(post("/api/v1/auth/signup"), CREDENTIALS)).andExpect(status().isCreated());
+    jdbc.sql(
+            "UPDATE app_user SET id = '00000000-0000-0000-0000-000000000001' WHERE email = 'keys@example.com'")
+        .update();
     String login =
         mvc.perform(json(post("/api/v1/auth/login"), CREDENTIALS))
             .andReturn()
@@ -92,6 +98,16 @@ class ExchangeKeyFlowIT {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("REFUSED"));
     assertThat(deltaKeys.current().apiKey()).isEqualTo(KEY);
+
+    jdbc.sql(
+            "INSERT INTO trading_account (user_id, mode, changed_at) SELECT id, 'EXCHANGE', now() FROM app_user WHERE email = 'keys@example.com'")
+        .update();
+    mvc.perform(delete(PATH).header("Authorization", bearer))
+        .andExpect(jsonPath("$.code").value("UNAVAILABLE"));
+    assertThat(deltaKeys.current().apiKey()).isEqualTo(KEY);
+    jdbc.sql(
+            "UPDATE trading_account SET mode = 'PAPER' WHERE user_id = '00000000-0000-0000-0000-000000000001'")
+        .update();
 
     mvc.perform(delete(PATH).header("Authorization", bearer))
         .andExpect(status().isOk())
