@@ -35,6 +35,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, this PR |
+| 2026-12-16 | Claude | IR-09: day replay sends trade prices and money as decimal strings, as the frontend types say (ADR-0066 amendment 1, no migration) | this PR |
 
 ## Done (recent)
 
