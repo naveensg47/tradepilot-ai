@@ -93,7 +93,10 @@ public class KillSwitch {
     if (!userId.equals(exchangeOwnerId)) {
       engine.evaluate(userId);
       return new KillSummary(
-          now, closed, cancelled, failures,
+          now,
+          closed,
+          cancelled,
+          failures,
           "Personal trading paused. No exchange actions were attempted.");
     }
     closePositions(now, 1, closed, failures);

@@ -183,7 +183,8 @@ class TradeFlowIT {
         .andExpect(status().isConflict());
     mvc.perform(get("/api/v1/autopilot/exchange").header("Authorization", bearer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.error").value("Only the designated exchange owner can view the wallet."))
+        .andExpect(
+            jsonPath("$.error").value("Only the designated exchange owner can view the wallet."))
         .andExpect(jsonPath("$.positions").isEmpty());
     mvc.perform(get("/api/v1/autopilot/exchange")).andExpect(status().isUnauthorized());
   }
