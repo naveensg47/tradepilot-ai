@@ -468,7 +468,16 @@ tradepilot:
       partial-fraction: 0.5
       break-even-buffer-pct: 0.1
       # After target 1 the stop trails this many ATRs behind the best price, at each candle close.
+      # With swing-trail on (ADR-0069) this is only the fallback until a swing has formed.
       trail-atr-multiple: 2.0
+      # Swing trail (ADR-0069): after target 1, at each 5m close the stop moves just under the newest
+      # swing low (above the swing high on a short): a low below the 2 candles on each side, minus
+      # 0.1 ATR. Winners get room in clean trends; the stop still tightens fast when the move ends.
+      swing-trail: true
+      swing-timeframe: 5m
+      swing-strength: 2
+      swing-buffer-atr: 0.1
+      swing-lookback: 30
       # At target 2 (ADR-0041): take this share of what is left off (one contract always stays for
       # target 3), lock the stop at target 1 or better, then trail this many ATRs behind the best.
       target2-fraction: 0.5

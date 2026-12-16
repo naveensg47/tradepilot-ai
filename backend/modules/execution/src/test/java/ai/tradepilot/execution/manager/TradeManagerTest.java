@@ -170,6 +170,7 @@ class TradeManagerTest {
 
   @Test
   void theStopTrailsAtEachCandleCloseAndNeverLoosens() {
+    useAtrTrailOnly();
     ManagedTrade t = save(2);
     plans.save(managed(t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
     price("97900");
@@ -456,6 +457,7 @@ class TradeManagerTest {
 
   @Test
   void afterTarget2TheStopTrailsCloserAndNeverBelowTarget1() {
+    useAtrTrailOnly();
     plans.seeds.put(9L, seedWithTarget2("98000"));
     ManagedTrade t = save(4);
     plans.save(managed(t.id(), ManagementStage.SECURED, "97000", 1).withTarget2Hit(OPENED));
@@ -468,6 +470,71 @@ class TradeManagerTest {
     // 98,500 - 1 x 400, not the 2 ATRs used before target 2.
     verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("98100"));
     assertThat(plans.rows.get(t.id()).stage()).isEqualTo(ManagementStage.SECURED);
+  }
+
+  @Test
+  void afterTarget1TheStopFollowsEachNewFiveMinuteSwingLow() {
+    ManagedTrade t = save(2);
+    plans.save(managed(t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
+    price("97900");
+    // Lows 97500, 97400, 97300 (swing), 97450, 97600; later a higher swing at 97550.
+    fiveMinute(0, "97700", "97500");
+    fiveMinute(1, "97650", "97400");
+    fiveMinute(2, "97600", "97300");
+    fiveMinute(3, "97800", "97450");
+    fiveMinute(4, "97950", "97600");
+
+    manager.manageAll();
+
+    // Under the 97,300 swing low by 0.1 x 400.
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97260"));
+    assertThat(plans.rows.get(t.id()).stage()).isEqualTo(ManagementStage.TRAILING);
+    assertThat(trades.events)
+        .extracting(e -> e.detail())
+        .anySatisfy(d -> assertThat(d).startsWith("Stop moved under the last 5m swing low"));
+
+    fiveMinute(5, "98100", "97700");
+    fiveMinute(6, "97950", "97550");
+    fiveMinute(7, "98200", "97700");
+    fiveMinute(8, "98300", "97800");
+    manager.manageAll();
+
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97510"));
+  }
+
+  @Test
+  void withoutASwingYetTheStopKeepsTheAtrTrail() {
+    ManagedTrade t = save(2);
+    plans.save(managed(t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
+    price("97900");
+    // Rising lows: no swing low is confirmed.
+    fiveMinute(0, "97700", "97400");
+    fiveMinute(1, "97800", "97500");
+    fiveMinute(2, "98000", "97600");
+
+    manager.manageAll();
+
+    // 98,000 - 2 x 400.
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97200"));
+  }
+
+  @Test
+  void aShortFollowsSwingHighs() {
+    List<Candle> candles =
+        List.of(
+            new Candle("BTCUSD", Timeframe.M5, OPENED, d("100"), d("101"), d("99"), d("100"), d("1")),
+            new Candle(
+                "BTCUSD", Timeframe.M5, OPENED.plusSeconds(300), d("100"), d("103"), d("99"),
+                d("100"), d("1")),
+            new Candle(
+                "BTCUSD", Timeframe.M5, OPENED.plusSeconds(600), d("100"), d("102"), d("98"),
+                d("99"), d("1")));
+
+    assertThat(StopRules.swingStop(Direction.SHORT, candles, 1, d("0.4"), d("0.5")))
+        .isEqualByComparingTo("103.5");
+    assertThat(StopRules.swingStop(Direction.LONG, candles, 1, d("0.4"), d("0.5"))).isNull();
   }
 
   @Test
@@ -625,6 +692,49 @@ class TradeManagerTest {
                 null,
                 null,
                 clock.instant())));
+  }
+
+  /** Switches the manager to the ATR trail only, as before ADR-0069. */
+  private void useAtrTrailOnly() {
+    TradeManagerSettings d = TradeManagerSettings.defaults();
+    manager =
+        new TradeManager(
+            exchange,
+            trades,
+            plans,
+            prices,
+            new TradeLock(),
+            new TradeManagerSettings(
+                d.enabled(),
+                d.partialFraction(),
+                d.breakEvenBufferPct(),
+                d.trailAtrMultiple(),
+                d.minStopGapAtr(),
+                d.timeStopBars(),
+                d.maxExitAttempts(),
+                d.pendingGiveUpAfter(),
+                d.target2Fraction(),
+                d.securedTrailAtrMultiple()),
+            clock);
+  }
+
+  /** Closes the n-th 5 minute candle after the entry. */
+  private void fiveMinute(int n, String high, String low) {
+    manager.onCandleClosed(
+        candleEvent(
+            new Candle(
+                "BTCUSD",
+                Timeframe.M5,
+                OPENED.plus(Duration.ofMinutes(5L * (n + 1))),
+                new BigDecimal(low),
+                new BigDecimal(high),
+                new BigDecimal(low),
+                new BigDecimal(high),
+                BigDecimal.ONE)));
+  }
+
+  private static BigDecimal d(String v) {
+    return new BigDecimal(v);
   }
 
   private static Candle candle(Instant open, String high, String low) {

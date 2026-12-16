@@ -24,6 +24,8 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -44,8 +46,10 @@ import org.springframework.stereotype.Service;
  * <ol>
  *   <li><b>Target 1</b> (1R): take part of the position off at market (half by default, when there
  *       are at least two contracts) and move the stop to break-even plus fees.
- *   <li><b>Trailing stop</b>: at each candle close after target 1, move the stop to a fixed number
- *       of ATRs behind the best price, if that is tighter.
+ *   <li><b>Trailing stop</b>: after target 1, at each 5 minute close the stop moves just under the
+ *       newest swing low (above the newest swing high on a short), if that is tighter (ADR-0069);
+ *       until a swing forms, and with the swing trail off, it trails a fixed number of ATRs behind
+ *       the best price at each close of the signal's candle size.
  *   <li><b>Target 2</b> (ADR-0041): bank a second part of what is left (half by default, always
  *       leaving at least one contract), lock the stop at target 1 or better, and from then on trail
  *       closer (1 ATR by default) toward target 3, the take-profit waiting on the exchange.
@@ -95,6 +99,9 @@ public class TradeManager {
   /** Newest signal per instrument, applied by the loop (early exit). */
   private final Map<String, NewSignal> newSignals = new ConcurrentHashMap<>();
 
+  /** Newest candles of the swing trail's size per instrument, oldest first (ADR-0069). */
+  private final Map<String, List<Candle>> swingCandles = new ConcurrentHashMap<>();
+
   /** Last candle whose close was applied to each trade, so one candle trails once. */
   private final Map<Long, Instant> trailedCandle = new ConcurrentHashMap<>();
 
@@ -133,6 +140,19 @@ public class TradeManager {
   public void onCandleClosed(CandleClosedEvent event) {
     Candle c = event.candle();
     closedCandles.put(key(c.symbol(), c.timeframe().code()), c);
+    if (settings.swingTrail() && c.timeframe() == settings.swingFrame()) {
+      swingCandles.compute(c.symbol(), (k, list) -> appended(list, c));
+    }
+  }
+
+  /** The list with the candle added in time order (a repeated close replaces), newest kept. */
+  private List<Candle> appended(List<Candle> list, Candle c) {
+    List<Candle> next = new ArrayList<>(list == null ? List.of() : list);
+    next.removeIf(x -> x.openTime().equals(c.openTime()));
+    next.add(c);
+    next.sort(Comparator.comparing(Candle::openTime));
+    int extra = next.size() - settings.swingLookback();
+    return List.copyOf(extra > 0 ? next.subList(extra, next.size()) : next);
   }
 
   /**
@@ -479,12 +499,18 @@ public class TradeManager {
     moveStop(t, m, stop, ManagementStage.BREAK_EVEN, "Stop moved to break-even");
   }
 
-  /** At a new candle close, trails the stop behind the best price if that tightens it. */
+  /**
+   * At a new candle close, trails the stop if that tightens it: under the newest swing of the swing
+   * trail's candles (ADR-0069), else a fixed number of ATRs behind the best price. After target 2
+   * the tighter of the swing stop and the close ATR trail is used.
+   */
   private void trail(ManagedTrade t, TradeManagement m, BigDecimal price) {
-    Candle candle = closedCandles.get(key(t.symbol(), m.timeframe().code()));
+    boolean swingMode = settings.swingTrail();
+    Timeframe frame = swingMode ? settings.swingFrame() : m.timeframe();
+    Candle candle = closedCandles.get(key(t.symbol(), frame.code()));
     if (candle == null
         || t.openedAt() == null
-        || candle.openTime().plus(m.timeframe().duration()).isBefore(t.openedAt())
+        || candle.openTime().plus(frame.duration()).isBefore(t.openedAt())
         || candle.openTime().equals(trailedCandle.get(t.id()))) {
       return;
     }
@@ -500,7 +526,32 @@ public class TradeManager {
     boolean secured = m.target2Reached();
     BigDecimal multiple =
         secured ? settings.securedTrailAtrMultiple() : settings.trailAtrMultiple();
-    BigDecimal stop = StopRules.trailing(dir, best, m.atr(), multiple, tick);
+    BigDecimal atrStop = StopRules.trailing(dir, best, m.atr(), multiple, tick);
+    BigDecimal swingStop =
+        swingMode
+            ? StopRules.swingStop(
+                dir,
+                swingCandles.getOrDefault(t.symbol(), List.of()),
+                settings.swingStrength(),
+                m.atr().multiply(settings.swingBufferAtr()),
+                tick)
+            : null;
+    BigDecimal stop;
+    String what;
+    if (swingStop == null) {
+      stop = atrStop;
+      what = "Trailing stop moved";
+    } else {
+      stop = secured ? StopRules.better(dir, swingStop, atrStop) : swingStop;
+      what =
+          stop.equals(swingStop)
+              ? "Stop moved %s the last %s swing %s"
+                  .formatted(
+                      dir == Direction.LONG ? "under" : "above",
+                      frame.code(),
+                      dir == Direction.LONG ? "low" : "high")
+              : "Trailing stop moved";
+    }
     if (!StopRules.tightens(dir, m.stopNow(), stop, tick)) {
       log.debug("Trade {}: trailing stop {} does not tighten {}", t.id(), stop, m.stopNow());
       return;
@@ -509,12 +560,7 @@ public class TradeManager {
       log.debug("Trade {}: trailing stop {} too close to price {}", t.id(), stop, price);
       return;
     }
-    moveStop(
-        t,
-        m,
-        stop,
-        secured ? ManagementStage.SECURED : ManagementStage.TRAILING,
-        "Trailing stop moved");
+    moveStop(t, m, stop, secured ? ManagementStage.SECURED : ManagementStage.TRAILING, what);
   }
 
   /** Moves the stop-loss order on the exchange and records it. */

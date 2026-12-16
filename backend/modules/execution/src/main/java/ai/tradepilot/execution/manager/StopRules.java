@@ -1,8 +1,10 @@
 package ai.tradepilot.execution.manager;
 
+import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Direction;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 
 /**
  * The trade manager's price arithmetic, kept pure so each rule can be tested on its own. Every
@@ -76,6 +78,48 @@ public final class StopRules {
         best.subtract(atr.multiply(multiple).multiply(BigDecimal.valueOf(direction.sign())));
     return toTick(
         raw, tick, direction == Direction.LONG ? RoundingMode.FLOOR : RoundingMode.CEILING);
+  }
+
+  /**
+   * The swing stop (ADR-0069): just beyond the newest confirmed swing low for a long (swing high for
+   * a short) in the candles given. A candle is a swing low when its low is below the lows of the
+   * {@code strength} candles on each side (ties are not swings), so the newest {@code strength}
+   * candles can never be one yet. Rounded to the tick on the loose side.
+   *
+   * @param direction long or short
+   * @param candles recent candles, oldest first
+   * @param strength candles needed on each side
+   * @param buffer distance beyond the swing, in price
+   * @param tick price increment
+   * @return the stop price, or {@code null} when no swing is confirmed yet
+   */
+  public static BigDecimal swingStop(
+      Direction direction,
+      List<Candle> candles,
+      int strength,
+      BigDecimal buffer,
+      BigDecimal tick) {
+    boolean isLong = direction == Direction.LONG;
+    for (int i = candles.size() - 1 - strength; i >= strength; i--) {
+      BigDecimal pivot = isLong ? candles.get(i).low() : candles.get(i).high();
+      boolean swing = true;
+      for (int k = 1; k <= strength && swing; k++) {
+        swing =
+            beyondSide(isLong, pivot, candles.get(i - k)) && beyondSide(isLong, pivot, candles.get(i + k));
+      }
+      if (swing) {
+        BigDecimal raw = isLong ? pivot.subtract(buffer) : pivot.add(buffer);
+        return toTick(raw, tick, isLong ? RoundingMode.FLOOR : RoundingMode.CEILING);
+      }
+    }
+    return null;
+  }
+
+  /** {@code true} when the pivot is strictly below a neighbour's low (long) or above its high. */
+  private static boolean beyondSide(boolean isLong, BigDecimal pivot, Candle neighbour) {
+    return isLong
+        ? pivot.compareTo(neighbour.low()) < 0
+        : pivot.compareTo(neighbour.high()) > 0;
   }
 
   /**

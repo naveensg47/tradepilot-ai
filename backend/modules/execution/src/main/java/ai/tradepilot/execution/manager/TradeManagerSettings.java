@@ -1,8 +1,10 @@
 package ai.tradepilot.execution.manager;
 
+import ai.tradepilot.common.domain.Timeframe;
 import java.math.BigDecimal;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
@@ -25,6 +27,14 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     price, closer than before, and never looser than target 1
  * @param pendingGiveUpAfter an order whose answer was lost and that the exchange still does not
  *     know after this long never reached it
+ * @param swingTrail after target 1, hang the stop under each new swing low (above each swing high
+ *     on a short) of {@code swingTimeframe} candles instead of a fixed ATR distance (ADR-0069);
+ *     the ATR trail is the fallback while no swing has formed
+ * @param swingTimeframe candle size whose swings the stop follows, for example {@code 5m}
+ * @param swingStrength a swing low is lower than this many candles on each side
+ * @param swingBufferAtr the stop sits this many ATRs beyond the swing, so a wick to the exact low
+ *     does not take the trade out
+ * @param swingLookback newest candles searched for the latest swing
  */
 @ConfigurationProperties("tradepilot.trading.manager")
 public record TradeManagerSettings(
@@ -37,7 +47,70 @@ public record TradeManagerSettings(
     @DefaultValue("3") int maxExitAttempts,
     @DefaultValue("2m") Duration pendingGiveUpAfter,
     @DefaultValue("0.5") BigDecimal target2Fraction,
-    @DefaultValue("1.0") BigDecimal securedTrailAtrMultiple) {
+    @DefaultValue("1.0") BigDecimal securedTrailAtrMultiple,
+    @DefaultValue("true") boolean swingTrail,
+    @DefaultValue("5m") String swingTimeframe,
+    @DefaultValue("2") int swingStrength,
+    @DefaultValue("0.1") BigDecimal swingBufferAtr,
+    @DefaultValue("30") int swingLookback) {
+
+  /** Binds the record; checks the swing settings. */
+  @ConstructorBinding
+  public TradeManagerSettings {
+    Timeframe.fromCode(swingTimeframe);
+    if (swingStrength < 1 || swingLookback < 2 * swingStrength + 1) {
+      throw new IllegalArgumentException(
+          "swing-strength must be at least 1 and swing-lookback at least 2 x strength + 1");
+    }
+  }
+
+  /**
+   * The settings before ADR-0069, with the ATR trail only (the backtest replays trades this way).
+   *
+   * @param enabled run the manager
+   * @param partialFraction share taken off at target 1
+   * @param breakEvenBufferPct break-even buffer in percent of the entry
+   * @param trailAtrMultiple ATRs the stop trails behind the best price
+   * @param minStopGapAtr smallest distance of a moved stop from the price, in ATRs
+   * @param timeStopBars candles before the time stop
+   * @param maxExitAttempts closing orders tried
+   * @param pendingGiveUpAfter when a lost order is taken as never sent
+   * @param target2Fraction share of the rest taken off at target 2
+   * @param securedTrailAtrMultiple ATRs the stop trails after target 2
+   */
+  public TradeManagerSettings(
+      boolean enabled,
+      BigDecimal partialFraction,
+      BigDecimal breakEvenBufferPct,
+      BigDecimal trailAtrMultiple,
+      BigDecimal minStopGapAtr,
+      int timeStopBars,
+      int maxExitAttempts,
+      Duration pendingGiveUpAfter,
+      BigDecimal target2Fraction,
+      BigDecimal securedTrailAtrMultiple) {
+    this(
+        enabled,
+        partialFraction,
+        breakEvenBufferPct,
+        trailAtrMultiple,
+        minStopGapAtr,
+        timeStopBars,
+        maxExitAttempts,
+        pendingGiveUpAfter,
+        target2Fraction,
+        securedTrailAtrMultiple,
+        false,
+        "5m",
+        2,
+        new BigDecimal("0.1"),
+        30);
+  }
+
+  /** The candle size whose swings the stop follows. */
+  public Timeframe swingFrame() {
+    return Timeframe.fromCode(swingTimeframe);
+  }
 
   /**
    * The defaults, for tests.
@@ -55,6 +128,11 @@ public record TradeManagerSettings(
         3,
         Duration.ofMinutes(2),
         new BigDecimal("0.5"),
-        new BigDecimal("1.0"));
+        new BigDecimal("1.0"),
+        true,
+        "5m",
+        2,
+        new BigDecimal("0.1"),
+        30);
   }
 }
