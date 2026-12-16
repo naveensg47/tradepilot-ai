@@ -13,6 +13,7 @@ import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeEventType;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.risk.discipline.EntryGuard;
 import ai.tradepilot.risk.discipline.ExchangeSyncStatus;
 import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.risk.sizing.PositionSizer;
@@ -25,6 +26,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -63,6 +65,7 @@ public class BracketOrderPlacer {
   private final TradingProperties properties;
   private final Clock clock;
   private final ExchangeOwner owner;
+  private final EntryGuard guard;
 
   /**
    * @param exchange the trading venue
@@ -73,6 +76,7 @@ public class BracketOrderPlacer {
    * @param properties live-trading switch
    * @param clock time source
    * @param owner the account allowed to act on the exchange key (ADR-0068)
+   * @param guard keeps entries out while the kill switch acts (ADR-0069)
    */
   public BracketOrderPlacer(
       ExchangeGateway exchange,
@@ -83,7 +87,9 @@ public class BracketOrderPlacer {
       LivePriceBook prices,
       TradingProperties properties,
       Clock clock,
-      ExchangeOwner owner) {
+      ExchangeOwner owner,
+      EntryGuard guard) {
+    this.guard = guard;
     this.owner = owner;
     this.exchange = exchange;
     this.sync = sync;
@@ -126,6 +132,20 @@ public class BracketOrderPlacer {
       log.warn("Waiting for clean owner reconciliation before exchange placement");
       return Optional.empty();
     }
+    AtomicReference<Optional<ManagedTrade>> result = new AtomicReference<>(Optional.empty());
+    boolean sent =
+        guard.runIfNotKilled(
+            userId, () -> result.set(send(decision, checkId, userId, riskPct, maxLeverage)));
+    if (!sent) {
+      log.warn(
+          "Kill switch is on for user {}: entry for decision {} not sent", userId, decision.id());
+    }
+    return result.get();
+  }
+
+  /** Builds, stores and sends the bracket; runs under the kill gate (ADR-0069). */
+  private Optional<ManagedTrade> send(
+      Decision decision, long checkId, UUID userId, BigDecimal riskPct, BigDecimal maxLeverage) {
     TradeSignal signal = decision.signal();
     Alignment alignment = align(decision);
     TradeLevels levels = signal.levels();

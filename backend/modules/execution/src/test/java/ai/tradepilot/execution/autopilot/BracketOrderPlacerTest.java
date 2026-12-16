@@ -92,7 +92,29 @@ class BracketOrderPlacerTest {
             prices,
             TradingProperties.defaults(),
             clock,
-            ExchangeOwner.of(USER));
+            ExchangeOwner.of(USER),
+            (u, entry) -> {
+              entry.run();
+              return true;
+            });
+  }
+
+  @Test
+  void aKilledAccountSendsNothing() {
+    BracketOrderPlacer killed =
+        new BracketOrderPlacer(
+            exchange,
+            sync,
+            trades,
+            new PositionSizer(),
+            new WalletEquity(exchange, TradingProperties.defaults(), clock),
+            prices,
+            TradingProperties.defaults(),
+            clock,
+            ExchangeOwner.of(USER),
+            (u, entry) -> false);
+    assertThat(killed.place(longSignal(), 41, USER, FIVE, FIVE)).isEmpty();
+    verify(exchange, never()).placeOrder(any());
   }
 
   @Test
@@ -331,7 +353,11 @@ class BracketOrderPlacerTest {
             prices,
             properties,
             clock,
-            ExchangeOwner.of(USER));
+            ExchangeOwner.of(USER),
+            (u, entry) -> {
+              entry.run();
+              return true;
+            });
     return configured;
   }
 
@@ -419,7 +445,11 @@ class BracketOrderPlacerTest {
             prices,
             properties,
             c,
-            ExchangeOwner.of(USER));
+            ExchangeOwner.of(USER),
+            (u, entry) -> {
+              entry.run();
+              return true;
+            });
     return configured;
   }
 
