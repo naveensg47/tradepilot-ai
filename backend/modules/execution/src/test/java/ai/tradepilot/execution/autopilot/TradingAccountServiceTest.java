@@ -10,7 +10,9 @@ import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,6 +27,7 @@ class TradingAccountServiceTest {
 
   private final ExchangeGateway exchange = mock(ExchangeGateway.class);
   private final Map<UUID, TradingMode> modes = new HashMap<>();
+  private final List<String> steps = new ArrayList<>();
   private TradingAccountService service;
 
   @Test
@@ -55,7 +58,13 @@ class TradingAccountServiceTest {
 
           @Override
           public void setMode(UUID userId, TradingMode mode, Instant at) {
+            steps.add("write " + mode);
             modes.put(userId, mode);
+          }
+
+          @Override
+          public void lockCredentials() {
+            steps.add("lock");
           }
         };
     service =
@@ -112,5 +121,14 @@ class TradingAccountServiceTest {
     assertThatThrownBy(() -> service.setMode(OTHER, TradingMode.EXCHANGE))
         .hasMessageContaining("designated exchange owner");
     assertThat(service.modeOf(OTHER)).isEqualTo(TradingMode.PAPER);
+  }
+
+  /** IR-12: a switch to exchange orders takes the key-change lock before it checks or writes. */
+  @Test
+  void switchToExchangeTakesTheCredentialLockFirst() {
+    service.setMode(OWNER, TradingMode.EXCHANGE);
+    service.setMode(OWNER, TradingMode.PAPER);
+
+    assertThat(steps).containsExactly("lock", "write EXCHANGE", "write PAPER");
   }
 }
