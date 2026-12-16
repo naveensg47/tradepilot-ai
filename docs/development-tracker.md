@@ -48,7 +48,7 @@ or enable exchange trading.
 | R02 | Session isolation | MERGED (ADR-0070, #109) | R00 | Residual: IR-04 |
 | R03 | Private AI context | MERGED (ADR-0071, #110) | R01 | Residual: IR-02, IR-10 |
 | R04 | Settings lifecycle (configured/effective/pending) | PR OPEN (#129 backend, #130 frontend) | R00 | Bug fixed: saving one limit withdrew all waiting looser limits; counts refuse fractions in the form |
-| R05 | Execution capacity and protection | IN PROGRESS (IR-01 merged, IR-14 PR #121) | R01 R04 | Durable intents + partial-fill protection after IR-01 |
+| R05 | Execution capacity and protection | PR OPEN (IR-01 merged; #121 fence; #131 partial entry) | R01 R04 | Partly filled resting entry recorded and must have its stop; PLACING/UNCONFIRMED already reconciled before any retry and V42 blocks a second live trade |
 | R06 | Fill accounting | NOT STARTED | R05 | |
 | R07 | Durable observations and triggers | NOT STARTED | R00 | |
 | R08 | Replay ordering and close coverage | NOT STARTED | R07 | |
@@ -67,9 +67,9 @@ or enable exchange trading.
 ## Next executable action
 
 1. Naveen reviews and merges PRs #115/#116 (grade + this tracker), #118 (Telegram), #120 (profit per
-   mode, good day), #121/#122 (fence, zero risk), #123 (private re-entry), #124 (panic keeps stops on unclosed positions, names unconfirmed entries), #125 (key change lock), #126 (replay decimals), #127 (opening bell missing bars), #128 (review provenance, V43), #129/#130 (R04 waiting limits kept). Merge #115 first: the
+   mode, good day), #121/#122 (fence, zero risk), #123 (private re-entry), #124 (panic keeps stops on unclosed positions, names unconfirmed entries), #125 (key change lock), #126 (replay decimals), #127 (opening bell missing bars), #128 (review provenance, V43), #129/#130 (R04 waiting limits kept), #131 (R05 partial entry). Merge #115 first: the
    others only touch the work-log rows, which may need a one-line merge.
-2. R-thread next: R05 durable entry intents and partial-fill protection (design first: needs
-   V44 and an ADR), then R06 fill accounting, R07 durable triggers; IR-16 waits for R12.
+2. R-thread next: R06 fill accounting (dedupe linked fills and fees, provisional vs verified
+   P&L), then R07 durable triggers; IR-16 waits for R12.
 3. Migrations: V43 held by #128; next free V44. Durable Telegram receipts (IR-07) and a widened setup-grade
    constraint (IR-08) are candidate follow-ups that need one.
