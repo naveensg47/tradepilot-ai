@@ -37,6 +37,13 @@ public class PreTradeGate {
 
   private static final Logger log = LoggerFactory.getLogger(PreTradeGate.class);
 
+  /**
+   * How far a signal's candle close may lie ahead of this server's clock (ADR-0075). Every signal
+   * is made after its candle closed, so a later close means a wrong clock or candle time; a few
+   * seconds cover ordinary clock drift between the exchange and this server.
+   */
+  static final Duration CLOCK_SKEW = Duration.ofSeconds(5);
+
   private final DisciplineEngine engine;
   private final TradeLedger ledger;
   private final LatencyWatchdog watchdog;
@@ -123,7 +130,13 @@ public class PreTradeGate {
                       .formatted(score, s.minChecklistScore())));
     }
     Duration age = Duration.between(request.candleCloseTime(), now);
-    if (age.compareTo(properties.maxDecisionAge()) > 0) {
+    if (age.compareTo(CLOCK_SKEW.negated()) < 0) {
+      vetoes.add(
+          new Veto(
+              VetoCode.STALE_DECISION,
+              "Signal is dated %d s in the future; the clock or the candle time is wrong."
+                  .formatted(-age.toSeconds())));
+    } else if (age.compareTo(properties.maxDecisionAge()) > 0) {
       vetoes.add(
           new Veto(
               VetoCode.STALE_DECISION,

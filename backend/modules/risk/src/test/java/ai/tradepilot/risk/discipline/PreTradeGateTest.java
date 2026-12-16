@@ -201,36 +201,16 @@ class PreTradeGateTest extends DisciplineFixture {
     assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.LOCKED_FOR_DAY);
   }
 
+  /**
+   * A signal dated after this server's clock is refused (ADR-0075); a few seconds of clock drift is
+   * allowed. Shared-cap admission under concurrency is tested in {@code
+   * PreTradeCheckRunnerConcurrencyTest}, where the entry lock lives.
+   */
   @Test
-  void concurrentSignalsSeeTheSameUnreservedSharedBudget() throws Exception {
-    engine.evaluate(USER);
-    when(watchdog.lastTickAge("XAUTUSD")).thenReturn(Duration.ofMillis(200));
-    var cap =
-        new PreTradeGate(
-            engine,
-            ledger,
-            watchdog,
-            DisciplineProperties.defaults(),
-            clock,
-            new SharedRiskCap(SharedRiskSettings.defaults(), (a, b) -> OptionalDouble.of(0.8)));
-    var start = new java.util.concurrent.CyclicBarrier(2);
-    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
-      var attempts =
-          java.util.List.of("BTCUSD", "XAUTUSD").stream()
-              .map(symbol ->
-                  pool.submit(() -> {
-                    start.await(5, java.util.concurrent.TimeUnit.SECONDS);
-                    return cap.check(
-                        USER,
-                        new PreTradeRequest(symbol, Direction.LONG, 90, NOW, new BigDecimal("3")));
-                  }))
-              .toList();
-      var first = attempts.get(0).get(10, java.util.concurrent.TimeUnit.SECONDS);
-      var second = attempts.get(1).get(10, java.util.concurrent.TimeUnit.SECONDS);
-      // Characterize the gate in isolation. Neither fill has reached the ledger yet.
-      assertThat(first.allowed()).isTrue();
-      assertThat(second.allowed()).isTrue();
-      assertThat(first.allowedRiskPct().add(second.allowedRiskPct())).isEqualByComparingTo("6");
-    }
+  void aSignalFromTheFutureIsRefusedButSmallDriftIsNot() {
+    assertThat(gate.check(USER, request(90, -120)).vetoes())
+        .extracting(Veto::code)
+        .contains(VetoCode.STALE_DECISION);
+    assertThat(gate.check(USER, request(90, -3)).allowed()).isTrue();
   }
 }
