@@ -34,6 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
+| Claude | backend/private-re-entry | IR-10 re-entry decisions and replay plans private to the stopped trade's account (ADR-0060 amendment) | none | none | open |
 | 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, this PR |
 
 ## Done (recent)

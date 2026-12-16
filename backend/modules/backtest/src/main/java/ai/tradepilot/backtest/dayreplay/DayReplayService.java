@@ -75,7 +75,7 @@ public class DayReplayService {
     Instant end = date.plusDays(1).atStartOfDay(settings.zone()).toInstant();
     Instant to = end.isAfter(now) ? now : end;
 
-    List<DayPlan> plans = source.plans(symbol, from, to);
+    List<DayPlan> plans = source.plans(userId, symbol, from, to);
     List<DayTrade> trades = source.trades(userId, symbol, from, to);
     List<DayEvent> events =
         DayEvents.build(plans, trades, source.targetHits(userId, symbol, from, to), from, to);
