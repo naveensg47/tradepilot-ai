@@ -28,6 +28,7 @@ class JdbcDailyReviewRepositoryIT {
 
   @Autowired private DailyReviewRepository repository;
   @Autowired private AiSpendHistory spend;
+  @Autowired private org.springframework.jdbc.core.simple.JdbcClient jdbc;
 
   @Test
   void storesOneReviewPerDayAndCountsItsTokens() {
@@ -38,6 +39,13 @@ class JdbcDailyReviewRepositoryIT {
     assertThat(saved.id()).isNotNull();
     assertThat(saved.lessons()).containsExactly("Lesson one", "Lesson two");
     assertThat(saved.netPoints()).isEqualByComparingTo("4.5");
+
+    jdbc.sql("UPDATE daily_review SET shared_safe = FALSE WHERE id = :id")
+        .param("id", saved.id())
+        .update();
+    assertThat(repository.find(day)).isEmpty();
+    assertThat(repository.latest().map(DailyReview::reviewDate)).doesNotContain(day);
+    assertThat(spend.usedSince(AT.minusSeconds(60)).calls()).isEqualTo(callsBefore + 1);
 
     DailyReview again = repository.save(review(day, List.of("Rewritten"), 0));
     assertThat(again.id()).isEqualTo(saved.id());
