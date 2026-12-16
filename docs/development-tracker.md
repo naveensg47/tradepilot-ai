@@ -15,23 +15,23 @@ Owners: **R-thread** = the Claude thread "Build the development requirements roa
 
 | ID | Sev | Requirement | Status | Owner / branch / PR | Depends on | Test evidence | Blockers / notes | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| IR-01 | BLOCKER | Atomic admission (shared cap, one open trade per market) | IN PROGRESS | V-thread, `claude/project-thread-7ganjo`, ADR-0075, V42 | none | V-thread to record | Reservation of *pending/ambiguous* intents (R05) may need a second step after the lock lands | Concurrent BTC/gold cannot exceed the shared cap; same-market double entry refused by DB |
-| IR-03 | HIGH | Reject future-dated and expired decisions | IN PROGRESS | V-thread (same PR as IR-01) | none | V-thread to record | | Future and stale boundary tests pass |
-| IR-05 | MEDIUM | Positive effective risk after rounding | NOT STARTED | R-thread, after IR-01 | IR-01 (same files) | | Waits for IR-01 to merge (PreTradeGate) | Zero-after-rounding vetoed; never rounded up |
+| IR-01 | BLOCKER | Atomic admission (shared cap, one open trade per market) | MERGED | V-thread, #117 (ADR-0075, V42) | none | See #117 | In-process lock (single instance). Durable reservation of pending/ambiguous intents is R05 follow-up | Concurrent BTC/gold cannot exceed the shared cap; same-market double entry refused by DB |
+| IR-03 | HIGH | Reject future-dated and expired decisions | MERGED | V-thread, #117 | none | See #117 | | Future and stale boundary tests pass |
+| IR-05 | MEDIUM | Positive effective risk after rounding | PR OPEN | R-thread, #121 backend, #122 frontend label (ADR-0077) | IR-01 | Full backend 872/872; PreTradeGateTest zero-risk + combined overlays | Overlay floor at the 0.1% setting minimum kept as deliberate policy (ADR-0052/0072) | Zero-after-rounding vetoed; never rounded up |
 | IR-12 | HIGH | Credential transitions keep owner/credential identity | NOT STARTED | R-thread | none | | | Key rotation refused with open exposure; fail-closed decrypt kept |
-| IR-14 | HIGH | Final admission fence before send/retry | NOT STARTED | R-thread, after IR-01 | IR-01 | | Builds on IR-01's lock | Good-day/sleep/kill changes between prepare and send veto the send |
+| IR-14 | HIGH | Final admission fence before send/retry | PR OPEN | R-thread, #121 (ADR-0077) | IR-01 | Full backend 872/872; fence tests for good day, sleep, lock, kill, stale, own row; placer fail-closed | Instrument/wallet reads after the fence remain a small window | Good-day/sleep/kill changes between prepare and send veto the send |
 | IR-13 | HIGH | Emergency lifecycle never labels unknown as flat | NOT STARTED | R-thread | none | | Must keep ADR-0069 bounded retry | Late fill / cancel ambiguity / unreadable snapshot stay "unknown" |
 | IR-02 | HIGH | AI provenance for review lessons | NOT STARTED | R-thread | R03 | | ADR-0071 keeps owner lessons in shared reads; only provenance checks are in scope | Owner replacement does not reuse the old owner's lessons |
-| IR-04 | HIGH | Session response fencing after body decode | IN PROGRESS | V-thread (frontend PR) | none | V-thread to record | | A-to-B during decode never shows A's data |
-| IR-10 | HIGH | Re-entry plans go to the originating account only | NOT STARTED | R-thread, after IR-01 | IR-01 (PreTradeCheckRunner fan-out) | | Today `SignalCreatedEvent` fans out to every account; a re-entry needs a target account | Two-account fixture: re-entry checked only for the stopped trade's owner |
-| IR-17 | MEDIUM | Mode-aware discipline (paper vs exchange P&L) | BLOCKED | R-thread | Naveen | | **Product decision**: should daily loss / good day combine paper and exchange results? | Owner decision recorded, then separate or combined ledgers tested |
-| IR-18 | MEDIUM | Durable, idempotent good-day activation | NOT STARTED | R-thread | none | | Keep 2% default, threshold and stop/half choice (ADR-0072) | Win-then-loss, restart and midnight tests pass |
-| IR-15 | MEDIUM | Swing trail needs contiguous 5m bars | IN PROGRESS | V-thread (same PR as IR-01) | none | V-thread to record | | Gap falls back to ATR trail; never loosens |
+| IR-04 | HIGH | Session response fencing after body decode | MERGED | V-thread, #119 | none | See #119 | | A-to-B during decode never shows A's data |
+| IR-10 | HIGH | Re-entry plans go to the originating account only | PR OPEN | R-thread, #123 (ADR-0060 amendment) | IR-01 | Full backend 865/865; PreTradeCheckRunnerAudienceTest, PrivateReEntryIT | Telegram routing per account is R13 | Two-account fixture: re-entry checked only for the stopped trade's owner |
+| IR-17 | MEDIUM | Mode-aware discipline (paper vs exchange P&L) | PR OPEN | R-thread, #120 (ADR-0076) | Naveen decided 16 Dec: separate per mode | Full backend 865/865; AutopilotTradeLedgerTest | Counts/streak/open trades stay combined; triggered protections hold across a switch | Owner decision recorded, then separate or combined ledgers tested |
+| IR-18 | MEDIUM | Durable, idempotent good-day activation | PR OPEN | R-thread, #120 (ADR-0076) | none | GoodDayTest (win-then-loss, race, restart, midnight), GoodDayPersistenceIT | Activation from peak running profit; event written under advisory lock | Win-then-loss, restart and midnight tests pass |
+| IR-15 | MEDIUM | Swing trail needs contiguous 5m bars | MERGED | V-thread, #117 | none | See #117 | | Gap falls back to ATR trail; never loosens |
 | IR-19 | MEDIUM | Opening-bell lifecycle and dedupe | NOT STARTED | R-thread | IR-11 | | | Stable setup identity; DST and missing-bar tests |
-| IR-06/07 | MEDIUM | Telegram caption bound + per-part delivery receipts | NOT STARTED | R-thread | none | | Exactly-once remote delivery is not promised | Photo-ok/text-fail does not resend the photo; restart keeps receipts |
-| IR-08 | MEDIUM | Truthful setup grade | PR OPEN | R-thread, `backend/truthful-setup-grade`, `frontend/truthful-setup-grade` | none | Backend: risk, execution, api module tests; frontend: 224/224 vitest, tsc, oxlint, prettier | Grading-off stored as NULL (no migration; ADR-0064 amendment 1) | Grading off never shows A+; badge shows the actual risk |
+| IR-06/07 | MEDIUM | Telegram caption bound + per-part delivery receipts | PR OPEN | R-thread, #118 (ADR-0065 amendment) | none | notification 76/76 | Receipts in memory; after a restart a half-delivered alert may repeat once | Photo-ok/text-fail does not resend the photo; restart keeps receipts |
+| IR-08 | MEDIUM | Truthful setup grade | PR OPEN | R-thread, #115 backend, #116 frontend | none | Backend: risk, execution, api module tests; frontend: 224/224 vitest, tsc, oxlint, prettier | Grading-off stored as NULL (no migration; ADR-0064 amendment 1) | Grading off never shows A+; badge shows the actual risk |
 | IR-09 | LOW | Day-replay decimal contract | NOT STARTED | R-thread | none | | Sprint 00 B00-18 | Schema, types and fixtures agree |
-| IR-11 | MEDIUM | Truthful opening-bell status | IN PROGRESS | V-thread (frontend card wording) | none | V-thread to record | Persisting each stage separately (detection, AI request, decision, veto, submit, fill) is a follow-up | Exhausted budget never shows "AI asked" |
+| IR-11 | MEDIUM | Truthful opening-bell status | IN PROGRESS | V-thread, wording merged in #119 | none | See #119 | Persisting each stage separately (detection, AI request, decision, veto, submit, fill) is a follow-up | Exhausted budget never shows "AI asked" |
 | IR-20 | LOW | Evidence consistency (work log vs migrations) | IN PROGRESS | V-thread updates the #113 rows | none | | V37-V40 burned | Work log matches `db/migration` |
 | IR-16 | MEDIUM | Policy parity research/paper/exchange (Sprint 03) | NOT STARTED | R-thread | R12 | | Keep ADR-0067 | Same data and costs compared |
 
@@ -48,7 +48,7 @@ or enable exchange trading.
 | R02 | Session isolation | MERGED (ADR-0070, #109) | R00 | Residual: IR-04 |
 | R03 | Private AI context | MERGED (ADR-0071, #110) | R01 | Residual: IR-02, IR-10 |
 | R04 | Settings lifecycle (configured/effective/pending) | NOT STARTED | R00 | |
-| R05 | Execution capacity and protection | IN PROGRESS (IR-01) | R01 R04 | Durable intents + partial-fill protection after IR-01 |
+| R05 | Execution capacity and protection | IN PROGRESS (IR-01 merged, IR-14 PR #121) | R01 R04 | Durable intents + partial-fill protection after IR-01 |
 | R06 | Fill accounting | NOT STARTED | R05 | |
 | R07 | Durable observations and triggers | NOT STARTED | R00 | |
 | R08 | Replay ordering and close coverage | NOT STARTED | R07 | |
@@ -66,7 +66,10 @@ or enable exchange trading.
 
 ## Next executable action
 
-1. R-thread: open IR-08 PRs (done), then IR-06/07 Telegram delivery, IR-18 durable good day,
-   IR-13 emergency lifecycle, IR-12 credential transitions (none touch the IR-01 files).
-2. After the IR-01 PR merges: IR-05, IR-14, IR-10 on top of the new entry lock.
-3. IR-17 waits for Naveen's answer on combining paper and exchange results.
+1. Naveen reviews and merges PRs #115/#116 (grade + this tracker), #118 (Telegram), #120 (profit per
+   mode, good day), #121/#122 (fence, zero risk), #123 (private re-entry). Merge #115 first: the
+   others only touch the work-log rows, which may need a one-line merge.
+2. R-thread next: IR-13 emergency lifecycle (never label unknown as flat), then IR-12 credential
+   transitions, then IR-09 replay decimal contract, IR-19 opening-bell lifecycle, IR-02 provenance.
+3. Migrations: next free V43. Durable Telegram receipts (IR-07) and a widened setup-grade
+   constraint (IR-08) are candidate follow-ups that need one.
