@@ -44,7 +44,7 @@ class JdbcDailyReviewRepositoryIT {
         .param("id", saved.id())
         .update();
     assertThat(repository.find(day)).isEmpty();
-    assertThat(repository.latest().map(DailyReview::reviewDate)).doesNotContain(day);
+    assertThat(repository.latest().filter(r -> day.equals(r.reviewDate()))).isEmpty();
     assertThat(spend.usedSince(AT.minusSeconds(60)).calls()).isEqualTo(callsBefore + 1);
 
     DailyReview again = repository.save(review(day, List.of("Rewritten"), 0));
