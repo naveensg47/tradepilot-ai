@@ -99,3 +99,17 @@ the app agree again (for example after the kill switch).
   20 s pass is enough for hourly trades and also catches anything a socket would miss.
 - *Pausing only on "unknown position"*: an open trade without its stop is the more dangerous case
   and must pause too.
+
+## Amendment 2 (2026-12-16): closing a trade counts each fill and fee once, and says when the result is provisional (R06)
+
+**Problem.** The close read one page of Delta's order history. An order repeated across
+overlapping pages counted its fill and fee twice; an exit order that also closed contracts beyond
+the trade paid its whole fee to this trade; and when the page held only some of the exits, the
+result looked final although part of the exit was guessed.
+
+**Decision.** `TradeReconciler.close` keeps each order once (by Delta order id), charges an exit
+order's fee only for the contracts it closed for this trade, and, when fewer contracts exited in
+the history than the trade held, writes "Result provisional: Delta's order history showed X of Y
+contracts exiting." on the trade and logs a warning. No migration: the trade's note carries the
+provisional mark. Evidence: `TradeReconcilerTest` (`anExitSeenTwiceCountsOnce`,
+`missingExitsMakeTheResultProvisional`, `anOversizedExitPaysOnlyItsShareOfTheFee`).
