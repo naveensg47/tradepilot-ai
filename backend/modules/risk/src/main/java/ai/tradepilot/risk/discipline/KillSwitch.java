@@ -5,6 +5,7 @@ import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -12,7 +13,6 @@ import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -48,9 +48,7 @@ public class KillSwitch {
   private final ExchangeGateway exchange;
   private final DisciplineProperties properties;
   private final Clock clock;
-
-  @Value("${tradepilot.trading.exchange-owner-id:}")
-  UUID exchangeOwnerId;
+  private final ExchangeOwner owner;
 
   /**
    * @param engine records the state change
@@ -58,13 +56,16 @@ public class KillSwitch {
    * @param exchange the trading venue
    * @param properties reset zone
    * @param clock time source
+   * @param owner the account allowed to act on the exchange key (ADR-0068)
    */
   public KillSwitch(
       DisciplineEngine engine,
       DisciplineRepository repository,
       ExchangeGateway exchange,
       DisciplineProperties properties,
-      Clock clock) {
+      Clock clock,
+      ExchangeOwner owner) {
+    this.owner = owner;
     this.engine = engine;
     this.repository = repository;
     this.exchange = exchange;
@@ -90,7 +91,14 @@ public class KillSwitch {
     List<String> closed = new ArrayList<>();
     List<String> cancelled = new ArrayList<>();
     List<String> failures = new ArrayList<>();
-    if (!userId.equals(exchangeOwnerId)) {
+    if (!owner.is(userId)) {
+      if (!owner.configured() && keyConfigured()) {
+        // Nobody may act on the key, so say plainly that nothing on the exchange was touched.
+        failures.add(
+            "No exchange owner is set, so nothing was closed or cancelled on the exchange."
+                + " Close positions on the exchange yourself.");
+        log.error("Kill switch by {}: no exchange owner configured, exchange untouched", userId);
+      }
       engine.evaluate(userId);
       return new KillSummary(
           now,
@@ -185,6 +193,15 @@ public class KillSwitch {
             now));
     log.info("User {} asked to resume after the kill switch; takes effect at {}", userId, at);
     return engine.evaluate(userId);
+  }
+
+  /** Whether an exchange key is set; an unreadable key counts as set, to warn rather than hide. */
+  private boolean keyConfigured() {
+    try {
+      return exchange.tradingConfigured();
+    } catch (RuntimeException e) {
+      return true;
+    }
   }
 
   /** Closes every open position with a reduce-only market order. */
