@@ -35,6 +35,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | chore/sprint-01-1-validation | Post-merge safety validation and synthetic tests | none | none | open (PR #113) |
+| Claude | backend/telegram-delivery-receipts | IR-06/07 Unicode-safe captions, per-part Telegram delivery (ADR-0065 amendment) | none | none | open |
 
 ## Done (recent)
 

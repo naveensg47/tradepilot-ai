@@ -85,15 +85,23 @@ class TelegramChannelTest {
     assertThat(raw.get()).contains("PNG%z");
   }
 
+  /**
+   * IR-07: one photo call is one acknowledged part. The full text of a long alert is sent by
+   * AlertService as its own part, so the channel never sends a second message itself.
+   */
   @Test
-  void aCaptionOverTelegramsLimitIsSentAgainAsAMessage() {
+  void aCaptionOverTelegramsLimitSendsOnlyThePhotoWithTheFirstLine() {
     String longText = "First line\n" + "x".repeat(1100);
 
     channel(TOKEN, "42").sendPhoto(new byte[] {1, 2, 3}, longText);
 
-    // The last call is the full text as a message; the photo carried only the first line.
-    assertThat(path.get()).isEqualTo("/bot" + TOKEN + "/sendMessage");
-    assertThat(body.get()).contains("text=First line");
+    assertThat(path.get()).isEqualTo("/bot" + TOKEN + "/sendPhoto");
+    assertThat(raw.get()).contains("First line").doesNotContain("xxxxxxxxxx");
+  }
+
+  @Test
+  void reportsItsCaptionLimit() {
+    assertThat(channel(TOKEN, "42").captionLimit()).isEqualTo(1024);
   }
 
   @Test

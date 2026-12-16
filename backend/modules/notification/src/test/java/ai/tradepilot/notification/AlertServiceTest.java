@@ -103,4 +103,80 @@ class AlertServiceTest {
     assertThatThrownBy(() -> service.deliver(alert)).isInstanceOf(AlertDeliveryException.class);
     assertThat(channel.sent).isEmpty();
   }
+
+  /** IR-06: a text over the caption limit goes as a short caption plus the full text once. */
+  @Test
+  void aLongTextGoesAsShortCaptionThenTheFullText() {
+    channel.captionLimit = 20;
+    String text = "Trade closed: +12.50\n" + "details ".repeat(10);
+
+    service.deliver(new Alert(AlertType.TRADE_CLOSED, text).withChart(new byte[] {1}));
+
+    assertThat(channel.photos).containsExactly("Trade closed: +12.50");
+    assertThat(channel.sent).containsExactly(text);
+  }
+
+  /**
+   * IR-07 / Sprint 00 B00-F05: the chart was delivered, the follow-up text failed with a network
+   * problem; the retry sends only the text, never the chart again.
+   */
+  @Test
+  void aRetryAfterTheTextFailedNeverResendsTheChart() {
+    channel.captionLimit = 20;
+    channel.failures.add(new AlertDeliveryException("Telegram answered HTTP 502", true));
+    String text = "Trade opened\n" + "x".repeat(100);
+    Alert alert = new Alert(AlertType.TRADE_OPENED, text).withChart(new byte[] {1});
+    DeliveryReceipt receipt = new DeliveryReceipt();
+
+    assertThatThrownBy(() -> service.deliver(alert, receipt))
+        .isInstanceOf(AlertDeliveryException.class);
+    assertThat(receipt.has(DeliveryReceipt.Part.PHOTO)).isTrue();
+    assertThat(receipt.has(DeliveryReceipt.Part.TEXT)).isFalse();
+
+    assertThat(service.deliver(alert, receipt)).isEqualTo(AlertService.Outcome.SENT);
+
+    assertThat(channel.photos).as("chart sent once").hasSize(1);
+    assertThat(channel.sent).containsExactly(text);
+    assertThat(receipt.delivered())
+        .containsExactlyInAnyOrder(DeliveryReceipt.Part.PHOTO, DeliveryReceipt.Part.TEXT);
+  }
+
+  /** A refused chart falls back to the text once, and a retry does not send the text again. */
+  @Test
+  void aRefusedChartFallsBackToTextOnlyOnce() {
+    channel.photoFailures.add(new AlertDeliveryException("photo refused", false));
+    Alert alert = new Alert(AlertType.TRADE_CLOSED, "closed").withChart(new byte[] {1});
+    DeliveryReceipt receipt = new DeliveryReceipt();
+
+    service.deliver(alert, receipt);
+    service.deliver(alert, receipt);
+
+    assertThat(channel.photos).isEmpty();
+    assertThat(channel.sent).containsExactly("closed");
+  }
+
+  /** A plain text alert delivered once is not sent again with the same receipt. */
+  @Test
+  void aDeliveredTextIsNotRepeatedWithTheSameReceipt() {
+    DeliveryReceipt receipt = new DeliveryReceipt();
+    Alert alert = new Alert(AlertType.TRADE_CLOSED, "closed");
+
+    service.deliver(alert, receipt);
+    service.deliver(alert, receipt);
+
+    assertThat(channel.sent).containsExactly("closed");
+  }
+
+  /** IR-06: the 4000-character cut never splits an emoji. */
+  @Test
+  void theMessageCutNeverSplitsAnEmoji() {
+    String text = "a".repeat(Alert.MAX_LENGTH - 26) + "😀".repeat(100);
+
+    String cut = new Alert(AlertType.MORNING_REPORT, text).text();
+
+    assertThat(cut.length()).isLessThanOrEqualTo(Alert.MAX_LENGTH);
+    assertThat(cut).endsWith("in the app)");
+    String body = cut.substring(0, cut.indexOf("\n… (full text"));
+    assertThat(Character.isHighSurrogate(body.charAt(body.length() - 1))).isFalse();
+  }
 }
