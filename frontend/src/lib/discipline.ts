@@ -1,4 +1,4 @@
-import type { DisciplineSettingRow, DisciplineState } from '../api/autopilotTypes'
+import type { DisciplineSettingRow, DisciplineState, GoodDayStatus } from '../api/autopilotTypes'
 
 /**
  * Plain words for each discipline state (HLD "Discipline states"): a short title a trader reads
@@ -112,6 +112,10 @@ export function changeEffect(row: DisciplineSettingRow, input: string): ChangeEf
   if (value === current) {
     return 'none'
   }
+  if (row.offAtZero && (value === 0 || current === 0)) {
+    // 0 turns the rule off: switching it on is stricter, switching it off is looser (ADR-0072).
+    return current === 0 ? 'now' : 'at-reset'
+  }
   const stricter = row.stricter === 'HIGHER' ? value > current : value < current
   return stricter ? 'now' : 'at-reset'
 }
@@ -126,4 +130,40 @@ export const EVENT_LABELS: Readonly<Record<string, string>> = {
   SETTING_PENDING: 'Looser limit waiting for midnight',
   SETTING_APPLIED: 'Looser limit now in force',
   SETTING_CANCELLED: 'Waiting change withdrawn',
+  GOOD_DAY_PROTECTED: 'Good day protected',
+}
+
+/**
+ * One plain line on "protect a good day" (ADR-0072) for the Autopilot page, or null when the rule
+ * is off or the server is older. It never promises a profit: it says what happens after a gain.
+ *
+ * @param g the status's good-day view
+ * @param formatUsd money formatter
+ */
+export function goodDayLine(
+  g: GoodDayStatus | undefined,
+  formatUsd: (value: number) => string,
+): { text: string; protectedNow: boolean } | null {
+  if (!g || !g.on || g.target == null) {
+    return null
+  }
+  const target = formatUsd(g.target)
+  if (g.protectedNow) {
+    return g.action === 'STOP'
+      ? {
+          text: `Good day protected: up ${target}+ today, no new trades until midnight.`,
+          protectedNow: true,
+        }
+      : {
+          text: `Good day protected: up ${target}+ today, so trades risk half (${g.riskPct ?? '?'}% each) until midnight.`,
+          protectedNow: true,
+        }
+  }
+  return {
+    text:
+      g.action === 'STOP'
+        ? `Once today is up ${target}, the autopilot stops for the day.`
+        : `Once today is up ${target}, the rest of the day trades at half size.`,
+    protectedNow: false,
+  }
 }

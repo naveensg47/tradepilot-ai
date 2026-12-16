@@ -61,6 +61,56 @@ export interface AutopilotStatus {
   recentEvents: DisciplineEventEntry[]
   /** Sleep mode (ADR-0052): safer limits apply while asleep. Absent on older servers. */
   sleep?: { asleep: boolean; until: string | null }
+  /** Protect a good day (ADR-0072). Absent on older servers. */
+  goodDay?: GoodDayStatus
+}
+
+/** Protect a good day right now (ADR-0072). */
+export interface GoodDayStatus {
+  /** Whether the rule is on. */
+  on: boolean
+  /** Today's gain at which the day is protected, in dollars; null when off. */
+  target: number | null
+  /** Whether today reached it (holds until midnight). */
+  protectedNow: boolean
+  /** What protection does. */
+  action: 'HALF_SIZE' | 'STOP'
+  /** Risk per trade in force now, percent of balance. */
+  riskPct: number | null
+}
+
+/** A breakout or fake-out at a market open (ADR-0074), with code's suggested plan. */
+export interface OpeningBellSetup {
+  kind: 'BREAKOUT' | 'FAKEOUT'
+  direction: 'LONG' | 'SHORT'
+  headline: string
+  at: string
+  entry: number
+  stop: number
+  target1: number
+  target2: number
+}
+
+/** Where a market open stands today. */
+export type OpeningBellPhase = 'WAITING' | 'MARKING_RANGE' | 'WATCHING' | 'DONE'
+
+/** One open of one instrument (ADR-0074). */
+export interface OpeningBellOpen {
+  symbol: string
+  session: string
+  opensAt: string
+  rangeEndsAt: string
+  windowEndsAt: string
+  phase: OpeningBellPhase
+  rangeHigh: number | null
+  rangeLow: number | null
+  setups: OpeningBellSetup[]
+}
+
+/** GET /api/v1/autopilot/opening-bell. */
+export interface OpeningBellResponse {
+  enabled: boolean
+  opens: OpeningBellOpen[]
 }
 
 /** POST /api/v1/autopilot/kill. */
@@ -108,6 +158,8 @@ export interface DisciplineSettingRow {
   /** A looser value waiting for the next reset. */
   pendingValue: string | null
   pendingAppliesAt: string | null
+  /** 0 turns the limit off, so 0 is its loosest value (ADR-0072). Absent on older servers. */
+  offAtZero?: boolean
 }
 
 /** GET/PUT /api/v1/discipline. */
