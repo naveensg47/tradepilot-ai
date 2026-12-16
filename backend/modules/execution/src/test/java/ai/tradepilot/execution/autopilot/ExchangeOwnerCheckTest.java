@@ -64,4 +64,10 @@ class ExchangeOwnerCheckTest {
     when(exchange.tradingConfigured()).thenReturn(true);
     assertThatCode(() -> check(ExchangeOwner.none()).verify()).doesNotThrowAnyException();
   }
+
+  @Test
+  void invalidIdentifierDoesNotSelectAnOwner() {
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> ExchangeOwner.parse("not-a-uuid"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }

@@ -85,4 +85,33 @@ class DisciplineSettingsServiceTest extends DisciplineFixture {
                 USER, Map.of(DisciplineSetting.MAX_TRADES_PER_DAY, new BigDecimal("2.5"))))
         .hasMessageContaining("whole number");
   }
+
+  @Test
+  void goodDayTightensAtOnceAndLoosensAtReset() {
+    var tight =
+        service.update(
+            USER,
+            Map.of(
+                DisciplineSetting.GOOD_DAY_PCT,
+                BigDecimal.ONE,
+                DisciplineSetting.GOOD_DAY_STOP,
+                BigDecimal.ONE));
+    assertThat(tight.settings().goodDayStops()).isTrue();
+    assertThat(tight.settings().goodDayPct()).isEqualByComparingTo("1");
+    var pending =
+        service.update(
+            USER,
+            Map.of(
+                DisciplineSetting.GOOD_DAY_PCT,
+                BigDecimal.ZERO,
+                DisciplineSetting.GOOD_DAY_STOP,
+                BigDecimal.ZERO));
+    assertThat(pending.pending()).hasSize(2).allMatch(p -> p.appliesAt().equals(NEXT_RESET));
+    assertThat(pending.settings().goodDayStops()).isTrue();
+    assertThat(pending.settings().goodDayPct()).isEqualByComparingTo("1");
+    clock.set(NEXT_RESET.plusSeconds(1));
+    engine.evaluate(USER);
+    assertThat(service.view(USER).settings().goodDayPct()).isEqualByComparingTo("0");
+    assertThat(service.view(USER).settings().goodDayStops()).isFalse();
+  }
 }

@@ -157,4 +157,80 @@ class PreTradeGateTest extends DisciplineFixture {
     return new PreTradeRequest(
         "BTCUSD", Direction.LONG, score, NOW.minusSeconds(ageSeconds), new BigDecimal("0.5"));
   }
+
+  @Test
+  void preparedPlanRechecksRealisedGainSleepAndQualityAtEntry() {
+    PreTradeRequest prepared =
+        new PreTradeRequest(
+            "BTCUSD",
+            Direction.LONG,
+            90,
+            NOW.minusSeconds(10),
+            new BigDecimal("3"),
+            new SetupQuality(SetupGrade.STANDARD, new BigDecimal("0.5"), "standard"));
+    assertThat(gate.check(USER, prepared).allowedRiskPct()).isEqualByComparingTo("1.5");
+    ledger.close("200", NOW.minusSeconds(5));
+    assertThat(gate.check(USER, prepared).allowedRiskPct()).isEqualByComparingTo("0.75");
+    new ai.tradepilot.risk.sleep.SleepMode(
+            sleepRepository, ai.tradepilot.risk.sleep.SleepProperties.defaults(), clock)
+        .awayUntil(USER, NOW.plusSeconds(3600));
+    var result = gate.check(USER, prepared);
+    assertThat(result.allowed()).isTrue();
+    assertThat(result.allowedRiskPct()).isEqualByComparingTo("0.375");
+    assertThat(repository.find(USER).orElseThrow().settings().riskPct()).isEqualByComparingTo("3");
+  }
+
+  @Test
+  void bankedGainDoesNotOverrideSharedCapOrDailyLoss() {
+    var capped =
+        new PreTradeGate(
+            engine,
+            ledger,
+            watchdog,
+            DisciplineProperties.defaults(),
+            clock,
+            new SharedRiskCap(SharedRiskSettings.defaults(), (a, b) -> OptionalDouble.of(0.8)));
+    ledger.close("200", NOW.minusSeconds(5));
+    ledger.open.add("XAUTUSD");
+    ledger.openTrades.add(
+        new TradeLedger.OpenTrade("XAUTUSD", Direction.LONG, new BigDecimal("2.25")));
+    assertThat(capped.check(USER, request(90, 10)).vetoes())
+        .extracting(Veto::code)
+        .contains(VetoCode.SHARED_RISK);
+    ledger.close("-3000", NOW.minusSeconds(2));
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.LOCKED_FOR_DAY);
+  }
+
+  @Test
+  void concurrentSignalsSeeTheSameUnreservedSharedBudget() throws Exception {
+    engine.evaluate(USER);
+    when(watchdog.lastTickAge("XAUTUSD")).thenReturn(Duration.ofMillis(200));
+    var cap =
+        new PreTradeGate(
+            engine,
+            ledger,
+            watchdog,
+            DisciplineProperties.defaults(),
+            clock,
+            new SharedRiskCap(SharedRiskSettings.defaults(), (a, b) -> OptionalDouble.of(0.8)));
+    var start = new java.util.concurrent.CyclicBarrier(2);
+    try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+      var attempts =
+          java.util.List.of("BTCUSD", "XAUTUSD").stream()
+              .map(symbol ->
+                  pool.submit(() -> {
+                    start.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                    return cap.check(
+                        USER,
+                        new PreTradeRequest(symbol, Direction.LONG, 90, NOW, new BigDecimal("3")));
+                  }))
+              .toList();
+      var first = attempts.get(0).get(10, java.util.concurrent.TimeUnit.SECONDS);
+      var second = attempts.get(1).get(10, java.util.concurrent.TimeUnit.SECONDS);
+      // Characterize the gate in isolation. Neither fill has reached the ledger yet.
+      assertThat(first.allowed()).isTrue();
+      assertThat(second.allowed()).isTrue();
+      assertThat(first.allowedRiskPct().add(second.allowedRiskPct())).isEqualByComparingTo("6");
+    }
+  }
 }

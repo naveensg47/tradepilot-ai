@@ -85,4 +85,29 @@ class ReportsFlowIT {
     mvc.perform(post("/api/v1/reports/map-replay?days=0").header("Authorization", bearer))
         .andExpect(status().isBadRequest());
   }
+
+  @Autowired private tools.jackson.databind.json.JsonMapper jsonMapper;
+
+  @Test
+  void replayPricesAreJsonNumbers() {
+    var amount = new java.math.BigDecimal("12.34");
+    var trade =
+        new ai.tradepilot.backtest.dayreplay.DayTrade(
+            1,
+            "LONG",
+            "CLOSED",
+            amount,
+            amount,
+            amount,
+            amount,
+            amount,
+            "TEST",
+            java.time.Instant.EPOCH,
+            null,
+            null,
+            null);
+    var json = jsonMapper.valueToTree(trade);
+    org.assertj.core.api.Assertions.assertThat(json.get("plannedEntry").isNumber()).isTrue();
+    org.assertj.core.api.Assertions.assertThat(json.get("pnl").isNumber()).isTrue();
+  }
 }

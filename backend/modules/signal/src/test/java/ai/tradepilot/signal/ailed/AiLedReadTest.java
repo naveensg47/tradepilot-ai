@@ -159,4 +159,13 @@ class AiLedReadTest {
     return new AiBudgetStatus(
         BigDecimal.valueOf(5), new BigDecimal(dollars), 10, new BigDecimal("0.04"));
   }
+
+  @Test
+  void exhaustedBudgetStillBlocksAnOpeningRead() {
+    var bell = mock(OpeningBell.class);
+    Instant close = QUIET.plusSeconds(300);
+    when(bell.at("XAUTUSD", close)).thenReturn(Optional.of(mock(OpeningBellSetup.class)));
+    var read = new AiLedRead(AiLedSettings.defaults(), () -> spent("5"), s -> "", null, null, bell);
+    assertThat(read.notNow("XAUTUSD", close)).isPresent();
+  }
 }

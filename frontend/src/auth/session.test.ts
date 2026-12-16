@@ -129,3 +129,17 @@ describe('Session across tabs', () => {
     expect(storage.getItem(SESSION_ID_KEY)).toBe(id)
   })
 })
+
+it('does not resurrect a session when logout wins a refresh race', async () => {
+  const s = new Session(
+    memoryStorage(),
+    async () => tokens('late', 'late'),
+    () => NOW,
+  )
+  s.setTokens(tokens('a', 'r'))
+  const pending = s.refresh()
+  s.clear()
+  expect(await pending).toBe(false)
+  expect(s.refreshToken()).toBeNull()
+  expect(await s.accessToken()).toBeNull()
+})

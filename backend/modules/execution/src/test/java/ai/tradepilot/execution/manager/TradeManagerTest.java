@@ -34,10 +34,13 @@ import ai.tradepilot.execution.trade.TradeEventType;
 import ai.tradepilot.execution.trade.TradeLock;
 import ai.tradepilot.execution.trade.TradeStatus;
 import ai.tradepilot.marketdata.CandleClosedEvent;
+import ai.tradepilot.marketdata.health.LatencyWatchdog;
 import ai.tradepilot.marketdata.live.TickerUpdatedEvent;
+import ai.tradepilot.risk.discipline.*;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.openingbell.*;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -841,5 +844,180 @@ class TradeManagerTest {
     public Instant instant() {
       return now;
     }
+  }
+
+  @Test
+  void repeatedAndReorderedSwingBarsProduceOnlyOneTightening() {
+    ManagedTrade t = save(2);
+    plans.save(managed(t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
+    price("97900");
+    fiveMinute(0, "97700", "97500");
+    fiveMinute(2, "97600", "97300");
+    fiveMinute(1, "97650", "97400");
+    fiveMinute(2, "97600", "97300");
+    fiveMinute(3, "97800", "97450");
+    fiveMinute(4, "97950", "97600");
+    manager.manageAll();
+    fiveMinute(4, "97950", "97600");
+    manager.manageAll();
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97260"));
+  }
+
+  private static Candle sessionBar(int index, int open, int high, int low, int close) {
+    return new Candle(
+        "BTCUSD",
+        Timeframe.M5,
+        OPENED.minusSeconds(1200).plusSeconds(index * 300L),
+        BigDecimal.valueOf(open),
+        BigDecimal.valueOf(high),
+        BigDecimal.valueOf(low),
+        BigDecimal.valueOf(close),
+        BigDecimal.TEN);
+  }
+
+  @Test
+  void openingReadThroughRiskToPartialSwingAndManualExit() {
+    var setup =
+        OpeningRangeReader.read(
+                "Synthetic session",
+                OPENED.minusSeconds(1200),
+                List.of(
+                    sessionBar(0, 94500, 95500, 94000, 95000),
+                    sessionBar(1, 95000, 95200, 94500, 94800),
+                    sessionBar(2, 94800, 95200, 94100, 95000)),
+                List.of(sessionBar(3, 95000, 96100, 94900, 96000)),
+                OpeningBellSettings.defaults())
+            .orElseThrow();
+    // A deterministic AI stand-in approves the direction and chooses the fixture's trade levels.
+    var engine = mock(DisciplineEngine.class);
+    var state = mock(DisciplineStatus.class);
+    when(engine.evaluate(USER)).thenReturn(state);
+    when(state.active()).thenReturn(true);
+    when(state.state()).thenReturn(DisciplineState.ACTIVE);
+    when(state.settings()).thenReturn(DisciplineSettings.defaults());
+    var watchdog = mock(LatencyWatchdog.class);
+    when(watchdog.lastTickAge("BTCUSD")).thenReturn(Duration.ZERO);
+    var gate =
+        new PreTradeGate(
+            engine, mock(TradeLedger.class), watchdog, DisciplineProperties.defaults(), clock);
+    var verdict =
+        gate.check(
+            USER,
+            new PreTradeRequest(
+                "BTCUSD", setup.direction(), 90, setup.at(), new BigDecimal("0.5")));
+    assertThat(verdict.allowed()).isTrue();
+    var trade = save(4);
+    assertThat(trade.direction()).isEqualTo(setup.direction());
+    assertThat(trade.plannedEntry()).isEqualByComparingTo(setup.entry());
+    assertThat(trade.riskPct()).isEqualByComparingTo(verdict.allowedRiskPct());
+    price("97010");
+    when(exchange.placeOrder(any()))
+        .thenReturn(filled("tm1-" + trade.id(), 2, "97005"))
+        .thenReturn(filled("tmx-" + trade.id(), 2, "97900"));
+    when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
+    manager.manageAll();
+    assertThat(plans.rows.get(trade.id()).openContracts()).isEqualTo(2);
+    price("97900");
+    swingBars();
+    manager.manageAll();
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97260"));
+    manager.closeByHand(USER, trade.id());
+    assertThat(plans.rows.get(trade.id()).exitReason()).isEqualTo(ExitReason.MANUAL);
+  }
+
+  private void swingBars() {
+    fiveMinute(0, "97700", "97500");
+    fiveMinute(1, "97650", "97400");
+    fiveMinute(2, "97600", "97300");
+    fiveMinute(3, "97800", "97450");
+    fiveMinute(4, "97950", "97600");
+  }
+
+  @Test
+  void panicWhileSwingEditIsPending() throws Exception {
+    var trade = save(2);
+    plans.save(managed(trade.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    price("97900");
+    swingBars();
+    var editing = new java.util.concurrent.CountDownLatch(1);
+    var release = new java.util.concurrent.CountDownLatch(1);
+    when(exchange.editStopPrice(any(), anyLong(), any()))
+        .thenAnswer(i -> {
+          editing.countDown();
+          release.await(10, java.util.concurrent.TimeUnit.SECONDS);
+          throw new ExchangeRejectedException("gone", "cancelled");
+        });
+    var engine = mock(DisciplineEngine.class);
+    var repository = mock(DisciplineRepository.class);
+    var panic =
+        new KillSwitch(
+            engine,
+            repository,
+            exchange,
+            DisciplineProperties.defaults(),
+            clock,
+            ExchangeOwner.of(USER),
+            new KillGate(engine, clock));
+    try (var pool = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+      var task = pool.submit(manager::manageAll);
+      try {
+        assertThat(editing.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        when(exchange.getOpenOrders()).thenReturn(List.of(stopOrder())).thenReturn(List.of());
+        when(exchange.getPositions())
+            .thenReturn(
+                List.of(
+                    new ai.tradepilot.common.domain.Position("BTCUSD", 2, new BigDecimal("96000"))))
+            .thenReturn(List.of());
+        assertThat(panic.kill(USER).failures()).isEmpty();
+        verify(exchange).cancelOrder("BTCUSD", STOP_ORDER);
+      } finally {
+        release.countDown();
+      }
+      task.get(5, java.util.concurrent.TimeUnit.SECONDS);
+      assertThat(plans.rows.get(trade.id()).stopNow()).isEqualByComparingTo("96096");
+    }
+  }
+
+  @Test
+  void swingNeedsBothRightNeighboursAndRoundsAwayFromThePivot() {
+    var bars =
+        List.of(
+            sessionBar(0, 100, 110, 90, 100),
+            sessionBar(1, 100, 111, 89, 100),
+            sessionBar(2, 100, 112, 88, 100),
+            sessionBar(3, 100, 111, 89, 100),
+            sessionBar(4, 100, 110, 90, 100));
+    for (Direction d : Direction.values()) {
+      var tick = new BigDecimal("0.5");
+      var buffer = new BigDecimal("0.11");
+      assertThat(StopRules.swingStop(d, bars.subList(0, 4), 2, buffer, tick)).isNull();
+      assertThat(StopRules.swingStop(d, bars, 2, buffer, tick))
+          .isEqualByComparingTo(d == Direction.LONG ? "87.5" : "112.5");
+    }
+  }
+
+  @Test
+  void ambiguousStopResponseDoesNotRecordATighteningOrCancelProtection() {
+    var trade = save(2);
+    plans.save(managed(trade.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    price("97900");
+    swingBars();
+    when(exchange.editStopPrice(any(), anyLong(), any()))
+        .thenThrow(new IllegalStateException("timeout"));
+    manager.manageAll();
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97260"));
+    verify(exchange, never()).cancelOrder(any(), anyLong());
+    assertThat(plans.rows.get(trade.id()).stopNow()).isEqualByComparingTo("96096");
+  }
+
+  @Test
+  void confirmedSwingBeforeTargetOneLeavesInitialStopAlone() {
+    var trade = save(4);
+    price("96900");
+    swingBars();
+    manager.manageAll();
+    verify(exchange, never()).editStopPrice(any(), anyLong(), any());
+    assertThat(plans.rows.get(trade.id()).stage()).isEqualTo(ManagementStage.INITIAL);
   }
 }

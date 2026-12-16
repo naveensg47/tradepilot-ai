@@ -84,4 +84,31 @@ class GoodDayTest extends DisciplineFixture {
     assertThat(DisciplineSetting.GOOD_DAY_STOP.isTightening(BigDecimal.ZERO, BigDecimal.ONE))
         .isTrue();
   }
+
+  @Test
+  void exactCustomBoundarySurvivesEngineRestartWithoutChangingConfiguredRisk() {
+    engine.profile(USER);
+    repository.updateSetting(USER, DisciplineSetting.GOOD_DAY_PCT, new BigDecimal("1.25"), NOW);
+    ledger.close("124.99", NOW.minusSeconds(60));
+    assertThat(engine.evaluate(USER).goodDay().protectedNow()).isFalse();
+    ledger.close("0.01", NOW.minusSeconds(50));
+    assertThat(engine.evaluate(USER).settings().riskPct()).isEqualByComparingTo("1.5");
+    ledger.close("-10", NOW.minusSeconds(40));
+    setUpFixture();
+    assertThat(engine.evaluate(USER).settings().riskPct()).isEqualByComparingTo("1.5");
+    assertThat(repository.find(USER).orElseThrow().settings().riskPct()).isEqualByComparingTo("3");
+  }
+
+  @Test
+  void sleepAndGoodDayStackButRespectRiskFloor() {
+    new ai.tradepilot.risk.sleep.SleepMode(
+            sleepRepository, ai.tradepilot.risk.sleep.SleepProperties.defaults(), clock)
+        .awayUntil(USER, NOW.plusSeconds(3600));
+    ledger.close("200", NOW.minusSeconds(1));
+    assertThat(engine.evaluate(USER).settings().riskPct()).isEqualByComparingTo("0.75");
+    repository.updateSetting(USER, DisciplineSetting.RISK_PCT, new BigDecimal("0.1"), NOW);
+    assertThat(engine.evaluate(USER).settings().riskPct()).isEqualByComparingTo("0.1");
+    assertThat(repository.find(USER).orElseThrow().settings().riskPct())
+        .isEqualByComparingTo("0.1");
+  }
 }
