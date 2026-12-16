@@ -70,7 +70,7 @@ class TradesControllerTest {
     when(exchange.tradingConfigured()).thenReturn(true);
     when(accounts.modeOf(USER)).thenReturn(TradingMode.PAPER);
     when(accounts.exchangeBlocker(USER)).thenReturn(Optional.empty());
-    when(accounts.exchangeAccount()).thenReturn(Optional.of(USER));
+    when(accounts.designatedOwner()).thenReturn(Optional.of(USER));
     mvc =
         MockMvcBuilders.standaloneSetup(
                 new TradesController(
@@ -235,6 +235,16 @@ class TradesControllerTest {
         .andExpect(jsonPath("$.positions.length()").value(1))
         .andExpect(jsonPath("$.positions[0].side").value("LONG"))
         .andExpect(jsonPath("$.orders[0].kind").value("STOP_LOSS"));
+  }
+
+  @Test
+  void deniesWalletWhenAnotherAccountOwnsTheExchange() throws Exception {
+    when(accounts.designatedOwner()).thenReturn(Optional.of(UUID.randomUUID()));
+    mvc.perform(get("/api/v1/autopilot/exchange").principal(PRINCIPAL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.positions").isEmpty());
+    org.mockito.Mockito.verifyNoInteractions(wallet);
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).getPositions();
   }
 
   @Test

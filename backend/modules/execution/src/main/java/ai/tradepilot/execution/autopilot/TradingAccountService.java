@@ -1,6 +1,7 @@
 package ai.tradepilot.execution.autopilot;
 
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,18 +29,22 @@ public class TradingAccountService {
   private final ExchangeGateway exchange;
   private final TradingProperties properties;
   private final Clock clock;
+  private final ExchangeOwner owner;
 
   /**
    * @param repository stored modes
    * @param exchange the trading venue (key and testnet checks)
    * @param properties live-trading switch
    * @param clock time source
+   * @param owner the account allowed to act on the exchange key (ADR-0068)
    */
   public TradingAccountService(
       TradingAccountRepository repository,
       ExchangeGateway exchange,
       TradingProperties properties,
-      Clock clock) {
+      Clock clock,
+      ExchangeOwner owner) {
+    this.owner = owner;
     this.repository = repository;
     this.exchange = exchange;
     this.properties = properties;
@@ -53,7 +58,7 @@ public class TradingAccountService {
    * @return its mode, paper by default
    */
   public TradingMode modeOf(UUID userId) {
-    return repository.modeOf(userId);
+    return owner.is(userId) ? repository.modeOf(userId) : TradingMode.PAPER;
   }
 
   /**
@@ -62,7 +67,12 @@ public class TradingAccountService {
    * @return the account
    */
   public Optional<UUID> exchangeAccount() {
-    return repository.exchangeAccount();
+    return repository.exchangeAccount().filter(id -> owner.is(id));
+  }
+
+  /** Ownership persists when switching to paper. */
+  public Optional<UUID> designatedOwner() {
+    return owner.id();
   }
 
   /**
@@ -72,6 +82,9 @@ public class TradingAccountService {
    * @return the reason, or empty when the exchange mode is available
    */
   public Optional<String> exchangeBlocker(UUID userId) {
+    if (!owner.is(userId)) {
+      return Optional.of("Only the designated exchange owner may enable exchange trading.");
+    }
     if (!exchange.tradingConfigured()) {
       return Optional.of(
           "No Delta API key is set up yet. See docs/setup/credentials.md, then restart the app.");
@@ -98,7 +111,7 @@ public class TradingAccountService {
    */
   public TradingMode setMode(UUID userId, TradingMode mode) {
     TradingMode before = repository.modeOf(userId);
-    if (before == mode) {
+    if (before == mode && mode == TradingMode.PAPER) {
       return mode;
     }
     if (mode == TradingMode.EXCHANGE) {

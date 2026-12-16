@@ -15,6 +15,17 @@ import org.springframework.stereotype.Component;
 @Component
 public class ReconciliationStatus implements ExchangeSyncStatus {
 
+  private volatile UUID verifiedOwner;
+
+  void invalidate() {
+    verifiedOwner = null;
+  }
+
+  @Override
+  public boolean readyForEntry(UUID userId) {
+    return userId.equals(verifiedOwner) && problem(userId).isEmpty();
+  }
+
   private final Map<UUID, String> problems = new ConcurrentHashMap<>();
 
   /** {@inheritDoc} */
@@ -31,6 +42,7 @@ public class ReconciliationStatus implements ExchangeSyncStatus {
    * @return {@code true} when the result differs from the previous pass
    */
   boolean set(UUID userId, String problem) {
+    verifiedOwner = problem == null ? userId : null;
     String before = problem == null ? problems.remove(userId) : problems.put(userId, problem);
     return problem == null ? before != null : !problem.equals(before);
   }

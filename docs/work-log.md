@@ -26,7 +26,9 @@ your own PR.
 | ADR | 0075 |
 | Flyway migration | V42 |
 
-_Checked against `master` and the open PRs #107-#110 (ChatGPT holds ADR 0068-0071, V37-V40) on 2026-12-16._
+_Checked against `master` and open PRs #111/#112 (Claude holds ADR 0072-0074, V41) on 2026-12-16._
+**Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
+runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
 
@@ -38,4 +40,5 @@ _Checked against `master` and the open PRs #107-#110 (ChatGPT holds ADR 0068-007
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-16 | ChatGPT, fixes by Claude | Sprint 01: designated exchange owner + start-up check (ADR-0068), verified panic closure + kill gate (ADR-0069), one identity per browser session (ADR-0070), owner-only private review inputs (ADR-0071). No migration. | #107, #108, #109, #110 |
 | 2026-12-15 | ChatGPT plan / Claude | Sprint 00 baseline validation (no code changes). Sprint 01 not started. | none |

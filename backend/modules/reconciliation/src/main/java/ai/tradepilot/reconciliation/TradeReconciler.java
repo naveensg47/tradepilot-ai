@@ -121,13 +121,17 @@ public class TradeReconciler {
 
   /** One reconciliation pass, under the lock shared with the trade manager. */
   public synchronized void reconcile() {
+    status.invalidate();
     lock.run(this::pass);
   }
 
   /** The body of one pass. */
   private void pass() {
-    Optional<UUID> exchangeAccount = accounts.exchangeAccount();
-    List<ManagedTrade> live = trades.findLive();
+    Optional<UUID> exchangeAccount = accounts.designatedOwner();
+    List<ManagedTrade> live =
+        trades.findLive().stream()
+            .filter(t -> exchangeAccount.filter(t.userId()::equals).isPresent())
+            .toList();
     Set<UUID> users = new LinkedHashSet<>();
     exchangeAccount.ifPresent(users::add);
     live.forEach(t -> users.add(t.userId()));
@@ -161,16 +165,23 @@ public class TradeReconciler {
         openOrders.size());
     Map<String, Position> bySymbol =
         positions.stream().collect(Collectors.toMap(Position::symbol, p -> p, (a, b) -> a));
+    boolean incomplete = false;
     for (ManagedTrade trade : live) {
       try {
         follow(trade, bySymbol, openOrders);
       } catch (RuntimeException e) {
+        incomplete = true;
         log.error("Could not reconcile trade {} ({})", trade.id(), trade.clientOrderId(), e);
       }
     }
     List<ManagedTrade> after = trades.findLive();
     for (UUID user : users) {
-      report(user, mismatch(user, after, positions, openOrders), after);
+      report(
+          user,
+          incomplete
+              ? "Some trades could not be reconciled."
+              : mismatch(user, after, positions, openOrders),
+          after);
     }
   }
 
@@ -427,6 +438,22 @@ public class TradeReconciler {
       List<ManagedTrade> live,
       List<Position> positions,
       List<ExchangeOrder> openOrders) {
+    if (live.stream().anyMatch(t -> !t.userId().equals(user))) {
+      return "Legacy live trades belong to a different account. Verify ownership before trading.";
+    }
+    for (ExchangeOrder order : openOrders) {
+      boolean tracked =
+          live.stream()
+              .anyMatch(t ->
+                  t.symbol().equals(order.symbol())
+                      && (order.reduceOnly()
+                          || order.stopKind() != null
+                          || Long.valueOf(order.exchangeOrderId()).equals(t.exchangeOrderId())
+                          || t.clientOrderId().equals(order.clientOrderId())));
+      if (!tracked) {
+        return "Delta shows an untracked order for " + order.symbol() + ".";
+      }
+    }
     for (Position p : positions) {
       boolean known = live.stream().anyMatch(t -> t.symbol().equals(p.symbol()));
       if (!known) {

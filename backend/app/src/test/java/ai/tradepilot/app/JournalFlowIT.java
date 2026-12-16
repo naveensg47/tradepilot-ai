@@ -56,7 +56,8 @@ class JournalFlowIT {
         .andExpect(jsonPath("$[0].note").value("Stopped by the CPI spike"));
 
     assertThat(
-            reviewNotes.linesBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(5)))
+            reviewNotes.linesBetween(
+                user, Instant.now().minusSeconds(60), Instant.now().plusSeconds(5)))
         .contains("BTCUSD LONG closed -12.40: Stopped by the CPI spike [news]");
 
     mvc.perform(get("/api/v1/reports/performance?period=all").header("Authorization", bearer))

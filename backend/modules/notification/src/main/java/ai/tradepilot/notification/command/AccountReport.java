@@ -101,12 +101,11 @@ public class AccountReport {
    * @return lines in plain words; one line saying why when nothing can be shown
    */
   public List<String> exposure(UUID userId) {
-    if (!exchange.tradingConfigured()) {
-      return List.of("No Delta key is set up, so nothing is open on Delta.");
+    if (accounts.designatedOwner().filter(userId::equals).isEmpty()) {
+      return List.of("Only the designated exchange owner can view Delta exposure.");
     }
-    Optional<UUID> owner = accounts.exchangeAccount();
-    if (owner.isPresent() && !owner.get().equals(userId)) {
-      return List.of("Another account trades with the Delta key.");
+    if (!exchange.tradingConfigured()) {
+      return List.of("No Delta key is set up. Open trades are unknown.");
     }
     List<Position> positions;
     List<ExchangeOrder> orders;
@@ -138,16 +137,16 @@ public class AccountReport {
    */
   public String afterPanic(KillSummary summary) {
     StringBuilder out =
-        new StringBuilder("🛑 Everything stopped at ").append(at(summary.killedAt())).append('.');
+        new StringBuilder("🛑 Autopilot paused at ").append(at(summary.killedAt())).append('.');
     out.append("\nClosed: ")
         .append(
             summary.closedPositions().isEmpty()
-                ? "nothing was open"
+                ? "no confirmed closures"
                 : String.join(", ", summary.closedPositions()));
     out.append("\nCancelled: ")
         .append(
             summary.cancelledOrders().isEmpty()
-                ? "no waiting orders"
+                ? "no confirmed cancellations"
                 : summary.cancelledOrders().size() + " order(s)");
     if (!summary.failures().isEmpty()) {
       out.append("\n⚠️ Not everything worked. Check Delta now:");

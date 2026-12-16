@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -30,12 +31,13 @@ public class JdbcTraderTradeNotes implements TraderTradeNotes {
 
   /** {@inheritDoc} */
   @Override
-  public List<String> linesBetween(Instant from, Instant to) {
+  public List<String> linesBetween(UUID userId, Instant from, Instant to) {
     return jdbc.sql(
             "SELECT t.symbol, t.direction, t.status, t.pnl, n.note, n.tags FROM trade_note n"
                 + " JOIN trade t ON t.id = n.trade_id"
-                + " WHERE n.updated_at >= :from AND n.updated_at < :to"
+                + " WHERE n.user_id = :user AND n.updated_at >= :from AND n.updated_at < :to"
                 + " ORDER BY n.updated_at DESC LIMIT :limit")
+        .param("user", userId)
         .param("from", from.atOffset(ZoneOffset.UTC))
         .param("to", to.atOffset(ZoneOffset.UTC))
         .param("limit", MAX_NOTES)
