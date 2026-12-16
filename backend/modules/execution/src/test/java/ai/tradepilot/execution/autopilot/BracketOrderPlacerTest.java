@@ -309,8 +309,9 @@ class BracketOrderPlacerTest {
 
   /** A placer with this wallet and settings. */
   private BracketOrderPlacer placerWith(WalletEquity wallet, TradingProperties properties) {
-    BracketOrderPlacer configured = new BracketOrderPlacer(
-        exchange, trades, new PositionSizer(), wallet, prices, properties, clock);
+    BracketOrderPlacer configured =
+        new BracketOrderPlacer(
+            exchange, trades, new PositionSizer(), wallet, prices, properties, clock);
     configured.exchangeOwnerId = USER;
     return configured;
   }
@@ -389,14 +390,15 @@ class BracketOrderPlacerTest {
   /** A placer with other settings. */
   private BracketOrderPlacer placerWith(TradingProperties properties) {
     Clock c = Clock.fixed(NOW, ZoneOffset.UTC);
-    BracketOrderPlacer configured = new BracketOrderPlacer(
-        exchange,
-        trades,
-        new PositionSizer(),
-        new WalletEquity(exchange, properties, c),
-        prices,
-        properties,
-        c);
+    BracketOrderPlacer configured =
+        new BracketOrderPlacer(
+            exchange,
+            trades,
+            new PositionSizer(),
+            new WalletEquity(exchange, properties, c),
+            prices,
+            properties,
+            c);
     configured.exchangeOwnerId = USER;
     return configured;
   }
