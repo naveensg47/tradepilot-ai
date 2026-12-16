@@ -101,12 +101,11 @@ public class AccountReport {
    * @return lines in plain words; one line saying why when nothing can be shown
    */
   public List<String> exposure(UUID userId) {
-    if (!exchange.tradingConfigured()) {
-      return List.of("No Delta key is set up, so nothing is open on Delta.");
+    if (accounts.designatedOwner().filter(userId::equals).isEmpty()) {
+      return List.of("Only the designated exchange owner can view Delta exposure.");
     }
-    Optional<UUID> owner = accounts.exchangeAccount();
-    if (owner.isPresent() && !owner.get().equals(userId)) {
-      return List.of("Another account trades with the Delta key.");
+    if (!exchange.tradingConfigured()) {
+      return List.of("No Delta key is set up. Open trades are unknown.");
     }
     List<Position> positions;
     List<ExchangeOrder> orders;
