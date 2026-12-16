@@ -1,13 +1,47 @@
-# ADR-0068: Designated exchange execution owner
+# ADR-0068: Designated exchange owner
 
-Status: Proposed (owner approved design; implementation pending review)
+**Status:** Accepted (2026-12-16). Proposed by ChatGPT (Sprint 01 A1/A13, PR #107); reviewed and
+corrected by Claude; Naveen asked for the fixes and the merge.
 
-Configure `tradepilot.trading.exchange-owner-id` with the UUID of the designated account (environment variable `TRADEPILOT_TRADING_EXCHANGE_OWNER_ID`). Unset denies new exchange placements and emergency exchange actions; personal pause remains available. Existing paper settings are unchanged. Only the designated owner's saved key is selected, independent of trading mode. Existing environment credential fallback remains; the operator must ensure it belongs to the same exchange account. Do not change the designated owner or credentials while exposure exists. Verify existing exposure and configuration offline before deploying. No database migration is required; V37 was reserved but not used.
+## Context
+The app has user accounts, but one Delta key signs every exchange call. Before this change the
+account that happened to be in exchange mode decided whose key signed and who could act, so:
 
-Alternatives: current mode as authority loses ownership on switching to paper; full per-account gateways require a larger redesign. Neither is selected. This PR is a first authorization layer, not proof of complete isolation: existing reconciliation, key mutation and shared controls require review, and emergency closure verification is separate. No live operations authorized.
+- switching to paper and back let ownership move between accounts;
+- any signed-in account could press the kill switch and flatten the shared Delta account, or read
+  the wallet;
+- the newest saved key of *any* account could end up signing orders.
 
-Follow-up: manager and reconciliation are scoped to the configured UUID, including manual closes. Reconciliation remains active in paper mode for existing exposure. Legacy foreign trades require operator reconciliation before rollout. Module tests passed locally, integration validation pending.
+## Decision
+1. **One owner, configured.** `tradepilot.trading.exchange-owner-id`
+   (`TRADEPILOT_TRADING_EXCHANGE_OWNER_ID`) names the only account that may act on the exchange key.
+   It is one value object, `common.exchange.ExchangeOwner`, injected through constructors
+   everywhere (placer, trade manager, manual close, reconciler, kill switch, wallet view, phone
+   commands, saved-key selection), so every path asks the same question.
+2. **Everyone else is paper.** A non-owner's mode reads as PAPER, its kill switch pauses only its
+   own autopilot, and it cannot see the wallet or switch to exchange mode.
+3. **Only the owner's saved key signs.** If it cannot be decrypted, signing stops rather than
+   falling back to `.env`. The owner can change the key only in paper mode with no live trades.
+4. **New orders wait for a clean check.** After start-up, a failed read, an incomplete pass, legacy
+   live trades of another account or an untracked order on Delta, new entries stay off until the
+   next clean reconciliation pass. The pre-trade check is stored with the veto
+   `EXCHANGE_NOT_VERIFIED`, so the record shows why no order was sent.
+5. **Fail loudly, not silently** (added in review). Only the owner's trades are managed and only
+   the owner's panic closes positions. A missing or wrong owner id would therefore leave real
+   exposure unmanaged and the panic button powerless. So start-up stops, with the fix in the
+   message, when an account in exchange mode or with live trades is not the owner. With no owner
+   and a key configured, the panic result says plainly that nothing on the exchange was touched.
 
-The wallet endpoint requires the designated UUID even in paper mode. Ignore stale non-owner exchange modes when sizing. Reject owner key changes during active exchange mode or locally recorded live trades. Unreadable saved credentials block signing. Environment fallback remains for absent keys. This check cannot detect untracked venue exposure or serialize separate server instances.
+## Alternatives considered
+- **Mode as authority (before):** ownership is lost on every switch to paper. Rejected.
+- **Per-account exchange gateways and keys:** the real multi-user answer, but a large redesign of
+  the exchange adapter. Deferred until a second trader exists.
+- **Silently set foreign exchange-mode rows to paper at start-up:** hides a mistyped owner id
+  (the real owner would be switched to paper without notice). Rejected in favour of stopping with
+  a clear message.
 
-New exchange placements require successful reconciliation on this instance. Startup, failed reads, an incomplete pass, foreign live records or orphan orders prevent new entries. This does not authorize auto-closing or reassigning legacy exposure. Verify venue state independently before deployment.
+## Consequences
+- Setup step: put your account id in `.env` (docs/setup/credentials.md section 9).
+- No database migration. Flyway V37 was reserved for this work and is **burned** (never reuse it).
+- This guards one server instance; it does not detect exposure that the app never recorded beyond
+  what reconciliation sees on Delta.

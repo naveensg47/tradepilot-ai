@@ -8,6 +8,7 @@ import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import ai.tradepilot.common.exchange.ExchangeRejectedException;
 import ai.tradepilot.execution.autopilot.LivePriceBook;
 import ai.tradepilot.execution.trade.ExitReason;
@@ -69,8 +70,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class TradeManager {
-  @org.springframework.beans.factory.annotation.Value("${tradepilot.trading.exchange-owner-id:}")
-  UUID exchangeOwnerId;
 
   private static final Logger log = LoggerFactory.getLogger(TradeManager.class);
 
@@ -90,6 +89,7 @@ public class TradeManager {
   private final TradeLock lock;
   private final TradeManagerSettings settings;
   private final Clock clock;
+  private final ExchangeOwner owner;
 
   /** Newest closed candle per instrument and candle size, applied by the loop (trailing stop). */
   private final Map<String, Candle> closedCandles = new ConcurrentHashMap<>();
@@ -108,6 +108,7 @@ public class TradeManager {
    * @param lock lock shared with reconciliation
    * @param settings the rules' numbers
    * @param clock time source
+   * @param owner the account allowed to act on the exchange key (ADR-0068)
    */
   public TradeManager(
       ExchangeGateway exchange,
@@ -116,7 +117,9 @@ public class TradeManager {
       LivePriceBook prices,
       TradeLock lock,
       TradeManagerSettings settings,
-      Clock clock) {
+      Clock clock,
+      ExchangeOwner owner) {
+    this.owner = owner;
     this.exchange = exchange;
     this.trades = trades;
     this.plans = plans;
@@ -169,7 +172,7 @@ public class TradeManager {
   public void manageAll() {
     List<ManagedTrade> open =
         trades.findLive().stream()
-            .filter(t -> t.userId().equals(exchangeOwnerId) && t.status() == TradeStatus.OPEN)
+            .filter(t -> owner.is(t.userId()) && t.status() == TradeStatus.OPEN)
             .toList();
     if (open.isEmpty() || !exchange.tradingConfigured()) {
       return;
@@ -205,7 +208,7 @@ public class TradeManager {
       ManagedTrade t =
           trades
               .find(tradeId)
-              .filter(x -> userId.equals(exchangeOwnerId) && x.userId().equals(userId))
+              .filter(x -> owner.is(userId) && x.userId().equals(userId))
               .orElseThrow(() -> new NoSuchElementException("No such trade"));
       Instant now = clock.instant();
       if (t.status() == TradeStatus.WAITING_FOR_ENTRY && t.exchangeOrderId() != null) {

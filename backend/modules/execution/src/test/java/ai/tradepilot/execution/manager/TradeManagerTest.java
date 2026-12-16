@@ -24,6 +24,7 @@ import ai.tradepilot.common.domain.StopKind;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import ai.tradepilot.common.exchange.ExchangeRejectedException;
 import ai.tradepilot.execution.autopilot.LivePriceBook;
 import ai.tradepilot.execution.trade.ExitReason;
@@ -90,8 +91,8 @@ class TradeManagerTest {
             prices,
             new TradeLock(),
             TradeManagerSettings.defaults(),
-            clock);
-    manager.exchangeOwnerId = USER;
+            clock,
+            ExchangeOwner.of(USER));
   }
 
   @Test

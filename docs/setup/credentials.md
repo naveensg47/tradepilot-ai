@@ -24,6 +24,7 @@ A variable set in the real environment (or in IntelliJ's run configuration) over
 | Phase 3c | Delta India real-market candle history (strategy search) | **No key needed**: history is public and nothing is traded through it. Only the URL is configurable | `DELTA_HISTORY_BASE_URL` (default `https://api.india.delta.exchange`) |
 | Phase 4 | Telegram bot token and your chat id (push alerts) | No: without them no alerts are sent, the rest runs | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
 | Phase 4 | Encryption key for stored secrets (you generate it, no sign-up) | No: without it two-step sign-in and saving the Delta key in Settings are off, the rest runs | `TRADEPILOT_ENCRYPTION_KEY` (old name `TRADEPILOT_2FA_KEY` still works) |
+| Sprint 01 | Exchange owner: your own app account id (no sign-up) | Yes, to send exchange orders or close them with the panic button. Without it everything stays paper | `TRADEPILOT_TRADING_EXCHANGE_OWNER_ID` |
 
 ## 1. Local database (Phase 0)
 Nothing to sign up for. `docker compose up -d` creates database `tradepilot` with user and password
@@ -278,8 +279,25 @@ Nobody issues the key: you generate it yourself.
 
 Rules: never commit the key and **do not change it** once it is in use. With a different key the
 stored secrets cannot be read: app codes stop working (sign in with a recovery code and set it up
-again) and the saved Delta key is ignored, so trading falls back to `.env` (save the key again in
-Settings). Keep the recovery codes somewhere safe and offline.
+again) and the exchange owner's saved Delta key cannot be read, so exchange orders stop until you
+switch to paper, remove it and save it again in Settings (ADR-0068). Keep the recovery codes
+somewhere safe and offline.
+
+## 9. Exchange owner (Sprint 01, ADR-0068)
+Only one app account may act on the Delta key: send and manage orders, see the wallet, change the
+saved key and close everything with the panic button. You name it with your account id.
+
+1. Find your id: in psql (or IntelliJ's database tool) run `SELECT id, email FROM app_user;`.
+2. Put it in the root `.env`: `TRADEPILOT_TRADING_EXCHANGE_OWNER_ID=<that id>` and restart the
+   backend.
+3. Before the first start with this setting, look at Delta (testnet) yourself: open positions and
+   open orders. New exchange orders only start after the app's first clean check of Delta
+   (about 10-30 seconds after start-up); untracked orders or positions keep new orders paused.
+
+The app refuses to start, with this section in the message, when an account in exchange mode or an
+account with live trades is not the owner (otherwise those trades would be left unmanaged and the
+panic button could not close them). Keep the `.env` Delta key (if any) on the same Delta account as
+the key saved in Settings. Do not change the owner while trades are open.
 
 ## Coming in later phases (details added when needed)
 - **AWS** credentials, KMS key and Secrets Manager (deployment and user key encryption).
