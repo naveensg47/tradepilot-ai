@@ -4,6 +4,7 @@ import { fetchPreTradeChecks, requestResume } from '../api/autopilotApi'
 import type { AutopilotStatus, PreTradeCheck } from '../api/autopilotTypes'
 import { TradingModeCard } from '../components/TradingModeCard'
 import { MorningReportCard } from '../components/MorningReportCard'
+import { OpeningBellCard } from '../components/OpeningBellCard'
 import { ScorecardCard } from '../components/ScorecardCard'
 import { WhyNoTradesCard } from '../components/WhyNoTradesCard'
 import { ApiError } from '../api/http'
@@ -15,6 +16,7 @@ import { assetName, formatUsd } from '../lib/decisions'
 import {
   EVENT_LABELS,
   formatClock,
+  goodDayLine,
   lossToday,
   meterFraction,
   STATE_LABELS,
@@ -49,6 +51,7 @@ export function AutopilotPage() {
         {status.data && (
           <div className="space-y-6">
             <TradingModeCard />
+            <OpeningBellCard />
             <WhyNoTradesCard />
           </div>
         )}
@@ -109,6 +112,7 @@ function StatusHero({ status }: { status: AutopilotStatus }) {
             ))}
           </ul>
         )}
+        <GoodDayNote status={status} />
         {status.until && status.state !== 'KILLED' && (
           <p className="text-sm opacity-80">Until {formatClock(status.until, now)}</p>
         )}
@@ -143,6 +147,28 @@ function StatusHero({ status }: { status: AutopilotStatus }) {
       </div>
       <TodayMeters status={status} />
     </section>
+  )
+}
+
+/**
+ * Protect a good day (ADR-0072): what happens once today is up, or that it has happened. Hidden
+ * when the rule is off. Stop mode's lockout already shows as the main status and reason.
+ */
+function GoodDayNote({ status }: { status: AutopilotStatus }) {
+  const line = goodDayLine(status.goodDay, formatUsd)
+  if (!line || (line.protectedNow && status.goodDay?.action === 'STOP')) {
+    return null
+  }
+  return (
+    <p
+      className={
+        line.protectedNow
+          ? 'rounded bg-emerald-500/10 p-2 text-sm text-emerald-200'
+          : 'text-xs opacity-70'
+      }
+    >
+      {line.text}
+    </p>
   )
 }
 

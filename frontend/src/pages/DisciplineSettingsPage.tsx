@@ -15,6 +15,26 @@ import { CALENDAR_ATTRIBUTION, eventSourceLabel } from '../lib/news'
 import { changeEffect, formatClock } from '../lib/discipline'
 
 const SETTINGS_KEY = ['discipline', 'settings'] as const
+
+/** Limits picked from a list instead of typed as a number (ADR-0072). */
+const CHOICES: Readonly<Record<string, { value: string; label: string }[]>> = {
+  goodDayStop: [
+    { value: '0', label: 'Trade at half size' },
+    { value: '1', label: 'Stop for the day' },
+  ],
+}
+
+/** Plain names for limits whose server label is written for the API (ADR-0072). */
+const LABELS: Readonly<Record<string, string>> = {
+  goodDayPct: 'Protect a good day once up (% of balance)',
+  goodDayStop: 'After a good day',
+}
+
+/** Help lines that say more than the allowed range. */
+const HINTS: Readonly<Record<string, string>> = {
+  goodDayPct: '0 to 50; 0 turns it off. Counts profit already banked today.',
+  goodDayStop: 'Half size keeps trading but risks less; stop waits for midnight.',
+}
 const EVENTS_KEY = ['discipline', 'events'] as const
 
 /**
@@ -103,18 +123,33 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
         {effects.map(({ row, effect }) => (
           <div key={row.key} className="flex flex-wrap items-center gap-3 p-3">
             <label htmlFor={row.key} className="min-w-56 flex-1 text-sm text-slate-200">
-              {row.label}
+              {LABELS[row.key] ?? row.label}
               <span className="block text-xs text-slate-500">
-                {row.min} to {row.max}
+                {HINTS[row.key] ?? `${row.min} to ${row.max}`}
               </span>
             </label>
-            <input
-              id={row.key}
-              inputMode="decimal"
-              value={inputs[row.key]}
-              onChange={(e) => setInputs({ ...inputs, [row.key]: e.target.value })}
-              className="w-24 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-right text-sm"
-            />
+            {CHOICES[row.key] ? (
+              <select
+                id={row.key}
+                value={String(Number(inputs[row.key]))}
+                onChange={(e) => setInputs({ ...inputs, [row.key]: e.target.value })}
+                className="w-40 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-sm"
+              >
+                {CHOICES[row.key].map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id={row.key}
+                inputMode="decimal"
+                value={inputs[row.key]}
+                onChange={(e) => setInputs({ ...inputs, [row.key]: e.target.value })}
+                className="w-24 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-right text-sm"
+              />
+            )}
             <span className="w-56 text-xs">
               {effect === 'now' && <span className="text-emerald-300">Stricter: applies now</span>}
               {effect === 'at-reset' && (

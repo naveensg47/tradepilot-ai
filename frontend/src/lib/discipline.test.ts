@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { DisciplineSettingRow } from '../api/autopilotTypes'
-import { changeEffect, formatClock, lossToday, meterFraction, stateTone } from './discipline'
+import {
+  changeEffect,
+  formatClock,
+  goodDayLine,
+  lossToday,
+  meterFraction,
+  stateTone,
+} from './discipline'
 
 /** A "lower is stricter" limit like trades per day, currently 4. */
 const TRADES: DisciplineSettingRow = {
@@ -25,6 +32,14 @@ describe('changeEffect', () => {
     const score = { ...TRADES, value: '60', min: '0', max: '100', stricter: 'HIGHER' as const }
     expect(changeEffect(score, '70')).toBe('now')
     expect(changeEffect(score, '50')).toBe('at-reset')
+  })
+
+  it('treats 0 as off for "protect a good day": on is stricter, off is looser', () => {
+    const good = { ...TRADES, value: '2', min: '0', max: '50', offAtZero: true }
+    expect(changeEffect(good, '1')).toBe('now')
+    expect(changeEffect(good, '3')).toBe('at-reset')
+    expect(changeEffect(good, '0')).toBe('at-reset')
+    expect(changeEffect({ ...good, value: '0' }, '2')).toBe('now')
   })
 
   it('rejects empty and out-of-range input', () => {
@@ -59,5 +74,34 @@ describe('formatClock', () => {
     const midnight = new Date(2026, 11, 9, 0, 0).toISOString()
     expect(formatClock(midnight, now)).toMatch(/00:00 tomorrow$/)
     expect(formatClock(null, now)).toBe('—')
+  })
+})
+
+describe('goodDayLine', () => {
+  const usd = (v: number) => `$${v}`
+  const base = {
+    on: true,
+    target: 200,
+    protectedNow: false,
+    action: 'HALF_SIZE' as const,
+    riskPct: 3,
+  }
+
+  it('explains the rule before it applies, without promising a profit', () => {
+    expect(goodDayLine(base, usd)?.text).toBe(
+      'Once today is up $200, the rest of the day trades at half size.',
+    )
+    expect(goodDayLine({ ...base, action: 'STOP' }, usd)?.text).toMatch(/stops for the day/)
+  })
+
+  it('says what changed once the day is protected', () => {
+    const line = goodDayLine({ ...base, protectedNow: true, riskPct: 1.5 }, usd)
+    expect(line?.protectedNow).toBe(true)
+    expect(line?.text).toMatch(/risk half \(1\.5% each\) until midnight/)
+  })
+
+  it('is hidden when off or on an older server', () => {
+    expect(goodDayLine({ ...base, on: false, target: null }, usd)).toBeNull()
+    expect(goodDayLine(undefined, usd)).toBeNull()
   })
 })

@@ -6,6 +6,7 @@ import type {
   DisciplineSettingsResponse,
   ExchangeAccount,
   KillSummary,
+  OpeningBellResponse,
   PreTradeCheck,
   Trade,
   TradeDetail,
@@ -155,4 +156,9 @@ export function fetchExchangeAccount(): Promise<ExchangeAccount> {
  */
 export function fetchWhyNoTrades(hours = 72): Promise<WhyNoTrades> {
   return getAuthJson<WhyNoTrades>(`${AUTOPILOT_API}/why-no-trades?hours=${hours}`)
+}
+
+/** Today's London and New York opens per instrument, with ranges and setups (ADR-0074). */
+export function fetchOpeningBell(): Promise<OpeningBellResponse> {
+  return getAuthJson<OpeningBellResponse>(`${AUTOPILOT_API}/opening-bell`)
 }
