@@ -85,7 +85,8 @@ public class JdbcDailyReviewRepository implements DailyReviewRepository {
   /** {@inheritDoc} */
   @Override
   public Optional<DailyReview> latest() {
-    return jdbc.sql("SELECT * FROM daily_review WHERE shared_safe ORDER BY review_date DESC LIMIT 1")
+    return jdbc.sql(
+            "SELECT * FROM daily_review WHERE shared_safe ORDER BY review_date DESC LIMIT 1")
         .query(JdbcDailyReviewRepository::map)
         .optional();
   }
