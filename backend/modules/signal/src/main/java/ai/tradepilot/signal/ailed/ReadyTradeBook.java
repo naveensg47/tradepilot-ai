@@ -35,6 +35,14 @@ public class ReadyTradeBook {
   public static final double SAME_LEVEL_ATR = 0.3;
 
   private final Map<String, List<ArmedTrade>> waiting = new ConcurrentHashMap<>();
+
+  /** A fired trade without a decision this long after firing was never acted on (R07). */
+  static final Duration UNACTED_AFTER = Duration.ofMinutes(2);
+
+  /** The note added to such a trade. */
+  static final String UNACTED_NOTE =
+      "Not acted on: the app stopped or failed before checking this trade, so no order was sent.";
+
   private volatile boolean loaded;
 
   /**
@@ -240,5 +248,18 @@ public class ReadyTradeBook {
     }
     loaded = true;
     log.info("Ready trades loaded: {}", waiting.values().stream().mapToInt(List::size).sum());
+    // R07: a trade claimed as fired before a stop or crash, with no decision, gets one clear
+    // ending. It is not fired again: the price that triggered it is old by now.
+    try {
+      int unacted = repository.markUnacted(clock.instant().minus(UNACTED_AFTER), UNACTED_NOTE);
+      if (unacted > 0) {
+        log.warn(
+            "{} ready trade(s) reached their trigger but were never checked (app stopped or"
+                + " failed); marked as not acted on",
+            unacted);
+      }
+    } catch (RuntimeException e) {
+      log.warn("Could not mark ready trades that were never acted on: {}", e.getMessage());
+    }
   }
 }
