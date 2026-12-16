@@ -315,6 +315,24 @@ tradepilot:
       # gold 3 x 2 = 6 points. A closer TP1 is moved out when the final target allows; otherwise the
       # trade is skipped (TARGET_BELOW_COSTS). 0 turns the floor off.
       tp1-cost-multiple: 2
+    # Opening bell (ADR-0070): after each London and New York open, the first 15 minutes on 5m candles
+    # make the opening range; for the next 30 minutes a strong close beyond it (breakout) or a poke
+    # beyond and a strong close back inside (fake-out) makes the AI read the market at once, with
+    # the range and code's suggested plan in its brief. Times are each city's own (DST handled).
+    opening-bell:
+      enabled: ${TRADEPILOT_OPENING_BELL:true}
+      symbols: [XAUTUSD, BTCUSD]
+      range-minutes: 15
+      window-minutes: 30
+      breakout-buffer: 0.1
+      min-body-share: 0.5
+      sessions:
+        - name: London open
+          zone: Europe/London
+          open: "08:00"
+        - name: New York open
+          zone: America/New_York
+          open: "09:30"
     # Entry filters (ADR-0033). Big picture: a scalp is taken only when the 1h and 4h trends both go
     # its way (price and EMA 20 above EMA 50 for up). Every decision still shows the badge.
     # OFF for now (ADR-0033 amendment 2): on real candles for 9-11 Dec 2026 the 1h and 4h trends

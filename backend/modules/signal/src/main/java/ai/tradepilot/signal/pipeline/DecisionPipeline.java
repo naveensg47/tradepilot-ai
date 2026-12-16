@@ -699,7 +699,7 @@ public class DecisionPipeline {
             withBiggerCharts(
                 draft.priceAction == null ? "" : draft.priceAction.describe(),
                 aiLed.biggerCharts(symbol, closeTime)),
-            aiLed.brief(symbol, atr, profile)
+            aiLed.brief(symbol, atr, profile, closeTime)
                 + (scan.isBlank() ? "" : "- code's own scan of this candle: " + scan + "\n"));
     request = request.withMarketInputs(context.marketInputs(symbol));
     JudgeResult result = judge.judge(request);

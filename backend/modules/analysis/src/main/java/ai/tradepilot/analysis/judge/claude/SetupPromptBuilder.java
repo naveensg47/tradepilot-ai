@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 public class SetupPromptBuilder {
 
   /** Version tag of the prompt below; stored with each decision. */
-  public static final String PROMPT_VERSION = "setup-judge-v9";
+  public static final String PROMPT_VERSION = "setup-judge-v10";
 
   private static final String SYSTEM_PROMPT =
       """
@@ -106,6 +106,12 @@ public class SetupPromptBuilder {
         stretched after several big candles, or the bigger size's structure strongly opposes a
         continuation trade. A sweep or a structure turn may go against the recent trend; that is
         its nature, not a reason to reject.
+      - Opening bell: when the brief has an "Opening bell" block, the London or New York open
+        just made a clean breakout of its opening range or a fake-out back inside it. These first
+        minutes move fastest, so a late entry is the usual mistake: trade it now with the plan
+        given or your own adjustment, unless a level is right in the way, the move is already
+        stretched, or high-impact news is minutes away. Label it OPENING_BREAKOUT or
+        OPENING_FAKEOUT.
       - For indicator candidates (and only those) the regime label comes from code and is final. In TRENDING_UP
         consider only LONG; in TRENDING_DOWN only SHORT. In RANGING prefer reversals near the
         range edges (Bollinger %B near 0 or 1, RSI stretched) and avoid the middle of the range.

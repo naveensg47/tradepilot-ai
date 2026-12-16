@@ -14,6 +14,10 @@ public enum SetupType {
   LIQUIDITY_SWEEP,
   /** A broken level retested from the other side and held. */
   BREAK_RETEST,
+  /** A clean breakout of the opening range right after the London or New York open (ADR-0070). */
+  OPENING_BREAKOUT,
+  /** A poke beyond the opening range that closed back inside: trade the other way (ADR-0070). */
+  OPENING_FAKEOUT,
   /** No setup. */
   NONE
 }
