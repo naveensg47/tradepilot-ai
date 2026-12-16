@@ -16,6 +16,7 @@ public interface ExchangeKeyRepository {
 
   /**
    * Returns only the designated owner’s saved key, independent of trading mode.
+   *
    * @return the row, if any
    */
   Optional<ExchangeKey> findActive();

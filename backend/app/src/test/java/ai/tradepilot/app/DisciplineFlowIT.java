@@ -73,7 +73,9 @@ class DisciplineFlowIT {
     mvc.perform(post("/api/v1/autopilot/kill").header("Authorization", bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.failures.length()").value(0))
-        .andExpect(jsonPath("$.resumeInfo").value(org.hamcrest.Matchers.containsString("Personal trading paused")));
+        .andExpect(
+            jsonPath("$.resumeInfo")
+                .value(org.hamcrest.Matchers.containsString("Personal trading paused")));
     mvc.perform(post("/api/v1/autopilot/resume").header("Authorization", bearer))
         .andExpect(status().isAccepted())
         .andExpect(jsonPath("$.state").value("KILLED"))

@@ -127,7 +127,10 @@ public class TradeReconciler {
   /** The body of one pass. */
   private void pass() {
     Optional<UUID> exchangeAccount = accounts.designatedOwner();
-    List<ManagedTrade> live = trades.findLive().stream().filter(t -> exchangeAccount.filter(t.userId()::equals).isPresent()).toList();
+    List<ManagedTrade> live =
+        trades.findLive().stream()
+            .filter(t -> exchangeAccount.filter(t.userId()::equals).isPresent())
+            .toList();
     Set<UUID> users = new LinkedHashSet<>();
     exchangeAccount.ifPresent(users::add);
     live.forEach(t -> users.add(t.userId()));
