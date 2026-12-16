@@ -11,8 +11,12 @@ import static org.mockito.Mockito.when;
 import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.review.ReviewNotes;
 import ai.tradepilot.analysis.review.ReviewWriter;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.signal.decision.DecisionRepository.OutcomeCount;
+import ai.tradepilot.signal.feedback.CallFeedback;
+import ai.tradepilot.signal.feedback.CallFeedbackService;
+import ai.tradepilot.signal.feedback.Verdict;
 import ai.tradepilot.signal.scorecard.CallResult;
 import ai.tradepilot.signal.scorecard.Prediction;
 import ai.tradepilot.signal.scorecard.ScoreLine;
@@ -37,6 +41,8 @@ import org.mockito.ArgumentCaptor;
  */
 class DailyReviewServiceTest {
 
+  private static final java.util.UUID OWNER = java.util.UUID.randomUUID();
+
   static final ZoneId IST = ZoneId.of("Asia/Kolkata");
   static final Instant NOW = Instant.parse("2026-12-12T01:00:00Z");
   static final LocalDate DAY = LocalDate.of(2026, 12, 11);
@@ -45,6 +51,7 @@ class DailyReviewServiceTest {
   private final DecisionRepository decisions = mock(DecisionRepository.class);
   private final ReviewWriter writer = mock(ReviewWriter.class);
   private final StubRepository reviews = new StubRepository();
+  private final CallFeedbackService feedback = mock(CallFeedbackService.class);
   private DailyReviewService service;
 
   @BeforeEach
@@ -56,7 +63,12 @@ class DailyReviewServiceTest {
             writer,
             reviews,
             new ReviewSettings(true, IST, true),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            feedback,
+            (user, from, to) ->
+                List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
+            () -> List.of("Conviction 4-5 only averaged +0.40 R a call over 9 calls."),
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            ExchangeOwner.of(OWNER));
     List<Prediction> calls =
         List.of(
             call("2026-12-11T18:45:00Z", "LONG", CallResult.WIN, "12"), // Dec 12 IST: not counted
@@ -101,7 +113,33 @@ class DailyReviewServiceTest {
         .contains("XAUTUSD: 2 calls, 1 won, 1 lost")
         .contains("XAUTUSD NO_SETUP: 40")
         .contains("15:30 XAUTUSD LONG")
-        .doesNotContain("CPI spike", "Conviction 4-5");
+        .contains("journal notes on trades")
+        .contains("- BTCUSD LONG closed -12.40: stopped by the CPI spike [news]")
+        .contains("Patterns over the last two weeks")
+        .contains("- Conviction 4-5 only averaged +0.40 R a call over 9 calls.");
+  }
+
+  @Test
+  void withoutAnExchangeOwnerNoPrivateInputIsRead() {
+    DailyReviewService noOwner =
+        new DailyReviewService(
+            scorecard,
+            decisions,
+            writer,
+            reviews,
+            new ReviewSettings(true, IST, true),
+            feedback,
+            (user, from, to) ->
+                List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
+            () -> List.of("Conviction 4-5 only averaged +0.40 R a call over 9 calls."),
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            ExchangeOwner.none());
+    when(writer.write(anyString())).thenReturn(ReviewNotes.unavailable("off", null));
+
+    DailyReview r = noOwner.review(DAY);
+
+    assertThat(r.facts()).doesNotContain("CPI spike", "Conviction 4-5");
+    verify(feedback, never()).forReview(any(), any());
   }
 
   @Test
@@ -123,13 +161,30 @@ class DailyReviewServiceTest {
   }
 
   @Test
-  void privateFeedbackIsExcludedFromSharedReviews() {
+  void theTradersFeedbackIsInTheFactsAndInTheCodeNotes() {
+    CallFeedback flagged =
+        new CallFeedback(
+            3L,
+            "XAUTUSD",
+            Instant.parse("2026-12-11T08:00:00Z"),
+            "SIGNAL",
+            "SHORT",
+            "SWEEP",
+            Verdict.BAD,
+            "Shorted straight into the 3,684 support",
+            NOW,
+            NOW);
+    when(feedback.forReview(Instant.parse("2026-12-10T18:30:00Z"), NOW))
+        .thenReturn(List.of(flagged));
     when(writer.write(anyString())).thenReturn(ReviewNotes.unavailable("off", null));
 
     DailyReview r = service.review(DAY);
 
-    assertThat(r.facts()).doesNotContain("Shorted straight", "CPI spike");
-    assertThat(r.lessons().toString()).doesNotContain("Shorted straight");
+    assertThat(r.facts())
+        .contains("The trader's own feedback on your reads")
+        .contains("Fri Dec 11 13:30 XAUTUSD SHORT SWEEP: thumbs down - Shorted straight into");
+    assertThat(r.lessons().get(0))
+        .isEqualTo("The trader flagged a XAUTUSD call: Shorted straight into the 3,684 support");
   }
 
   @Test
@@ -155,7 +210,12 @@ class DailyReviewServiceTest {
             writer,
             reviews,
             new ReviewSettings(true, IST, false),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            feedback,
+            (user, from, to) ->
+                List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
+            () -> List.of("Conviction 4-5 only averaged +0.40 R a call over 9 calls."),
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            ExchangeOwner.of(OWNER));
     assertThat(off.latestForReads()).isEmpty();
     verify(decisions, never()).countOutcomes(any());
   }

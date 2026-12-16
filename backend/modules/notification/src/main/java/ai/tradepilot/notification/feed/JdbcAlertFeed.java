@@ -170,7 +170,7 @@ public class JdbcAlertFeed implements AlertFeed {
   @Override
   public List<ReviewRow> reviews(Cursor after, int limit) {
     return jdbc.sql(
-            "SELECT id, review_date, report FROM daily_review WHERE shared_safe AND id > :after"
+            "SELECT id, review_date, report FROM daily_review WHERE id > :after"
                 + " ORDER BY id LIMIT :limit")
         .param("after", after.lastId())
         .param("limit", limit)

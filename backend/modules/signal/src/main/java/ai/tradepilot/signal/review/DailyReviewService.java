@@ -3,8 +3,11 @@ package ai.tradepilot.signal.review;
 import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.review.ReviewNotes;
 import ai.tradepilot.analysis.review.ReviewWriter;
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.signal.decision.DecisionRepository.OutcomeCount;
+import ai.tradepilot.signal.feedback.CallFeedback;
+import ai.tradepilot.signal.feedback.CallFeedbackService;
 import ai.tradepilot.signal.scorecard.Prediction;
 import ai.tradepilot.signal.scorecard.ScoreLine;
 import ai.tradepilot.signal.scorecard.ScorecardService;
@@ -14,6 +17,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -37,7 +41,11 @@ public class DailyReviewService {
   private final ReviewWriter writer;
   private final DailyReviewRepository reviews;
   private final ReviewSettings settings;
+  private final CallFeedbackService feedback;
+  private final TraderTradeNotes tradeNotes;
+  private final ReviewPatterns patterns;
   private final Clock clock;
+  private final ExchangeOwner owner;
 
   /**
    * @param scorecard calls and their results (ADR-0036)
@@ -45,7 +53,11 @@ public class DailyReviewService {
    * @param writer the AI that writes the lessons
    * @param reviews stored reviews
    * @param settings time zone and switches
+   * @param feedback the trader's feedback on calls (ADR-0046)
+   * @param tradeNotes the trader's journal notes on trades (ADR-0056)
+   * @param patterns what the "what if" report found over the last weeks (ADR-0058)
    * @param clock time source
+   * @param owner whose private inputs the review may read (ADR-0071)
    */
   public DailyReviewService(
       ScorecardService scorecard,
@@ -53,12 +65,20 @@ public class DailyReviewService {
       ReviewWriter writer,
       DailyReviewRepository reviews,
       ReviewSettings settings,
-      Clock clock) {
+      CallFeedbackService feedback,
+      TraderTradeNotes tradeNotes,
+      ReviewPatterns patterns,
+      Clock clock,
+      ExchangeOwner owner) {
+    this.owner = owner;
     this.scorecard = scorecard;
     this.decisions = decisions;
     this.writer = writer;
     this.reviews = reviews;
     this.settings = settings;
+    this.feedback = feedback;
+    this.tradeNotes = tradeNotes;
+    this.patterns = patterns;
     this.clock = clock;
   }
 
@@ -107,13 +127,30 @@ public class DailyReviewService {
             .filter(r -> r.reviewDate().isBefore(day))
             .map(DailyReview::lessons)
             .orElse(List.of());
-    // This report and its lessons are shared across accounts.
-    String facts = ReviewFacts.facts(day, zone, calls, skips, earlier, List.of());
-    log.info("Shared review of {}: {} calls, {} outcome rows", day, calls.size(), skips.size());
+    // The trader's own inputs (thumbs, journal notes, what-if findings) teach the review, but only
+    // the exchange owner's: they steer the AI that trades the owner's key, and only the owner sees
+    // the review (ADR-0071). With no owner configured the review uses calls and outcomes only.
+    Optional<UUID> trader = owner.id();
+    List<CallFeedback> traderNotes =
+        trader.isPresent() ? feedback.forReview(start, clock.instant()) : List.of();
+    List<String> journal =
+        trader.map(u -> tradeNotes.linesBetween(u, start, clock.instant())).orElse(List.of());
+    String facts =
+        ReviewFacts.facts(day, zone, calls, skips, earlier, traderNotes)
+            + ReviewFacts.journal(journal)
+            + ReviewFacts.patterns(trader.isPresent() ? patterns() : List.of());
+    log.info(
+        "Nightly review of {}: {} call(s), {} read outcome row(s), {} trader feedback,"
+            + " {} journal note(s); asking the AI for lessons",
+        day,
+        calls.size(),
+        skips.size(),
+        traderNotes.size(),
+        journal.size());
     ReviewNotes notes = writer.write(facts);
     boolean byAi = notes.written() && !notes.lessons().isEmpty();
     List<String> lessons =
-        byAi ? notes.lessons() : ReviewFacts.codeLessons(calls, skips, List.of());
+        byAi ? notes.lessons() : ReviewFacts.codeLessons(calls, skips, traderNotes);
     if (!byAi) {
       log.warn(
           "Nightly review of {} written without the AI: {}",
@@ -173,6 +210,16 @@ public class DailyReviewService {
     } catch (RuntimeException e) {
       log.warn("Latest review unavailable for the AI: {}", e.getMessage());
       return Optional.empty();
+    }
+  }
+
+  /** The "what if" findings; a failure there must never stop the review. */
+  private List<String> patterns() {
+    try {
+      return patterns.findingsForReview();
+    } catch (RuntimeException e) {
+      log.warn("What-if findings unavailable for the review: {}", e.getMessage());
+      return List.of();
     }
   }
 }

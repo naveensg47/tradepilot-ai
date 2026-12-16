@@ -36,10 +36,10 @@ public class JdbcDailyReviewRepository implements DailyReviewRepository {
                 """
                 INSERT INTO daily_review (review_date, zone, window_start, window_end, calls, wins,
                     losses, net_points, summary, lessons, lessons_by_ai, report, facts, ai_model,
-                    ai_input_tokens, ai_output_tokens, created_at, shared_safe)
+                    ai_input_tokens, ai_output_tokens, created_at)
                 VALUES (:day, :zone, :start, :end, :calls, :wins, :losses, :net, :summary,
-                    :lessons, :byAi, :report, :facts, :model, :input, :output, :created, TRUE)
-                ON CONFLICT (review_date) DO UPDATE SET shared_safe = TRUE, zone = EXCLUDED.zone,
+                    :lessons, :byAi, :report, :facts, :model, :input, :output, :created)
+                ON CONFLICT (review_date) DO UPDATE SET zone = EXCLUDED.zone,
                     window_start = EXCLUDED.window_start, window_end = EXCLUDED.window_end,
                     calls = EXCLUDED.calls, wins = EXCLUDED.wins, losses = EXCLUDED.losses,
                     net_points = EXCLUDED.net_points, summary = EXCLUDED.summary,
@@ -76,7 +76,7 @@ public class JdbcDailyReviewRepository implements DailyReviewRepository {
   /** {@inheritDoc} */
   @Override
   public Optional<DailyReview> find(LocalDate day) {
-    return jdbc.sql("SELECT * FROM daily_review WHERE shared_safe AND review_date = :day")
+    return jdbc.sql("SELECT * FROM daily_review WHERE review_date = :day")
         .param("day", day)
         .query(JdbcDailyReviewRepository::map)
         .optional();
@@ -85,8 +85,7 @@ public class JdbcDailyReviewRepository implements DailyReviewRepository {
   /** {@inheritDoc} */
   @Override
   public Optional<DailyReview> latest() {
-    return jdbc.sql(
-            "SELECT * FROM daily_review WHERE shared_safe ORDER BY review_date DESC LIMIT 1")
+    return jdbc.sql("SELECT * FROM daily_review ORDER BY review_date DESC LIMIT 1")
         .query(JdbcDailyReviewRepository::map)
         .optional();
   }
