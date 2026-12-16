@@ -34,8 +34,8 @@ _Checked against `master` on 2026-12-15._
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | backend/account-execution-scope | Sprint 01 A1/A13: execution authority, risk emergency authorization, user credential ownership | 0068 | V37 (reserved; use only if needed) | open (PR #107) |
 | ChatGPT | backend/emergency-verification | A5 | 0069 | V38 reserved | open (PR #108) |
-| ChatGPT | frontend/session-isolation | H5/M3 | 0070 | V39 reserved | open (PR #108) |
-| ChatGPT | backend/private-review-isolation | A10 | 0071 | V40 | open (PR #108) |
+| ChatGPT | frontend/session-isolation | H5/M3 | 0070 | V39 reserved | open (PR #109) |
+| ChatGPT | backend/private-review-isolation | A10 | 0071 | V40 | open (PR #110) |
 
 ## Done (recent)
 
