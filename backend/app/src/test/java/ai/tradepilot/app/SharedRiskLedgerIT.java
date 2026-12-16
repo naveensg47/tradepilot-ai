@@ -1,6 +1,7 @@
 package ai.tradepilot.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -50,6 +52,23 @@ class SharedRiskLedgerIT {
   }
 
   /** A decision, its passed check and an open gold sell risking 1.5%. */
+  /** The database keeps one live trade per account and market (V42, ADR-0075). */
+  @Test
+  void aSecondLiveTradeInTheSameMarketIsRefused() throws Exception {
+    UUID user = me(signUp("one-per-market@example.com"));
+    openTrade(user, 9402);
+    assertThatThrownBy(() -> openTrade(user, 9403)).isInstanceOf(DuplicateKeyException.class);
+    jdbc.update(
+        "UPDATE trade SET status = 'CLOSED', exit_reason = 'MANUAL', closed_at = now()"
+            + " WHERE client_order_id LIKE 'sr-%'");
+    // Once the first is closed, a new trade in that market is fine.
+    openTrade(user, 9404);
+    jdbc.update(
+        "UPDATE trade SET status = 'CLOSED', exit_reason = 'MANUAL', closed_at = now()"
+            + " WHERE client_order_id LIKE 'sr-%'");
+    jdbc.update("UPDATE refresh_token SET revoked_at = now() WHERE user_id = ?", user);
+  }
+
   private void openTrade(UUID user, long decisionId) {
     jdbc.update(
         "INSERT INTO analysis_run (id, symbol, timeframe, candle_open_time, decided_at,"

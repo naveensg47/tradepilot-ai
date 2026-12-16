@@ -466,6 +466,7 @@ class BracketOrderPlacerTest {
         false,
         d.maxPriceGapPct(),
         d.balanceFallbackFor(),
-        d.marginUse());
+        d.marginUse(),
+        d.entryLockWait());
   }
 }

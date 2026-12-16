@@ -29,6 +29,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -187,7 +188,18 @@ public class BracketOrderPlacer {
             null,
             null,
             now);
-    Optional<ManagedTrade> saved = trades.insert(draft);
+    Optional<ManagedTrade> saved;
+    try {
+      saved = trades.insert(draft);
+    } catch (DuplicateKeyException e) {
+      // The database keeps one live trade per account and market (V42, ADR-0075).
+      log.warn(
+          "Check {}: user {} already has a live {} trade; not sending another",
+          checkId,
+          userId,
+          decision.symbol());
+      return Optional.empty();
+    }
     if (saved.isEmpty()) {
       log.info("Check {} already has a trade; not sending it again", checkId);
       return Optional.empty();
