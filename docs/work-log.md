@@ -23,22 +23,22 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0072 |
-| Flyway migration | V41 |
+| ADR | 0075 |
+| Flyway migration | V42 |
 
-_Checked against `master` on 2026-12-15._
+_Checked against `master` and open PRs #111/#112 (Claude holds ADR 0072-0074, V41) on 2026-12-16._
+**Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
+runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/account-execution-scope | Sprint 01 A1/A13: execution authority, risk emergency authorization, user credential ownership | 0068 | V37 (reserved; use only if needed) | open (PR #107) |
-| ChatGPT | backend/emergency-verification | A5 | 0069 | V38 reserved | open (PR #108) |
-| ChatGPT | frontend/session-isolation | H5/M3 | 0070 | V39 reserved | open (PR #109) |
-| ChatGPT | backend/private-review-isolation | A10 | 0071 | V40 | open (PR #110) |
+| Claude | `backend/opening-bell-good-day-swing-trail`, `frontend/opening-bell-good-day` | Protect a good day (risk/discipline), swing-point trailing stop (execution/manager), opening-bell setup (signal/openingbell, AI read) | 0072, 0073, 0074 | V41 | open (PR #111 backend) |
 
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-16 | ChatGPT, fixes by Claude | Sprint 01: designated exchange owner + start-up check (ADR-0068), verified panic closure + kill gate (ADR-0069), one identity per browser session (ADR-0070), owner-only private review inputs (ADR-0071). No migration. | #107, #108, #109, #110 |
 | 2026-12-15 | ChatGPT plan / Claude | Sprint 00 baseline validation (no code changes). Sprint 01 not started. | none |
