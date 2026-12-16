@@ -32,7 +32,7 @@ _Checked against `master` on 2026-12-16._
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| Claude | `backend/opening-bell-good-day-swing-trail`, `frontend/opening-bell-good-day` | Protect a good day (risk/discipline), swing-point trailing stop (execution/manager), opening-bell setup (signal/openingbell, AI read) | 0068, 0069, 0070 | V37 | in progress |
+| Claude | `backend/opening-bell-good-day-swing-trail`, `frontend/opening-bell-good-day` | Protect a good day (risk/discipline), swing-point trailing stop (execution/manager), opening-bell setup (signal/openingbell, AI read) | 0068, 0069, 0070 | V37 | open (backend PR) |
 
 ## Done (recent)
 

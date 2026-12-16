@@ -1560,6 +1560,26 @@
             },
             "description": "Switches the weekend pause on (true) or off (false). Takes effect at the next candle close."
           }
+        },
+        {
+          "name": "Opening bell today",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/opening-bell",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "opening-bell"
+              ]
+            },
+            "description": "Today's London and New York opens per instrument: phase, opening range and breakouts or fake-outs found (ADR-0070)."
+          }
         }
       ]
     },
