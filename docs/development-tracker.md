@@ -21,7 +21,7 @@ Owners: **R-thread** = the Claude thread "Build the development requirements roa
 | IR-12 | HIGH | Credential transitions keep owner/credential identity | PR OPEN | R-thread | none | backend/key-change-guard #125 | One advisory lock for key change and switch to exchange (ADR-0057 am. 1); CredentialChangeLockIT 3/3, backend 865/865 | Key rotation refused with open exposure; fail-closed decrypt kept |
 | IR-14 | HIGH | Final admission fence before send/retry | PR OPEN | R-thread, #121 (ADR-0077) | IR-01 | Full backend 872/872; fence tests for good day, sleep, lock, kill, stale, own row; placer fail-closed | Instrument/wallet reads after the fence remain a small window | Good-day/sleep/kill changes between prepare and send veto the send |
 | IR-13 | HIGH | Emergency lifecycle never labels unknown as flat | PR OPEN | R-thread | none | backend/emergency-unknown-state #124 | Must keep ADR-0069 bounded retry | Late fill / cancel ambiguity / unreadable snapshot stay "unknown" |
-| IR-02 | HIGH | AI provenance for review lessons | NOT STARTED | R-thread | R03 | | ADR-0071 keeps owner lessons in shared reads; only provenance checks are in scope | Owner replacement does not reuse the old owner's lessons |
+| IR-02 | HIGH | AI provenance for review lessons | PR OPEN | R-thread | R03 | backend/review-lesson-provenance #128 (V43) | Provenance stamped per review; legacy rows claimed once (claim-legacy flag); ReviewProvenanceIT, backend 866 | Owner replacement does not reuse the old owner's lessons |
 | IR-04 | HIGH | Session response fencing after body decode | MERGED | V-thread, #119 | none | See #119 | | A-to-B during decode never shows A's data |
 | IR-10 | HIGH | Re-entry plans go to the originating account only | PR OPEN | R-thread, #123 (ADR-0060 amendment) | IR-01 | Full backend 865/865; PreTradeCheckRunnerAudienceTest, PrivateReEntryIT | Telegram routing per account is R13 | Two-account fixture: re-entry checked only for the stopped trade's owner |
 | IR-17 | MEDIUM | Mode-aware discipline (paper vs exchange P&L) | PR OPEN | R-thread, #120 (ADR-0076) | Naveen decided 16 Dec: separate per mode | Full backend 865/865; AutopilotTradeLedgerTest | Counts/streak/open trades stay combined; triggered protections hold across a switch | Owner decision recorded, then separate or combined ledgers tested |
@@ -67,8 +67,9 @@ or enable exchange trading.
 ## Next executable action
 
 1. Naveen reviews and merges PRs #115/#116 (grade + this tracker), #118 (Telegram), #120 (profit per
-   mode, good day), #121/#122 (fence, zero risk), #123 (private re-entry), #124 (panic keeps stops on unclosed positions, names unconfirmed entries), #125 (key change lock), #126 (replay decimals), #127 (opening bell missing bars). Merge #115 first: the
+   mode, good day), #121/#122 (fence, zero risk), #123 (private re-entry), #124 (panic keeps stops on unclosed positions, names unconfirmed entries), #125 (key change lock), #126 (replay decimals), #127 (opening bell missing bars), #128 (review provenance, V43). Merge #115 first: the
    others only touch the work-log rows, which may need a one-line merge.
-2. R-thread next: IR-02 provenance, IR-16 policy parity, then R04+.
-3. Migrations: next free V43. Durable Telegram receipts (IR-07) and a widened setup-grade
+2. R-thread next: R04 settings lifecycle, R05 durable intents, R06 fill accounting; IR-16 policy
+   parity waits for R12.
+3. Migrations: V43 held by #128; next free V44. Durable Telegram receipts (IR-07) and a widened setup-grade
    constraint (IR-08) are candidate follow-ups that need one.
