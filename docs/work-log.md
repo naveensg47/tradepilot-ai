@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| Claude | `claude/project-thread-7ganjo` | Sprint 01.1 fixes: one entry at a time per account + one live trade per market (execution/precheck, V42), future-dated signals (risk/PreTradeGate), swing gap (execution/manager); then sign-out during decode + opening-bell wording (frontend) | 0075 | V42 | in progress |
+| Claude | `claude/project-thread-7ganjo` | Sprint 01.1 fixes: one entry at a time per account + one live trade per market (execution/precheck, V42), future-dated signals (risk/PreTradeGate), swing gap (execution/manager); then sign-out during decode + opening-bell wording (frontend) | 0075 | V42 | open (PR #117 backend) |
 
 ## Done (recent)
 
