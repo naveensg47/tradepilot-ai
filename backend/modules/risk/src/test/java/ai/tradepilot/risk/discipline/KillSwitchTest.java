@@ -45,6 +45,20 @@ class KillSwitchTest extends DisciplineFixture {
   }
 
   @Test
+  void lateFillAfterFirstFlatReadRequiresAttentionWithoutAnotherOrder() {
+    when(exchange.getPositions())
+        .thenReturn(List.of())
+        .thenReturn(List.of())
+        .thenReturn(List.of(new Position("BTCUSD", 3, new BigDecimal("96000"))));
+    KillSummary result = killSwitch.kill(USER);
+    assertThat(result.failures())
+        .containsExactly("Positions remain open. Check the exchange immediately.");
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never())
+        .placeOrder(org.mockito.ArgumentMatchers.any());
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.KILLED);
+  }
+
+  @Test
   void failedFinalSnapshotDoesNotReportAnAcknowledgedClose() {
     when(exchange.getPositions())
         .thenReturn(List.of(new Position("BTCUSD", 3, new BigDecimal("96000"))))

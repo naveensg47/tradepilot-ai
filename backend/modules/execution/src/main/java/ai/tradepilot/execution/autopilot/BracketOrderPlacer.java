@@ -12,6 +12,7 @@ import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeEventType;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.risk.discipline.ExchangeSyncStatus;
 import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.risk.sizing.PositionSizer;
 import ai.tradepilot.signal.decision.Decision;
@@ -54,6 +55,7 @@ public class BracketOrderPlacer {
   private static final Logger log = LoggerFactory.getLogger(BracketOrderPlacer.class);
 
   private final ExchangeGateway exchange;
+  private final ExchangeSyncStatus sync;
   private final TradeRepository trades;
   private final PositionSizer sizer;
   private final WalletEquity wallet;
@@ -75,6 +77,7 @@ public class BracketOrderPlacer {
    */
   public BracketOrderPlacer(
       ExchangeGateway exchange,
+      ExchangeSyncStatus sync,
       TradeRepository trades,
       PositionSizer sizer,
       WalletEquity wallet,
@@ -82,6 +85,7 @@ public class BracketOrderPlacer {
       TradingProperties properties,
       Clock clock) {
     this.exchange = exchange;
+    this.sync = sync;
     this.trades = trades;
     this.sizer = sizer;
     this.wallet = wallet;
@@ -115,6 +119,10 @@ public class BracketOrderPlacer {
       Decision decision, long checkId, UUID userId, BigDecimal riskPct, BigDecimal maxLeverage) {
     if (!userId.equals(exchangeOwnerId)) {
       log.warn("Exchange placement refused for non-owner {}", userId);
+      return Optional.empty();
+    }
+    if (!sync.readyForEntry(userId)) {
+      log.warn("Waiting for clean owner reconciliation before exchange placement");
       return Optional.empty();
     }
     TradeSignal signal = decision.signal();
