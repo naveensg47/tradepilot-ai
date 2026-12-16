@@ -57,7 +57,7 @@ public class TradingAccountService {
    * @return its mode, paper by default
    */
   public TradingMode modeOf(UUID userId) {
-    return repository.modeOf(userId);
+    return userId.equals(exchangeOwnerId) ? repository.modeOf(userId) : TradingMode.PAPER;
   }
 
   /**

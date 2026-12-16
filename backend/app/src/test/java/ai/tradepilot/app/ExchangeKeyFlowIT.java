@@ -95,6 +95,12 @@ class ExchangeKeyFlowIT {
         .andExpect(jsonPath("$.code").value("REFUSED"));
     assertThat(deltaKeys.current().apiKey()).isEqualTo(KEY);
 
+    jdbc.sql("INSERT INTO trading_account (user_id, mode, changed_at) SELECT id, 'EXCHANGE', now() FROM app_user WHERE email = 'keys@example.com'").update();
+    mvc.perform(delete(PATH).header("Authorization", bearer))
+        .andExpect(jsonPath("$.code").value("UNAVAILABLE"));
+    assertThat(deltaKeys.current().apiKey()).isEqualTo(KEY);
+    jdbc.sql("UPDATE trading_account SET mode = 'PAPER' WHERE user_id = '00000000-0000-0000-0000-000000000001'").update();
+
     mvc.perform(delete(PATH).header("Authorization", bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.saved").value(false));
