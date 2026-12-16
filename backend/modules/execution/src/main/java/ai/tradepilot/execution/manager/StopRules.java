@@ -4,6 +4,7 @@ import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Direction;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -84,7 +85,8 @@ public final class StopRules {
    * The swing stop (ADR-0073): just beyond the newest confirmed swing low for a long (swing high
    * for a short) in the candles given. A candle is a swing low when its low is below the lows of
    * the {@code strength} candles on each side (ties are not swings), so the newest {@code strength}
-   * candles can never be one yet. Rounded to the tick on the loose side.
+   * candles can never be one yet. A pivot whose neighbours are not back-to-back candles (a feed
+   * gap) is not a swing. Rounded to the tick on the loose side.
    *
    * @param direction long or short
    * @param candles recent candles, oldest first
@@ -97,6 +99,9 @@ public final class StopRules {
       Direction direction, List<Candle> candles, int strength, BigDecimal buffer, BigDecimal tick) {
     boolean isLong = direction == Direction.LONG;
     for (int i = candles.size() - 1 - strength; i >= strength; i--) {
+      if (!contiguous(candles, i - strength, i + strength)) {
+        continue;
+      }
       BigDecimal pivot = isLong ? candles.get(i).low() : candles.get(i).high();
       boolean swing = true;
       for (int k = 1; k <= strength && swing; k++) {
@@ -110,6 +115,21 @@ public final class StopRules {
       }
     }
     return null;
+  }
+
+  /**
+   * {@code true} when the candles from {@code from} to {@code to} follow each other with no candle
+   * missing, so a swing is judged on the time span it claims (a feed gap would stretch it).
+   */
+  private static boolean contiguous(List<Candle> candles, int from, int to) {
+    for (int j = from + 1; j <= to; j++) {
+      Candle previous = candles.get(j - 1);
+      Instant expected = previous.openTime().plus(previous.timeframe().duration());
+      if (!candles.get(j).openTime().equals(expected)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** {@code true} when the pivot is strictly below a neighbour's low (long) or above its high. */

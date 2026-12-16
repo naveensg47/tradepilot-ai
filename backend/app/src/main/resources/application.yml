@@ -479,6 +479,9 @@ tradepilot:
     # over max-price-gap-pct means the testnet is not following the market: the trade is skipped.
     align-to-exchange-price: true
     max-price-gap-pct: 0.5
+    # One entry at a time per account (ADR-0075): a new entry waits this long for the previous
+    # entry's check and order to finish, then is skipped (its signal would be stale by then).
+    entry-lock-wait: 30s
     # Trade manager (ADR-0026): runs each open trade to its exit. Stops only ever tighten.
     manager:
       enabled: true
