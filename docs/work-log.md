@@ -35,6 +35,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, this PR |
+| 2026-12-16 | Claude | R04 settings lifecycle: saving one discipline limit keeps other limits' waiting changes (form starts at the configured value, sends only changed rows); counts refuse fractions in the form too (`whole` in the settings API) | this PR + frontend PR |
 
 ## Done (recent)
 
