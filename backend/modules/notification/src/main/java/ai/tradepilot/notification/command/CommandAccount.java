@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Which app account a phone command acts on. The bot has one chat (ADR-0050), and Phase 4 still
- * trades one exchange key, so the answer is: the account that sends orders to Delta; failing that,
+ * trades one exchange key, so the answer is: the designated exchange owner; failing that,
  * the only account there is. With several accounts and none on Delta the bot cannot tell, and says
  * so instead of guessing.
  */
@@ -33,7 +33,7 @@ public class CommandAccount {
    * @return the account to act on, if it is clear which one
    */
   public Optional<UUID> resolve() {
-    Optional<UUID> onDelta = accounts.exchangeAccount();
+    Optional<UUID> onDelta = accounts.designatedOwner();
     if (onDelta.isPresent()) {
       return onDelta;
     }

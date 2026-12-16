@@ -40,7 +40,7 @@ class AccountReportTest {
   void setUp() {
     when(exchange.tradingConfigured()).thenReturn(true);
     when(exchange.isTestnet()).thenReturn(true);
-    when(accounts.exchangeAccount()).thenReturn(Optional.of(USER));
+    when(accounts.designatedOwner()).thenReturn(Optional.of(USER));
     when(accounts.modeOf(USER)).thenReturn(TradingMode.EXCHANGE);
     report =
         new AccountReport(
@@ -50,6 +50,13 @@ class AccountReportTest {
             prices,
             TestSettings.settings(),
             Clock.fixed(NOW, ZoneOffset.UTC));
+  }
+
+  @Test
+  void missingOwnerCannotReadDelta() {
+    when(accounts.designatedOwner()).thenReturn(Optional.empty());
+    assertThat(report.exposure(USER).getFirst()).contains("designated exchange owner");
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).getPositions();
   }
 
   @Test
@@ -100,7 +107,7 @@ class AccountReportTest {
 
     assertThat(text)
         .contains(
-            "Everything stopped at 15:30 IST",
+            "Autopilot paused at 15:30 IST",
             "Closed: XAUTUSD long 3 contracts",
             "Cancelled: 2 order(s)",
             "Check Delta now",
