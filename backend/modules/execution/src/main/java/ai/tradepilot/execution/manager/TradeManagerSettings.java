@@ -28,8 +28,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param pendingGiveUpAfter an order whose answer was lost and that the exchange still does not
  *     know after this long never reached it
  * @param swingTrail after target 1, hang the stop under each new swing low (above each swing high
- *     on a short) of {@code swingTimeframe} candles instead of a fixed ATR distance (ADR-0073);
- *     the ATR trail is the fallback while no swing has formed
+ *     on a short) of {@code swingTimeframe} candles instead of a fixed ATR distance (ADR-0073); the
+ *     ATR trail is the fallback while no swing has formed
  * @param swingTimeframe candle size whose swings the stop follows, for example {@code 5m}
  * @param swingStrength a swing low is lower than this many candles on each side
  * @param swingBufferAtr the stop sits this many ATRs beyond the swing, so a wick to the exact low

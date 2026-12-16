@@ -203,7 +203,8 @@ public class DisciplineEngine {
     boolean goodDay =
         goodDayTarget != null
             && (DisciplineRules.goodDayReached(pnlToday, goodDayTarget)
-                || repository.hasEventSince(user, DisciplineEventType.GOOD_DAY_PROTECTED, lastReset));
+                || repository.hasEventSince(
+                    user, DisciplineEventType.GOOD_DAY_PROTECTED, lastReset));
     boolean goodDayStop = goodDay && s.goodDayStops();
 
     Map<DisciplineState, Reason> reasons = new EnumMap<>(DisciplineState.class);
@@ -268,7 +269,8 @@ public class DisciplineEngine {
               cooldownUntil));
     }
 
-    // A good day kept trading at half size (ADR-0072); applied after the sleep overlay, so asleep on
+    // A good day kept trading at half size (ADR-0072); applied after the sleep overlay, so asleep
+    // on
     // a good day is a quarter of the trader's risk.
     DisciplineSettings inForce = goodDay && !goodDayStop ? DisciplineRules.halfSize(s) : s;
     DisciplineState state =
@@ -320,8 +322,7 @@ public class DisciplineEngine {
             .formatted(
                 money(status.goodDay().target()),
                 status.settings().riskPct().stripTrailingZeros().toPlainString());
-    repository.append(
-        event(user, DisciplineEventType.GOOD_DAY_PROTECTED, "GOOD_DAY", detail, now));
+    repository.append(event(user, DisciplineEventType.GOOD_DAY_PROTECTED, "GOOD_DAY", detail, now));
     log.info("User {}: good day protected, half size until midnight: {}", user, detail);
   }
 

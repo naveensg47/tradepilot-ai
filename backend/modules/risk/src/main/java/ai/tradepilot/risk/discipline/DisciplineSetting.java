@@ -40,14 +40,25 @@ public enum DisciplineSetting {
    * value; otherwise a lower value is stricter (protection starts sooner).
    */
   GOOD_DAY_PCT(
-      "goodDayPct", "Protect a good day once up (% of balance, 0 = off)", false, "2", "0", "50",
-      false, true),
+      "goodDayPct",
+      "Protect a good day once up (% of balance, 0 = off)",
+      false,
+      "2",
+      "0",
+      "50",
+      false,
+      true),
   /**
    * What protecting a good day does (ADR-0072): 0 = keep trading at half size, 1 = stop new trades
    * until midnight. Stopping is stricter.
    */
   GOOD_DAY_STOP(
-      "goodDayStop", "After a good day: 0 = half size, 1 = stop for the day", true, "0", "0", "1",
+      "goodDayStop",
+      "After a good day: 0 = half size, 1 = stop for the day",
+      true,
+      "0",
+      "0",
+      "1",
       true);
 
   private final String key;

@@ -524,13 +524,26 @@ class TradeManagerTest {
   void aShortFollowsSwingHighs() {
     List<Candle> candles =
         List.of(
-            new Candle("BTCUSD", Timeframe.M5, OPENED, d("100"), d("101"), d("99"), d("100"), d("1")),
             new Candle(
-                "BTCUSD", Timeframe.M5, OPENED.plusSeconds(300), d("100"), d("103"), d("99"),
-                d("100"), d("1")),
+                "BTCUSD", Timeframe.M5, OPENED, d("100"), d("101"), d("99"), d("100"), d("1")),
             new Candle(
-                "BTCUSD", Timeframe.M5, OPENED.plusSeconds(600), d("100"), d("102"), d("98"),
-                d("99"), d("1")));
+                "BTCUSD",
+                Timeframe.M5,
+                OPENED.plusSeconds(300),
+                d("100"),
+                d("103"),
+                d("99"),
+                d("100"),
+                d("1")),
+            new Candle(
+                "BTCUSD",
+                Timeframe.M5,
+                OPENED.plusSeconds(600),
+                d("100"),
+                d("102"),
+                d("98"),
+                d("99"),
+                d("1")));
 
     assertThat(StopRules.swingStop(Direction.SHORT, candles, 1, d("0.4"), d("0.5")))
         .isEqualByComparingTo("103.5");

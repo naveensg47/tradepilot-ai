@@ -72,8 +72,18 @@ public record DisciplineStatus(
       DisciplineSettings settings,
       SleepStatus sleep) {
     this(
-        state, reasons, until, meters, feed, killedAt, resumeAt, lastReset, nextReset, settings,
-        sleep, GoodDay.OFF);
+        state,
+        reasons,
+        until,
+        meters,
+        feed,
+        killedAt,
+        resumeAt,
+        lastReset,
+        nextReset,
+        settings,
+        sleep,
+        GoodDay.OFF);
   }
 
   /** Returns {@code true} if new trades may open. */

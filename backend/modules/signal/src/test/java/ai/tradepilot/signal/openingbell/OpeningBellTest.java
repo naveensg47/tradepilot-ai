@@ -90,7 +90,9 @@ class OpeningBellTest {
     assertThat(london.session()).isEqualTo("London open");
     assertThat(london.phase()).isEqualTo(OpeningBell.Phase.WATCHING);
     assertThat(london.rangeHigh()).isEqualByComparingTo("2660");
-    assertThat(london.setups()).singleElement().extracting(OpeningBellSetup::headline)
+    assertThat(london.setups())
+        .singleElement()
+        .extracting(OpeningBellSetup::headline)
         .isEqualTo("Breakout up");
     OpeningBell.OpenStatus newYork = rows.get(1);
     assertThat(newYork.phase()).isEqualTo(OpeningBell.Phase.WAITING);

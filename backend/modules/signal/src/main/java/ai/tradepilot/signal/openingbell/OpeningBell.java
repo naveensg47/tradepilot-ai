@@ -224,7 +224,8 @@ public class OpeningBell {
             .toList();
     List<Candle> window = stored.stream().filter(c -> !c.openTime().isBefore(rangeEnd)).toList();
     if (range.size() < settings.rangeMinutes() / 5) {
-      log.debug("Opening bell: {} range from {} incomplete ({} candles)", symbol, open, range.size());
+      log.debug(
+          "Opening bell: {} range from {} incomplete ({} candles)", symbol, open, range.size());
       return Optional.empty();
     }
     return Optional.of(new Parts(range, window));
@@ -240,7 +241,7 @@ public class OpeningBell {
                   .formatted(up ? "above" : "below");
           case FAKEOUT ->
               "price went %s the range and this 5m candle closed back inside with a strong body:"
-                  .formatted(up ? "below" : "above")
+                      .formatted(up ? "below" : "above")
                   + " a fake-out";
         };
     return f(

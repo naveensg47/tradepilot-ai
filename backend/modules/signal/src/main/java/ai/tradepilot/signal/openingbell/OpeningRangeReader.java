@@ -103,12 +103,7 @@ public final class OpeningRangeReader {
 
   /** Candle i closes beyond the range by the buffer, with a strong body in direction d. */
   private static boolean breakout(
-      Direction d,
-      List<Candle> w,
-      int i,
-      BigDecimal high,
-      BigDecimal low,
-      OpeningBellSettings s) {
+      Direction d, List<Candle> w, int i, BigDecimal high, BigDecimal low, OpeningBellSettings s) {
     Candle c = w.get(i);
     BigDecimal buffer = high.subtract(low).multiply(s.breakoutBuffer());
     boolean beyond =
@@ -123,12 +118,7 @@ public final class OpeningRangeReader {
    * the previous candle went beyond the range on the other side.
    */
   private static boolean fakeout(
-      Direction d,
-      List<Candle> w,
-      int i,
-      BigDecimal high,
-      BigDecimal low,
-      OpeningBellSettings s) {
+      Direction d, List<Candle> w, int i, BigDecimal high, BigDecimal low, OpeningBellSettings s) {
     Candle c = w.get(i);
     boolean inside = c.close().compareTo(high) < 0 && c.close().compareTo(low) > 0;
     if (!inside || !strongBody(d, c, s)) {
@@ -190,8 +180,7 @@ public final class OpeningRangeReader {
             ? w.stream().map(Candle::low).reduce(BigDecimal::min).orElseThrow().subtract(buffer)
             : w.stream().map(Candle::high).reduce(BigDecimal::max).orElseThrow().add(buffer);
     // When the close is already past the middle, aim for the far side, then half a height beyond.
-    boolean pastMiddle =
-        isLong ? c.close().compareTo(mid) >= 0 : c.close().compareTo(mid) <= 0;
+    boolean pastMiddle = isLong ? c.close().compareTo(mid) >= 0 : c.close().compareTo(mid) <= 0;
     BigDecimal far = isLong ? high : low;
     BigDecimal sign = BigDecimal.valueOf(d.sign());
     return new OpeningBellSetup(
@@ -210,7 +199,8 @@ public final class OpeningRangeReader {
 
   /** The range's middle. */
   private static BigDecimal middle(BigDecimal high, BigDecimal low) {
-    return high.add(low).divide(TWO, Math.max(high.scale(), low.scale()) + 1, RoundingMode.HALF_UP)
+    return high.add(low)
+        .divide(TWO, Math.max(high.scale(), low.scale()) + 1, RoundingMode.HALF_UP)
         .stripTrailingZeros();
   }
 }
