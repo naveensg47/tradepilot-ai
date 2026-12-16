@@ -105,6 +105,40 @@ public class KillSwitch {
       // An entry order may have filled between the two steps.
       closePositions(now, 2, closed, failures);
     }
+    verifyExposure(closed, cancelled, failures);
+    if (failures.isEmpty()) {
+      // Allow a late fill to surface. Never submit another order during verification.
+      try {
+        Thread.sleep(500);
+        verifyExposure(closed, cancelled, failures);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        closed.clear();
+        cancelled.clear();
+        failures.add("Final verification interrupted. Check the exchange immediately.");
+      }
+    }
+    engine.evaluate(userId);
+
+    log.warn(
+        "Kill switch done for user {}: {} position(s) closed, {} order(s) cancelled, {} failure(s)",
+        userId,
+        closed.size(),
+        cancelled.size(),
+        failures.size());
+    failures.forEach(f -> log.error("Kill switch failure: {}", f));
+    return new KillSummary(
+        now,
+        closed,
+        cancelled,
+        failures,
+        (failures.isEmpty()
+                ? "No open orders or positions seen in two checks. "
+                : "Check exchange exposure before resuming. ")
+            + "Trading stays off. Ask to resume and it restarts at midnight.");
+  }
+
+  private void verifyExposure(List<String> closed, List<String> cancelled, List<String> failures) {
     // Acknowledgements alone do not establish that the account is flat.
     // Read positions last so a fill during cancellation remains visible.
     try {
@@ -125,21 +159,6 @@ public class KillSwitch {
       failures.add("Position closure unverified: " + plain(e));
       closed.clear();
     }
-    engine.evaluate(userId);
-
-    log.warn(
-        "Kill switch done for user {}: {} position(s) closed, {} order(s) cancelled, {} failure(s)",
-        userId,
-        closed.size(),
-        cancelled.size(),
-        failures.size());
-    failures.forEach(f -> log.error("Kill switch failure: {}", f));
-    return new KillSummary(
-        now,
-        closed,
-        cancelled,
-        failures,
-        "Trading stays off. Ask to resume and it restarts at midnight.");
   }
 
   /**
