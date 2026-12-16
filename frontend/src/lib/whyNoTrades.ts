@@ -37,6 +37,7 @@ export const CHECK_LABELS: Readonly<Record<string, string>> = {
   NO_LIVE_PRICE: 'No live price at that moment',
   SHARED_RISK: 'Same bet as an open trade (shared risk used up)',
   EXCHANGE_NOT_VERIFIED: 'Waiting for the app to finish checking Delta',
+  RISK_TOO_SMALL: 'Risk left after your limits rounds to 0%',
 }
 
 /** One reason with how often it happened. */
