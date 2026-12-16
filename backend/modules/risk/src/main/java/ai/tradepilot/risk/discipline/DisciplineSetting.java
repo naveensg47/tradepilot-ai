@@ -33,7 +33,33 @@ public enum DisciplineSetting {
   BLACKOUT_AFTER_MINUTES(
       "blackoutAfterMinutes", "Pause after big news (minutes)", true, "30", "0", "240", true),
   /** Lowest checklist score a signal needs (ADR-0020). */
-  MIN_CHECKLIST_SCORE("minChecklistScore", "Minimum signal score", true, "60", "0", "100", true);
+  MIN_CHECKLIST_SCORE("minChecklistScore", "Minimum signal score", true, "60", "0", "100", true),
+  /**
+   * Protect a good day (ADR-0072): once today's realised profit reaches this percent of the balance
+   * at the reset, the rest of the day trades smaller or stops. 0 turns it off, which is the loosest
+   * value; otherwise a lower value is stricter (protection starts sooner).
+   */
+  GOOD_DAY_PCT(
+      "goodDayPct",
+      "Protect a good day once up (% of balance, 0 = off)",
+      false,
+      "2",
+      "0",
+      "50",
+      false,
+      true),
+  /**
+   * What protecting a good day does (ADR-0072): 0 = keep trading at half size, 1 = stop new trades
+   * until midnight. Stopping is stricter.
+   */
+  GOOD_DAY_STOP(
+      "goodDayStop",
+      "After a good day: 0 = half size, 1 = stop for the day",
+      true,
+      "0",
+      "0",
+      "1",
+      true);
 
   private final String key;
   private final String label;
@@ -42,6 +68,7 @@ public enum DisciplineSetting {
   private final BigDecimal min;
   private final BigDecimal max;
   private final boolean whole;
+  private final boolean offAtZero;
 
   /**
    * @param key JSON key used by the API and the UI
@@ -60,6 +87,28 @@ public enum DisciplineSetting {
       String min,
       String max,
       boolean whole) {
+    this(key, label, higherIsStricter, defaultValue, min, max, whole, false);
+  }
+
+  /**
+   * @param key JSON key used by the API and the UI
+   * @param label plain-language name shown to the user
+   * @param higherIsStricter {@code true} if raising the value tightens the rule
+   * @param defaultValue testnet default
+   * @param min smallest allowed value
+   * @param max largest allowed value
+   * @param whole {@code true} if only whole numbers are allowed
+   * @param offAtZero {@code true} if 0 turns the rule off (then 0 is the loosest value)
+   */
+  DisciplineSetting(
+      String key,
+      String label,
+      boolean higherIsStricter,
+      String defaultValue,
+      String min,
+      String max,
+      boolean whole,
+      boolean offAtZero) {
     this.key = key;
     this.label = label;
     this.higherIsStricter = higherIsStricter;
@@ -67,6 +116,7 @@ public enum DisciplineSetting {
     this.min = new BigDecimal(min);
     this.max = new BigDecimal(max);
     this.whole = whole;
+    this.offAtZero = offAtZero;
   }
 
   /** Returns the JSON key, for example {@code dailyLossPct}. */
@@ -99,6 +149,11 @@ public enum DisciplineSetting {
     return higherIsStricter;
   }
 
+  /** Returns {@code true} if 0 turns the rule off, so 0 is its loosest value (ADR-0072). */
+  public boolean offAtZero() {
+    return offAtZero;
+  }
+
   /**
    * Checks a requested value against the allowed range.
    *
@@ -127,6 +182,14 @@ public enum DisciplineSetting {
    * @return {@code true} for a tightening (applies now), {@code false} for a loosening or no change
    */
   public boolean isTightening(BigDecimal current, BigDecimal requested) {
+    if (offAtZero) {
+      boolean wasOff = current.signum() == 0;
+      boolean isOff = requested.signum() == 0;
+      if (wasOff || isOff) {
+        // Turning the rule on tightens; turning it off loosens.
+        return wasOff && !isOff;
+      }
+    }
     int cmp = requested.compareTo(current);
     return higherIsStricter ? cmp > 0 : cmp < 0;
   }

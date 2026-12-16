@@ -17,5 +17,10 @@ public enum DisciplineEventType {
   /** A waiting loosening took effect at the reset. */
   SETTING_APPLIED,
   /** A waiting loosening was withdrawn or replaced. */
-  SETTING_CANCELLED
+  SETTING_CANCELLED,
+  /**
+   * Today's gain reached the trader's good-day level, so the rest of the day trades at half size
+   * (ADR-0072). Written once a day; it keeps the half size even if a later trade gives some back.
+   */
+  GOOD_DAY_PROTECTED
 }

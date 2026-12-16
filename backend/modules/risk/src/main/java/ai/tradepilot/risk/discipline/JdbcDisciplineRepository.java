@@ -227,6 +227,21 @@ public class JdbcDisciplineRepository implements DisciplineRepository {
 
   /** {@inheritDoc} */
   @Override
+  public boolean hasEventSince(UUID userId, DisciplineEventType type, Instant since) {
+    Integer count =
+        jdbc.sql(
+                "SELECT count(*) FROM discipline_event WHERE user_id = :user"
+                    + " AND event_type = :type AND occurred_at >= :since")
+            .param("user", userId)
+            .param("type", type.name())
+            .param("since", utc(since))
+            .query(Integer.class)
+            .single();
+    return count != null && count > 0;
+  }
+
+  /** {@inheritDoc} */
+  @Override
   public List<DisciplineEvent> recentEvents(UUID userId, int limit) {
     return jdbc.sql(
             "SELECT * FROM discipline_event WHERE user_id = :user OR user_id IS NULL"

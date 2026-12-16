@@ -33,12 +33,16 @@ import org.springframework.stereotype.Service;
  *
  * <ol>
  *   <li><b>KILLED</b>: kill switch pressed; ends only at the reset after a resume is requested;
- *   <li><b>LOCKED_FOR_DAY</b>: today's realised loss reached the limit, or the day's trades are
- *       used up; once entered, it holds until the next daily reset even if the numbers improve;
+ *   <li><b>LOCKED_FOR_DAY</b>: today's realised loss reached the limit, the day's trades are used
+ *       up, or today's gain reached the good-day level and the trader chose to stop then
+ *       (ADR-0072); once entered, it holds until the next daily reset even if the numbers change;
  *   <li><b>PAUSED</b>: the latency watchdog reports late, missing or untrustworthy prices;
  *   <li><b>BLACKOUT</b>: a high-impact event is within the configured window;
  *   <li><b>COOLDOWN</b>: the newest closed trades are a losing streak and the break has not ended.
  * </ol>
+ *
+ * <p>A good day the trader chose to keep trading after (ADR-0072) is not a state: the rest of the
+ * day's trades risk half as much, shown in {@link DisciplineStatus#goodDay()}.
  *
  * <p>Each change of state is written once to {@code discipline_event} (compare-and-set on the
  * profile's last state). A scheduled pass evaluates every account every 15 s, so trips and resets
@@ -144,6 +148,7 @@ public class DisciplineEngine {
     DisciplineProfile profile = profile(userId);
     DisciplineStatus status = compute(profile, clock.instant());
     record(profile, status);
+    noteGoodDay(profile.userId(), status);
     return status;
   }
 
@@ -194,6 +199,13 @@ public class DisciplineEngine {
     Instant cooldownUntil = DisciplineRules.cooldownUntil(recent, s, now);
     Optional<EconomicEvent> blackout = blackoutEvent(s, now);
     FeedHealth feed = watchdog.health();
+    BigDecimal goodDayTarget = DisciplineRules.goodDayTarget(equity, s);
+    boolean goodDay =
+        goodDayTarget != null
+            && (DisciplineRules.goodDayReached(pnlToday, goodDayTarget)
+                || repository.hasEventSince(
+                    user, DisciplineEventType.GOOD_DAY_PROTECTED, lastReset));
+    boolean goodDayStop = goodDay && s.goodDayStops();
 
     Map<DisciplineState, Reason> reasons = new EnumMap<>(DisciplineState.class);
     if (profile.isKilled(now)) {
@@ -209,6 +221,7 @@ public class DisciplineEngine {
     boolean tradesUsed = DisciplineRules.tradesUsed(tradesToday, s);
     if (lossHit
         || tradesUsed
+        || goodDayStop
         || repository.enteredStateSince(user, DisciplineState.LOCKED_FOR_DAY, lastReset)) {
       String why =
           lossHit
@@ -217,7 +230,11 @@ public class DisciplineEngine {
               : tradesUsed
                   ? "All %d trades for today are used. Trading restarts at midnight."
                       .formatted(s.maxTradesPerDay())
-                  : "Today's limit was reached earlier. Trading restarts at midnight.";
+                  : goodDayStop
+                      ? ("Good day protected: today's gain passed %s, and you chose to stop after"
+                              + " a good day. New trades wait until midnight.")
+                          .formatted(money(goodDayTarget))
+                      : "Today's limit was reached earlier. Trading restarts at midnight.";
       reasons.put(DisciplineState.LOCKED_FOR_DAY, new Reason(why, nextReset));
     }
     Optional<String> mismatch = syncProblem(user);
@@ -252,6 +269,10 @@ public class DisciplineEngine {
               cooldownUntil));
     }
 
+    // A good day kept trading at half size (ADR-0072); applied after the sleep overlay, so asleep
+    // on
+    // a good day is a quarter of the trader's risk.
+    DisciplineSettings inForce = goodDay && !goodDayStop ? DisciplineRules.halfSize(s) : s;
     DisciplineState state =
         reasons.isEmpty() ? DisciplineState.ACTIVE : reasons.keySet().iterator().next();
     List<String> texts = new ArrayList<>();
@@ -280,8 +301,29 @@ public class DisciplineEngine {
         profile.resumeAt(),
         lastReset,
         nextReset,
-        s,
-        asleep);
+        inForce,
+        asleep,
+        new DisciplineStatus.GoodDay(goodDayTarget, goodDay, s.goodDayStops()));
+  }
+
+  /**
+   * Logs the first time today that a good day switches to half size (ADR-0072), so the half size
+   * holds until midnight even if a later trade gives some of the gain back.
+   */
+  private void noteGoodDay(UUID user, DisciplineStatus status) {
+    if (!status.goodDay().halfSize()
+        || repository.hasEventSince(
+            user, DisciplineEventType.GOOD_DAY_PROTECTED, status.lastReset())) {
+      return;
+    }
+    Instant now = clock.instant();
+    String detail =
+        "Today's gain passed %s: the rest of the day's trades risk half as much (%s%% each)."
+            .formatted(
+                money(status.goodDay().target()),
+                status.settings().riskPct().stripTrailingZeros().toPlainString());
+    repository.append(event(user, DisciplineEventType.GOOD_DAY_PROTECTED, "GOOD_DAY", detail, now));
+    log.info("User {}: good day protected, half size until midnight: {}", user, detail);
   }
 
   /**

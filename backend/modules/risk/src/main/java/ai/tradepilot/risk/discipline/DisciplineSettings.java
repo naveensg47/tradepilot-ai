@@ -100,4 +100,17 @@ public record DisciplineSettings(Map<DisciplineSetting, BigDecimal> values) {
   public int minChecklistScore() {
     return get(DisciplineSetting.MIN_CHECKLIST_SCORE).intValue();
   }
+
+  /**
+   * Today's gain, in percent of the balance at the reset, at which a good day is protected
+   * (ADR-0072); 0 when off.
+   */
+  public BigDecimal goodDayPct() {
+    return get(DisciplineSetting.GOOD_DAY_PCT);
+  }
+
+  /** {@code true} when a good day stops new trades; {@code false} when it halves the size. */
+  public boolean goodDayStops() {
+    return get(DisciplineSetting.GOOD_DAY_STOP).signum() > 0;
+  }
 }

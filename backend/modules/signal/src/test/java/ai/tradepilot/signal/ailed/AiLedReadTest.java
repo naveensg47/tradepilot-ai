@@ -1,12 +1,17 @@
 package ai.tradepilot.signal.ailed;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
+import ai.tradepilot.signal.openingbell.OpeningBell;
+import ai.tradepilot.signal.openingbell.OpeningBellSetup;
 import ai.tradepilot.signal.style.StyleProfile;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /** When the AI reads the market itself, and the limits it is told (ADR-0037). */
@@ -45,6 +50,20 @@ class AiLedReadTest {
     assertThat(read.notNow("XAUTUSD", QUIET, 13, 8))
         .as("a 13-point candle on an 8-point day")
         .isEmpty();
+  }
+
+  @Test
+  void anOpeningBellSetupReadsAtOnceAndLeadsTheBrief() {
+    OpeningBell bell = mock(OpeningBell.class);
+    Instant close = QUIET.plusSeconds(300);
+    when(bell.at("XAUTUSD", close)).thenReturn(Optional.of(mock(OpeningBellSetup.class)));
+    when(bell.describe("XAUTUSD", close)).thenReturn("Opening bell (London open): ...\n");
+    AiLedRead read =
+        new AiLedRead(AiLedSettings.defaults(), () -> spent("1"), s -> "", null, null, bell);
+
+    assertThat(read.notNow("XAUTUSD", close)).isEmpty();
+    assertThat(read.notNow("XAUTUSD", close.plusSeconds(300))).isPresent();
+    assertThat(read.brief("XAUTUSD", 8, SCALP, close)).startsWith("Opening bell (London open)");
   }
 
   @Test

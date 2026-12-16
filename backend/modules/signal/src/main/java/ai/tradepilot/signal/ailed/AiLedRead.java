@@ -4,6 +4,7 @@ import ai.tradepilot.analysis.judge.ReadyTrade;
 import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
 import ai.tradepilot.analysis.judge.claude.DailyAiBudget;
 import ai.tradepilot.signal.filter.BusyHoursSettings.Session;
+import ai.tradepilot.signal.openingbell.OpeningBell;
 import ai.tradepilot.signal.style.StyleProfile;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -44,6 +45,7 @@ public class AiLedRead {
   private final Function<String, String> recentCalls;
   private final MultiFrameView frames;
   private final ReadyTradeBook book;
+  private final OpeningBell openingBell;
 
   /**
    * The constructor Spring uses.
@@ -53,6 +55,7 @@ public class AiLedRead {
    * @param recentCalls the AI's own track record (daily learning)
    * @param frames the bigger charts around the entry chart (ADR-0039)
    * @param book the ready trades code watches (ADR-0039)
+   * @param openingBell breakouts and fake-outs right after the market opens (ADR-0074)
    */
   @Autowired
   public AiLedRead(
@@ -60,8 +63,9 @@ public class AiLedRead {
       DailyAiBudget budget,
       RecentCalls recentCalls,
       MultiFrameView frames,
-      ReadyTradeBook book) {
-    this(settings, budget::status, recentCalls::of, frames, book);
+      ReadyTradeBook book,
+      OpeningBell openingBell) {
+    this(settings, budget::status, recentCalls::of, frames, book, openingBell);
   }
 
   /**
@@ -103,11 +107,32 @@ public class AiLedRead {
       Function<String, String> recentCalls,
       MultiFrameView frames,
       ReadyTradeBook book) {
+    this(settings, budget, recentCalls, frames, book, null);
+  }
+
+  /**
+   * With every collaborator and the opening bell, for tests.
+   *
+   * @param settings pace, instruments and limits
+   * @param budget current spend and limit
+   * @param recentCalls the track record of an instrument as plain lines ("" for none)
+   * @param frames the bigger charts, or {@code null} for none
+   * @param book the ready trades, or {@code null} for none
+   * @param openingBell the opening-bell setup, or {@code null} for none (ADR-0074)
+   */
+  public AiLedRead(
+      AiLedSettings settings,
+      Supplier<AiBudgetStatus> budget,
+      Function<String, String> recentCalls,
+      MultiFrameView frames,
+      ReadyTradeBook book,
+      OpeningBell openingBell) {
     this.settings = settings;
     this.budget = budget;
     this.recentCalls = recentCalls;
     this.frames = frames;
     this.book = book;
+    this.openingBell = openingBell;
   }
 
   /**
@@ -188,7 +213,8 @@ public class AiLedRead {
    * Why the AI does not read this candle itself, or empty when it should (ADR-0039): every {@link
    * AiLedSettings#fastEvery()} in the fast windows (market opens), every {@link
    * AiLedSettings#every()} otherwise, and at once after a candle at least {@link
-   * AiLedSettings#bigCandleAtr()} average ranges tall; always within the budget share.
+   * AiLedSettings#bigCandleAtr()} average ranges tall or an opening-bell breakout or fake-out
+   * (ADR-0074); always within the budget share.
    *
    * @param symbol instrument symbol
    * @param closeTime close time of the candle that just closed
@@ -200,7 +226,8 @@ public class AiLedRead {
     if (!settings.covers(symbol)) {
       return Optional.of("the AI's own read is off for " + symbol);
     }
-    boolean bigCandle = atr > 0 && candleRange >= settings.bigCandleAtr() * atr;
+    boolean bell = openingBell != null && openingBell.at(symbol, closeTime).isPresent();
+    boolean bigCandle = bell || (atr > 0 && candleRange >= settings.bigCandleAtr() * atr);
     Optional<Duration> own = settings.everyOf(symbol);
     boolean fast = own.isEmpty() && inFastWindow(closeTime);
     long step = own.orElse(fast ? settings.fastEvery() : settings.every()).toSeconds();
@@ -209,7 +236,7 @@ public class AiLedRead {
           "the AI reads the market itself every %d minutes%s"
               .formatted(step / 60, fast ? " in the market opens" : ""));
     }
-    if (bigCandle) {
+    if (bigCandle && !bell) {
       log.info(
           "{} candle range {} is {} average ranges: the AI reads the market now",
           symbol,
@@ -314,6 +341,20 @@ public class AiLedRead {
    * @return the brief
    */
   public String brief(String symbol, double atr, StyleProfile profile) {
+    return brief(symbol, atr, profile, null);
+  }
+
+  /**
+   * The brief, with the opening-bell block first when this close made an opening-bell setup
+   * (ADR-0074).
+   *
+   * @param symbol instrument symbol
+   * @param atr average candle range at the close
+   * @param profile the instrument's trading style
+   * @param closeTime close time of the candle read, or {@code null}
+   * @return the brief
+   */
+  public String brief(String symbol, double atr, StyleProfile profile, Instant closeTime) {
     double closest = profile.minStopAtr().doubleValue() * atr;
     double widest = profile.maxStopAtr().doubleValue() * atr;
     BigDecimal first = minFirstTarget(symbol, profile);
@@ -323,6 +364,9 @@ public class AiLedRead {
     }
     BigDecimal cost = settings.costOf(symbol);
     StringBuilder text = new StringBuilder(256);
+    if (openingBell != null && closeTime != null) {
+      text.append(openingBell.describe(symbol, closeTime));
+    }
     text.append(
         f(
             "- stop between %s and %s points from the entry (the market's normal candle range now"

@@ -43,6 +43,7 @@ public record DisciplineSettingsView(
    * @param stricter {@code HIGHER} or {@code LOWER}: which direction tightens and applies at once
    * @param pendingValue looser value waiting for the reset, null when none
    * @param pendingAppliesAt when the waiting value applies, null when none
+   * @param offAtZero whether 0 turns the limit off, so 0 is its loosest value (ADR-0072)
    */
   public record SettingView(
       String key,
@@ -52,7 +53,8 @@ public record DisciplineSettingsView(
       String max,
       String stricter,
       String pendingValue,
-      Instant pendingAppliesAt) {
+      Instant pendingAppliesAt,
+      boolean offAtZero) {
 
     /** Builds one row. */
     static SettingView of(DisciplineSetting s, String value, PendingSettingChange pending) {
@@ -64,7 +66,8 @@ public record DisciplineSettingsView(
           s.max().toPlainString(),
           s.higherIsStricter() ? "HIGHER" : "LOWER",
           pending == null ? null : pending.newValue().stripTrailingZeros().toPlainString(),
-          pending == null ? null : pending.appliesAt());
+          pending == null ? null : pending.appliesAt(),
+          s.offAtZero());
     }
   }
 }

@@ -41,6 +41,47 @@ public final class DisciplineRules {
   }
 
   /**
+   * The day's gain, in money, at which a good day is protected (ADR-0072).
+   *
+   * @param equity equity at the last daily reset
+   * @param s the account's settings
+   * @return the gain, rounded to cents, or {@code null} when the rule is off
+   */
+  public static BigDecimal goodDayTarget(BigDecimal equity, DisciplineSettings s) {
+    if (s.goodDayPct().signum() <= 0 || equity == null || equity.signum() <= 0) {
+      return null;
+    }
+    return equity.multiply(s.goodDayPct()).divide(HUNDRED, 2, RoundingMode.HALF_UP);
+  }
+
+  /**
+   * Has the day's realised profit reached the good-day level?
+   *
+   * @param pnlToday realised profit since the reset (negative for a loss)
+   * @param target the level from {@link #goodDayTarget}, or {@code null} when off
+   * @return {@code true} when the rest of the day is protected
+   */
+  public static boolean goodDayReached(BigDecimal pnlToday, BigDecimal target) {
+    return target != null && target.signum() > 0 && pnlToday.compareTo(target) >= 0;
+  }
+
+  /**
+   * The settings for the rest of a protected good day traded at half size (ADR-0072): risk per
+   * trade halved, never below the setting's minimum. Never stored, so the trader's own setting is
+   * back at the next reset.
+   *
+   * @param s the settings in force
+   * @return the copy with half the risk
+   */
+  public static DisciplineSettings halfSize(DisciplineSettings s) {
+    BigDecimal half =
+        s.riskPct()
+            .divide(BigDecimal.TWO, 2, RoundingMode.DOWN)
+            .max(DisciplineSetting.RISK_PCT.min());
+    return s.with(DisciplineSetting.RISK_PCT, half);
+  }
+
+  /**
    * Are the day's trades used up?
    *
    * @param tradesToday entries since the reset

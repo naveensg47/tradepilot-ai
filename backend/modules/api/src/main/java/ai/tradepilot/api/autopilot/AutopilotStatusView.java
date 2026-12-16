@@ -4,6 +4,7 @@ import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.marketdata.health.FeedHealth;
 import ai.tradepilot.risk.discipline.DisciplineEvent;
 import ai.tradepilot.risk.discipline.DisciplineStatus;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,7 @@ import java.util.Map;
  * @param nextReset next daily reset (00:00 IST)
  * @param recentEvents newest discipline events, newest first
  * @param sleep whether sleep mode's safer limits apply now, and until when (ADR-0052)
+ * @param goodDay today against the good-day level (ADR-0072)
  */
 public record AutopilotStatusView(
     String mode,
@@ -35,7 +37,8 @@ public record AutopilotStatusView(
     Instant resumeAt,
     Instant nextReset,
     List<EventView> recentEvents,
-    SleepView sleep) {
+    SleepView sleep,
+    GoodDayView goodDay) {
 
   /** Converts a status, the newest events and the trading mode. */
   static AutopilotStatusView from(
@@ -53,7 +56,32 @@ public record AutopilotStatusView(
         events.stream().map(EventView::from).toList(),
         s.sleep() == null
             ? new SleepView(false, null)
-            : new SleepView(s.sleep().asleep(), s.sleep().until()));
+            : new SleepView(s.sleep().asleep(), s.sleep().until()),
+        GoodDayView.from(s));
+  }
+
+  /**
+   * Protect a good day right now (ADR-0072), for the Autopilot page.
+   *
+   * @param on whether the rule is on
+   * @param target today's gain at which the day is protected, in money; null when off
+   * @param protectedNow whether today reached it (holds until midnight)
+   * @param action {@code HALF_SIZE} or {@code STOP}: what protection does
+   * @param riskPct risk per trade in force now, percent of balance
+   */
+  public record GoodDayView(
+      boolean on, BigDecimal target, boolean protectedNow, String action, BigDecimal riskPct) {
+
+    /** Converts the status's good-day view. */
+    static GoodDayView from(DisciplineStatus s) {
+      DisciplineStatus.GoodDay g = s.goodDay();
+      return new GoodDayView(
+          g.on(),
+          g.target(),
+          g.protectedNow(),
+          g.stops() ? "STOP" : "HALF_SIZE",
+          s.settings() == null ? null : s.settings().riskPct());
+    }
   }
 
   /**

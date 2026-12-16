@@ -22,6 +22,7 @@ import java.util.List;
  * @param nextReset start of the next trading day
  * @param settings limits in force (the safer sleep-mode limits while asleep, ADR-0052)
  * @param sleep whether the trader is asleep or away, and until when
+ * @param goodDay where today stands against the good-day level (ADR-0072)
  */
 public record DisciplineStatus(
     DisciplineState state,
@@ -34,11 +35,55 @@ public record DisciplineStatus(
     Instant lastReset,
     Instant nextReset,
     DisciplineSettings settings,
-    SleepStatus sleep) {
+    SleepStatus sleep,
+    GoodDay goodDay) {
 
-  /** Copies the reasons. */
+  /** Copies the reasons; an absent good-day view means the rule is off. */
   public DisciplineStatus {
     reasons = List.copyOf(reasons);
+    goodDay = goodDay == null ? GoodDay.OFF : goodDay;
+  }
+
+  /**
+   * A status without a good-day view (rule off), as before ADR-0072.
+   *
+   * @param state strongest state that applies
+   * @param reasons every reason that blocks new trades
+   * @param until when the current state is expected to end
+   * @param meters today's counters
+   * @param feed latency watchdog snapshot
+   * @param killedAt when the kill switch was pressed
+   * @param resumeAt when trading resumes after a kill
+   * @param lastReset start of today's trading day
+   * @param nextReset start of the next trading day
+   * @param settings limits in force
+   * @param sleep whether the trader is asleep or away
+   */
+  public DisciplineStatus(
+      DisciplineState state,
+      List<String> reasons,
+      Instant until,
+      Meters meters,
+      FeedHealth feed,
+      Instant killedAt,
+      Instant resumeAt,
+      Instant lastReset,
+      Instant nextReset,
+      DisciplineSettings settings,
+      SleepStatus sleep) {
+    this(
+        state,
+        reasons,
+        until,
+        meters,
+        feed,
+        killedAt,
+        resumeAt,
+        lastReset,
+        nextReset,
+        settings,
+        sleep,
+        GoodDay.OFF);
   }
 
   /** Returns {@code true} if new trades may open. */
@@ -73,4 +118,28 @@ public record DisciplineStatus(
       int lossStreakLimit,
       Instant cooldownUntil,
       String nextEvent) {}
+
+  /**
+   * Today against the good-day level (ADR-0072). The wording never promises a profit: it only says
+   * what the autopilot does once a gain has been made.
+   *
+   * @param target today's gain at which the day is protected, in money; {@code null} when off
+   * @param protectedNow {@code true} once the level was reached today (it holds until midnight)
+   * @param stops {@code true} when protection stops new trades, {@code false} when it halves size
+   */
+  public record GoodDay(BigDecimal target, boolean protectedNow, boolean stops) {
+
+    /** The rule is off. */
+    public static final GoodDay OFF = new GoodDay(null, false, false);
+
+    /** Returns {@code true} when the rule is on. */
+    public boolean on() {
+      return target != null;
+    }
+
+    /** Returns {@code true} when the rest of today trades at half size. */
+    public boolean halfSize() {
+      return protectedNow && !stops;
+    }
+  }
 }
