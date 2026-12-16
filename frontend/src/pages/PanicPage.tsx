@@ -80,7 +80,9 @@ export function PanicPage() {
       ) : (
         <section className="flex flex-col items-center gap-4 pt-2">
           <p className="text-center text-base text-slate-200">
-            {panicQuestion(positions.length, orders.length)}
+            {account.data?.error || account.isError || account.isLoading
+              ? 'Pause autopilot? Only the designated owner can request exchange closures. Exposure is unknown.'
+              : panicQuestion(positions.length, orders.length)}
           </p>
           <button
             type="button"
@@ -95,7 +97,7 @@ export function PanicPage() {
               <span className="text-4xl font-black tracking-wide">
                 {kill.isPending ? 'CLOSING…' : 'PANIC'}
               </span>
-              <span className="mt-1 text-sm text-rose-100">close all · stop autopilot</span>
+              <span className="mt-1 text-sm text-rose-100">pause · request closure</span>
             </span>
           </button>
           <p className="text-center text-sm text-slate-400">

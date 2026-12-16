@@ -47,8 +47,8 @@ export function KillSwitchButton() {
               <KillResult summary={kill.data} />
             ) : (
               <p className="text-sm text-slate-300">
-                This closes all open trades and cancels all orders on the exchange now. The
-                autopilot stays off. You can ask to resume, and it starts again at midnight.
+                This pauses your autopilot. For the designated owner, it also attempts to close all
+                exchange positions and cancel orders. Check the result before resuming.
               </p>
             )}
             {kill.error && (
