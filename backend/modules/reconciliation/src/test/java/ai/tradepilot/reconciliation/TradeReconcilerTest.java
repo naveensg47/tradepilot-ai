@@ -548,4 +548,17 @@ class TradeReconcilerTest {
       return now;
     }
   }
+
+  @Test
+  void exchangeExposureRemainsUnderReconciliationAfterOwnerGoesToPaper() {
+    save(open());
+    when(accounts.exchangeAccount()).thenReturn(Optional.empty());
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
+    reconciler.reconcile();
+    assertThat(status.problem(USER))
+        .hasValueSatisfying(p -> assertThat(p).contains("no stop-loss"));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopLoss()));
+    reconciler.reconcile();
+    assertThat(status.problem(USER)).isEmpty();
+  }
 }

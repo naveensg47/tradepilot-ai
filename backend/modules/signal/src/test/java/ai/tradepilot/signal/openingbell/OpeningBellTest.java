@@ -99,4 +99,122 @@ class OpeningBellTest {
     // 09:30 in New York is 14:30 UTC in December.
     assertThat(newYork.opensAt()).isEqualTo(Instant.parse("2026-12-16T14:30:00Z"));
   }
+
+  @Test
+  void winterSummerAndOffsetGapBothMarketsBothDirections() {
+    for (String utc :
+        List.of(
+            "2026-12-16T08:00:00Z",
+            "2026-12-16T14:30:00Z",
+            "2026-07-15T07:00:00Z",
+            "2026-07-15T13:30:00Z",
+            "2026-03-16T08:00:00Z",
+            "2026-03-16T13:30:00Z",
+            "2026-10-28T08:00:00Z",
+            "2026-10-28T13:30:00Z")) {
+      Instant open = Instant.parse(utc);
+      Instant close = open.plusSeconds(1200);
+      for (String symbol : List.of("BTCUSD", "XAUTUSD")) {
+        when(repository.findLatest(eq(symbol), eq(Timeframe.M5), any(), anyInt()))
+            .thenAnswer(i -> List.copyOf(stored));
+        for (boolean up : List.of(true, false)) {
+          stored.clear();
+          List<Candle> bars = new ArrayList<>(range());
+          bars.add(
+              up ? m5(3, "2659", "2664", "2658", "2663") : m5(3, "2651", "2652", "2646", "2647"));
+          for (Candle c : bars)
+            stored.add(
+                new Candle(
+                    symbol,
+                    Timeframe.M5,
+                    open.plus(Duration.between(LONDON_OPEN, c.openTime())),
+                    c.open(),
+                    c.high(),
+                    c.low(),
+                    c.close(),
+                    c.volume()));
+          var setup = bell(close).at(symbol, close).orElseThrow();
+          assertThat(setup.opensAt()).isEqualTo(open);
+          assertThat(setup.headline()).isEqualTo(up ? "Breakout up" : "Breakout down");
+          assertThat(setup.entry().compareTo(setup.stop())).isEqualTo(up ? 1 : -1);
+          assertThat(setup.target1().compareTo(setup.entry())).isEqualTo(up ? 1 : -1);
+          assertThat(setup.target2().compareTo(setup.target1())).isEqualTo(up ? 1 : -1);
+          assertThat(bell(close).at(symbol, close)).contains(setup);
+        }
+      }
+    }
+  }
+
+  @Test
+  void fakeoutsAndExactBreakoutBufferOnBothSymbols() {
+    for (String symbol : List.of("BTCUSD", "XAUTUSD")) {
+      when(repository.findLatest(eq(symbol), eq(Timeframe.M5), any(), anyInt()))
+          .thenAnswer(i -> List.copyOf(stored));
+      var close = LONDON_OPEN.plusSeconds(1200);
+      for (var bar :
+          List.of(
+              m5(3, "2651", "2661", "2650", "2661"),
+              m5(3, "2661", "2662", "2655", "2656"),
+              m5(3, "2649", "2655", "2648", "2654"))) {
+        stored.clear();
+        var bars = new ArrayList<>(range());
+        bars.add(bar);
+        for (var c : bars)
+          stored.add(
+              new Candle(
+                  symbol,
+                  Timeframe.M5,
+                  c.openTime(),
+                  c.open(),
+                  c.high(),
+                  c.low(),
+                  c.close(),
+                  c.volume()));
+        var result = bell(close).at(symbol, close);
+        if (bar.close().intValue() == 2661) {
+          assertThat(result).isEmpty();
+        } else {
+          var setup = result.orElseThrow();
+          assertThat(setup.kind()).isEqualTo(OpeningBellKind.FAKEOUT);
+          int side = bar.close().intValue() == 2654 ? 1 : -1;
+          assertThat(setup.direction().sign()).isEqualTo(side);
+          assertThat(setup.entry().compareTo(setup.stop())).isEqualTo(side);
+          assertThat(setup.target1().compareTo(setup.entry())).isEqualTo(side);
+          assertThat(setup.target2().compareTo(setup.target1())).isEqualTo(side);
+        }
+      }
+    }
+  }
+
+  @Test
+  void configuredWeekdayAndOpenOverrideDefaults() {
+    var custom =
+        new OpeningBellSettings.Session(
+            "Custom",
+            ZoneOffset.UTC,
+            java.time.LocalTime.of(8, 0),
+            java.util.Set.of(java.time.DayOfWeek.WEDNESDAY));
+    var settings =
+        new OpeningBellSettings(
+            true,
+            List.of("XAUTUSD"),
+            List.of(custom),
+            15,
+            30,
+            new java.math.BigDecimal("0.1"),
+            new java.math.BigDecimal("0.5"));
+    stored.add(m5(3, "2659", "2664", "2658", "2663"));
+    var close = LONDON_OPEN.plusSeconds(1200);
+    var reader = new OpeningBell(settings, repository, Clock.fixed(close, ZoneOffset.UTC));
+    assertThat(reader.at("XAUTUSD", close).orElseThrow().session()).isEqualTo("Custom");
+    assertThat(reader.today("XAUTUSD")).hasSize(1);
+    assertThat(reader.at("BTCUSD", close)).isEmpty();
+    assertThat(
+            new OpeningBell(
+                    settings, repository, Clock.fixed(close.plusSeconds(86400), ZoneOffset.UTC))
+                .today("XAUTUSD")
+                .getFirst()
+                .opensAt())
+        .isEqualTo(LONDON_OPEN.plus(Duration.ofDays(7)));
+  }
 }
