@@ -137,16 +137,16 @@ public class AccountReport {
    */
   public String afterPanic(KillSummary summary) {
     StringBuilder out =
-        new StringBuilder("🛑 Everything stopped at ").append(at(summary.killedAt())).append('.');
+        new StringBuilder("🛑 Autopilot paused at ").append(at(summary.killedAt())).append('.');
     out.append("\nClosed: ")
         .append(
             summary.closedPositions().isEmpty()
-                ? "nothing was open"
+                ? "no confirmed closures"
                 : String.join(", ", summary.closedPositions()));
     out.append("\nCancelled: ")
         .append(
             summary.cancelledOrders().isEmpty()
-                ? "no waiting orders"
+                ? "no confirmed cancellations"
                 : summary.cancelledOrders().size() + " order(s)");
     if (!summary.failures().isEmpty()) {
       out.append("\n⚠️ Not everything worked. Check Delta now:");

@@ -107,7 +107,7 @@ class AccountReportTest {
 
     assertThat(text)
         .contains(
-            "Everything stopped at 15:30 IST",
+            "Autopilot paused at 15:30 IST",
             "Closed: XAUTUSD long 3 contracts",
             "Cancelled: 2 order(s)",
             "Check Delta now",
