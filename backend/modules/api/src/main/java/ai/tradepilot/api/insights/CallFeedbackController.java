@@ -1,8 +1,10 @@
 package ai.tradepilot.api.insights;
 
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import ai.tradepilot.signal.feedback.CallFeedback;
 import ai.tradepilot.signal.feedback.CallFeedbackService;
 import ai.tradepilot.signal.feedback.Verdict;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -28,11 +30,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class CallFeedbackController {
 
   private final CallFeedbackService feedback;
+  private final ExchangeOwner owner;
 
   /**
    * @param feedback stores the feedback and hands it to the AI
+   * @param owner the only account allowed here (ADR-0071)
    */
-  public CallFeedbackController(CallFeedbackService feedback) {
+  public CallFeedbackController(CallFeedbackService feedback, ExchangeOwner owner) {
+    this.owner = owner;
     this.feedback = feedback;
   }
 
@@ -42,9 +47,12 @@ public class CallFeedbackController {
    * @param days 1 to 90, default 7
    * @return the feedback
    * @throws ResponseStatusException 400 for days outside 1 to 90
+   * @param principal the signed-in account, which must be the exchange owner
    */
   @GetMapping("/feedback")
-  public List<CallFeedbackView> recent(@RequestParam(defaultValue = "7") int days) {
+  public List<CallFeedbackView> recent(
+      @RequestParam(defaultValue = "7") int days, Principal principal) {
+    OwnerOnly.require(owner, principal);
     try {
       return feedback.lastDays(days).stream().map(CallFeedbackView::from).toList();
     } catch (IllegalArgumentException e) {
@@ -58,10 +66,14 @@ public class CallFeedbackController {
    * @param id the read ({@code decisionId})
    * @param body thumbs up or down and an optional note
    * @return the stored feedback
-   * @throws ResponseStatusException 404 for an unknown read, 400 for a bad body
+   * @throws ResponseStatusException 403 for another account, 404 for an unknown read, 400 for a bad
+   *     body
+   * @param principal the signed-in account, which must be the exchange owner
    */
   @PutMapping("/{id}/feedback")
-  public CallFeedbackView give(@PathVariable long id, @RequestBody FeedbackRequest body) {
+  public CallFeedbackView give(
+      @PathVariable long id, @RequestBody FeedbackRequest body, Principal principal) {
+    OwnerOnly.require(owner, principal);
     if (body == null || body.verdict() == null) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "verdict must be GOOD or BAD");
     }
@@ -79,9 +91,11 @@ public class CallFeedbackController {
    *
    * @param id the read ({@code decisionId})
    * @return 204, or 404 when there was none
+   * @param principal the signed-in account, which must be the exchange owner
    */
   @DeleteMapping("/{id}/feedback")
-  public ResponseEntity<Void> remove(@PathVariable long id) {
+  public ResponseEntity<Void> remove(@PathVariable long id, Principal principal) {
+    OwnerOnly.require(owner, principal);
     return feedback.remove(id)
         ? ResponseEntity.noContent().build()
         : ResponseEntity.notFound().build();
