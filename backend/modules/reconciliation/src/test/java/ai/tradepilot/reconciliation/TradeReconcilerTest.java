@@ -317,6 +317,24 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void requiresCleanSnapshotAndRevokesReadinessOnReadFailure() {
+    assertThat(status.readyForEntry(USER)).isFalse();
+    reconciler.reconcile();
+    assertThat(status.readyForEntry(USER)).isTrue();
+    when(exchange.getPositions()).thenThrow(new IllegalStateException("offline"));
+    reconciler.reconcile();
+    assertThat(status.readyForEntry(USER)).isFalse();
+  }
+
+  @Test
+  void orphanOrderAndLegacyOwnerAreNotRecognizedAsSafe() {
+    assertThat(reconciler.mismatch(USER, List.of(), List.of(), List.of(entry(OrderState.OPEN, 50))))
+        .contains("untracked order");
+    assertThat(reconciler.mismatch(UUID.randomUUID(), List.of(open()), List.of(), List.of()))
+        .contains("Legacy live trades");
+  }
+
+  @Test
   void anUnknownPositionPausesNewTrades() {
     when(exchange.getPositions()).thenReturn(List.of(new Position("XAUTUSD", -3, null)));
 

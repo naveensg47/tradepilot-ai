@@ -56,9 +56,19 @@ class BracketOrderPlacerTest {
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
   private final LivePriceBook prices = new LivePriceBook();
   private BracketOrderPlacer placer;
+  private final ai.tradepilot.risk.discipline.ExchangeSyncStatus sync =
+      mock(ai.tradepilot.risk.discipline.ExchangeSyncStatus.class);
+
+  @Test
+  void noPlacementBeforeCleanReconciliation() {
+    when(sync.readyForEntry(USER)).thenReturn(false);
+    assertThat(placer.place(longSignal(), 41, USER, FIVE, FIVE)).isEmpty();
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).placeOrder(any());
+  }
 
   @BeforeEach
   void setUp() {
+    when(sync.readyForEntry(USER)).thenReturn(true);
     when(exchange.tradingConfigured()).thenReturn(true);
     when(exchange.isTestnet()).thenReturn(true);
     when(exchange.getInstrument("BTCUSD"))
@@ -74,6 +84,7 @@ class BracketOrderPlacerTest {
     placer =
         new BracketOrderPlacer(
             exchange,
+            sync,
             trades,
             new PositionSizer(),
             new WalletEquity(exchange, TradingProperties.defaults(), clock),
@@ -311,7 +322,7 @@ class BracketOrderPlacerTest {
   private BracketOrderPlacer placerWith(WalletEquity wallet, TradingProperties properties) {
     BracketOrderPlacer configured =
         new BracketOrderPlacer(
-            exchange, trades, new PositionSizer(), wallet, prices, properties, clock);
+            exchange, sync, trades, new PositionSizer(), wallet, prices, properties, clock);
     configured.exchangeOwnerId = USER;
     return configured;
   }
@@ -393,6 +404,7 @@ class BracketOrderPlacerTest {
     BracketOrderPlacer configured =
         new BracketOrderPlacer(
             exchange,
+            sync,
             trades,
             new PositionSizer(),
             new WalletEquity(exchange, properties, c),
