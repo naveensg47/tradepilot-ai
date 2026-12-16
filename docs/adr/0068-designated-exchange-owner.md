@@ -9,3 +9,5 @@ Alternatives: current mode as authority loses ownership on switching to paper; f
 Follow-up: manager and reconciliation are scoped to the configured UUID, including manual closes. Reconciliation remains active in paper mode for existing exposure. Legacy foreign trades require operator reconciliation before rollout. Module tests passed locally, integration validation pending.
 
 The wallet endpoint requires the designated UUID even in paper mode. Ignore stale non-owner exchange modes when sizing. Reject owner key changes during active exchange mode or locally recorded live trades. Unreadable saved credentials block signing. Environment fallback remains for absent keys. This check cannot detect untracked venue exposure or serialize separate server instances.
+
+New exchange placements require successful reconciliation on this instance. Startup, failed reads, an incomplete pass, foreign live records or orphan orders prevent new entries. This does not authorize auto-closing or reassigning legacy exposure. Verify venue state independently before deployment.
