@@ -103,15 +103,7 @@ public class KillSwitch {
       closePositions(now, 2, closed, failures);
     }
     // Acknowledgements alone do not establish that the account is flat.
-    try {
-      if (exchange.getPositions().stream().anyMatch(Position::isOpen)) {
-        failures.add("Positions remain open. Check the exchange immediately.");
-        closed.clear();
-      }
-    } catch (RuntimeException e) {
-      failures.add("Position closure unverified: " + plain(e));
-      closed.clear();
-    }
+    // Read positions last so a fill during cancellation remains visible.
     try {
       if (!exchange.getOpenOrders().isEmpty()) {
         failures.add("Orders remain open. Check the exchange immediately.");
@@ -120,6 +112,15 @@ public class KillSwitch {
     } catch (RuntimeException e) {
       failures.add("Order cancellation unverified: " + plain(e));
       cancelled.clear();
+    }
+    try {
+      if (exchange.getPositions().stream().anyMatch(Position::isOpen)) {
+        failures.add("Positions remain open. Check the exchange immediately.");
+        closed.clear();
+      }
+    } catch (RuntimeException e) {
+      failures.add("Position closure unverified: " + plain(e));
+      closed.clear();
     }
     engine.evaluate(userId);
 

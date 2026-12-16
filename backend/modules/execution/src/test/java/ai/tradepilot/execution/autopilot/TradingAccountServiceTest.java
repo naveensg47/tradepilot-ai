@@ -26,6 +26,13 @@ class TradingAccountServiceTest {
   private final Map<UUID, TradingMode> modes = new HashMap<>();
   private TradingAccountService service;
 
+  @Test
+  void staleExchangeModeCannotAuthorizeAnotherAccount() {
+    modes.put(OTHER, TradingMode.EXCHANGE);
+    assertThat(service.modeOf(OTHER)).isEqualTo(TradingMode.PAPER);
+    assertThat(service.exchangeAccount()).isEmpty();
+  }
+
   @BeforeEach
   void setUp() {
     when(exchange.tradingConfigured()).thenReturn(true);

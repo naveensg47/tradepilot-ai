@@ -45,6 +45,16 @@ class KillSwitchTest extends DisciplineFixture {
   }
 
   @Test
+  void failedFinalSnapshotDoesNotReportAnAcknowledgedClose() {
+    when(exchange.getPositions())
+        .thenReturn(List.of(new Position("BTCUSD", 3, new BigDecimal("96000"))))
+        .thenThrow(new IllegalStateException("timeout"));
+    KillSummary result = killSwitch.kill(USER);
+    assertThat(result.closedPositions()).isEmpty();
+    assertThat(result.failures()).containsExactly("Position closure unverified: timeout");
+  }
+
+  @Test
   void acknowledgementsDoNotProveClosure() {
     when(exchange.getPositions())
         .thenReturn(List.of(new Position("BTCUSD", 3, new BigDecimal("96000"))));

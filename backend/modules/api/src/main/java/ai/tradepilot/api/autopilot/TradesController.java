@@ -174,12 +174,11 @@ public class TradesController {
     UUID user = Accounts.of(principal);
     Instant now = clock.instant();
     String asset = properties.settlementAsset();
+    if (accounts.designatedOwner().filter(user::equals).isEmpty()) {
+      return empty(now, asset, "Only the designated exchange owner can view the wallet.");
+    }
     if (!exchange.tradingConfigured()) {
       return empty(now, asset, "No Delta API key is set up yet (see docs/setup/credentials.md).");
-    }
-    Optional<UUID> owner = accounts.exchangeAccount();
-    if (owner.isPresent() && !owner.get().equals(user)) {
-      return empty(now, asset, "Another account trades with the exchange key.");
     }
     try {
       String balance = Decimals.text(wallet.fresh());
