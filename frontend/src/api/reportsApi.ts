@@ -1,5 +1,6 @@
 import { getAuthJson, requestJson } from './http'
 import type {
+  BaselineComparison,
   CloseTrace,
   ExecutionQualityReport,
   GoLiveReadiness,
@@ -89,4 +90,13 @@ export function fetchCloseTrace(hours: number, symbol: string | null): Promise<C
   const params = new URLSearchParams({ hours: String(hours) })
   if (symbol) params.set('symbol', symbol)
   return getAuthJson<CloseTrace[]>(`${REPORTS_API}/close-trace?${params.toString()}`)
+}
+
+/**
+ * The AI against the code's own chart reading on the same closes (R16, ADR-0087).
+ *
+ * @param days 1 to 30
+ */
+export function fetchAiBaseline(days: number): Promise<BaselineComparison> {
+  return getAuthJson<BaselineComparison>(`${REPORTS_API}/ai-baseline?days=${days}`)
 }
