@@ -36,6 +36,8 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | backend/opportunity-context | [Opportunity intelligence and terminal](opportunity-tracker.md), read-only radar and ready plans | 0089 | V47 reserved, unused | open (PR #166) |
 
+ChatGPT · backend/shadow-entry-window · fixed-target shadow qualification · no migration or ADR · implementation.
+
 ## Done (recent)
 
 | Date | Who | What | PRs |
