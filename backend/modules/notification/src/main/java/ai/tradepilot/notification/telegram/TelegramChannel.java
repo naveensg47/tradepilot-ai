@@ -2,6 +2,7 @@ package ai.tradepilot.notification.telegram;
 
 import ai.tradepilot.notification.AlertChannel;
 import ai.tradepilot.notification.AlertSettings;
+import ai.tradepilot.notification.Captions;
 import java.net.http.HttpClient;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -75,19 +76,26 @@ public class TelegramChannel implements AlertChannel {
   /**
    * {@inheritDoc}
    *
-   * <p>Telegram allows captions of up to 1024 characters. A longer text goes as the photo's first
-   * line, then the whole text as a message, so nothing is lost.
+   * @return Telegram's caption limit, 1024
+   */
+  @Override
+  public int captionLimit() {
+    return CAPTION_LIMIT;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Telegram allows captions of up to 1024 characters. The caller sends a longer text as its own
+   * message (IR-06/07); a caption that is still too long is cut here on a character boundary, so
+   * Telegram never refuses the picture for its caption.
    */
   @Override
   public void sendPhoto(byte[] png, String text) {
-    boolean fits = text.length() <= CAPTION_LIMIT;
     Map<String, String> form = new LinkedHashMap<>();
     form.put("chat_id", settings.chatId());
-    form.put("caption", fits ? text : text.lines().findFirst().orElse(""));
+    form.put("caption", Captions.caption(text, CAPTION_LIMIT));
     api.upload("sendPhoto", form, "photo", "trade.png", png);
     log.debug("Telegram accepted the chart ({} bytes)", png.length);
-    if (!fits) {
-      send(text);
-    }
   }
 }

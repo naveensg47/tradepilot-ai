@@ -4,6 +4,7 @@ import ai.tradepilot.notification.Alert;
 import ai.tradepilot.notification.AlertDeliveryException;
 import ai.tradepilot.notification.AlertService;
 import ai.tradepilot.notification.AlertSettings;
+import ai.tradepilot.notification.DeliveryReceipt;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,14 @@ public class AlertPoller {
 
   /** Failed tries per row, keyed by source and row id; cleared once the row is passed. */
   private final Map<String, Integer> attempts = new HashMap<>();
+
+  /**
+   * Parts of a row's alert already delivered while it is being retried (IR-07), so a retry never
+   * repeats them; cleared once the row is passed. In memory, like {@link #attempts}: after a
+   * restart a half-delivered alert may be sent again once (at least once, never promised exactly
+   * once).
+   */
+  private final Map<String, DeliveryReceipt> receipts = new HashMap<>();
 
   /**
    * @param feed new rows and cursors
@@ -170,23 +179,27 @@ public class AlertPoller {
       return true;
     }
     String key = source + ":" + at.lastId();
+    DeliveryReceipt receipt = receipts.computeIfAbsent(key, k -> new DeliveryReceipt());
     try {
-      alerts.deliver(alert.get());
+      alerts.deliver(alert.get(), receipt);
       attempts.remove(key);
+      receipts.remove(key);
       return true;
     } catch (AlertDeliveryException e) {
       int tries = attempts.merge(key, 1, Integer::sum);
       if (e.retryable() && tries < settings.maxAttempts()) {
         log.warn(
-            "Alert {} for {} not delivered (try {} of {}): {}",
+            "Alert {} for {} not delivered (try {} of {}, already delivered {}): {}",
             alert.get().type(),
             key,
             tries,
             settings.maxAttempts(),
+            receipt.delivered(),
             e.getMessage());
         return false;
       }
       attempts.remove(key);
+      receipts.remove(key);
       log.error(
           "Alert {} for {} given up after {} tries: {}",
           alert.get().type(),

@@ -19,8 +19,14 @@ import org.springframework.stereotype.Component;
 /**
  * The ledger the discipline layer reads (Composite pattern): paper trades plus real trades. Each
  * trade lives in exactly one of them, because every discipline check records the mode it was made
- * in. Adding both up means switching between paper and exchange never resets today's trade count,
- * loss or losing streak.
+ * in.
+ *
+ * <p>Profit is counted per mode (IR-17, ADR-0076, Naveen's decision of 16 Dec 2026): the daily loss
+ * limit and the good day read only the current mode's realised profit, against that mode's equity,
+ * so a paper loss never stops real trading and a paper win never halves real size. Trade count,
+ * losing streak and open trades still add both modes up, so switching modes never resets them; and
+ * a protection already triggered today (a locked day, a protected good day) stays until midnight
+ * after a switch, so a switch can never be used to escape one.
  *
  * <p>Equity depends on the mode: an account trading on the exchange uses its real wallet balance
  * (minus profit closed since {@code at}, to get the balance at that moment); a paper account uses
@@ -77,10 +83,21 @@ public class AutopilotTradeLedger implements TradeLedger {
     return balance.subtract(exchange.realizedPnlSince(userId, at));
   }
 
-  /** {@inheritDoc} */
+  /** {@inheritDoc} The current mode's trades only (IR-17). */
   @Override
   public BigDecimal realizedPnlSince(UUID userId, Instant since) {
-    return paper.realizedPnlSince(userId, since).add(exchange.realizedPnlSince(userId, since));
+    return current(userId).realizedPnlSince(userId, since);
+  }
+
+  /** {@inheritDoc} The current mode's trades only (IR-17). */
+  @Override
+  public BigDecimal peakRealizedPnlSince(UUID userId, Instant since) {
+    return current(userId).peakRealizedPnlSince(userId, since);
+  }
+
+  /** The ledger of the account's current mode. */
+  private TradeLedger current(UUID userId) {
+    return accounts.modeOf(userId) == TradingMode.EXCHANGE ? exchange : paper;
   }
 
   /** {@inheritDoc} */

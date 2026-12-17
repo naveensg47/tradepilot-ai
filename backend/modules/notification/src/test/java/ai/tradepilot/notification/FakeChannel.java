@@ -20,6 +20,15 @@ public class FakeChannel implements AlertChannel {
   /** Failures to throw on the next photo sends, in order. */
   public final Deque<AlertDeliveryException> photoFailures = new ArrayDeque<>();
 
+  /** Caption limit the fake reports (IR-06); no limit unless a test sets one. */
+  public int captionLimit = Integer.MAX_VALUE;
+
+  /** {@inheritDoc} */
+  @Override
+  public int captionLimit() {
+    return captionLimit;
+  }
+
   /** Whether the channel reports itself set up. */
   public boolean configured = true;
 
