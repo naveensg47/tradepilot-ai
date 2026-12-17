@@ -296,4 +296,42 @@ describe('ReportsPage', () => {
     expect(fetch).toHaveBeenCalledWith('month')
     expect(fetch).toHaveBeenCalledWith('all')
   })
+
+  it('says paper mode sends no orders and keeps unknown fees unknown (R10)', async () => {
+    vi.spyOn(api, 'fetchPerformance').mockResolvedValue({
+      ...report,
+      mode: 'PAPER',
+      feesUnknown: 2,
+    })
+    vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
+    vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
+    vi.spyOn(api, 'fetchExecution').mockResolvedValue({
+      ...execution,
+      sent: 0,
+      mode: 'PAPER',
+      ordersApplicable: false,
+    })
+    renderPage()
+
+    expect(await screen.findByText(/You are in paper mode/)).toBeTruthy()
+    expect(screen.getByText('Not known for 2 trades')).toBeTruthy()
+    expect(await screen.findByText(/Not applicable: in paper mode/)).toBeTruthy()
+  })
+
+  it('links entries filled now from orders sent earlier (R10)', async () => {
+    vi.spyOn(api, 'fetchPerformance').mockResolvedValue(report)
+    vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
+    vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
+    vi.spyOn(api, 'fetchExecution').mockResolvedValue({
+      ...execution,
+      mode: 'EXCHANGE',
+      ordersApplicable: true,
+      filledFromEarlier: 1,
+      feesUnknown: 1,
+    })
+    renderPage()
+
+    expect(await screen.findByText(/1 entry sent before this period filled during it/)).toBeTruthy()
+    expect(screen.getByText(/fees unknown for 1 closed trade, not counted as zero/)).toBeTruthy()
+  })
 })
