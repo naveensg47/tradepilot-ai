@@ -21,3 +21,10 @@ dependencies {
     implementation("org.slf4j:slf4j-api")
     testImplementation(testFixtures(project(":modules:analysis")))
 }
+
+tasks.register<JavaExec>("pairedReplay") {
+    group = "verification"
+    description = "Run ADR-0092 on an explicit offline research CSV"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("ai.tradepilot.backtest.research.engine.PairedReplayCli")
+}
