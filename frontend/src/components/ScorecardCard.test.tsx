@@ -86,4 +86,37 @@ describe('ScorecardCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Today' }))
     expect(spy).toHaveBeenCalledWith(1)
   })
+
+  it('says when the period was cut and lists the paper rules (R09)', async () => {
+    vi.spyOn(api, 'fetchScorecard').mockResolvedValue({
+      ...card,
+      truncated: true,
+      assumptionsVersion: 'paper-v1',
+      assumptions: ['No trading fees or funding are taken off paper results.'],
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ScorecardCard />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('the totals are only partial')
+    expect(screen.getByText('How these paper results are measured')).toBeInTheDocument()
+    expect(
+      screen.getByText('No trading fees or funding are taken off paper results.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Rules version paper-v1')).toBeInTheDocument()
+  })
+
+  it('shows no warning for a complete period', async () => {
+    vi.spyOn(api, 'fetchScorecard').mockResolvedValue({ ...card, truncated: false })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ScorecardCard />
+      </QueryClientProvider>,
+    )
+
+    await screen.findByText('All markets: 2 calls, 1 won, 1 lost (50% win), +4 pts')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
 })

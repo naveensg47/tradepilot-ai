@@ -57,5 +57,10 @@ public enum SkipReason {
    * The other side clearly controls the real market's trading right now (for example sellers have
    * 60% or more of the last 3 minutes' volume for a buy), so the entry waits (ADR-0079).
    */
-  ORDER_FLOW_AGAINST
+  ORDER_FLOW_AGAINST,
+  /**
+   * The close was seen too long after the candle ended (after a restart, an outage or a slow
+   * exchange), so its prices are old: no AI call and no ready trades from it (R08, ADR-0081).
+   */
+  LATE_CLOSE
 }

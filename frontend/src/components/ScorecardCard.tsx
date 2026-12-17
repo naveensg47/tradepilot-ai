@@ -71,6 +71,12 @@ export function ScorecardCard() {
       {card.error && <p className="text-sm text-rose-300">Could not load the calls.</p>}
       {data && all && (
         <>
+          {data.truncated && (
+            <p role="alert" className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-200">
+              This period had more calls than one card can read, so the oldest are left out and the
+              totals are only partial. Pick a shorter period for exact totals.
+            </p>
+          )}
           <p className="sr-only">{lineHeadline(all)}</p>
           <Tiles line={all} />
           {markets.length > 0 && <MarketTable lines={markets} />}
@@ -86,6 +92,19 @@ export function ScorecardCard() {
           <p className="text-xs text-slate-500">
             Measured on live prices for every call, filled on the exchange or not; before fees.
           </p>
+          {data.assumptions && data.assumptions.length > 0 && (
+            <details className="text-xs text-slate-500">
+              <summary className="cursor-pointer">How these paper results are measured</summary>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {data.assumptions.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+              {data.assumptionsVersion && (
+                <p className="mt-1">Rules version {data.assumptionsVersion}</p>
+              )}
+            </details>
+          )}
         </>
       )}
     </section>

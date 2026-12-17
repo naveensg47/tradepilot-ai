@@ -27,11 +27,14 @@ import java.util.List;
  *   <li><b>Time stop.</b> After the maximum holding time the trade is closed at the price seen.
  * </ol>
  *
- * <p>R is the move divided by the planned risk per unit, rounded to two decimals.
+ * <p>R is the move divided by the planned risk per unit, kept to six decimals (R09): two decimals
+ * lost up to half a cent of R per trade, which paper money (R times balance times risk %) and
+ * points (R times risk) then multiplied. Screens round for display. The assumptions are listed in
+ * {@code PaperAssumptions}.
  */
 public final class PaperTradeRules {
 
-  private static final int R_SCALE = 2;
+  private static final int R_SCALE = 6;
 
   /** Not instantiable: static rules only. */
   private PaperTradeRules() {}
