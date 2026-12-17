@@ -90,6 +90,16 @@ public class JdbcPerformanceSource implements PerformanceSource {
         .map(OffsetDateTime::toInstant);
   }
 
+  /** {@inheritDoc} Reads {@code trading_account}; an account without a row is in paper mode. */
+  @Override
+  public String mode(UUID userId) {
+    return jdbc.sql("SELECT mode FROM trading_account WHERE user_id = :user")
+        .param("user", userId)
+        .query(String.class)
+        .optional()
+        .orElse("PAPER");
+  }
+
   /** Runs a count query for one account and period. */
   private int count(String sql, UUID userId, OffsetDateTime since) {
     return jdbc.sql(sql).param("user", userId).param("since", since).query(Integer.class).single();
@@ -102,6 +112,7 @@ public class JdbcPerformanceSource implements PerformanceSource {
 
   /** Maps one trade row. */
   private static ClosedTrade mapRow(ResultSet rs, int rowNum) throws SQLException {
+    // R10: unknown fees stay null (counted as unknown), never zero.
     BigDecimal fees = rs.getBigDecimal("fees");
     return new ClosedTrade(
         rs.getLong("id"),
@@ -110,7 +121,7 @@ public class JdbcPerformanceSource implements PerformanceSource {
         rs.getObject("opened_at", OffsetDateTime.class).toInstant(),
         rs.getObject("closed_at", OffsetDateTime.class).toInstant(),
         rs.getBigDecimal("pnl"),
-        fees == null ? BigDecimal.ZERO : fees,
+        fees,
         rs.getBigDecimal("risk_amount"),
         rs.getBigDecimal("equity_at_entry"));
   }

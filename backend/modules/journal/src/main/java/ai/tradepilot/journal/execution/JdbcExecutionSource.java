@@ -50,6 +50,32 @@ public class JdbcExecutionSource implements ExecutionSource {
         .list();
   }
 
+  /** {@inheritDoc} Reads {@code trading_account}; an account without a row is in paper mode. */
+  @Override
+  public String mode(UUID userId) {
+    return jdbc.sql("SELECT mode FROM trading_account WHERE user_id = :user")
+        .param("user", userId)
+        .query(String.class)
+        .optional()
+        .orElse(ExecutionQualityCalculator.PAPER);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public int filledFromEarlier(UUID userId, Instant since) {
+    if (since == null) {
+      return 0;
+    }
+    OffsetDateTime start = since.atOffset(ZoneOffset.UTC);
+    return jdbc.sql(
+            "SELECT count(*) FROM trade WHERE user_id = :user AND created_at < :since"
+                + " AND opened_at >= :since")
+        .param("user", userId)
+        .param("since", start)
+        .query(Integer.class)
+        .single();
+  }
+
   /** Maps one joined row. */
   private static ExecutionTrade mapRow(ResultSet rs, int rowNum) throws SQLException {
     return new ExecutionTrade(

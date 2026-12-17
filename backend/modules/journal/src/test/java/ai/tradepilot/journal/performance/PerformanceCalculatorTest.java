@@ -82,6 +82,30 @@ class PerformanceCalculatorTest {
   }
 
   /** A trade on a 1000 balance that risked 10 and paid 0.5 in fees. */
+  @Test
+  void unknownFeesAreReportedAsUnknownNotZero() {
+    ClosedTrade unknownFees =
+        new ClosedTrade(
+            9,
+            "BTCUSD",
+            "LONG",
+            T0,
+            T0.plusSeconds(600),
+            new BigDecimal("4"),
+            null,
+            BigDecimal.TEN,
+            new BigDecimal("1000"));
+
+    PerformanceReport r =
+        PerformanceCalculator.compute(
+            null, List.of(trade(1, "BTCUSD", "5"), unknownFees), CLEAN, "PAPER");
+
+    assertThat(r.feesUnknown()).isEqualTo(1);
+    assertThat(r.fees()).isEqualByComparingTo("0.5");
+    assertThat(r.mode()).isEqualTo("PAPER");
+    assertThat(r.netPnl()).isEqualByComparingTo("9");
+  }
+
   static ClosedTrade trade(long id, String symbol, String pnl) {
     Instant closed = T0.plusSeconds(id * 3600);
     return new ClosedTrade(
