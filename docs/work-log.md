@@ -34,6 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
+| Claude | backend/paper-precision, frontend/paper-precision | R09 paper R to 6 decimals, stated assumptions, complete scorecard period | none (0019, 0036 amendments) | none | open |
 | Claude | backend/late-candle-closes, frontend/late-close-label | R08 late candle closes start no read or trade; stable close order | 0081 | none | open |
 
 ## Done (recent)

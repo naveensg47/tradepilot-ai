@@ -52,7 +52,7 @@ or enable exchange trading.
 | R06 | Fill accounting | MERGED (#132) | R05 | Orders de-duplicated, exit fees pro-rated, short history marks the result provisional; history paging is a follow-up |
 | R07 | Durable observations and triggers | MERGED (#133) | R00 | Fired ready trade never checked gets one "not acted on" note; never re-fired (stale price) |
 | R08 | Replay ordering and close coverage | PR OPEN (backend/late-candle-closes + frontend label; ADR-0081) | R07 | Scoped from the short description (Phase 6 IDs H2 A4 M4 F01 unavailable; Naveen said go on 2026-12-17). A close seen >90 s late stores a LATE_CLOSE skip: no AI read, ready trade or re-entry from old prices; all sizes stored before any close is announced, shortest first; replays read once |
-| R09 | Paper precision and scorecard | NOT STARTED | R08 R06 | |
+| R09 | Paper precision and scorecard | PR OPEN (backend/paper-precision + frontend; ADR-0019 am. 1, ADR-0036 am. 1) | R08 R06 | Scoped from the short description (M1 A7 unavailable). R kept to 6 decimals; paper assumptions stated and versioned (paper-v1) with every scorecard; scorecard period filtered in SQL, cut over 5,000 calls reported as truncated; ledger lists tie-break by id. Fees in paper results NOT added (would change paper limits; owner decision if wanted) |
 | R10 | Mode-aware reporting | NOT STARTED | R06 R08 R09 | Shares the IR-17 decision |
 | R11 | Missed-opportunity attribution | NOT STARTED | R10 | ADR-0063 funnel exists; extend |
 | R12 | Research integrity | NOT STARTED | R04 R08 R09 | Keep ADR-0067 |

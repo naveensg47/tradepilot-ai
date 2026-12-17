@@ -155,6 +155,20 @@ public class JdbcDecisionRepository implements DecisionRepository {
     return jdbc.query(sql, params, this::map);
   }
 
+  /** {@inheritDoc} The period is filtered in SQL, so no call of the period is lost to a page. */
+  @Override
+  public List<Decision> findSince(DecisionOutcome outcome, Instant since, int limit) {
+    var params =
+        new MapSqlParameterSource("limit", limit)
+            .addValue("outcome", outcome.name())
+            .addValue("since", utc(since));
+    String sql =
+        SELECT
+            + " WHERE r.outcome = :outcome AND r.decided_at >= :since"
+            + " ORDER BY r.candle_open_time DESC, r.id DESC LIMIT :limit";
+    return jdbc.query(sql, params, this::map);
+  }
+
   /** {@inheritDoc} */
   @Override
   public List<OutcomeCount> countOutcomes(Instant since) {
