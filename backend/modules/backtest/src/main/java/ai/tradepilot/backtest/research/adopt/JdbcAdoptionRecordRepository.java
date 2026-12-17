@@ -3,6 +3,7 @@ package ai.tradepilot.backtest.research.adopt;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -90,5 +91,22 @@ public class JdbcAdoptionRecordRepository implements AdoptionRecordRepository {
                 rs.getString("reason"),
                 rs.getObject("recorded_at", OffsetDateTime.class).toInstant()))
         .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<AdoptionActor> adoptedBy(UUID userId, long adoptedStrategyId) {
+    return jdbc.sql(
+            """
+            SELECT actor FROM strategy_adoption_record
+            WHERE user_id = :user AND adopted_strategy_id = :adopted AND action = 'ADOPTED'
+            ORDER BY id DESC
+            LIMIT 1
+            """)
+        .param("user", userId)
+        .param("adopted", adoptedStrategyId)
+        .query(String.class)
+        .optional()
+        .map(AdoptionActor::valueOf);
   }
 }

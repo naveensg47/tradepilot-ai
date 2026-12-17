@@ -303,6 +303,19 @@ public class AdoptionService implements AdoptedStrategies {
     return records.newest(userId, limit);
   }
 
+  /**
+   * Whether the trader picked this strategy by hand (Naveen 2026-12-17: the AI adapts the strategy,
+   * and the trader can override it manually). The daily health check never replaces or stops such a
+   * pick; it only suggests.
+   *
+   * @param userId account
+   * @param adoptedStrategyId the adoption
+   * @return {@code true} when its ADOPTED line names the trader
+   */
+  public boolean chosenByTrader(UUID userId, long adoptedStrategyId) {
+    return records.adoptedBy(userId, adoptedStrategyId).orElse(null) == AdoptionActor.TRADER;
+  }
+
   /** {@inheritDoc} */
   @Override
   public Optional<AdoptedStrategy> active(UUID userId, String symbol, TradingStyle style) {
