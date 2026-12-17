@@ -96,3 +96,22 @@ export interface MarketNews {
   fearGreed: FearGreed | null
   upcomingEvents: UpcomingEvent[]
 }
+
+/** Who is pushing a market now (GET /api/v1/market/order-flow, ADR-0079). */
+export interface OrderFlow {
+  symbol: string
+  /** Buyers' share of the last few minutes' volume, 0 to 100. */
+  buyPercent: number
+  /** Sellers' share, 0 to 100; adds up to 100 with buyers. */
+  sellPercent: number
+  /** Contracts bought by takers, as a decimal string. */
+  buyVolume: string
+  /** Contracts sold by takers, as a decimal string. */
+  sellVolume: string
+  trades: number
+  windowSeconds: number
+  control: 'BUYERS' | 'SELLERS' | 'BALANCED' | 'TOO_QUIET'
+  /** The share at which a side counts as in control. */
+  controlPercent: number
+  at: string
+}
