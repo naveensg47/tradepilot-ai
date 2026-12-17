@@ -61,8 +61,28 @@ or enable exchange trading.
 | R15 | Multi-timeframe market radar (1m/3m/5m) | MERGED (#150 backend, #153 radar card; ADR-0086, no migration) | R08 R11 | Scoped from the short description. Information only (no AI, no orders). 1m/5m loaded on demand from the analysis feed (not ingested); forming candles dropped; 3m built only from all three UTC-aligned minutes, skipped buckets listed; each setup once with its sizes; mixed sides flagged; `GET /api/v1/market/radar`. Panel is U03 |
 | R16 | Bounded AI and experiments | MERGED (#151; ADR-0087, no migration) | R15 R14 R11 R03 | Scoped from the short description (F04 F22 U06 unavailable). Existing bounds listed with where each is enforced (invalid answer -> AI_UNAVAILABLE, late -> STALE_DECISION 60 s, budget, prompt version, latency); new test pins that AI answers hold no risk/size field; new `GET /api/v1/reports/ai-baseline` compares AI stances with the code's own setup on the same closes (both scored, agreement, latency, prompt versions). Baseline is a replay, not shadow orders. Screen is U06 |
 | R17 | Replay and learning extensions | MERGED (#152; ADR-0088, V46) | R16 R03 R10 | Scoped from the short description (F15 F16 U09 unavailable). `day-replay?asOf=` hides candles not closed, later endings and hypothetical results; `day-replay/compare` lists hypothetical (to expiry, after costs) vs actual R per plan; learning proposals private, versioned, trigger-guarded, decided by the trader, never applied (IT pins only the API depends on them). Screen is U09 |
-| R18 | Terminal integration (U01-U15) | NOT STARTED | R11 R13 R17 R02 | |
+| R18 | Terminal integration (U01-U15) | IN PROGRESS (screen items below) | R11 R13 R17 R02 | Tracked per screen in the U table |
 | R19 | Commercial expansion | DEFERRED (documented) | R18 | Readiness checklist in docs/validation/commercial-readiness.md: where the app stands on accounts, revocation, compliance and operations, and the order of work if Naveen decides to go ahead. Nothing built |
+
+## Screen items (spec section 5, U01-U15)
+
+| ID | Screen | Status | Evidence / notes |
+| --- | --- | --- | --- |
+| U01 | App shell | MERGED (#155) | Mode badge from the real trading mode (Practice only / Testnet orders / REAL MONEY / unknown), no hard-coded TESTNET; feed label "Prices live" |
+| U02 | Home | MERGED (#156) | Open result and balance from known values only; gold and BTC points never summed |
+| U03 | Markets / instrument | PARTLY (#153 radar card) | Radar card with forming bars and gaps flagged. Left: 1m/3m/5m chart switcher, bid/ask/spread, overlays |
+| U04 | Positions | MERGED (#157) | "3 of 5 contracts filled"; unknown close vs no fill told apart |
+| U05 | Autopilot | MERGED (#158) | Blocks split into data problem / trading stopped / your limits |
+| U06 | Insights / decision detail | NOT STARTED | R16 AI vs baseline report is on Reports (#159) |
+| U07 | Strategies | NOT STARTED | |
+| U08 | Reports | PARTLY (#141/#142 mode-aware, #144 close trace, #159 AI vs baseline) | Left: fee waterfall, provenance and sample-size labels |
+| U09 | Day replay | MERGED (#160) | Freeze "only what was known then" (asOf), actual vs if left to run, improvement ideas with Accept / Reject / Withdraw (nothing applied automatically) |
+| U10 | Discipline settings | MOSTLY (#129/#130 R04) | Pending values kept on unrelated saves; review remaining acceptance |
+| U11 | Signal settings | MERGED (#162 backend, #163 frontend) | Read-only `GET /api/v1/signals/policy`: AI read cadence per market and the configured standard-setup share (no assumed half) |
+| U12 | Alert / sleep / exchange / security settings | PARTLY (#147/#148 R13) | Left: credential error vs outage wording review |
+| U13 | Panic | MERGED (#161) | Unknown, never 0, when Delta is unreadable; "Confirmed" only from a clean Delta read after the press |
+| U14 | Login and session | EXISTING | Session generation remount and cache clear on account switch already in place; re-check acceptance |
+| U15 | Cross-surface notifications | PARTLY (IR-06/07 #118, R13) | Left: delivery health in the UI |
 
 ## Next executable action
 
@@ -71,6 +91,7 @@ or enable exchange trading.
 2. R08-R12 cite Phase 6 IDs (H2 A4 M4 F01, M1 A7, H4 F10, D1 F11, A3 A12 F12) whose CSV is not
    available; on 2026-12-17 Naveen said to carry on, so each was scoped from the requirement
    document's short description and acceptance line, with the assumptions in its row and ADR.
-3. R13-R17 merged (#147-#153); R19 documented and deferred. Next: R18 with U01-U15.
-4. Migrations: V43 merged (#128); next free V44. Durable Telegram receipts (IR-07) and a widened
+3. R13-R17 merged (#147-#153); R19 documented and deferred. R18 in progress: U01, U02, U04, U05,
+   U09, U11, U13 merged (#155-#163). Next: U03 chart switcher, U06, U07, U08 rest, U12, U15.
+4. Migrations: V46 merged (#152); next free V47, ADR 0089. Durable Telegram receipts (IR-07) and a widened
    setup-grade constraint (IR-08) are candidate follow-ups that need one.
