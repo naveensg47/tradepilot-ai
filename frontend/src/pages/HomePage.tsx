@@ -23,6 +23,7 @@ import {
   signedPoints,
   winRateText,
 } from '../lib/scorecard'
+import { balanceView, openResult, pointsByMarket } from '../lib/home'
 import { tradeResult } from '../lib/trades'
 
 /** Statuses that count as "on now": waiting for the entry, or open. */
@@ -74,11 +75,11 @@ export function HomePage() {
   const pnls = active.map((t) =>
     livePnl(t, priceOf(t.symbol), instruments[t.symbol]?.contractValue),
   )
-  const openUsd = pnls.some((p) => p?.usd != null)
-    ? pnls.reduce((sum, p) => sum + (p?.usd ?? 0), 0)
-    : null
-  const week = scorecard.data?.lines[0]
-  const balance = account.data?.balance ? Number(account.data.balance) : null
+  // U02: only priced trades are summed; the rest are counted, never taken as zero.
+  const open = openResult(pnls.map((p) => p?.usd))
+  const openUsd = open.usd
+  const week = scorecard.data?.lines.find((l) => l.symbol === 'ALL') ?? scorecard.data?.lines[0]
+  const balance = balanceView(account.data, account.isError)
 
   return (
     <div className="space-y-5">
@@ -100,31 +101,35 @@ export function HomePage() {
         />
         <Kpi
           label="Open trades now"
-          value={active.length === 0 ? 'None' : formatSignedUsd(openUsd)}
+          value={
+            active.length === 0 ? 'None' : openUsd === null ? 'Unknown' : formatSignedUsd(openUsd)
+          }
           tone={moneyTone(openUsd)}
           hint={
             active.length === 0
               ? 'Nothing running'
-              : `${active.length} running, at live prices, before fees`
+              : open.unpriced > 0
+                ? `${active.length} running; ${open.unpriced} without a live price yet, left out`
+                : `${active.length} running, at live prices, before fees`
           }
         />
         <Kpi
           label="Balance"
-          value={balance === null ? '–' : formatUsd(balance)}
-          hint={
-            account.data?.testnet
-              ? 'Delta testnet (test money)'
-              : account.data
-                ? 'Delta'
-                : undefined
-          }
+          value={balance.value === null ? '–' : formatUsd(balance.value)}
+          hint={balance.hint}
         />
         <Kpi
           label="AI win rate, 7 days"
           value={week ? winRateText(week) : '–'}
           tone=""
-          hint={week ? `${week.calls} calls · ${signedPoints(week.netPoints)}` : undefined}
-          extraTone={week ? pointsTone(week.netPoints) : ''}
+          // Gold and Bitcoin points are different sizes, so they are shown apart, never summed.
+          hint={
+            week
+              ? [`${week.calls} calls`, pointsByMarket(scorecard.data?.lines ?? [])]
+                  .filter(Boolean)
+                  .join(' · ')
+              : undefined
+          }
         />
       </dl>
 
