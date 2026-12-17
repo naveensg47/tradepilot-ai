@@ -18,8 +18,10 @@ import { closedPoints, closedSummary, formatSignedUsd, livePnl, moneyTone } from
 import { pointsTone, signedPoints } from '../lib/scorecard'
 import {
   canClose,
+  contractsLine,
   currentStop,
   EXIT_REASON_LABELS,
+  finishedMoney,
   ORDER_KIND_LABELS,
   planLine,
   STAGE_LABELS,
@@ -165,7 +167,8 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
             {trades.map((t) => {
               const tick = instruments[t.symbol]?.tickSize
               const points = closedPoints(t)
-              const pnl = t.pnl == null ? null : Number(t.pnl)
+              const money = finishedMoney(t)
+              const pnl = money.value
               return (
                 <Fragment key={t.id}>
                   <tr className="border-b border-slate-800/70">
@@ -193,7 +196,11 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
                       {points === null ? '–' : signedPoints(points)}
                     </td>
                     <td className={`px-3 py-2 text-right font-semibold ${moneyTone(pnl)}`}>
-                      {formatSignedUsd(pnl)}
+                      {pnl === null ? (
+                        <span className="font-normal text-slate-400">{money.text}</span>
+                      ) : (
+                        formatSignedUsd(pnl)
+                      )}
                     </td>
                     <td className="px-3 py-2 text-slate-300">
                       {t.exitReason
@@ -248,7 +255,7 @@ function TradeRow({ trade, now }: { trade: Trade; now: number }) {
       <div className="flex flex-wrap items-center gap-2">
         <SideBadge sell={trade.direction === 'SHORT'} />
         <Link to={`/markets/${trade.symbol}`} className="font-medium hover:underline">
-          {assetName(trade.symbol)} · {trade.filledContracts || trade.contracts} contracts
+          {assetName(trade.symbol)} · {contractsLine(trade)}
         </Link>
         <span
           className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${STATUS_CLASS[tradeTone(trade.status)]}`}

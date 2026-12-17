@@ -269,3 +269,33 @@ export function stepText(type: string, detail: string): string {
   if (!detail) return label
   return detail.toLowerCase().startsWith(label.toLowerCase()) ? detail : `${label}: ${detail}`
 }
+
+/**
+ * How much of a trade's size is filled (U04): "5 contracts", or "3 of 5 contracts filled" while
+ * the entry is only partly filled, so a part fill never looks like a full one.
+ *
+ * @param trade the trade
+ */
+export function contractsLine(trade: Trade): string {
+  const unit = (n: number) => (n === 1 ? 'contract' : 'contracts')
+  if (trade.filledContracts > 0 && trade.filledContracts < trade.contracts) {
+    return `${trade.filledContracts} of ${trade.contracts} ${unit(trade.contracts)} filled`
+  }
+  const size = trade.filledContracts > 0 ? trade.filledContracts : trade.contracts
+  return `${size} ${unit(size)}`
+}
+
+/**
+ * The money column of a finished trade (U04): the result after fees; "Unknown" for a closed trade
+ * whose result Delta has not confirmed (never a made-up zero); "No fill" for one that never
+ * entered, so it is not read as a break-even.
+ *
+ * @param trade the trade
+ */
+export function finishedMoney(trade: Trade): { text: string; value: number | null } {
+  const money = trade.pnl == null ? NaN : Number(trade.pnl)
+  if (Number.isFinite(money)) return { text: '', value: money }
+  if (trade.status === 'CLOSED') return { text: 'Unknown', value: null }
+  if (trade.filledContracts > 0) return { text: 'Unknown', value: null }
+  return { text: 'No fill', value: null }
+}
