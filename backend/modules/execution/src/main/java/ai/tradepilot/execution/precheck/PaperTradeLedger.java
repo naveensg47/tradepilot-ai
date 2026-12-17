@@ -24,7 +24,8 @@ import org.springframework.stereotype.Component;
  * <p>So the discipline layer (loss limit, trade count, cooldown, no size-up after a loss) is
  * exercised end to end before any order exists. Since Phase 2c it counts only checks made in paper
  * mode; checks made in exchange mode became real trades, counted by {@code ExchangeTradeLedger}.
- * {@code AutopilotTradeLedger} adds the two up, so switching modes never resets a counter.
+ * {@code AutopilotTradeLedger} adds the two up for counts and streaks, and reads profit per mode
+ * (IR-17).
  *
  * <p>An entry that never filled ({@code EXPIRED}) is neither open nor a closed trade, but it still
  * counts towards the day's trades, because the autopilot would have sent it.
@@ -68,6 +69,21 @@ public class PaperTradeLedger implements TradeLedger {
   @Override
   public BigDecimal realizedPnlSince(UUID userId, Instant since) {
     return jdbc.sql("SELECT COALESCE(SUM(" + PNL + "), 0)" + CLOSED + " AND s.closed_at >= :since")
+        .param("user", userId)
+        .param("since", utc(since))
+        .query(BigDecimal.class)
+        .single();
+  }
+
+  /** {@inheritDoc} Running total over closed paper trades in close order (IR-18). */
+  @Override
+  public BigDecimal peakRealizedPnlSince(UUID userId, Instant since) {
+    return jdbc.sql(
+            "SELECT GREATEST(COALESCE(MAX(running), 0), 0) FROM (SELECT SUM("
+                + PNL
+                + ") OVER (ORDER BY s.closed_at, c.id) AS running"
+                + CLOSED
+                + " AND s.closed_at >= :since) t")
         .param("user", userId)
         .param("since", utc(since))
         .query(BigDecimal.class)

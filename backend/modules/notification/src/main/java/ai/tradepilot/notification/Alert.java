@@ -18,12 +18,15 @@ public record Alert(AlertType type, String text, byte[] chart) {
   /** Added at the end of a message that was cut. */
   private static final String CUT = "\n… (full text in the app)";
 
-  /** Requires both fields and keeps the text within Telegram's limit. */
+  /**
+   * Requires both fields and keeps the text within Telegram's limit, cutting on a character
+   * boundary so an emoji is never split (IR-06).
+   */
   public Alert {
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(text, "text");
     if (text.length() > MAX_LENGTH) {
-      text = text.substring(0, MAX_LENGTH - CUT.length()) + CUT;
+      text = Captions.prefix(text, MAX_LENGTH - CUT.length()) + CUT;
     }
   }
 

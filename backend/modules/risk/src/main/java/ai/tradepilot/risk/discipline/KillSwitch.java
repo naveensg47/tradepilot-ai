@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -52,6 +53,7 @@ public class KillSwitch {
   private final Clock clock;
   private final ExchangeOwner owner;
   private final KillGate gate;
+  private final UnresolvedEntries unresolved;
 
   /**
    * @param engine records the state change
@@ -70,6 +72,30 @@ public class KillSwitch {
       Clock clock,
       ExchangeOwner owner,
       KillGate gate) {
+    this(engine, repository, exchange, properties, clock, owner, gate, UnresolvedEntries.NONE);
+  }
+
+  /**
+   * @param engine records the state change
+   * @param repository profiles and events
+   * @param exchange the trading venue
+   * @param properties reset zone
+   * @param clock time source
+   * @param owner the account allowed to act on the exchange key (ADR-0068)
+   * @param gate shared with new entries, so none goes out mid-kill (ADR-0069)
+   * @param unresolved entries sent but never confirmed, named in the summary (IR-13)
+   */
+  @Autowired
+  public KillSwitch(
+      DisciplineEngine engine,
+      DisciplineRepository repository,
+      ExchangeGateway exchange,
+      DisciplineProperties properties,
+      Clock clock,
+      ExchangeOwner owner,
+      KillGate gate,
+      UnresolvedEntries unresolved) {
+    this.unresolved = unresolved;
     this.gate = gate;
     this.owner = owner;
     this.engine = engine;
@@ -114,6 +140,7 @@ public class KillSwitch {
           "Personal trading paused. No exchange actions were attempted.");
     }
     gate.exclusive(() -> flatten(now, closed, cancelled, failures));
+    unresolvedEntries(userId, failures);
     engine.evaluate(userId);
 
     log.warn(
@@ -139,20 +166,28 @@ public class KillSwitch {
    * position still open at the first check (a close that did not fill, or an entry that filled
    * late) gets exactly one more reduce-only close; after a short pause the final check decides what
    * the summary may call closed or cancelled. Never a loop.
+   *
+   * <p>Protection stays while exposure may remain (IR-13): when a position's close was refused, or
+   * positions could not be read at all, its reduce-only orders (the exchange stop and target) are
+   * not cancelled. Reduce-only orders can never open or flip a position, so keeping them is safe;
+   * cancelling them would leave a position that did not close without its stop. A kept order is
+   * cancelled once the first check reads its symbol flat.
    */
   private void flatten(
       Instant now, List<String> closed, List<String> cancelled, List<String> failures) {
-    closePositions(now, 1, closed, failures);
-    cancelOrders(cancelled, failures);
+    Exposure exposure = new Exposure();
+    closePositions(now, 1, closed, failures, exposure);
+    List<ExchangeOrder> kept = cancelOrders(cancelled, failures, exposure);
     if (!cancelled.isEmpty()) {
       // An entry order may have filled between the two steps.
-      closePositions(now, 2, closed, failures);
+      closePositions(now, 2, closed, failures, exposure);
     }
     Snapshot first = snapshot();
     if (first.positions() != null && !first.positions().isEmpty()) {
       log.warn("Kill switch: {} position(s) still open, one more close", first.positions().size());
-      closeEach(first.positions(), now, 3, closed, failures);
+      closeEach(first.positions(), now, 3, closed, failures, exposure);
     }
+    cancelKeptWhenClosed(kept, first, cancelled, failures);
     try {
       Thread.sleep(properties.killVerifyPause().toMillis());
     } catch (InterruptedException e) {
@@ -163,6 +198,38 @@ public class KillSwitch {
       return;
     }
     confirm(snapshot(), closed, cancelled, failures);
+  }
+
+  /**
+   * What the kill knows about exposure while it runs: symbols whose close order was refused, and
+   * whether positions could be read at all. Unknown counts as exposed.
+   */
+  private static final class Exposure {
+    private final Set<String> unclosed = new java.util.HashSet<>();
+    private boolean unreadable;
+
+    /** Whether a symbol may still hold a position the kill could not close. */
+    boolean mayBeOpen(String symbol) {
+      return unreadable || unclosed.contains(symbol);
+    }
+  }
+
+  /**
+   * Cancels the reduce-only orders kept for a symbol once the first check reads that symbol flat.
+   * An accepted close is not proof of a fill, so a symbol still listed keeps its stop; the final
+   * check then reports either the open position (stop kept) or the leftover order. One attempt
+   * each, never a loop.
+   */
+  private void cancelKeptWhenClosed(
+      List<ExchangeOrder> kept, Snapshot first, List<String> cancelled, List<String> failures) {
+    if (first.positions() == null) {
+      return;
+    }
+    for (ExchangeOrder o : kept) {
+      if (first.positions().stream().noneMatch(p -> p.symbol().equals(o.symbol()))) {
+        cancelOne(o, cancelled, failures);
+      }
+    }
   }
 
   /** Open orders and open positions as the exchange reports them; a part is null if unreadable. */
@@ -201,8 +268,18 @@ public class KillSwitch {
               .map(o -> "%s order %d".formatted(o.symbol(), o.exchangeOrderId()))
               .collect(Collectors.toSet());
       cancelled.removeIf(stillOpen::contains);
-      failures.add(
-          last.orders().size() + " order(s) still open on the exchange. Cancel them there now.");
+      // A reduce-only order guarding a position that is still open was kept on purpose (IR-13).
+      Set<String> openSymbols =
+          last.positions() == null
+              ? Set.of()
+              : last.positions().stream().map(Position::symbol).collect(Collectors.toSet());
+      long others =
+          last.orders().stream()
+              .filter(o -> !(o.reduceOnly() && openSymbols.contains(o.symbol())))
+              .count();
+      if (others > 0) {
+        failures.add(others + " order(s) still open on the exchange. Cancel them there now.");
+      }
     }
     if (last.positions() == null) {
       closed.clear();
@@ -211,7 +288,14 @@ public class KillSwitch {
     }
     for (Position p : last.positions()) {
       closed.removeIf(c -> c.startsWith(p.symbol() + " "));
-      failures.add(describe(p) + " still open. Close it on the exchange now.");
+      boolean guarded =
+          last.orders() != null
+              && last.orders().stream()
+                  .anyMatch(o -> o.reduceOnly() && o.symbol().equals(p.symbol()));
+      failures.add(
+          describe(p)
+              + " still open. Close it on the exchange now."
+              + (guarded ? " Its exchange stop was left in place." : ""));
     }
   }
 
@@ -257,20 +341,29 @@ public class KillSwitch {
   }
 
   /** Closes every open position with a reduce-only market order. */
-  private void closePositions(Instant now, int pass, List<String> closed, List<String> failures) {
+  private void closePositions(
+      Instant now, int pass, List<String> closed, List<String> failures, Exposure exposure) {
     List<Position> positions;
     try {
       positions = exchange.getPositions();
     } catch (RuntimeException e) {
       failures.add("Could not read positions: " + plain(e));
+      if (pass == 1) {
+        exposure.unreadable = true;
+      }
       return;
     }
-    closeEach(positions, now, pass, closed, failures);
+    closeEach(positions, now, pass, closed, failures, exposure);
   }
 
   /** Sends one reduce-only market close per open position. */
   private void closeEach(
-      List<Position> positions, Instant now, int pass, List<String> closed, List<String> failures) {
+      List<Position> positions,
+      Instant now,
+      int pass,
+      List<String> closed,
+      List<String> failures,
+      Exposure exposure) {
     for (Position p : positions) {
       if (!p.isOpen()) {
         continue;
@@ -291,29 +384,70 @@ public class KillSwitch {
         if (closed.stream().noneMatch(c -> c.startsWith(p.symbol() + " "))) {
           closed.add(what);
         }
+        exposure.unclosed.remove(p.symbol());
       } catch (RuntimeException e) {
         failures.add("Could not close " + what + ": " + plain(e));
+        exposure.unclosed.add(p.symbol());
       }
     }
   }
 
-  /** Cancels every open order. */
-  private void cancelOrders(List<String> cancelled, List<String> failures) {
+  /**
+   * Cancels every open order, except reduce-only orders of a symbol that may still hold a position
+   * the kill could not close (IR-13).
+   *
+   * @return the reduce-only orders kept for now
+   */
+  private List<ExchangeOrder> cancelOrders(
+      List<String> cancelled, List<String> failures, Exposure exposure) {
     List<ExchangeOrder> orders;
     try {
       orders = exchange.getOpenOrders();
     } catch (RuntimeException e) {
       failures.add("Could not read open orders: " + plain(e));
-      return;
+      return List.of();
     }
+    List<ExchangeOrder> kept = new ArrayList<>();
     for (ExchangeOrder o : orders) {
-      String what = "%s order %d".formatted(o.symbol(), o.exchangeOrderId());
-      try {
-        exchange.cancelOrder(o.symbol(), o.exchangeOrderId());
-        cancelled.add(what);
-      } catch (RuntimeException e) {
-        failures.add("Could not cancel " + what + ": " + plain(e));
+      if (o.reduceOnly() && exposure.mayBeOpen(o.symbol())) {
+        log.warn(
+            "Kill switch: keeping {} order {} (reduce-only) while its position may be open",
+            o.symbol(),
+            o.exchangeOrderId());
+        kept.add(o);
+        continue;
       }
+      cancelOne(o, cancelled, failures);
+    }
+    return kept;
+  }
+
+  /** Cancels one order and records the result. */
+  private void cancelOne(ExchangeOrder o, List<String> cancelled, List<String> failures) {
+    String what = "%s order %d".formatted(o.symbol(), o.exchangeOrderId());
+    try {
+      exchange.cancelOrder(o.symbol(), o.exchangeOrderId());
+      cancelled.add(what);
+    } catch (RuntimeException e) {
+      failures.add("Could not cancel " + what + ": " + plain(e));
+    }
+  }
+
+  /**
+   * Names entries sent before the kill that the exchange never confirmed (IR-13): they may still
+   * fill, so the account is never called flat while one exists. If they cannot be read, that is
+   * said too.
+   */
+  private void unresolvedEntries(UUID userId, List<String> failures) {
+    try {
+      for (String entry : unresolved.describe(userId)) {
+        failures.add(
+            "Entry %s was sent but never confirmed by the exchange. It may still fill: check the"
+                    .formatted(entry)
+                + " exchange.");
+      }
+    } catch (RuntimeException e) {
+      failures.add("Could not check for unconfirmed entries: " + plain(e));
     }
   }
 

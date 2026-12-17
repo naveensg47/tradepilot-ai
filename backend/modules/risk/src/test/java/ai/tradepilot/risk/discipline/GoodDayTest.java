@@ -111,4 +111,89 @@ class GoodDayTest extends DisciplineFixture {
     assertThat(repository.find(USER).orElseThrow().settings().riskPct())
         .isEqualByComparingTo("0.1");
   }
+
+  /**
+   * IR-18: a qualifying win followed by a loss before the next evaluation still protects the day,
+   * because the rule follows the realised trades, not the moment the engine looked.
+   */
+  @Test
+  void aWinThenALossBetweenEvaluationsStillProtectsTheDay() {
+    ledger.close("250", NOW.minus(Duration.ofHours(2)));
+    ledger.close("-120", NOW.minus(Duration.ofHours(1)));
+
+    DisciplineStatus status = engine.evaluate(USER);
+
+    assertThat(status.meters().pnlToday()).isEqualByComparingTo("130");
+    assertThat(status.goodDay().protectedNow()).isTrue();
+    assertThat(status.settings().riskPct()).isEqualByComparingTo("1.5");
+    assertThat(repository.events)
+        .singleElement()
+        .satisfies(e -> assertThat(e.type()).isEqualTo(DisciplineEventType.GOOD_DAY_PROTECTED));
+  }
+
+  /** IR-18: a loss first and the win after never reach the level when the peak stays below it. */
+  @Test
+  void aLossThenAWinBelowTheLevelIsNotAGoodDay() {
+    ledger.close("-100", NOW.minus(Duration.ofHours(2)));
+    ledger.close("250", NOW.minus(Duration.ofHours(1)));
+
+    DisciplineStatus status = engine.evaluate(USER);
+
+    assertThat(status.meters().pnlToday()).isEqualByComparingTo("150");
+    assertThat(status.goodDay().protectedNow()).isFalse();
+    assertThat(status.settings().riskPct()).isEqualByComparingTo("3");
+  }
+
+  /** IR-18: many evaluations racing (scheduler, pre-trade checks) write the event once. */
+  @Test
+  void racingEvaluationsWriteTheEventOnce() throws Exception {
+    ledger.close("250", NOW.minus(Duration.ofHours(1)));
+    engine.profile(USER);
+    int threads = 8;
+    java.util.concurrent.ExecutorService pool =
+        java.util.concurrent.Executors.newFixedThreadPool(threads);
+    java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+    java.util.List<java.util.concurrent.Future<DisciplineStatus>> results =
+        new java.util.ArrayList<>();
+    for (int i = 0; i < threads; i++) {
+      results.add(
+          pool.submit(() -> {
+            start.await();
+            return engine.evaluate(USER);
+          }));
+    }
+    start.countDown();
+    for (var r : results) {
+      assertThat(r.get().goodDay().halfSize()).isTrue();
+    }
+    pool.shutdown();
+
+    assertThat(
+            repository.events.stream()
+                .filter(e -> e.type() == DisciplineEventType.GOOD_DAY_PROTECTED)
+                .count())
+        .isEqualTo(1);
+  }
+
+  /**
+   * IR-18: after a restart (a new engine over the same stored events) the protected day holds, even
+   * when the level has moved above today's peak, until midnight.
+   */
+  @Test
+  void aRestartKeepsTheProtectedDayUntilMidnight() {
+    ledger.close("250", NOW.minus(Duration.ofHours(1)));
+    engine.evaluate(USER);
+    // The balance at the reset rose, so the 2% level is now above today's peak.
+    ledger.startEquity = new BigDecimal("20000");
+    setUpFixture();
+
+    DisciplineStatus afterRestart = engine.evaluate(USER);
+
+    assertThat(afterRestart.goodDay().target()).isEqualByComparingTo("400.00");
+    assertThat(afterRestart.goodDay().halfSize()).isTrue();
+    assertThat(repository.events).hasSize(1);
+
+    clock.set(NEXT_RESET.plusSeconds(1));
+    assertThat(engine.evaluate(USER).goodDay().protectedNow()).isFalse();
+  }
 }
