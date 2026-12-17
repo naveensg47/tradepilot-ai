@@ -125,3 +125,28 @@ export interface TargetCheck {
   trendSetups: TargetCheckRow[]
   signals: TargetCheckRow
 }
+
+/**
+ * The signal policy in effect (U11, GET /api/v1/signals/policy). Read only: it comes from the
+ * server's settings file.
+ */
+export interface SignalPolicy {
+  aiReads: {
+    enabled: boolean
+    symbols: string[]
+    everyMinutes: number
+    fastEveryMinutes: number
+    /** Names of the faster windows, for example "London open". */
+    fastWindows: string[]
+    /** Markets read on their own gap outside the fast windows. */
+    everyMinutesBySymbol: Record<string, number>
+  }
+  setupQuality: {
+    enabled: boolean
+    minConviction: number
+    minScore: number
+    needBigPicture: boolean
+    /** Percent of the per-trade risk a standard (weaker) setup gets. */
+    standardSharePct: number
+  }
+}
