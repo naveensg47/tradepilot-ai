@@ -29,7 +29,7 @@ public class JdbcDayReplaySource implements DayReplaySource {
 
   /** {@inheritDoc} */
   @Override
-  public List<DayPlan> plans(String symbol, Instant from, Instant to) {
+  public List<DayPlan> plans(UUID userId, String symbol, Instant from, Instant to) {
     return jdbc.sql(
             """
             SELECT id, symbol, direction, setup_type, conviction, trigger_price, stop_price,
@@ -39,8 +39,11 @@ public class JdbcDayReplaySource implements DayReplaySource {
               FROM ready_trade
              WHERE symbol = :symbol AND created_at < :to
                AND COALESCE(closed_at, expires_at) >= :from
+               AND (re_entry_of_trade IS NULL
+                    OR re_entry_of_trade IN (SELECT id FROM trade WHERE user_id = :user))
              ORDER BY created_at, id
             """)
+        .param("user", userId)
         .param("symbol", symbol)
         .param("from", utc(from))
         .param("to", utc(to))

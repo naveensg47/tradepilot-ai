@@ -234,14 +234,17 @@ public class TradeReconciler {
 
   /** Follows an entry order resting on the book; cancels it once it has waited too long. */
   private void followEntry(ManagedTrade trade, List<ExchangeOrder> openOrders) {
-    boolean resting =
+    Optional<ExchangeOrder> onBook =
         openOrders.stream()
-            .anyMatch(o ->
+            .filter(o ->
                 trade.clientOrderId().equals(o.clientOrderId())
-                    || Objects.equals(trade.exchangeOrderId(), o.exchangeOrderId()));
+                    || Objects.equals(trade.exchangeOrderId(), o.exchangeOrderId()))
+            .findFirst();
+    boolean resting = onBook.isPresent();
     Instant now = clock.instant();
     boolean expired = false;
     if (resting) {
+      notePartialFill(trade, onBook.get(), now);
       if (now.isBefore(trade.entryExpiresAt())) {
         return;
       }
@@ -255,6 +258,34 @@ public class TradeReconciler {
       return;
     }
     applyEntry(trade, order.get(), expired);
+  }
+
+  /**
+   * Records part of a resting entry as filled, once per new fill (R05): the trade keeps waiting for
+   * the rest, but the contracts already held show on the trades page and in the ledger. The entry's
+   * bracket already protects them on the exchange.
+   */
+  private void notePartialFill(ManagedTrade trade, ExchangeOrder order, Instant now) {
+    long filled = order.filledSize();
+    if (filled <= trade.filledContracts()) {
+      return;
+    }
+    BigDecimal price =
+        order.averageFillPrice() != null ? order.averageFillPrice() : trade.plannedEntry();
+    trades.update(trade.partlyFilled(filled, price, now));
+    trades.appendEvent(
+        trade.id(),
+        TradeEventType.FILLED,
+        "Entry partly filled: %d of %d contracts at %s; the rest still waits."
+            .formatted(filled, trade.contracts(), price.toPlainString()),
+        now);
+    log.info(
+        "Trade {} {}: entry partly filled, {} of {} contracts at {}",
+        trade.id(),
+        trade.symbol(),
+        filled,
+        trade.contracts(),
+        price);
   }
 
   /**
@@ -495,6 +526,15 @@ public class TradeReconciler {
       }
     }
     for (ManagedTrade t : live) {
+      if (t.userId().equals(user)
+          && t.status() == TradeStatus.WAITING_FOR_ENTRY
+          && t.filledContracts() > 0
+          && properties.requireExchangeStop()
+          && openOrders.stream().noneMatch(o -> o.symbol().equals(t.symbol()) && o.isStopLoss())) {
+        // R05: contracts already held from a partly filled entry need the same stop as an open
+        // trade, even while the rest of the entry still waits.
+        return "Your partly filled %s entry has no stop-loss on Delta.".formatted(t.symbol());
+      }
       if (!t.userId().equals(user) || t.status() != TradeStatus.OPEN) {
         continue;
       }

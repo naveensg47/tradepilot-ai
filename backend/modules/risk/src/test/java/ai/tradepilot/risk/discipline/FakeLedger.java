@@ -38,6 +38,21 @@ final class FakeLedger implements TradeLedger {
   }
 
   @Override
+  public BigDecimal peakRealizedPnlSince(UUID userId, Instant since) {
+    BigDecimal running = BigDecimal.ZERO;
+    BigDecimal peak = BigDecimal.ZERO;
+    for (ClosedTrade t :
+        closed.stream()
+            .filter(t -> !t.closedAt().isBefore(since))
+            .sorted(Comparator.comparing(ClosedTrade::closedAt))
+            .toList()) {
+      running = running.add(t.pnl());
+      peak = peak.max(running);
+    }
+    return peak;
+  }
+
+  @Override
   public int entriesSince(UUID userId, Instant since) {
     return (int) entries.stream().filter(t -> !t.isBefore(since)).count();
   }

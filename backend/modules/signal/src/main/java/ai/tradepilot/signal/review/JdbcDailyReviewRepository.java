@@ -1,5 +1,6 @@
 package ai.tradepilot.signal.review;
 
+import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -9,23 +10,34 @@ import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
  * PostgreSQL implementation of {@link DailyReviewRepository} on table {@code daily_review}. Why the
  * table exists is documented on {@link DailyReview}. Lessons are stored one per line.
+ *
+ * <p>{@link #find} and {@link #latest} return only reviews the current exchange owner may use
+ * ({@link DailyReview#visibleTo}, IR-02), so the AI's reads, the morning report, {@code /debrief}
+ * and the next night's review all follow the same provenance rule.
  */
 @Repository
 public class JdbcDailyReviewRepository implements DailyReviewRepository {
 
+  /** Rows the current owner may use (IR-02); {@code :owner} is the owner's id, or null. */
+  private static final String VISIBLE = "(NOT owner_inputs OR inputs_from = CAST(:owner AS uuid))";
+
   private final JdbcClient jdbc;
+  private final ExchangeOwner owner;
 
   /**
    * @param jdbc client bound to the application data source
+   * @param owner the exchange owner; reviews taught by someone else's inputs stay hidden (IR-02)
    */
-  public JdbcDailyReviewRepository(JdbcClient jdbc) {
+  public JdbcDailyReviewRepository(JdbcClient jdbc, ExchangeOwner owner) {
     this.jdbc = jdbc;
+    this.owner = owner;
   }
 
   /** {@inheritDoc} */
@@ -36,9 +48,10 @@ public class JdbcDailyReviewRepository implements DailyReviewRepository {
                 """
                 INSERT INTO daily_review (review_date, zone, window_start, window_end, calls, wins,
                     losses, net_points, summary, lessons, lessons_by_ai, report, facts, ai_model,
-                    ai_input_tokens, ai_output_tokens, created_at)
+                    ai_input_tokens, ai_output_tokens, created_at, owner_inputs, inputs_from)
                 VALUES (:day, :zone, :start, :end, :calls, :wins, :losses, :net, :summary,
-                    :lessons, :byAi, :report, :facts, :model, :input, :output, :created)
+                    :lessons, :byAi, :report, :facts, :model, :input, :output, :created,
+                    :ownerInputs, :inputsFrom)
                 ON CONFLICT (review_date) DO UPDATE SET zone = EXCLUDED.zone,
                     window_start = EXCLUDED.window_start, window_end = EXCLUDED.window_end,
                     calls = EXCLUDED.calls, wins = EXCLUDED.wins, losses = EXCLUDED.losses,
@@ -48,7 +61,8 @@ public class JdbcDailyReviewRepository implements DailyReviewRepository {
                     ai_model = EXCLUDED.ai_model,
                     ai_input_tokens = daily_review.ai_input_tokens + EXCLUDED.ai_input_tokens,
                     ai_output_tokens = daily_review.ai_output_tokens + EXCLUDED.ai_output_tokens,
-                    created_at = EXCLUDED.created_at
+                    created_at = EXCLUDED.created_at,
+                    owner_inputs = EXCLUDED.owner_inputs, inputs_from = EXCLUDED.inputs_from
                 RETURNING id
                 """)
             .param("day", r.reviewDate())
@@ -68,16 +82,22 @@ public class JdbcDailyReviewRepository implements DailyReviewRepository {
             .param("input", r.aiInputTokens())
             .param("output", r.aiOutputTokens())
             .param("created", utc(r.createdAt()))
+            .param("ownerInputs", r.ownerInputs())
+            .param("inputsFrom", r.inputsFrom(), java.sql.Types.OTHER)
             .query(Long.class)
             .single();
-    return find(r.reviewDate()).orElseThrow(() -> new IllegalStateException("review " + id));
+    return jdbc.sql("SELECT * FROM daily_review WHERE id = :id")
+        .param("id", id)
+        .query(JdbcDailyReviewRepository::map)
+        .single();
   }
 
   /** {@inheritDoc} */
   @Override
   public Optional<DailyReview> find(LocalDate day) {
-    return jdbc.sql("SELECT * FROM daily_review WHERE review_date = :day")
+    return jdbc.sql("SELECT * FROM daily_review WHERE review_date = :day AND " + VISIBLE)
         .param("day", day)
+        .param("owner", owner.id().orElse(null), java.sql.Types.OTHER)
         .query(JdbcDailyReviewRepository::map)
         .optional();
   }
@@ -85,7 +105,9 @@ public class JdbcDailyReviewRepository implements DailyReviewRepository {
   /** {@inheritDoc} */
   @Override
   public Optional<DailyReview> latest() {
-    return jdbc.sql("SELECT * FROM daily_review ORDER BY review_date DESC LIMIT 1")
+    return jdbc.sql(
+            "SELECT * FROM daily_review WHERE " + VISIBLE + " ORDER BY review_date DESC LIMIT 1")
+        .param("owner", owner.id().orElse(null), java.sql.Types.OTHER)
         .query(JdbcDailyReviewRepository::map)
         .optional();
   }
@@ -115,7 +137,9 @@ public class JdbcDailyReviewRepository implements DailyReviewRepository {
         rs.getString("ai_model"),
         rs.getLong("ai_input_tokens"),
         rs.getLong("ai_output_tokens"),
-        instant(rs, "created_at"));
+        instant(rs, "created_at"),
+        rs.getBoolean("owner_inputs"),
+        rs.getObject("inputs_from", UUID.class));
   }
 
   /** Reads a nullable TIMESTAMPTZ column. */

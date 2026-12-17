@@ -2,9 +2,13 @@ package ai.tradepilot.backtest.dayreplay;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 /**
  * One of the account's trades on the replayed day (table {@code trade}).
+ *
+ * <p>Prices and money go out as plain decimal strings ({@link PlainDecimalSerializer}, IR-09), the
+ * same contract as the trades list and as {@code ReplayTrade} in the frontend.
  *
  * @param id trade id
  * @param direction {@code LONG} or {@code SHORT}
@@ -24,11 +28,11 @@ public record DayTrade(
     long id,
     String direction,
     String status,
-    BigDecimal plannedEntry,
-    BigDecimal entryPrice,
-    BigDecimal stopPrice,
-    BigDecimal exitPrice,
-    BigDecimal pnl,
+    @JsonSerialize(using = PlainDecimalSerializer.class) BigDecimal plannedEntry,
+    @JsonSerialize(using = PlainDecimalSerializer.class) BigDecimal entryPrice,
+    @JsonSerialize(using = PlainDecimalSerializer.class) BigDecimal stopPrice,
+    @JsonSerialize(using = PlainDecimalSerializer.class) BigDecimal exitPrice,
+    @JsonSerialize(using = PlainDecimalSerializer.class) BigDecimal pnl,
     String exitReason,
     Instant createdAt,
     Instant openedAt,

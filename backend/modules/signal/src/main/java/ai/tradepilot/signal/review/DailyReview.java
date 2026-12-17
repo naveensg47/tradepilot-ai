@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * One day's review: the numbers, the AI's lessons and the morning report (ADR-0043).
@@ -33,6 +34,10 @@ import java.util.Objects;
  * @param aiInputTokens prompt tokens billed (0 without a call)
  * @param aiOutputTokens answer tokens billed
  * @param createdAt when it was written
+ * @param ownerInputs {@code true} when the exchange owner's private inputs taught it, or when that
+ *     is unknown (rows before V43, IR-02)
+ * @param inputsFrom the account whose private inputs taught it, or {@code null} when none or
+ *     unknown
  */
 public record DailyReview(
     Long id,
@@ -52,13 +57,94 @@ public record DailyReview(
     String aiModel,
     long aiInputTokens,
     long aiOutputTokens,
-    Instant createdAt) {
+    Instant createdAt,
+    boolean ownerInputs,
+    UUID inputsFrom) {
 
-  /** Requires the day and copies the lessons. */
+  /** Requires the day, copies the lessons, and refuses an owner without owner inputs. */
   public DailyReview {
     Objects.requireNonNull(reviewDate, "reviewDate");
     Objects.requireNonNull(netPoints, "netPoints");
     Objects.requireNonNull(createdAt, "createdAt");
     lessons = lessons == null ? List.of() : List.copyOf(lessons);
+    if (!ownerInputs && inputsFrom != null) {
+      throw new IllegalArgumentException("inputsFrom is set only when owner inputs were used");
+    }
+  }
+
+  /**
+   * A review taught by calls and outcomes only, no one's private inputs.
+   *
+   * @param id database id, {@code null} before it is stored
+   * @param reviewDate the day reviewed
+   * @param zone time zone
+   * @param windowStart start of the day
+   * @param windowEnd end of the day
+   * @param calls calls made
+   * @param wins wins
+   * @param losses losses
+   * @param netPoints net points
+   * @param summary summary
+   * @param lessons lessons
+   * @param lessonsByAi whether the AI wrote them
+   * @param report the morning report
+   * @param facts the facts the AI was given
+   * @param aiModel model, or {@code null}
+   * @param aiInputTokens prompt tokens
+   * @param aiOutputTokens answer tokens
+   * @param createdAt when it was written
+   */
+  public DailyReview(
+      Long id,
+      LocalDate reviewDate,
+      String zone,
+      Instant windowStart,
+      Instant windowEnd,
+      int calls,
+      int wins,
+      int losses,
+      BigDecimal netPoints,
+      String summary,
+      List<String> lessons,
+      boolean lessonsByAi,
+      String report,
+      String facts,
+      String aiModel,
+      long aiInputTokens,
+      long aiOutputTokens,
+      Instant createdAt) {
+    this(
+        id,
+        reviewDate,
+        zone,
+        windowStart,
+        windowEnd,
+        calls,
+        wins,
+        losses,
+        netPoints,
+        summary,
+        lessons,
+        lessonsByAi,
+        report,
+        facts,
+        aiModel,
+        aiInputTokens,
+        aiOutputTokens,
+        createdAt,
+        false,
+        null);
+  }
+
+  /**
+   * Whether this review may steer the AI and be shown while {@code owner} is the exchange owner
+   * (IR-02): always when no one's private inputs taught it, otherwise only to the account that
+   * taught it.
+   *
+   * @param owner the current exchange owner, if any
+   * @return whether it may be used
+   */
+  public boolean visibleTo(java.util.Optional<UUID> owner) {
+    return !ownerInputs || (inputsFrom != null && owner.map(inputsFrom::equals).orElse(false));
   }
 }

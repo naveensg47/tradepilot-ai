@@ -86,18 +86,33 @@ public class OpeningBell {
       if (parts.isEmpty()) {
         continue;
       }
+      List<Candle> window = parts.get().window();
+      if (window.isEmpty()
+          || !window.getLast().closeTime().equals(closeTime)
+          || contiguous(window, rangeEnd) < window.size()) {
+        // IR-19: a missing or late bar would make an older candle look like the newest one, so
+        // the same setup could fire twice, or a fake-out could be judged against the wrong
+        // candle. Unknown is not a signal.
+        log.debug(
+            "Opening bell: {} {} window has a missing bar up to {}; no trigger",
+            symbol,
+            s.name(),
+            closeTime);
+        continue;
+      }
       Optional<OpeningBellSetup> setup =
           OpeningRangeReader.read(
               s.name(), opens.get(), parts.get().range(), parts.get().window(), settings);
       if (setup.isPresent()) {
         OpeningBellSetup b = setup.get();
         log.info(
-            "{} {}: {} (range {} to {}); the AI reads the market now",
+            "{} {}: {} (range {} to {}, setup {}); the AI reads the market now",
             symbol,
             s.name(),
             b.headline(),
             b.rangeLow().toPlainString(),
-            b.rangeHigh().toPlainString());
+            b.rangeHigh().toPlainString(),
+            b.key());
         return setup;
       }
     }
@@ -146,7 +161,9 @@ public class OpeningBell {
           high = b[0];
           low = b[1];
           List<Candle> window = parts.get().window();
-          for (int i = 1; i <= window.size(); i++) {
+          // Only up to the first missing bar: after a gap the order of events is unknown.
+          int known = contiguous(window, rangeEnd);
+          for (int i = 1; i <= known; i++) {
             OpeningRangeReader.read(
                     s.name(), open, parts.get().range(), window.subList(0, i), settings)
                 .ifPresent(setups::add);
@@ -169,6 +186,24 @@ public class OpeningBell {
   }
 
   /** The open's phase now. */
+  /**
+   * How many window candles, from the first, follow each other with no missing 5m bar (IR-19).
+   *
+   * @param window the candles after the range, oldest first
+   * @param rangeEnd when the window starts; the first candle must open then
+   * @return the length of the unbroken run from the start, 0 when the first bar is missing
+   */
+  static int contiguous(List<Candle> window, Instant rangeEnd) {
+    Instant expected = rangeEnd;
+    for (int i = 0; i < window.size(); i++) {
+      if (!window.get(i).openTime().equals(expected)) {
+        return i;
+      }
+      expected = expected.plus(FRAME.duration());
+    }
+    return window.size();
+  }
+
   private static Phase phase(Instant now, Instant open, Instant rangeEnd, Instant windowEnd) {
     if (now.isBefore(open)) {
       return Phase.WAITING;

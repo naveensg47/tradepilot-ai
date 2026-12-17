@@ -53,6 +53,34 @@ class SetupQualityRuleTest {
     assertThat(SetupQualityRule.grade(1, 10, false, off)).isEqualTo(SetupQuality.UNGRADED);
   }
 
+  /** IR-08 / S00-N01: grading switched off must never claim an A+ grade, at any input. */
+  @Test
+  void switchedOffIsNeverReportedAsAPlus() {
+    SetupQualitySettings off = new SetupQualitySettings(false, 4, 75, true, new BigDecimal("0.5"));
+
+    SetupQuality strong = SetupQualityRule.grade(5, 100, true, off);
+    SetupQuality weak = SetupQualityRule.grade(1, null, null, off);
+
+    assertThat(strong.grade()).isEqualTo(SetupGrade.UNGRADED).isNotEqualTo(SetupGrade.A_PLUS);
+    assertThat(weak.grade()).isEqualTo(SetupGrade.UNGRADED);
+    assertThat(strong.riskShare()).isEqualByComparingTo("1");
+    assertThat(strong.why()).doesNotContain("A+");
+  }
+
+  /** IR-08 / S00-N02: a configured weaker share is reported as that share, not as "half". */
+  @Test
+  void weakerSetupReportsTheConfiguredShareNotHalf() {
+    SetupQualitySettings quarter =
+        new SetupQualitySettings(true, 4, 75, true, new BigDecimal("0.25"));
+
+    SetupQuality q = SetupQualityRule.grade(2, 50, false, quarter);
+
+    assertThat(q.grade()).isEqualTo(SetupGrade.STANDARD);
+    assertThat(q.riskShare()).isEqualByComparingTo("0.25");
+    assertThat(q.why()).contains("25% of the usual size").doesNotContain("half");
+    assertThat(SetupGrade.STANDARD.sizeWords()).doesNotContain("half");
+  }
+
   @Test
   void aShareOutsideZeroToOneFallsBackToHalf() {
     assertThat(new SetupQualitySettings(true, 4, 75, true, new BigDecimal("2")).weakerShare())
