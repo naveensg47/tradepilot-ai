@@ -269,6 +269,22 @@ public class StrategyHealthService {
           null);
     }
     Optional<Pick> pick = search.result() == null ? Optional.empty() : best(search, lastAvgR);
+    if (adoption.chosenByTrader(userId, adoptionId)) {
+      log.info("Strategy health: {} {} was picked by the trader; only suggesting", symbol, style);
+      return new Adaptation(
+          HealthAction.SUGGESTED,
+          pick.map(p ->
+                  "You picked this strategy yourself, so it was not switched. A better one"
+                      + " passed every check: "
+                      + p.summary()
+                      + ". Adopt it from the search if you want it.")
+              .orElse(
+                  "You picked this strategy yourself, so it keeps running although it looks "
+                      + status.name().toLowerCase(java.util.Locale.ROOT)
+                      + ". Stop it in the app if you agree."),
+          null,
+          search.id());
+    }
     if (pick.isPresent()) {
       Pick p = pick.get();
       if (!settings.autoAdapt()) {

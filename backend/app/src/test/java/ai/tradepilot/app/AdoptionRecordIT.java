@@ -45,6 +45,9 @@ class AdoptionRecordIT {
     assertThat(mine.getFirst().actor()).isEqualTo(AdoptionActor.HEALTH_CHECK);
     assertThat(mine.getLast().rulesVersion()).isEqualTo("research-v2");
     assertThat(records.newest(other, 10)).isEmpty();
+    // Who adopted it reads the ADOPTED line, not the later RETIRED one, and only this account's.
+    assertThat(records.adoptedBy(user, adoption)).contains(AdoptionActor.TRADER);
+    assertThat(records.adoptedBy(other, adoption)).isEmpty();
 
     assertThatThrownBy(() ->
             jdbc.sql("UPDATE strategy_adoption_record SET reason = 'edited' WHERE id = :id")

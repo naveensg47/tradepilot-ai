@@ -111,6 +111,40 @@ class StrategyHealthServiceTest {
   }
 
   @Test
+  void aStrategyTheTraderPickedIsNeverSwitchedOrStopped() {
+    AdoptedStrategy a = strategy(SetupFamily.EMA_CROSS, "1", "100");
+    when(adopted.active(USER)).thenReturn(List.of(a));
+    when(inputs.labelled(anyString(), any(), anyInt(), any())).thenReturn(history(CANDLES));
+    StrategySearchRun found = search(Verdict.HELD_UP);
+    when(searches.runNow(eq(USER), any())).thenReturn(found);
+    when(adoption.chosenByTrader(USER, 5L)).thenReturn(true);
+
+    StrategyHealth h = service.check(USER).getFirst();
+
+    assertThat(h.status()).isEqualTo(HealthStatus.BROKEN);
+    assertThat(h.action()).isEqualTo(HealthAction.SUGGESTED);
+    assertThat(h.report().outcome()).startsWith("You picked this strategy yourself");
+    verify(adoption, never()).adopt(any(), anyLong(), anyString(), any(), anyString());
+    verify(adoption, never()).retire(any(), anyLong(), any(), anyString());
+  }
+
+  @Test
+  void aBrokenTraderPickWithNoReplacementKeepsRunning() {
+    AdoptedStrategy a = strategy(SetupFamily.EMA_CROSS, "1", "100");
+    when(adopted.active(USER)).thenReturn(List.of(a));
+    when(inputs.labelled(anyString(), any(), anyInt(), any())).thenReturn(history(CANDLES));
+    StrategySearchRun found = search(Verdict.PROMISING);
+    when(searches.runNow(eq(USER), any())).thenReturn(found);
+    when(adoption.chosenByTrader(USER, 5L)).thenReturn(true);
+
+    StrategyHealth h = service.check(USER).getFirst();
+
+    assertThat(h.action()).isEqualTo(HealthAction.SUGGESTED);
+    assertThat(h.report().outcome()).contains("keeps running").contains("Stop it in the app");
+    verify(adoption, never()).retire(any(), anyLong(), any(), anyString());
+  }
+
+  @Test
   void aBrokenStrategyWithNoReplacementIsStopped() {
     AdoptedStrategy a = strategy(SetupFamily.EMA_CROSS, "1", "100");
     when(adopted.active(USER)).thenReturn(List.of(a));

@@ -56,6 +56,16 @@ class AdoptionServiceTest {
         public List<AdoptionRecord> newest(UUID userId, int limit) {
           return List.copyOf(lines);
         }
+
+        @Override
+        public Optional<AdoptionActor> adoptedBy(UUID userId, long adoptedStrategyId) {
+          return lines.reversed().stream()
+              .filter(l ->
+                  l.adoptedStrategyId() == adoptedStrategyId
+                      && AdoptionRecord.ADOPTED.equals(l.action()))
+              .map(AdoptionRecord::actor)
+              .findFirst();
+        }
       };
   private final AdoptionService service =
       new AdoptionService(adopted, searches, records, Clock.fixed(NOW, ZoneOffset.UTC));
@@ -64,6 +74,18 @@ class AdoptionServiceTest {
   void setUp() {
     StrategySearchRun found = run(Verdict.HELD_UP);
     when(searches.find(USER, 77L)).thenReturn(Optional.of(found));
+  }
+
+  @Test
+  void aManualPickIsKnownAsTheTraders() {
+    when(adopted.active(USER)).thenReturn(List.of());
+    when(adopted.save(eq(USER), eq(77L), any(), eq(null), eq(NOW)))
+        .thenReturn(strategy(9, "better", null));
+
+    service.adopt(USER, 77L, "better");
+
+    assertThat(service.chosenByTrader(USER, 9L)).isTrue();
+    assertThat(service.chosenByTrader(USER, 4L)).isFalse();
   }
 
   @Test

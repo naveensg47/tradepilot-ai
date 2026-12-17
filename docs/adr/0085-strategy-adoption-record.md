@@ -45,3 +45,22 @@ At master after #146:
 ## Consequences
 - Every change of strategy can be explained afterwards, including the automatic ones.
 - Rollback: revert the code. V45 can stay, because it is only appended to.
+
+## Amendment 1 (2026-12-17): the trader's manual pick overrides the AI's switching
+
+Naveen answered the promotion-authority question: "AI can analyse the current market and can
+adapt the strategy, and the user can override it manually also." So:
+
+- The daily health check keeps adapting by itself (replace a weakening or broken strategy, or stop
+  a broken one) for strategies it or nobody in particular adopted.
+- A strategy whose ADOPTED line names the **trader** is never replaced or stopped by the health
+  check. It still runs the focused search and records **SUGGESTED** with plain words ("You picked
+  this strategy yourself, so it was not switched…" / "…keeps running although it looks broken.
+  Stop it in the app if you agree."). The trader adopts the suggestion or stops it by hand.
+- Once the health check adopts a replacement, that replacement is the AI's again; adopting by hand
+  makes it the trader's.
+- Adoptions made before the record existed have no ADOPTED line and are treated as the AI's, as
+  before.
+
+Code: `AdoptionRecordRepository.adoptedBy`, `AdoptionService.chosenByTrader`, a guard at the top
+of `StrategyHealthService.adapt`. No migration.
