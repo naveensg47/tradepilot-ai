@@ -25,6 +25,8 @@ your own PR.
 | --- | --- |
 | ADR | 0085 |
 | Flyway migration | V45 |
+| ADR | 0084 |
+| Flyway migration | V44 |
 
 _Checked against `master` on 2026-12-17 after #144 (ADR 0081–0082, no migration)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
@@ -35,6 +37,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | Claude | backend/alert-receipts, frontend/alert-account | R13 stored alert receipts, alert account scope | 0084 | V44 | PR open |
+| Claude | docs/policy-parity | IR-16 policy parity matrix (docs only) | 0083 | none | PR open |
 
 ## Done (recent)
 
