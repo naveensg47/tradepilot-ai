@@ -13,6 +13,8 @@ import java.util.Arrays;
  */
 public enum Timeframe {
   M1("1m", Duration.ofMinutes(1)),
+  /** Built from three 1m candles by the market radar (R15); never ingested or stored. */
+  M3("3m", Duration.ofMinutes(3)),
   M5("5m", Duration.ofMinutes(5)),
   M15("15m", Duration.ofMinutes(15)),
   M30("30m", Duration.ofMinutes(30)),
