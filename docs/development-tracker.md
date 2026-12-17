@@ -54,7 +54,7 @@ or enable exchange trading.
 | R08 | Replay ordering and close coverage | NOT STARTED | R07 | |
 | R09 | Paper precision and scorecard | NOT STARTED | R08 R06 | |
 | R10 | Mode-aware reporting | NOT STARTED | R06 R08 R09 | Shares the IR-17 decision |
-| R11 | Missed-opportunity attribution | NOT STARTED | R10 | ADR-0063 funnel exists; extend |
+| R11 | Missed-opportunity attribution | PR OPEN (backend) | R10 | ADR-0082 close trace, read-only, `GET /api/v1/reports/close-trace`. Assumption (Phase 6 file not available): "per-close stages" means the close's read plus each idea it armed; latency is seconds from close to read/check/send/fill plus AI time. Tests: CloseTraceAssemblerTest (14), CloseTraceIT, ReportsFlowIT |
 | R12 | Research integrity | NOT STARTED | R04 R08 R09 | Keep ADR-0067 |
 | R13 | Notifications and settings surfaces | NOT STARTED | R01 R02 | With IR-06/07 |
 | R14 | Authorized strategy experiments | NOT STARTED | R01 R12 R10 | |

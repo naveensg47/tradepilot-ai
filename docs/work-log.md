@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| _none_ | | | | | |
+| Claude | backend/close-trace, frontend/close-trace | R11 close trace (read-only report) | 0082 | none | PR open |
 
 ## Done (recent)
 

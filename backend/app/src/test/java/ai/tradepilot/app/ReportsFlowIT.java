@@ -70,6 +70,14 @@ class ReportsFlowIT {
     mvc.perform(get("/api/v1/reports/what-if?days=0").header("Authorization", bearer))
         .andExpect(status().isBadRequest());
 
+    // Close trace (R11): reads only; bad hours or instrument are refused.
+    mvc.perform(get("/api/v1/reports/close-trace?hours=24").header("Authorization", bearer))
+        .andExpect(status().isOk());
+    mvc.perform(get("/api/v1/reports/close-trace?hours=73").header("Authorization", bearer))
+        .andExpect(status().isBadRequest());
+    mvc.perform(get("/api/v1/reports/close-trace?symbol=bad;sym").header("Authorization", bearer))
+        .andExpect(status().isBadRequest());
+
     // Execution quality and opportunity funnel (ADR-0063, Phase A): empty account, empty numbers.
     mvc.perform(get("/api/v1/reports/execution?period=week").header("Authorization", bearer))
         .andExpect(status().isOk())

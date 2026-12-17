@@ -11,10 +11,13 @@ import ai.tradepilot.journal.funnel.OpportunityFunnel;
 import ai.tradepilot.journal.performance.GoLiveReadiness;
 import ai.tradepilot.journal.performance.PerformanceReport;
 import ai.tradepilot.journal.performance.PerformanceService;
+import ai.tradepilot.journal.trace.CloseTrace;
+import ai.tradepilot.journal.trace.CloseTraceService;
 import ai.tradepilot.signal.whatif.WhatIfReport;
 import ai.tradepilot.signal.whatif.WhatIfService;
 import java.security.Principal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -47,6 +50,7 @@ public class ReportsController {
   private final FunnelService funnel;
   private final MapReplayService mapReplay;
   private final DayReplayService dayReplay;
+  private CloseTraceService closeTrace;
 
   /**
    * @param performance builds the report and the readiness check
@@ -69,6 +73,44 @@ public class ReportsController {
     this.funnel = funnel;
     this.mapReplay = mapReplay;
     this.dayReplay = dayReplay;
+  }
+
+  /**
+   * Wires the close trace (R11). A setter, so the controller's tests written before it keep their
+   * constructor.
+   *
+   * @param closeTrace builds the trace
+   */
+  @org.springframework.beans.factory.annotation.Autowired
+  public void useCloseTrace(CloseTraceService closeTrace) {
+    this.closeTrace = closeTrace;
+  }
+
+  /**
+   * What became of each recent candle close (R11): the read and every trade-map idea it armed, each
+   * ending in one stage (not read, passed, read failed, waiting, expired, replaced, not checked,
+   * paper, vetoed, send failed, sent, not filled, filled) with its reason and time.
+   *
+   * @param principal signed-in user
+   * @param symbol instrument, or empty for all
+   * @param hours 1 to 72, default 24
+   * @return traces, newest close first, at most 300
+   * @throws ResponseStatusException 400 for a bad symbol or hours out of range
+   */
+  @GetMapping("/close-trace")
+  public List<CloseTrace> closeTrace(
+      Principal principal,
+      @RequestParam(required = false) String symbol,
+      @RequestParam(defaultValue = "24") int hours) {
+    if (symbol != null && !symbol.isBlank() && !SYMBOL.matcher(symbol).matches()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown instrument");
+    }
+    try {
+      return closeTrace.lastHours(
+          user(principal), symbol == null || symbol.isBlank() ? null : symbol, hours);
+    } catch (IllegalArgumentException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
   }
 
   /**
