@@ -25,10 +25,8 @@ your own PR.
 | --- | --- |
 | ADR | 0085 |
 | Flyway migration | V45 |
-| ADR | 0084 |
-| Flyway migration | V44 |
 
-_Checked against `master` on 2026-12-17 after #144 (ADR 0081–0082, no migration)._
+_Checked against `master` on 2026-12-17 after #148 (ADR 0083–0084, V44)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -36,13 +34,13 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| Claude | backend/alert-receipts, frontend/alert-account | R13 stored alert receipts, alert account scope | 0084 | V44 | PR open |
-| Claude | docs/policy-parity | IR-16 policy parity matrix (docs only) | 0083 | none | PR open |
+| _none_ | | | | | |
 
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-17 | Claude | IR-16 policy parity matrix (ADR-0083, docs); R13 stored alert receipts and alert-account scope (ADR-0084, V44) | #146, #147, #148 |
 | 2026-12-17 | Claude | Roadmap R08-R12: late candle closes (ADR-0081), paper precision and stated assumptions, research integrity (sealed cutoff, net daily loss), mode-aware reports, close trace (ADR-0082) | #136–#144 |
 | 2026-12-17 | Claude | Daily ideas: after-the-news setup (ADR-0078), buyers vs sellers meter (ADR-0079), morning game plan (ADR-0080); no migration | #134, #135 |
 | 2026-12-17 | Claude | Development requirements roadmap, safety and correctness first (tracker: `docs/development-tracker.md`): IR-08 truthful setup grade; IR-06/07 per-part Telegram delivery, safe captions; IR-17/18 discipline profit per mode, durable good day (ADR-0076); IR-14/05 final admission fence, RISK_TOO_SMALL (ADR-0077); IR-10 private re-entry; IR-13 panic keeps stops on unclosed positions; IR-12 one lock for key changes and exchange mode; IR-09 replay decimals as strings; IR-19 opening bell skips gapped windows; IR-02 review provenance (V43); R04 settings keep waiting changes; R05 partial entries recorded and protected; R06 fill accounting; R07 fired ready trades never lost | #115, #116, #118, #120–#133 |
