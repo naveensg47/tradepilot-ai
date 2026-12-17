@@ -200,9 +200,13 @@ public class DisciplineEngine {
     Optional<EconomicEvent> blackout = blackoutEvent(s, now);
     FeedHealth feed = watchdog.health();
     BigDecimal goodDayTarget = DisciplineRules.goodDayTarget(equity, s);
+    // Reached when today's realised profit passed the level at any point, not only now (IR-18):
+    // a win followed by a loss between two evaluations still protects the day. The stored event
+    // keeps it after a restart even if the level moves with the wallet balance.
     boolean goodDay =
         goodDayTarget != null
-            && (DisciplineRules.goodDayReached(pnlToday, goodDayTarget)
+            && (DisciplineRules.goodDayReached(
+                    ledger.peakRealizedPnlSince(user, lastReset).max(pnlToday), goodDayTarget)
                 || repository.hasEventSince(
                     user, DisciplineEventType.GOOD_DAY_PROTECTED, lastReset));
     boolean goodDayStop = goodDay && s.goodDayStops();
@@ -308,7 +312,8 @@ public class DisciplineEngine {
 
   /**
    * Logs the first time today that a good day switches to half size (ADR-0072), so the half size
-   * holds until midnight even if a later trade gives some of the gain back.
+   * holds until midnight even if a later trade gives some of the gain back. Written at most once a
+   * day, atomically, however many evaluations race (IR-18).
    */
   private void noteGoodDay(UUID user, DisciplineStatus status) {
     if (!status.goodDay().halfSize()
@@ -322,7 +327,12 @@ public class DisciplineEngine {
             .formatted(
                 money(status.goodDay().target()),
                 status.settings().riskPct().stripTrailingZeros().toPlainString());
-    repository.append(event(user, DisciplineEventType.GOOD_DAY_PROTECTED, "GOOD_DAY", detail, now));
+    if (!repository.appendOnceSince(
+        event(user, DisciplineEventType.GOOD_DAY_PROTECTED, "GOOD_DAY", detail, now),
+        status.lastReset())) {
+      log.debug("User {}: good day already recorded today", user);
+      return;
+    }
     log.info("User {}: good day protected, half size until midnight: {}", user, detail);
   }
 

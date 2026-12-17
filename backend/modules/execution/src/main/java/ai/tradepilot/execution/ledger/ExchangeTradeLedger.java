@@ -62,6 +62,19 @@ public class ExchangeTradeLedger implements TradeLedger {
         .single();
   }
 
+  /** {@inheritDoc} Running total over closed trades in close order (IR-18). */
+  @Override
+  public BigDecimal peakRealizedPnlSince(UUID userId, Instant since) {
+    return jdbc.sql(
+            "SELECT GREATEST(COALESCE(MAX(running), 0), 0) FROM (SELECT SUM(pnl) OVER (ORDER BY"
+                + " closed_at, id) AS running FROM trade WHERE user_id = :user AND status ="
+                + " 'CLOSED' AND pnl IS NOT NULL AND closed_at >= :since) t")
+        .param("user", userId)
+        .param("since", utc(since))
+        .query(BigDecimal.class)
+        .single();
+  }
+
   /**
    * {@inheritDoc} Trades sent to the exchange that may fill or did fill; an entry that expired or
    * was cancelled with nothing filled is not counted (ADR-0053).

@@ -42,8 +42,29 @@ class AutopilotTradeLedgerTest {
 
   @Test
   void switchingModesNeverResetsTheCounters() {
-    assertThat(ledger.realizedPnlSince(USER, RESET)).isEqualByComparingTo("-100");
     assertThat(ledger.entriesSince(USER, RESET)).isEqualTo(3);
+  }
+
+  /** IR-17 (Naveen, 16 Dec 2026): profit limits read only the current mode's trades. */
+  @Test
+  void profitIsCountedPerMode() {
+    when(accounts.modeOf(USER)).thenReturn(TradingMode.PAPER);
+    assertThat(ledger.realizedPnlSince(USER, RESET)).isEqualByComparingTo("-40");
+
+    when(accounts.modeOf(USER)).thenReturn(TradingMode.EXCHANGE);
+    assertThat(ledger.realizedPnlSince(USER, RESET)).isEqualByComparingTo("-60");
+  }
+
+  /** IR-17/18: the good-day peak also comes from the current mode only. */
+  @Test
+  void thePeakIsCountedPerMode() {
+    when(paper.peakRealizedPnlSince(any(), any())).thenReturn(new BigDecimal("300"));
+    when(exchange.peakRealizedPnlSince(any(), any())).thenReturn(new BigDecimal("20"));
+
+    when(accounts.modeOf(USER)).thenReturn(TradingMode.EXCHANGE);
+    assertThat(ledger.peakRealizedPnlSince(USER, RESET)).isEqualByComparingTo("20");
+    when(accounts.modeOf(USER)).thenReturn(TradingMode.PAPER);
+    assertThat(ledger.peakRealizedPnlSince(USER, RESET)).isEqualByComparingTo("300");
   }
 
   @Test

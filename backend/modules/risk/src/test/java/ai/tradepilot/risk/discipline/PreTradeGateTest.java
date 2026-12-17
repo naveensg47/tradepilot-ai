@@ -213,4 +213,123 @@ class PreTradeGateTest extends DisciplineFixture {
         .contains(VetoCode.STALE_DECISION);
     assertThat(gate.check(USER, request(90, -3)).allowed()).isTrue();
   }
+
+  /** A request at the trader's 3% with the given share of it, made 10 s after the close. */
+  private static PreTradeRequest sharedRequest(String share) {
+    return new PreTradeRequest(
+        "BTCUSD",
+        Direction.LONG,
+        90,
+        NOW.minusSeconds(10),
+        new BigDecimal("3"),
+        new SetupQuality(SetupGrade.STANDARD, new BigDecimal(share), "standard"));
+  }
+
+  /**
+   * IR-05: a risk that rounds to zero after every share and overlay is vetoed with its own code,
+   * and the stored figure stays positive (the check table refuses zero), never above the setting.
+   */
+  @Test
+  void aRiskThatRoundsToZeroIsVetoedNotSent() {
+    repository.loadOrCreate(USER, DisciplineSettings.defaults(), NOW);
+    repository.updateSetting(USER, DisciplineSetting.RISK_PCT, new BigDecimal("0.1"), NOW);
+
+    PreTradeVerdict v = gate.check(USER, sharedRequest("0.0001"));
+
+    assertThat(v.allowed()).isFalse();
+    assertThat(v.vetoes()).extracting(Veto::code).containsExactly(VetoCode.RISK_TOO_SMALL);
+    assertThat(v.allowedRiskPct()).isPositive().isLessThanOrEqualTo(new BigDecimal("0.1"));
+  }
+
+  /** IR-05: tiny but positive risk after combined overlays still trades, rounded down only. */
+  @Test
+  void combinedOverlaysOnATinySettingStayPositiveAndNeverRoundUp() {
+    repository.loadOrCreate(USER, DisciplineSettings.defaults(), NOW);
+    repository.updateSetting(USER, DisciplineSetting.RISK_PCT, new BigDecimal("0.3"), NOW);
+    ledger.close("200", NOW.minusSeconds(5));
+    new ai.tradepilot.risk.sleep.SleepMode(
+            sleepRepository, ai.tradepilot.risk.sleep.SleepProperties.defaults(), clock)
+        .awayUntil(USER, NOW.plusSeconds(3600));
+
+    // Sleep halves 0.3 to 0.15, the good day halves again (floored at the 0.1 setting minimum,
+    // ADR-0052/0072), and a 1/3 share leaves 0.0333 after rounding DOWN.
+    PreTradeVerdict v = gate.check(USER, sharedRequest("0.3333"));
+
+    assertThat(v.allowed()).isTrue();
+    assertThat(v.allowedRiskPct()).isEqualByComparingTo("0.0333");
+  }
+
+  /** IR-14: an approval that still holds passes the fence. */
+  @Test
+  void theFencePassesAnUnchangedApproval() {
+    PreTradeVerdict v = gate.check(USER, sharedRequest("1"));
+
+    assertThat(gate.fence(USER, sharedRequest("1"), v.allowedRiskPct())).isEmpty();
+  }
+
+  /** IR-14: a good day switching to half size between check and send blocks the stale approval. */
+  @Test
+  void aGoodDayBetweenCheckAndSendBlocksTheOrder() {
+    PreTradeVerdict v = gate.check(USER, sharedRequest("1"));
+    assertThat(v.allowedRiskPct()).isEqualByComparingTo("3");
+
+    ledger.close("250", NOW.minusSeconds(1));
+
+    assertThat(gate.fence(USER, sharedRequest("1"), v.allowedRiskPct()))
+        .hasValueSatisfying(why -> assertThat(why).contains("1.5").contains("3"));
+  }
+
+  /** IR-14: sleep mode switched on between check and send blocks the stale approval. */
+  @Test
+  void sleepBetweenCheckAndSendBlocksTheOrder() {
+    PreTradeVerdict v = gate.check(USER, sharedRequest("1"));
+    new ai.tradepilot.risk.sleep.SleepMode(
+            sleepRepository, ai.tradepilot.risk.sleep.SleepProperties.defaults(), clock)
+        .awayUntil(USER, NOW.plusSeconds(3600));
+
+    assertThat(gate.fence(USER, sharedRequest("1"), v.allowedRiskPct())).isPresent();
+  }
+
+  /** IR-14: the kill switch or a day locked by a loss between check and send blocks the order. */
+  @Test
+  void aKillOrALockBetweenCheckAndSendBlocksTheOrder() {
+    PreTradeVerdict v = gate.check(USER, sharedRequest("1"));
+    ledger.close("-500", NOW.minusSeconds(1));
+
+    assertThat(gate.fence(USER, sharedRequest("1"), v.allowedRiskPct()))
+        .hasValueSatisfying(why -> assertThat(why).startsWith("Your limits changed"));
+
+    repository.markKilled(USER, NOW);
+    assertThat(gate.fence(USER, sharedRequest("1"), v.allowedRiskPct())).isPresent();
+  }
+
+  /** IR-14: a signal that went stale while the order was being prepared is not sent. */
+  @Test
+  void aSignalThatWentStaleBeforeSendingIsBlocked() {
+    PreTradeVerdict v = gate.check(USER, sharedRequest("1"));
+    clock.set(NOW.plus(DisciplineProperties.defaults().maxDecisionAge()));
+
+    assertThat(gate.fence(USER, sharedRequest("1"), v.allowedRiskPct()))
+        .hasValueSatisfying(why -> assertThat(why).contains("old"));
+  }
+
+  /** IR-14: the trade's own row on this market does not count against itself in the shared cap. */
+  @Test
+  void theFenceIgnoresTheTradesOwnRowAndNeverRaisesRisk() {
+    PreTradeGate capped =
+        new PreTradeGate(
+            engine,
+            ledger,
+            watchdog,
+            DisciplineProperties.defaults(),
+            clock,
+            new SharedRiskCap(SharedRiskSettings.defaults(), (a, b) -> OptionalDouble.of(0.8)));
+    PreTradeVerdict v = capped.check(USER, sharedRequest("1"));
+    ledger.open.add("BTCUSD");
+    ledger.openTrades.add(new TradeLedger.OpenTrade("BTCUSD", Direction.LONG, v.allowedRiskPct()));
+
+    assertThat(capped.fence(USER, sharedRequest("1"), v.allowedRiskPct())).isEmpty();
+    // A looser limit now (approved at 1%) is not a reason to block, and the fence never resizes up.
+    assertThat(capped.fence(USER, sharedRequest("1"), new BigDecimal("1"))).isEmpty();
+  }
 }
