@@ -112,6 +112,17 @@ public interface DisciplineRepository {
   void append(DisciplineEvent event);
 
   /**
+   * Appends an event unless the account already has one of the same type since {@code since}, as
+   * one atomic step (IR-18): two evaluations racing (the scheduler and a pre-trade check, or two
+   * instances) write it once.
+   *
+   * @param event the event (id ignored)
+   * @param since lower bound of the "already there" check, typically the daily reset
+   * @return {@code true} when this call wrote it
+   */
+  boolean appendOnceSince(DisciplineEvent event, Instant since);
+
+  /**
    * Tells whether an account recorded a state change into {@code state} since {@code since}.
    *
    * @param userId account owner
