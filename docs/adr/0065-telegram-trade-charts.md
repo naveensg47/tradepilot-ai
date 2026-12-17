@@ -40,3 +40,24 @@ one-line reason.
 - Target-hit alerts stay text only (they come often and the picture adds little).
 - If fonts are missing on a bare server, alerts silently fall back to text, with a warning in the
   log ("Chart for trade … could not be drawn").
+
+## Amendment 1 (2026-12-16, IR-06/07): bounded captions and per-part delivery
+
+Sprint 00 found two delivery gaps:
+
+- **F04:** a long alert's caption was its first line, uncut. A first line over 1024 characters made
+  Telegram refuse the picture. `Captions` now cuts on a user-visible character boundary
+  (`BreakIterator` character instance), so an emoji, surrogate pair or accent is never split, and
+  marks the cut with "…". The 4000-character message cut uses the same rule.
+- **B00-10 / F05:** `TelegramChannel.sendPhoto` sent the picture and then, for a long text, the full
+  text itself. When the text failed with a network error the poller retried the whole alert and the
+  trader got the chart twice. Each call to the channel is now one acknowledged part.
+  `AlertService` sends the parts (picture, then the full text when it did not fit) and records each
+  in a `DeliveryReceipt`; `AlertPoller` keeps the receipt for the row while it is retried, so a
+  retry sends only what is missing.
+
+Delivery stays **at least once**: receipts live in memory beside the retry counter, so after a
+restart a half-delivered alert can be sent once more, and a message whose acknowledgement was
+lost can be repeated. Exactly-once remote delivery is not promised. A persisted receipt table was
+considered; it needs a migration and was left out while V42 is in flight (see
+`docs/development-tracker.md`).

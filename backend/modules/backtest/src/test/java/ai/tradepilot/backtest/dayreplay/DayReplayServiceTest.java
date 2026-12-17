@@ -45,7 +45,7 @@ class DayReplayServiceTest {
   void aDayRunsFromMidnightToMidnightInTheTradersZoneWithEachPlansWhatIf() {
     DayPlan plan =
         DayEventsTest.plan(7, "EXPIRED", DayEventsTest.at(60), DayEventsTest.at(300), null, false);
-    when(source.plans(eq("XAUTUSD"), any(), any())).thenReturn(List.of(plan));
+    when(source.plans(any(), eq("XAUTUSD"), any(), any())).thenReturn(List.of(plan));
     when(mapReplay.oneMinuteCandles(eq("XAUTUSD"), any(), any()))
         .thenReturn(
             List.of(

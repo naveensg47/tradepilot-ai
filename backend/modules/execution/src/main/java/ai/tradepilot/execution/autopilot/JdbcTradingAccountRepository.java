@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.autopilot;
 
+import ai.tradepilot.common.exchange.ExchangeCredentialLock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -55,5 +56,15 @@ public class JdbcTradingAccountRepository implements TradingAccountRepository {
         .param("mode", mode.name())
         .param("at", at.atOffset(ZoneOffset.UTC))
         .update();
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Takes {@link ExchangeCredentialLock}; it is released when the caller's transaction ends.
+   */
+  @Override
+  public void lockCredentials() {
+    jdbc.sql(ExchangeCredentialLock.TAKE_SQL).query((rs, n) -> 1).list();
   }
 }

@@ -33,8 +33,9 @@ import java.time.Instant;
  * @param openedAt when the entry fill was seen
  * @param closedAt when the close was seen
  * @param plan where the trade manager has it, null before the entry fills
- * @param setupGrade A_PLUS (full size) or STANDARD (a share of the size, ADR-0064); null for trades
- *     made before setup grades
+ * @param setupGrade A_PLUS (full per-trade risk) or STANDARD (the configured share of it,
+ *     ADR-0064); the size actually used is {@code riskPct}, never implied by the grade. Null when
+ *     not graded (grading off, IR-08) and for trades made before setup grades
  */
 public record TradeView(
     long id,

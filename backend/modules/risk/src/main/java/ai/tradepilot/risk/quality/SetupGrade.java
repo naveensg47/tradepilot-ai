@@ -10,8 +10,18 @@ public enum SetupGrade {
   /** High AI conviction, strong checklist score and the bigger trend agreeing: full risk. */
   A_PLUS("A+ setup", "full size"),
 
-  /** Any other trade the discipline layer allows: a share of the risk (half by default). */
-  STANDARD("Weaker setup", "half size");
+  /**
+   * Any other trade the discipline layer allows: a share of the risk (the configured {@code
+   * weaker-share}, half by default).
+   */
+  STANDARD("Weaker setup", "a share of the usual size"),
+
+  /**
+   * Sizing by setup quality is switched off, so the setup was not graded and takes the usual
+   * per-trade risk. Kept apart from {@link #A_PLUS} so a switched-off grade never reads as an A+
+   * setup (IR-08).
+   */
+  UNGRADED("Not graded", "the usual size");
 
   private final String label;
   private final String sizeWords;
@@ -29,7 +39,8 @@ public enum SetupGrade {
   }
 
   /**
-   * @return the size in plain words at the default share, for example {@code half size}
+   * @return the size in plain words, without a number, for example {@code the usual size}; the
+   *     actual risk comes from the stored check, never from the grade
    */
   public String sizeWords() {
     return sizeWords;
