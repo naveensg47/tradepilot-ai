@@ -24,13 +24,32 @@ public interface TradeLedger {
   BigDecimal equityAt(UUID userId, Instant at);
 
   /**
-   * Profit or loss realised by trades closed since {@code since}.
+   * Profit or loss realised by trades closed since {@code since}. Since IR-17 (ADR-0076) a ledger
+   * that covers paper and real trades counts only the account's current mode, so paper results
+   * never move the real daily loss limit or good day, and the reverse.
    *
    * @param userId account owner
    * @param since lower bound, typically the daily reset
    * @return realised profit (negative for a loss)
    */
   BigDecimal realizedPnlSince(UUID userId, Instant since);
+
+  /**
+   * The highest running total of profit realised since {@code since}, taking the closed trades in
+   * the order they closed (IR-18). A good day counts as reached when this peak passed the level,
+   * even if a later loss gave some back before the next evaluation, so the rule follows the
+   * realised trades and not the moment the engine happened to look.
+   *
+   * <p>The default is today's total, which is the peak when there is a single trade; ledgers that
+   * can order their trades override it.
+   *
+   * @param userId account owner
+   * @param since lower bound, typically the daily reset
+   * @return the peak running profit, zero or more
+   */
+  default BigDecimal peakRealizedPnlSince(UUID userId, Instant since) {
+    return realizedPnlSince(userId, since).max(BigDecimal.ZERO);
+  }
 
   /**
    * Number of trades entered since {@code since}.
