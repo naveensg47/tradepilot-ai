@@ -26,7 +26,7 @@ your own PR.
 | ADR | 0085 |
 | Flyway migration | V45 |
 
-_Checked against `master` on 2026-12-17 after #133 (ADR 0076–0077 and V43 merged) and #134 (ADR 0078–0080, no migration)._
+_Checked against `master` on 2026-12-17 after #144 (ADR 0081–0082, no migration)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -35,16 +35,12 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | Claude | backend/alert-receipts, frontend/alert-account | R13 stored alert receipts, alert account scope | 0084 | V44 | PR open |
-| Claude | backend/close-trace, frontend/close-trace | R11 close trace (read-only report) | 0082 | none | PR open |
-| Claude | backend/mode-aware-reports, frontend/mode-aware-reports | R10 reports know paper vs exchange, unknown not zero, delayed fills linked | none (0063 amendment) | none | open |
-| Claude | backend/research-integrity | R12 sealed training cutoff, net daily-loss parity, research-v2 version | none (0030 amendment) | none | open |
-| Claude | backend/paper-precision, frontend/paper-precision | R09 paper R to 6 decimals, stated assumptions, complete scorecard period | none (0019, 0036 amendments) | none | open |
-| Claude | backend/late-candle-closes, frontend/late-close-label | R08 late candle closes start no read or trade; stable close order | 0081 | none | open |
 
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-17 | Claude | Roadmap R08-R12: late candle closes (ADR-0081), paper precision and stated assumptions, research integrity (sealed cutoff, net daily loss), mode-aware reports, close trace (ADR-0082) | #136–#144 |
 | 2026-12-17 | Claude | Daily ideas: after-the-news setup (ADR-0078), buyers vs sellers meter (ADR-0079), morning game plan (ADR-0080); no migration | #134, #135 |
 | 2026-12-17 | Claude | Development requirements roadmap, safety and correctness first (tracker: `docs/development-tracker.md`): IR-08 truthful setup grade; IR-06/07 per-part Telegram delivery, safe captions; IR-17/18 discipline profit per mode, durable good day (ADR-0076); IR-14/05 final admission fence, RISK_TOO_SMALL (ADR-0077); IR-10 private re-entry; IR-13 panic keeps stops on unclosed positions; IR-12 one lock for key changes and exchange mode; IR-09 replay decimals as strings; IR-19 opening bell skips gapped windows; IR-02 review provenance (V43); R04 settings keep waiting changes; R05 partial entries recorded and protected; R06 fill accounting; R07 fired ready trades never lost | #115, #116, #118, #120–#133 |
 | 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, #119 |

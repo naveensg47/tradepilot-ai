@@ -8,6 +8,7 @@ import ai.tradepilot.journal.trace.CloseTrace.Path;
 import ai.tradepilot.journal.trace.CloseTraceService;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -30,6 +31,18 @@ class CloseTraceIT {
 
   @Autowired private JdbcClient jdbc;
   @Autowired private CloseTraceService service;
+
+  /**
+   * Removes this test's rows: its signals are bare SQL rows without an AI plan, which other tests
+   * that load every recent signal into the domain model would refuse.
+   */
+  @AfterEach
+  void removeRows() {
+    jdbc.sql("DELETE FROM trade WHERE symbol = :s").param("s", SYMBOL).update();
+    jdbc.sql("DELETE FROM pre_trade_check WHERE decision_id BETWEEN 9761 AND 9764").update();
+    jdbc.sql("DELETE FROM ready_trade WHERE symbol = :s").param("s", SYMBOL).update();
+    jdbc.sql("DELETE FROM analysis_run WHERE symbol = :s").param("s", SYMBOL).update();
+  }
 
   @Test
   void tracesEachCloseAndTheIdeasItArmedToWhereTheyEnded() {
