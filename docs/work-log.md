@@ -26,7 +26,7 @@ your own PR.
 | ADR | 0081 |
 | Flyway migration | V44 |
 
-_Checked against `master` and open PRs on 2026-12-17: ADR 0076-0077 are in #120/#121, V43 in #128; Claude holds ADR 0078-0080 (no migration) for the 2026-12-17 daily ideas._
+_Checked against `master` on 2026-12-17 after #133 (ADR 0076–0077 and V43 merged) and #134 (ADR 0078–0080, no migration)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -34,12 +34,14 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| Claude | `backend/news-flow-game-plan`, `frontend/news-flow-game-plan` | 2026-12-17 daily ideas: after-the-news setup, buyers vs sellers meter, morning game plan | 0078-0080 | none | open (#134, #135) |
+| _none_ | | | | | |
 
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-17 | Claude | Daily ideas: after-the-news setup (ADR-0078), buyers vs sellers meter (ADR-0079), morning game plan (ADR-0080); no migration | #134, #135 |
+| 2026-12-17 | Claude | Development requirements roadmap, safety and correctness first (tracker: `docs/development-tracker.md`): IR-08 truthful setup grade; IR-06/07 per-part Telegram delivery, safe captions; IR-17/18 discipline profit per mode, durable good day (ADR-0076); IR-14/05 final admission fence, RISK_TOO_SMALL (ADR-0077); IR-10 private re-entry; IR-13 panic keeps stops on unclosed positions; IR-12 one lock for key changes and exchange mode; IR-09 replay decimals as strings; IR-19 opening bell skips gapped windows; IR-02 review provenance (V43); R04 settings keep waiting changes; R05 partial entries recorded and protected; R06 fill accounting; R07 fired ready trades never lost | #115, #116, #118, #120–#133 |
 | 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, #119 |
 | 2026-12-16 | ChatGPT | Sprint 01.1 post-merge validation tests (857 backend, 222 frontend); evidence PR #114 closed unmerged (duplicate report, kept in project files) | #113 |
 | 2026-12-16 | Claude | Good-day protection, swing trail and opening bell (ADR-0072–0074, V41) | #111, #112 |

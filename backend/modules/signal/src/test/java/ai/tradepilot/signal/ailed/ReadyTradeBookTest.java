@@ -24,6 +24,15 @@ class ReadyTradeBookTest {
   private final MutableClock clock = new MutableClock(T);
   private final ReadyTradeBook book = new ReadyTradeBook(repository, clock);
 
+  /** R07: loading the book once notes trades fired over two minutes ago that were never checked. */
+  @Test
+  void loadingMarksFiredTradesThatWereNeverCheckedOnce() {
+    book.onPrice("XAUTUSD", 4000);
+    book.onPrice("XAUTUSD", 4001);
+
+    assertThat(repository.unactedBefore).containsExactly(T.minusSeconds(120));
+  }
+
   @Test
   void aBreakoutFiresWhenThePriceRisesToTheTrigger() {
     book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), 8, 4005);
@@ -200,6 +209,13 @@ class ReadyTradeBookTest {
   private static final class FakeRepository implements ReadyTradeRepository {
     private final List<ArmedTrade> saved = new ArrayList<>();
     private final Map<Long, ReadyTradeStatus> status = new HashMap<>();
+    private final List<Instant> unactedBefore = new ArrayList<>();
+
+    @Override
+    public int markUnacted(Instant firedBefore, String note) {
+      unactedBefore.add(firedBefore);
+      return 1;
+    }
 
     @Override
     public ArmedTrade save(ArmedTrade trade) {

@@ -455,6 +455,9 @@ tradepilot:
     zone: Asia/Kolkata
     cron: "0 30 6 * * *"
     feed-lessons: true
+    # IR-02: reviews written before provenance was recorded (Flyway V43) go to the current exchange
+    # owner at the first start. Set false if the owner has changed, to keep them hidden.
+    claim-legacy: ${TRADEPILOT_REVIEW_CLAIM_LEGACY:true}
   # "What if" report (ADR-0058): the AI's finished calls replayed under other rules. A group needs
   # min-calls finished calls before a finding is drawn; the nightly review reads review-days.
   what-if:

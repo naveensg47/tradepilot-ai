@@ -2,6 +2,7 @@ package ai.tradepilot.reconciliation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -26,6 +27,7 @@ import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.trade.ExitReason;
 import ai.tradepilot.execution.trade.InMemoryTradeRepository;
 import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.execution.trade.TradeEventType;
 import ai.tradepilot.execution.trade.TradeLock;
 import ai.tradepilot.execution.trade.TradeStatus;
 import java.math.BigDecimal;
@@ -102,6 +104,52 @@ class TradeReconcilerTest {
     assertThat(trades.only().status()).isEqualTo(TradeStatus.EXPIRED);
   }
 
+  /** R05: part of a resting entry filled is recorded once; the trade still waits for the rest. */
+  @Test
+  void aPartlyFilledRestingEntryRecordsItsExposureOnce() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    when(exchange.getOpenOrders()).thenReturn(List.of(entry(OrderState.OPEN, 30)));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 20, null)));
+
+    reconciler.reconcile();
+    reconciler.reconcile();
+
+    ManagedTrade t = trades.only();
+    assertThat(t.status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(t.filledContracts()).isEqualTo(20);
+    assertThat(t.entryPrice()).isEqualByComparingTo("96000");
+    assertThat(t.note()).contains("20 of 50");
+    assertThat(trades.events(t.id()))
+        .filteredOn(e -> e.type() == TradeEventType.FILLED)
+        .singleElement()
+        .satisfies(e -> assertThat(e.detail()).contains("partly filled: 20 of 50"));
+    verify(exchange, never()).cancelOrder(any(), anyLong());
+    assertThat(status.problem(USER))
+        .as("contracts held without a stop pause new trades")
+        .hasValueSatisfying(p -> assertThat(p).contains("partly filled BTCUSD entry"));
+
+    when(exchange.getOpenOrders()).thenReturn(List.of(entry(OrderState.OPEN, 30), stopLoss()));
+    reconciler.reconcile();
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  /** R05: when the partly filled entry expires, the rest is cancelled and the 20 held open. */
+  @Test
+  void aPartlyFilledEntryThatExpiresOpensWithWhatFilled() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    clock.set(CREATED.plus(Duration.ofHours(2)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(entry(OrderState.OPEN, 30)));
+    when(exchange.findOrder("tp-1")).thenReturn(Optional.of(entry(OrderState.CANCELLED, 30)));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 20, null)));
+
+    reconciler.reconcile();
+
+    verify(exchange).cancelOrder("BTCUSD", 777L);
+    ManagedTrade t = trades.only();
+    assertThat(t.status()).isEqualTo(TradeStatus.OPEN);
+    assertThat(t.filledContracts()).isEqualTo(20);
+  }
+
   @Test
   void aStoppedOutTradeClosesWithFeesAndALoss() {
     save(open());
@@ -121,6 +169,64 @@ class TradeReconcilerTest {
     assertThat(t.fees()).isEqualByComparingTo("1.10");
     // (94,990 - 96,000) x 50 x 0.001 = -50.50, minus 1.10 fees.
     assertThat(t.pnl()).isEqualByComparingTo("-51.60");
+  }
+
+  /** R06: an exit returned twice by overlapping pages counts once, with its fee once. */
+  @Test
+  void anExitSeenTwiceCountsOnce() {
+    save(open());
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(
+            List.of(
+                exit(StopKind.STOP_LOSS, "94990", "0.60"),
+                exit(StopKind.STOP_LOSS, "94990", "0.60"),
+                filledEntry("0.50"),
+                filledEntry("0.50")));
+
+    reconciler.reconcile();
+
+    ManagedTrade t = trades.only();
+    assertThat(t.fees()).isEqualByComparingTo("1.10");
+    assertThat(t.pnl()).isEqualByComparingTo("-51.60");
+    assertThat(t.note()).isNull();
+  }
+
+  /**
+   * R06: ten partial exits of 5, with only two on the page Delta returned. The result is marked
+   * provisional, and each exit's fee is counted for the contracts it closed.
+   */
+  @Test
+  void missingExitsMakeTheResultProvisional() {
+    save(open());
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(
+            List.of(
+                partialExit(902, 5, "95100", "0.06"),
+                partialExit(901, 5, "95000", "0.06"),
+                filledEntry("0.50")));
+
+    reconciler.reconcile();
+
+    ManagedTrade t = trades.only();
+    assertThat(t.status()).isEqualTo(TradeStatus.CLOSED);
+    assertThat(t.exitPrice()).isEqualByComparingTo("95050");
+    assertThat(t.fees()).isEqualByComparingTo("0.62");
+    assertThat(t.note()).contains("provisional").contains("10 of 50");
+  }
+
+  /** R06: an exit order larger than what is left pays only its share of the fee. */
+  @Test
+  void anOversizedExitPaysOnlyItsShareOfTheFee() {
+    save(open());
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(List.of(partialExit(903, 100, "97000", "1.00"), filledEntry("0.50")));
+
+    reconciler.reconcile();
+
+    ManagedTrade t = trades.only();
+    // 50 of the 100 contracts belong to this trade: half the 1.00 fee.
+    assertThat(t.fees()).isEqualByComparingTo("1.00");
+    assertThat(t.note()).isNull();
   }
 
   @Test
@@ -481,6 +587,25 @@ class TradeReconcilerTest {
         new BigDecimal(fee),
         true,
         kind);
+  }
+
+  /** A filled reduce-only sell of {@code size} contracts (one of several exits). */
+  private static ExchangeOrder partialExit(long id, long size, String price, String fee) {
+    return new ExchangeOrder(
+        id,
+        null,
+        "BTCUSD",
+        OrderSide.SELL,
+        OrderType.LIMIT,
+        size,
+        0,
+        new BigDecimal(price),
+        OrderState.FILLED,
+        CREATED.plusSeconds(900 + id),
+        new BigDecimal(price),
+        new BigDecimal(fee),
+        true,
+        null);
   }
 
   /** A filled sell on another instrument, which must never count as this trade's exit. */

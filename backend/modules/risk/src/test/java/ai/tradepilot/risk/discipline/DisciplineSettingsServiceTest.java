@@ -74,6 +74,37 @@ class DisciplineSettingsServiceTest extends DisciplineFixture {
     assertThat(r.pending()).isEmpty();
   }
 
+  /** R04: saving one limit never touches another limit's waiting change. */
+  @Test
+  void anUnrelatedEditKeepsTheWaitingChange() {
+    service.update(USER, Map.of(DisciplineSetting.MAX_TRADES_PER_DAY, new BigDecimal("8")));
+
+    SettingsChangeResult r =
+        service.update(USER, Map.of(DisciplineSetting.DAILY_LOSS_PCT, new BigDecimal("2")));
+
+    assertThat(r.tightened()).containsExactly(DisciplineSetting.DAILY_LOSS_PCT);
+    assertThat(r.pending())
+        .singleElement()
+        .satisfies(p -> {
+          assertThat(p.setting()).isEqualTo(DisciplineSetting.MAX_TRADES_PER_DAY);
+          assertThat(p.newValue()).isEqualByComparingTo("8");
+        });
+  }
+
+  /** R04: counts are whole numbers; leverage may be a fraction. */
+  @Test
+  void countsMustBeWholeButLeverageNeedNotBe() {
+    assertThatThrownBy(() ->
+            service.update(
+                USER, Map.of(DisciplineSetting.MAX_TRADES_PER_DAY, new BigDecimal("2.5"))))
+        .hasMessageContaining("whole number");
+    assertThat(DisciplineSetting.MAX_TRADES_PER_DAY.whole()).isTrue();
+    assertThat(DisciplineSetting.MAX_LEVERAGE.whole()).isFalse();
+    SettingsChangeResult r =
+        service.update(USER, Map.of(DisciplineSetting.MAX_LEVERAGE, new BigDecimal("2.5")));
+    assertThat(r.settings().maxLeverage()).isEqualByComparingTo("2.5");
+  }
+
   @Test
   void limitsAboveFiftyCannotBeSet() {
     assertThatThrownBy(

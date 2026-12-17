@@ -59,7 +59,22 @@ class DisciplineFlowIT {
                 .content("{\"values\":{\"maxTradesPerDay\":6}}"))
         .andExpect(status().isAccepted())
         .andExpect(jsonPath("$.settings[1].value").value("4"))
+        .andExpect(jsonPath("$.settings[1].pendingValue").value("6"))
+        .andExpect(jsonPath("$.settings[1].whole").value(true));
+    // R04: tightening another limit keeps the waiting change; a fractional count is refused.
+    mvc.perform(
+            put("/api/v1/discipline")
+                .header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"values\":{\"riskPct\":2}}"))
+        .andExpect(status().isOk())
         .andExpect(jsonPath("$.settings[1].pendingValue").value("6"));
+    mvc.perform(
+            put("/api/v1/discipline")
+                .header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"values\":{\"maxTradesPerDay\":2.5}}"))
+        .andExpect(status().isBadRequest());
     mvc.perform(
             put("/api/v1/discipline")
                 .header("Authorization", bearer)
@@ -105,7 +120,8 @@ class DisciplineFlowIT {
             "SELECT count(*) FROM discipline_event WHERE event_type IN ('KILL', 'RESUME_REQUESTED',"
                 + " 'SETTING_TIGHTENED', 'SETTING_PENDING')",
             Integer.class);
-    assertThat(events).isEqualTo(4);
+    // KILL, RESUME_REQUESTED, two tightenings (daily loss, risk) and one pending loosening.
+    assertThat(events).isEqualTo(5);
   }
 
   @Test

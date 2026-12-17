@@ -123,6 +123,13 @@ public class ReadyTradeFirer {
       fire(trade, price);
     } catch (RuntimeException e) {
       log.error("Ready trade #{} {} could not fire", trade.id(), trade.symbol(), e);
+      // R07: the trade was already claimed as fired; say plainly that nothing came of it.
+      try {
+        readyTrades.markUnacted(
+            trade.id(), "Not acted on: checking the trade failed, so no order was sent.");
+      } catch (RuntimeException again) {
+        log.warn("Ready trade #{}: could not note the failure: {}", trade.id(), again.getMessage());
+      }
     }
   }
 

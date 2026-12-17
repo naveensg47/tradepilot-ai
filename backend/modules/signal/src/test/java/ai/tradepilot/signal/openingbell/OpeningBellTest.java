@@ -217,4 +217,51 @@ class OpeningBellTest {
                 .opensAt())
         .isEqualTo(LONDON_OPEN.plus(Duration.ofDays(7)));
   }
+
+  /** IR-19: when the newest 5m bar is missing, the older breakout bar is not reported again. */
+  @Test
+  void aMissingNewestBarDoesNotRepeatTheLastSetup() {
+    stored.add(m5(3, "2659", "2664", "2658", "2663"));
+    Instant breakoutClose = LONDON_OPEN.plus(Duration.ofMinutes(20));
+    OpeningBellSetup first = bell(breakoutClose).at("XAUTUSD", breakoutClose).orElseThrow();
+
+    Instant nextClose = breakoutClose.plus(Duration.ofMinutes(5));
+    assertThat(bell(nextClose).at("XAUTUSD", nextClose)).as("08:20 bar not stored").isEmpty();
+    assertThat(bell(breakoutClose).at("XAUTUSD", breakoutClose))
+        .as("asking again about the same close gives the same setup")
+        .get()
+        .extracting(OpeningBellSetup::key)
+        .isEqualTo(first.key());
+    assertThat(first.key()).isEqualTo("London open@2026-12-16T08:00:00Z:BREAKOUT:LONG");
+  }
+
+  /** IR-19: a gap inside the window means no trigger and no setups listed after it. */
+  @Test
+  void aGapInsideTheWindowIsUnknownNotASignal() {
+    stored.add(m5(3, "2656", "2659", "2654", "2657"));
+    // 08:20 missing; 08:25 would be a breakout, but what happened at 08:20 is unknown.
+    stored.add(m5(5, "2659", "2664", "2658", "2663"));
+    Instant close = LONDON_OPEN.plus(Duration.ofMinutes(30));
+
+    assertThat(bell(close).at("XAUTUSD", close)).isEmpty();
+    OpeningBell.OpenStatus london = bell(close.plusSeconds(60)).today("XAUTUSD").getFirst();
+    assertThat(london.rangeHigh()).isEqualByComparingTo("2660");
+    assertThat(london.setups()).isEmpty();
+  }
+
+  /** IR-19: the first window bar missing also counts as a gap. */
+  @Test
+  void contiguousCountsFromTheRangeEnd() {
+    Instant rangeEnd = LONDON_OPEN.plus(Duration.ofMinutes(15));
+    assertThat(OpeningBell.contiguous(List.of(m5(3, "1", "2", "1", "2")), rangeEnd)).isEqualTo(1);
+    assertThat(OpeningBell.contiguous(List.of(m5(4, "1", "2", "1", "2")), rangeEnd)).isZero();
+    assertThat(
+            OpeningBell.contiguous(
+                List.of(
+                    m5(3, "1", "2", "1", "2"),
+                    m5(4, "1", "2", "1", "2"),
+                    m5(6, "1", "2", "1", "2")),
+                rangeEnd))
+        .isEqualTo(2);
+  }
 }

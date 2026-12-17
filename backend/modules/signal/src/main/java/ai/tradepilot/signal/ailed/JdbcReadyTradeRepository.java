@@ -110,6 +110,34 @@ public class JdbcReadyTradeRepository implements ReadyTradeRepository {
 
   /** {@inheritDoc} */
   @Override
+  public int markUnacted(Instant firedBefore, String note) {
+    return jdbc.sql(
+            """
+            UPDATE ready_trade SET closed_detail = concat_ws(' ', closed_detail, :note)
+            WHERE status = 'FIRED' AND fired_decision_id IS NULL AND closed_at < :before
+              AND position(:note IN coalesce(closed_detail, '')) = 0
+            """)
+        .param("note", note)
+        .param("before", utc(firedBefore))
+        .update();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public boolean markUnacted(long id, String note) {
+    return jdbc.sql(
+                """
+                UPDATE ready_trade SET closed_detail = concat_ws(' ', closed_detail, :note)
+                WHERE id = :id AND status = 'FIRED' AND fired_decision_id IS NULL
+                """)
+            .param("note", note)
+            .param("id", id)
+            .update()
+        == 1;
+  }
+
+  /** {@inheritDoc} */
+  @Override
   public void linkDecision(long id, long decisionId) {
     jdbc.sql("UPDATE ready_trade SET fired_decision_id = :decision WHERE id = :id")
         .param("decision", decisionId)

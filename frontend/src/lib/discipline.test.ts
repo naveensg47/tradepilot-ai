@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import type { DisciplineSettingRow } from '../api/autopilotTypes'
 import {
   changeEffect,
+  configuredValue,
   formatClock,
   goodDayLine,
   lossToday,
   meterFraction,
+  rowChange,
   stateTone,
 } from './discipline'
 
@@ -46,6 +48,28 @@ describe('changeEffect', () => {
     expect(changeEffect(TRADES, '')).toBe('invalid')
     expect(changeEffect(TRADES, '25')).toBe('invalid')
     expect(changeEffect(TRADES, 'abc')).toBe('invalid')
+  })
+})
+
+describe('rowChange (R04: unrelated edits keep waiting changes)', () => {
+  const waiting = { ...TRADES, pendingValue: '6', pendingAppliesAt: '2026-12-16T18:30:00Z' }
+
+  it('starts from the waiting value and sends nothing when it is left alone', () => {
+    expect(configuredValue(waiting)).toBe('6')
+    expect(configuredValue(TRADES)).toBe('4')
+    expect(rowChange(waiting, '6')).toBe('none')
+    expect(rowChange(TRADES, '4')).toBe('none')
+  })
+
+  it('withdraws only when set back to the value in force', () => {
+    expect(rowChange(waiting, '4')).toBe('withdraw')
+    expect(rowChange(waiting, '3')).toBe('now')
+    expect(rowChange(waiting, '8')).toBe('at-reset')
+  })
+
+  it('refuses fractions for whole-number limits', () => {
+    expect(changeEffect({ ...TRADES, whole: true }, '2.5')).toBe('invalid')
+    expect(changeEffect(TRADES, '2.5')).toBe('now')
   })
 })
 
