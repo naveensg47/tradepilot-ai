@@ -5,9 +5,7 @@ import ai.tradepilot.notification.AlertDeliveryException;
 import ai.tradepilot.notification.AlertService;
 import ai.tradepilot.notification.AlertSettings;
 import ai.tradepilot.notification.DeliveryReceipt;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -41,16 +39,12 @@ public class AlertPoller {
   private final AlertSettings settings;
   private final TradeChartAttacher charts;
 
-  /** Failed tries per row, keyed by source and row id; cleared once the row is passed. */
-  private final Map<String, Integer> attempts = new HashMap<>();
-
   /**
-   * Parts of a row's alert already delivered while it is being retried (IR-07), so a retry never
-   * repeats them; cleared once the row is passed. In memory, like {@link #attempts}: after a
-   * restart a half-delivered alert may be sent again once (at least once, never promised exactly
-   * once).
+   * Per row being retried: the parts of its alert already delivered (IR-07) and its failed tries.
+   * Stored in the database since R13, so a restart mid-retry neither repeats a chart nor resets the
+   * try count; cleared once the row is passed.
    */
-  private final Map<String, DeliveryReceipt> receipts = new HashMap<>();
+  private final ReceiptStore receipts;
 
   /**
    * @param feed new rows and cursors
@@ -60,7 +54,7 @@ public class AlertPoller {
    */
   public AlertPoller(
       AlertFeed feed, AlertComposer composer, AlertService alerts, AlertSettings settings) {
-    this(feed, composer, alerts, settings, null);
+    this(feed, composer, alerts, settings, null, new InMemoryReceiptStore());
   }
 
   /**
@@ -70,6 +64,7 @@ public class AlertPoller {
    * @param settings retry limit
    * @param charts adds a chart picture to trade opened and closed alerts (ADR-0065), or {@code
    *     null} for text only
+   * @param receipts delivered parts and tries of rows being retried (R13)
    */
   @Autowired
   public AlertPoller(
@@ -77,12 +72,14 @@ public class AlertPoller {
       AlertComposer composer,
       AlertService alerts,
       AlertSettings settings,
-      TradeChartAttacher charts) {
+      TradeChartAttacher charts,
+      ReceiptStore receipts) {
     this.feed = feed;
     this.composer = composer;
     this.alerts = alerts;
     this.settings = settings;
     this.charts = charts;
+    this.receipts = receipts;
   }
 
   /** Scheduled entry point; never throws, so the schedule keeps running. */
@@ -178,16 +175,18 @@ public class AlertPoller {
     if (alert.isEmpty()) {
       return true;
     }
-    String key = source + ":" + at.lastId();
-    DeliveryReceipt receipt = receipts.computeIfAbsent(key, k -> new DeliveryReceipt());
+    long row = at.lastId();
+    String key = source + ":" + row;
+    ReceiptStore.Stored stored = receipts.load(source, row);
+    DeliveryReceipt receipt = stored.receipt();
     try {
       alerts.deliver(alert.get(), receipt);
-      attempts.remove(key);
-      receipts.remove(key);
+      receipts.clear(source, row);
       return true;
     } catch (AlertDeliveryException e) {
-      int tries = attempts.merge(key, 1, Integer::sum);
+      int tries = stored.attempts() + 1;
       if (e.retryable() && tries < settings.maxAttempts()) {
+        receipts.save(source, row, receipt, tries);
         log.warn(
             "Alert {} for {} not delivered (try {} of {}, already delivered {}): {}",
             alert.get().type(),
@@ -198,8 +197,7 @@ public class AlertPoller {
             e.getMessage());
         return false;
       }
-      attempts.remove(key);
-      receipts.remove(key);
+      receipts.clear(source, row);
       log.error(
           "Alert {} for {} given up after {} tries: {}",
           alert.get().type(),

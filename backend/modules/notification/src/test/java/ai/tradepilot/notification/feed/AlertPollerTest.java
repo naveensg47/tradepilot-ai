@@ -118,4 +118,54 @@ class AlertPollerTest {
     assertThat(channel.sent).isEmpty();
     assertThat(feed.cursors.get(FeedSource.REVIEWS).lastId()).isEqualTo(2);
   }
+
+  /** A poller that keeps its receipts in this store, as a restarted app reads them back. */
+  private AlertPoller pollerWith(ReceiptStore store) {
+    return new AlertPoller(
+        feed,
+        new AlertComposer(TestSettings.settings()),
+        service,
+        TestSettings.settings(),
+        null,
+        store);
+  }
+
+  @Test
+  void triesSurviveARestartSoAnAlertIsNotRetriedForever() {
+    InMemoryReceiptStore store = new InMemoryReceiptStore();
+    pollerWith(store).poll();
+    feed.reviews.add(new ReviewRow(2, LocalDate.of(2026, 12, 13), "first"));
+    for (int i = 0; i < 5; i++) {
+      channel.failures.add(new AlertDeliveryException("Telegram answered HTTP 502", true));
+    }
+
+    pollerWith(store).poll();
+    pollerWith(store).poll();
+    assertThat(store.load(FeedSource.REVIEWS, 2).attempts()).isEqualTo(2);
+    // Restarted: a new poller, same store. The third try is the last one.
+    pollerWith(store).poll();
+
+    assertThat(feed.cursors.get(FeedSource.REVIEWS).lastId()).as("given up").isEqualTo(2);
+    assertThat(store.size()).as("forgotten once passed").isZero();
+  }
+
+  @Test
+  void aPartAlreadyDeliveredBeforeARestartIsNotSentAgain() {
+    InMemoryReceiptStore store = new InMemoryReceiptStore();
+    pollerWith(store).poll();
+    feed.reviews.add(new ReviewRow(2, LocalDate.of(2026, 12, 13), "first"));
+    // Before the restart the text went out but the acknowledgement of the row was not stored.
+    store.save(
+        FeedSource.REVIEWS,
+        2,
+        ai.tradepilot.notification.DeliveryReceipt.of(
+            java.util.List.of(ai.tradepilot.notification.DeliveryReceipt.Part.TEXT)),
+        1);
+
+    pollerWith(store).poll();
+
+    assertThat(channel.sent).isEmpty();
+    assertThat(feed.cursors.get(FeedSource.REVIEWS).lastId()).isEqualTo(2);
+    assertThat(store.size()).isZero();
+  }
 }

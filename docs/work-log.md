@@ -23,8 +23,8 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0082 |
-| Flyway migration | V44 |
+| ADR | 0085 |
+| Flyway migration | V45 |
 
 _Checked against `master` on 2026-12-17 after #133 (ADR 0076–0077 and V43 merged) and #134 (ADR 0078–0080, no migration)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
@@ -34,6 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
+| Claude | backend/alert-receipts, frontend/alert-account | R13 stored alert receipts, alert account scope | 0084 | V44 | PR open |
 | Claude | backend/close-trace, frontend/close-trace | R11 close trace (read-only report) | 0082 | none | PR open |
 | Claude | backend/mode-aware-reports, frontend/mode-aware-reports | R10 reports know paper vs exchange, unknown not zero, delayed fills linked | none (0063 amendment) | none | open |
 | Claude | backend/research-integrity | R12 sealed training cutoff, net daily-loss parity, research-v2 version | none (0030 amendment) | none | open |

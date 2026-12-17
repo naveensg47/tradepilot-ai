@@ -3,7 +3,6 @@ package ai.tradepilot.app;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -111,7 +110,7 @@ class AlertFlowIT {
   }
 
   @Test
-  void settingsListEveryAlertAndSwitchThem() throws Exception {
+  void settingsListEveryAlertForAnyAccount() throws Exception {
     String bearer = "Bearer " + signUpAndLogIn("alerts-settings@example.com");
 
     mvc.perform(get("/api/v1/alerts/settings")).andExpect(status().isUnauthorized());
@@ -121,23 +120,7 @@ class AlertFlowIT {
         .andExpect(jsonPath("$.alerts.length()").value(11))
         .andExpect(jsonPath("$.alerts[0].key").value("tradeOpened"))
         .andExpect(jsonPath("$.alerts[?(@.key=='gamePlan')].enabled").value(true));
-    mvc.perform(
-            put("/api/v1/alerts/settings")
-                .header("Authorization", bearer)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"values\":{\"readyArmed\":true,\"tradeOpened\":false}}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.alerts[?(@.key=='readyArmed')].enabled").value(true))
-        .andExpect(jsonPath("$.alerts[?(@.key=='tradeOpened')].enabled").value(false));
-    mvc.perform(
-            put("/api/v1/alerts/settings")
-                .header("Authorization", bearer)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"values\":{\"nope\":true}}"))
-        .andExpect(status().isBadRequest());
-    mvc.perform(post("/api/v1/alerts/test").header("Authorization", bearer))
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("TELEGRAM")));
+    // Changing them and the test message are for the alert account only (R13): see AlertAccountIT.
   }
 
   /** Stores an open gold short with its decision and discipline check. */
