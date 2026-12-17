@@ -21,14 +21,12 @@ your own PR.
 
 ## Next free numbers
 
-Local claim · ChatGPT · chore/decision-attribution · offline gate attribution and paired shadow tests. Paired replay on backend/retest-study reserves ADR 0091 and V49 (unused). Coordinate with #168 and #169.
-
 | Item | Next free |
 | --- | --- |
 | ADR | 0092 |
 | Flyway migration | V50 |
 
-_Checked against `master` on 2026-12-17 after #165 (ADR 0088, V46)._
+_Checked against `master` on 2026-12-17 after #166 (ADR 0089, V46)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -37,6 +35,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | backend/shadow-retest | Day replay missed trigger evidence | 0090 | V48 reserved, unused | open (PR #169) |
+| ChatGPT | backend/retest-study | [Adaptive strategy evidence](adr/0091-retest-study.md), attribution, shadow decisions and replay controls | 0091 | V49 reserved, unused | local study checked, based on #169, no PR |
 
 ## Done (recent)
 
