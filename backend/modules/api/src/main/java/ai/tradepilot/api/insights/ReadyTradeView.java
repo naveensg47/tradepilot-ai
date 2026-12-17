@@ -1,6 +1,7 @@
 package ai.tradepilot.api.insights;
 
 import ai.tradepilot.analysis.judge.ReadyTrade;
+import ai.tradepilot.signal.ailed.AiLedSettings;
 import ai.tradepilot.signal.ailed.ArmedTrade;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -37,7 +38,8 @@ public record ReadyTradeView(
     String reason,
     Instant createdAt,
     Instant expiresAt,
-    long sourceDecisionId) {
+    long sourceDecisionId,
+    PlanContext context) {
 
   /**
    * Builds the view.
@@ -45,7 +47,7 @@ public record ReadyTradeView(
    * @param t the armed trade
    * @return the view
    */
-  public static ReadyTradeView from(ArmedTrade t) {
+  public static ReadyTradeView from(ArmedTrade t, AiLedSettings settings) {
     ReadyTrade r = t.idea();
     return new ReadyTradeView(
         t.id(),
@@ -61,7 +63,48 @@ public record ReadyTradeView(
         r.reason(),
         t.createdAt(),
         t.expiresAt(),
-        t.sourceDecisionId());
+        t.sourceDecisionId(),
+        contextFor(t, settings));
+  }
+
+  /** Price points at the planned trigger. Estimates never authorize a trade. */
+  public record PlanContext(
+      String triggerSense,
+      String priceAtArming,
+      String chaseBoundary,
+      String costPoints,
+      String targetFloor,
+      String netTargetPoints,
+      String netRiskReward) {}
+
+  static PlanContext contextFor(ArmedTrade t, AiLedSettings settings) {
+    ReadyTrade r = t.idea();
+    BigDecimal cost = settings.costOf(t.symbol());
+    BigDecimal floor = settings.firstTargetFloorOf(t.symbol());
+    BigDecimal sign = BigDecimal.valueOf(r.direction().sign());
+    BigDecimal trigger = BigDecimal.valueOf(r.trigger());
+    BigDecimal move = BigDecimal.valueOf(r.target1()).subtract(trigger);
+    BigDecimal reward = move.multiply(sign);
+    BigDecimal risk = trigger.subtract(BigDecimal.valueOf(r.stop())).multiply(sign);
+    boolean valid = reward.signum() > 0 && risk.signum() > 0;
+    if (cost != null && cost.signum() < 0) cost = null;
+    BigDecimal net = valid && cost != null ? reward.subtract(cost) : null;
+    return new PlanContext(
+        r.trigger() >= t.priceAtArming() ? "AT_OR_ABOVE" : "AT_OR_BELOW",
+        price(t.priceAtArming()),
+        valid
+            ? trigger
+                .add(move.multiply(BigDecimal.valueOf(ArmedTrade.CHASE_SHARE)))
+                .setScale(8, java.math.RoundingMode.HALF_UP)
+                .stripTrailingZeros()
+                .toPlainString()
+            : null,
+        cost == null ? null : cost.toPlainString(),
+        floor == null || floor.signum() <= 0 ? null : floor.toPlainString(),
+        net == null ? null : net.stripTrailingZeros().toPlainString(),
+        net == null
+            ? null
+            : net.divide(risk.add(cost), 2, java.math.RoundingMode.HALF_UP).toPlainString());
   }
 
   /** A price as plain text. */

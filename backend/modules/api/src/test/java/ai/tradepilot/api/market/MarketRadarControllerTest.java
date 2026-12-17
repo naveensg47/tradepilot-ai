@@ -44,7 +44,8 @@ class MarketRadarControllerTest {
                     0,
                     "Swept the high")),
             false,
-            false);
+            false,
+            null);
     when(radar.readAll()).thenReturn(List.of(reading));
 
     mvc.perform(get("/api/v1/market/radar"))
