@@ -10,7 +10,7 @@ import type {
   ReportPeriod,
   WhatIfReport,
 } from './reportsTypes'
-import type { DayReplay } from './dayReplayTypes'
+import type { DayReplay, PlanComparison } from './dayReplayTypes'
 
 const REPORTS_API = '/api/v1/reports'
 
@@ -74,10 +74,24 @@ export function runMapReplay(days: number): Promise<MapReplayReport> {
  *
  * @param symbol instrument, for example XAUTUSD
  * @param date the day in IST, yyyy-MM-dd
+ * @param asOf optional ISO moment (R17): only what was known then, with no "if left to run"
  */
-export function fetchDayReplay(symbol: string, date: string): Promise<DayReplay> {
+export function fetchDayReplay(symbol: string, date: string, asOf?: string): Promise<DayReplay> {
   const query = new URLSearchParams({ symbol, date })
+  if (asOf) query.set('asOf', asOf)
   return getAuthJson<DayReplay>(`${REPORTS_API}/day-replay?${query}`)
+}
+
+/**
+ * Each plan of a past day next to the trade it led to (R17): "if left to run" against what
+ * actually happened.
+ *
+ * @param symbol instrument
+ * @param date the day in IST, yyyy-MM-dd
+ */
+export function fetchDayReplayCompare(symbol: string, date: string): Promise<PlanComparison[]> {
+  const query = new URLSearchParams({ symbol, date })
+  return getAuthJson<PlanComparison[]>(`${REPORTS_API}/day-replay/compare?${query}`)
 }
 
 /**

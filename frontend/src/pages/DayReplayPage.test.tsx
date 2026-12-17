@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as learning from '../api/learningApi'
 import * as api from '../api/reportsApi'
 import { sampleDay } from '../lib/dayReplay.fixture'
 import { DayReplayPage } from './DayReplayPage'
@@ -28,6 +29,10 @@ function renderPage() {
 }
 
 describe('DayReplayPage', () => {
+  beforeEach(() => {
+    vi.spyOn(api, 'fetchDayReplayCompare').mockResolvedValue([])
+    vi.spyOn(learning, 'fetchProposals').mockResolvedValue([])
+  })
   afterEach(() => vi.restoreAllMocks())
 
   it('loads a day and steps through its moments', async () => {
@@ -56,5 +61,109 @@ describe('DayReplayPage', () => {
     await user.click(screen.getByRole('button', { name: 'Load day' }))
 
     expect(await screen.findByText('That day has not happened yet.')).toBeInTheDocument()
+  })
+
+  it('shows the real trade next to leaving the plan alone', async () => {
+    vi.spyOn(api, 'fetchDayReplay').mockResolvedValue(sampleDay())
+    vi.spyOn(api, 'fetchDayReplayCompare').mockResolvedValue([
+      {
+        planId: 7,
+        direction: 'LONG',
+        planStatus: 'FIRED',
+        hypothetical: 'WIN',
+        hypotheticalR: 1.4,
+        tradeId: 3,
+        tradeStatus: 'CLOSED',
+        actualR: 1.45,
+        actualPnl: '24',
+      },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole('button', { name: 'Load day' }))
+
+    const table = await screen.findByRole('region', { name: 'Actual vs if left to run' })
+    expect(within(table).getByText('Traded: +1.45 R')).toBeInTheDocument()
+    expect(within(table).getByText('would have won (+1.40 R)')).toBeInTheDocument()
+    expect(within(table).getByText('+0.05 R')).toBeInTheDocument()
+  })
+
+  it('freezes the day at the replay moment with no hindsight', async () => {
+    const full = sampleDay()
+    const cut = {
+      ...sampleDay(),
+      plans: [],
+      trades: [],
+      candles: full.candles.slice(0, 5),
+      note: 'As of 00:06',
+    }
+    const fetch = vi
+      .spyOn(api, 'fetchDayReplay')
+      .mockImplementation((_s, _d, asOf) => Promise.resolve(asOf ? cut : full))
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole('button', { name: 'Load day' }))
+    await user.click(await screen.findByRole('button', { name: /^Freeze at/ }))
+
+    expect(fetch).toHaveBeenLastCalledWith(
+      'XAUTUSD',
+      '2026-12-14',
+      expect.stringMatching(/:00\.000Z$/),
+    )
+    const panel = screen.getByRole('region', { name: 'Known at this moment' })
+    expect(
+      await within(panel).findByText(/As of 00:06: later prices, plans and results are hidden/),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText('The AI had drawn no plan yet.')).toBeInTheDocument()
+    expect(within(panel).queryByText(/If left to run/)).not.toBeInTheDocument()
+  })
+
+  it('saves an idea with the replay attached and records a decision', async () => {
+    vi.spyOn(api, 'fetchDayReplay').mockResolvedValue(sampleDay())
+    const saved = {
+      id: 1,
+      key: 'k-1',
+      version: 1,
+      title: 'Wait for the retest',
+      change: 'Enter on the retest',
+      reason: 'The breakout faded',
+      evidence: { symbol: 'XAUTUSD', day: '2026-12-14', asOf: null, planIds: [] },
+      status: 'PROPOSED' as const,
+      createdAt: '2026-12-15T00:00:00Z',
+      decidedAt: null,
+    }
+    const list = vi.spyOn(learning, 'fetchProposals').mockResolvedValue([])
+    const propose = vi.spyOn(learning, 'propose').mockImplementation(async () => {
+      list.mockResolvedValue([saved])
+      return saved
+    })
+    const decide = vi.spyOn(learning, 'decide').mockResolvedValue({ ...saved, status: 'REJECTED' })
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole('button', { name: 'Load day' }))
+    await user.click(await screen.findByRole('button', { name: /^Write an idea from/ }))
+    await user.click(screen.getByRole('button', { name: 'Save idea' }))
+    expect(screen.getByText('Give the idea a short name.')).toBeInTheDocument()
+    expect(propose).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('Name'), 'Wait for the retest')
+    await user.type(screen.getByLabelText('What would you change?'), 'Enter on the retest')
+    await user.type(screen.getByLabelText('Why, from what you saw?'), 'The breakout faded')
+    await user.click(screen.getByRole('button', { name: 'Save idea' }))
+
+    expect(propose).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Wait for the retest',
+        symbol: 'XAUTUSD',
+        day: '2026-12-14',
+        planIds: [],
+      }),
+    )
+    expect(await screen.findByText('Waiting for your decision')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reject' }))
+    expect(decide).toHaveBeenCalledWith('k-1', 'REJECTED')
   })
 })

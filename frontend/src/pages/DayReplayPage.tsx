@@ -2,7 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DayReplay, ReplayPlanView } from '../api/dayReplayTypes'
 import { fetchDayReplay } from '../api/reportsApi'
+import { AsOfSnapshot } from '../components/AsOfSnapshot'
 import { CandleChart } from '../components/CandleChart'
+import { LearningIdeasSection } from '../components/LearningIdeasSection'
+import { PlanComparisonSection } from '../components/PlanComparisonSection'
 import { useInstruments } from '../hooks/useInstruments'
 import { useReplayClock } from '../hooks/useReplayClock'
 import {
@@ -26,7 +29,9 @@ const FALLBACK_SYMBOLS = ['XAUTUSD', 'BTCUSD']
 /**
  * Replay a day (/replay, ADR-0066): pick an instrument and a past day, then watch it rebuild on
  * the chart minute by minute at 10x (or faster): the AI's plans appear as lines when it drew them,
- * triggers, entries, targets and exits as markers, and the timeline explains each moment.
+ * triggers, entries, targets and exits as markers, and the timeline explains each moment. Below the
+ * chart (R17, U09): what happened vs "if left to run", a frozen "only what was known then" view and
+ * the trader's improvement ideas.
  */
 export function DayReplayPage() {
   const instruments = useInstruments()
@@ -192,6 +197,9 @@ function Player({ day }: { day: DayReplay }) {
         </div>
         {day.note && <p className="text-xs text-amber-300">{day.note}</p>}
         <Plans plans={day.plans} />
+        <PlanComparisonSection symbol={day.symbol} date={day.date} />
+        <AsOfSnapshot day={day} clock={clock} />
+        <LearningIdeasSection day={day} clock={clock} />
       </div>
       <Timeline day={day} current={frame.current} onPick={(at) => seek(at)} />
     </div>
