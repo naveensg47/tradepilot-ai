@@ -250,6 +250,17 @@ export const TRACKER_EVENT_LABELS: Readonly<Record<TrackerEvent['type'], string>
 }
 
 /**
+ * An R value for display, two decimals with a sign (R09: results are stored to six decimals). For
+ * example "0.333333" becomes "+0.33R".
+ *
+ * @param value R as a decimal string
+ */
+export function formatR(value: string): string {
+  const r = Math.round(Number(value) * 100) / 100
+  return `${r > 0 ? '+' : ''}${r}R`
+}
+
+/**
  * Short outcome of a signal's paper trade, for example "Stopped · -1R" or "Active".
  *
  * @param status tracker state, or null for a skip
@@ -264,6 +275,5 @@ export function signalOutcome(status: SignalStatus | null, resultR: string | nul
   if (resultR == null || status === 'EXPIRED') {
     return label
   }
-  const r = Number(resultR)
-  return `${label} · ${r > 0 ? '+' : ''}${r}R`
+  return `${label} · ${formatR(resultR)}`
 }
