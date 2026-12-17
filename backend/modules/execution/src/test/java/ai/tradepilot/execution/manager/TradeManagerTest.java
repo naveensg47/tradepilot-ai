@@ -979,6 +979,23 @@ class TradeManagerTest {
     }
   }
 
+  /** A missing 5m bar next to a pivot (feed gap) means the swing is not trusted (ADR-0075). */
+  @Test
+  void aFeedGapNextToThePivotIsNotASwing() {
+    var bars =
+        List.of(
+            sessionBar(0, 100, 110, 90, 100),
+            sessionBar(1, 100, 111, 89, 100),
+            sessionBar(2, 100, 112, 88, 100),
+            sessionBar(4, 100, 111, 89, 100),
+            sessionBar(5, 100, 110, 90, 100));
+    var tick = new BigDecimal("0.5");
+    var buffer = new BigDecimal("0.11");
+    for (Direction d : Direction.values()) {
+      assertThat(StopRules.swingStop(d, bars, 2, buffer, tick)).isNull();
+    }
+  }
+
   @Test
   void swingNeedsBothRightNeighboursAndRoundsAwayFromThePivot() {
     var bars =

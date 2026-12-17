@@ -25,6 +25,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param marginUse share of the balance that may back open positions as margin; the rest is a
  *     cushion for fees and price moves, so Delta does not refuse with insufficient_margin
  *     (ADR-0053)
+ * @param entryLockWait how long a new entry waits for the account's previous entry (its check and
+ *     order) to finish before it is skipped (ADR-0075)
  */
 @ConfigurationProperties("tradepilot.trading")
 public record TradingProperties(
@@ -37,7 +39,8 @@ public record TradingProperties(
     @DefaultValue("true") boolean alignToExchangePrice,
     @DefaultValue("0.5") BigDecimal maxPriceGapPct,
     @DefaultValue("15m") Duration balanceFallbackFor,
-    @DefaultValue("0.9") BigDecimal marginUse) {
+    @DefaultValue("0.9") BigDecimal marginUse,
+    @DefaultValue("30s") Duration entryLockWait) {
 
   /** Returns the defaults, for tests. */
   public static TradingProperties defaults() {
@@ -51,6 +54,7 @@ public record TradingProperties(
         true,
         new BigDecimal("0.5"),
         Duration.ofMinutes(15),
-        new BigDecimal("0.9"));
+        new BigDecimal("0.9"),
+        Duration.ofSeconds(30));
   }
 }

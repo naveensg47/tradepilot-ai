@@ -7,9 +7,18 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+/**
+ * Upgrading a V36 database (before Sprint 01 and ADR-0072) keeps every existing account, setting
+ * and trade row, then the rest of the migrations apply cleanly. Runs on its own container, so it
+ * starts from V36 rather than from the shared, fully migrated test database.
+ */
+@Testcontainers(disabledWithoutDocker = true)
 class SprintMigrationIT {
+
+  /** V36 to V41 preserves seeded rows and adds the good-day defaults; V42 onwards applies after. */
   @Test
   void upgradePreservesExistingAccountAndHistory() {
     try (var db = new PostgreSQLContainer(PostgresTestContainer.IMAGE)) {
@@ -41,19 +50,25 @@ class SprintMigrationIT {
               """)
           .update();
       var before = snapshot(jdbc);
-      var flyway = Flyway.configure().dataSource(ds).load();
-      assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
-      flyway.validate();
-      assertThat(flyway.info().current().getVersion().toString()).isEqualTo("41");
+      var toV41 = Flyway.configure().dataSource(ds).target("41").load();
+      assertThat(toV41.migrate().migrationsExecuted).isEqualTo(1);
+      toV41.validate();
+      assertThat(toV41.info().current().getVersion().toString()).isEqualTo("41");
       assertThat(snapshot(jdbc)).isEqualTo(before);
       assertThat(
               jdbc.sql("select good_day_pct=2 and good_day_stop=0 from discipline_profile")
                   .query(Boolean.class)
                   .single())
           .isTrue();
+      // Later migrations (V42 one live trade per market, ADR-0075) apply on the upgraded data.
+      Flyway latest = Flyway.configure().dataSource(ds).load();
+      latest.migrate();
+      latest.validate();
+      assertThat(snapshot(jdbc)).isEqualTo(before);
     }
   }
 
+  /** Every original column of one seeded row per table, as JSON. */
   private List<String> snapshot(JdbcClient jdbc) {
     return List.of(
             "app_user",

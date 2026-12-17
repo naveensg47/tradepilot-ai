@@ -104,7 +104,14 @@ export async function requestJson<T>(path: string, options: RequestOptions = {})
       await problemDetail(response),
     )
   }
-  return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
+  if (response.status === 204) {
+    return undefined as T
+  }
+  // Reading the body is another wait: the account may change meanwhile, so check again before
+  // handing the old account's data to the caller.
+  const body = (await response.json()) as T
+  checkIdentity()
+  return body
 }
 
 /**

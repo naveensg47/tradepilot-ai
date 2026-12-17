@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OpeningBellOpen } from '../api/autopilotTypes'
-import { openStatusLine, setupLine } from './openingBell'
+import { openStatusLine, setupLine, waitingLabel } from './openingBell'
 
 const price = (v: number) => String(v)
 
@@ -18,7 +18,10 @@ const open: OpeningBellOpen = {
 
 describe('openStatusLine', () => {
   it('says what each phase means', () => {
-    expect(openStatusLine({ ...open, phase: 'WAITING' }, price)).toMatch(/^Opens at \d\d:\d\d/)
+    const sameDay = new Date(open.opensAt)
+    expect(openStatusLine({ ...open, phase: 'WAITING' }, price, sameDay)).toMatch(
+      /^Opens at \d\d:\d\d\./,
+    )
     expect(openStatusLine({ ...open, phase: 'MARKING_RANGE' }, price)).toMatch(/Marking the range/)
     expect(openStatusLine(open, price)).toMatch(
       /^Range 2650 to 2660 \(10 points\)\. Watching for a breakout or fake-out until/,
@@ -49,6 +52,18 @@ describe('setupLine', () => {
         },
         price,
       ),
-    ).toMatch(/Breakout up: the AI was asked about a buy near 2663 \(stop 2655, target 2670\)$/)
+    ).toMatch(
+      /Breakout up spotted: a buy near 2663 \(stop 2655, target 2670\) was suggested to the AI$/,
+    )
+  })
+})
+
+describe('waiting for an open on another day', () => {
+  it('names the day instead of saying later today', () => {
+    const friday = new Date('2026-12-18T20:00:00Z')
+    const monday = { ...open, phase: 'WAITING' as const, opensAt: '2026-12-21T08:00:00Z' }
+    expect(waitingLabel(monday, friday)).toBe('Next open')
+    expect(openStatusLine(monday, price, friday)).toMatch(/^Opens at \w{3} \d\d:\d\d\./)
+    expect(waitingLabel({ ...monday, opensAt: friday.toISOString() }, friday)).toBe('Later today')
   })
 })
