@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## B10 P0 · Reward attribution · IMPROVE
+
+The funnel groups multiple independent limits under LOW_REWARD_TO_RISK. The read-only [reward study](../tools/decision-study/reward-study.md) separates chart room, swing stop, final ratio and fired TP1 minimum. Implemented in reward.sql and fire-window.sql. Tested against local PostgreSQL history under paired floor scenarios. Informational only. Decision, execution, risk settings and UI remain unchanged. Historical text precision and missing risk snapshots prevent performance claims. Next test price intervals in shadow mode.
+
 ## A · Baseline on 17 December 2026
 
 Master `3e46c9b28cd028c5dbd0e51eb15f5097b1881b29` through #165. Read the work log, development tracker, commercial readiness checklist, prior validation and relevant ADRs. No AGENTS.md found. The Sprint 01.1 findings describe an earlier revision. Later commits changed admission, settings, receipts, ownership, replay and protective exits. Do not assume those findings remain active without reproducing them.
