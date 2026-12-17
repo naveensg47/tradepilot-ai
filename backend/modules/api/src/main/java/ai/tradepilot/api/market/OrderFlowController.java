@@ -11,8 +11,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The buyers vs sellers meter (ADR-0079): who is pushing each instrument right now, from the real
- * market's last few minutes of trading. The page polls it every few seconds. Requires a signed-in
- * user.
+ * market's last few minutes of trading. The page polls it every few seconds. Public, like the other
+ * market data under {@code /api/v1/market}: it holds no account data.
  */
 @RestController
 @RequestMapping("/api/v1/market/order-flow")

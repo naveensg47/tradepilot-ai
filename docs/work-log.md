@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| Claude | `backend/news-flow-game-plan`, `frontend/news-flow-game-plan` | 2026-12-17 daily ideas: after-the-news setup, buyers vs sellers meter, morning game plan | 0078-0080 | none | in progress |
+| Claude | `backend/news-flow-game-plan`, `frontend/news-flow-game-plan` | 2026-12-17 daily ideas: after-the-news setup, buyers vs sellers meter, morning game plan | 0078-0080 | none | open (#134, #135) |
 
 ## Done (recent)
 
