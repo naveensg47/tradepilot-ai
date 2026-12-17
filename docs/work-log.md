@@ -32,7 +32,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · frontend/restore-opportunity-watch · Home and Markets UI from #167 · ADR 0089 shared, no migration · opening corrective PR.
+ChatGPT · frontend/restore-opportunity-watch · Home and Markets UI from #167 · ADR 0089 shared, no migration · open (PR #168).
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
