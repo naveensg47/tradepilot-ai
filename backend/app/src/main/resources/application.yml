@@ -369,6 +369,17 @@ tradepilot:
         XAUTUSD: 8
       days: 90
       max-hold-bars: 24
+  # Multi-timeframe market radar (R15, ADR-0086): 1m, 3m (built from 1m) and 5m price action read
+  # per instrument, setups listed once, missing candles spelled out. Information only: no AI call,
+  # no order. GET /api/v1/market/radar.
+  radar:
+    enabled: ${TRADEPILOT_RADAR_ENABLED:true}
+    symbols: [XAUTUSD, BTCUSD]
+    # 1m candles loaded; four hours gives 240 1m and 80 3m bars (the reader needs 40).
+    history: 4h
+    five-minute-history: 10h
+    # A reading is served this long before it is worked out again.
+    cache-for: 30s
   # Discipline layer (ADR-0014, ADR-0022). The limits themselves live per account in the database
   # (Settings > Discipline): tighten now, loosen at the next reset.
   discipline:
