@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| _none_ | | | | | |
+| Claude | backend/mode-aware-reports, frontend/mode-aware-reports | R10 reports know paper vs exchange, unknown not zero, delayed fills linked | none (0063 amendment) | none | open |
 
 ## Done (recent)
 

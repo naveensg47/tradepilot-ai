@@ -53,7 +53,7 @@ or enable exchange trading.
 | R07 | Durable observations and triggers | MERGED (#133) | R00 | Fired ready trade never checked gets one "not acted on" note; never re-fired (stale price) |
 | R08 | Replay ordering and close coverage | NOT STARTED | R07 | |
 | R09 | Paper precision and scorecard | NOT STARTED | R08 R06 | |
-| R10 | Mode-aware reporting | NOT STARTED | R06 R08 R09 | Shares the IR-17 decision |
+| R10 | Mode-aware reporting | PR OPEN (backend/mode-aware-reports + frontend; ADR-0063 am. 1) | R06 R08 R09 | Scoped from the short description (H4 F10 U02 U08 unavailable). Reports carry the account mode; paper mode with no orders = "not applicable", not 0; unknown fees counted as unknown; entries filled from earlier orders linked, not recounted. Paper results stay in the scorecard |
 | R11 | Missed-opportunity attribution | NOT STARTED | R10 | ADR-0063 funnel exists; extend |
 | R12 | Research integrity | NOT STARTED | R04 R08 R09 | Keep ADR-0067 |
 | R13 | Notifications and settings surfaces | NOT STARTED | R01 R02 | With IR-06/07 |
