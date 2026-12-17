@@ -27,6 +27,7 @@ export function AlertSettingsPage() {
       {settings.error && <p className="text-rose-300">Could not load the alert settings.</p>}
       {settings.data && (
         <>
+          {settings.data.canChange === false && <ReadOnlyNote />}
           <TelegramStatus view={settings.data} />
           <AlertSwitches view={settings.data} />
         </>
@@ -36,9 +37,41 @@ export function AlertSettingsPage() {
   )
 }
 
+/** Shown to an account whose phone does not get the alerts (R13). */
+function ReadOnlyNote() {
+  return (
+    <p
+      role="note"
+      className="rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-slate-300"
+    >
+      These alerts go to the trader&apos;s own Telegram, so only that account can change them or
+      send a test. You can see them here.
+    </p>
+  )
+}
+
+/** What is missing from the Telegram set-up, as plain lines (R13); nothing when unknown. */
+function SetupChecklist({ view }: { view: AlertSettings }) {
+  if (!view.setup) return null
+  const rows = [
+    { label: 'Bot token (TELEGRAM_BOT_TOKEN)', ok: view.setup.botTokenSet },
+    { label: 'Chat id (TELEGRAM_CHAT_ID)', ok: view.setup.chatIdSet },
+  ]
+  return (
+    <ul aria-label="Set-up" className="space-y-0.5 text-sm">
+      {rows.map((r) => (
+        <li key={r.label} className={r.ok ? 'text-emerald-300' : 'text-amber-300'}>
+          {r.ok ? '✓' : '✗'} {r.label}: {r.ok ? 'set' : 'missing'}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** Whether Telegram is set up, how to set it up, and the test button. */
 function TelegramStatus({ view }: { view: AlertSettings }) {
   const test = useMutation({ mutationFn: sendTestAlert })
+  const canChange = view.canChange !== false
   if (!view.configured) {
     return (
       <section
@@ -46,6 +79,7 @@ function TelegramStatus({ view }: { view: AlertSettings }) {
         className="space-y-2 rounded-lg border border-amber-700/60 bg-amber-950/30 p-4"
       >
         <h2 className="text-lg font-semibold">Telegram is not set up yet</h2>
+        <SetupChecklist view={view} />
         <p className="text-sm text-slate-300">
           Alerts go to your own Telegram chat through a free bot. It takes about two minutes:
         </p>
@@ -78,6 +112,11 @@ function TelegramStatus({ view }: { view: AlertSettings }) {
             ? 'Alerts you switch on below arrive within a few seconds.'
             : 'Alerts are switched off on the server (TRADEPILOT_ALERTS_ENABLED=false).'}
         </p>
+        {view.setup && !view.setup.commandsOn && (
+          <p className="text-sm text-amber-300">
+            Phone commands (/status, /panic) are switched off on the server.
+          </p>
+        )}
         {test.isSuccess && (
           <p role="status" className="text-sm text-emerald-300">
             Test message sent. Check Telegram.
@@ -92,7 +131,7 @@ function TelegramStatus({ view }: { view: AlertSettings }) {
       <button
         type="button"
         onClick={() => test.mutate()}
-        disabled={test.isPending}
+        disabled={test.isPending || !canChange}
         className="rounded-md bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-500 disabled:opacity-50"
       >
         {test.isPending ? 'Sending…' : 'Send test message'}
@@ -108,6 +147,7 @@ function AlertSwitches({ view }: { view: AlertSettings }) {
     mutationFn: (values: Record<string, boolean>) => updateAlertSettings(values),
     onSuccess: (next) => queryClient.setQueryData(ALERTS_KEY, next),
   })
+  const canChange = view.canChange !== false
   return (
     <section aria-label="Which alerts" className="space-y-3">
       <h2 className="text-lg font-semibold">Which alerts</h2>
@@ -116,7 +156,7 @@ function AlertSwitches({ view }: { view: AlertSettings }) {
           <AlertRow
             key={item.key}
             item={item}
-            busy={change.isPending}
+            busy={change.isPending || !canChange}
             onChange={(on) => change.mutate({ [item.key]: on })}
           />
         ))}

@@ -76,4 +76,30 @@ describe('AlertSettingsPage', () => {
     expect(await screen.findByText('Telegram is not set up yet')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Send test message' })).not.toBeInTheDocument()
   })
+
+  it('is read-only for an account whose phone does not get the alerts (R13)', async () => {
+    vi.spyOn(api, 'fetchAlertSettings').mockResolvedValue({
+      ...settings,
+      canChange: false,
+      setup: { botTokenSet: true, chatIdSet: true, commandsOn: true },
+    })
+    const update = vi.spyOn(api, 'updateAlertSettings')
+    renderPage()
+    expect(await screen.findByRole('note')).toHaveTextContent('only that account can change them')
+    expect(screen.getByRole('switch', { name: 'Ready trade waiting' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Send test message' })).toBeDisabled()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('says which Telegram setting is missing, never its value (R13)', async () => {
+    vi.spyOn(api, 'fetchAlertSettings').mockResolvedValue({
+      ...settings,
+      configured: false,
+      canChange: true,
+      setup: { botTokenSet: true, chatIdSet: false, commandsOn: false },
+    })
+    renderPage()
+    expect(await screen.findByText(/Bot token \(TELEGRAM_BOT_TOKEN\): set/)).toBeTruthy()
+    expect(screen.getByText(/Chat id \(TELEGRAM_CHAT_ID\): missing/)).toBeTruthy()
+  })
 })

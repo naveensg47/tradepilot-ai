@@ -18,4 +18,19 @@ export interface AlertSettings {
   configured: boolean
   /** Every alert kind, in a fixed order. */
   alerts: AlertItem[]
+  /**
+   * Whether this account may change the alerts and send a test (R13): only the account whose phone
+   * gets them. Missing from older servers, which allowed every account.
+   */
+  canChange?: boolean
+  /** Which Telegram settings are filled in, as yes or no only (R13). */
+  setup?: AlertSetup
+}
+
+/** Telegram set-up as yes or no; never the token or chat id (R13). */
+export interface AlertSetup {
+  botTokenSet: boolean
+  chatIdSet: boolean
+  /** Phone commands (/status, /panic) are switched on. */
+  commandsOn: boolean
 }
