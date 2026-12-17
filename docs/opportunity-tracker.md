@@ -11,11 +11,25 @@ A quiet period can result from cadence, budget reservation, no setup, invalid ou
 | ID and priority | Feature and existing implementation | Gap and classification | Affected files and proposed change | Status, tests and validation | Outstanding risk |
 |---|---|---|---|---|---|
 | A1 P0 | Execution and settings, ADRs 0068–0077 | KEEP user control | ReadyTradeBook, PreTradeCheckRunner, DisciplineEngine, TradeManager. No execution changes. | Baseline checks below | Cross-server coordination is outside this batch |
-| B1 P1 | Persisted AI map and tick watcher | IMPROVE visibility before entry | ReadyTradeView, ReadyTradeController. Expose crossing direction, adverse move boundary, costs and net TP1 R | Planned | Static costs cannot establish fills |
-| B2 P1 | Multi-frame read-only radar, ADR-0086 | DEVELOP closed-bar context | MarketRadar, RadarReading, MarketRadarController. Prior-hour extremes, failed breaks and measured volatility | Planned | Context only, no validated predictive edge |
-| B3 P1 | On-demand radar cache | FIX duplicate concurrent reads | MarketRadar. Coalesce same-market work within cache lifetime | Planned | Feed failures and stale snapshots |
-| C1 P1 | Home and Markets | REFACTOR plan presentation | HomePage, ReadyTradesPanel, MarketRadarCard. Reuse a compact live watchlist with explicit unknown states | Planned | Network lag and snapshot age |
+| B1 P1 | Persisted AI map and tick watcher | IMPROVE visibility before entry | ReadyTradeView, ReadyTradeController. Expose crossing direction, adverse move boundary, costs and net TP1 R | Implemented locally, see checks below | Static costs cannot establish fills |
+| B2 P1 | Multi-frame read-only radar, ADR-0086 | DEVELOP closed-bar context | MarketRadar, RadarReading, MarketRadarController. Prior-hour extremes, failed breaks and measured volatility | Implemented locally, see checks below | Context only, no validated predictive edge |
+| B3 P1 | On-demand radar cache | FIX duplicate concurrent reads | MarketRadar. Coalesce same-market work within cache lifetime | Implemented locally, see checks below | Feed failures and stale snapshots |
+| C1 P1 | Home and Markets | REFACTOR plan presentation | HomePage, ReadyTradesPanel, MarketRadarCard. Reuse a compact live watchlist with explicit unknown states | Separate frontend review | Network lag and snapshot age |
 | B4 P2 | Existing strategy profiles, structured decisions, risk gates | IMPROVE calibration | AiLedRead, SetupPromptBuilder, DecisionPipeline. Measure duplicate reads and reasons before changing strategy | Deferred for controlled replay | Prompt edits could change real entries |
 | D1 P2 | Existing map replay, AI baseline, strategy research and adoption | DEVELOP versioned, as-of opportunity outcomes | MapReplayEngine, research reports. Compare shadow results across sealed windows | Deferred | Selection bias and incomplete fills |
 
 Gold and Bitcoin SCALP target points already default to 10 and 200 in application.yml. They are separate from the AI TP1 floor. No forced minimum trade count. Keep the existing chart library. Use 1m, derived 3m and 5m radar bars, with 15m, 1h and 4h context already used by the AI. Treat tick prices as monitoring data. Existing book, calendar, flow and macro inputs are conditional. No new OI, liquidations, funding, spot basis, DXY or yields are inferred from candles.
+
+## Batch B1–B3 · 5e59f89
+
+Waiting trades previously exposed prices without crossing direction or cost-adjusted distance. ReadyTradeController and ReadyTradeView add context. MarketRadar, RadarReading, HourRange and MarketRadarController add rolling structure without another feed. Concurrent same-symbol misses previously had separate lookup and insertion. They now share a refresh while fresh. Existing trigger admission, AI scheduling, account boundaries, settings and order paths remain unchanged. See [ADR-0089](adr/0089-opportunity-context.md).
+
+Ran the backend offline Gradle build with --continue before and after, plus spotlessApply before the final build. Baseline XML reported 1,055 cases. Final build succeeded with 1,058 across 205 suites, zero failures, errors or skips. Gradle executed 19 tasks and retained 94 up-to-date tasks, so counts include reused results. App, API, signal, execution and backtest tests reran. Coverage includes SprintMigrationIT, JdbcReadyTradeRepositoryIT, PreTradeCheckRunner concurrency and veto tests, MapReplayEngineTest and DayReplayAsOfTest. No new migration.
+
+ReadyTradeControllerTest covers a short retest at 4035 with 3 points cost and 0.56 estimated net R, plus a long retest without costs. HourRangeTest replays synthetic bars in both directions with rejection, two-sided sweep, inside, incomplete, duplicate and forming cases. MarketRadarTest requests one symbol 16 times in parallel plus once again, verifying one M1 and one M5 call in the cache window. This checks request counts only. No latency or model spend benchmark.
+
+## Remaining work and next batch
+
+First extend as-of replay with a per-plan timeline of expiry, invalidation, chase rejection and admission outcomes. Verify recorded history coverage, market-specific costs and tick rounding before comparing missed entries with alternative retest paths. Keep recovery shadow-only. Include both directions and sealed holdout windows. Measure time to decision and duplicate model reads separately. No evidence yet of increased opportunity capture or profitability.
+
+Further work includes calibrated regime and strategy comparisons, the wider terminal design system and navigation, Decision Observatory, Risk Center and Stage D analytics. No account connection, exchange change, order submission or paper performance trial. Owner approval is required before live behavior changes and before opening a PR.

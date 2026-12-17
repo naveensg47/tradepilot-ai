@@ -26,7 +26,7 @@ your own PR.
 | ADR | 0090 |
 | Flyway migration | V48 |
 
-_Checked against `master` on 2026-12-17 after #152 (ADR 0088, V46)._
+_Checked against `master` on 2026-12-17 after #165 (ADR 0088, V46)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/opportunity-intelligence | [Opportunity intelligence and terminal](opportunity-tracker.md), read-only radar and ready plans | 0089 | V47 reserved, unused | local implementation, no PR |
+| ChatGPT | backend/opportunity-context | [Opportunity intelligence and terminal](opportunity-tracker.md), read-only radar and ready plans | 0089 | V47 reserved, unused | B1–B3 validated, opening PR |
 
 ## Done (recent)
 
