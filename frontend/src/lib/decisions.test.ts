@@ -150,4 +150,10 @@ describe('signalOutcome', () => {
     expect(formatR('0')).toBe('0R')
     expect(signalOutcome('STOPPED', '-0.666667')).toBe('Stopped · -0.67R')
   })
+
+  it('explains a late candle in plain words (R08)', () => {
+    expect(skipLabel({ skipReason: 'LATE_CLOSE', headline: null })).toBe(
+      'This candle came in late (after a restart or a slow feed), so its prices were old. It was not read; the next candle is.',
+    )
+  })
 })

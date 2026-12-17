@@ -340,6 +340,68 @@ class DecisionPipelineTest {
   }
 
   @Test
+  void aLateCloseIsStoredAsASkipWithoutAskingTheAi() {
+    Candle last = history.getLast();
+
+    pipeline.onCandleClosed(new CandleClosedEvent(last, last.closeTime().plusSeconds(300), true));
+
+    org.mockito.ArgumentCaptor<Decision> saved =
+        org.mockito.ArgumentCaptor.forClass(Decision.class);
+    verify(decisions).save(saved.capture());
+    assertThat(saved.getValue().skipReason()).isEqualTo(SkipReason.LATE_CLOSE);
+    assertThat(saved.getValue().skipDetail()).contains("300 s after it closed");
+    verifyNoInteractions(judge, regimes, detector);
+  }
+
+  @Test
+  void aCloseAnnouncedTwiceIsReadOnce() {
+    regime(MarketRegime.TRENDING_UP);
+    when(judge.judge(any())).thenReturn(new JudgeResult.Unavailable("AI_DISABLED", "No key", null));
+    rememberSavedDecisions();
+    Candle last = history.getLast();
+    CandleClosedEvent event = new CandleClosedEvent(last, last.closeTime().plusSeconds(5));
+
+    pipeline.onCandleClosed(event);
+    pipeline.onCandleClosed(event);
+
+    verify(judge, org.mockito.Mockito.times(1)).judge(any());
+    verify(decisions, org.mockito.Mockito.times(1)).save(any());
+  }
+
+  @Test
+  void aLateCloseAnnouncedTwiceIsStoredOnce() {
+    rememberSavedDecisions();
+    Candle last = history.getLast();
+    CandleClosedEvent late = new CandleClosedEvent(last, last.closeTime().plusSeconds(600), true);
+
+    pipeline.onCandleClosed(late);
+    pipeline.onCandleClosed(late);
+
+    verify(decisions, org.mockito.Mockito.times(1)).save(any());
+    verifyNoInteractions(judge);
+  }
+
+  /** Makes the mock store answer "already decided" once a decision for that candle is saved. */
+  private void rememberSavedDecisions() {
+    java.util.Set<String> saved = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    org.mockito.Mockito.doAnswer(
+            inv -> {
+              Decision d = inv.getArgument(0);
+              saved.add(d.symbol() + d.timeframe() + d.candleOpenTime());
+              return d.withId(7);
+            })
+        .when(decisions)
+        .save(any());
+    org.mockito.Mockito.doAnswer(inv ->
+            saved.contains(
+                inv.<String>getArgument(0)
+                    + inv.<Timeframe>getArgument(1)
+                    + inv.<Instant>getArgument(2)))
+        .when(decisions)
+        .exists(any(), any(), any());
+  }
+
+  @Test
   void realClassifierRunsEndToEnd() {
     pipeline =
         new DecisionPipeline(

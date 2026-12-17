@@ -43,6 +43,8 @@ export const SKIP_LABELS: Readonly<Record<string, string>> = {
     'Your playbook has no strategy for this kind of market, so it stood aside. The AI was not asked.',
   ORDER_FLOW_AGAINST:
     'The other side was pushing hard right then (most of the last 3 minutes of trading went their way), so the entry waited.',
+  LATE_CLOSE:
+    'This candle came in late (after a restart or a slow feed), so its prices were old. It was not read; the next candle is.',
 }
 
 /**

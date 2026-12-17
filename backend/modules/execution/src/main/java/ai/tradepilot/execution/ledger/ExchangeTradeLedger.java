@@ -100,7 +100,7 @@ public class ExchangeTradeLedger implements TradeLedger {
   public List<ClosedTrade> recentClosed(UUID userId, int limit) {
     return jdbc.sql(
             "SELECT symbol, closed_at, pnl, risk_pct FROM trade WHERE user_id = :user"
-                + " AND status = 'CLOSED' AND pnl IS NOT NULL ORDER BY closed_at DESC LIMIT :limit")
+                + " AND status = 'CLOSED' AND pnl IS NOT NULL ORDER BY closed_at DESC, id DESC LIMIT :limit")
         .param("user", userId)
         .param("limit", limit)
         .query((rs, n) ->
