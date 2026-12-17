@@ -6,6 +6,7 @@ import type {
   InstrumentInfo,
   MarketContext,
   MarketNews,
+  MarketRadar,
   OrderFlow,
   Ticker,
 } from './types'
@@ -29,6 +30,11 @@ export function fetchFeedStatus(): Promise<FeedStatus> {
 /** Fetches who is pushing each instrument now: buyers' and sellers' share (ADR-0079). */
 export function fetchOrderFlow(): Promise<OrderFlow[]> {
   return getJson<OrderFlow[]>(`${MARKET_API}/order-flow`)
+}
+
+/** Fetches the multi-timeframe market radar: 1m, 3m and 5m setups per instrument (R15). */
+export function fetchMarketRadar(): Promise<MarketRadar[]> {
+  return getJson<MarketRadar[]>(`${MARKET_API}/radar`)
 }
 
 /** Fetches the followed instruments with their tick size. */

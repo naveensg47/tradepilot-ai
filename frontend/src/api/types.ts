@@ -115,3 +115,41 @@ export interface OrderFlow {
   controlPercent: number
   at: string
 }
+
+/** One candle size of the market radar (R15, ADR-0086). */
+export interface RadarFrame {
+  /** Candle size code: 1m, 3m (built from complete 1m candles) or 5m. */
+  timeframe: string
+  /** Closed bars read. */
+  bars: number
+  /** Market structure in plain words; empty when the size could not be read. */
+  structure: string
+  /** Whether there were enough closed bars to read this size. */
+  readable: boolean
+  /** Plain notes on missing context (gaps, feed errors, too few bars); empty when complete. */
+  missing: string[]
+}
+
+/** One setup the radar sees, listed once with every size that shows it. */
+export interface RadarSetup {
+  direction: 'LONG' | 'SHORT'
+  kind: 'LIQUIDITY_SWEEP' | 'BREAK_RETEST' | 'MOMENTUM_BREAK' | 'TREND_CONTINUATION'
+  timeframes: string[]
+  /** Stop price as a decimal string. */
+  stop: string
+  /** Target price as a decimal string, or null when the path is clear. */
+  target: string | null
+  reason: string
+}
+
+/** The radar's view of one instrument (GET /api/v1/market/radar). Information only. */
+export interface MarketRadar {
+  symbol: string
+  at: string
+  frames: RadarFrame[]
+  setups: RadarSetup[]
+  /** True when a long and a short show at once. */
+  mixed: boolean
+  /** False when any size is missing context; read each frame's notes. */
+  complete: boolean
+}
