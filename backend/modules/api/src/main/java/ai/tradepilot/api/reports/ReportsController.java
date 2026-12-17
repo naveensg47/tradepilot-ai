@@ -1,7 +1,9 @@
 package ai.tradepilot.api.reports;
 
 import ai.tradepilot.backtest.dayreplay.DayReplay;
+import ai.tradepilot.backtest.dayreplay.DayReplayAsOf;
 import ai.tradepilot.backtest.dayreplay.DayReplayService;
+import ai.tradepilot.backtest.dayreplay.PlanComparison;
 import ai.tradepilot.backtest.mapreplay.MapReplayReport;
 import ai.tradepilot.backtest.mapreplay.MapReplayService;
 import ai.tradepilot.journal.execution.ExecutionQualityReport;
@@ -18,6 +20,7 @@ import ai.tradepilot.signal.baseline.BaselineComparisonService;
 import ai.tradepilot.signal.whatif.WhatIfReport;
 import ai.tradepilot.signal.whatif.WhatIfService;
 import java.security.Principal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
@@ -153,6 +156,8 @@ public class ReportsController {
    * @param principal signed-in user
    * @param symbol instrument, for example {@code XAUTUSD}
    * @param date the day in the trader's time zone, {@code yyyy-MM-dd}
+   * @param asOf optional moment (R17): only what was known then is returned, no later candle,
+   *     ending or hypothetical result
    * @return the day
    * @throws ResponseStatusException 400 for a bad symbol, a future day or one too far back
    */
@@ -160,7 +165,34 @@ public class ReportsController {
   public DayReplay dayReplay(
       Principal principal,
       @RequestParam String symbol,
+      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant asOf) {
+    DayReplay day = fullDay(principal, symbol, date);
+    return asOf == null ? day : DayReplayAsOf.cut(day, asOf);
+  }
+
+  /**
+   * Actual against hypothetical for every plan of one past day (R17, ADR-0088): what the plan rule
+   * would have done left to expiry, after costs, next to what the account's trade from it really
+   * did.
+   *
+   * @param principal signed-in user
+   * @param symbol instrument
+   * @param date the day in the trader's time zone
+   * @return one row per plan
+   * @throws ResponseStatusException 400 for a bad symbol, a future day or one too far back
+   */
+  @GetMapping("/day-replay/compare")
+  public List<PlanComparison> dayReplayCompare(
+      Principal principal,
+      @RequestParam String symbol,
       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    return PlanComparison.of(fullDay(principal, symbol, date));
+  }
+
+  /** Loads one full day, turning bad input into 400. */
+  private DayReplay fullDay(Principal principal, String symbol, LocalDate date) {
     if (!SYMBOL.matcher(symbol).matches()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown instrument");
     }

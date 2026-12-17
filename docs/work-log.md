@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0088 |
-| Flyway migration | V46 |
+| ADR | 0089 |
+| Flyway migration | V47 |
 
-_Checked against `master` on 2026-12-17 after #150 (ADR 0086); R16 takes ADR 0087._
+_Checked against `master` on 2026-12-17 after #151 (ADR 0087); R17 takes ADR 0088 and V46._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -34,12 +34,13 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| Claude | backend/ai-baseline | R16 bounded AI, AI vs code baseline report (signal.baseline, api) | 0087 | none | open |
+| Claude | backend/replay-as-of | R17 replay as of, actual vs hypothetical, learning proposals (backtest.dayreplay, journal.learning, api) | 0088 | V46 | open |
 
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-17 | Claude | R16 bounded AI listed and pinned, AI vs code baseline report (ADR-0087) | #151 |
 | 2026-12-17 | Claude | R15 multi-timeframe market radar, 1m/3m/5m, information only (ADR-0086) | #150 |
 | 2026-12-17 | Claude | R14 append-only strategy adoption record, research cannot reach the exchange (ADR-0085, V45) | #149 |
 | 2026-12-17 | Claude | IR-16 policy parity matrix (ADR-0083, docs); R13 stored alert receipts and alert-account scope (ADR-0084, V44) | #146, #147, #148 |
