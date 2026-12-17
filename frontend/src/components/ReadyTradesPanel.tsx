@@ -1,3 +1,4 @@
+import { PlanDetails } from './PlanWatch'
 import type { ReadyTrade } from '../api/insightsTypes'
 import { useNow } from '../hooks/useNow'
 import { readyPoints, readyTargets } from '../lib/chartLevels'
@@ -28,7 +29,7 @@ export function ReadyTradesPanel({ trades, tickSize }: ReadyTradesPanelProps) {
       <h2 className="text-sm font-semibold text-slate-200">
         Waiting trades{' '}
         <span className="font-normal text-slate-400">
-          · the AI enters if price reaches the dashed line
+          · dashed triggers still require risk checks
         </span>
       </h2>
       <ul className="mt-3 grid gap-3 md:grid-cols-2">
@@ -57,6 +58,7 @@ export function ReadyTradesPanel({ trades, tickSize }: ReadyTradesPanelProps) {
                 {Math.round(readyPoints(t) * 10) / 10} pts to TP1
               </p>
               <p className="mt-1 text-slate-400">{t.reason}</p>
+              <PlanDetails trade={t} />
             </li>
           )
         })}

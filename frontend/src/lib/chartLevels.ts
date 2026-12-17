@@ -83,7 +83,7 @@ export function readyTradeLines(
     .filter((t) => Number(t.triggerPrice) > 0)
     .map((t) => ({
       price: Number(t.triggerPrice),
-      title: `${t.direction === 'SHORT' ? 'Sell' : 'Buy'} if reached`,
+      title: `${t.direction === 'SHORT' ? 'Sell' : 'Buy'} trigger`,
       kind: t.direction === 'SHORT' ? 'readyShort' : 'readyLong',
       note: readyTradeNote(t, format),
     }))

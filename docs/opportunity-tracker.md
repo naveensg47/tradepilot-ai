@@ -14,7 +14,7 @@ A quiet period can result from cadence, budget reservation, no setup, invalid ou
 | B1 P1 | Persisted AI map and tick watcher | IMPROVE visibility before entry | ReadyTradeView, ReadyTradeController. Expose crossing direction, adverse move boundary, costs and net TP1 R | Implemented locally, see checks below | Static costs cannot establish fills |
 | B2 P1 | Multi-frame read-only radar, ADR-0086 | DEVELOP closed-bar context | MarketRadar, RadarReading, MarketRadarController. Prior-hour extremes, failed breaks and measured volatility | Implemented locally, see checks below | Context only, no validated predictive edge |
 | B3 P1 | On-demand radar cache | FIX duplicate concurrent reads | MarketRadar. Coalesce same-market work within cache lifetime | Implemented locally, see checks below | Feed failures and stale snapshots |
-| C1 P1 | Home and Markets | REFACTOR plan presentation | HomePage, ReadyTradesPanel, MarketRadarCard. Reuse a compact live watchlist with explicit unknown states | Separate frontend review | Network lag and snapshot age |
+| C1 P1 | Home and Markets | REFACTOR plan presentation | HomePage, ReadyTradesPanel, MarketRadarCard. Reuse a compact live watchlist with explicit unknown states | Validated locally, see C1 below | Network lag and snapshot age |
 | B4 P2 | Existing strategy profiles, structured decisions, risk gates | IMPROVE calibration | AiLedRead, SetupPromptBuilder, DecisionPipeline. Measure duplicate reads and reasons before changing strategy | Deferred for controlled replay | Prompt edits could change real entries |
 | D1 P2 | Existing map replay, AI baseline, strategy research and adoption | DEVELOP versioned, as-of opportunity outcomes | MapReplayEngine, research reports. Compare shadow results across sealed windows | Deferred | Selection bias and incomplete fills |
 
@@ -27,6 +27,12 @@ Waiting trades previously exposed prices without crossing direction or cost-adju
 Ran the backend offline Gradle build with --continue before and after, plus spotlessApply before the final build. Baseline XML reported 1,055 cases. Final build succeeded with 1,058 across 205 suites, zero failures, errors or skips. Gradle executed 19 tasks and retained 94 up-to-date tasks, so counts include reused results. App, API, signal, execution and backtest tests reran. Coverage includes SprintMigrationIT, JdbcReadyTradeRepositoryIT, PreTradeCheckRunner concurrency and veto tests, MapReplayEngineTest and DayReplayAsOfTest. No new migration.
 
 ReadyTradeControllerTest covers a short retest at 4035 with 3 points cost and 0.56 estimated net R, plus a long retest without costs. HourRangeTest replays synthetic bars in both directions with rejection, two-sided sweep, inside, incomplete, duplicate and forming cases. MarketRadarTest requests one symbol 16 times in parallel plus once again, verifying one M1 and one M5 call in the cache window. This checks request counts only. No latency or model spend benchmark.
+
+## Batch C1 · ed2ac5b
+
+HomePage and PlanWatch separate observations from execution, show quote quality and net R, and expose plan details on demand. ReadyTradesPanel and InstrumentDetailPage share the explanation and suppress stale overlays. MarketRadarCard and RangeStrip place the close against prior extremes. Updated insightsTypes, types, chartLevels and its test. Additive types allow older responses.
+
+Ran npm run check on baseline and final frontend. Prettier, oxlint, Vitest and production build passed. Baseline 301 tests, final 305. PlanWatch.test.tsx exercises mark precedence, last fallback, stale and disconnected quotes, expiry, stop and trigger observations, missing history and historical close warnings. Component tests use a simulated DOM. Manual responsive visual QA and authenticated streaming remain unverified.
 
 ## Remaining work and next batch
 
