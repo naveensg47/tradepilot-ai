@@ -18,6 +18,10 @@ public enum SetupType {
   OPENING_BREAKOUT,
   /** A poke beyond the opening range that closed back inside: trade the other way (ADR-0074). */
   OPENING_FAKEOUT,
+  /** After a big news release, a strong close beyond the first 5 minute spike (ADR-0078). */
+  NEWS_FOLLOW_THROUGH,
+  /** After a big news release, the spike fully given back: trade the other way (ADR-0078). */
+  NEWS_REVERSAL,
   /** No setup. */
   NONE
 }

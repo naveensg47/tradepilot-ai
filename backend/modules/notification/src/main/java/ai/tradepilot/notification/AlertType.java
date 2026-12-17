@@ -28,6 +28,12 @@ public enum AlertType {
       "readyFired", "Ready trade fired", "When a waiting trade's trigger is reached.", true),
   /** The 06:30 morning report from the nightly review. */
   MORNING_REPORT("morningReport", "Morning report", "The 06:30 review of yesterday.", true),
+  /** Before trading starts: the AI's game plan for the day (ADR-0080). */
+  GAME_PLAN(
+      "gamePlan",
+      "Morning game plan",
+      "Before the London open: which way the AI leans, the key prices and today's news times.",
+      true),
   /** Sunday 20:00: the week's calls replayed under other rules (ADR-0058). */
   WHAT_IF(
       "whatIf",

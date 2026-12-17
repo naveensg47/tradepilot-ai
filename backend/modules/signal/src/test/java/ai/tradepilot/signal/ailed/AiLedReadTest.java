@@ -5,6 +5,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
+import ai.tradepilot.signal.afternews.AfterNews;
+import ai.tradepilot.signal.afternews.AfterNewsSetup;
 import ai.tradepilot.signal.openingbell.OpeningBell;
 import ai.tradepilot.signal.openingbell.OpeningBellSetup;
 import ai.tradepilot.signal.style.StyleProfile;
@@ -64,6 +66,20 @@ class AiLedReadTest {
     assertThat(read.notNow("XAUTUSD", close)).isEmpty();
     assertThat(read.notNow("XAUTUSD", close.plusSeconds(300))).isPresent();
     assertThat(read.brief("XAUTUSD", 8, SCALP, close)).startsWith("Opening bell (London open)");
+  }
+
+  @Test
+  void anAfterNewsSetupReadsAtOnceWithItsBlockInTheBrief() {
+    AfterNews news = mock(AfterNews.class);
+    Instant close = QUIET.plusSeconds(300);
+    when(news.at("XAUTUSD", close)).thenReturn(Optional.of(mock(AfterNewsSetup.class)));
+    when(news.describe("XAUTUSD", close)).thenReturn("After the news (US CPI): ...\n");
+    AiLedRead read =
+        new AiLedRead(AiLedSettings.defaults(), () -> spent("1"), s -> "", null, null, null, news);
+
+    assertThat(read.notNow("XAUTUSD", close)).isEmpty();
+    assertThat(read.notNow("XAUTUSD", close.plusSeconds(300))).isPresent();
+    assertThat(read.brief("XAUTUSD", 8, SCALP, close)).startsWith("After the news (US CPI)");
   }
 
   @Test

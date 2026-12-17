@@ -122,6 +122,8 @@ record ClaudeVerdict(
     BREAK_RETEST,
     OPENING_BREAKOUT,
     OPENING_FAKEOUT,
+    NEWS_FOLLOW_THROUGH,
+    NEWS_REVERSAL,
     NONE
   }
 }
