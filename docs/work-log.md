@@ -1,5 +1,7 @@
 # Work log: Claude and ChatGPT
 
+ChatGPT · frontend/strategy-comparison · paired evidence viewer · no ADR or migration · in progress.
+
 Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
