@@ -238,4 +238,127 @@ class KillSwitchTest extends DisciplineFixture {
         OrderState.OPEN,
         NOW);
   }
+
+  /** A reduce-only exchange stop on Bitcoin (the protection of an open buy). */
+  private static ExchangeOrder stop(long id) {
+    return new ExchangeOrder(
+        id,
+        null,
+        "BTCUSD",
+        OrderSide.SELL,
+        OrderType.MARKET,
+        3,
+        3,
+        new BigDecimal("95000"),
+        OrderState.OPEN,
+        NOW,
+        null,
+        null,
+        true,
+        ai.tradepilot.common.domain.StopKind.STOP_LOSS);
+  }
+
+  /** The kill switch with a given list of unconfirmed entries. */
+  private KillSwitch withUnresolved(UnresolvedEntries unresolved) {
+    return new KillSwitch(
+        engine,
+        repository,
+        exchange,
+        DisciplineProperties.defaults(),
+        clock,
+        ExchangeOwner.of(USER),
+        new KillGate(engine, clock),
+        unresolved);
+  }
+
+  /**
+   * IR-13: the close of a position is refused; its reduce-only stop is kept so the position is not
+   * left unprotected, while the entry order is still cancelled.
+   */
+  @Test
+  void aPositionThatWouldNotCloseKeepsItsStop() {
+    Position btc = new Position("BTCUSD", 3, new BigDecimal("96000"));
+    when(exchange.getPositions()).thenReturn(List.of(btc));
+    when(exchange.placeOrder(org.mockito.ArgumentMatchers.any()))
+        .thenThrow(new IllegalStateException("rejected"));
+    when(exchange.getOpenOrders())
+        .thenReturn(List.of(stop(7001), order(9001)))
+        .thenReturn(List.of(stop(7001)));
+
+    KillSummary result = killSwitch.kill(USER);
+
+    org.mockito.Mockito.verify(exchange).cancelOrder("BTCUSD", 9001);
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).cancelOrder("BTCUSD", 7001);
+    assertThat(result.cancelledOrders()).containsExactly("BTCUSD order 9001");
+    assertThat(result.closedPositions()).isEmpty();
+    assertThat(result.failures())
+        .contains(
+            "BTCUSD long 3 contracts still open. Close it on the exchange now. Its exchange stop"
+                + " was left in place.")
+        .noneMatch(f -> f.contains("order(s) still open"));
+    assertThat(result.resumeInfo()).startsWith("Check exchange exposure");
+  }
+
+  /**
+   * IR-13: positions unreadable at the start: every reduce-only order is kept, entries cancelled.
+   */
+  @Test
+  void unreadablePositionsKeepEveryStopAndNeverReportFlat() {
+    when(exchange.getPositions()).thenThrow(new IllegalStateException("timeout"));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stop(7001), order(9001)));
+
+    KillSummary result = killSwitch.kill(USER);
+
+    org.mockito.Mockito.verify(exchange).cancelOrder("BTCUSD", 9001);
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).cancelOrder("BTCUSD", 7001);
+    assertThat(result.closedPositions()).isEmpty();
+    assertThat(result.failures()).contains("Position closure unverified: timeout");
+    assertThat(result.resumeInfo()).doesNotContain("No open orders or positions");
+  }
+
+  /** IR-13: a kept stop is cancelled once the first check reads its market flat. */
+  @Test
+  void aKeptStopIsCancelledOnceTheMarketReadsFlat() {
+    Position btc = new Position("BTCUSD", 3, new BigDecimal("96000"));
+    when(exchange.getPositions()).thenReturn(List.of(btc)).thenReturn(List.of());
+    when(exchange.placeOrder(org.mockito.ArgumentMatchers.any()))
+        .thenThrow(new IllegalStateException("rejected"));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stop(7001))).thenReturn(List.of());
+
+    KillSummary result = killSwitch.kill(USER);
+
+    org.mockito.Mockito.verify(exchange).cancelOrder("BTCUSD", 7001);
+    assertThat(result.cancelledOrders()).containsExactly("BTCUSD order 7001");
+  }
+
+  /**
+   * IR-13: an entry sent before the kill whose answer was lost may still fill, so the summary names
+   * it and never calls the account flat, even when both checks saw nothing open.
+   */
+  @Test
+  void anUnconfirmedEntryIsNamedAndTheAccountIsNotCalledFlat() {
+    killSwitch = withUnresolved(user -> List.of("BTCUSD buy 5 contracts (tp-41)"));
+
+    KillSummary result = killSwitch.kill(USER);
+
+    assertThat(result.failures())
+        .containsExactly(
+            "Entry BTCUSD buy 5 contracts (tp-41) was sent but never confirmed by the exchange. It"
+                + " may still fill: check the exchange.");
+    assertThat(result.resumeInfo()).startsWith("Check exchange exposure");
+  }
+
+  /** IR-13: if unconfirmed entries cannot be read, that is said instead of calling it flat. */
+  @Test
+  void unreadableUnconfirmedEntriesAreReported() {
+    killSwitch =
+        withUnresolved(user -> {
+          throw new IllegalStateException("database down");
+        });
+
+    KillSummary result = killSwitch.kill(USER);
+
+    assertThat(result.failures())
+        .containsExactly("Could not check for unconfirmed entries: database down");
+  }
 }

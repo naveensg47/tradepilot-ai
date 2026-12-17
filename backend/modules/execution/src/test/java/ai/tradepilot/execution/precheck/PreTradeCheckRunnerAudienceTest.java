@@ -1,0 +1,170 @@
+package ai.tradepilot.execution.precheck;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.execution.autopilot.BracketOrderPlacer;
+import ai.tradepilot.execution.autopilot.TradingAccountService;
+import ai.tradepilot.execution.autopilot.TradingMode;
+import ai.tradepilot.risk.discipline.DisciplineEngine;
+import ai.tradepilot.risk.discipline.DisciplineProfile;
+import ai.tradepilot.risk.discipline.DisciplineSettings;
+import ai.tradepilot.risk.discipline.DisciplineState;
+import ai.tradepilot.risk.discipline.ExchangeSyncStatus;
+import ai.tradepilot.risk.discipline.PreTradeGate;
+import ai.tradepilot.risk.discipline.PreTradeVerdict;
+import ai.tradepilot.risk.quality.SetupQuality;
+import ai.tradepilot.risk.quality.SetupQualityRule;
+import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.decision.Decision;
+import ai.tradepilot.signal.decision.DecisionOutcome;
+import ai.tradepilot.signal.decision.SignalCreatedEvent;
+import ai.tradepilot.signal.decision.SignalTracking;
+import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.levels.TradeLevels;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A re-entry after a wick stop-out is checked only for the account whose trade was stopped (IR-10);
+ * a market read is checked for every account.
+ */
+class PreTradeCheckRunnerAudienceTest {
+
+  private static final Instant CANDLE = Instant.parse("2026-12-16T09:00:00Z");
+  private static final Instant NOW = CANDLE.plus(Duration.ofMinutes(5)).plusSeconds(2);
+  private static final UUID OWNER = UUID.fromString("00000000-0000-0000-0000-00000000000a");
+  private static final UUID OTHER = UUID.fromString("00000000-0000-0000-0000-00000000000b");
+
+  private final PreTradeGate gate = mock(PreTradeGate.class);
+  private final DisciplineEngine engine = mock(DisciplineEngine.class);
+  private final PreTradeCheckRepository checks = mock(PreTradeCheckRepository.class);
+  private final SignalSettings signals = mock(SignalSettings.class);
+  private final TradingAccountService accounts = mock(TradingAccountService.class);
+  private final BracketOrderPlacer placer = mock(BracketOrderPlacer.class);
+  private final SetupQualityRule quality = mock(SetupQualityRule.class);
+  private final ExchangeSyncStatus sync = mock(ExchangeSyncStatus.class);
+
+  @BeforeEach
+  void setUp() {
+    when(engine.accounts())
+        .thenReturn(
+            List.of(
+                new DisciplineProfile(
+                    OWNER, DisciplineSettings.defaults(), null, null, DisciplineState.ACTIVE, NOW),
+                new DisciplineProfile(
+                    OTHER,
+                    DisciplineSettings.defaults(),
+                    null,
+                    null,
+                    DisciplineState.ACTIVE,
+                    NOW)));
+    when(signals.riskPct()).thenReturn(new BigDecimal("3"));
+    when(quality.grade(anyInt(), any(), any())).thenReturn(SetupQuality.UNGRADED);
+    when(accounts.modeOf(any())).thenReturn(TradingMode.PAPER);
+    when(gate.check(any(), any()))
+        .thenReturn(new PreTradeVerdict(true, DisciplineState.ACTIVE, List.of(), BigDecimal.ONE));
+    when(checks.save(any())).thenReturn(Optional.of(1L));
+  }
+
+  @Test
+  void aReEntryIsCheckedOnlyForTheStoppedTradesOwner() {
+    runner(id -> id == 7L ? Optional.of(OWNER) : Optional.empty())
+        .onSignalCreated(new SignalCreatedEvent(signal(7L)));
+
+    verify(gate).check(eq(OWNER), any());
+    verify(gate, never()).check(eq(OTHER), any());
+    verify(checks, times(1)).save(any());
+  }
+
+  @Test
+  void aMarketReadIsCheckedForEveryAccount() {
+    runner(id -> Optional.empty()).onSignalCreated(new SignalCreatedEvent(signal(8L)));
+
+    verify(gate).check(eq(OWNER), any());
+    verify(gate).check(eq(OTHER), any());
+  }
+
+  @Test
+  void aReEntryWhoseOwnerHasNoProfileIsCheckedForNobody() {
+    UUID gone = UUID.fromString("00000000-0000-0000-0000-00000000000c");
+    runner(id -> Optional.of(gone)).onSignalCreated(new SignalCreatedEvent(signal(9L)));
+
+    verify(gate, never()).check(any(), any());
+  }
+
+  /** The runner with mocks, a real entry lock and the given audience. */
+  private PreTradeCheckRunner runner(DecisionAudience audience) {
+    return new PreTradeCheckRunner(
+        gate,
+        engine,
+        checks,
+        signals,
+        accounts,
+        placer,
+        Clock.fixed(NOW, ZoneOffset.UTC),
+        quality,
+        sync,
+        new EntryLock(Duration.ofSeconds(1)),
+        audience);
+  }
+
+  /** A long gold signal on the 5m candle. */
+  private static Decision signal(long id) {
+    TradeLevels levels =
+        new TradeLevels(
+            new BigDecimal("100"),
+            new BigDecimal("99"),
+            new BigDecimal("101"),
+            new BigDecimal("102"),
+            new BigDecimal("103"),
+            new BigDecimal("1"),
+            new BigDecimal("3"),
+            null);
+    TradeSignal signal =
+        new TradeSignal(
+            Direction.LONG,
+            SetupType.TREND_PULLBACK,
+            4,
+            levels,
+            null,
+            new BigDecimal("10000"),
+            SignalTracking.created(),
+            null);
+    return new Decision(
+        id,
+        "XAUTUSD",
+        Timeframe.M5,
+        CANDLE,
+        NOW,
+        new BigDecimal("100"),
+        null,
+        null,
+        null,
+        null,
+        DecisionOutcome.SIGNAL,
+        null,
+        null,
+        null,
+        null,
+        null,
+        signal);
+  }
+}

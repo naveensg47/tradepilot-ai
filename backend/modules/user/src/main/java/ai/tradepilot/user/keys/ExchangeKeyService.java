@@ -167,7 +167,7 @@ public class ExchangeKeyService implements StoredApiKeys {
             cipher.encrypt(secret.getBytes(StandardCharsets.UTF_8)),
             key.substring(key.length() - 4),
             clock.instant());
-    repository.save(row);
+    repository.saveIfMutable(row);
     active = null;
     log.info("Exchange key ****{} saved for user {}", row.keyHint(), userId);
 
@@ -192,8 +192,7 @@ public class ExchangeKeyService implements StoredApiKeys {
    * @return the new state
    */
   public synchronized Status remove(UUID userId) {
-    repository.requireMutable(userId);
-    if (repository.delete(userId)) {
+    if (repository.deleteIfMutable(userId)) {
       log.info("Exchange key removed for user {}", userId);
     }
     active = null;

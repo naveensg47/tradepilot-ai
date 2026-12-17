@@ -33,3 +33,22 @@ summary that says "closed" when something is still open is worse than no summary
 - A panic takes about half a second longer.
 - A snapshot is point-in-time: reconciliation keeps guarding new entries afterwards.
 - Flyway V38 was reserved for this work and is **burned** (never reuse it).
+
+## Amendment 1 (2026-12-16, IR-13): keep protection, name unconfirmed entries
+
+Two gaps in the panic flow (Development Requirements IR-13):
+
+- **A position that would not close lost its stop.** The flow closes positions, then cancels every
+  open order. When a close was refused, the cancel still removed that position's reduce-only
+  exchange stop, leaving it open and unprotected. Now reduce-only orders are kept for any symbol
+  whose close was refused, and for every symbol when positions could not be read at all. They are
+  cancelled once the first check reads that market flat. Reduce-only orders can never open or flip a
+  position, so keeping them is safe. The summary says "Its exchange stop was left in place" next to
+  a position that is still open, and does not count those orders as stray.
+- **An entry whose answer was lost could still fill.** A `PLACING` or `UNCONFIRMED` trade may reach
+  the exchange after the kill looked, so "no open orders or positions seen" was not proof of flat.
+  `UnresolvedEntries` (implemented over `trade` in execution) lists them, and each becomes a line in
+  the summary ("…was sent but never confirmed by the exchange. It may still fill"), so the account
+  is never called flat while one exists. If they cannot be read, that is said too.
+
+Bounded retry, per-symbol verification and the kill gate are unchanged; still never a loop.

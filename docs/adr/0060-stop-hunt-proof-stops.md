@@ -56,3 +56,18 @@ and let it snap back, so a right idea loses a full R and then the move happens w
 - The stop guard and re-entries are logged ("Stop guard …", "RE-ENTRY #…"); re-entries show as
   ready trades whose reason starts with "Re-entry:".
 - The backtest does not model either rule yet.
+
+## Amendment 1 (2026-12-16, IR-10): a re-entry is private to its account
+
+A re-entry comes from one account's own stopped trade, but the decision it fired was published
+like a market read, so the pre-trade check ran it for **every** account (Sprint 00 S00-N03 / F07),
+and the day replay showed every account's re-entry plans to everyone. Now:
+
+- `DecisionAudience` (execution) says which account a decision is for; `JdbcDecisionAudience`
+  reads `ready_trade.fired_decision_id` → `re_entry_of_trade` → `trade.user_id`. The firer links
+  the decision before publishing it, so the answer is there when the check runs.
+  `PreTradeCheckRunner` checks a re-entry only for that account; market reads still go to all.
+- `DayReplaySource.plans` takes the viewing account and leaves out other accounts' re-entries;
+  shared plans stay shared.
+
+No migration; re-entry rules, limits and the one-per-stopped-trade rule are unchanged.
