@@ -26,7 +26,7 @@ your own PR.
 | ADR | 0089 |
 | Flyway migration | V47 |
 
-_Checked against `master` on 2026-12-17 after #149 (ADR 0085, V45); R15 takes ADR 0086._
+_Checked against `master` on 2026-12-17 after #151 (ADR 0087); R17 takes ADR 0088 and V46._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -40,6 +40,8 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-17 | Claude | R16 bounded AI listed and pinned, AI vs code baseline report (ADR-0087) | #151 |
+| 2026-12-17 | Claude | R15 multi-timeframe market radar, 1m/3m/5m, information only (ADR-0086) | #150 |
 | 2026-12-17 | Claude | R14 append-only strategy adoption record, research cannot reach the exchange (ADR-0085, V45) | #149 |
 | 2026-12-17 | Claude | IR-16 policy parity matrix (ADR-0083, docs); R13 stored alert receipts and alert-account scope (ADR-0084, V44) | #146, #147, #148 |
 | 2026-12-17 | Claude | Roadmap R08-R12: late candle closes (ADR-0081), paper precision and stated assumptions, research integrity (sealed cutoff, net daily loss), mode-aware reports, close trace (ADR-0082) | #136–#144 |
