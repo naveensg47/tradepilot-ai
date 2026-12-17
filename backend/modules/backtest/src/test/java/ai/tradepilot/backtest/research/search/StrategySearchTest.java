@@ -61,6 +61,28 @@ class StrategySearchTest {
   }
 
   @Test
+  void changingTheUnseenMonthsRightFromTheCutoffChangesNoTrainingResultOrChoice() {
+    ResearchSettings settings = ResearchSettings.defaults();
+    Map<Timeframe, Bars> history = history(365, 42, Long.MAX_VALUE, 0);
+    StrategySearch.Outcome first = search(settings, history, List.of(TradingStyle.INTRADAY));
+    long split = first.windows().getFirst().split().getEpochSecond();
+
+    // R12: the market changes from the very first candle after the cutoff, so a trade entered
+    // just before it closes on different prices. Training results and the choice must not move.
+    Map<Timeframe, Bars> changed = history(365, 42, split, 7);
+    StrategySearch.Outcome second = search(settings, changed, List.of(TradingStyle.INTRADAY));
+
+    assertThat(second.windows().getFirst().split()).isEqualTo(first.windows().getFirst().split());
+    assertThat(ids(second)).isEqualTo(ids(first));
+    Map<String, CandidateResult> before =
+        first.candidates().stream()
+            .collect(Collectors.toMap(CandidateResult::id, java.util.function.Function.identity()));
+    for (CandidateResult c : second.candidates()) {
+      assertThat(c.training()).isEqualTo(before.get(c.id()).training());
+    }
+  }
+
+  @Test
   void neighbourMeanCountsMissingNeighboursAsZero() {
     double[][] grid = {{0.2, Double.NaN, 0.1}, {0.4, 0.3, -0.1}};
 
