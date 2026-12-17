@@ -118,8 +118,9 @@ class AlertFlowIT {
     mvc.perform(get("/api/v1/alerts/settings").header("Authorization", bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.configured").value(false))
-        .andExpect(jsonPath("$.alerts.length()").value(10))
-        .andExpect(jsonPath("$.alerts[0].key").value("tradeOpened"));
+        .andExpect(jsonPath("$.alerts.length()").value(11))
+        .andExpect(jsonPath("$.alerts[0].key").value("tradeOpened"))
+        .andExpect(jsonPath("$.alerts[?(@.key=='gamePlan')].enabled").value(true));
     mvc.perform(
             put("/api/v1/alerts/settings")
                 .header("Authorization", bearer)
