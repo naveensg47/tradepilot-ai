@@ -117,6 +117,11 @@ tradepilot:
     # topped up once at startup (plus 300 candles of indicator warm-up per size).
     backfill-days: 90
     poll-interval: 15s
+    # A close seen later than this after the candle ended (restart, outage, slow exchange) is
+    # announced as late: kept for charts and trailing stops, but no AI read, ready trade or
+    # re-entry starts from its old prices (R08, ADR-0081). Direct entries are already refused after
+    # tradepilot.discipline.max-decision-age (60s).
+    late-close-after: ${TRADEPILOT_LATE_CLOSE_AFTER:90s}
     live:
       enabled: true
       symbols: ${tradepilot.marketdata.symbols}

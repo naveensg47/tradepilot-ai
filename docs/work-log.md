@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0081 |
+| ADR | 0082 |
 | Flyway migration | V44 |
 
 _Checked against `master` on 2026-12-17 after #133 (ADR 0076–0077 and V43 merged) and #134 (ADR 0078–0080, no migration)._
@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| _none_ | | | | | |
+| Claude | backend/late-candle-closes, frontend/late-close-label | R08 late candle closes start no read or trade; stable close order | 0081 | none | open |
 
 ## Done (recent)
 
