@@ -39,6 +39,14 @@ public class AlertService {
    */
   public record Status(boolean enabled, boolean configured) {}
 
+  /**
+   * Which Telegram settings are filled in, never their values (R13).
+   *
+   * @param botTokenSet a bot token is set
+   * @param chatIdSet a chat id is set
+   */
+  public record Credentials(boolean botTokenSet, boolean chatIdSet) {}
+
   private final AlertChannel channel;
   private final AlertPreferenceRepository preferences;
   private final AlertSettings settings;
@@ -220,5 +228,13 @@ public class AlertService {
    */
   public Status status() {
     return new Status(settings.enabled(), channel.configured());
+  }
+
+  /**
+   * @return which Telegram settings are filled in; holds no token or chat id
+   */
+  public Credentials credentials() {
+    AlertSettings.Telegram t = settings.telegram();
+    return new Credentials(!t.botToken().isBlank(), !t.chatId().isBlank());
   }
 }

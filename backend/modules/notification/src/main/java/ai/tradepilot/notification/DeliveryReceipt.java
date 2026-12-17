@@ -1,5 +1,6 @@
 package ai.tradepilot.notification;
 
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -9,9 +10,10 @@ import java.util.Set;
  * tried again, the receipt makes the retry send only what is still missing, so the trader never
  * gets the same chart twice.
  *
- * <p>A receipt lives as long as the alert is being retried (the poller keeps one per feed row, in
- * memory). After a restart the alert may be sent again once: delivery is at least once, never
- * promised exactly once, because a channel can deliver a message whose acknowledgement is lost.
+ * <p>A receipt lives as long as the alert is being retried. Since R13 the poller stores it with the
+ * try count ({@code alert_delivery_receipt}), so a restart mid-retry still sends only what is
+ * missing. Delivery stays at least once, never promised exactly once, because a channel can deliver
+ * a message whose acknowledgement is lost.
  */
 public final class DeliveryReceipt {
 
@@ -24,6 +26,21 @@ public final class DeliveryReceipt {
   }
 
   private final EnumSet<Part> delivered = EnumSet.noneOf(Part.class);
+
+  /** An empty receipt: nothing delivered yet. */
+  public DeliveryReceipt() {}
+
+  /**
+   * A receipt restored from storage.
+   *
+   * @param parts the parts already acknowledged
+   * @return the receipt
+   */
+  public static DeliveryReceipt of(Collection<Part> parts) {
+    DeliveryReceipt r = new DeliveryReceipt();
+    r.delivered.addAll(parts);
+    return r;
+  }
 
   /**
    * @param part a part of the alert
