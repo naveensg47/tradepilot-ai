@@ -33,7 +33,7 @@ Owners: **R-thread** = the Claude thread "Build the development requirements roa
 | IR-09 | LOW | Day-replay decimal contract | MERGED | R-thread | none | backend/replay-decimal-contract #126 | Sprint 00 B00-18; DayTradeJsonTest 2/2, ReportsFlowIT 2/2, backend 863/863 | Schema, types and fixtures agree |
 | IR-11 | MEDIUM | Truthful opening-bell status | IN PROGRESS | V-thread, wording merged in #119 | none | See #119 | Persisting each stage separately (detection, AI request, decision, veto, submit, fill) is a follow-up | Exhausted budget never shows "AI asked" |
 | IR-20 | LOW | Evidence consistency (work log vs migrations) | IN PROGRESS | V-thread updates the #113 rows | none | | V37-V40 burned | Work log matches `db/migration` |
-| IR-16 | MEDIUM | Policy parity research/paper/exchange (Sprint 03) | NOT STARTED | R-thread | R12 | | Keep ADR-0067 | Same data and costs compared |
+| IR-16 | MEDIUM | Policy parity research/paper/exchange (Sprint 03) | PR OPEN | R-thread | R12 | | ADR-0083 matrix (documentation only; no rule changed). Owner choices listed: good day in research, swing trail in backtest/map replay, paper fees | Same data and costs compared |
 
 ## Roadmap packages (spec section 4)
 
@@ -71,6 +71,6 @@ or enable exchange trading.
 2. R08-R12 cite Phase 6 IDs (H2 A4 M4 F01, M1 A7, H4 F10, D1 F11, A3 A12 F12) whose CSV is not
    available; on 2026-12-17 Naveen said to carry on, so each was scoped from the requirement
    document's short description and acceptance line, with the assumptions in its row and ADR.
-3. R-thread next: IR-16 policy parity (research/paper/exchange), then R13-R19, then U01-U15.
+3. R-thread next: R13-R19, then U01-U15 (IR-16 documented in ADR-0083).
 4. Migrations: V43 merged (#128); next free V44. Durable Telegram receipts (IR-07) and a widened
    setup-grade constraint (IR-08) are candidate follow-ups that need one.
