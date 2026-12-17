@@ -13,6 +13,8 @@ import ai.tradepilot.journal.performance.PerformanceReport;
 import ai.tradepilot.journal.performance.PerformanceService;
 import ai.tradepilot.journal.trace.CloseTrace;
 import ai.tradepilot.journal.trace.CloseTraceService;
+import ai.tradepilot.signal.baseline.BaselineComparison;
+import ai.tradepilot.signal.baseline.BaselineComparisonService;
 import ai.tradepilot.signal.whatif.WhatIfReport;
 import ai.tradepilot.signal.whatif.WhatIfService;
 import java.security.Principal;
@@ -51,6 +53,7 @@ public class ReportsController {
   private final MapReplayService mapReplay;
   private final DayReplayService dayReplay;
   private CloseTraceService closeTrace;
+  private BaselineComparisonService baseline;
 
   /**
    * @param performance builds the report and the readiness check
@@ -84,6 +87,35 @@ public class ReportsController {
   @org.springframework.beans.factory.annotation.Autowired
   public void useCloseTrace(CloseTraceService closeTrace) {
     this.closeTrace = closeTrace;
+  }
+
+  /**
+   * Wires the AI vs code baseline report (R16). A setter, like the close trace, so the controller's
+   * older tests keep their constructor.
+   *
+   * @param baseline builds the comparison
+   */
+  @org.springframework.beans.factory.annotation.Autowired
+  public void useBaseline(BaselineComparisonService baseline) {
+    this.baseline = baseline;
+  }
+
+  /**
+   * The AI against the code's own baseline (R16, ADR-0087): on the closes the AI answered, its
+   * stance (enter, wait, reject) next to the price action reader's own setup, both scored, plus AI
+   * answer times and prompt versions. Shared reads, like the scorecard; no account data.
+   *
+   * @param days 1 to 30, default 7
+   * @return the comparison
+   * @throws ResponseStatusException 400 when days is out of range
+   */
+  @GetMapping("/ai-baseline")
+  public BaselineComparison aiBaseline(@RequestParam(defaultValue = "7") int days) {
+    if (days < 1 || days > BaselineComparisonService.MAX_DAYS) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "days must be 1 to " + BaselineComparisonService.MAX_DAYS);
+    }
+    return baseline.lastDays(days);
   }
 
   /**

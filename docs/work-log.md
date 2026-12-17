@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0087 |
+| ADR | 0088 |
 | Flyway migration | V46 |
 
-_Checked against `master` on 2026-12-17 after #149 (ADR 0085, V45); R15 takes ADR 0086._
+_Checked against `master` on 2026-12-17 after #150 (ADR 0086); R16 takes ADR 0087._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -34,12 +34,13 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| Claude | backend/market-radar | R15 market radar (signal.radar, api) | 0086 | none | open |
+| Claude | backend/ai-baseline | R16 bounded AI, AI vs code baseline report (signal.baseline, api) | 0087 | none | open |
 
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-17 | Claude | R15 multi-timeframe market radar, 1m/3m/5m, information only (ADR-0086) | #150 |
 | 2026-12-17 | Claude | R14 append-only strategy adoption record, research cannot reach the exchange (ADR-0085, V45) | #149 |
 | 2026-12-17 | Claude | IR-16 policy parity matrix (ADR-0083, docs); R13 stored alert receipts and alert-account scope (ADR-0084, V44) | #146, #147, #148 |
 | 2026-12-17 | Claude | Roadmap R08-R12: late candle closes (ADR-0081), paper precision and stated assumptions, research integrity (sealed cutoff, net daily loss), mode-aware reports, close trace (ADR-0082) | #136–#144 |

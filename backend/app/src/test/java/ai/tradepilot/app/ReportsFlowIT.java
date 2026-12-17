@@ -81,6 +81,13 @@ class ReportsFlowIT {
     mvc.perform(get("/api/v1/reports/close-trace?symbol=bad;sym").header("Authorization", bearer))
         .andExpect(status().isBadRequest());
 
+    // AI vs code baseline (R16): out-of-range days refused, sign-in needed. The report itself is
+    // covered by BaselineComparisonServiceTest: other ITs share this database and seed decisions
+    // with a placeholder skip reason ('TEST') that no decision reader can map.
+    mvc.perform(get("/api/v1/reports/ai-baseline?days=31").header("Authorization", bearer))
+        .andExpect(status().isBadRequest());
+    mvc.perform(get("/api/v1/reports/ai-baseline?days=7")).andExpect(status().isUnauthorized());
+
     // Execution quality and opportunity funnel (ADR-0063, Phase A): empty account, empty numbers.
     mvc.perform(get("/api/v1/reports/execution?period=week").header("Authorization", bearer))
         .andExpect(status().isOk())
