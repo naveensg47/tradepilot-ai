@@ -151,6 +151,58 @@ class BracketOrderPlacerTest {
         .containsExactly(TradeEventType.SENT, TradeEventType.ACCEPTED);
   }
 
+  /** IR-14: a fence that blocks rejects the trade with its reason and sends nothing. */
+  @Test
+  void theFinalFenceBlocksAStaleApproval() {
+    ManagedTrade trade =
+        placer
+            .place(
+                longSignal(),
+                41,
+                USER,
+                new BigDecimal("0.5"),
+                FIVE,
+                () -> Optional.of("Your limits tightened before the order was sent"))
+            .get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
+    assertThat(trade.note()).contains("limits tightened");
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  /** IR-14: a fence that cannot run blocks the order (fail closed). */
+  @Test
+  void aFenceThatFailsBlocksTheOrder() {
+    ManagedTrade trade =
+        placer
+            .place(
+                longSignal(),
+                41,
+                USER,
+                new BigDecimal("0.5"),
+                FIVE,
+                () -> {
+                  throw new IllegalStateException("database down");
+                })
+            .get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
+    assertThat(trade.note()).contains("last safety check");
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  /** IR-14: a fence that passes lets the order go out as before. */
+  @Test
+  void aPassingFenceSendsTheOrder() {
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
+
+    ManagedTrade trade =
+        placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE, EntryFence.NONE).get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    verify(exchange, times(1)).placeOrder(any());
+  }
+
   @Test
   void aFilledAnswerOpensTheTradeAtOnce() {
     when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.FILLED));

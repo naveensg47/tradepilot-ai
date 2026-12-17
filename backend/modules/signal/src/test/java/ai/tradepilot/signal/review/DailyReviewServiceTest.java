@@ -103,6 +103,8 @@ class DailyReviewServiceTest {
     assertThat(r.lessons())
         .containsExactly("Longs above 3,700 worked.", "Shorts into support failed.");
     assertThat(r.aiInputTokens()).isEqualTo(3000);
+    assertThat(r.ownerInputs()).as("IR-02: taught by the owner's inputs").isTrue();
+    assertThat(r.inputsFrom()).isEqualTo(OWNER);
     assertThat(r.report())
         .startsWith("Yesterday (Fri Dec 11): 2 calls, 1 won, 1 lost, 0 missed, net +4 points.")
         .contains("A mixed day")
@@ -140,6 +142,8 @@ class DailyReviewServiceTest {
 
     assertThat(r.facts()).doesNotContain("CPI spike", "Conviction 4-5");
     verify(feedback, never()).forReview(any(), any());
+    assertThat(r.ownerInputs()).as("IR-02: calls and outcomes only").isFalse();
+    assertThat(r.inputsFrom()).isNull();
   }
 
   @Test

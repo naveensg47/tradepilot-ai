@@ -255,7 +255,7 @@ function TradeRow({ trade, now }: { trade: Trade; now: number }) {
         >
           {TRADE_STATUS_LABELS[trade.status]}
         </span>
-        <SetupGradeBadge grade={trade.setupGrade} />
+        <SetupGradeBadge grade={trade.setupGrade} riskPct={trade.riskPct} />
         {trade.status === 'OPEN' && trade.plan && (
           <span className="rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-xs text-sky-200">
             {STAGE_LABELS[trade.plan.stage]}

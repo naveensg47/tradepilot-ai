@@ -18,8 +18,9 @@ import java.util.List;
  * @param riskPct risk the trade was allowed, percent of balance
  * @param checkedAt when the check ran
  * @param mode PAPER (taken as a paper trade) or EXCHANGE (taken as a real trade on the exchange)
- * @param setupGrade A_PLUS (full size) or STANDARD (a share of the size, ADR-0064); null for checks
- *     made before setup grades
+ * @param setupGrade A_PLUS (full per-trade risk) or STANDARD (the configured share of it,
+ *     ADR-0064); the size actually used is {@code riskPct}, never implied by the grade. Null when
+ *     not graded (grading off, IR-08) and for checks made before setup grades
  */
 public record PreTradeCheckView(
     long decisionId,

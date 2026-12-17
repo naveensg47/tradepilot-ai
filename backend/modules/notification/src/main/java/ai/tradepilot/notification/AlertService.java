@@ -73,6 +73,19 @@ public class AlertService {
    * @throws AlertDeliveryException when it should have gone out but could not be delivered
    */
   public Outcome deliver(Alert alert) {
+    return deliver(alert, new DeliveryReceipt());
+  }
+
+  /**
+   * Sends one alert, skipping the parts a previous try already delivered (IR-07).
+   *
+   * @param alert the alert
+   * @param receipt the parts already acknowledged; parts acknowledged now are added to it
+   * @return what happened
+   * @throws AlertDeliveryException when a part should have gone out but could not be delivered; the
+   *     receipt keeps what did go out, so a retry with it never repeats a delivered part
+   */
+  public Outcome deliver(Alert alert, DeliveryReceipt receipt) {
     if (!settings.enabled() || !switches().get(alert.type())) {
       log.debug("Alert {} not sent: switched off", alert.type());
       return Outcome.SWITCHED_OFF;
@@ -90,29 +103,55 @@ public class AlertService {
       text = new Alert(alert.type(), text + ASLEEP_HINT).text();
     }
     if (alert.hasChart()) {
-      sendWithChart(alert, text);
+      sendWithChart(alert, text, receipt);
     } else {
-      channel.send(text);
+      sendText(text, receipt);
     }
     log.info("Alert {} sent{}", alert.type(), alert.hasChart() ? " with a chart" : "");
     return Outcome.SENT;
   }
 
   /**
-   * Sends the chart with the text as its caption. When Telegram refuses the picture for good (not a
-   * network problem), the text alone still goes out, so a chart can never cost the trader an alert.
+   * Sends the chart with the text as its caption. A text longer than the channel's caption limit
+   * goes as the chart's first line, then as its own message, so nothing is lost (IR-06). When the
+   * channel refuses the picture for good (not a network problem), the text alone still goes out, so
+   * a chart can never cost the trader an alert. Each part is recorded in the receipt as soon as it
+   * is acknowledged, so a retry after a failed text never sends the chart again (IR-07).
    */
-  private void sendWithChart(Alert alert, String text) {
-    try {
-      channel.sendPhoto(alert.chart(), text);
-    } catch (AlertDeliveryException e) {
-      if (e.retryable()) {
-        throw e;
-      }
-      log.warn(
-          "Chart for alert {} refused ({}); sending the text only", alert.type(), e.getMessage());
-      channel.send(text);
+  private void sendWithChart(Alert alert, String text, DeliveryReceipt receipt) {
+    boolean fits = text.length() <= channel.captionLimit();
+    if (receipt.has(DeliveryReceipt.Part.TEXT) && !receipt.has(DeliveryReceipt.Part.PHOTO)) {
+      // The chart was refused and its text fallback went out: the alert is complete.
+      return;
     }
+    if (!receipt.has(DeliveryReceipt.Part.PHOTO)) {
+      try {
+        channel.sendPhoto(alert.chart(), Captions.caption(text, channel.captionLimit()));
+        receipt.mark(DeliveryReceipt.Part.PHOTO);
+      } catch (AlertDeliveryException e) {
+        if (e.retryable()) {
+          throw e;
+        }
+        log.warn(
+            "Chart for alert {} refused ({}); sending the text only", alert.type(), e.getMessage());
+        sendText(text, receipt);
+        return;
+      }
+    } else {
+      log.info("Chart for alert {} already delivered; sending only what is missing", alert.type());
+    }
+    if (!fits) {
+      sendText(text, receipt);
+    }
+  }
+
+  /** Sends the text part once: skipped when a previous try already delivered it. */
+  private void sendText(String text, DeliveryReceipt receipt) {
+    if (receipt.has(DeliveryReceipt.Part.TEXT)) {
+      return;
+    }
+    channel.send(text);
+    receipt.mark(DeliveryReceipt.Part.TEXT);
   }
 
   /**

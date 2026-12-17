@@ -48,6 +48,17 @@ public record OpeningBellSetup(
     return rangeHigh.subtract(rangeLow);
   }
 
+  /**
+   * A stable name for this setup (IR-19): the same session, open, kind and direction always give
+   * the same key, however often the candles are read again, so logs and later stages can tell one
+   * setup from a repeat of it.
+   *
+   * @return for example {@code London open@2026-12-16T08:00:00Z:BREAKOUT:LONG}
+   */
+  public String key() {
+    return session + "@" + opensAt + ":" + kind + ":" + direction;
+  }
+
   /** One plain line for logs and the Autopilot card, for example "Breakout up". */
   public String headline() {
     boolean up = direction == Direction.LONG;

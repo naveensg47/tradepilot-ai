@@ -88,8 +88,13 @@ class ReportsFlowIT {
 
   @Autowired private tools.jackson.databind.json.JsonMapper jsonMapper;
 
+  /**
+   * IR-09: through the app's own JSON mapper, a replayed trade's prices and money are decimal
+   * strings, as {@code ReplayTrade} in the frontend says. This test pinned the Sprint 00 finding
+   * B00-18 (numbers) until the contract was fixed.
+   */
   @Test
-  void replayPricesAreJsonNumbers() {
+  void replayPricesAreDecimalStrings() {
     var amount = new java.math.BigDecimal("12.34");
     var trade =
         new ai.tradepilot.backtest.dayreplay.DayTrade(
@@ -107,7 +112,9 @@ class ReportsFlowIT {
             null,
             null);
     var json = jsonMapper.valueToTree(trade);
-    org.assertj.core.api.Assertions.assertThat(json.get("plannedEntry").isNumber()).isTrue();
-    org.assertj.core.api.Assertions.assertThat(json.get("pnl").isNumber()).isTrue();
+    org.assertj.core.api.Assertions.assertThat(json.get("plannedEntry").asString())
+        .isEqualTo("12.34");
+    org.assertj.core.api.Assertions.assertThat(json.get("pnl").isString()).isTrue();
+    org.assertj.core.api.Assertions.assertThat(json.get("openedAt").isNull()).isTrue();
   }
 }
