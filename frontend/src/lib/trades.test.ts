@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Trade, TradePlan } from '../api/autopilotTypes'
 import {
+  contractsLine,
+  finishedMoney,
   canClose,
   currentStop,
   planLine,
@@ -156,5 +158,29 @@ describe('trades', () => {
     expect(stepText('PARTIAL_EXIT', 'Took 2 of 4 contracts off at 97010; 2 stay open.')).toBe(
       'Target 1: Took 2 of 4 contracts off at 97010; 2 stay open.',
     )
+  })
+})
+
+describe('fills and finished money (U04)', () => {
+  it('says when an entry is only partly filled', () => {
+    expect(contractsLine(trade({ contracts: 5, filledContracts: 3 }))).toBe(
+      '3 of 5 contracts filled',
+    )
+    expect(contractsLine(trade({ contracts: 5, filledContracts: 5 }))).toBe('5 contracts')
+    expect(contractsLine(trade({ contracts: 1, filledContracts: 0 }))).toBe('1 contract')
+  })
+
+  it('never shows an unconfirmed close as zero and keeps no-fill apart', () => {
+    expect(finishedMoney(trade({ status: 'CLOSED', pnl: null }))).toEqual({
+      text: 'Unknown',
+      value: null,
+    })
+    expect(finishedMoney(trade({ status: 'EXPIRED', pnl: null, filledContracts: 0 })).text).toBe(
+      'No fill',
+    )
+    expect(finishedMoney(trade({ status: 'CANCELLED', pnl: null, filledContracts: 2 })).text).toBe(
+      'Unknown',
+    )
+    expect(finishedMoney(trade({ status: 'CLOSED', pnl: '-12.5' })).value).toBe(-12.5)
   })
 })
