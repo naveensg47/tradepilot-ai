@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { fetchExchangeAccount, pressKillSwitch } from '../api/autopilotApi'
-import type { ExchangeAccount } from '../api/autopilotTypes'
+import type { ExchangeAccount, KillSummary } from '../api/autopilotTypes'
 import { ApiError } from '../api/http'
 import { KillResult } from '../components/KillSwitchButton'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
@@ -11,7 +11,15 @@ import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { STATE_LABELS, TONE_CLASS, stateTone } from '../lib/discipline'
 import { instrumentName } from '../lib/instruments'
 import { formatSignedUsd, moneyTone } from '../lib/money'
-import { PANIC_HOLD_MS, formatPoints, panicQuestion, pointsInFavour } from '../lib/panic'
+import {
+  PANIC_HOLD_MS,
+  afterPanic,
+  exposureOf,
+  formatPoints,
+  networkLabel,
+  panicQuestion,
+  pointsInFavour,
+} from '../lib/panic'
 
 /** Query key of the live Delta account (shared with the Trades page). */
 const EXCHANGE_KEY = ['autopilot', 'exchange'] as const
@@ -38,8 +46,7 @@ export function PanicPage() {
   })
   const hold = useHoldToConfirm(PANIC_HOLD_MS, () => kill.mutate(), kill.isPending)
 
-  const positions = account.data?.positions ?? []
-  const orders = account.data?.orders ?? []
+  const exposure = exposureOf(account.data, account.isError)
   const state = status.data?.state
 
   return (
@@ -57,12 +64,12 @@ export function PanicPage() {
           state ? TONE_CLASS[stateTone(state)] : 'border-slate-700 text-slate-400'
         }`}
       >
-        {account.data?.testnet === false ? 'REAL MONEY' : 'TESTNET'} ·{' '}
-        {state ? `Autopilot: ${STATE_LABELS[state]}` : 'Checking…'}
+        {networkLabel(account.data)} · {state ? `Autopilot: ${STATE_LABELS[state]}` : 'Checking…'}
       </div>
 
       <Exposure
         account={account.data}
+        exposure={exposure}
         loading={account.isLoading}
         pnlToday={status.data?.meters.pnlToday ?? null}
       />
@@ -70,6 +77,7 @@ export function PanicPage() {
       {kill.data ? (
         <section className="space-y-4 rounded-xl border border-rose-500/40 bg-slate-900 p-4">
           <KillResult summary={kill.data} />
+          <Confirmation summary={kill.data} account={account.data} failed={account.isError} />
           <Link
             to="/autopilot"
             className="block rounded-md border border-slate-700 px-3 py-2 text-center text-sm hover:border-slate-500"
@@ -80,9 +88,9 @@ export function PanicPage() {
       ) : (
         <section className="flex flex-col items-center gap-4 pt-2">
           <p className="text-center text-base text-slate-200">
-            {account.data?.error || account.isError || account.isLoading
-              ? 'Pause autopilot? Only the designated owner can request exchange closures. Exposure is unknown.'
-              : panicQuestion(positions.length, orders.length)}
+            {exposure.known
+              ? panicQuestion(exposure.positions, exposure.orders)
+              : 'Pause autopilot? Only the designated owner can request exchange closures. Exposure is unknown.'}
           </p>
           <button
             type="button"
@@ -124,13 +132,48 @@ export function PanicPage() {
   )
 }
 
-/** What is open on Delta right now: trades with live points, waiting orders, today's result. */
+/**
+ * After the press: whether a fresh Delta read confirms nothing is open (U13). A failed read says
+ * "unknown", never "confirmed".
+ */
+function Confirmation({
+  summary,
+  account,
+  failed,
+}: {
+  summary: KillSummary
+  account: ExchangeAccount | undefined
+  failed: boolean
+}) {
+  const after = afterPanic(summary, account, failed)
+  const tone =
+    after.state === 'FLAT'
+      ? 'border-emerald-500/40 text-emerald-200'
+      : after.state === 'CHECKING'
+        ? 'border-slate-700 text-slate-300'
+        : 'border-amber-500/40 text-amber-200'
+  return (
+    <p
+      role={after.state === 'FLAT' || after.state === 'CHECKING' ? 'status' : 'alert'}
+      className={`rounded-md border px-3 py-2 text-sm ${tone}`}
+    >
+      {after.text}
+    </p>
+  )
+}
+
+/**
+ * What is open on Delta right now: trades with live points, waiting orders, today's result. When
+ * Delta cannot be read the counts say "Unknown", never 0 (U13).
+ */
 function Exposure({
   account,
+  exposure,
   loading,
   pnlToday,
 }: {
   account: ExchangeAccount | undefined
+  exposure: ReturnType<typeof exposureOf>
   loading: boolean
   pnlToday: number | null
 }) {
@@ -138,18 +181,25 @@ function Exposure({
   if (loading) {
     return <p className="text-center text-sm text-slate-400">Reading Delta…</p>
   }
-  const positions = account?.positions ?? []
-  const orders = account?.orders ?? []
+  const positions = exposure.known ? (account?.positions ?? []) : []
   return (
     <section aria-label="What is open" className="rounded-xl border border-slate-800 bg-slate-900">
-      {account?.error && (
+      {!exposure.known && (
         <p role="alert" className="border-b border-slate-800 px-4 py-3 text-sm text-amber-200">
-          {account.error}
+          {exposure.reason} What is open is unknown: check the Delta app.
         </p>
       )}
       <dl className="divide-y divide-slate-800 text-base">
-        <Row label="Open trades" value={String(positions.length)} />
-        <Row label="Waiting orders" value={String(orders.length)} />
+        <Row
+          label="Open trades"
+          value={exposure.known ? String(exposure.positions) : 'Unknown'}
+          valueClass={exposure.known ? undefined : 'text-amber-200'}
+        />
+        <Row
+          label="Waiting orders"
+          value={exposure.known ? String(exposure.orders) : 'Unknown'}
+          valueClass={exposure.known ? undefined : 'text-amber-200'}
+        />
         <Row
           label="Today so far"
           value={formatSignedUsd(pnlToday)}
