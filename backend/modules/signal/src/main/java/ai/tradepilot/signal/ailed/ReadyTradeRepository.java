@@ -53,4 +53,29 @@ public interface ReadyTradeRepository {
    */
   Optional<ArmedTrade> saveReEntry(
       ArmedTrade trade, long stoppedTradeId, String detail, Instant at);
+
+  /**
+   * Notes on every ready trade that was claimed as fired before {@code firedBefore} but never got a
+   * decision, that nothing was done with it (R07). The app stopped or failed between claiming the
+   * trigger and checking the trade; it is not fired again, because the price that triggered it is
+   * stale. Each row is noted once.
+   *
+   * @param firedBefore only trades fired before this time (leaves in-flight ones alone)
+   * @param note the plain-language note to add
+   * @return how many trades were noted
+   */
+  default int markUnacted(Instant firedBefore, String note) {
+    return 0;
+  }
+
+  /**
+   * Notes on one fired ready trade without a decision that nothing was done with it (R07).
+   *
+   * @param id ready trade id
+   * @param note the plain-language note to add
+   * @return whether the row was noted
+   */
+  default boolean markUnacted(long id, String note) {
+    return false;
+  }
 }

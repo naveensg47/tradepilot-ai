@@ -73,6 +73,57 @@ class JdbcReadyTradeRepositoryIT {
     repository.linkDecision(armed.id(), read.id());
   }
 
+  @Autowired private org.springframework.jdbc.core.simple.JdbcClient jdbc;
+
+  /**
+   * R07: a ready trade claimed as fired whose check never ran (stop or crash in between) gets one
+   * plain note, once; one with a decision, or fired just now, is left alone.
+   */
+  @Test
+  void aFiredTradeWithNoDecisionIsMarkedNotActedOnOnce() {
+    ReadyTrade idea =
+        new ReadyTrade(
+            Direction.SHORT, SetupType.BREAKOUT, 3, 4000, 4008, 3990, 3980, 0, 45, "Sell a break.");
+    Decision read = decisions.save(read(idea, OPEN.plusSeconds(86_400)));
+    ArmedTrade lost =
+        repository.save(
+            new ArmedTrade(
+                null, "XAUTUSD", read.id(), idea, 3, 6.5, 4001, OPEN, OPEN.plusSeconds(2700)));
+    ArmedTrade linked =
+        repository.save(
+            new ArmedTrade(
+                null, "XAUTUSD", read.id(), idea, 3, 6.5, 4001, OPEN, OPEN.plusSeconds(2700)));
+    ArmedTrade fresh =
+        repository.save(
+            new ArmedTrade(
+                null, "XAUTUSD", read.id(), idea, 3, 6.5, 4001, OPEN, OPEN.plusSeconds(2700)));
+    repository.close(lost.id(), ReadyTradeStatus.FIRED, "The price reached the trigger.", OPEN);
+    repository.close(linked.id(), ReadyTradeStatus.FIRED, "The price reached the trigger.", OPEN);
+    repository.linkDecision(linked.id(), read.id());
+    repository.close(
+        fresh.id(),
+        ReadyTradeStatus.FIRED,
+        "The price reached the trigger.",
+        OPEN.plusSeconds(600));
+
+    String note = "Not acted on: test.";
+    assertThat(repository.markUnacted(OPEN.plusSeconds(300), note)).isEqualTo(1);
+    assertThat(repository.markUnacted(OPEN.plusSeconds(300), note)).as("once").isZero();
+    assertThat(detail(lost.id())).isEqualTo("The price reached the trigger. Not acted on: test.");
+    assertThat(detail(linked.id())).isEqualTo("The price reached the trigger.");
+    assertThat(detail(fresh.id())).isEqualTo("The price reached the trigger.");
+    assertThat(repository.markUnacted(fresh.id(), "Not acted on: failed.")).isTrue();
+    assertThat(repository.markUnacted(linked.id(), "Not acted on: failed.")).isFalse();
+  }
+
+  /** The stored closing note of one ready trade. */
+  private String detail(long id) {
+    return jdbc.sql("SELECT closed_detail FROM ready_trade WHERE id = :id")
+        .param("id", id)
+        .query(String.class)
+        .single();
+  }
+
   @Test
   void theAisOwnPlanSurvivesTheRoundTrip() {
     Decision saved =
