@@ -8,8 +8,8 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -132,7 +132,9 @@ public class OrderFlowMeter {
     int buyPercent =
         total.signum() == 0
             ? 50
-            : buy.multiply(BigDecimal.valueOf(100)).divide(total, 0, RoundingMode.HALF_UP).intValue();
+            : buy.multiply(BigDecimal.valueOf(100))
+                .divide(total, 0, RoundingMode.HALF_UP)
+                .intValue();
     int sellPercent = 100 - buyPercent;
     Control control;
     if (count < settings.minTrades()) {

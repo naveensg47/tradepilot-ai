@@ -13,8 +13,12 @@ class DeltaRecentTradesTest {
 
   private static DeltaPublicTradeDto dto(String buyer, String seller, String size, Long micros) {
     return new DeltaPublicTradeDto(
-        "BTCUSD", new BigDecimal("44745.5"), size == null ? null : new BigDecimal(size), buyer,
-        seller, micros);
+        "BTCUSD",
+        new BigDecimal("44745.5"),
+        size == null ? null : new BigDecimal(size),
+        buyer,
+        seller,
+        micros);
   }
 
   @Test

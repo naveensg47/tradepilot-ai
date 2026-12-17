@@ -75,8 +75,7 @@ class AiLedReadTest {
     when(news.at("XAUTUSD", close)).thenReturn(Optional.of(mock(AfterNewsSetup.class)));
     when(news.describe("XAUTUSD", close)).thenReturn("After the news (US CPI): ...\n");
     AiLedRead read =
-        new AiLedRead(
-            AiLedSettings.defaults(), () -> spent("1"), s -> "", null, null, null, news);
+        new AiLedRead(AiLedSettings.defaults(), () -> spent("1"), s -> "", null, null, null, news);
 
     assertThat(read.notNow("XAUTUSD", close)).isEmpty();
     assertThat(read.notNow("XAUTUSD", close.plusSeconds(300))).isPresent();

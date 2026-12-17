@@ -5,9 +5,9 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * One trade on the exchange's public tape, with the side that pushed it: the taker, who crossed
- * the spread because they wanted in now (ADR-0079). A taker buy lifts the price, a taker sell
- * pushes it down, so the share of each over a few minutes shows who is in control.
+ * One trade on the exchange's public tape, with the side that pushed it: the taker, who crossed the
+ * spread because they wanted in now (ADR-0079). A taker buy lifts the price, a taker sell pushes it
+ * down, so the share of each over a few minutes shows who is in control.
  *
  * @param symbol instrument
  * @param price trade price

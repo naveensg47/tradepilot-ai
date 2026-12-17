@@ -23,10 +23,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * The after-the-news setup (ADR-0078). Up to now the autopilot only stayed out around big news.
- * After a high-impact release, the 5 minute candle the news came out in is the spike; at each
- * later 5 minute close within {@link AfterNewsSettings#windowMinutes()} it reads the stored
- * real-market candles with {@link NewsSpikeReader}. A follow-through or a reversal makes the AI
- * read the market at once ({@code AiLedRead}), with the spike and the suggested plan in its brief.
+ * After a high-impact release, the 5 minute candle the news came out in is the spike; at each later
+ * 5 minute close within {@link AfterNewsSettings#windowMinutes()} it reads the stored real-market
+ * candles with {@link NewsSpikeReader}. A follow-through or a reversal makes the AI read the market
+ * at once ({@code AiLedRead}), with the spike and the suggested plan in its brief.
  *
  * <p>It never lifts a limit: the trader's own "pause after big news" still applies to every trade,
  * so with a 30 minute pause the earliest after-news trade is 30 minutes after the release.
@@ -124,8 +124,8 @@ public class AfterNews {
   }
 
   /**
-   * The high-impact releases from the last window to the next 24 hours and where each stands for
-   * an instrument, for the Autopilot page.
+   * The high-impact releases from the last window to the next 24 hours and where each stands for an
+   * instrument, for the Autopilot page.
    *
    * @param symbol instrument
    * @return one row per release, oldest first
@@ -175,7 +175,15 @@ public class AfterNews {
       }
       rows.add(
           new ReleaseStatus(
-              symbol, e.title(), e.eventTime(), spikeClose, windowEnd, phase, high, low, moved,
+              symbol,
+              e.title(),
+              e.eventTime(),
+              spikeClose,
+              windowEnd,
+              phase,
+              high,
+              low,
+              moved,
               setups));
     }
     return rows;

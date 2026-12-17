@@ -25,7 +25,11 @@ class OrderFlowMeterTest {
 
   private static TakerTrade trade(Side side, String size, int secondsAgo) {
     return new TakerTrade(
-        "BTCUSD", new BigDecimal("44745"), new BigDecimal(size), side, NOW.minusSeconds(secondsAgo));
+        "BTCUSD",
+        new BigDecimal("44745"),
+        new BigDecimal(size),
+        side,
+        NOW.minusSeconds(secondsAgo));
   }
 
   private static List<TakerTrade> mix(int buys, int sells) {
@@ -49,7 +53,10 @@ class OrderFlowMeterTest {
     assertThat(r.buyPercent()).isGreaterThanOrEqualTo(60);
     assertThat(r.control()).isEqualTo(Control.BUYERS);
     assertThat(r.trades()).isEqualTo(28);
-    assertThat(r.describe()).startsWith("Buyers ").contains("last 3 minutes").endsWith("buyers in control");
+    assertThat(r.describe())
+        .startsWith("Buyers ")
+        .contains("last 3 minutes")
+        .endsWith("buyers in control");
   }
 
   @Test

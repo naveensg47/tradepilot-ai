@@ -199,11 +199,11 @@ public class ReadyTradeFirer {
         flow.apply(
             trade.symbol(),
             evaluator.evaluateAiPlan(
-            judgement,
-            entry,
-            trade.atr(),
-            instrument,
-            profile,
+                judgement,
+                entry,
+                trade.atr(),
+                instrument,
+                profile,
                 aiLed.minFirstTarget(trade.symbol(), profile)));
     return switch (evaluation) {
       case Evaluation.Rejected r ->

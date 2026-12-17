@@ -6,8 +6,8 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * An after-the-news setup code found at a 5 minute close (ADR-0078), with the plan it suggests.
- * The AI writes the real plan; the trader's discipline limits, including the pause after big news,
+ * An after-the-news setup code found at a 5 minute close (ADR-0078), with the plan it suggests. The
+ * AI writes the real plan; the trader's discipline limits, including the pause after big news,
  * still apply to it.
  *
  * @param event the release, for example {@code US CPI}

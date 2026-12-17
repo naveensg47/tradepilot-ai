@@ -11,8 +11,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param enabled {@code true} turns the setup on
  * @param symbols instruments it watches
  * @param windowMinutes setups are taken for this many minutes after the release
- * @param baselineCandles the spike is compared with the average range of this many 5 minute
- *     candles before the release
+ * @param baselineCandles the spike is compared with the average range of this many 5 minute candles
+ *     before the release
  * @param minSpikeRatio the spike's range must be at least this many average ranges, else the news
  *     did not move the market and there is nothing to trade
  * @param buffer a close must be this share of the spike's range beyond the level; stops sit the
@@ -46,8 +46,8 @@ public record AfterNewsSettings(
   }
 
   /**
-   * The defaults, for tests: on for gold and Bitcoin, one hour window, spike at least 1.5 times
-   * the usual candle.
+   * The defaults, for tests: on for gold and Bitcoin, one hour window, spike at least 1.5 times the
+   * usual candle.
    *
    * @return the default settings
    */

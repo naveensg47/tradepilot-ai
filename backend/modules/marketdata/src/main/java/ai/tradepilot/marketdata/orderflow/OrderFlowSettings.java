@@ -12,8 +12,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param enabled {@code true} reads the tape
  * @param symbols instruments it reads
  * @param window how far back the meter counts
- * @param pollEvery how often the tape is read; Delta returns about the last 50 trades, which is
- *     7 to 15 seconds of trading, so a few seconds loses nothing that matters
+ * @param pollEvery how often the tape is read; Delta returns about the last 50 trades, which is 7
+ *     to 15 seconds of trading, so a few seconds loses nothing that matters
  * @param controlPercent a side is in control at this share of the volume or more
  * @param minTrades fewer trades than this in the window is too little to call
  */

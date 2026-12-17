@@ -141,10 +141,16 @@ public final class NewsSpikeReader {
     boolean isLong = d == Direction.LONG;
     BigDecimal stop =
         isLong
-            ? after.stream().map(Candle::low).reduce(BigDecimal::min).orElseThrow()
+            ? after.stream()
+                .map(Candle::low)
+                .reduce(BigDecimal::min)
+                .orElseThrow()
                 .max(spike.low())
                 .subtract(buffer)
-            : after.stream().map(Candle::high).reduce(BigDecimal::max).orElseThrow()
+            : after.stream()
+                .map(Candle::high)
+                .reduce(BigDecimal::max)
+                .orElseThrow()
                 .min(spike.high())
                 .add(buffer);
     BigDecimal risk = c.close().subtract(stop).abs();

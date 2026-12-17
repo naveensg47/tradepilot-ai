@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
  * The buyers vs sellers check (ADR-0079). An accepted plan is skipped when the other side clearly
  * controls the real market's trading right now: a buy while sellers have the control share of the
  * last few minutes' volume, or a sell while buyers have it. Balanced or quiet trading, or no
- * reading at all, lets the trade through, so the check only stops entries straight into the push
- * of the other side and never makes the autopilot wait for perfect flow.
+ * reading at all, lets the trade through, so the check only stops entries straight into the push of
+ * the other side and never makes the autopilot wait for perfect flow.
  */
 @Component
 public class OrderFlowCheck {
