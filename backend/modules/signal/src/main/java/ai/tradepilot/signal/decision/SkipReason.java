@@ -52,5 +52,10 @@ public enum SkipReason {
    * The adopted regime playbook has no strategy for the current kind of market (for example
    * sideways), so the autopilot stands aside; no AI call (ADR-0032).
    */
-  PLAYBOOK_STANDS_ASIDE
+  PLAYBOOK_STANDS_ASIDE,
+  /**
+   * The other side clearly controls the real market's trading right now (for example sellers have
+   * 60% or more of the last 3 minutes' volume for a buy), so the entry waits (ADR-0079).
+   */
+  ORDER_FLOW_AGAINST
 }

@@ -17,6 +17,7 @@ import ai.tradepilot.signal.decision.SetupEvaluator;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.flow.OrderFlowCheck;
 import ai.tradepilot.signal.pipeline.MarketHours;
 import ai.tradepilot.signal.style.StyleProfile;
 import ai.tradepilot.signal.style.TradingStyleService;
@@ -31,6 +32,7 @@ import java.util.Locale;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -59,6 +61,9 @@ public class ReadyTradeFirer {
   private final AiLedRead aiLed;
   private final ApplicationEventPublisher events;
   private final Clock clock;
+
+  /** The buyers vs sellers check (ADR-0079); off until Spring wires the real one. */
+  private OrderFlowCheck flow = OrderFlowCheck.off();
 
   /**
    * @param decisions decision store
@@ -93,6 +98,17 @@ public class ReadyTradeFirer {
     this.aiLed = aiLed;
     this.events = events;
     this.clock = clock;
+  }
+
+  /**
+   * Wires the buyers vs sellers check (ADR-0079): a ready trade whose trigger traded still waits
+   * while the other side clearly controls the market. A setter, because the check is optional.
+   *
+   * @param flow the check
+   */
+  @Autowired(required = false)
+  public void useOrderFlow(OrderFlowCheck flow) {
+    this.flow = flow == null ? OrderFlowCheck.off() : flow;
   }
 
   /**
@@ -180,13 +196,15 @@ public class ReadyTradeFirer {
     Instrument instrument = instruments.get(trade.symbol());
     StyleProfile profile = styles.profileOf(trade.symbol());
     Evaluation evaluation =
-        evaluator.evaluateAiPlan(
+        flow.apply(
+            trade.symbol(),
+            evaluator.evaluateAiPlan(
             judgement,
             entry,
             trade.atr(),
             instrument,
             profile,
-            aiLed.minFirstTarget(trade.symbol(), profile));
+                aiLed.minFirstTarget(trade.symbol(), profile)));
     return switch (evaluation) {
       case Evaluation.Rejected r ->
           build(source, judgement, entry, now, null, r.reason(), r.detail());

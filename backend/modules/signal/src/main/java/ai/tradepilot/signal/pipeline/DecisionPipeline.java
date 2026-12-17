@@ -37,6 +37,7 @@ import ai.tradepilot.marketdata.ConditionalOnMarketDataEnabled;
 import ai.tradepilot.marketdata.InstrumentCatalog;
 import ai.tradepilot.signal.SignalSettings;
 import ai.tradepilot.signal.ailed.AiLedRead;
+import ai.tradepilot.signal.flow.OrderFlowCheck;
 import ai.tradepilot.signal.candidate.DetectedSetup;
 import ai.tradepilot.signal.candidate.SetupDetector;
 import ai.tradepilot.signal.checklist.Checklist;
@@ -149,6 +150,9 @@ public class DecisionPipeline {
   private final PriceActionAnalyst priceAction;
   private final AiLedRead aiLed;
   private final Clock clock;
+
+  /** The buyers vs sellers check (ADR-0079); off until Spring wires the real one. */
+  private OrderFlowCheck flow = OrderFlowCheck.off();
 
   /**
    * Without the entry filters (ADR-0033): for tests written before them.
@@ -397,6 +401,32 @@ public class DecisionPipeline {
   }
 
   /**
+   * Wires the buyers vs sellers check (ADR-0079). A setter, not a constructor argument, because the
+   * check is optional and the pipeline already has constructors for tests written before it.
+   *
+   * @param flow the check
+   */
+  @Autowired(required = false)
+  public void useOrderFlow(OrderFlowCheck flow) {
+    this.flow = flow == null ? OrderFlowCheck.off() : flow;
+  }
+
+  /**
+   * The live market inputs for the AI (ADR-0047) followed by the buyers vs sellers line (ADR-0079).
+   *
+   * @param symbol instrument
+   * @return the lines, or an empty string
+   */
+  private String marketInputs(String symbol) {
+    String inputs = context.marketInputs(symbol);
+    String meter = flow.describe(symbol);
+    if (meter.isEmpty()) {
+      return inputs;
+    }
+    return inputs == null || inputs.isBlank() ? meter : inputs.strip() + "\n" + meter;
+  }
+
+  /**
    * Entry point: a candle closed. Runs on its own virtual thread.
    *
    * @param event the closed candle
@@ -586,7 +616,7 @@ public class DecisionPipeline {
                 plan.levels().target1(),
                 plan.levels().rewardToRisk()),
             draft.priceAction == null ? null : draft.priceAction.describe());
-    request = request.withMarketInputs(context.marketInputs(symbol));
+    request = request.withMarketInputs(marketInputs(symbol));
 
     JudgeResult result = judge.judge(request);
     draft.promptVersion = SetupPromptBuilder.PROMPT_VERSION;
@@ -701,7 +731,7 @@ public class DecisionPipeline {
                 aiLed.biggerCharts(symbol, closeTime)),
             aiLed.brief(symbol, atr, profile, closeTime)
                 + (scan.isBlank() ? "" : "- code's own scan of this candle: " + scan + "\n"));
-    request = request.withMarketInputs(context.marketInputs(symbol));
+    request = request.withMarketInputs(marketInputs(symbol));
     JudgeResult result = judge.judge(request);
     draft.promptVersion = SetupPromptBuilder.PROMPT_VERSION;
     draft.closeBefore =
@@ -948,7 +978,8 @@ public class DecisionPipeline {
       case JudgeResult.Judged j -> {
         draft.aiCall = j.call();
         draft.judgement = j.judgement();
-        Evaluation evaluation = rules.apply(j.judgement());
+        // Every judged plan, code candidate or the AI's own, meets the buyers vs sellers check.
+        Evaluation evaluation = flow.apply(draft.closed.symbol(), rules.apply(j.judgement()));
         yield switch (evaluation) {
           case Evaluation.Accepted a -> draft.signal(a.signal().withChecklist(score(draft, a)));
           case Evaluation.Rejected r -> draft.skip(r.reason(), r.detail());

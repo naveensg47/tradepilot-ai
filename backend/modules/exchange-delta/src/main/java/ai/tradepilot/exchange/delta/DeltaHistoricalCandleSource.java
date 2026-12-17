@@ -116,7 +116,7 @@ public class DeltaHistoricalCandleSource implements HistoricalCandleSource {
   }
 
   /** Builds the unsigned client with the history host's timeouts and rate limit. */
-  private static DeltaRestClient clientFor(
+  static DeltaRestClient clientFor(
       DeltaHistoryProperties properties, JsonMapper jsonMapper, Clock clock) {
     DeltaProperties adapter = properties.asAdapterProperties();
     return new DeltaRestClient(
