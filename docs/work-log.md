@@ -23,8 +23,8 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0085 |
-| Flyway migration | V45 |
+| ADR | 0086 |
+| Flyway migration | V46 |
 
 _Checked against `master` on 2026-12-17 after #148 (ADR 0083–0084, V44)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| _none_ | | | | | |
+| Claude | backend/adoption-record | R14 strategy adoption record, research cannot trade | 0085 | V45 | PR open |
 
 ## Done (recent)
 
