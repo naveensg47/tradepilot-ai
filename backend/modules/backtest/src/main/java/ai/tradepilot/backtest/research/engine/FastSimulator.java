@@ -118,6 +118,8 @@ public final class FastSimulator {
     // Discipline bookkeeping.
     long day = Long.MIN_VALUE;
     int entriesToday = 0;
+    // The day's net result in R, losses positive: wins offset losses, as the live discipline layer
+    // counts the day's realised profit (R12 parity, DisciplineRules.lossLimitHit).
     double lossToday = 0;
     int streak = 0;
     long cooldownUntil = Long.MIN_VALUE;
@@ -191,8 +193,8 @@ public final class FastSimulator {
             entriesToday = 0;
             lossToday = 0;
           }
+          lossToday -= r;
           if (r < 0) {
-            lossToday -= r;
             streak++;
             if (streak >= rules.lossStreak()) {
               cooldownUntil = exitTime + rules.cooldownSeconds();

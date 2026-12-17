@@ -11,8 +11,8 @@ import java.time.ZonedDateTime;
  * the trades the autopilot would really be allowed to take (ADR-0030).
  *
  * @param maxTradesPerDay entries allowed per trading day
- * @param dailyLossR losses in R after which no more entries that day ({@code dailyLossPct /
- *     riskPct})
+ * @param dailyLossR net loss of the day in R after which no more entries that day ({@code
+ *     dailyLossPct / riskPct}); wins offset losses, as in the live discipline layer (R12)
  * @param lossStreak losses in a row that start a break
  * @param cooldownSeconds length of that break
  * @param resetZone zone whose midnight starts a trading day
