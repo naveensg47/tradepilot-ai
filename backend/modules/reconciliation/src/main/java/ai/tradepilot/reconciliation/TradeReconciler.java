@@ -21,6 +21,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -287,6 +288,21 @@ public class TradeReconciler {
         price);
   }
 
+  /**
+   * Each order once (R06): overlapping history pages can return the same order twice, which would
+   * count its fill and fee twice. Keeps the copy with the most filled, in the original order.
+   *
+   * @param history orders as Delta returned them, newest first
+   * @return the same orders without repeats
+   */
+  static List<ExchangeOrder> distinct(List<ExchangeOrder> history) {
+    LinkedHashMap<Long, ExchangeOrder> byId = new LinkedHashMap<>();
+    for (ExchangeOrder o : history) {
+      byId.merge(o.exchangeOrderId(), o, (a, b) -> b.filledSize() > a.filledSize() ? b : a);
+    }
+    return List.copyOf(byId.values());
+  }
+
   /** Applies what the exchange reports about an entry order. */
   private void applyEntry(ManagedTrade trade, ExchangeOrder order, boolean expired) {
     Instant now = clock.instant();
@@ -353,7 +369,7 @@ public class TradeReconciler {
         exchange.getOrderHistory(trade.symbol(), trade.createdAt().minus(HISTORY_SLACK));
     BigDecimal fees = BigDecimal.ZERO;
     List<ExchangeOrder> exits = new ArrayList<>();
-    for (ExchangeOrder o : history.reversed()) {
+    for (ExchangeOrder o : distinct(history).reversed()) {
       if (o.symbol() != null && !o.symbol().equals(trade.symbol())) {
         continue; // The query is per instrument; this guards against a wider answer.
       }
@@ -377,7 +393,12 @@ public class TradeReconciler {
       notional = notional.add(o.averageFillPrice().multiply(BigDecimal.valueOf(qty)));
       exited += qty;
       remaining -= qty;
-      fees = fees.add(nz(o.commission()));
+      // R06: an order that also closed contracts beyond this trade pays only its share here.
+      fees =
+          fees.add(
+              nz(o.commission())
+                  .multiply(BigDecimal.valueOf(qty))
+                  .divide(BigDecimal.valueOf(o.filledSize()), 8, RoundingMode.HALF_UP));
       reason = reasonOf(o); // The last exit closed the position.
     }
     BigDecimal exitPrice;
@@ -385,6 +406,19 @@ public class TradeReconciler {
     if (exited > 0) {
       exitPrice =
           notional.divide(BigDecimal.valueOf(exited), 8, RoundingMode.HALF_UP).stripTrailingZeros();
+      if (exited < trade.filledContracts()) {
+        // R06: part of the exits is missing from the page Delta returned. The result is
+        // provisional: the rest is priced at the average of the exits seen, and their fees are
+        // not counted.
+        note =
+            "Result provisional: Delta's order history showed %d of %d contracts exiting."
+                .formatted(exited, trade.filledContracts());
+        log.warn(
+            "Trade {}: only {} of {} exit contracts in Delta's history; result provisional",
+            trade.id(),
+            exited,
+            trade.filledContracts());
+      }
     } else {
       exitPrice = prices.price(trade.symbol()).orElse(trade.entryPrice());
       note = "Exit price estimated: Delta's order history showed no exit fill.";
