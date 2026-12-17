@@ -43,3 +43,18 @@ cap or the shared BTC/gold cap.
   trade at what the losing trade risked, so an A+ right after a half-size loss is also half size.
 - The backtest and the map replay report R multiples, so they are not affected; they do not model
   the grade.
+
+## Amendment 1 (2026-12-16, IR-08): truthful grade
+
+Sprint 00 found two ways the grade over-claimed (S00-N01, S00-N02):
+
+- With grading switched off, every check was stored and shown as **A+**, although nothing was
+  graded. Grading off now carries `SetupGrade.UNGRADED`. It is stored as `NULL`, which fits the
+  V35 check constraint without a new migration and already means "no grade to show"; the pages
+  show no badge. Trade-off: "graded before V35" and "grading off" both read as no grade. A later
+  migration can widen the constraint if that difference is ever needed.
+- The badge said **half size** for every weaker setup, but `weaker-share` is configurable. The
+  badge now shows the grade with the risk the trade actually used (`riskPct`, already on both
+  views), for example "Weaker setup · 1.5% risk". The grade never implies a size.
+
+Sizing itself is unchanged: same rule, same shares, same caps.

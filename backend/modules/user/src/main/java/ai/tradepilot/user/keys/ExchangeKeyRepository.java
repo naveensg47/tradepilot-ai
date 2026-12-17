@@ -38,4 +38,29 @@ public interface ExchangeKeyRepository {
    * @return whether a row was deleted
    */
   boolean delete(UUID userId);
+
+  /**
+   * Checks {@link #requireMutable} and saves the key as one step that a switch to exchange orders
+   * cannot slip between (IR-12). The database version holds {@code ExchangeCredentialLock} for
+   * both.
+   *
+   * @param key the row to store
+   * @throws ExchangeKeyException when the key may not change now
+   */
+  default void saveIfMutable(ExchangeKey key) {
+    requireMutable(key.userId());
+    save(key);
+  }
+
+  /**
+   * Checks {@link #requireMutable} and deletes the key as one step (IR-12).
+   *
+   * @param userId account id
+   * @return whether a row was deleted
+   * @throws ExchangeKeyException when the key may not change now
+   */
+  default boolean deleteIfMutable(UUID userId) {
+    requireMutable(userId);
+    return delete(userId);
+  }
 }

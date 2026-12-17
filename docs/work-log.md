@@ -23,10 +23,11 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0076 |
+| ADR | 0078 (0076 held by `backend/mode-aware-good-day`) |
+| ADR | 0077 |
 | Flyway migration | V43 |
 
-_Checked against `master` on 2026-12-16 after #113; Claude holds ADR 0075 and V42 (branch `claude/project-thread-7ganjo`)._
+_Checked against `master` on 2026-12-16 after #117 (ADR 0075, V42 merged); ADR 0076 held by `backend/mode-aware-good-day`._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -34,8 +35,17 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
+| Claude | backend/emergency-unknown-state | IR-13 panic keeps stops on positions that would not close, names unconfirmed entries (ADR-0069 amendment) | none | none | open |
+| Claude | backend/private-re-entry | IR-10 re-entry decisions and replay plans private to the stopped trade's account (ADR-0060 amendment) | none | none | open |
+| Claude | backend/final-admission-fence | IR-14 final admission fence + IR-05 positive risk | 0077 | none | open |
+| ChatGPT | chore/sprint-01-1-validation | Post-merge safety validation and synthetic tests | none | none | open (PR #113) |
+| Claude | backend/telegram-delivery-receipts | IR-06/07 Unicode-safe captions, per-part Telegram delivery (ADR-0065 amendment) | none | none | open |
+| Claude | backend/truthful-setup-grade, frontend/truthful-setup-grade | IR-08 truthful setup grade (ADR-0064 amendment); tracker in docs/development-tracker.md | none | none | open |
 | 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, this PR |
 | 2026-12-16 | Claude | IR-19: opening bell ignores a window with a missing 5m bar (no repeated or misjudged setup) and names each setup with a stable key (ADR-0074 amendment 1, no migration) | this PR |
+| 2026-12-16 | Claude | IR-09: day replay sends trade prices and money as decimal strings, as the frontend types say (ADR-0066 amendment 1, no migration) | this PR |
+| 2026-12-16 | Claude | IR-12: saving or removing the exchange key and switching to exchange orders take one database lock, so the key cannot change under live trading (ADR-0057 amendment 1, no migration) | this PR |
+| Claude | backend/mode-aware-good-day | IR-17 discipline profit per mode + IR-18 durable good day | 0076 | none | open |
 
 ## Done (recent)
 

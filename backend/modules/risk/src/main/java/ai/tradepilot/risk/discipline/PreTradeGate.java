@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -172,6 +173,16 @@ public class PreTradeGate {
       }
     }
 
+    if (risk.signum() <= 0) {
+      // IR-05: never send (or store) a zero-risk trade. The check row needs a positive figure, so
+      // it keeps the trader's per-trade setting, which is never above what they configured.
+      vetoes.add(
+          new Veto(
+              VetoCode.RISK_TOO_SMALL,
+              "The risk left for this trade after your limits rounds to 0%, so it was skipped."));
+      risk = s.riskPct();
+    }
+
     PreTradeVerdict verdict = new PreTradeVerdict(vetoes.isEmpty(), status.state(), vetoes, risk);
     if (verdict.allowed()) {
       log.info(
@@ -191,5 +202,65 @@ public class PreTradeGate {
           vetoes.stream().map(v -> v.code().name()).toList());
     }
     return verdict;
+  }
+
+  /**
+   * The final admission fence (IR-14, ADR-0077): checks an approved entry again right before its
+   * order is sent. Between the check and the send the account can change: the kill switch, a day
+   * locked by a loss, a good day switching to half size, sleep mode, a setting tightened now, or
+   * the signal getting too old. Capacity is not checked again: the entry lock and the trade's own
+   * row already hold it (ADR-0075), and that row would count against itself.
+   *
+   * <p>It never raises risk. When the risk the account would allow now is lower than the approved
+   * risk, the approval is stale and the order is not sent; the next signal is checked under the new
+   * limits.
+   *
+   * @param userId account owner
+   * @param request the trade as it was checked
+   * @param approvedRiskPct the risk the check allowed, percent of equity
+   * @return why the order must not be sent, or empty when the approval still holds
+   */
+  public Optional<String> fence(UUID userId, PreTradeRequest request, BigDecimal approvedRiskPct) {
+    DisciplineStatus status = engine.evaluate(userId);
+    if (!status.active()) {
+      return Optional.of(
+          "Your limits changed before the order was sent: " + status.reasons().getFirst());
+    }
+    Duration age = Duration.between(request.candleCloseTime(), clock.instant());
+    if (age.compareTo(CLOCK_SKEW.negated()) < 0 || age.compareTo(properties.maxDecisionAge()) > 0) {
+      return Optional.of(
+          "The signal was %d s old by the time the order was ready (limit %d s), so it was skipped."
+              .formatted(age.toSeconds(), properties.maxDecisionAge().toSeconds()));
+    }
+    DisciplineSettings s = status.settings();
+    List<TradeLedger.ClosedTrade> last = ledger.recentClosed(userId, 1);
+    BigDecimal now =
+        DisciplineRules.allowedRisk(
+            s,
+            last.isEmpty() ? null : last.getFirst(),
+            request.requestedRiskPct(),
+            request.quality().riskShare());
+    if (shared != null) {
+      // The trade's own row is already open on this market (one per market, V42): leave it out.
+      List<TradeLedger.OpenTrade> others =
+          ledger.openTrades(userId).stream()
+              .filter(t -> !t.symbol().equals(request.symbol()))
+              .toList();
+      if (!others.isEmpty()) {
+        now = shared.cap(request.symbol(), request.direction(), now, s.riskPct(), others).riskPct();
+      }
+    }
+    if (now.compareTo(approvedRiskPct) < 0) {
+      log.info(
+          "Fence: user {} {} approved at {}% but limits now allow {}%; order not sent",
+          userId, request.symbol(), approvedRiskPct.toPlainString(), now.toPlainString());
+      return Optional.of(
+          "Your limits tightened before the order was sent (risk now %s%%, approved %s%%), so it"
+                  .formatted(
+                      now.stripTrailingZeros().toPlainString(),
+                      approvedRiskPct.stripTrailingZeros().toPlainString())
+              + " was skipped. The next signal is checked with the new limits.");
+    }
+    return Optional.empty();
   }
 }

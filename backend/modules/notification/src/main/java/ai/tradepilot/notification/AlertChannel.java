@@ -22,10 +22,21 @@ public interface AlertChannel {
   void send(String text);
 
   /**
+   * The longest caption a picture may carry; {@link AlertService} sends a longer text as a separate
+   * message after the picture (IR-06).
+   *
+   * @return the limit in UTF-16 code units; no limit by default
+   */
+  default int captionLimit() {
+    return Integer.MAX_VALUE;
+  }
+
+  /**
    * Delivers a picture with a caption (ADR-0065). Channels that cannot send pictures send the text.
+   * One call is one acknowledged part: it never sends a second message itself.
    *
    * @param png the picture
-   * @param text the caption, at most {@link Alert#MAX_LENGTH} characters
+   * @param text the caption, at most {@link #captionLimit()} code units
    * @throws AlertDeliveryException when it was not delivered; the message never holds a secret
    */
   default void sendPhoto(byte[] png, String text) {

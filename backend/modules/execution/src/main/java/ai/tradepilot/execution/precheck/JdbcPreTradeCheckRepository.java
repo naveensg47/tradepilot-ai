@@ -59,7 +59,7 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
         .param("risk", c.allowedRiskPct())
         .param("at", c.checkedAt().atOffset(ZoneOffset.UTC))
         .param("mode", c.tradingMode().name())
-        .param("grade", c.setupGrade() == null ? null : c.setupGrade().name())
+        .param("grade", storedGrade(c.setupGrade()))
         .query(Long.class)
         .optional();
   }
@@ -126,6 +126,19 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
         .query((rs, n) -> Optional.ofNullable(grade(rs.getString("setup_grade"))))
         .optional()
         .flatMap(g -> g);
+  }
+
+  /**
+   * The grade as stored. {@link SetupGrade#UNGRADED} is stored as NULL: the V35 check constraint
+   * allows only A_PLUS and STANDARD, and NULL already means "no grade to show", which is the truth
+   * when grading was off (IR-08). Widening the constraint can follow once the open migration
+   * numbers settle (see docs/development-tracker.md).
+   *
+   * @param grade the grade the size came from, may be {@code null}
+   * @return the column value, or {@code null}
+   */
+  static String storedGrade(SetupGrade grade) {
+    return grade == null || grade == SetupGrade.UNGRADED ? null : grade.name();
   }
 
   /** Reads a stored grade; {@code null} for checks made before ADR-0064 or an unknown name. */

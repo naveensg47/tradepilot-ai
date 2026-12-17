@@ -111,6 +111,15 @@ final class InMemoryDisciplineRepository implements DisciplineRepository {
   }
 
   @Override
+  public synchronized boolean appendOnceSince(DisciplineEvent event, Instant since) {
+    if (hasEventSince(event.userId(), event.type(), since)) {
+      return false;
+    }
+    append(event);
+    return true;
+  }
+
+  @Override
   public boolean enteredStateSince(UUID userId, DisciplineState state, Instant since) {
     return events.stream()
         .anyMatch(e ->

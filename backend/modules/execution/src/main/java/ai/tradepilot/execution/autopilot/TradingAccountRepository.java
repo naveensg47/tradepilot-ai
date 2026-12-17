@@ -32,4 +32,11 @@ public interface TradingAccountRepository {
    *     uses the exchange key
    */
   void setMode(UUID userId, TradingMode mode, Instant at);
+
+  /**
+   * Waits for, then holds until the current transaction ends, the lock that a change of the saved
+   * exchange key also takes (IR-12). Without a database there is nothing to race, so the default
+   * does nothing.
+   */
+  default void lockCredentials() {}
 }

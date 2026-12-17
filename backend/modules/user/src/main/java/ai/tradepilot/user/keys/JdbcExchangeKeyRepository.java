@@ -1,5 +1,6 @@
 package ai.tradepilot.user.keys;
 
+import ai.tradepilot.common.exchange.ExchangeCredentialLock;
 import ai.tradepilot.common.exchange.ExchangeOwner;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -8,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * PostgreSQL implementation of {@link ExchangeKeyRepository} on table {@code exchange_api_key}
@@ -96,6 +98,37 @@ public class JdbcExchangeKeyRepository implements ExchangeKeyRepository {
             .param("user", userId)
             .update()
         == 1;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Holds {@link ExchangeCredentialLock} from the check to the write, in one transaction.
+   */
+  @Override
+  @Transactional
+  public void saveIfMutable(ExchangeKey key) {
+    lockCredentials();
+    requireMutable(key.userId());
+    save(key);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Holds {@link ExchangeCredentialLock} from the check to the delete, in one transaction.
+   */
+  @Override
+  @Transactional
+  public boolean deleteIfMutable(UUID userId) {
+    lockCredentials();
+    requireMutable(userId);
+    return delete(userId);
+  }
+
+  /** Waits for, then holds, the credential lock until the transaction ends. */
+  private void lockCredentials() {
+    jdbc.sql(ExchangeCredentialLock.TAKE_SQL).query((rs, n) -> 1).list();
   }
 
   /** Maps one result row. */
