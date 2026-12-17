@@ -44,6 +44,8 @@ public record DisciplineSettingsView(
    * @param pendingValue looser value waiting for the reset, null when none
    * @param pendingAppliesAt when the waiting value applies, null when none
    * @param offAtZero whether 0 turns the limit off, so 0 is its loosest value (ADR-0072)
+   * @param whole whether only whole numbers are allowed, so the form can refuse 2.5 trades before
+   *     saving (R04)
    */
   public record SettingView(
       String key,
@@ -54,7 +56,8 @@ public record DisciplineSettingsView(
       String stricter,
       String pendingValue,
       Instant pendingAppliesAt,
-      boolean offAtZero) {
+      boolean offAtZero,
+      boolean whole) {
 
     /** Builds one row. */
     static SettingView of(DisciplineSetting s, String value, PendingSettingChange pending) {
@@ -67,7 +70,8 @@ public record DisciplineSettingsView(
           s.higherIsStricter() ? "HIGHER" : "LOWER",
           pending == null ? null : pending.newValue().stripTrailingZeros().toPlainString(),
           pending == null ? null : pending.appliesAt(),
-          s.offAtZero());
+          s.offAtZero(),
+          s.whole());
     }
   }
 }

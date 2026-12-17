@@ -40,3 +40,12 @@ reusing the map replay where possible.
 - The first replay of a day older than the stored history takes a few seconds (history fetch).
 - At 10x a whole day takes 2.4 hours; the faster speeds and the slider are there for that.
 - Trades show only for the signed-in account; plans are the shared AI map.
+
+## Amendment 1 (2026-12-16): replayed trades send prices as decimal strings (IR-09)
+
+Sprint 00 (B00-18) found that `DayTrade` prices and money went out as JSON numbers while
+`ReplayTrade` in the frontend, and every other trade endpoint, use decimal strings. `DayTrade`'s
+`plannedEntry`, `entryPrice`, `stopPrice`, `exitPrice` and `pnl` now use `PlainDecimalSerializer`
+(plain form, never exponent form; null stays null). The frontend already reads them with
+`Number(...)`, so no screen change. Plan levels, candles and event prices stay numbers, as their
+types say: they are chart coordinates, not money. Evidence: `DayTradeJsonTest`.

@@ -60,3 +60,20 @@ Reading every 5 minutes all day is about 290 AI calls, over the $5 daily budget.
   refuses gaps over 0.5% (ADR-0034).
 - Each ready trade is traceable from the read that made it to the trade it became
   (`source_decision_id`, `fired_decision_id`).
+
+## Amendment 1 (2026-12-16): a fired ready trade that was never checked gets one clear ending (R07)
+
+**Problem.** A ready trade is claimed as fired in one atomic update (`WHERE status = 'WAITING'`,
+so it fires once), then checked on another thread. If the app stopped or the check threw between
+the two, the row stayed "fired" with no decision forever: no order, and nothing saying so.
+
+**Decision.** No second firing: the price that triggered it is old by the time anyone could
+retry, and the pre-trade freshness check would see a new decision time. Instead the row gets one
+plain note. `ReadyTradeFirer.fireAsync` notes "Not acted on: checking the trade failed, so no
+order was sent." when the check throws, and `ReadyTradeBook` notes "Not acted on: the app stopped
+or failed before checking this trade, so no order was sent." on fired rows without a decision
+older than two minutes when it loads at start-up. Each row is noted once; rows with a decision
+are never touched. No migration (the note goes in `closed_detail`).
+
+Evidence: `JdbcReadyTradeRepositoryIT.aFiredTradeWithNoDecisionIsMarkedNotActedOnOnce`,
+`ReadyTradeBookTest.loadingMarksFiredTradesThatWereNeverCheckedOnce`.

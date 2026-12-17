@@ -17,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * PostgreSQL implementation of {@link DisciplineRepository} on tables {@code discipline_profile},
@@ -223,6 +224,26 @@ public class JdbcDisciplineRepository implements DisciplineRepository {
             .query(Integer.class)
             .single();
     return count != null && count > 0;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>A transaction-scoped advisory lock on (account, event type) serialises writers, including
+   * other app instances, without a new unique index; the lock ends with the transaction.
+   */
+  @Override
+  @Transactional
+  public boolean appendOnceSince(DisciplineEvent event, Instant since) {
+    jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:key))")
+        .param("key", "discipline_event:" + event.userId() + ":" + event.type().name())
+        .query((rs, n) -> 1)
+        .list();
+    if (hasEventSince(event.userId(), event.type(), since)) {
+      return false;
+    }
+    append(event);
+    return true;
   }
 
   /** {@inheritDoc} */

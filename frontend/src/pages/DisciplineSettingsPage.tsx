@@ -12,7 +12,7 @@ import { ApiError } from '../api/http'
 import { SettingsTabs } from '../components/SettingsTabs'
 import { useNow } from '../hooks/useNow'
 import { CALENDAR_ATTRIBUTION, eventSourceLabel } from '../lib/news'
-import { changeEffect, formatClock } from '../lib/discipline'
+import { configuredValue, formatClock, rowChange } from '../lib/discipline'
 
 const SETTINGS_KEY = ['discipline', 'settings'] as const
 
@@ -77,7 +77,7 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
   const queryClient = useQueryClient()
   const now = useNow(60_000)
   const [inputs, setInputs] = useState<Record<string, string>>(() =>
-    Object.fromEntries(data.settings.map((r) => [r.key, r.value])),
+    Object.fromEntries(data.settings.map((r) => [r.key, configuredValue(r)])),
   )
   const [message, setMessage] = useState<string | null>(null)
   const save = useMutation({
@@ -97,16 +97,11 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
     },
   })
 
-  const effects = data.settings.map((r) => ({ row: r, effect: changeEffect(r, inputs[r.key]) }))
+  const effects = data.settings.map((r) => ({ row: r, effect: rowChange(r, inputs[r.key]) }))
   const invalid = effects.some((e) => e.effect === 'invalid')
-  const changed = effects.filter(
-    (e) =>
-      e.effect === 'now' ||
-      e.effect === 'at-reset' ||
-      (e.effect === 'none' && e.row.pendingValue != null),
-  )
+  const changed = effects.filter((e) => e.effect !== 'none' && e.effect !== 'invalid')
 
-  /** Sends only the values that differ from what the server has. */
+  /** Sends only the rows the user changed; a waiting change on another row is left alone. */
   const submit = (event: FormEvent) => {
     event.preventDefault()
     setMessage(null)
@@ -158,9 +153,12 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
               {effect === 'invalid' && <span className="text-rose-300">Not allowed</span>}
               {effect === 'none' && row.pendingValue != null && (
                 <span className="text-slate-400">
-                  {row.pendingValue} waiting for {formatClock(row.pendingAppliesAt, now)} (save to
-                  withdraw)
+                  Waiting for {formatClock(row.pendingAppliesAt, now)}; {row.value} until then. Set
+                  it back to {row.value} to withdraw.
                 </span>
+              )}
+              {effect === 'withdraw' && (
+                <span className="text-amber-200">Withdraws the waiting change</span>
               )}
             </span>
           </div>

@@ -181,7 +181,10 @@ public class DailyReviewService {
                 call == null ? null : call.model(),
                 call == null ? 0 : call.inputTokens(),
                 call == null ? 0 : call.outputTokens(),
-                clock.instant()));
+                clock.instant(),
+                // IR-02: say whose private inputs taught it, so a later owner never uses it.
+                trader.isPresent(),
+                trader.orElse(null)));
     log.info("Morning report for {}:\n{}", day, report);
     return stored;
   }

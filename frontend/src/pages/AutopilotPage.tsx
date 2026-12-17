@@ -339,7 +339,7 @@ function CheckRow({ check, now }: { check: PreTradeCheck; now: number }) {
               : 'Taken (practice)'
             : 'Blocked'}
         </span>
-        {check.taken && <SetupGradeBadge grade={check.setupGrade} />}
+        {check.taken && <SetupGradeBadge grade={check.setupGrade} riskPct={check.riskPct} />}
         <span className="ml-auto text-xs text-slate-500">{formatAge(check.checkedAt, now)}</span>
       </div>
       {!check.taken && (

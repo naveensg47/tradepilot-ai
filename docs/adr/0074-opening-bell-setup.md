@@ -52,3 +52,22 @@ with the right facts.
 ## Consequences
 - At most a few extra AI reads per open (one per setup), inside the $5/day cap.
 - The opening-range plan is only a suggestion; Reports can compare OPENING_* setups with the rest.
+
+## Amendment 1 (2026-12-16): missing bars are unknown, and each setup has a stable key (IR-19)
+
+**Problem.** The reader took the newest stored 5m candle as "this close". When the bar for the
+close being asked about was missing or late, the previous breakout bar looked like the newest one
+again, so the same setup could force a second AI read. A gap inside the window also made a
+fake-out compare against a candle that was not the one before it.
+
+**Decision.** `OpeningBell.at` gives a setup only when the window starts at the range end, has
+no missing 5m bar, and ends with the bar that closes at the time asked about. Otherwise it logs
+at debug and gives nothing: unknown is not a signal. The opening-bell card (`today`) lists setups
+only up to the first missing bar. `OpeningBellSetup.key()` (session, open, kind, direction) names
+each setup the same way on every read and is written in the "the AI reads the market now" log
+line. DST handling is unchanged (local open time per session zone) and already covered for
+winter, summer and the March and October weeks when London and New York offsets differ.
+
+**Not in scope.** Persisting each stage of a setup (detected, AI asked, decided, vetoed, sent,
+filled) belongs to IR-11's follow-up. Evidence: `OpeningBellTest` (missing newest bar, gap inside
+the window, contiguous run), 10/10.
