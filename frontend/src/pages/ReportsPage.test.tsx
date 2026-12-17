@@ -213,6 +213,7 @@ describe('ReportsPage', () => {
   beforeEach(() => {
     vi.spyOn(api, 'fetchExecution').mockResolvedValue(execution)
     vi.spyOn(api, 'fetchFunnel').mockResolvedValue(funnel)
+    vi.spyOn(api, 'fetchCloseTrace').mockResolvedValue([])
   })
   afterEach(() => vi.restoreAllMocks())
 
