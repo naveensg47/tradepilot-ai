@@ -23,6 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
+| ADR | 0078 |
+| Flyway migration | V44 |
+
+_Checked 2026-12-16: ADR 0076 (#120) and 0077 (#121) are held by open PRs; V43 by `backend/review-lesson-provenance`._
 | ADR | 0078 (0076 held by `backend/mode-aware-good-day`) |
 | ADR | 0077 |
 | Flyway migration | V43 |
@@ -42,6 +46,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Claude | backend/telegram-delivery-receipts | IR-06/07 Unicode-safe captions, per-part Telegram delivery (ADR-0065 amendment) | none | none | open |
 | Claude | backend/truthful-setup-grade, frontend/truthful-setup-grade | IR-08 truthful setup grade (ADR-0064 amendment); tracker in docs/development-tracker.md | none | none | open |
 | 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, this PR |
+| 2026-12-16 | Claude | IR-02: each nightly review records whose private inputs taught it (V43); another owner's or unknown reviews are kept but not fed to the AI, shown or sent; earlier reviews go to the current owner at first start unless `tradepilot.review.claim-legacy=false` (ADR-0071 amendment 1) | this PR |
 | 2026-12-16 | Claude | IR-19: opening bell ignores a window with a missing 5m bar (no repeated or misjudged setup) and names each setup with a stable key (ADR-0074 amendment 1, no migration) | this PR |
 | 2026-12-16 | Claude | IR-09: day replay sends trade prices and money as decimal strings, as the frontend types say (ADR-0066 amendment 1, no migration) | this PR |
 | 2026-12-16 | Claude | IR-12: saving or removing the exchange key and switching to exchange orders take one database lock, so the key cannot change under live trading (ADR-0057 amendment 1, no migration) | this PR |
