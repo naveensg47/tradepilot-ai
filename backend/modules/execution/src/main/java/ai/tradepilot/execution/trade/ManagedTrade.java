@@ -299,6 +299,50 @@ public record ManagedTrade(
   }
 
   /**
+   * Returns a copy that records part of the entry as filled while the rest still rests on the book
+   * (R05). The status stays {@link TradeStatus#WAITING_FOR_ENTRY}, so the trade is not managed yet,
+   * but the exposure is on record for the trades page, the ledger and the panic report.
+   *
+   * @param filled contracts filled so far
+   * @param price average fill price so far
+   * @param now when the fill was seen
+   * @return the copy
+   */
+  public ManagedTrade partlyFilled(long filled, BigDecimal price, Instant now) {
+    return new ManagedTrade(
+        id,
+        preTradeCheckId,
+        decisionId,
+        userId,
+        symbol,
+        direction,
+        status,
+        clientOrderId,
+        exchangeOrderId,
+        contracts,
+        filled,
+        contractValue,
+        plannedEntry,
+        stopPrice,
+        takeProfitPrice,
+        price,
+        exitPrice,
+        fees,
+        pnl,
+        riskPct,
+        riskAmount,
+        equityAtEntry,
+        exitReason,
+        "Entry partly filled: %d of %d contracts; the rest still waits."
+            .formatted(filled, contracts),
+        entryExpiresAt,
+        createdAt,
+        openedAt,
+        closedAt,
+        now);
+  }
+
+  /**
    * Returns a copy with the position closed.
    *
    * @param price average exit price
