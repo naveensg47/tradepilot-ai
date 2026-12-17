@@ -41,6 +41,8 @@ export const SKIP_LABELS: Readonly<Record<string, string>> = {
   INSTRUMENT_UNAVAILABLE: 'Could not load the contract details from the exchange.',
   PLAYBOOK_STANDS_ASIDE:
     'Your playbook has no strategy for this kind of market, so it stood aside. The AI was not asked.',
+  ORDER_FLOW_AGAINST:
+    'The other side was pushing hard right then (most of the last 3 minutes of trading went their way), so the entry waited.',
 }
 
 /**

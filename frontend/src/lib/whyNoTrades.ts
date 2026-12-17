@@ -20,6 +20,7 @@ export const RESULT_LABELS: Readonly<Record<string, string>> = {
   SIZE_TOO_SMALL: 'Too small for the risk budget',
   INSTRUMENT_UNAVAILABLE: 'Contract details not loaded',
   PLAYBOOK_STANDS_ASIDE: 'Playbook has nothing for this market (AI not asked)',
+  ORDER_FLOW_AGAINST: 'The other side was in control of trading',
 }
 
 /** Short plain label of each discipline veto (VetoCode), plus ALLOWED. */

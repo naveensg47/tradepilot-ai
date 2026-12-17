@@ -1,3 +1,4 @@
+import type { AfterNewsResponse } from './afterNewsTypes'
 import { getAuthJson, requestJson } from './http'
 import type {
   AutopilotStatus,
@@ -161,4 +162,9 @@ export function fetchWhyNoTrades(hours = 72): Promise<WhyNoTrades> {
 /** Today's London and New York opens per instrument, with ranges and setups (ADR-0074). */
 export function fetchOpeningBell(): Promise<OpeningBellResponse> {
   return getAuthJson<OpeningBellResponse>(`${AUTOPILOT_API}/opening-bell`)
+}
+
+/** The high-impact releases around now and what price did after each (ADR-0078). */
+export function fetchAfterNews(): Promise<AfterNewsResponse> {
+  return getAuthJson<AfterNewsResponse>(`${AUTOPILOT_API}/after-news`)
 }

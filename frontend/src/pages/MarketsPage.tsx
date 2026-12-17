@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { BuyersSellersMeter } from '../components/BuyersSellersMeter'
 import { CandleChart } from '../components/CandleChart'
 import { PriceCard } from '../components/PriceCard'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
@@ -47,6 +48,7 @@ export function MarketsPage() {
         ))}
       </div>
 
+      {selected && <BuyersSellersMeter symbol={selected} />}
       {selected && <MiniChart symbol={selected} tickSize={instruments[selected]?.tickSize} />}
     </div>
   )

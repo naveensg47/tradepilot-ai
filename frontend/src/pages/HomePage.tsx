@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { fetchExchangeAccount, fetchTrades } from '../api/autopilotApi'
 import type { AutopilotStatus, Trade } from '../api/autopilotTypes'
 import { fetchReadyTrades, fetchScorecard } from '../api/insightsApi'
+import { GamePlanCard } from '../components/GamePlanCard'
 import { SideBadge } from '../components/SideBadge'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useInstruments } from '../hooks/useInstruments'
@@ -126,6 +127,8 @@ export function HomePage() {
           extraTone={week ? pointsTone(week.netPoints) : ''}
         />
       </dl>
+
+      <GamePlanCard />
 
       <div className="grid items-start gap-4 xl:grid-cols-3">
         <Card

@@ -6,6 +6,7 @@ import type {
   InstrumentInfo,
   MarketContext,
   MarketNews,
+  OrderFlow,
   Ticker,
 } from './types'
 
@@ -23,6 +24,11 @@ export function fetchTickers(): Promise<Ticker[]> {
 /** Fetches the health of the backend's exchange feed. */
 export function fetchFeedStatus(): Promise<FeedStatus> {
   return getJson<FeedStatus>(`${MARKET_API}/status`)
+}
+
+/** Fetches who is pushing each instrument now: buyers' and sellers' share (ADR-0079). */
+export function fetchOrderFlow(): Promise<OrderFlow[]> {
+  return getJson<OrderFlow[]>(`${MARKET_API}/order-flow`)
 }
 
 /** Fetches the followed instruments with their tick size. */

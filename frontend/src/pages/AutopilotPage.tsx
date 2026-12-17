@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { fetchPreTradeChecks, requestResume } from '../api/autopilotApi'
 import type { AutopilotStatus, PreTradeCheck } from '../api/autopilotTypes'
+import { AfterNewsCard } from '../components/AfterNewsCard'
 import { TradingModeCard } from '../components/TradingModeCard'
 import { MorningReportCard } from '../components/MorningReportCard'
 import { OpeningBellCard } from '../components/OpeningBellCard'
@@ -52,6 +53,7 @@ export function AutopilotPage() {
           <div className="space-y-6">
             <TradingModeCard />
             <OpeningBellCard />
+            <AfterNewsCard />
             <WhyNoTradesCard />
           </div>
         )}
