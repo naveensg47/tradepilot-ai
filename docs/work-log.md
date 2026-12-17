@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/shadow-retest | Day replay missed trigger evidence | 0090 | V48 reserved, unused | local replay checks passed, no PR |
+| ChatGPT | backend/shadow-retest | Day replay missed trigger evidence | 0090 | V48 reserved, unused | open (PR #169) |
 
 ## Done (recent)
 
