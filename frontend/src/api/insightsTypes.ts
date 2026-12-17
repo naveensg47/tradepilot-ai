@@ -234,6 +234,15 @@ export interface PriceActionSnapshot {
  * when the AI gave none.
  */
 export interface ReadyTrade {
+  context?: {
+    triggerSense: 'AT_OR_ABOVE' | 'AT_OR_BELOW'
+    priceAtArming: string
+    chaseBoundary: string | null
+    costPoints: string | null
+    targetFloor: string | null
+    netTargetPoints: string | null
+    netRiskReward: string | null
+  }
   id: number
   symbol: string
   direction: TradeDirection

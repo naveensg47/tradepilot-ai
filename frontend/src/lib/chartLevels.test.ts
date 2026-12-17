@@ -63,7 +63,7 @@ describe('keyLevelLines', () => {
 describe('ready trades', () => {
   it('draws a dashed trigger line with the plan and reason as its note', () => {
     const [line] = readyTradeLines([buy])
-    expect(line).toMatchObject({ price: 3711, title: 'Buy if reached', kind: 'readyLong' })
+    expect(line).toMatchObject({ price: 3711, title: 'Buy trigger', kind: 'readyLong' })
     expect(line.note).toBe(
       'Buy at 3711.0 · stop 3703.0 · targets 3721.0 / 3729.0. Break above yesterday high.',
     )
