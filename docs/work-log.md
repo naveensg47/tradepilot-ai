@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0076 |
-| Flyway migration | V43 |
+| ADR | 0081 |
+| Flyway migration | V44 |
 
-_Checked against `master` on 2026-12-16 after #113; Claude holds ADR 0075 and V42 (branch `claude/project-thread-7ganjo`)._
+_Checked against `master` and open PRs on 2026-12-17: ADR 0076-0077 are in #120/#121, V43 in #128; Claude holds ADR 0078-0080 (no migration) for the 2026-12-17 daily ideas._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -34,12 +34,13 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, this PR |
+| Claude | `backend/news-flow-game-plan`, `frontend/news-flow-game-plan` | 2026-12-17 daily ideas: after-the-news setup, buyers vs sellers meter, morning game plan | 0078-0080 | none | in progress |
 
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, #119 |
 | 2026-12-16 | ChatGPT | Sprint 01.1 post-merge validation tests (857 backend, 222 frontend); evidence PR #114 closed unmerged (duplicate report, kept in project files) | #113 |
 | 2026-12-16 | Claude | Good-day protection, swing trail and opening bell (ADR-0072–0074, V41) | #111, #112 |
 | 2026-12-16 | ChatGPT, fixes by Claude | Sprint 01: designated exchange owner + start-up check (ADR-0068), verified panic closure + kill gate (ADR-0069), one identity per browser session (ADR-0070), owner-only private review inputs (ADR-0071). No migration. | #107, #108, #109, #110 |

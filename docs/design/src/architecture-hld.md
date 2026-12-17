@@ -349,6 +349,7 @@ The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014
 | Opportunity pipeline (agreed 2026-12-14, ADR-0063) | A measure: execution quality, opportunity funnel, replay of stored trade maps on real-market 1m candles. B execution reliability. C 1m event detection and one opportunity ledger. D shadow sources promoted by evidence. E missed-entry re-arm on retest. F calibration. Each later phase needs its own ADR and agreement. | A in progress (reports only, no trading change); B-F proposed |
 | Daily ideas of 2026-12-15 (approved by Naveen) | Size by setup quality (A+ full risk, weaker half); chart picture with Telegram trade alerts (entry, stop, TP1-3, exit, the AI's reason); replay any past day on the chart at 10x with plans, triggers, entries and exits. | Built (ADR-0064, ADR-0065, ADR-0066) |
 | Daily ideas of 2026-12-16 (approved by Naveen) | Opening-bell setup (15-minute opening range at the London and New York opens; a breakout or fake-out makes the AI read at once); protect a good day (half size, or stop, once the day is up 2%); trail the stop under each new 5-minute swing point after target 1. | Built (ADR-0074, ADR-0072, ADR-0073) |
+| Daily ideas of 2026-12-17 (approved by Naveen) | After-the-news setup (once the first 5-minute spike after big news settles, the AI reads at once for the follow-through or the reversal); buyers vs sellers meter from the real market's trades (no entry while the other side is in control); morning game plan before the London open (lean, key prices, news times and opens) on Home and Telegram. | Built (ADR-0078, ADR-0079, ADR-0080) |
 
 ## Go-live gate
 
@@ -438,4 +439,7 @@ Each ADR in `docs/adr/` records the context, the alternatives and the consequenc
 | Opening range | High and low of the first 15 minutes after the London (08:00) or New York (09:30) open; a strong close beyond it is a breakout, a poke beyond and a close back inside is a fake-out (ADR-0074) |
 | Protect a good day | Once today's banked profit reaches a share of the balance (2% by default), the rest of the day trades at half size, or stops if the trader chooses (ADR-0072) |
 | Swing trail | After target 1 the stop sits just beyond the newest 5-minute swing low (swing high on a short) and only ever tightens (ADR-0073) |
+| News spike | The 5-minute candle a high-impact release comes out in, if at least 1.5 times the usual candle; a strong close beyond it is the follow-through, a strong close back past its start the reversal (ADR-0078) |
+| Buyers vs sellers | The share of the last 3 minutes' real-market volume where the buyer, or the seller, crossed the spread; 60% or more puts that side in control (ADR-0079) |
+| Game plan | The AI's plan written before the London open: per market a lean, key prices and what it will look for if price rises or falls, next to the day's news times and opens (ADR-0080) |
 | Shared risk cap | Open trades on markets whose hourly moves over 72 h correlate 0.5 or more, pointing the same way through that link, count as one bet and may risk together at most 1.5 times the per-trade risk; the newer trade is sized down (ADR-0062) |
