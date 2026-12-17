@@ -20,7 +20,8 @@ public record RadarReading(
     List<RadarFrame> frames,
     List<RadarSetup> setups,
     boolean mixed,
-    boolean complete) {
+    boolean complete,
+    HourRange range) {
 
   /** Copies the lists. */
   public RadarReading {

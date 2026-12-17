@@ -212,7 +212,8 @@ class MarketRadarTest {
   @Test
   void servesTheCacheWhileFreshAndNothingWhenOff() {
     readerSees(read(null, null, 0), read(null, null, 0), read(null, null, 0));
-    radar.reading("XAUTUSD");
+    java.util.stream.IntStream.range(0, 16).parallel().forEach(i -> radar.reading("XAUTUSD"));
+    verify(feed, times(1)).candles(eq("XAUTUSD"), eq(Timeframe.M5), any(), any());
     radar.reading("XAUTUSD");
     verify(feed, times(1)).candles(eq("XAUTUSD"), eq(Timeframe.M1), any(), any());
 

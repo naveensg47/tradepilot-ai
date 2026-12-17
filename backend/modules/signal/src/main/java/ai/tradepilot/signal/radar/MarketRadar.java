@@ -90,14 +90,16 @@ public class MarketRadar {
    * @return the reading
    */
   public RadarReading reading(String symbol) {
-    Instant now = clock.instant();
-    RadarReading cached = cache.get(symbol);
-    if (cached != null && cached.at().plus(settings.cacheFor()).isAfter(now)) {
-      return cached;
-    }
-    RadarReading fresh = read(symbol, now);
-    cache.put(symbol, fresh);
-    return fresh;
+    return cache.compute(
+        symbol,
+        (key, cached) -> {
+          Instant now = clock.instant();
+          if (cached != null
+              && !cached.at().isAfter(now)
+              && cached.at().plus(settings.cacheFor()).isAfter(now)
+              && Timeframe.M1.floor(cached.at()).equals(Timeframe.M1.floor(now))) return cached;
+          return read(key, now);
+        });
   }
 
   /**
@@ -131,10 +133,12 @@ public class MarketRadar {
       frames.add(frame(Timeframe.M3, three.bars(), threeGaps, reads));
     }
 
+    HourRange range = null;
     List<Candle> fives = load(symbol, Timeframe.M5, fiveFrom, now);
     if (fives == null) {
       frames.add(unloaded(Timeframe.M5));
     } else {
+      range = HourRange.measure(symbol, fives, now);
       List<Candle> closedFives = closed(fives, now);
       frames.add(
           frame(Timeframe.M5, closedFives, gaps(closedFives, Timeframe.M5, fiveFrom, now), reads));
@@ -145,7 +149,7 @@ public class MarketRadar {
     setups.forEach(s -> directions.add(s.direction()));
     boolean complete = frames.stream().allMatch(f -> f.missing().isEmpty());
     RadarReading reading =
-        new RadarReading(symbol, now, frames, setups, directions.size() > 1, complete);
+        new RadarReading(symbol, now, frames, setups, directions.size() > 1, complete, range);
     log.debug(
         "Radar {}: {} setup(s), mixed={}, complete={}",
         symbol,

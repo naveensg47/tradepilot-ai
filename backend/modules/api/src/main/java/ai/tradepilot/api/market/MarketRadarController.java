@@ -56,7 +56,8 @@ public class MarketRadarController {
       List<FrameView> frames,
       List<SetupView> setups,
       boolean mixed,
-      boolean complete) {
+      boolean complete,
+      ai.tradepilot.signal.radar.HourRange range) {
 
     /** Converts a reading. */
     static RadarView from(RadarReading r) {
@@ -66,7 +67,8 @@ public class MarketRadarController {
           r.frames().stream().map(FrameView::from).toList(),
           r.setups().stream().map(SetupView::from).toList(),
           r.mixed(),
-          r.complete());
+          r.complete(),
+          r.range());
     }
   }
 
