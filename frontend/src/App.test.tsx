@@ -732,6 +732,25 @@ function api(url: string, init?: RequestInit): Response {
   }
   if (url === '/api/v1/adopted-strategies') return ok(adoptedNow)
   if (url === '/api/v1/signals/styles') return ok(STYLES)
+  if (url === '/api/v1/signals/policy') {
+    return ok({
+      aiReads: {
+        enabled: true,
+        symbols: ['XAUTUSD'],
+        everyMinutes: 15,
+        fastEveryMinutes: 10,
+        fastWindows: ['London open'],
+        everyMinutesBySymbol: {},
+      },
+      setupQuality: {
+        enabled: true,
+        minConviction: 4,
+        minScore: 75,
+        needBigPicture: true,
+        standardSharePct: 40,
+      },
+    })
+  }
   if (url === '/api/v1/signals/styles/XAUTUSD') {
     const { style } = JSON.parse(String(init?.body)) as { style: 'SWING' }
     return ok({
@@ -949,6 +968,10 @@ describe('App', () => {
       'Aims for 200 points first',
     )
     expect(screen.getByText(/Spent today: \$0\.40/)).toBeInTheDocument()
+    expect(await screen.findByText('Standard setups risk 40% of it.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Gold: every 15 minutes, every 10 minutes in London open.'),
+    ).toBeInTheDocument()
     const gold = screen.getByRole('radiogroup', { name: /Gold.*trading style/ })
     await user.click(within(gold).getByRole('radio', { name: /Swing/ }))
     expect(await within(gold).findByRole('radio', { name: /Swing/, checked: true })).toBeVisible()

@@ -1,10 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/http'
-import { chooseTradingStyle, fetchTargetCheck, fetchTradingStyles } from '../api/signalsApi'
+import {
+  chooseTradingStyle,
+  fetchSignalPolicy,
+  fetchTargetCheck,
+  fetchTradingStyles,
+} from '../api/signalsApi'
 import type { StyleRow, TargetCheck, TradingStyle, TradingStyles } from '../api/signalsTypes'
 import { SettingsTabs } from '../components/SettingsTabs'
 import { assetName } from '../lib/decisions'
+import { cadenceLines, sizingLines } from '../lib/signalPolicy'
 import {
   bestRow,
   dollars,
@@ -43,10 +49,39 @@ export function SignalSettingsPage() {
       {styles.data && (
         <>
           <TradingStylesSection view={styles.data} />
+          <PolicySection />
           <TargetCheckSection symbols={styles.data.instruments.map((r) => r.symbol)} />
         </>
       )}
     </div>
+  )
+}
+
+/**
+ * The policy in effect (U11), read only: how often the AI reads each market and how setup quality
+ * sizes a trade, from the server's settings, so nothing here is assumed.
+ */
+function PolicySection() {
+  const policy = useQuery({ queryKey: ['signals', 'policy'], queryFn: fetchSignalPolicy })
+  if (policy.isPending) return null
+  if (policy.isError) {
+    return <p className="text-sm text-rose-300">Could not load the AI and sizing policy.</p>
+  }
+  return (
+    <section aria-label="AI reads and sizing" className="space-y-2">
+      <h2 className="text-lg font-semibold">AI reads and sizing</h2>
+      <p className="text-xs text-slate-400">
+        In effect now. Read only: these come from the server's settings file.
+      </p>
+      <ul className="list-disc space-y-1 pl-5 text-sm text-slate-300">
+        {cadenceLines(policy.data, (s) => assetName(s)).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+        {sizingLines(policy.data).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

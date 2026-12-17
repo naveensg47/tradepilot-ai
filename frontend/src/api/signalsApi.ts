@@ -1,11 +1,22 @@
 import { getAuthJson, requestJson } from './http'
-import type { LiveAnalysis, TargetCheck, TradingStyle, TradingStyles } from './signalsTypes'
+import type {
+  LiveAnalysis,
+  SignalPolicy,
+  TargetCheck,
+  TradingStyle,
+  TradingStyles,
+} from './signalsTypes'
 
 const SIGNALS_API = '/api/v1/signals'
 
 /** The trading styles and every instrument's choice (ADR-0029). */
 export function fetchTradingStyles(): Promise<TradingStyles> {
   return getAuthJson<TradingStyles>(`${SIGNALS_API}/styles`)
+}
+
+/** The signal policy in effect (U11): AI read cadence and setup-quality sizing. Read only. */
+export function fetchSignalPolicy(): Promise<SignalPolicy> {
+  return getAuthJson<SignalPolicy>(`${SIGNALS_API}/policy`)
 }
 
 /**
