@@ -51,7 +51,7 @@ or enable exchange trading.
 | R05 | Execution capacity and protection | MERGED (IR-01 merged; #121 fence; #131 partial entry) | R01 R04 | Partly filled resting entry recorded and must have its stop; PLACING/UNCONFIRMED already reconciled before any retry and V42 blocks a second live trade |
 | R06 | Fill accounting | MERGED (#132) | R05 | Orders de-duplicated, exit fees pro-rated, short history marks the result provisional; history paging is a follow-up |
 | R07 | Durable observations and triggers | MERGED (#133) | R00 | Fired ready trade never checked gets one "not acted on" note; never re-fired (stale price) |
-| R08 | Replay ordering and close coverage | NOT STARTED | R07 | |
+| R08 | Replay ordering and close coverage | PR OPEN (backend/late-candle-closes + frontend label; ADR-0081) | R07 | Scoped from the short description (Phase 6 IDs H2 A4 M4 F01 unavailable; Naveen said go on 2026-12-17). A close seen >90 s late stores a LATE_CLOSE skip: no AI read, ready trade or re-entry from old prices; all sizes stored before any close is announced, shortest first; replays read once |
 | R09 | Paper precision and scorecard | NOT STARTED | R08 R06 | |
 | R10 | Mode-aware reporting | NOT STARTED | R06 R08 R09 | Shares the IR-17 decision |
 | R11 | Missed-opportunity attribution | NOT STARTED | R10 | ADR-0063 funnel exists; extend |
@@ -69,8 +69,9 @@ or enable exchange trading.
 1. Merged 2026-12-17 with Naveen's go-ahead: #115/#116, #118, #120-#133. Combined master tested
    before the merges: backend 930/930, frontend 232/232 (vitest), tsc, oxlint, prettier clean.
 2. R-thread next: R08 replay ordering and close coverage, then R09 paper precision.
-   BLOCKED on input: R08-R12 cite Phase 6 IDs (H2 A4 M4 F01, M1 A7, H4 F10, D1 F11, A3 A12
-   F12) whose definitions are in the Phase 6 roadmap CSV, which is not in the repo or project
-   files. Asked Naveen for it on 2026-12-16; IR-16 waits for R12.
+   R08-R12 cite Phase 6 IDs (H2 A4 M4 F01, M1 A7, H4 F10, D1 F11, A3 A12 F12) whose CSV is not
+   available; on 2026-12-17 Naveen said to carry on, so each is scoped from the requirement
+   document's short description and acceptance line, with the assumptions written in its row and
+   ADR. IR-16 waits for R12.
 3. Migrations: V43 merged (#128); next free V44. Durable Telegram receipts (IR-07) and a widened setup-grade
    constraint (IR-08) are candidate follow-ups that need one.
