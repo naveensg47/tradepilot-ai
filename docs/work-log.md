@@ -21,12 +21,12 @@ your own PR.
 
 ## Next free numbers
 
-Local claim · ChatGPT · chore/decision-attribution · offline gate attribution and paired shadow tests. No migration or new ADR. Coordinate with #168 and #169.
+Local claim · ChatGPT · chore/decision-attribution · offline gate attribution and paired shadow tests. Paired replay on backend/retest-study reserves ADR 0091 and V49 (unused). Coordinate with #168 and #169.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0091 |
-| Flyway migration | V49 |
+| ADR | 0092 |
+| Flyway migration | V50 |
 
 _Checked against `master` on 2026-12-17 after #165 (ADR 0088, V46)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
