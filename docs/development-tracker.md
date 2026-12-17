@@ -58,7 +58,7 @@ or enable exchange trading.
 | R12 | Research integrity | MERGED (#140) | R04 R08 R09 | Scoped from the short description (A3 A12 F12 unavailable). Training figures count only trades closed by the cutoff; research daily loss counts the net day like live (parity fixture vs DisciplineRules); results stamped research-v2. Keep ADR-0067. Good day / swing / opening bell parity is IR-16 |
 | R13 | Notifications and settings surfaces | MERGED (#147, #148; ADR-0084, V44) | R01 R02 | Scoped from the short description (A9 F20 U12 U15 unavailable). Receipts and tries stored per retried feed row (no text, chat id or token); photo fallback unchanged; alert switches and test message for the alert account only (403 otherwise, fails closed when unclear); set-up shown as yes/no. Commands already private-chat only (ADR-0051) |
 | R14 | Authorized strategy experiments | NOT STARTED | R01 R12 R10 | |
-| R15 | Multi-timeframe market radar (1m/3m/5m) | NOT STARTED | R08 R11 | |
+| R15 | Multi-timeframe market radar (1m/3m/5m) | PR OPEN (backend; ADR-0086, no migration) | R08 R11 | Scoped from the short description. Information only (no AI, no orders). 1m/5m loaded on demand from the analysis feed (not ingested); forming candles dropped; 3m built only from all three UTC-aligned minutes, skipped buckets listed; each setup once with its sizes; mixed sides flagged; `GET /api/v1/market/radar`. Panel is U03 |
 | R16 | Bounded AI and experiments | NOT STARTED | R15 R14 R11 R03 | |
 | R17 | Replay and learning extensions | NOT STARTED | R16 R03 R10 | Reuse ADR-0066 |
 | R18 | Terminal integration (U01-U15) | NOT STARTED | R11 R13 R17 R02 | |
