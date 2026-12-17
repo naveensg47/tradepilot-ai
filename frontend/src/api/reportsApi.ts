@@ -1,5 +1,6 @@
 import { getAuthJson, requestJson } from './http'
 import type {
+  CloseTrace,
   ExecutionQualityReport,
   GoLiveReadiness,
   MapReplayReport,
@@ -76,4 +77,16 @@ export function runMapReplay(days: number): Promise<MapReplayReport> {
 export function fetchDayReplay(symbol: string, date: string): Promise<DayReplay> {
   const query = new URLSearchParams({ symbol, date })
   return getAuthJson<DayReplay>(`${REPORTS_API}/day-replay?${query}`)
+}
+
+/**
+ * What became of each recent candle close (R11, ADR-0082): the read and every idea it armed.
+ *
+ * @param hours how many hours back, 1 to 72
+ * @param symbol instrument, or null for all
+ */
+export function fetchCloseTrace(hours: number, symbol: string | null): Promise<CloseTrace[]> {
+  const params = new URLSearchParams({ hours: String(hours) })
+  if (symbol) params.set('symbol', symbol)
+  return getAuthJson<CloseTrace[]>(`${REPORTS_API}/close-trace?${params.toString()}`)
 }

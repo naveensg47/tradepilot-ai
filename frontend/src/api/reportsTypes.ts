@@ -253,3 +253,46 @@ export interface MapReplayReport {
   timeStopMinutes: number
   maxHoldHours: number
 }
+
+/** Where one path from a candle close ended (R11, ADR-0082). */
+export type CloseStage =
+  | 'NOT_READ'
+  | 'PASSED'
+  | 'READ_FAILED'
+  | 'WAITING'
+  | 'EXPIRED'
+  | 'REPLACED'
+  | 'NOT_CHECKED'
+  | 'PAPER'
+  | 'VETOED'
+  | 'SEND_FAILED'
+  | 'SENT'
+  | 'NOT_FILLED'
+  | 'FILLED'
+
+/** One path from a close: its own read, or a trade-map idea it armed. */
+export interface CloseTracePath {
+  kind: 'READ' | 'IDEA'
+  ideaId: number | null
+  stage: CloseStage
+  /** Reason code, veto codes (comma separated) or plain detail. */
+  reason: string | null
+  /** Seconds from the candle close to this stage, or null when unknown or still waiting. */
+  secondsFromClose: number | null
+}
+
+/** What became of one candle close (R11, ADR-0082). */
+export interface CloseTrace {
+  decisionId: number
+  symbol: string
+  timeframe: string
+  closedAt: string
+  decidedAt: string
+  /** Seconds from the close to the stored read. */
+  readSeconds: number
+  aiLatencyMs: number | null
+  /** SIGNAL or the skip reason code. */
+  result: string
+  detail: string | null
+  paths: CloseTracePath[]
+}

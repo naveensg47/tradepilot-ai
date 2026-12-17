@@ -7,6 +7,7 @@ import type {
   PerformanceReport,
   ReportPeriod,
 } from '../api/reportsTypes'
+import { CloseTraceSection } from '../components/CloseTraceSection'
 import { ExecutionQualitySection } from '../components/ExecutionQualitySection'
 import { MapReplaySection } from '../components/MapReplaySection'
 import { OpportunityFunnelSection } from '../components/OpportunityFunnelSection'
@@ -67,6 +68,7 @@ export function ReportsPage() {
       {report.data && <Performance report={report.data} />}
       {goLive.data && <GoLive readiness={goLive.data} />}
       <OpportunityFunnelSection period={period} />
+      <CloseTraceSection />
       <ExecutionQualitySection period={period} />
       <MapReplaySection />
       <WhatIfSection />
