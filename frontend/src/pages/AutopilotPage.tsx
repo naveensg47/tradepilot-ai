@@ -8,6 +8,7 @@ import { MorningReportCard } from '../components/MorningReportCard'
 import { OpeningBellCard } from '../components/OpeningBellCard'
 import { ScorecardCard } from '../components/ScorecardCard'
 import { WhyNoTradesCard } from '../components/WhyNoTradesCard'
+import { blockLabel } from '../lib/vetoes'
 import { ApiError } from '../api/http'
 import { ScoreBadge } from '../components/ScoreBadge'
 import { SectionHeader } from '../components/SectionHeader'
@@ -140,9 +141,7 @@ function StatusHero({ status }: { status: AutopilotStatus }) {
         )}
         <div className="flex flex-wrap gap-2 pt-1 text-xs">
           <span className="rounded-full bg-slate-950/50 px-2.5 py-1 text-slate-300 ring-1 ring-slate-700/60">
-            {status.mode === 'EXCHANGE'
-              ? 'Orders go to the Delta testnet'
-              : 'Practice: no orders sent'}
+            {status.mode === 'EXCHANGE' ? 'Orders go to Delta' : 'Practice: no orders sent'}
           </span>
           <PricesChip status={status} />
         </div>
@@ -337,7 +336,7 @@ function CheckRow({ check, now }: { check: PreTradeCheck; now: number }) {
             ? check.mode === 'EXCHANGE'
               ? 'Sent to Delta'
               : 'Taken (practice)'
-            : 'Blocked'}
+            : blockLabel(check.vetoes.map((v) => v.code))}
         </span>
         {check.taken && <SetupGradeBadge grade={check.setupGrade} riskPct={check.riskPct} />}
         <span className="ml-auto text-xs text-slate-500">{formatAge(check.checkedAt, now)}</span>

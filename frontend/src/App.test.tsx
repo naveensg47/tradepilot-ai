@@ -906,7 +906,7 @@ describe('App', () => {
       '100',
     )
     expect(await screen.findByText('Score 55 is below your minimum of 60.')).toBeInTheDocument()
-    expect(screen.getByText('Blocked')).toBeInTheDocument()
+    expect(screen.getByText('Blocked by your limits')).toBeInTheDocument()
   })
 
   it('says why the autopilot has been quiet and what to fix first', async () => {
