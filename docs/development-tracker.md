@@ -33,7 +33,7 @@ Owners: **R-thread** = the Claude thread "Build the development requirements roa
 | IR-09 | LOW | Day-replay decimal contract | MERGED | R-thread | none | backend/replay-decimal-contract #126 | Sprint 00 B00-18; DayTradeJsonTest 2/2, ReportsFlowIT 2/2, backend 863/863 | Schema, types and fixtures agree |
 | IR-11 | MEDIUM | Truthful opening-bell status | IN PROGRESS | V-thread, wording merged in #119 | none | See #119 | Persisting each stage separately (detection, AI request, decision, veto, submit, fill) is a follow-up | Exhausted budget never shows "AI asked" |
 | IR-20 | LOW | Evidence consistency (work log vs migrations) | IN PROGRESS | V-thread updates the #113 rows | none | | V37-V40 burned | Work log matches `db/migration` |
-| IR-16 | MEDIUM | Policy parity research/paper/exchange (Sprint 03) | NOT STARTED | R-thread | R12 | | Keep ADR-0067 | Same data and costs compared |
+| IR-16 | MEDIUM | Policy parity research/paper/exchange (Sprint 03) | MERGED (#146) | R-thread | R12 | | ADR-0083 matrix (documentation only; no rule changed). Owner choices listed: good day in research, swing trail in backtest/map replay, paper fees | Same data and costs compared |
 
 ## Roadmap packages (spec section 4)
 
@@ -56,7 +56,7 @@ or enable exchange trading.
 | R10 | Mode-aware reporting | MERGED (#141, #142) | R06 R08 R09 | Scoped from the short description (H4 F10 U02 U08 unavailable). Reports carry the account mode; paper mode with no orders = "not applicable", not 0; unknown fees counted as unknown; entries filled from earlier orders linked, not recounted. Paper results stay in the scorecard |
 | R11 | Missed-opportunity attribution | MERGED (#143, #144) | R10 | ADR-0082 close trace, read-only, `GET /api/v1/reports/close-trace`. Assumption (Phase 6 file not available): "per-close stages" means the close's read plus each idea it armed; latency is seconds from close to read/check/send/fill plus AI time. Tests: CloseTraceAssemblerTest (14), CloseTraceIT, ReportsFlowIT |
 | R12 | Research integrity | MERGED (#140) | R04 R08 R09 | Scoped from the short description (A3 A12 F12 unavailable). Training figures count only trades closed by the cutoff; research daily loss counts the net day like live (parity fixture vs DisciplineRules); results stamped research-v2. Keep ADR-0067. Good day / swing / opening bell parity is IR-16 |
-| R13 | Notifications and settings surfaces | NOT STARTED | R01 R02 | With IR-06/07 |
+| R13 | Notifications and settings surfaces | MERGED (#147, #148; ADR-0084, V44) | R01 R02 | Scoped from the short description (A9 F20 U12 U15 unavailable). Receipts and tries stored per retried feed row (no text, chat id or token); photo fallback unchanged; alert switches and test message for the alert account only (403 otherwise, fails closed when unclear); set-up shown as yes/no. Commands already private-chat only (ADR-0051) |
 | R14 | Authorized strategy experiments | PR OPEN (backend/adoption-record; ADR-0085, V45) | R01 R12 R10 | Scoped from the short description (A11 F13 F14 U07 unavailable). Append-only adoption record with actor/search/rules version/reason; research cannot reach the exchange (test). Promotion authority (auto-adapt on, or approve first, or shadow) is on Naveen\'s decision card; built the recommended "keep auto-switch, record every switch" |
 | R15 | Multi-timeframe market radar (1m/3m/5m) | NOT STARTED | R08 R11 | |
 | R16 | Bounded AI and experiments | NOT STARTED | R15 R14 R11 R03 | |
@@ -71,6 +71,6 @@ or enable exchange trading.
 2. R08-R12 cite Phase 6 IDs (H2 A4 M4 F01, M1 A7, H4 F10, D1 F11, A3 A12 F12) whose CSV is not
    available; on 2026-12-17 Naveen said to carry on, so each was scoped from the requirement
    document's short description and acceptance line, with the assumptions in its row and ADR.
-3. R-thread next: IR-16 policy parity (research/paper/exchange), then R13-R19, then U01-U15.
+3. R-thread next: R13-R19, then U01-U15 (IR-16 documented in ADR-0083).
 4. Migrations: V43 merged (#128); next free V44. Durable Telegram receipts (IR-07) and a widened
    setup-grade constraint (IR-08) are candidate follow-ups that need one.
