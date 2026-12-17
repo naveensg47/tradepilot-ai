@@ -19,6 +19,8 @@ your own PR.
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
+ChatGPT · chore/reward-evidence · offline reward qualification study · no migration or ADR · in progress.
+
 ## Next free numbers
 
 | Item | Next free |
