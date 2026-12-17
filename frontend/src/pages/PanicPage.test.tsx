@@ -137,4 +137,49 @@ describe('PanicPage', () => {
     expect(kill).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Closed: XAUTUSD long 3 contracts.')).toBeTruthy()
   })
+
+  it('shows unknown, not zero, when Delta cannot be read (U13)', async () => {
+    vi.spyOn(api, 'fetchExchangeAccount').mockRejectedValue(new Error('503'))
+    renderPage()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10)
+    })
+
+    expect(screen.getAllByText('Unknown')).toHaveLength(2)
+    expect(screen.queryByText('0')).toBeNull()
+    expect(screen.getByText(/Delta: unknown/)).toBeTruthy()
+    expect(screen.getByText(/Exposure is unknown/)).toBeTruthy()
+  })
+
+  it('confirms nothing is open only from a fresh Delta read after the press', async () => {
+    vi.spyOn(api, 'pressKillSwitch').mockResolvedValue({
+      killedAt: '2026-12-14T10:00:05Z',
+      closedPositions: ['XAUTUSD long 3 contracts'],
+      cancelledOrders: ['XAUTUSD order 1'],
+      failures: [],
+      resumeInfo: 'Trading stays off.',
+    })
+    renderPage()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10)
+    })
+    vi.spyOn(api, 'fetchExchangeAccount').mockResolvedValue({
+      ...account,
+      fetchedAt: '2026-12-14T10:00:07Z',
+      positions: [],
+      orders: [],
+    })
+    const button = screen.getByRole('button', { name: /hold for 2 seconds/i })
+    fireEvent.pointerDown(button, { button: 0 })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2100)
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+
+    expect(
+      screen.getByText('Confirmed: Delta shows no open trades and no waiting orders.'),
+    ).toBeTruthy()
+  })
 })

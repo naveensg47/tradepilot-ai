@@ -1,4 +1,4 @@
-import type { ExchangePosition } from '../api/autopilotTypes'
+import type { ExchangeAccount, ExchangePosition, KillSummary } from '../api/autopilotTypes'
 
 /**
  * Pure helpers for the phone Panic page (ADR-0051). The page shows what is open first, so the
@@ -56,4 +56,69 @@ export function panicQuestion(positions: number, orders: number): string {
   const sentence =
     parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
   return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}?`
+}
+
+/** What is open on Delta, or that it is not known (U13: an unreadable exchange is never "0"). */
+export type Exposure =
+  { known: true; positions: number; orders: number } | { known: false; reason: string }
+
+/**
+ * What the page may claim is open on Delta.
+ *
+ * @param account the last account read, if any
+ * @param failed true when the last read failed outright
+ */
+export function exposureOf(account: ExchangeAccount | undefined, failed: boolean): Exposure {
+  if (account?.error) return { known: false, reason: account.error }
+  if (failed || account == null) return { known: false, reason: 'Could not read Delta.' }
+  return { known: true, positions: account.positions.length, orders: account.orders.length }
+}
+
+/**
+ * The account's network in plain words; unknown until Delta has been read.
+ *
+ * @param account the last account read, if any
+ */
+export function networkLabel(account: ExchangeAccount | undefined): string {
+  if (account == null || account.error) return 'Delta: unknown'
+  return account.testnet ? 'TESTNET' : 'REAL MONEY'
+}
+
+/** Where things stand after the panic button: CHECKING until Delta is read again. */
+export type AfterPanicState = 'CHECKING' | 'FLAT' | 'STILL_OPEN' | 'UNKNOWN'
+
+/**
+ * Where things stand after the panic button was pressed. "Nothing open" is only claimed from a
+ * clean Delta read taken after the press; a failed read is "unknown", never flat.
+ *
+ * @param summary what the kill switch reported
+ * @param account the latest account read, if any
+ * @param failed true when the latest read failed outright
+ */
+export function afterPanic(
+  summary: KillSummary,
+  account: ExchangeAccount | undefined,
+  failed: boolean,
+): { state: AfterPanicState; text: string } {
+  if (failed || account?.error) {
+    return {
+      state: 'UNKNOWN',
+      text: 'Could not read Delta to confirm. Check the Delta app before assuming you are out.',
+    }
+  }
+  if (account == null || Date.parse(account.fetchedAt) < Date.parse(summary.killedAt)) {
+    return { state: 'CHECKING', text: 'Checking Delta to confirm…' }
+  }
+  const positions = account.positions.length
+  const orders = account.orders.length
+  if (positions === 0 && orders === 0) {
+    return { state: 'FLAT', text: 'Confirmed: Delta shows no open trades and no waiting orders.' }
+  }
+  const parts: string[] = []
+  if (positions > 0) parts.push(`${positions} ${positions === 1 ? 'trade' : 'trades'}`)
+  if (orders > 0) parts.push(`${orders} ${orders === 1 ? 'order' : 'orders'}`)
+  return {
+    state: 'STILL_OPEN',
+    text: `Not out yet: Delta still shows ${parts.join(' and ')} open. Close them in the Delta app.`,
+  }
 }
