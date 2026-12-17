@@ -78,6 +78,12 @@ export function ReportsPage() {
 function Performance({ report }: { report: PerformanceReport }) {
   return (
     <>
+      {report.mode === 'PAPER' && (
+        <p className="rounded-lg bg-sky-500/10 p-3 text-sm text-sky-200">
+          You are in paper mode: these numbers are trades sent to Delta only. Paper results are in
+          Calls and results.
+        </p>
+      )}
       <p className="text-lg">
         <span className={moneyTone(report.netPnl)}>{formatSignedUsd(report.netPnl)}</span>{' '}
         <span className="text-slate-300">{headline(report)}</span>
@@ -132,7 +138,11 @@ function Performance({ report }: { report: PerformanceReport }) {
         <Tile
           label="Fees paid"
           value={formatSignedUsd(-report.fees)}
-          note="Already in every number"
+          note={
+            (report.feesUnknown ?? 0) > 0
+              ? `Not known for ${report.feesUnknown} trade${report.feesUnknown === 1 ? '' : 's'}`
+              : 'Already in every number'
+          }
         />
       </section>
       {report.equityCurve.length > 1 && <EquityCurve report={report} />}

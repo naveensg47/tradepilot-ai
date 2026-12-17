@@ -33,10 +33,29 @@ export function ExecutionQualitySection({ period }: { period: ReportPeriod }) {
   )
 }
 
+/** Plain note for entries filled now from orders sent in an earlier period (R10). */
+function earlierText(count: number): string {
+  return `${count} ${count === 1 ? 'entry' : 'entries'} sent before this period filled during it; ${count === 1 ? 'it counts' : 'they count'} in the period ${count === 1 ? 'it was' : 'they were'} sent.`
+}
+
 /** Tiles, tables and reasons. */
 function ExecutionBody({ report }: { report: ExecutionQualityReport }) {
+  if (report.ordersApplicable === false) {
+    return (
+      <p className="text-sm text-slate-400">
+        Not applicable: in paper mode the autopilot sends no orders to Delta. Paper results are in
+        Calls and results.
+      </p>
+    )
+  }
+  const earlier = report.filledFromEarlier ?? 0
   if (report.sent === 0) {
-    return <p className="text-sm text-slate-400">No orders sent in this period yet.</p>
+    return (
+      <p className="text-sm text-slate-400">
+        No orders sent in this period yet.
+        {earlier > 0 && ` ${earlierText(earlier)}`}
+      </p>
+    )
   }
   return (
     <div className="space-y-4">
@@ -66,7 +85,10 @@ function ExecutionBody({ report }: { report: ExecutionQualityReport }) {
         Fees paid {formatSignedUsd(-report.totalFees)}
         {report.averageFeesR !== null &&
           `, about ${(report.averageFeesR * 100).toFixed(0)}% of the money each trade risked`}
+        {(report.feesUnknown ?? 0) > 0 &&
+          ` (fees unknown for ${report.feesUnknown} closed trade${report.feesUnknown === 1 ? '' : 's'}, not counted as zero)`}
         . Price vs. plan is in R (1 R = the planned risk); below zero means fills cost money.
+        {earlier > 0 && ` ${earlierText(earlier)}`}
       </p>
       <LineTable title="By instrument" lines={report.bySymbol} />
       <LineTable title="By how the trade started" lines={report.bySource} />
