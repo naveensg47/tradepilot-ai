@@ -24,7 +24,7 @@ export function describeFeed(
   }
   switch (status.state) {
     case 'CONNECTED':
-      return { label: 'Live', dot: 'bg-emerald-500', pulse: true }
+      return { label: 'Prices live', dot: 'bg-emerald-500', pulse: true }
     case 'CONNECTING':
       return { label: 'Connecting to Delta', dot: 'bg-amber-400', pulse: true }
     case 'RECONNECTING':

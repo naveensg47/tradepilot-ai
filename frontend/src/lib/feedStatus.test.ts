@@ -16,7 +16,7 @@ describe('describeFeed', () => {
   })
 
   it('then reports the backend-to-Delta feed', () => {
-    expect(describeFeed(status('CONNECTED'), 'open').label).toBe('Live')
+    expect(describeFeed(status('CONNECTED'), 'open').label).toBe('Prices live')
     expect(describeFeed(status('RECONNECTING'), 'open').label).toBe('Reconnecting to Delta')
     expect(describeFeed(status('STOPPED'), 'open').label).toBe('Feed stopped')
   })
