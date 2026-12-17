@@ -142,4 +142,10 @@ describe('signalOutcome', () => {
       'The AI was offline, so no trade was considered.',
     )
   })
+
+  it('explains a late candle in plain words (R08)', () => {
+    expect(skipLabel({ skipReason: 'LATE_CLOSE', headline: null })).toBe(
+      'This candle came in late (after a restart or a slow feed), so its prices were old. It was not read; the next candle is.',
+    )
+  })
 })
