@@ -35,7 +35,9 @@ import org.springframework.stereotype.Component;
  * risk or a share of it. In paper mode the allowed check is a paper trade, as in Phase 2b.
  *
  * <p>Runs on the analysis thread that published the signal, right after it was stored, so the
- * decision-freshness rule measures the real delay from the candle close.
+ * decision-freshness rule measures the real delay from the candle close. Each account's check, its
+ * record and its order run under the account's {@link EntryLock} (ADR-0075), so two signals that
+ * arrive together never both see the same open trades.
  */
 @Component
 public class PreTradeCheckRunner {
@@ -51,6 +53,7 @@ public class PreTradeCheckRunner {
   private final Clock clock;
   private final SetupQualityRule quality;
   private final ExchangeSyncStatus sync;
+  private final EntryLock entryLock;
 
   /**
    * @param gate the discipline layer's pre-trade gate
@@ -62,6 +65,7 @@ public class PreTradeCheckRunner {
    * @param clock time source
    * @param quality grades each setup for its size (ADR-0064)
    * @param sync whether the exchange was checked clean since the last pass (ADR-0068)
+   * @param entryLock one entry at a time per account (ADR-0075)
    */
   public PreTradeCheckRunner(
       PreTradeGate gate,
@@ -72,8 +76,10 @@ public class PreTradeCheckRunner {
       BracketOrderPlacer placer,
       Clock clock,
       SetupQualityRule quality,
-      ExchangeSyncStatus sync) {
+      ExchangeSyncStatus sync,
+      EntryLock entryLock) {
     this.sync = sync;
+    this.entryLock = entryLock;
     this.gate = gate;
     this.engine = engine;
     this.checks = checks;
@@ -110,7 +116,11 @@ public class PreTradeCheckRunner {
             graded);
     for (DisciplineProfile account : engine.accounts()) {
       try {
-        check(d, request, account);
+        boolean ran = entryLock.runExclusive(account.userId(), () -> check(d, request, account));
+        if (!ran) {
+          log.warn(
+              "Decision {} {} not checked for user {}: busy", d.id(), d.symbol(), account.userId());
+        }
       } catch (RuntimeException e) {
         log.error(
             "Pre-trade check of decision {} failed for user {}; no trade",

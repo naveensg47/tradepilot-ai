@@ -31,6 +31,18 @@ describe('http client', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  it('drops a response whose body was read after a sign-out', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => {
+        session.clear()
+        return 'account A data'
+      },
+    } as unknown as Response)
+    await expect(getAuthJson('/private')).rejects.toThrow('Session changed')
+  })
+
   it('sends public requests without a token', async () => {
     fetchMock.mockResolvedValue(json(200, [1]))
     await expect(getJson('/api/v1/market/tickers')).resolves.toEqual([1])

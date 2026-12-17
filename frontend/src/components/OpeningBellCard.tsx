@@ -3,7 +3,7 @@ import { fetchOpeningBell } from '../api/autopilotApi'
 import type { OpeningBellOpen } from '../api/autopilotTypes'
 import { assetName } from '../lib/decisions'
 import { formatPrice } from '../lib/format'
-import { openStatusLine, setupLine } from '../lib/openingBell'
+import { openStatusLine, setupLine, waitingLabel } from '../lib/openingBell'
 import { SectionHeader } from './SectionHeader'
 
 /** Formats a price number the way the rest of the app shows prices. */
@@ -27,7 +27,8 @@ const PHASE_LABEL: Record<OpeningBellOpen['phase'], string> = {
 
 /**
  * The opening-bell card (ADR-0074): each instrument's London and New York opens today, the opening
- * range of their first 15 minutes, and any breakout or fake-out the AI was asked about. Times are
+ * range of their first 15 minutes, and any breakout or fake-out spotted and suggested to the AI
+ * (an AI read follows only when the day's AI budget allows). Times are
  * shown in the trader's own time zone.
  */
 export function OpeningBellCard() {
@@ -57,7 +58,7 @@ export function OpeningBellCard() {
                   {assetName(open.symbol)} · {open.session}
                 </span>
                 <span className={`rounded-full px-2 py-0.5 text-xs ${PHASE_CLASS[open.phase]}`}>
-                  {PHASE_LABEL[open.phase]}
+                  {open.phase === 'WAITING' ? waitingLabel(open) : PHASE_LABEL[open.phase]}
                 </span>
               </div>
               <p className="text-sm text-slate-300">{openStatusLine(open, price)}</p>
@@ -71,8 +72,8 @@ export function OpeningBellCard() {
         </ul>
       )}
       <p className="text-xs text-slate-500">
-        A suggestion for the AI, not a trade by itself: the AI decides, and every safety check still
-        applies.
+        A suggestion for the AI, not a trade by itself: the AI reads it when today&apos;s AI budget
+        allows, decides for itself, and every safety check still applies.
       </p>
     </section>
   )
