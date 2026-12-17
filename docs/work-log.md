@@ -23,6 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
+| ADR | 0078 (0076 held by `backend/mode-aware-good-day`) |
 | ADR | 0077 |
 | Flyway migration | V43 |
 
@@ -34,6 +35,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
+| Claude | backend/final-admission-fence | IR-14 final admission fence + IR-05 positive risk | 0077 | none | open |
 | ChatGPT | chore/sprint-01-1-validation | Post-merge safety validation and synthetic tests | none | none | open (PR #113) |
 | Claude | backend/telegram-delivery-receipts | IR-06/07 Unicode-safe captions, per-part Telegram delivery (ADR-0065 amendment) | none | none | open |
 | Claude | backend/truthful-setup-grade, frontend/truthful-setup-grade | IR-08 truthful setup grade (ADR-0064 amendment); tracker in docs/development-tracker.md | none | none | open |

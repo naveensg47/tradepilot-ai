@@ -125,6 +125,28 @@ public class BracketOrderPlacer {
    */
   public Optional<ManagedTrade> place(
       Decision decision, long checkId, UUID userId, BigDecimal riskPct, BigDecimal maxLeverage) {
+    return place(decision, checkId, userId, riskPct, maxLeverage, EntryFence.NONE);
+  }
+
+  /**
+   * Places the bracket order for one allowed signal and account, checking the approval once more
+   * right before sizing and sending (IR-14).
+   *
+   * @param decision the stored decision carrying the signal
+   * @param checkId the discipline check that allowed it
+   * @param userId account
+   * @param riskPct risk the check allowed, percent of equity
+   * @param maxLeverage the account's leverage cap
+   * @param fence the final admission fence; a blocker rejects the trade with its reason
+   * @return the trade as it stands after the attempt, or empty when this check already had a trade
+   */
+  public Optional<ManagedTrade> place(
+      Decision decision,
+      long checkId,
+      UUID userId,
+      BigDecimal riskPct,
+      BigDecimal maxLeverage,
+      EntryFence fence) {
     if (!owner.is(userId)) {
       log.warn("Exchange placement refused for non-owner {}", userId);
       return Optional.empty();
@@ -136,7 +158,7 @@ public class BracketOrderPlacer {
     AtomicReference<Optional<ManagedTrade>> result = new AtomicReference<>(Optional.empty());
     boolean sent =
         guard.runIfNotKilled(
-            userId, () -> result.set(send(decision, checkId, userId, riskPct, maxLeverage)));
+            userId, () -> result.set(send(decision, checkId, userId, riskPct, maxLeverage, fence)));
     if (!sent) {
       log.warn(
           "Kill switch is on for user {}: entry for decision {} not sent", userId, decision.id());
@@ -146,7 +168,12 @@ public class BracketOrderPlacer {
 
   /** Builds, stores and sends the bracket; runs under the kill gate (ADR-0069). */
   private Optional<ManagedTrade> send(
-      Decision decision, long checkId, UUID userId, BigDecimal riskPct, BigDecimal maxLeverage) {
+      Decision decision,
+      long checkId,
+      UUID userId,
+      BigDecimal riskPct,
+      BigDecimal maxLeverage,
+      EntryFence fence) {
     TradeSignal signal = decision.signal();
     Alignment alignment = align(decision);
     TradeLevels levels = signal.levels();
@@ -215,7 +242,7 @@ public class BracketOrderPlacer {
               .formatted(shift.toPlainString()),
           now);
     }
-    return Optional.of(send(saved.get(), maxLeverage));
+    return Optional.of(send(saved.get(), maxLeverage, fence));
   }
 
   /**
@@ -275,8 +302,11 @@ public class BracketOrderPlacer {
   record Alignment(BigDecimal shift, String problem) {}
 
   /** Runs the last checks, sizes and sends the order, and records the outcome. */
-  private ManagedTrade send(ManagedTrade trade, BigDecimal maxLeverage) {
+  private ManagedTrade send(ManagedTrade trade, BigDecimal maxLeverage, EntryFence fence) {
     Optional<String> blocker = lastCheck(trade);
+    if (blocker.isEmpty()) {
+      blocker = fenceBlocker(trade, fence);
+    }
     if (blocker.isPresent()) {
       return reject(trade, blocker.get());
     }
@@ -424,6 +454,22 @@ public class BracketOrderPlacer {
       }
     }
     return Optional.empty();
+  }
+
+  /**
+   * Runs the final admission fence (IR-14). A fence that fails to run blocks the order: an approval
+   * that cannot be confirmed is not sent.
+   */
+  private static Optional<String> fenceBlocker(ManagedTrade trade, EntryFence fence) {
+    try {
+      Optional<String> blocker = fence.blocker();
+      blocker.ifPresent(
+          b -> log.info("Trade {}: final check blocked the order: {}", trade.id(), b));
+      return blocker;
+    } catch (RuntimeException e) {
+      log.error("Trade {}: final check failed; order not sent", trade.id(), e);
+      return Optional.of("The last safety check could not run, so no order was sent.");
+    }
   }
 
   /**
