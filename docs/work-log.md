@@ -23,8 +23,8 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0087 |
-| Flyway migration | V46 |
+| ADR | 0089 |
+| Flyway migration | V47 |
 
 _Checked against `master` on 2026-12-17 after #149 (ADR 0085, V45); R15 takes ADR 0086._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| Claude | backend/market-radar | R15 market radar (signal.radar, api) | 0086 | none | open |
+| Claude | backend/replay-as-of | R17 replay as of, actual vs hypothetical, learning proposals (backtest.dayreplay, journal.learning, api) | 0088 | V46 | open |
 
 ## Done (recent)
 

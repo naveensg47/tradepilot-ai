@@ -60,7 +60,7 @@ or enable exchange trading.
 | R14 | Authorized strategy experiments | MERGED (#149; ADR-0085, V45) | R01 R12 R10 | Scoped from the short description (A11 F13 F14 U07 unavailable). Append-only adoption record with actor/search/rules version/reason; research cannot reach the exchange (test). Built the recommended "keep auto-switch, record every switch"; approve-first is TRADEPILOT_STRATEGY_AUTO_ADAPT=false; promotion authority is on Naveen's decision card |
 | R15 | Multi-timeframe market radar (1m/3m/5m) | PR OPEN (backend; ADR-0086, no migration) | R08 R11 | Scoped from the short description. Information only (no AI, no orders). 1m/5m loaded on demand from the analysis feed (not ingested); forming candles dropped; 3m built only from all three UTC-aligned minutes, skipped buckets listed; each setup once with its sizes; mixed sides flagged; `GET /api/v1/market/radar`. Panel is U03 |
 | R16 | Bounded AI and experiments | NOT STARTED | R15 R14 R11 R03 | |
-| R17 | Replay and learning extensions | NOT STARTED | R16 R03 R10 | Reuse ADR-0066 |
+| R17 | Replay and learning extensions | PR OPEN (backend; ADR-0088, V46) | R16 R03 R10 | Scoped from the short description (F15 F16 U09 unavailable). `day-replay?asOf=` hides candles not closed, later endings and hypothetical results; `day-replay/compare` lists hypothetical (to expiry, after costs) vs actual R per plan; learning proposals private, versioned, trigger-guarded, decided by the trader, never applied (IT pins only the API depends on them). Screen is U09 |
 | R18 | Terminal integration (U01-U15) | NOT STARTED | R11 R13 R17 R02 | |
 | R19 | Commercial expansion | DEFERRED | R18 | Separate readiness review |
 
