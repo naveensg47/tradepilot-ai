@@ -296,3 +296,40 @@ export interface CloseTrace {
   detail: string | null
   paths: CloseTracePath[]
 }
+
+/** One side's results in the AI vs code baseline report (R16). */
+export interface BaselineScore {
+  setups: number
+  scored: number
+  wins: number
+  losses: number
+  /** Sum of results in R, 2 decimals. */
+  totalR: number
+  averageR: number
+  /** Still open, without data, or invalid: counted, not scored. */
+  unscored: number
+}
+
+/** The AI against the code's own chart reading on the same closes (GET /reports/ai-baseline). */
+export interface BaselineComparison {
+  from: string
+  to: string
+  closesAsked: number
+  stances: Partial<Record<'ENTER' | 'WAIT' | 'REJECT', number>>
+  aiUnavailable: number
+  agreement: {
+    bothSameSide: number
+    oppositeSides: number
+    aiOnly: number
+    codeOnlyAiWaited: number
+    codeOnlyAiRejected: number
+    neither: number
+  }
+  ai: BaselineScore
+  code: BaselineScore
+  latency: { calls: number; medianMillis: number; p90Millis: number; maxMillis: number }
+  promptVersions: Record<string, number>
+  holdBars: number
+  truncated: boolean
+  assumptions: string
+}
