@@ -35,7 +35,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | backend/opportunity-context | [Opportunity intelligence and terminal](opportunity-tracker.md), read-only radar and ready plans | 0089 | V47 reserved, unused | open (PR #166) |
-| ChatGPT | frontend/opportunity-watch | Home and Markets watchlist and radar | 0089 shared | none | C1 validated, opening PR |
+| ChatGPT | frontend/opportunity-watch | Home and Markets watchlist and radar | 0089 shared | none | open (PR #167) |
 
 ## Done (recent)
 
