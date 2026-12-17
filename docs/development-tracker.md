@@ -55,7 +55,7 @@ or enable exchange trading.
 | R09 | Paper precision and scorecard | NOT STARTED | R08 R06 | |
 | R10 | Mode-aware reporting | NOT STARTED | R06 R08 R09 | Shares the IR-17 decision |
 | R11 | Missed-opportunity attribution | NOT STARTED | R10 | ADR-0063 funnel exists; extend |
-| R12 | Research integrity | NOT STARTED | R04 R08 R09 | Keep ADR-0067 |
+| R12 | Research integrity | PR OPEN (backend/research-integrity; ADR-0030 am. 1) | R04 R08 R09 | Scoped from the short description (A3 A12 F12 unavailable). Training figures count only trades closed by the cutoff; research daily loss counts the net day like live (parity fixture vs DisciplineRules); results stamped research-v2. Keep ADR-0067. Good day / swing / opening bell parity is IR-16 |
 | R13 | Notifications and settings surfaces | NOT STARTED | R01 R02 | With IR-06/07 |
 | R14 | Authorized strategy experiments | NOT STARTED | R01 R12 R10 | |
 | R15 | Multi-timeframe market radar (1m/3m/5m) | NOT STARTED | R08 R11 | |

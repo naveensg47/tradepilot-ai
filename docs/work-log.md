@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| _none_ | | | | | |
+| Claude | backend/research-integrity | R12 sealed training cutoff, net daily-loss parity, research-v2 version | none (0030 amendment) | none | open |
 
 ## Done (recent)
 
