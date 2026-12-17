@@ -144,6 +144,20 @@ export interface RadarSetup {
 
 /** The radar's view of one instrument (GET /api/v1/market/radar). Information only. */
 export interface MarketRadar {
+  range?: {
+    closedAt: string
+    high: string
+    low: string
+    close: string
+    state:
+      | 'BOTH_SWEPT'
+      | 'ABOVE_RANGE'
+      | 'BELOW_RANGE'
+      | 'FAILED_BREAK_HIGH'
+      | 'FAILED_BREAK_LOW'
+      | 'INSIDE'
+    rangeMultiple: string | null
+  } | null
   symbol: string
   at: string
   frames: RadarFrame[]

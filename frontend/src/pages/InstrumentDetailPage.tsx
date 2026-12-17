@@ -1,3 +1,4 @@
+import { useNow } from '../hooks/useNow'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -116,7 +117,17 @@ export function InstrumentDetailPage() {
     queryFn: () => fetchReadyTrades(symbol),
     refetchInterval: READY_TRADES_POLL_MS,
   })
-  const waiting = useMemo(() => readyTrades.data ?? [], [readyTrades.data])
+  const planClock = useNow(5000)
+  const plansUnavailable =
+    readyTrades.isError ||
+    (readyTrades.isSuccess && planClock - readyTrades.dataUpdatedAt > 2 * READY_TRADES_POLL_MS)
+  const waiting = useMemo(
+    () =>
+      plansUnavailable
+        ? []
+        : (readyTrades.data ?? []).filter((t) => Date.parse(t.expiresAt) > planClock),
+    [readyTrades.data, plansUnavailable, planClock],
+  )
   const latestSignal = list.find((d) => d.outcome === 'SIGNAL')
   const markers = useMemo(
     () => [
@@ -271,6 +282,11 @@ export function InstrumentDetailPage() {
         </div>
       </section>
 
+      {showReady && plansUnavailable && (
+        <p role="alert" className="text-sm text-amber-300">
+          Waiting plans unavailable. Trigger lines hidden.
+        </p>
+      )}
       {showReady && <ReadyTradesPanel trades={waiting} tickSize={tickSize} />}
 
       <BuyersSellersMeter symbol={symbol} />

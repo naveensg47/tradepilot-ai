@@ -10,10 +10,10 @@ import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
-import { readyPoints } from '../lib/chartLevels'
+import { PlanDetails, PlanWatch } from '../components/PlanWatch'
 import { assetName, formatUsd } from '../lib/decisions'
 import { lossToday, meterFraction, STATE_LABELS, stateTone, TONE_CLASS } from '../lib/discipline'
-import { formatAge, formatPriceToTick, formatTimeLeft } from '../lib/format'
+import { formatAge, formatPriceToTick } from '../lib/format'
 import { formatSignedUsd, livePnl, moneyTone } from '../lib/money'
 import {
   pointsTone,
@@ -41,7 +41,8 @@ const RECENT_CALLS = 5
  */
 export function HomePage() {
   const now = useNow(15_000)
-  const { book } = useSharedLivePrices()
+  const live = useSharedLivePrices()
+  const { book } = live
   const instruments = useInstruments()
   const status = useAutopilotStatus()
   const trades = useQuery({
@@ -164,29 +165,44 @@ export function HomePage() {
 
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <Card title="AI waiting trades" link={{ to: '/markets', label: 'See on chart' }}>
-          {(ready.data ?? []).length === 0 ? (
-            <p className="text-sm text-slate-400">
-              None right now. The AI rereads the market every few minutes.
+          {ready.isPending ? (
+            <p>Loading plans…</p>
+          ) : ready.isError ? (
+            <p role="alert" className="text-amber-300">
+              Waiting plans unavailable
             </p>
+          ) : now - ready.dataUpdatedAt > 60000 ? (
+            <p className="text-amber-300">Waiting plans out of date</p>
+          ) : !ready.data?.length ? (
+            <p className="text-sm text-slate-400">No waiting plans in the latest update.</p>
           ) : (
-            <ul className="divide-y divide-slate-800/80 text-sm">
-              {ready.data!.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                  <SideBadge sell={r.direction === 'SHORT'} />
-                  <Link to={`/markets/${r.symbol}`} className="font-medium hover:underline">
-                    {assetName(r.symbol)} at{' '}
-                    {formatPriceToTick(r.triggerPrice, instruments[r.symbol]?.tickSize)}
-                  </Link>
-                  <span className="text-slate-400">
-                    {Math.round(readyPoints(r) * 10) / 10} pts to TP1
-                  </span>
-                  <span className="ml-auto text-xs text-slate-500">
-                    expires {formatTimeLeft(r.expiresAt, now)}
-                  </span>
-                  <p className="w-full text-xs text-slate-400">{r.reason}</p>
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className="text-xs text-slate-400">
+                Updated {formatAge(new Date(ready.dataUpdatedAt).toISOString(), now)} · Subject to
+                risk checks
+              </p>
+              <ul className="mt-3 space-y-3">
+                {ready.data.map((r) => (
+                  <li
+                    key={r.id}
+                    className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-sm"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SideBadge sell={r.direction === 'SHORT'} />
+                      <Link className="font-semibold hover:underline" to={`/markets/${r.symbol}`}>
+                        {assetName(r.symbol)}
+                      </Link>
+                      <span className="ml-auto font-mono text-xs text-slate-300">
+                        AI {r.conviction}/5
+                      </span>
+                    </div>
+                    <PlanWatch trade={r} live={live} tick={instruments[r.symbol]?.tickSize} />
+                    <p className="mt-2 text-xs text-slate-300">{r.reason}</p>
+                    <PlanDetails trade={r} />
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </Card>
         <Card title="Latest AI calls" link={{ to: '/autopilot', label: 'All calls' }}>

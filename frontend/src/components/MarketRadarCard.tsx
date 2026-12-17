@@ -1,3 +1,4 @@
+import { RangeStrip } from './RangeStrip'
 import { useQuery } from '@tanstack/react-query'
 import { fetchMarketRadar } from '../api/marketApi'
 import { assetName } from '../lib/decisions'
@@ -34,9 +35,10 @@ export function MarketRadarCard({ symbol }: { symbol: string }) {
       {radars.data && !radar && (
         <p className="mt-2 text-sm text-slate-400">The radar does not read this market.</p>
       )}
-      {radar && (
+      {radar && !radars.error && (
         <div className="mt-3 space-y-3">
           <p className="text-sm text-slate-300">{trustLine(radar)}</p>
+          <RangeStrip range={radar.range} />
           {radar.setups.length === 0 ? (
             <p className="text-sm text-slate-400">No setup on 1m, 3m or 5m right now.</p>
           ) : (

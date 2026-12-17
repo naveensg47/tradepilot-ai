@@ -32,6 +32,8 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
+ChatGPT · frontend/restore-opportunity-watch · Home and Markets UI from #167 · ADR 0089 shared, no migration · opening corrective PR.
+
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | backend/opportunity-context | [Opportunity intelligence and terminal](opportunity-tracker.md), read-only radar and ready plans | 0089 | V47 reserved, unused | open (PR #166) |
