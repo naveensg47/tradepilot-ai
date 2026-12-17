@@ -1,5 +1,6 @@
 package ai.tradepilot.api.research;
 
+import ai.tradepilot.backtest.research.adopt.AdoptionRecord;
 import ai.tradepilot.backtest.research.adopt.AdoptionService;
 import ai.tradepilot.backtest.research.history.HistoryCoverage;
 import ai.tradepilot.backtest.research.search.SearchBusyException;
@@ -189,6 +190,24 @@ public class StrategyResearchController {
     if (!adoptions.retire(user(principal), id)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such strategy in use");
     }
+  }
+
+  /**
+   * The account's strategy adoption record (R14): every adoption and retirement, newest first, with
+   * who made it (the trader or the daily health check), the search behind it and why. The record is
+   * append-only.
+   *
+   * @param principal signed-in user
+   * @param limit most lines, 1 to 200 (default 50)
+   * @return the lines
+   */
+  @GetMapping("/adopted-strategies/record")
+  public List<AdoptionRecord> adoptionRecord(
+      Principal principal, @RequestParam(defaultValue = "50") int limit) {
+    if (limit < 1 || limit > 200) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "limit must be 1 to 200");
+    }
+    return adoptions.history(user(principal), limit);
   }
 
   /** The signed-in user's id. */

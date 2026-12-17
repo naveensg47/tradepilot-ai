@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import ai.tradepilot.analysis.setup.Bars;
 import ai.tradepilot.analysis.setup.TestBars;
 import ai.tradepilot.backtest.research.adopt.AdoptedStrategyRepository;
+import ai.tradepilot.backtest.research.adopt.AdoptionActor;
 import ai.tradepilot.backtest.research.adopt.AdoptionService;
 import ai.tradepilot.backtest.research.engine.CostModel;
 import ai.tradepilot.backtest.research.engine.SliceStats;
@@ -95,7 +96,9 @@ class StrategyHealthServiceTest {
     StrategySearchRun found = search(Verdict.HELD_UP);
     when(searches.runNow(eq(USER), any())).thenReturn(found);
     AdoptedStrategy replacement = strategy(SetupFamily.TREND_DIP, "8", "25");
-    when(adoption.adopt(USER, 77L, "better")).thenReturn(replacement);
+    when(adoption.adopt(
+            eq(USER), eq(77L), eq("better"), eq(AdoptionActor.HEALTH_CHECK), anyString()))
+        .thenReturn(replacement);
 
     StrategyHealth h = service.check(USER).getFirst();
 
@@ -103,6 +106,7 @@ class StrategyHealthServiceTest {
     assertThat(h.action()).isEqualTo(HealthAction.REPLACED);
     assertThat(h.searchId()).isEqualTo(77L);
     assertThat(h.report().outcome()).startsWith("Replaced by TREND_DIP");
+    verify(adoption, never()).retire(any(), anyLong(), any(), anyString());
     verify(adoption, never()).retire(any(), anyLong());
   }
 
@@ -117,7 +121,7 @@ class StrategyHealthServiceTest {
     StrategyHealth h = service.check(USER).getFirst();
 
     assertThat(h.action()).isEqualTo(HealthAction.RETIRED);
-    verify(adoption).retire(USER, 5L);
+    verify(adoption).retire(eq(USER), eq(5L), eq(AdoptionActor.HEALTH_CHECK), anyString());
     ArgumentCaptor<StrategyHealth> saved = ArgumentCaptor.forClass(StrategyHealth.class);
     verify(checks).save(eq(USER), saved.capture());
     assertThat(saved.getValue().report().outcome()).contains("AI reads the market on its own");

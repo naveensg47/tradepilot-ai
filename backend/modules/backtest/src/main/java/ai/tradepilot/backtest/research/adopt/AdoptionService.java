@@ -38,18 +38,37 @@ public class AdoptionService implements AdoptedStrategies {
 
   private final AdoptedStrategyRepository adopted;
   private final StrategySearchRepository searches;
+  private final AdoptionRecordRepository records;
   private final Clock clock;
 
   /**
    * @param adopted adoption storage
    * @param searches stored searches
+   * @param records the permanent adoption record (R14)
    * @param clock time source
    */
   public AdoptionService(
-      AdoptedStrategyRepository adopted, StrategySearchRepository searches, Clock clock) {
+      AdoptedStrategyRepository adopted,
+      StrategySearchRepository searches,
+      AdoptionRecordRepository records,
+      Clock clock) {
     this.adopted = adopted;
     this.searches = searches;
+    this.records = records;
     this.clock = clock;
+  }
+
+  /**
+   * Adopts one strategy from a finished search, by the trader.
+   *
+   * @param userId account owner
+   * @param searchId the search
+   * @param candidateId the strategy's id in that search
+   * @return the adoption
+   */
+  @Transactional
+  public AdoptedStrategy adopt(UUID userId, long searchId, String candidateId) {
+    return adopt(userId, searchId, candidateId, AdoptionActor.TRADER, "Adopted in the app.");
   }
 
   /**
@@ -58,12 +77,15 @@ public class AdoptionService implements AdoptedStrategies {
    * @param userId account owner
    * @param searchId the search
    * @param candidateId the strategy's id in that search
+   * @param actor who adopts it (R14)
+   * @param reason why, in plain words, for the record
    * @return the adoption
    * @throws IllegalArgumentException when the search or strategy does not exist
    * @throws IllegalStateException when the strategy failed on unseen months
    */
   @Transactional
-  public AdoptedStrategy adopt(UUID userId, long searchId, String candidateId) {
+  public AdoptedStrategy adopt(
+      UUID userId, long searchId, String candidateId, AdoptionActor actor, String reason) {
     StrategySearchRun search =
         searches
             .find(userId, searchId)
@@ -80,8 +102,11 @@ public class AdoptionService implements AdoptedStrategies {
           "This strategy lost money on the months it had not seen, so it cannot be adopted.");
     }
     Instant now = clock.instant();
+    String rules = search.result().rulesVersion();
+    recordRetired(userId, candidate.symbol(), candidate.style(), actor, "Replaced: " + reason, now);
     int replaced = adopted.retireActive(userId, candidate.symbol(), candidate.style(), now);
     AdoptedStrategy saved = adopted.save(userId, searchId, candidate, null, now);
+    recordAdopted(userId, saved, searchId, rules, actor, reason, now);
     log.info(
         "Adopted strategy {} for {} {}: {} {} {} stop {} target {}{}",
         candidate.id(),
@@ -104,11 +129,27 @@ public class AdoptionService implements AdoptedStrategies {
    * @param searchId the search
    * @param playbookId the playbook's id in that search
    * @return the adopted parts, trending first
+   */
+  @Transactional
+  public List<AdoptedStrategy> adoptPlaybook(UUID userId, long searchId, String playbookId) {
+    return adoptPlaybook(userId, searchId, playbookId, AdoptionActor.TRADER, "Adopted in the app.");
+  }
+
+  /**
+   * Adopts a regime playbook, by the given actor (R14).
+   *
+   * @param userId owner
+   * @param searchId the search
+   * @param playbookId the playbook's id in that search
+   * @param actor who adopts it
+   * @param reason why, in plain words, for the record
+   * @return the adopted parts, trending first
    * @throws IllegalArgumentException when the search or playbook does not exist
    * @throws IllegalStateException when the playbook failed on the unseen months
    */
   @Transactional
-  public List<AdoptedStrategy> adoptPlaybook(UUID userId, long searchId, String playbookId) {
+  public List<AdoptedStrategy> adoptPlaybook(
+      UUID userId, long searchId, String playbookId, AdoptionActor actor, String reason) {
     StrategySearchRun search =
         searches
             .find(userId, searchId)
@@ -127,10 +168,14 @@ public class AdoptionService implements AdoptedStrategies {
           "This playbook lost money on the months it had not seen, so it cannot be adopted.");
     }
     Instant now = clock.instant();
+    String rules = search.result().rulesVersion();
+    recordRetired(userId, playbook.symbol(), playbook.style(), actor, "Replaced: " + reason, now);
     int replaced = adopted.retireActive(userId, playbook.symbol(), playbook.style(), now);
     List<AdoptedStrategy> saved = new ArrayList<>();
     for (CandidateResult part : playbook.parts()) {
-      saved.add(adopted.save(userId, searchId, part, playbook.id(), now));
+      AdoptedStrategy one = adopted.save(userId, searchId, part, playbook.id(), now);
+      recordAdopted(userId, one, searchId, rules, actor, reason, now);
+      saved.add(one);
     }
     log.info(
         "Adopted playbook {} for {} {} on {} candles: trending {}, sideways {}{}",
@@ -162,12 +207,100 @@ public class AdoptionService implements AdoptedStrategies {
    * @param id adoption id
    * @return {@code true} if one was in use and is now stopped
    */
+  @Transactional
   public boolean retire(UUID userId, long id) {
-    boolean done = adopted.retire(userId, id, clock.instant());
-    if (done) {
-      log.info("Adopted strategy {} retired by its owner", id);
+    return retire(userId, id, AdoptionActor.TRADER, "Stopped in the app.");
+  }
+
+  /**
+   * Stops using an adopted strategy (and the rest of its playbook), by the given actor (R14).
+   *
+   * @param userId owner
+   * @param id adoption id
+   * @param actor who stops it
+   * @param reason why, in plain words, for the record
+   * @return {@code true} if one was in use and is now stopped
+   */
+  @Transactional
+  public boolean retire(UUID userId, long id, AdoptionActor actor, String reason) {
+    Instant now = clock.instant();
+    List<AdoptedStrategy> before = adopted.active(userId);
+    AdoptedStrategy target = before.stream().filter(a -> a.id() == id).findFirst().orElse(null);
+    boolean done = adopted.retire(userId, id, now);
+    if (done && target != null) {
+      for (AdoptedStrategy a : before) {
+        boolean sameBook =
+            a.id() == id
+                || (target.playbookId() != null && target.playbookId().equals(a.playbookId()));
+        if (sameBook) {
+          records.append(userId, line(AdoptionRecord.RETIRED, a, null, null, actor, reason, now));
+        }
+      }
+      log.info("Adopted strategy {} retired by {}: {}", id, actor, reason);
     }
     return done;
+  }
+
+  /** Records the retirement of whatever is in use for an instrument and style. */
+  private void recordRetired(
+      UUID userId,
+      String symbol,
+      TradingStyle style,
+      AdoptionActor actor,
+      String reason,
+      Instant now) {
+    for (AdoptedStrategy a : adopted.active(userId)) {
+      if (a.symbol().equals(symbol) && a.style() == style) {
+        records.append(userId, line(AdoptionRecord.RETIRED, a, null, null, actor, reason, now));
+      }
+    }
+  }
+
+  /** Records an adoption. */
+  private void recordAdopted(
+      UUID userId,
+      AdoptedStrategy a,
+      long searchId,
+      String rules,
+      AdoptionActor actor,
+      String reason,
+      Instant now) {
+    records.append(userId, line(AdoptionRecord.ADOPTED, a, searchId, rules, actor, reason, now));
+  }
+
+  /** One record line about an adoption. */
+  private static AdoptionRecord line(
+      String action,
+      AdoptedStrategy a,
+      Long searchId,
+      String rules,
+      AdoptionActor actor,
+      String reason,
+      Instant now) {
+    return new AdoptionRecord(
+        null,
+        action,
+        actor,
+        a.id(),
+        a.symbol(),
+        a.style().name(),
+        searchId,
+        a.candidateId(),
+        a.playbookId(),
+        rules,
+        reason,
+        now);
+  }
+
+  /**
+   * The account's newest adoption record lines (R14).
+   *
+   * @param userId account
+   * @param limit most lines
+   * @return newest first
+   */
+  public List<AdoptionRecord> history(UUID userId, int limit) {
+    return records.newest(userId, limit);
   }
 
   /** {@inheritDoc} */
