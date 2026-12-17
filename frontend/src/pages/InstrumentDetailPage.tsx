@@ -9,6 +9,7 @@ import { analyseNow } from '../api/signalsApi'
 import { AnalyseNowPanel } from '../components/AnalyseNowPanel'
 import { BigPictureBadge } from '../components/BigPictureBadge'
 import { BuyersSellersMeter } from '../components/BuyersSellersMeter'
+import { MarketRadarCard } from '../components/MarketRadarCard'
 import { CandleChart } from '../components/CandleChart'
 import { MarketContextPanel } from '../components/MarketContextPanel'
 import { NewsPanel } from '../components/NewsPanel'
@@ -273,6 +274,7 @@ export function InstrumentDetailPage() {
       {showReady && <ReadyTradesPanel trades={waiting} tickSize={tickSize} />}
 
       <BuyersSellersMeter symbol={symbol} />
+      <MarketRadarCard symbol={symbol} />
 
       <AnalyseNowPanel
         analysis={analysis.data}
