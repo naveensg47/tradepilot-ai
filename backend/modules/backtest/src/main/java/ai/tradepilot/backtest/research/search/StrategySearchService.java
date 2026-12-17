@@ -286,7 +286,8 @@ public class StrategySearchService implements DisposableBean {
         outcome.tested(),
         outcome.candidates(),
         (System.nanoTime() - started) / 1_000_000,
-        outcome.playbooks());
+        outcome.playbooks(),
+        StrategySearch.RULES_VERSION);
   }
 
   /** Candle sizes the chosen styles use. */
