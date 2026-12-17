@@ -50,5 +50,6 @@ describe('rightNow', () => {
 describe('CHECK_LABELS', () => {
   it('names the shared risk veto in plain words', () => {
     expect(CHECK_LABELS.SHARED_RISK).toBe('Same bet as an open trade (shared risk used up)')
+    expect(CHECK_LABELS.RISK_TOO_SMALL).toBe('Risk left after your limits rounds to 0%')
   })
 })

@@ -149,6 +149,11 @@ public enum DisciplineSetting {
     return higherIsStricter;
   }
 
+  /** Returns {@code true} if only whole numbers are allowed (counts and minutes, R04). */
+  public boolean whole() {
+    return whole;
+  }
+
   /** Returns {@code true} if 0 turns the rule off, so 0 is its loosest value (ADR-0072). */
   public boolean offAtZero() {
     return offAtZero;
