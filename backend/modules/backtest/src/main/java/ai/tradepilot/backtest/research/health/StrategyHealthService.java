@@ -4,6 +4,7 @@ import ai.tradepilot.analysis.setup.Bars;
 import ai.tradepilot.analysis.setup.IndicatorCache;
 import ai.tradepilot.analysis.setup.SetupRules;
 import ai.tradepilot.backtest.research.adopt.AdoptedStrategyRepository;
+import ai.tradepilot.backtest.research.adopt.AdoptionActor;
 import ai.tradepilot.backtest.research.adopt.AdoptionService;
 import ai.tradepilot.backtest.research.engine.ExitPlan;
 import ai.tradepilot.backtest.research.engine.FastSimulator;
@@ -277,16 +278,32 @@ public class StrategyHealthService {
             null,
             search.id());
       }
+      String why =
+          "Daily health check: the strategy in use was "
+              + status.name().toLowerCase(java.util.Locale.ROOT)
+              + " and this one passed every check: "
+              + p.summary()
+              + ".";
       long newId =
           p.playbookId() != null
-              ? adoption.adoptPlaybook(userId, search.id(), p.playbookId()).getFirst().id()
-              : adoption.adopt(userId, search.id(), p.candidateId()).id();
+              ? adoption
+                  .adoptPlaybook(
+                      userId, search.id(), p.playbookId(), AdoptionActor.HEALTH_CHECK, why)
+                  .getFirst()
+                  .id()
+              : adoption
+                  .adopt(userId, search.id(), p.candidateId(), AdoptionActor.HEALTH_CHECK, why)
+                  .id();
       log.info("Strategy health: {} {} replaced by {}", symbol, style, p.summary());
       return new Adaptation(
           HealthAction.REPLACED, "Replaced by " + p.summary() + ".", newId, search.id());
     }
     if (status == HealthStatus.BROKEN && settings.autoAdapt()) {
-      adoption.retire(userId, adoptionId);
+      adoption.retire(
+          userId,
+          adoptionId,
+          AdoptionActor.HEALTH_CHECK,
+          "Daily health check: broken, and no strategy passed every check on the newest months.");
       log.info("Strategy health: {} {} stopped; no strategy passed every check", symbol, style);
       return new Adaptation(
           HealthAction.RETIRED,
