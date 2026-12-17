@@ -91,3 +91,24 @@ export interface DayReplay {
   events: ReplayEvent[]
   note: string | null
 }
+
+/**
+ * One plan of the day next to what was actually done with it (R17,
+ * GET /api/v1/reports/day-replay/compare). R is measured from the plan's stop, before fees.
+ */
+export interface PlanComparison {
+  planId: number
+  direction: 'LONG' | 'SHORT'
+  /** How the plan ended: WAITING, FIRED, EXPIRED, REPLACED or STOPPED_OUT_FIRST. */
+  planStatus: string
+  /** What the plan would have done if left to run (a WHAT_IF label key), or null. */
+  hypothetical: string | null
+  hypotheticalR: number | null
+  /** The trade it led to, or null when no trade came from it. */
+  tradeId: number | null
+  tradeStatus: string | null
+  /** The trade's result in R from the plan's stop, or null while open or unfilled. */
+  actualR: number | null
+  /** The trade's money result as a decimal string, or null. */
+  actualPnl: string | null
+}
