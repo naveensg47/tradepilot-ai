@@ -21,6 +21,8 @@ your own PR.
 
 ## Next free numbers
 
+Local claim · ChatGPT · chore/decision-attribution · offline gate attribution and paired shadow tests. No migration or new ADR. Coordinate with #168 and #169.
+
 | Item | Next free |
 | --- | --- |
 | ADR | 0091 |
