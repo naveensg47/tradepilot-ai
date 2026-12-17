@@ -28,6 +28,10 @@ Ran the backend offline Gradle build with --continue before and after, plus spot
 
 ReadyTradeControllerTest covers a short retest at 4035 with 3 points cost and 0.56 estimated net R, plus a long retest without costs. HourRangeTest replays synthetic bars in both directions with rejection, two-sided sweep, inside, incomplete, duplicate and forming cases. MarketRadarTest requests one symbol 16 times in parallel plus once again, verifying one M1 and one M5 call in the cache window. This checks request counts only. No latency or model spend benchmark.
 
+## B11 P1 · Fixed-target qualification · DEVELOP
+
+Current chase distance alone does not check remaining reward. [ShadowEntryWindow](shadow-entry-window.md), ReadyTradeView and ReadyTradeController now compute a shadow limit using the active style. Signal and API checks passed. Read-only output and offline decision logic only. Live decisions, execution, risk and UI unchanged. Account clearance and fill simulation remain separate. No validated performance gain.
+
 ## Remaining work and next batch
 
 First extend as-of replay with a per-plan timeline of expiry, invalidation, chase rejection and admission outcomes. Verify recorded history coverage, market-specific costs and tick rounding before comparing missed entries with alternative retest paths. Keep recovery shadow-only. Include both directions and sealed holdout windows. Measure time to decision and duplicate model reads separately. No evidence yet of increased opportunity capture or profitability.
