@@ -22,8 +22,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -54,6 +56,7 @@ public class PreTradeCheckRunner {
   private final SetupQualityRule quality;
   private final ExchangeSyncStatus sync;
   private final EntryLock entryLock;
+  private final DecisionAudience audience;
 
   /**
    * @param gate the discipline layer's pre-trade gate
@@ -78,6 +81,47 @@ public class PreTradeCheckRunner {
       SetupQualityRule quality,
       ExchangeSyncStatus sync,
       EntryLock entryLock) {
+    this(
+        gate,
+        engine,
+        checks,
+        signals,
+        accounts,
+        placer,
+        clock,
+        quality,
+        sync,
+        entryLock,
+        DecisionAudience.EVERYONE);
+  }
+
+  /**
+   * @param gate the discipline layer's pre-trade gate
+   * @param engine lists the accounts
+   * @param checks verdict store
+   * @param signals the risk each plan was sized for
+   * @param accounts each account's trading mode
+   * @param placer sends bracket orders
+   * @param clock time source
+   * @param quality grades each setup for its size (ADR-0064)
+   * @param sync whether the exchange was checked clean since the last pass (ADR-0068)
+   * @param entryLock one entry at a time per account (ADR-0075)
+   * @param audience which accounts a decision is for; a re-entry only for its own account (IR-10)
+   */
+  @Autowired
+  public PreTradeCheckRunner(
+      PreTradeGate gate,
+      DisciplineEngine engine,
+      PreTradeCheckRepository checks,
+      SignalSettings signals,
+      TradingAccountService accounts,
+      BracketOrderPlacer placer,
+      Clock clock,
+      SetupQualityRule quality,
+      ExchangeSyncStatus sync,
+      EntryLock entryLock,
+      DecisionAudience audience) {
+    this.audience = audience;
     this.sync = sync;
     this.entryLock = entryLock;
     this.gate = gate;
@@ -91,7 +135,8 @@ public class PreTradeCheckRunner {
   }
 
   /**
-   * Checks a new signal for every account.
+   * Checks a new signal for every account it is for: every account for a market read, only the
+   * stopped trade's own account for a re-entry (IR-10).
    *
    * @param event the stored signal
    */
@@ -114,7 +159,13 @@ public class PreTradeCheckRunner {
             d.candleOpenTime().plus(d.timeframe().duration()),
             signals.riskPct(),
             graded);
+    Optional<UUID> onlyFor = audience.onlyFor(d.id());
+    onlyFor.ifPresent(
+        u -> log.info("Decision {} {} is a re-entry for user {} only", d.id(), d.symbol(), u));
     for (DisciplineProfile account : engine.accounts()) {
+      if (onlyFor.isPresent() && !onlyFor.get().equals(account.userId())) {
+        continue;
+      }
       try {
         boolean ran = entryLock.runExclusive(account.userId(), () -> check(d, request, account));
         if (!ran) {
