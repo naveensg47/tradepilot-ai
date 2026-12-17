@@ -29,8 +29,11 @@ public class ScorecardService {
 
   private static final Logger log = LoggerFactory.getLogger(ScorecardService.class);
 
-  /** Most calls read for one scorecard. */
-  static final int MAX_CALLS = 500;
+  /**
+   * Most calls read for one scorecard: far above 90 days of signals (at most 96 closes a day per
+   * instrument), so it only guards memory. Going over it is reported, never hidden (R09).
+   */
+  static final int MAX_CALLS = 5_000;
 
   /** Label of the line that adds up every instrument. */
   public static final String ALL = "ALL";
@@ -59,9 +62,19 @@ public class ScorecardService {
       throw new IllegalArgumentException("days must be between 1 and 90");
     }
     Instant since = clock.instant().minus(Duration.ofDays(days));
+    List<Decision> found = decisions.findSince(DecisionOutcome.SIGNAL, since, MAX_CALLS + 1);
+    boolean truncated = found.size() > MAX_CALLS;
+    if (truncated) {
+      log.warn(
+          "Scorecard {}d: more than {} calls since {}; the oldest are left out and totals are"
+              + " partial",
+          days,
+          MAX_CALLS,
+          since);
+    }
     List<Prediction> calls =
-        decisions.findRecent(null, DecisionOutcome.SIGNAL, MAX_CALLS).stream()
-            .filter(d -> d.decidedAt() != null && !d.decidedAt().isBefore(since))
+        found.stream()
+            .limit(MAX_CALLS)
             .filter(d -> d.signal() != null && d.id() != null)
             .map(ScorecardService::prediction)
             .toList();
@@ -80,7 +93,8 @@ public class ScorecardService {
         all.wins(),
         all.losses(),
         all.netPoints().toPlainString());
-    return new Scorecard(since, lines, calls);
+    return new Scorecard(
+        since, lines, calls, truncated, PaperAssumptions.VERSION, PaperAssumptions.RULES);
   }
 
   /**
