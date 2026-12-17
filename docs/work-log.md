@@ -35,6 +35,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
+| Claude | backend/emergency-unknown-state | IR-13 panic keeps stops on positions that would not close, names unconfirmed entries (ADR-0069 amendment) | none | none | open |
 | Claude | backend/private-re-entry | IR-10 re-entry decisions and replay plans private to the stopped trade's account (ADR-0060 amendment) | none | none | open |
 | Claude | backend/final-admission-fence | IR-14 final admission fence + IR-05 positive risk | 0077 | none | open |
 | ChatGPT | chore/sprint-01-1-validation | Post-merge safety validation and synthetic tests | none | none | open (PR #113) |
