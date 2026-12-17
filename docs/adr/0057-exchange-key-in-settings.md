@@ -53,3 +53,30 @@ phase.
   wallet read during the check, the new key signs any other request that runs at that moment.
 - The user module reads `trading_account` (owned by execution) in one query to pick whose key
   signs, instead of taking a compile dependency on execution.
+
+## Amendment 1 (2026-12-16): key changes and the switch to exchange orders take one lock (IR-12)
+
+**Problem.** Changing or removing the owner's saved key checked "paper and no live trades"
+(ADR-0068) and then wrote, in two separate statements. A switch to exchange orders could commit
+between the two, so the key changed while the account was trading on the exchange. The switch
+had the same gap the other way: it checked that a key was set, then wrote the mode.
+
+**Decision.** Both paths take one transaction-scoped PostgreSQL advisory lock
+(`ExchangeCredentialLock`, `hashtext('tradepilot:exchange-credentials')`) before they check and
+hold it until they commit: `ExchangeKeyRepository.saveIfMutable` / `deleteIfMutable` for the key,
+and `TradingAccountService.setMode(EXCHANGE)` (now `@Transactional`). Whichever runs second sees
+the first one's result, so a key change that started before a switch is refused after it, and a
+switch waits for a key change to finish. Switching to paper does not take the lock: it is always
+safe. No migration; the lock ends with the transaction, so a crash never leaves it held.
+
+**Kept.** The early `requireMutable` check in `ExchangeKeyService.save` still answers at once
+before the key is encrypted. A key that Delta refuses is still put back to the previous one
+without the check, so a refused key never stays in force (ADR-0057 consequences); during that
+one wallet read a switch could commit, and the restore then returns to the key the switch was
+checked with.
+
+**Limits.** An entry that read "exchange mode" just before a switch to paper can still record its
+trade after a key change was checked; the trade then shows up in `requireMutable` for the next
+change, and the existing per-account entry lock (ADR-0075) and owner check (ADR-0068) stay as
+they were. Evidence: `CredentialChangeLockIT` (real PostgreSQL, both orders of the race) and
+`TradingAccountServiceTest.switchToExchangeTakesTheCredentialLockFirst`.

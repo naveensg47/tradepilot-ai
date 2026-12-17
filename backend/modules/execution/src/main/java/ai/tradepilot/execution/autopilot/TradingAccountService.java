@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Switches an account between paper trading and real orders on the exchange (ADR-0024).
@@ -103,13 +104,21 @@ public class TradingAccountService {
   /**
    * Changes the account's mode, at once.
    *
+   * <p>A switch to exchange orders runs in one transaction that first takes the same lock as a
+   * change of the saved key (IR-12), so the checks below and the write see a finished key change,
+   * never half of one, and a key change that started before this switch is refused after it.
+   *
    * @param userId account owner
    * @param mode the new mode
    * @return the mode now in force
    * @throws IllegalStateException when the exchange mode is not available (see {@link
    *     #exchangeBlocker})
    */
+  @Transactional
   public TradingMode setMode(UUID userId, TradingMode mode) {
+    if (mode == TradingMode.EXCHANGE) {
+      repository.lockCredentials();
+    }
     TradingMode before = repository.modeOf(userId);
     if (before == mode && mode == TradingMode.PAPER) {
       return mode;
