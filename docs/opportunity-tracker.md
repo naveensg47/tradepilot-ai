@@ -33,3 +33,13 @@ ReadyTradeControllerTest covers a short retest at 4035 with 3 points cost and 0.
 First extend as-of replay with a per-plan timeline of expiry, invalidation, chase rejection and admission outcomes. Verify recorded history coverage, market-specific costs and tick rounding before comparing missed entries with alternative retest paths. Keep recovery shadow-only. Include both directions and sealed holdout windows. Measure time to decision and duplicate model reads separately. No evidence yet of increased opportunity capture or profitability.
 
 Further work includes calibrated regime and strategy comparisons, the wider terminal design system and navigation, Decision Observatory, Risk Center and Stage D analytics. No account connection, exchange change, order submission or paper performance trial. Owner approval is required before live behavior changes and before opening a PR.
+
+## Batch 2a · B5 P1 · DEVELOP · Local checks passed
+
+Master 242950aad1cceca4b44d7819258277204b548bc4 includes #166. GitHub merged #167 into backend/opportunity-context after #166, so the frontend baseline here excludes its four tests. Reconcile the frontend before integration sign-off.
+
+DayReplay, DayReplayService and ShadowRetest distinguish recorded skipped jumps from ordinary expiry. DayReplayPage and dayReplayTypes show the first decisive observation when the clock reaches it. Existing full-day hypothetical scoring and actual execution are unchanged. See [ADR-0090](adr/0090-shadow-retest.md).
+
+Offline Gradle backtest check and API tests passed with 104 and 64 cases respectively. ShadowRetestTest and DayReplayAsOfTest cover directional retests, missing and duplicate minutes, expiry, stop precedence, ambiguity and as-of removal. Frontend npm run check passed with 302 cases including DayReplayPage.test.tsx seeking forward and rewinding. No full backend build or authenticated browser run for this increment.
+
+The legacy reason is text. Unknown formats remain unclassified. No fill, profitability, funding, revised entry or historical risk approval is inferred. Next audit historical decision and effective risk snapshots for independent qualification before modelling recovery. Broader rejection attribution remains pending.
