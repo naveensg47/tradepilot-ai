@@ -108,6 +108,9 @@ export function changeEffect(row: DisciplineSettingRow, input: string): ChangeEf
   if (value < Number(row.min) || value > Number(row.max)) {
     return 'invalid'
   }
+  if (row.whole && !Number.isInteger(value)) {
+    return 'invalid'
+  }
   const current = Number(row.value)
   if (value === current) {
     return 'none'
@@ -118,6 +121,42 @@ export function changeEffect(row: DisciplineSettingRow, input: string): ChangeEf
   }
   const stricter = row.stricter === 'HIGHER' ? value > current : value < current
   return stricter ? 'now' : 'at-reset'
+}
+
+/** What saving one row of the limits form will do, given the waiting change if any. */
+export type RowChange = ChangeEffect | 'withdraw'
+
+/**
+ * The value the user has asked for: the waiting looser value when there is one, otherwise the
+ * value in force. The form starts from it, so saving another limit never touches a waiting change
+ * (R04: unrelated edits preserve pending settings).
+ *
+ * @param row the limit as the server sent it
+ */
+export function configuredValue(row: DisciplineSettingRow): string {
+  return row.pendingValue ?? row.value
+}
+
+/**
+ * What saving this row will do. Unchanged from the configured value: nothing, so it is not sent.
+ * Set back to the value in force while a change waits: the waiting change is withdrawn. Otherwise
+ * stricter applies now and looser waits for the reset, as {@link changeEffect} says.
+ *
+ * @param row the limit as the server sent it
+ * @param input the value typed by the user
+ */
+export function rowChange(row: DisciplineSettingRow, input: string): RowChange {
+  const effect = changeEffect(row, input)
+  if (effect === 'invalid') {
+    return effect
+  }
+  if (Number(input) === Number(configuredValue(row))) {
+    return 'none'
+  }
+  if (row.pendingValue != null && effect === 'none') {
+    return 'withdraw'
+  }
+  return effect
 }
 
 /** Friendly names for discipline log entries (DisciplineEventType in the backend). */
