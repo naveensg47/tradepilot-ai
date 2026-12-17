@@ -86,6 +86,14 @@ public class ReEntryWatcher {
         || !aiLed.covers(closed.symbol())) {
       return;
     }
+    if (event.late()) {
+      // An old close could fire a re-entry at a price the market has left (R08, ADR-0081).
+      log.info(
+          "Re-entry check for {} skipped: close seen {} s late",
+          closed.symbol(),
+          event.lag().toSeconds());
+      return;
+    }
     try {
       check(closed, event.detectedAt());
     } catch (RuntimeException e) {

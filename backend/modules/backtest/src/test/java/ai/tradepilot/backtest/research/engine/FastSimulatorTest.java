@@ -125,6 +125,45 @@ class FastSimulatorTest {
   }
 
   @Test
+  void theDailyLossLimitCountsTheDaysNetResultLikeTheLiveRules() {
+    // R12 parity: loss, win +2R, loss, loss, loss, then one more chance. With a 2R limit the day's
+    // net result reaches -2R only after the fifth trade (a win offsets losses), so the sixth is
+    // refused. Counting gross losses would have stopped after the third.
+    TradingRules rules = new TradingRules(20, 2, 99, 0, ZoneId.of("UTC"), false);
+    double[][] lose = {flat(1000), bar(1000, 1000, 880, 1000)};
+    double[][] win = {flat(1000), bar(1000, 1210, 1000, 1000)};
+    double[][][] script = {lose, win, lose, lose, lose, lose};
+    double[][] rows = new double[script.length * 2 + 1][];
+    for (int k = 0; k < script.length; k++) {
+      rows[2 * k] = script[k][0];
+      rows[2 * k + 1] = script[k][1];
+    }
+    rows[rows.length - 1] = flat(1000);
+    byte[] signals = new byte[rows.length];
+    for (int k = 0; k < script.length; k++) {
+      signals[2 * k] = 1;
+    }
+    long morning = Instant.parse("2026-12-15T08:00:00Z").getEpochSecond();
+
+    List<SimulatedTrade> trades =
+        FastSimulator.run(TestBars.ofAt(morning, rows), signals, PLAN, FREE, rules, 0);
+
+    assertThat(trades).extracting(SimulatedTrade::r).hasSize(5);
+    // The live rule on the same day: $10,000, 1% risk ($100 = 1R), 2% daily loss ($200).
+    java.math.BigDecimal limit = new java.math.BigDecimal("200.00");
+    java.math.BigDecimal pnl = java.math.BigDecimal.ZERO;
+    for (int k = 0; k < trades.size(); k++) {
+      assertThat(ai.tradepilot.risk.discipline.DisciplineRules.lossLimitHit(pnl, limit))
+          .as("live rule allows trade %d", k + 1)
+          .isFalse();
+      pnl = pnl.add(java.math.BigDecimal.valueOf(Math.round(trades.get(k).r() * 100)));
+    }
+    assertThat(ai.tradepilot.risk.discipline.DisciplineRules.lossLimitHit(pnl, limit))
+        .as("live rule refuses trade 6")
+        .isTrue();
+  }
+
+  @Test
   void stopsAtTheDailyTradeLimit() {
     TradingRules one = new TradingRules(1, 6, 5, 0, ZoneId.of("UTC"), false);
     double[][] rows = new double[8][];

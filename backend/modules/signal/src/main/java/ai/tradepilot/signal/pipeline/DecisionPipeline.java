@@ -440,6 +440,14 @@ public class DecisionPipeline {
         && aiLed != null
         && aiLed.settings().covers(closed.symbol())
         && closed.timeframe() == aiLed.settings().base()) {
+      if (event.late()) {
+        log.info(
+            "No own read of {} {}: seen {} s after it closed (late close)",
+            closed.symbol(),
+            closed.openTime(),
+            event.lag().toSeconds());
+        return;
+      }
       MDC.put(CORRELATION_ID, UUID.randomUUID().toString());
       try {
         ownReadOnly(closed);
@@ -462,7 +470,11 @@ public class DecisionPipeline {
     }
     MDC.put(CORRELATION_ID, UUID.randomUUID().toString());
     try {
-      decide(event.candle());
+      if (event.late()) {
+        skipLate(event.candle(), event.lag());
+      } else {
+        decide(event.candle());
+      }
     } catch (DuplicateKeyException e) {
       log.info(
           "Decision for {} {} already stored by another run",
@@ -473,6 +485,30 @@ public class DecisionPipeline {
     } finally {
       MDC.remove(CORRELATION_ID);
     }
+  }
+
+  /**
+   * Records a close that was seen too late as a skip, with no AI call and no ready trades (R08,
+   * ADR-0081): after a restart, an outage or a slow exchange, the close price is minutes old, so a
+   * read of it could arm a trade on the wrong side of the market. The next close is read as usual.
+   *
+   * @param closed the closed candle
+   * @param lag how long after the close it was seen
+   * @return the stored skip, or empty when this candle was already decided
+   */
+  public Optional<Decision> skipLate(Candle closed, Duration lag) {
+    if (decisions.exists(closed.symbol(), closed.timeframe(), closed.openTime())) {
+      log.info("{} {} already decided; ignoring late event", closed.symbol(), closed.openTime());
+      return Optional.empty();
+    }
+    return Optional.of(
+        record(
+            new Draft(closed)
+                .skip(
+                    SkipReason.LATE_CLOSE,
+                    "Candle seen %d s after it closed, so its prices are old; not read, the next close is."
+                        .formatted(lag.toSeconds())),
+            MarketNews.none()));
   }
 
   /**
