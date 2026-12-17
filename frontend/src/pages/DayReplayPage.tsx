@@ -196,7 +196,7 @@ function Player({ day }: { day: DayReplay }) {
           />
         </div>
         {day.note && <p className="text-xs text-amber-300">{day.note}</p>}
-        <Plans plans={day.plans} />
+        <Plans plans={day.plans} clock={clock} />
         <PlanComparisonSection symbol={day.symbol} date={day.date} />
         <AsOfSnapshot day={day} clock={clock} />
         <LearningIdeasSection day={day} clock={clock} />
@@ -262,7 +262,17 @@ function Timeline({
 }
 
 /** The day's plans with how each ended and what it would have done if left to run. */
-function Plans({ plans }: { plans: ReplayPlanView[] }) {
+const evidence = {
+  RETEST: 'Trigger retested inside the chase limit',
+  STOP_SEEN: 'Stop reached before a confirmed retest',
+  TARGET_SEEN: 'Target reached before a confirmed retest',
+  AMBIGUOUS: 'Intrabar sequence uncertain',
+  PENDING: 'Observation window still open',
+  DATA_GAP: 'Missing or duplicate minute',
+  NO_FULL_MINUTE: 'No complete minute before expiry',
+  NO_CONFIRMED_RETEST: 'No qualifying close before expiry',
+}
+function Plans({ plans, clock }: { plans: ReplayPlanView[]; clock: number }) {
   if (plans.length === 0) {
     return null
   }
@@ -277,7 +287,7 @@ function Plans({ plans }: { plans: ReplayPlanView[] }) {
         1 R = the risk it planned.
       </p>
       <ul className="divide-y divide-slate-800 text-sm">
-        {plans.map(({ plan, whatIf, whatIfR }) => (
+        {plans.map(({ plan, whatIf, whatIfR, shadow }) => (
           <li key={plan.id} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
             <span className={plan.direction === 'LONG' ? 'text-emerald-300' : 'text-rose-300'}>
               {plan.direction === 'LONG' ? 'Buy' : 'Sell'} at {plan.trigger}
@@ -293,6 +303,19 @@ function Plans({ plans }: { plans: ReplayPlanView[] }) {
               {whatIf ? `If left to run: ${WHAT_IF_LABELS[whatIf] ?? whatIf}` : ''}
               {whatIfR != null && ` (${formatR(whatIfR)})`}
             </span>
+            {shadow && Date.parse(shadow.observedAt) <= clock * 1000 && (
+              <div className="mt-1 w-full rounded border border-slate-800 bg-slate-950/70 p-2 text-xs text-slate-300">
+                <strong className="text-cyan-300">Chase skipped · Shadow replay</strong>
+                <p>
+                  {evidence[shadow.state]}
+                  {shadow.close != null && ` · Close ${shadow.close}`} ·{' '}
+                  <time dateTime={shadow.observedAt}>{shadow.observedAt}</time>
+                </p>
+                <p className="text-slate-400">
+                  Complete minutes after the skip only. No fill, risk approval or P&amp;L inferred.
+                </p>
+              </div>
+            )}
           </li>
         ))}
       </ul>

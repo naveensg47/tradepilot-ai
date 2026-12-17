@@ -70,7 +70,11 @@ class DayReplayAsOfTest {
     List<DayReplay.PlanView> plans =
         List.of(
             new DayReplay.PlanView(plan(1, early, "FIRED", START.plusSeconds(1800)), "WIN", 2.0),
-            new DayReplay.PlanView(plan(2, early, "EXPIRED", late), "LOSS", -1.0),
+            new DayReplay.PlanView(
+                plan(2, early, "EXPIRED", late),
+                "LOSS",
+                -1.0,
+                new ShadowRetest("RETEST", late, 100.0)),
             new DayReplay.PlanView(plan(3, late, "WAITING", null), "NOT_TRIGGERED", null));
     List<DayTrade> trades =
         List.of(
@@ -114,6 +118,7 @@ class DayReplayAsOfTest {
     DayReplay cut = DayReplayAsOf.cut(day(), AT);
 
     assertThat(cut.plans()).extracting(v -> v.plan().id()).containsExactly(1L, 2L);
+    assertThat(cut.plans()).allSatisfy(v -> assertThat(v.shadow()).isNull());
     assertThat(cut.plans()).allSatisfy(v -> assertThat(v.whatIf()).isNull());
     assertThat(cut.plans()).allSatisfy(v -> assertThat(v.whatIfR()).isNull());
     assertThat(cut.plans().get(0).plan().status()).isEqualTo("FIRED");

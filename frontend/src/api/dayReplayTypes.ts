@@ -37,6 +37,19 @@ export interface ReplayPlan {
 
 /** A plan with what it would have done if left to run to its expiry. */
 export interface ReplayPlanView {
+  shadow?: {
+    state:
+      | 'RETEST'
+      | 'PENDING'
+      | 'DATA_GAP'
+      | 'AMBIGUOUS'
+      | 'STOP_SEEN'
+      | 'TARGET_SEEN'
+      | 'NO_FULL_MINUTE'
+      | 'NO_CONFIRMED_RETEST'
+    observedAt: string
+    close: number | null
+  } | null
   plan: ReplayPlan
   /** WIN, LOSS, NOT_TRIGGERED, STOPPED_FIRST, CHASED, STILL_OPEN or NO_DATA; null when unknown. */
   whatIf: string | null

@@ -53,5 +53,10 @@ public record DayReplay(
    *     NOT_TRIGGERED}; {@code null} when not replayed
    * @param whatIfR the plan rule's result in R after costs, or {@code null}
    */
-  public record PlanView(DayPlan plan, String whatIf, Double whatIfR) {}
+  public record PlanView(DayPlan plan, String whatIf, Double whatIfR, ShadowRetest shadow) {
+    /** As-of snapshots and older callers omit hypothetical evidence. */
+    public PlanView(DayPlan plan, String whatIf, Double whatIfR) {
+      this(plan, whatIf, whatIfR, null);
+    }
+  }
 }
