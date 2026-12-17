@@ -90,6 +90,9 @@ public class PerformanceService {
   /** Reads and computes one report. */
   private PerformanceReport report(UUID userId, Instant since) {
     return PerformanceCalculator.compute(
-        since, source.closedTrades(userId, since), source.discipline(userId, since));
+        since,
+        source.closedTrades(userId, since),
+        source.discipline(userId, since),
+        source.mode(userId));
   }
 }

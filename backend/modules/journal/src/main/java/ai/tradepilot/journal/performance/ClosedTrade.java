@@ -12,7 +12,8 @@ import java.time.Instant;
  * @param openedAt when the entry filled
  * @param closedAt when it was closed
  * @param pnl realised result after fees, in the settlement asset
- * @param fees fees paid, or zero when unknown
+ * @param fees fees paid, or {@code null} when not recorded (R10: unknown, not zero); fees paid, or
+ *     zero when unknown
  * @param riskAmount money at risk at entry (entry to stop), or null when not recorded
  * @param equityAtEntry account balance when the trade was opened, or null when not recorded
  */

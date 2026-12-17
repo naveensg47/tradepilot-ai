@@ -50,7 +50,10 @@ class ReportsFlowIT {
     mvc.perform(get("/api/v1/reports/performance?period=all").header("Authorization", bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.trades").value(0))
-        .andExpect(jsonPath("$.discipline.tradesPastARule").value(0));
+        .andExpect(jsonPath("$.discipline.tradesPastARule").value(0))
+        // R10: a new account is in paper mode; the report says so and knows no fees as unknown.
+        .andExpect(jsonPath("$.mode").value("PAPER"))
+        .andExpect(jsonPath("$.feesUnknown").value(0));
     mvc.perform(get("/api/v1/reports/performance?period=year").header("Authorization", bearer))
         .andExpect(status().isBadRequest());
     mvc.perform(get("/api/v1/reports/go-live").header("Authorization", bearer))
@@ -74,7 +77,11 @@ class ReportsFlowIT {
     mvc.perform(get("/api/v1/reports/execution?period=week").header("Authorization", bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.sent").value(0))
-        .andExpect(jsonPath("$.fillRatePct").doesNotExist());
+        .andExpect(jsonPath("$.fillRatePct").doesNotExist())
+        // R10: paper mode sends no orders, so the numbers are "not applicable", not zero.
+        .andExpect(jsonPath("$.mode").value("PAPER"))
+        .andExpect(jsonPath("$.ordersApplicable").value(false))
+        .andExpect(jsonPath("$.filledFromEarlier").value(0));
     mvc.perform(get("/api/v1/reports/execution?period=year").header("Authorization", bearer))
         .andExpect(status().isBadRequest());
     mvc.perform(get("/api/v1/reports/funnel?period=all").header("Authorization", bearer))

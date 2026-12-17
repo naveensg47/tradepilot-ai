@@ -33,6 +33,14 @@ import java.util.List;
  * @param bySource the same numbers for trade-map entries and for reads that entered at once
  * @param recent the newest orders, newest first, at most {@link
  *     ExecutionQualityCalculator#RECENT_ROWS}
+ * @param mode the account's trading mode now, {@code PAPER} or {@code EXCHANGE} (R10): this report
+ *     covers exchange orders only
+ * @param ordersApplicable {@code false} when the account is in paper mode and sent no order in the
+ *     period: paper mode sends none, so "0 sent" would read as a failure; show "not applicable"
+ * @param feesUnknown closed trades whose fees were not known; {@code totalFees} and {@code
+ *     averageFeesR} leave them out instead of counting them as zero
+ * @param filledFromEarlier entries filled in this period from orders sent before it; they count in
+ *     the period they were sent, this links them to the later one
  */
 public record ExecutionQualityReport(
     Instant since,
@@ -53,7 +61,11 @@ public record ExecutionQualityReport(
     List<Reason> topRejectReasons,
     List<Line> bySymbol,
     List<Line> bySource,
-    List<Order> recent) {
+    List<Order> recent,
+    String mode,
+    boolean ordersApplicable,
+    int feesUnknown,
+    int filledFromEarlier) {
 
   /** Copies the lists. */
   public ExecutionQualityReport {

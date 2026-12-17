@@ -102,6 +102,70 @@ class ExecutionQualityCalculatorTest {
     assertThat(r.averageFeesR()).isEqualTo(0.2);
   }
 
+  @Test
+  void paperModeWithNoOrdersIsNotApplicableNotZero() {
+    ExecutionQualityReport paper = ExecutionQualityCalculator.compute(T0, List.of(), "PAPER", 0);
+    ExecutionQualityReport exchange =
+        ExecutionQualityCalculator.compute(T0, List.of(), "EXCHANGE", 0);
+
+    // R10: paper mode sends no orders, so its "0 sent" is not a result.
+    assertThat(paper.ordersApplicable()).isFalse();
+    assertThat(paper.mode()).isEqualTo("PAPER");
+    assertThat(paper.fillRatePct()).isNull();
+    // On the exchange an empty period is a real result.
+    assertThat(exchange.ordersApplicable()).isTrue();
+    // A paper account that sent orders earlier in the period still shows them.
+    assertThat(
+            ExecutionQualityCalculator.compute(
+                    T0, List.of(unfilled(1, "BTCUSD", "EXPIRED")), "PAPER", 0)
+                .ordersApplicable())
+        .isTrue();
+  }
+
+  @Test
+  void unknownFeesAreCountedAsUnknownNotZero() {
+    ExecutionTrade known = closed(9, "0.4");
+    ExecutionTrade unknown = closed(10, null);
+
+    ExecutionQualityReport r =
+        ExecutionQualityCalculator.compute(null, List.of(known, unknown), "EXCHANGE", 0);
+
+    assertThat(r.feesUnknown()).isEqualTo(1);
+    assertThat(r.totalFees()).isEqualByComparingTo("0.4");
+    assertThat(r.averageFeesR()).isEqualTo(0.2);
+  }
+
+  @Test
+  void delayedFillsFromEarlierOrdersAreLinkedNotRecounted() {
+    ExecutionQualityReport r =
+        ExecutionQualityCalculator.compute(
+            T0, List.of(unfilled(1, "BTCUSD", "EXPIRED")), "EXCHANGE", 2);
+
+    assertThat(r.filledFromEarlier()).isEqualTo(2);
+    assertThat(r.sent()).isEqualTo(1);
+    assertThat(r.filled()).isZero();
+  }
+
+  /** A closed trade risking 2 with these fees ({@code null} for unknown). */
+  private static ExecutionTrade closed(long id, String fees) {
+    return new ExecutionTrade(
+        id,
+        "BTCUSD",
+        "LONG",
+        "CLOSED",
+        false,
+        T0,
+        T0,
+        T0.plusSeconds(5),
+        new BigDecimal("90000"),
+        new BigDecimal("90000"),
+        new BigDecimal("89800"),
+        1,
+        fees == null ? null : new BigDecimal(fees),
+        new BigDecimal("2"),
+        null);
+  }
+
   /** A filled order; {@code toSend} and {@code toFill} in seconds. */
   private static ExecutionTrade filled(
       long id,

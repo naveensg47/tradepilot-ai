@@ -42,6 +42,21 @@ public final class PerformanceCalculator {
    */
   public static PerformanceReport compute(
       Instant since, List<ClosedTrade> trades, DisciplineRecord discipline) {
+    return compute(since, trades, discipline, "EXCHANGE");
+  }
+
+  /**
+   * Computes the report for an account in a known mode (R10).
+   *
+   * @param since start of the period, or null for all time
+   * @param trades closed exchange trades, oldest first
+   * @param discipline the discipline record for the same period
+   * @param mode the account's trading mode now
+   * @return the report
+   */
+  public static PerformanceReport compute(
+      Instant since, List<ClosedTrade> trades, DisciplineRecord discipline, String mode) {
+    int feesUnknown = 0;
     int wins = 0;
     BigDecimal net = BigDecimal.ZERO;
     BigDecimal fees = BigDecimal.ZERO;
@@ -64,7 +79,11 @@ public final class PerformanceCalculator {
     for (ClosedTrade t : trades) {
       BigDecimal pnl = t.pnl();
       net = net.add(pnl);
-      fees = fees.add(t.fees());
+      if (t.fees() == null) {
+        feesUnknown++;
+      } else {
+        fees = fees.add(t.fees());
+      }
       best = best == null || pnl.compareTo(best) > 0 ? pnl : best;
       worst = worst == null || pnl.compareTo(worst) < 0 ? pnl : worst;
       if (t.win()) {
@@ -124,7 +143,9 @@ public final class PerformanceCalculator {
         winStreak > 0 ? winStreak : -lossStreak,
         bySymbol(trades),
         curve,
-        discipline);
+        discipline,
+        mode,
+        feesUnknown);
   }
 
   /** Splits the result per instrument, in order of first appearance. */
