@@ -142,7 +142,7 @@ export interface PreTradeCheck {
   checkedAt: string
   /** PAPER: taken as practice. EXCHANGE: sent to Delta as a real (testnet) order. */
   mode: TradingMode
-  /** A_PLUS (full size) or STANDARD (half size), ADR-0064; absent on older checks. */
+  /** A_PLUS or STANDARD (ADR-0064); the size used is riskPct. Absent on older checks and when grading was off. */
   setupGrade?: SetupGrade | null
 }
 
@@ -160,6 +160,8 @@ export interface DisciplineSettingRow {
   pendingAppliesAt: string | null
   /** 0 turns the limit off, so 0 is its loosest value (ADR-0072). Absent on older servers. */
   offAtZero?: boolean
+  /** Only whole numbers are allowed (counts and minutes). Absent on older servers. */
+  whole?: boolean
 }
 
 /** GET/PUT /api/v1/discipline. */
@@ -276,7 +278,7 @@ export interface Trade {
   closedAt: string | null
   /** The trade manager's plan, once the entry has filled. */
   plan: TradePlan | null
-  /** A_PLUS (full size) or STANDARD (half size), ADR-0064; absent on older trades. */
+  /** A_PLUS or STANDARD (ADR-0064); the size used is riskPct. Absent on older trades and when grading was off. */
   setupGrade?: SetupGrade | null
 }
 

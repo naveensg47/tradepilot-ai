@@ -21,6 +21,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -233,14 +234,17 @@ public class TradeReconciler {
 
   /** Follows an entry order resting on the book; cancels it once it has waited too long. */
   private void followEntry(ManagedTrade trade, List<ExchangeOrder> openOrders) {
-    boolean resting =
+    Optional<ExchangeOrder> onBook =
         openOrders.stream()
-            .anyMatch(o ->
+            .filter(o ->
                 trade.clientOrderId().equals(o.clientOrderId())
-                    || Objects.equals(trade.exchangeOrderId(), o.exchangeOrderId()));
+                    || Objects.equals(trade.exchangeOrderId(), o.exchangeOrderId()))
+            .findFirst();
+    boolean resting = onBook.isPresent();
     Instant now = clock.instant();
     boolean expired = false;
     if (resting) {
+      notePartialFill(trade, onBook.get(), now);
       if (now.isBefore(trade.entryExpiresAt())) {
         return;
       }
@@ -254,6 +258,49 @@ public class TradeReconciler {
       return;
     }
     applyEntry(trade, order.get(), expired);
+  }
+
+  /**
+   * Records part of a resting entry as filled, once per new fill (R05): the trade keeps waiting for
+   * the rest, but the contracts already held show on the trades page and in the ledger. The entry's
+   * bracket already protects them on the exchange.
+   */
+  private void notePartialFill(ManagedTrade trade, ExchangeOrder order, Instant now) {
+    long filled = order.filledSize();
+    if (filled <= trade.filledContracts()) {
+      return;
+    }
+    BigDecimal price =
+        order.averageFillPrice() != null ? order.averageFillPrice() : trade.plannedEntry();
+    trades.update(trade.partlyFilled(filled, price, now));
+    trades.appendEvent(
+        trade.id(),
+        TradeEventType.FILLED,
+        "Entry partly filled: %d of %d contracts at %s; the rest still waits."
+            .formatted(filled, trade.contracts(), price.toPlainString()),
+        now);
+    log.info(
+        "Trade {} {}: entry partly filled, {} of {} contracts at {}",
+        trade.id(),
+        trade.symbol(),
+        filled,
+        trade.contracts(),
+        price);
+  }
+
+  /**
+   * Each order once (R06): overlapping history pages can return the same order twice, which would
+   * count its fill and fee twice. Keeps the copy with the most filled, in the original order.
+   *
+   * @param history orders as Delta returned them, newest first
+   * @return the same orders without repeats
+   */
+  static List<ExchangeOrder> distinct(List<ExchangeOrder> history) {
+    LinkedHashMap<Long, ExchangeOrder> byId = new LinkedHashMap<>();
+    for (ExchangeOrder o : history) {
+      byId.merge(o.exchangeOrderId(), o, (a, b) -> b.filledSize() > a.filledSize() ? b : a);
+    }
+    return List.copyOf(byId.values());
   }
 
   /** Applies what the exchange reports about an entry order. */
@@ -322,7 +369,7 @@ public class TradeReconciler {
         exchange.getOrderHistory(trade.symbol(), trade.createdAt().minus(HISTORY_SLACK));
     BigDecimal fees = BigDecimal.ZERO;
     List<ExchangeOrder> exits = new ArrayList<>();
-    for (ExchangeOrder o : history.reversed()) {
+    for (ExchangeOrder o : distinct(history).reversed()) {
       if (o.symbol() != null && !o.symbol().equals(trade.symbol())) {
         continue; // The query is per instrument; this guards against a wider answer.
       }
@@ -346,7 +393,12 @@ public class TradeReconciler {
       notional = notional.add(o.averageFillPrice().multiply(BigDecimal.valueOf(qty)));
       exited += qty;
       remaining -= qty;
-      fees = fees.add(nz(o.commission()));
+      // R06: an order that also closed contracts beyond this trade pays only its share here.
+      fees =
+          fees.add(
+              nz(o.commission())
+                  .multiply(BigDecimal.valueOf(qty))
+                  .divide(BigDecimal.valueOf(o.filledSize()), 8, RoundingMode.HALF_UP));
       reason = reasonOf(o); // The last exit closed the position.
     }
     BigDecimal exitPrice;
@@ -354,6 +406,19 @@ public class TradeReconciler {
     if (exited > 0) {
       exitPrice =
           notional.divide(BigDecimal.valueOf(exited), 8, RoundingMode.HALF_UP).stripTrailingZeros();
+      if (exited < trade.filledContracts()) {
+        // R06: part of the exits is missing from the page Delta returned. The result is
+        // provisional: the rest is priced at the average of the exits seen, and their fees are
+        // not counted.
+        note =
+            "Result provisional: Delta's order history showed %d of %d contracts exiting."
+                .formatted(exited, trade.filledContracts());
+        log.warn(
+            "Trade {}: only {} of {} exit contracts in Delta's history; result provisional",
+            trade.id(),
+            exited,
+            trade.filledContracts());
+      }
     } else {
       exitPrice = prices.price(trade.symbol()).orElse(trade.entryPrice());
       note = "Exit price estimated: Delta's order history showed no exit fill.";
@@ -461,6 +526,15 @@ public class TradeReconciler {
       }
     }
     for (ManagedTrade t : live) {
+      if (t.userId().equals(user)
+          && t.status() == TradeStatus.WAITING_FOR_ENTRY
+          && t.filledContracts() > 0
+          && properties.requireExchangeStop()
+          && openOrders.stream().noneMatch(o -> o.symbol().equals(t.symbol()) && o.isStopLoss())) {
+        // R05: contracts already held from a partly filled entry need the same stop as an open
+        // trade, even while the rest of the entry still waits.
+        return "Your partly filled %s entry has no stop-loss on Delta.".formatted(t.symbol());
+      }
       if (!t.userId().equals(user) || t.status() != TradeStatus.OPEN) {
         continue;
       }

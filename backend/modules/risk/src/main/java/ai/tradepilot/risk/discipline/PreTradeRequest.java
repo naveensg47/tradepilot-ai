@@ -16,7 +16,7 @@ import java.util.Objects;
  * @param candleCloseTime close of the candle the decision was made on (decision freshness)
  * @param requestedRiskPct risk the plan was sized for, in percent of equity
  * @param quality the setup's grade and its share of the per-trade risk (ADR-0064); {@link
- *     SetupQuality#UNGRADED} (full size) when not graded
+ *     SetupQuality#UNGRADED} (usual size, grade UNGRADED) when not graded
  */
 public record PreTradeRequest(
     String symbol,
