@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0083 |
+| ADR | 0084 |
 | Flyway migration | V44 |
 
 _Checked against `master` on 2026-12-17 after #144 (ADR 0081–0082, no migration)._
@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| _none_ | | | | | |
+| Claude | docs/policy-parity | IR-16 policy parity matrix (docs only) | 0083 | none | PR open |
 
 ## Done (recent)
 
