@@ -37,7 +37,9 @@ public class ExecutionQualityService {
   public ExecutionQualityReport report(UUID userId, Period period) {
     Instant since = period.since(clock.instant());
     List<ExecutionTrade> trades = source.trades(userId, since);
-    ExecutionQualityReport report = ExecutionQualityCalculator.compute(since, trades);
+    ExecutionQualityReport report =
+        ExecutionQualityCalculator.compute(
+            since, trades, source.mode(userId), source.filledFromEarlier(userId, since));
     log.debug(
         "Execution report for {} since {}: {} sent, {} filled, {} unfilled, fill rate {}%",
         userId, since, report.sent(), report.filled(), report.unfilled(), report.fillRatePct());

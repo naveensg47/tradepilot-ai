@@ -28,6 +28,12 @@ public final class ExecutionQualityCalculator {
   /** Reject reasons listed. */
   static final int TOP_REASONS = 5;
 
+  /** Account mode that sends real orders. */
+  public static final String EXCHANGE = "EXCHANGE";
+
+  /** Account mode that sends none. */
+  public static final String PAPER = "PAPER";
+
   /** Key of trade-map entries in the source split. */
   public static final String READY_TRADE = "READY_TRADE";
 
@@ -50,6 +56,20 @@ public final class ExecutionQualityCalculator {
    * @return the report
    */
   public static ExecutionQualityReport compute(Instant since, List<ExecutionTrade> trades) {
+    return compute(since, trades, EXCHANGE, 0);
+  }
+
+  /**
+   * Builds the report for an account in a known mode (R10).
+   *
+   * @param since start of the period, or {@code null} for all time
+   * @param trades the period's orders, any order
+   * @param mode the account's trading mode now
+   * @param filledFromEarlier entries filled in the period from orders sent before it
+   * @return the report
+   */
+  public static ExecutionQualityReport compute(
+      Instant since, List<ExecutionTrade> trades, String mode, int filledFromEarlier) {
     List<ExecutionTrade> filled = trades.stream().filter(ExecutionTrade::filled).toList();
     List<Long> toSend =
         trades.stream()
@@ -77,6 +97,8 @@ public final class ExecutionQualityCalculator {
             .map(t -> t.fees().doubleValue() / t.riskAmount().doubleValue())
             .toList();
     int unfilled = (int) trades.stream().filter(ExecutionQualityCalculator::endedUnfilled).count();
+    int feesUnknown =
+        (int) trades.stream().filter(t -> "CLOSED".equals(t.status()) && t.fees() == null).count();
     return new ExecutionQualityReport(
         since,
         trades.size(),
@@ -96,7 +118,11 @@ public final class ExecutionQualityCalculator {
         topReasons(trades),
         lines(trades, ExecutionTrade::symbol, true),
         lines(trades, t -> t.fromReadyTrade() ? READY_TRADE : READ, false),
-        recent(trades));
+        recent(trades),
+        mode,
+        !(PAPER.equals(mode) && trades.isEmpty()),
+        feesUnknown,
+        filledFromEarlier);
   }
 
   /**

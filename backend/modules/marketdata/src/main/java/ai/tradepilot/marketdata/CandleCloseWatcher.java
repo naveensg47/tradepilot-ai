@@ -28,9 +28,10 @@ import org.springframework.stereotype.Component;
  * <p>On every poll, and for each symbol, it compares the newest stored candle with the newest
  * candle that should have closed by now. If it is behind, it backfills the gap (or the configured
  * history on first start) and publishes a {@link CandleClosedEvent} for the freshly closed candle
- * only, never for historical backfill. Once per symbol after startup it also tops up older history
- * when less than {@code backfillDays} is stored, because the regime classifier compares today's
- * volatility with about 90 days of candles. ShedLock makes sure only one instance polls.
+ * only, never for historical backfill; a close seen too late is marked late (R08, ADR-0081). Once
+ * per symbol after startup it also tops up older history when less than {@code backfillDays} is
+ * stored, because the regime classifier compares today's volatility with about 90 days of candles.
+ * ShedLock makes sure only one instance polls.
  */
 @Component
 @ConditionalOnMarketDataEnabled
@@ -92,42 +93,80 @@ public class CandleCloseWatcher {
    * Checks every configured symbol and timeframe. A failure on one never blocks the others.
    * Package-private so tests can call it without the scheduler.
    *
+   * <p>Three steps, so recipients see a stable order and complete data (R08, ADR-0081): first every
+   * symbol and size is brought up to date, then the closes are announced (symbols in configured
+   * order, shortest candle first), and only then is older history topped up. A 15 minute read
+   * therefore always finds the 1 hour candle that closed at the same moment already stored, and a
+   * slow history top-up at start-up never delays an announcement.
+   *
    * @return the candles announced in this check, at most one per symbol and timeframe
    */
   List<Candle> checkForClosedCandles() {
-    List<Candle> announced = new ArrayList<>();
+    List<Candle> fresh = new ArrayList<>();
     for (String symbol : properties.symbols()) {
       for (Timeframe timeframe : properties.resolvedTimeframes()) {
-        try {
-          checkForClosedCandle(symbol, timeframe).ifPresent(announced::add);
-          topUpHistoryOnce(symbol, timeframe);
-        } catch (ExchangeException e) {
-          log.error(
-              "Candle poll for {} {} failed ({}), will retry next interval: {}",
-              symbol,
-              timeframe.code(),
-              e.errorCode(),
-              e.getMessage());
-        } catch (RuntimeException e) {
-          log.error(
-              "Unexpected error in candle poll for {} {}, will retry next interval",
-              symbol,
-              timeframe.code(),
-              e);
-        }
+        guarded(symbol, timeframe, () -> ingestClosed(symbol, timeframe).ifPresent(fresh::add));
+      }
+    }
+    List<Candle> announced = new ArrayList<>();
+    for (Candle candle : fresh) {
+      guarded(
+          candle.symbol(),
+          candle.timeframe(),
+          () -> {
+            announce(candle);
+            announced.add(candle);
+          });
+    }
+    for (String symbol : properties.symbols()) {
+      for (Timeframe timeframe : properties.resolvedTimeframes()) {
+        guarded(symbol, timeframe, () -> topUpHistoryOnce(symbol, timeframe));
       }
     }
     return announced;
   }
 
+  /** Runs one step for one symbol and size; a failure is logged and retried on the next poll. */
+  private void guarded(String symbol, Timeframe timeframe, Runnable step) {
+    try {
+      step.run();
+    } catch (ExchangeException e) {
+      log.error(
+          "Candle poll for {} {} failed ({}), will retry next interval: {}",
+          symbol,
+          timeframe.code(),
+          e.errorCode(),
+          e.getMessage());
+    } catch (RuntimeException e) {
+      log.error(
+          "Unexpected error in candle poll for {} {}, will retry next interval",
+          symbol,
+          timeframe.code(),
+          e);
+    }
+  }
+
   /**
-   * Performs one check for one symbol and timeframe.
+   * Performs one check for one symbol and timeframe and announces the close at once.
    *
    * @param symbol instrument symbol
    * @param timeframe candle size
    * @return the candle announced in this check, if any
    */
   Optional<Candle> checkForClosedCandle(String symbol, Timeframe timeframe) {
+    Optional<Candle> fresh = ingestClosed(symbol, timeframe);
+    fresh.ifPresent(this::announce);
+    return fresh;
+  }
+
+  /**
+   * Stores any missing candles of one symbol and size, without announcing anything.
+   *
+   * @param symbol instrument symbol
+   * @param timeframe candle size
+   * @return the newest closed candle, when it was stored in this check
+   */
+  private Optional<Candle> ingestClosed(String symbol, Timeframe timeframe) {
     Instant now = clock.instant();
     Instant expected = timeframe.lastClosedOpenTime(now);
     Optional<Instant> latest = repository.findLatestOpenTime(symbol, timeframe);
@@ -156,21 +195,40 @@ public class CandleCloseWatcher {
         ingestor.ingest(symbol, timeframe, from, expected.plus(timeframe.duration()));
     Optional<Candle> fresh =
         stored.stream().filter(candle -> candle.openTime().equals(expected)).findFirst();
-
-    if (fresh.isPresent()) {
-      Candle candle = fresh.get();
-      log.info(
-          "Candle closed: {} {} open={} close={} volume={}",
-          symbol,
-          timeframe.code(),
-          candle.openTime(),
-          candle.close(),
-          candle.volume());
-      events.publishEvent(new CandleClosedEvent(candle, now));
-    } else {
+    if (fresh.isEmpty()) {
       warnIfStale(symbol, timeframe, latest.orElse(null), expected, now);
     }
     return fresh;
+  }
+
+  /**
+   * Announces one stored close, marked late when it is seen too long after the candle ended.
+   *
+   * @param candle the newly stored closed candle
+   */
+  private void announce(Candle candle) {
+    CandleClosedEvent event =
+        CandleClosedEvent.seen(candle, clock.instant(), properties.lateCloseAfter());
+    if (event.late()) {
+      log.warn(
+          "Candle closed: {} {} open={} close={} seen {} s after it closed (limit {} s): late, no"
+              + " new read or trade will start from it",
+          candle.symbol(),
+          candle.timeframe().code(),
+          candle.openTime(),
+          candle.close(),
+          event.lag().toSeconds(),
+          properties.lateCloseAfter().toSeconds());
+    } else {
+      log.info(
+          "Candle closed: {} {} open={} close={} volume={}",
+          candle.symbol(),
+          candle.timeframe().code(),
+          candle.openTime(),
+          candle.close(),
+          candle.volume());
+    }
+    events.publishEvent(event);
   }
 
   /**

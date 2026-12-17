@@ -33,4 +33,14 @@ public interface PerformanceSource {
    * @return the time, or empty when nothing has traded yet
    */
   Optional<Instant> firstTradeOpenedAt(UUID userId);
+
+  /**
+   * The account's trading mode now (R10).
+   *
+   * @param userId account
+   * @return {@code PAPER} or {@code EXCHANGE}
+   */
+  default String mode(UUID userId) {
+    return "EXCHANGE";
+  }
 }

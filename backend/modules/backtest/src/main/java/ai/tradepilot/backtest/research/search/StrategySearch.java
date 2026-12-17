@@ -54,6 +54,9 @@ import java.util.function.Consumer;
  * playbooks, replayed together as one account, and the combination with the best training result is
  * judged on the unseen months like any strategy.
  *
+ * <p><b>Training cutoff (R12).</b> A training result counts only trades that also closed by the
+ * cutoff, so changing any unseen candle cannot change a training result or the choice.
+ *
  * <p><b>Realism and robustness (ADR-0067).</b> Replays pay the spread, fast-market stop slippage
  * and funding, and a target fills only when the price trades through it. A strategy is ranked not
  * by its own best setting but by a blend with its neighbouring stop and target settings (a lone
@@ -62,6 +65,14 @@ import java.util.function.Consumer;
  * stressFactor} times worse, and a bootstrap of the unseen trades to be confident of the edge.
  */
 public final class StrategySearch {
+
+  /**
+   * Version of the research rules a result was found under (R12), stored with each search so old
+   * and new results are not compared as equals. {@code research-v2}: training results count only
+   * trades closed by the training cutoff, and the daily loss limit counts the day's net result like
+   * the live discipline layer (wins offset losses). Earlier searches (no version) were v1.
+   */
+  public static final String RULES_VERSION = "research-v2";
 
   /** Candles skipped at the start so the slowest indicator (EMA 200) has settled. */
   public static final int WARM_UP = 600;
@@ -249,7 +260,7 @@ public final class StrategySearch {
                       Slot slot = e.getKey();
                       List<SimulatedTrade> trades = replay.run(e.getValue(), exit, in.costs());
                       tested[0]++;
-                      SliceStats training = SliceStats.of(trades, from, split, riskPct);
+                      SliceStats training = SliceStats.of(trades, from, split, riskPct, split);
                       int minTrades =
                           slot == Slot.ALL ? settings.minTrainingTrades() : minPartTrades();
                       String key = params + "|" + be + "|" + slot;
@@ -381,7 +392,8 @@ public final class StrategySearch {
         ExitPlan[] exits = {t != null ? t.exit() : r.exit(), r != null ? r.exit() : t.exit()};
         List<SimulatedTrade> trades = replay.run(combined, exits, in.costs());
         tested[0]++;
-        SliceStats training = SliceStats.of(trades, span.from(), span.split(), riskPct);
+        SliceStats training =
+            SliceStats.of(trades, span.from(), span.split(), riskPct, span.split());
         if (training.trades() < settings.minTrainingTrades() || training.avgR() <= 0) {
           continue;
         }
@@ -622,7 +634,7 @@ public final class StrategySearch {
     for (int f = 0; f < k; f++) {
       long a = span.from() + f * length;
       long b = f == k - 1 ? span.split() : a + length;
-      SliceStats slice = SliceStats.of(trades, a, b, riskPct);
+      SliceStats slice = SliceStats.of(trades, a, b, riskPct, span.split());
       if (slice.trades() >= 3) {
         counted++;
         profitable += slice.totalR() > 0 ? 1 : 0;

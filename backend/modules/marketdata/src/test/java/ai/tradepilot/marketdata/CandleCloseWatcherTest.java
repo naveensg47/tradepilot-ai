@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
 
 /** Unit tests for candle-close detection, backfill and event publication. */
@@ -196,6 +198,51 @@ class CandleCloseWatcherTest {
 
     assertThat(announced).containsExactly(quarter, candle(LAST_CLOSED));
     verify(exchange, never()).getCandles(eq("BTCUSD"), eq(Timeframe.H4), any(), any());
+    // R08: the 1 hour candle that closed at the same moment is stored before the 15 min close is
+    // announced, so the 15 min read sees the bigger chart complete; announcements shortest first.
+    InOrder order = inOrder(repository, events);
+    order.verify(repository).upsertAll(List.of(candle(LAST_CLOSED)));
+    order.verify(events).publishEvent(new CandleClosedEvent(quarter, NOW));
+    order.verify(events).publishEvent(new CandleClosedEvent(candle(LAST_CLOSED), NOW));
+  }
+
+  @Test
+  void aCloseSeenAfterTheLimitIsAnnouncedAsLate() {
+    Instant late = LAST_CLOSED.plus(Duration.ofHours(1)).plus(Duration.ofMinutes(3));
+    Clock clock = Clock.fixed(late, ZoneOffset.UTC);
+    var properties =
+        new MarketDataProperties(
+            true,
+            List.of("BTCUSD"),
+            List.of("1h"),
+            30,
+            Duration.ofSeconds(15),
+            2,
+            Duration.ofSeconds(90));
+    var slow =
+        new CandleCloseWatcher(
+            new CandleIngestor(exchange, repository, clock), repository, events, properties, clock);
+    when(repository.findLatestOpenTime("BTCUSD", Timeframe.H1))
+        .thenReturn(Optional.of(LAST_CLOSED.minus(Duration.ofHours(1))));
+    when(exchange.getCandles(eq("BTCUSD"), eq(Timeframe.H1), any(), any()))
+        .thenReturn(List.of(candle(LAST_CLOSED)));
+
+    assertThat(slow.checkForClosedCandle("BTCUSD", Timeframe.H1)).isPresent();
+
+    CandleClosedEvent event = new CandleClosedEvent(candle(LAST_CLOSED), late, true);
+    verify(events).publishEvent(event);
+    assertThat(event.lag()).isEqualTo(Duration.ofMinutes(3));
+  }
+
+  @Test
+  void aCloseSeenWithinTheLimitIsNotLate() {
+    Candle c = candle(LAST_CLOSED);
+    Instant closes = LAST_CLOSED.plus(Duration.ofHours(1));
+
+    assertThat(CandleClosedEvent.seen(c, closes.plusSeconds(90), Duration.ofSeconds(90)).late())
+        .isFalse();
+    assertThat(CandleClosedEvent.seen(c, closes.plusSeconds(91), Duration.ofSeconds(90)).late())
+        .isTrue();
   }
 
   private static Candle candle(Instant openTime) {

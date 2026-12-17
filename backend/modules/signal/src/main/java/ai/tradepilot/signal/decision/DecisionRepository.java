@@ -47,6 +47,22 @@ public interface DecisionRepository {
   List<Decision> findRecent(String symbol, DecisionOutcome outcome, int limit);
 
   /**
+   * Loads every decision of one outcome made since a moment, newest first (R09). The period is
+   * filtered in the query, so a busy instrument cannot push older calls of the period out of a
+   * fixed-size page; the limit is only a safety cap the caller checks.
+   *
+   * @param outcome only this outcome
+   * @param since earliest decision time, inclusive
+   * @param limit maximum rows; ask for one more than you will keep to detect a cut
+   * @return decisions, newest candle first, ties by newest id
+   */
+  default List<Decision> findSince(DecisionOutcome outcome, Instant since, int limit) {
+    return findRecent(null, outcome, limit).stream()
+        .filter(d -> d.decidedAt() != null && !d.decidedAt().isBefore(since))
+        .toList();
+  }
+
+  /**
    * Stores the news the AI was shown for a decision (ADR-0028), kept apart from {@link Decision} so
    * the many places that build decisions stay unchanged.
    *

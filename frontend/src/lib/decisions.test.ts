@@ -10,6 +10,7 @@ import {
   plainResult,
   signalOutcome,
   skipLabel,
+  formatR,
 } from './decisions'
 
 const signal: DecisionSummary = {
@@ -140,6 +141,19 @@ describe('signalOutcome', () => {
     )
     expect(skipLabel({ skipReason: 'AI_UNAVAILABLE', headline: 'AI_ERROR: 500' })).toBe(
       'The AI was offline, so no trade was considered.',
+    )
+  })
+
+  it('rounds R to two decimals for display (R09 stores six)', () => {
+    expect(formatR('0.333333')).toBe('+0.33R')
+    expect(formatR('-1')).toBe('-1R')
+    expect(formatR('0')).toBe('0R')
+    expect(signalOutcome('STOPPED', '-0.666667')).toBe('Stopped · -0.67R')
+  })
+
+  it('explains a late candle in plain words (R08)', () => {
+    expect(skipLabel({ skipReason: 'LATE_CLOSE', headline: null })).toBe(
+      'This candle came in late (after a restart or a slow feed), so its prices were old. It was not read; the next candle is.',
     )
   })
 })

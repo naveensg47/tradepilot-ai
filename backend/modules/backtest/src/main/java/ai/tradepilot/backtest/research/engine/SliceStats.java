@@ -39,6 +39,24 @@ public record SliceStats(
    */
   public static SliceStats of(
       List<SimulatedTrade> all, long fromEpoch, long toEpoch, double riskPct) {
+    return of(all, fromEpoch, toEpoch, riskPct, Long.MAX_VALUE);
+  }
+
+  /**
+   * Computes the numbers for trades entered in {@code [fromEpoch, toEpoch)} that also ended by
+   * {@code exitBy} (R12). Training results use the training cutoff here: a trade entered just
+   * before the cutoff but closed on later candles would let the unseen months change a training
+   * result, and so which strategies are chosen. Such a trade counts in neither part's choice.
+   *
+   * @param all trades, oldest first
+   * @param fromEpoch window start, epoch seconds
+   * @param toEpoch window end, epoch seconds
+   * @param riskPct risk per trade, percent of the balance
+   * @param exitBy latest exit time counted, epoch seconds (inclusive)
+   * @return the numbers
+   */
+  public static SliceStats of(
+      List<SimulatedTrade> all, long fromEpoch, long toEpoch, double riskPct, long exitBy) {
     int n = 0;
     int wins = 0;
     double total = 0;
@@ -52,7 +70,7 @@ public record SliceStats(
     double peakEquity = 1;
     double ddPct = 0;
     for (SimulatedTrade t : all) {
-      if (t.entryTime() < fromEpoch || t.entryTime() >= toEpoch) {
+      if (t.entryTime() < fromEpoch || t.entryTime() >= toEpoch || t.exitTime() > exitBy) {
         continue;
       }
       n++;

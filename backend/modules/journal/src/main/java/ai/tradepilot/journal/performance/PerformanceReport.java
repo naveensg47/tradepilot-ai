@@ -31,6 +31,10 @@ import java.util.List;
  * @param bySymbol the same numbers split per instrument
  * @param equityCurve running result after each trade, for the chart
  * @param discipline how the safety rules behaved
+ * @param mode the account's trading mode now, {@code PAPER} or {@code EXCHANGE} (R10): this report
+ *     covers exchange trades only; paper results are in the scorecard
+ * @param feesUnknown closed trades whose fees were not recorded; {@code fees} leaves them out
+ *     instead of counting them as zero
  */
 public record PerformanceReport(
     Instant since,
@@ -54,7 +58,9 @@ public record PerformanceReport(
     int currentStreak,
     List<SymbolLine> bySymbol,
     List<EquityPoint> equityCurve,
-    DisciplineRecord discipline) {
+    DisciplineRecord discipline,
+    String mode,
+    int feesUnknown) {
 
   /**
    * One instrument's share of the result.

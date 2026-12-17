@@ -98,3 +98,32 @@ fills.
   can take longer. Only one replay runs at a time (HTTP 409 while busy).
 - Tick sizes for costs come from the instrument catalog, with configured fallbacks
   (`tradepilot.map-replay.fallback-tick-sizes`) when the exchange is unreachable.
+
+## Amendment 1 (2026-12-17): reports know the mode, link delayed fills, keep unknown as unknown (R10)
+
+**Problem.** The execution and performance reports read exchange trades only, but they did not
+say so.
+- **Paper mode showed failure.** An account in paper mode saw "0 sent" and an empty performance
+  page, which read like a failure.
+- **Unknown fees became zero.** A closed trade whose fees were not recorded counted as zero fees,
+  in the execution report's total and in the performance report.
+- **Delayed fills went missing.** The execution report groups orders by the period they were
+  sent (a stable cohort). An entry that filled in a later period did not appear there at all.
+
+**Decision.** Both reports carry `mode`, the account's trading mode now. An account without a
+`trading_account` row is in paper mode.
+- **Not applicable in paper mode.** The execution report sets `ordersApplicable = false` when the
+  account is in paper mode and sent nothing in the period, so the page shows "not applicable"
+  instead of 0.
+- **Unknown fees.** Both reports count closed trades with unknown fees in `feesUnknown`, and
+  leave those trades out of the fee totals.
+- **Delayed fills linked.** `filledFromEarlier` counts entries filled in the period from orders
+  sent before it. They stay in their send period's numbers and are linked to the later period
+  here, not counted twice.
+- **No change to the data read.** Paper results stay in the scorecard (ADR-0036). No migration;
+  the new fields are additive.
+
+Evidence:
+- `ExecutionQualityCalculatorTest`: paper not applicable, unknown fees, delayed fills.
+- `PerformanceCalculatorTest.unknownFeesAreReportedAsUnknownNotZero`.
+- `ModeAwareReportsIT` and `ReportsFlowIT`, run against PostgreSQL.

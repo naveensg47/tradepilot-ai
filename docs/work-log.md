@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0081 |
+| ADR | 0082 |
 | Flyway migration | V44 |
 
 _Checked against `master` on 2026-12-17 after #133 (ADR 0076–0077 and V43 merged) and #134 (ADR 0078–0080, no migration)._
@@ -35,6 +35,10 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | Claude | backend/close-trace, frontend/close-trace | R11 close trace (read-only report) | 0082 | none | PR open |
+| Claude | backend/mode-aware-reports, frontend/mode-aware-reports | R10 reports know paper vs exchange, unknown not zero, delayed fills linked | none (0063 amendment) | none | open |
+| Claude | backend/research-integrity | R12 sealed training cutoff, net daily-loss parity, research-v2 version | none (0030 amendment) | none | open |
+| Claude | backend/paper-precision, frontend/paper-precision | R09 paper R to 6 decimals, stated assumptions, complete scorecard period | none (0019, 0036 amendments) | none | open |
+| Claude | backend/late-candle-closes, frontend/late-close-label | R08 late candle closes start no read or trade; stable close order | 0081 | none | open |
 
 ## Done (recent)
 

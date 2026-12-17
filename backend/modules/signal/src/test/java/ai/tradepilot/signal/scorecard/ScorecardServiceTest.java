@@ -24,7 +24,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Adds up hand-made calls: wins, losses, a missed entry, one still live, one too old. */
+/** Adds up hand-made calls: wins, losses, a missed entry, one still live; cut and precision. */
 class ScorecardServiceTest {
 
   private static final Instant NOW = Instant.parse("2026-12-11T12:00:00Z");
@@ -35,7 +35,10 @@ class ScorecardServiceTest {
 
   @Test
   void countsWinsLossesTargetsAndPoints() {
-    when(decisions.findRecent(null, DecisionOutcome.SIGNAL, ScorecardService.MAX_CALLS))
+    // The period is filtered in SQL (R09; JdbcDecisionRepositoryIT covers that): the store returns
+    // only calls of the last 7 days.
+    when(decisions.findSince(
+            DecisionOutcome.SIGNAL, NOW.minus(Duration.ofDays(7)), ScorecardService.MAX_CALLS + 1))
         .thenReturn(
             List.of(
                 // Gold short, risk 6: TP1 then break-even, +0.8R = +4.8 points.
@@ -47,9 +50,7 @@ class ScorecardServiceTest {
                 // Bitcoin: TP3, +3R of 6 = +18 points.
                 call(4, "BTCUSD", 4, closed(SignalStatus.TARGET_HIT, 3, "3")),
                 // Bitcoin: still in the trade.
-                call(5, "BTCUSD", 5, live()),
-                // Too old for a 7-day card.
-                call(6, "BTCUSD", 24 * 8, closed(SignalStatus.STOPPED, 0, "-1"))));
+                call(5, "BTCUSD", 5, live())));
 
     Scorecard card = service.lastDays(7);
 
@@ -76,6 +77,44 @@ class ScorecardServiceTest {
     assertThat(first.points()).isEqualByComparingTo("4.8");
     assertThat(first.targetPoints()).isEqualByComparingTo("10");
     assertThat(first.riskPoints()).isEqualByComparingTo("6");
+  }
+
+  @Test
+  void aCompleteCardSaysSoAndStatesItsPaperRules() {
+    when(decisions.findSince(DecisionOutcome.SIGNAL, NOW.minus(Duration.ofDays(1)), 5_001))
+        .thenReturn(List.of(call(1, "XAUTUSD", 1, closed(SignalStatus.STOPPED, 0, "-1"))));
+
+    Scorecard card = service.lastDays(1);
+
+    assertThat(card.truncated()).isFalse();
+    assertThat(card.assumptionsVersion()).isEqualTo("paper-v1");
+    assertThat(card.assumptions()).anyMatch(a -> a.contains("No trading fees"));
+  }
+
+  @Test
+  void aPeriodWithMoreCallsThanTheCapIsMarkedPartialNotSilentlyCut() {
+    List<Decision> many = new java.util.ArrayList<>();
+    for (int i = 0; i <= ScorecardService.MAX_CALLS; i++) {
+      many.add(call(i + 1, "BTCUSD", 1, closed(SignalStatus.STOPPED, 0, "-1")));
+    }
+    when(decisions.findSince(
+            DecisionOutcome.SIGNAL, NOW.minus(Duration.ofDays(7)), ScorecardService.MAX_CALLS + 1))
+        .thenReturn(many);
+
+    Scorecard card = service.lastDays(7);
+
+    assertThat(card.truncated()).isTrue();
+    assertThat(card.predictions()).hasSize(ScorecardService.MAX_CALLS);
+    assertThat(card.lines().getFirst().calls()).isEqualTo(ScorecardService.MAX_CALLS);
+  }
+
+  @Test
+  void pointsKeepTheRPrecision() {
+    // -0.333333R of a 6-point risk is -2.00 points; at two R decimals it read -1.98.
+    when(decisions.findSince(DecisionOutcome.SIGNAL, NOW.minus(Duration.ofDays(1)), 5_001))
+        .thenReturn(List.of(call(1, "XAUTUSD", 1, closed(SignalStatus.TIMED_OUT, 0, "-0.333333"))));
+
+    assertThat(service.lastDays(1).predictions().getFirst().points()).isEqualByComparingTo("-2.00");
   }
 
   @Test

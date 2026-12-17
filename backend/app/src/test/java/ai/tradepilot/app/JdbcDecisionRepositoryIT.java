@@ -93,6 +93,28 @@ class JdbcDecisionRepositoryIT {
   }
 
   @Test
+  void findSinceReadsTheWholePeriodInSqlNewestFirstWithIdTieBreak() {
+    // A quiet corner of time no other test writes to (R09).
+    Instant base = Instant.parse("2025-03-10T00:00:00Z");
+    repository.save(signal("BTCUSD", base.minus(java.time.Duration.ofDays(10))));
+    Decision older = repository.save(signal("BTCUSD", base.minus(java.time.Duration.ofDays(2))));
+    Decision tieA = repository.save(signal("BTCUSD", base.minus(java.time.Duration.ofDays(1))));
+    Decision tieB = repository.save(signal("XAUTUSD", base.minus(java.time.Duration.ofDays(1))));
+    Instant since = base.minus(java.time.Duration.ofDays(3));
+
+    List<Decision> period =
+        repository.findSince(DecisionOutcome.SIGNAL, since, 100).stream()
+            .filter(d -> d.decidedAt().isBefore(base))
+            .toList();
+
+    assertThat(period).extracting(Decision::id).containsExactly(tieB.id(), tieA.id(), older.id());
+    assertThat(
+            repository.findSince(DecisionOutcome.SKIPPED, since, 100).stream()
+                .filter(d -> d.decidedAt().isBefore(base)))
+        .isEmpty();
+  }
+
+  @Test
   void oneDecisionPerCandle() {
     Instant open = OPEN.plusSeconds(7200);
     repository.save(signal("BTCUSD", open));

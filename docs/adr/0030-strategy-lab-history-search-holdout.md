@@ -107,3 +107,39 @@ marked failed at startup. 20 searches are kept per account.
   stops get relatively tighter. Re-run the search every month or two.
 - The cloud container cannot reach Delta; the history download was verified against a local fake
   server only. Naveen's first real run will show how far back Delta's history goes for XAUTUSD.
+
+## Amendment 1 (2026-12-17): a sealed training cutoff, live daily-loss parity, versioned rules (R12)
+
+**Problem.**
+- **Training leaked past the cutoff.** A training result counted every trade *entered* before
+  the cutoff. A trade entered just before the cutoff and closed on the unseen candles brought
+  unseen prices into a training result, so changing the unseen months could change which
+  strategies were chosen.
+- **Daily loss was stricter than live.** The research replay's daily loss limit added up only
+  the losing trades. The live discipline layer counts the day's *net* realised result, where
+  wins offset losses. Research therefore stopped some days earlier than the autopilot would. That
+  is a conservative bias the requirement rules out.
+- **Results were not versioned.** Stored results did not say which rules they were found
+  under.
+
+**Decision.**
+- `SliceStats.of(trades, from, to, riskPct, exitBy)` counts only trades that also closed by
+  `exitBy`. Every training figure passes the cutoff: the training score, the plateau
+  neighbours, the playbook choice and the training folds. A trade still open at the cutoff
+  counts in no training figure. Unseen, recent and stressed figures are unchanged.
+- `FastSimulator` tracks the day's net result in R (`lossToday -= r` for every trade) and
+  stops new entries when it reaches `dailyLossR`. This is the same boundary as
+  `DisciplineRules.lossLimitHit`.
+- `StrategySearch.RULES_VERSION = "research-v2"` is stored in each new `SearchResult`
+  (`rulesVersion`). Older stored searches read `null`, meaning v1. Costs stay as ADR-0067 set
+  them, and v2 records the two rule changes above.
+- Good-day protection, the swing trail and the opening bell are still not modelled in research.
+  Comparing them across research, paper and exchange is IR-16.
+
+**Evidence.**
+- `SliceStatsTest`. Its leakage cases fail on the old rule.
+- `FastSimulatorTest.theDailyLossLimitCountsTheDaysNetResultLikeTheLiveRules`, which checks
+  each step against `DisciplineRules.lossLimitHit` and fails on the old gross rule.
+- `StrategySearchTest.changingTheUnseenMonthsRightFromTheCutoffChangesNoTrainingResultOrChoice`.
+  It is an acceptance fixture, but on this synthetic history it also passed before the fix,
+  because no chosen strategy held a trade across the cutoff.

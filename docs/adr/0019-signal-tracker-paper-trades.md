@@ -48,3 +48,20 @@ without placing orders.
 - AI Insights shows each signal's paper trade (state, result in R, steps). The decision list shows the outcome.
 - The tracker runs only when live prices are enabled (`tradepilot.marketdata.live.enabled`).
 - If the live feed is down without a restart, expiry and time stops are applied on the next price. They are applied with the correct deadline time, but the time-stop price is the one seen then.
+
+## Amendment 1 (2026-12-17): results in R kept to six decimals; assumptions stated and versioned (R09)
+
+**Problem.** `PaperTradeRules` rounded every R to two decimals. Paper money (`result_r × balance ×
+risk %`, used by the discipline limits in paper mode) and scorecard points (`R × risk`) multiplied
+that rounding. On a 400-point BTC risk, 0.005 R is 2 points; on a $100 risk it is $0.50 a trade,
+every trade. The simulation's assumptions (fill on touch, no slippage, stop first inside a candle,
+no fees) were written only in this ADR, so a paper number could be read as an exchange fill.
+
+**Decision.** R is kept to six decimals (HALF_UP), and screens round for display. The rules are
+listed once in `PaperAssumptions` (version `paper-v1`) and returned with every scorecard. The
+`signal.result_r` column is already unbounded `NUMERIC`, so there is no migration. Results stored
+before this change keep their two decimals. The paper ledger's "recent closed trades" list breaks
+ties by id, as the exchange ledger now does, so equal close times always come back in the same
+order.
+
+Evidence: `PaperTradeRulesTest.keepsRToSixDecimalsSoPaperMoneyAndPointsDoNotDrift`.

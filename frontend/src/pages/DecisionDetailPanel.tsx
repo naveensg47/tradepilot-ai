@@ -33,6 +33,7 @@ import {
   signalOutcome,
   TRACKER_EVENT_LABELS,
   type ResultTone,
+  formatR,
 } from '../lib/decisions'
 import { formatNumber, formatPriceToTick } from '../lib/format'
 import { bucketStart } from '../lib/candles'
@@ -312,7 +313,8 @@ function PaperTrade({
       <h3 className="mb-2 font-medium">Paper trade: {signalOutcome(plan.status, plan.resultR)}</h3>
       {plan.maxFavourableR != null && (
         <p className="mb-2 text-sm text-slate-400">
-          Best {plan.maxFavourableR}R in favour, worst {plan.maxAdverseR}R against
+          Best {formatR(plan.maxFavourableR)} in favour, worst{' '}
+          {plan.maxAdverseR == null ? '-' : formatR(plan.maxAdverseR)} against
           {plan.bestTarget > 0 ? ` · reached target ${plan.bestTarget}` : ''}
         </p>
       )}

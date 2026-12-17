@@ -50,6 +50,10 @@ export interface PerformanceReport {
   bySymbol: SymbolLine[]
   equityCurve: EquityPoint[]
   discipline: DisciplineRecord
+  /** The account's trading mode now (R10); this report covers exchange trades only. */
+  mode?: 'PAPER' | 'EXCHANGE'
+  /** Closed trades whose fees were not recorded; left out of `fees`, not counted as zero. */
+  feesUnknown?: number
 }
 
 /** Result of one go-live check. */
@@ -162,6 +166,14 @@ export interface ExecutionQualityReport {
   bySymbol: ExecutionLine[]
   bySource: ExecutionLine[]
   recent: ExecutionOrder[]
+  /** The account's trading mode now (R10); this report covers exchange orders only. */
+  mode?: 'PAPER' | 'EXCHANGE'
+  /** False in paper mode with no orders: "not applicable", not zero. */
+  ordersApplicable?: boolean
+  /** Closed trades whose fees were not known; left out of the totals. */
+  feesUnknown?: number
+  /** Entries filled in this period from orders sent before it (counted in their own period). */
+  filledFromEarlier?: number
 }
 
 /** One step of the funnel, with counts per instrument. */

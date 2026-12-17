@@ -29,3 +29,19 @@ that the testnet could not fill was still a prediction.
 ## Consequences
 - The win rate and the points are the tracker's paper results: before fees and without
   slippage. The page says so.
+
+## Amendment 1 (2026-12-17): the whole period, or a visible cut (R09)
+
+**Problem.** The scorecard read the newest 500 signals and then kept those inside the period. A
+busy period of more than 500 signals lost its oldest calls without a word, and the totals, the
+nightly review, the what-if report and the AI's "recent calls" all read the same short list.
+
+**Decision.** `DecisionRepository.findSince(outcome, since, limit)` filters the period in SQL
+(newest candle first, ties by newest id). The scorecard asks for 5,001 rows and keeps 5,000, far
+more than 90 days of signals. If the period still holds more, the scorecard sets
+`truncated = true` and logs a warning. It also carries `assumptionsVersion` and `assumptions`, the
+paper rules from ADR-0019 amendment 1, so the page can say what the numbers mean.
+
+Evidence: `ScorecardServiceTest` (`aPeriodWithMoreCallsThanTheCapIsMarkedPartialNotSilentlyCut`,
+`aCompleteCardSaysSoAndStatesItsPaperRules`, `pointsKeepTheRPrecision`) and
+`JdbcDecisionRepositoryIT.findSinceReadsTheWholePeriodInSqlNewestFirstWithIdTieBreak`.

@@ -43,6 +43,8 @@ export const SKIP_LABELS: Readonly<Record<string, string>> = {
     'Your playbook has no strategy for this kind of market, so it stood aside. The AI was not asked.',
   ORDER_FLOW_AGAINST:
     'The other side was pushing hard right then (most of the last 3 minutes of trading went their way), so the entry waited.',
+  LATE_CLOSE:
+    'This candle came in late (after a restart or a slow feed), so its prices were old. It was not read; the next candle is.',
 }
 
 /**
@@ -248,6 +250,17 @@ export const TRACKER_EVENT_LABELS: Readonly<Record<TrackerEvent['type'], string>
 }
 
 /**
+ * An R value for display, two decimals with a sign (R09: results are stored to six decimals). For
+ * example "0.333333" becomes "+0.33R".
+ *
+ * @param value R as a decimal string
+ */
+export function formatR(value: string): string {
+  const r = Math.round(Number(value) * 100) / 100
+  return `${r > 0 ? '+' : ''}${r}R`
+}
+
+/**
  * Short outcome of a signal's paper trade, for example "Stopped · -1R" or "Active".
  *
  * @param status tracker state, or null for a skip
@@ -262,6 +275,5 @@ export function signalOutcome(status: SignalStatus | null, resultR: string | nul
   if (resultR == null || status === 'EXPIRED') {
     return label
   }
-  const r = Number(resultR)
-  return `${label} · ${r > 0 ? '+' : ''}${r}R`
+  return `${label} · ${formatR(resultR)}`
 }

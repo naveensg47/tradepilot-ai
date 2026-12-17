@@ -41,6 +41,17 @@ class PaperTradeRulesTest {
   }
 
   @Test
+  void keepsRToSixDecimalsSoPaperMoneyAndPointsDoNotDrift() {
+    TrackedSignal s = live(longSignal(), "100", at(1)).signal();
+
+    SignalTracking t = live(s, "96.6666666", at(5)).signal().tracking();
+
+    // R09: a third of the 10-point risk is -0.333333R (it was -0.33 at two decimals).
+    assertThat(t.maxAdverseR()).isEqualTo(bd("-0.333333"));
+    assertThat(PaperTradeRules.r(s, bd("103.333335"))).isEqualTo(bd("0.333334"));
+  }
+
+  @Test
   void expiresWhenTheEntryIsNotReachedBeforeTheNextClose() {
     var expired = live(longSignal(), "105", at(61));
     SignalTracking t = expired.signal().tracking();

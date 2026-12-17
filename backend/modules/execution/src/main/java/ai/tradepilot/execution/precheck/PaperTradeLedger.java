@@ -115,7 +115,7 @@ public class PaperTradeLedger implements TradeLedger {
                 + PNL
                 + " AS pnl, c.allowed_risk_pct"
                 + CLOSED
-                + " ORDER BY s.closed_at DESC LIMIT :limit")
+                + " ORDER BY s.closed_at DESC, c.id DESC LIMIT :limit")
         .param("user", userId)
         .param("limit", limit)
         .query((rs, n) ->
