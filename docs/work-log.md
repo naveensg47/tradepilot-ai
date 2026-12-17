@@ -26,7 +26,7 @@ your own PR.
 | ADR | 0089 |
 | Flyway migration | V47 |
 
-_Checked against `master` on 2026-12-17 after #151 (ADR 0087); R17 takes ADR 0088 and V46._
+_Checked against `master` on 2026-12-17 after #152 (ADR 0088, V46)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -34,12 +34,13 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| Claude | backend/replay-as-of | R17 replay as of, actual vs hypothetical, learning proposals (backtest.dayreplay, journal.learning, api) | 0088 | V46 | open |
+| _none_ | | | | | |
 
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-17 | Claude | R17 replay as of, actual vs hypothetical, private learning proposals (ADR-0088, V46); R15 radar card | #152, #153 |
 | 2026-12-17 | Claude | R16 bounded AI listed and pinned, AI vs code baseline report (ADR-0087) | #151 |
 | 2026-12-17 | Claude | R15 multi-timeframe market radar, 1m/3m/5m, information only (ADR-0086) | #150 |
 | 2026-12-17 | Claude | R14 append-only strategy adoption record, research cannot reach the exchange (ADR-0085, V45) | #149 |
