@@ -22,6 +22,10 @@ A quiet period can result from cadence, budget reservation, no setup, invalid ou
 | B4 P2 | Existing strategy profiles, structured decisions, risk gates | IMPROVE calibration | AiLedRead, SetupPromptBuilder, DecisionPipeline. Measure duplicate reads and reasons before changing strategy | Deferred for controlled replay | Prompt edits could change real entries |
 | D1 P2 | Existing map replay, AI baseline, strategy research and adoption | DEVELOP versioned, as-of opportunity outcomes | MapReplayEngine, research reports. Compare shadow results across sealed windows | Deferred | Selection bias and incomplete fills |
 
+## D3 P1 · Paired strategy replay · DEVELOP
+
+Existing StrategySearch selects candidates. [PairedReplay](validation/paired-replay/README.md) instead freezes a reference and challenger and checks both on the same historical data. Reuses SetupRules, RegimeLabeller, FastSimulator and SliceStats. Offline shadow decision improvement tested and rejected. PairedReplayTest verifies stability, side, gaps, duplicates and cutoff. PairedReplayCli and paired_metrics.py reproduced the scores. Neither arm showed positive expectancy. No UI, execution or risk changes. Next use independent research windows for new hypotheses, with portfolio limits and session-aware evaluation.
+
 Gold and Bitcoin SCALP target points already default to 10 and 200 in application.yml. They are separate from the AI TP1 floor. No forced minimum trade count. Keep the existing chart library. Use 1m, derived 3m and 5m radar bars, with 15m, 1h and 4h context already used by the AI. Treat tick prices as monitoring data. Existing book, calendar, flow and macro inputs are conditional. No new OI, liquidations, funding, spot basis, DXY or yields are inferred from candles.
 
 ## B11 P1 · Fixed-target qualification · DEVELOP
