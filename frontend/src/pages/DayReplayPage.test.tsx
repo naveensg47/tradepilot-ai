@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as learning from '../api/learningApi'
 import * as api from '../api/reportsApi'
-import { sampleDay } from '../lib/dayReplay.fixture'
+import { at, sampleDay } from '../lib/dayReplay.fixture'
 import { DayReplayPage } from './DayReplayPage'
 
 // The chart draws on a canvas, which jsdom lacks; the frame maths is tested in dayReplay.test.ts.
@@ -53,6 +53,24 @@ describe('DayReplayPage', () => {
     expect(screen.getByLabelText('Replay time')).toHaveTextContent('01:10 IST')
   })
 
+  it('reveals shadow evidence only once observed and hides it on rewind', async () => {
+    const day = sampleDay()
+    const view = day.plans[0]
+    view.plan.status = 'EXPIRED'
+    view.plan.closedAt = at(90)
+    view.shadow = { state: 'RETEST', observedAt: at(92), close: 2651 }
+    vi.spyOn(api, 'fetchDayReplay').mockResolvedValue(day)
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'Load day' }))
+    const slider = await screen.findByRole('slider')
+    expect(screen.queryByText(/Trigger retested/)).toBeNull()
+    slider.focus()
+    fireEvent.change(slider, { target: { value: Date.parse(at(92)) / 1000 } })
+    expect(screen.getByText(/Trigger retested/)).toBeInTheDocument()
+    fireEvent.change(slider, { target: { value: Date.parse(at(91)) / 1000 } })
+    expect(screen.queryByText(/Trigger retested/)).toBeNull()
+  })
   it('explains a day that cannot be replayed', async () => {
     vi.spyOn(api, 'fetchDayReplay').mockRejectedValue(new Error('That day has not happened yet.'))
     const user = userEvent.setup()

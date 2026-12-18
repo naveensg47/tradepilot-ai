@@ -94,7 +94,10 @@ public class DayReplayService {
     }
     List<DayReplay.PlanView> views = new ArrayList<>();
     for (DayPlan p : plans) {
-      views.add(whatIf(p, series));
+      DayReplay.PlanView view = whatIf(p, series);
+      views.add(
+          new DayReplay.PlanView(
+              p, view.whatIf(), view.whatIfR(), ShadowRetest.inspect(p, series, now)));
     }
     log.info(
         "Day replay {} {}: {} {} candle(s), {} plan(s), {} trade(s), {} moment(s)",
