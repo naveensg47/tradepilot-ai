@@ -24,6 +24,10 @@ A quiet period can result from cadence, budget reservation, no setup, invalid ou
 
 Gold and Bitcoin SCALP target points already default to 10 and 200 in application.yml. They are separate from the AI TP1 floor. No forced minimum trade count. Keep the existing chart library. Use 1m, derived 3m and 5m radar bars, with 15m, 1h and 4h context already used by the AI. Treat tick prices as monitoring data. Existing book, calendar, flow and macro inputs are conditional. No new OI, liquidations, funding, spot basis, DXY or yields are inferred from candles.
 
+## B11 P1 · Fixed-target qualification · DEVELOP
+
+Current chase distance alone does not check remaining reward. [ShadowEntryWindow](shadow-entry-window.md), ReadyTradeView and ReadyTradeController now compute a shadow limit using the active style. Signal and API checks passed. Read-only output and offline decision logic only. Live decisions, execution, risk and UI unchanged. Account clearance and fill simulation remain separate. No validated performance gain.
+
 ## Batch B1–B3 · 5e59f89
 
 Waiting trades previously exposed prices without crossing direction or cost-adjusted distance. ReadyTradeController and ReadyTradeView add context. MarketRadar, RadarReading, HourRange and MarketRadarController add rolling structure without another feed. Concurrent same-symbol misses previously had separate lookup and insertion. They now share a refresh while fresh. Existing trigger admission, AI scheduling, account boundaries, settings and order paths remain unchanged. See [ADR-0089](adr/0089-opportunity-context.md).

@@ -3,6 +3,8 @@ package ai.tradepilot.api.insights;
 import ai.tradepilot.analysis.judge.ReadyTrade;
 import ai.tradepilot.signal.ailed.AiLedSettings;
 import ai.tradepilot.signal.ailed.ArmedTrade;
+import ai.tradepilot.signal.ailed.ShadowEntryWindow;
+import ai.tradepilot.signal.style.StyleProfile;
 import java.math.BigDecimal;
 import java.time.Instant;
 
@@ -39,7 +41,8 @@ public record ReadyTradeView(
     Instant createdAt,
     Instant expiresAt,
     long sourceDecisionId,
-    PlanContext context) {
+    PlanContext context,
+    ShadowEntryWindow shadowWindow) {
 
   /**
    * Builds the view.
@@ -47,7 +50,7 @@ public record ReadyTradeView(
    * @param t the armed trade
    * @return the view
    */
-  public static ReadyTradeView from(ArmedTrade t, AiLedSettings settings) {
+  public static ReadyTradeView from(ArmedTrade t, AiLedSettings settings, StyleProfile profile) {
     ReadyTrade r = t.idea();
     return new ReadyTradeView(
         t.id(),
@@ -64,7 +67,8 @@ public record ReadyTradeView(
         t.createdAt(),
         t.expiresAt(),
         t.sourceDecisionId(),
-        contextFor(t, settings));
+        contextFor(t, settings),
+        ShadowEntryWindow.estimate(t, settings, profile));
   }
 
   /** Price points at the planned trigger. Estimates never authorize a trade. */

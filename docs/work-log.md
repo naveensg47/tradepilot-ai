@@ -40,6 +40,8 @@ ChatGPT · frontend/restore-opportunity-watch · Home and Markets UI from #167 �
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | backend/shadow-retest | Day replay missed trigger evidence | 0090 | V48 reserved, unused | open (PR #169) |
 
+ChatGPT · backend/shadow-entry-window · fixed-target shadow qualification · no migration or ADR · open (PR #172).
+
 ## Done (recent)
 
 | Date | Who | What | PRs |
