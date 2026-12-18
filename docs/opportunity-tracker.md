@@ -43,3 +43,20 @@ DayReplay, DayReplayService and ShadowRetest distinguish recorded skipped jumps 
 Offline Gradle backtest check and API tests passed with 104 and 64 cases respectively. ShadowRetestTest and DayReplayAsOfTest cover directional retests, missing and duplicate minutes, expiry, stop precedence, ambiguity and as-of removal. Frontend npm run check passed with 302 cases including DayReplayPage.test.tsx seeking forward and rewinding. No full backend build or authenticated browser run for this increment.
 
 The legacy reason is text. Unknown formats remain unclassified. No fill, profitability, funding, revised entry or historical risk approval is inferred. Next audit historical decision and effective risk snapshots for independent qualification before modelling recovery. Broader rejection attribution remains pending.
+
+## Product direction and Batch 2b · 17 December 2026
+
+Optimize sustainable net outcomes, decision quality and controlled opportunity capture across Gold and Bitcoin. Preserve manual settings and exposure limits. The application already has regime classification, strategy research, adoption, playbooks, prechecks, trade management and replay. Extend those components. See [ADR-0091](adr/0091-retest-study.md) for the gate map and evidence requirements.
+
+| ID / priority | Existing behavior and gap | Classification and affected files | Implemented | Validated | Performance evidence and risk |
+|---|---|---|---|---|---|
+| B6 P0 | Funnel stage totals cannot trace individual cohorts | IMPROVE information in tools/decision-study | Read-only path, repeat read and replacement studies | Eight-path PostgreSQL fixture, three local aggregate studies | Historical attribution only. Missing attempts, policy changes and incomplete minute history restrict inference. |
+| B7 P1 | Existing skip and RegimeLabeller lack a paired recovery rule | DEVELOP shadow decisions in RetestStudy | Versioned, direction-aware stable regime selection, conflict rejection, target room and cost tests | RetestStudyTest with simulated labels and prices | No historical chase cohort in the observed window. No proven advantage. |
+| B8 P0 | Independent risk clearance cannot be inferred from plan geometry | KEEP live risk, DEVELOP research vetoes in RetestStudy | Exact observation and plan match, loss cap and missing-clearance veto | Synthetic blocked and permitted scenarios | Point-in-time portfolio clearance source remains unavailable. |
+| B9 P1 | Simulated execution must account for cost, gaps and missing outcomes | REUSE FastSimulator and CostModel | Offline next-open execution only | Target, stop-first, stress, gap and truncated fixtures | No live execution changes or validated fill advantage. |
+| C2 P1 | Full-day plan list lacked direct event navigation | REFACTOR DayReplayPage, DayReplayPage.test | Status filters, evidence disclosure and pause/seek to arm or end | Component navigation and rewind tests | Manual visual QA outstanding. |
+| D2 P1 | Existing research holdouts and playbooks need paired monitoring | IMPROVE RegimeLabeller, PlaybookResult, research reports | Pending frozen cohort manifests and version scorecards | Pending | Selection bias, sparse samples and switching instability. |
+
+Backtest check passed with 108 cases. Standalone frontend check passed 303 tests and a local combined check with #168 passed 307, including formatting, lint and build. No full application build in this batch. Account-specific results stay local. The two approved reviews target master independently. Batch 2b is local on top of #169.
+
+Next prioritize price room at arming versus firing, net cost floors and repeated inference attribution. Identify the precise gate before tuning. Then evaluate sealed cohorts and expose strategy eligibility, switches, exposure, costs and outcomes in the existing terminal. The full strategy registry, portfolio-level switching, calibrated historical comparisons and terminal redesign remain open. No performance improvement has been demonstrated.
