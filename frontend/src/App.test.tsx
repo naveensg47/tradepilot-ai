@@ -72,6 +72,7 @@ const TOKENS: TokenResponse = {
 }
 
 const SIGNAL: DecisionSummary = {
+  aiLatencyMillis: 9100,
   id: 7,
   symbol: 'BTCUSD',
   timeframe: '1h',
@@ -99,6 +100,7 @@ const SIGNAL: DecisionSummary = {
 
 const SKIPPED: DecisionSummary = {
   ...SIGNAL,
+  aiLatencyMillis: null,
   id: 6,
   outcome: 'SKIPPED',
   regime: 'CHAOTIC',
@@ -872,6 +874,7 @@ describe('App', () => {
         'Buy Bitcoin at 67,000.5. Stop-loss 66,500.5. Take profit 67,500.0 to 68,500.0.',
       ),
     ).toBeInTheDocument()
+    expect(await screen.findByText('AI call · 9.10 s')).toBeInTheDocument()
     // in the list card and in the panel
     expect(
       screen.getAllByText('Buying: the price dipped in a steady uptrend and buyers are back.'),

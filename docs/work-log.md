@@ -32,6 +32,8 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
+ChatGPT · backend/decision-timing · decision list API and Insights UI · no new ADR or migration · open (PR #191).
+
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | backend/instrument-playbooks | Offline instrument qualification | 0096 | V54 unused | open (PR #190) |

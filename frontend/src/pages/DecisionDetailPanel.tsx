@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
+import { durationText } from '../lib/decisionTiming'
 import { ApiError } from '../api/http'
 import { fetchDecision } from '../api/insightsApi'
 import type {
@@ -288,7 +289,9 @@ function TechnicalDetails({
       {ai && (
         <p className="text-xs text-slate-500">
           {ai.model} · {ai.inputTokens} input and {ai.outputTokens} output tokens ·{' '}
-          {(ai.latencyMillis / 1000).toFixed(1)} s
+          {Number.isSafeInteger(ai.latencyMillis) && ai.latencyMillis > 0
+            ? durationText(ai.latencyMillis)
+            : 'Timing unavailable'}
         </p>
       )}
     </>

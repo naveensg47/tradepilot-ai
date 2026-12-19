@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
@@ -70,7 +71,29 @@ class InsightsControllerTest {
     mvc.perform(get("/api/v1/insights/decisions?limit=0")).andExpect(status().isBadRequest());
   }
 
+  @Test
+  void onlyReportedDurationsAppearOnTheList() throws Exception {
+    when(repository.findRecent("BTCUSD", DecisionOutcome.SKIPPED, 20))
+        .thenReturn(
+            List.of(
+                noSetup(new AiCallInfo("model", 1, 2, 9100)),
+                noSetup(null),
+                noSetup(new AiCallInfo("model", 1, 2, -1)),
+                noSetup(new AiCallInfo("model", 1, 2, 0))));
+    mvc.perform(get("/api/v1/insights/decisions?symbol=btcusd&outcome=skipped&limit=20"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].aiLatencyMillis").value(9100))
+        .andExpect(jsonPath("$[0].ai").doesNotExist())
+        .andExpect(jsonPath("$[1].aiLatencyMillis").doesNotExist())
+        .andExpect(jsonPath("$[2].aiLatencyMillis").doesNotExist())
+        .andExpect(jsonPath("$[3].aiLatencyMillis").doesNotExist());
+  }
+
   private static Decision noSetup() {
+    return noSetup(null);
+  }
+
+  private static Decision noSetup(AiCallInfo call) {
     return new Decision(
         5L,
         "BTCUSD",
@@ -94,7 +117,7 @@ class InsightsControllerTest {
             "Price is extended.",
             List.of(),
             "Staying out: the price already ran too far."),
-        null,
+        call,
         "setup-judge-v1",
         null);
   }

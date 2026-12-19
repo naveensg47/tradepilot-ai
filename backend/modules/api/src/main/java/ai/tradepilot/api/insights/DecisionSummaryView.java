@@ -38,6 +38,7 @@ import java.time.Instant;
  * @param checklistLine the score as one line, for example "Score 78 · trend ✓ R:R ✓ ... news n/a"
  * @param bigPicture the bigger trend at the time, UP, DOWN or MIXED (ADR-0033); null when not read
  * @param bigPictureDetail each bigger candle size's trend, for example "1h up, 4h down"
+ * @param aiLatencyMillis positive AI call duration, null for missing or ambiguous timing
  */
 public record DecisionSummaryView(
     long id,
@@ -64,7 +65,8 @@ public record DecisionSummaryView(
     Integer checklistScore,
     String checklistLine,
     String bigPicture,
-    String bigPictureDetail) {
+    String bigPictureDetail,
+    Long aiLatencyMillis) {
 
   /** Converts a decision. */
   public static DecisionSummaryView from(Decision d) {
@@ -98,7 +100,8 @@ public record DecisionSummaryView(
         s == null || s.checklist() == null ? null : s.checklist().score(),
         s == null || s.checklist() == null ? null : s.checklist().line(),
         d.bigPicture() == null ? null : d.bigPicture().overall().name(),
-        d.bigPicture() == null ? null : d.bigPicture().plain());
+        d.bigPicture() == null ? null : d.bigPicture().plain(),
+        d.aiCall() == null || d.aiCall().latencyMillis() <= 0 ? null : d.aiCall().latencyMillis());
   }
 
   /**

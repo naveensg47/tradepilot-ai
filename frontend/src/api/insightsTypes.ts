@@ -15,6 +15,8 @@ export type TradeDirection = 'LONG' | 'SHORT'
 
 /** One decision in the list. Prices are decimal strings; levels are present only for signals. */
 export interface DecisionSummary {
+  /** Duration of the recorded AI call only. Absent on older responses. */
+  aiLatencyMillis?: number | null
   id: number
   symbol: string
   timeframe: string
