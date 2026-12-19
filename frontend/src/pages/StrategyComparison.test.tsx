@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { expect, it } from 'vitest'
-import { parseStudy, periods, versions } from '../lib/paired'
+import { parseStudy, periods, studyFindings, versions } from '../lib/paired'
 import { StrategyComparison } from './StrategyComparison'
 function sample() {
   const lines = [
@@ -67,4 +67,18 @@ it('loads a bundled study when present and otherwise offers local import', () =>
     fireEvent.change(screen.getByLabelText('Break down by'), { target: { value: 'direction' } })
     expect(screen.getByText('short')).toBeInTheDocument()
   } else expect(screen.getByText(/Open an ADR-0092/)).toBeInTheDocument()
+})
+
+it('requires adequate samples and improvement across every window and cost case', () => {
+  const rows = parseStudy(sample())
+  expect(studyFindings(rows, 'BTCUSD')).toContain('Too few closed trades')
+  const positive = rows.map((r) => ({ ...r, closed: 40 }))
+  expect(studyFindings(positive, 'XAUTUSD')).toEqual([])
+  const stressed = positive.map((r) =>
+    r.version === versions[1] && r.stress === '1.5' && r.start === periods[1]
+      ? { ...r, mean: -1, drawdown: 4 }
+      : r,
+  )
+  expect(studyFindings(stressed, 'XAUTUSD')).toContain('Higher drawdown')
+  expect(studyFindings(stressed, 'XAUTUSD')).toContain('Nonpositive challenger expectancy')
 })

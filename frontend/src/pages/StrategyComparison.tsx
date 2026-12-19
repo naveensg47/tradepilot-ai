@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { groups, parseStudy, periods, versions, type StudyRow } from '../lib/paired'
+import { groups, parseStudy, periods, studyFindings, versions, type StudyRow } from '../lib/paired'
 
 const reports = import.meta.glob<string>('../../../docs/validation/paired-replay/metrics.csv', {
   query: '?raw',
@@ -44,6 +44,7 @@ export function StrategyComparison() {
   const [dimension, setDimension] = useState('all')
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(false)
+  const findings = studyFindings(rows, market)
   const filtered = rows.filter(
     (r) => r.market === market && r.start === period && r.stress === stress,
   )
@@ -70,7 +71,7 @@ export function StrategyComparison() {
           <p className="text-xs font-semibold tracking-widest text-cyan-300 uppercase">
             Historical research · ADR-0092
           </p>
-          <h2 className="mt-1 text-lg font-semibold">Champion and challenger</h2>
+          <h2 className="mt-1 text-lg font-semibold">Reference and challenger</h2>
         </div>
         <label className="text-xs text-slate-400">
           Open metrics.csv locally
@@ -82,6 +83,7 @@ export function StrategyComparison() {
             onChange={async (e) => {
               const file = e.currentTarget.files?.[0]
               if (!file) return
+              e.currentTarget.value = ''
               setLoading(true)
               setRows([])
               setError(false)
@@ -139,6 +141,13 @@ export function StrategyComparison() {
               <option value="1.5">1.5× costs</option>
             </select>
             <span className="ml-auto text-xs text-slate-400">{source} · Offline only</span>
+          </div>
+          <div className="border-b border-slate-800 px-4 py-3 text-xs leading-5" role="status">
+            <strong className={findings.length ? 'text-amber-300' : 'text-cyan-300'}>
+              {findings.length ? 'Challenger held back' : 'Eligible for further research only'}
+            </strong>
+            <span className="ml-2 text-slate-400">Both windows and cost scenarios · {market}</span>
+            {findings.length > 0 && <p>{findings.join(' · ')}</p>}
           </div>
           <div className="grid divide-slate-800 lg:grid-cols-2 lg:divide-x">
             <div className="p-4">

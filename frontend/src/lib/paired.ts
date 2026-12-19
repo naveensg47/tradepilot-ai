@@ -47,6 +47,11 @@ export function parseStudy(text: string) {
       adjusted,
     ] = values
     if (
+      (drawdown != null && drawdown < 0) ||
+      (factor != null && factor < 0) ||
+      (win != null && win <= 0) ||
+      (loss != null && loss >= 0) ||
+      (closed === 0 && (mean != null || winRate != null || (total != null && total !== 0))) ||
       closed == null ||
       !Number.isSafeInteger(closed) ||
       closed < 0 ||
@@ -105,3 +110,35 @@ export function parseStudy(text: string) {
   return rows
 }
 export type StudyRow = ReturnType<typeof parseStudy>[number]
+
+/** Apply the predeclared ADR-0092 research criteria to all four slices of one market. */
+export function studyFindings(rows: StudyRow[], market: string) {
+  const findings = new Set<string>()
+  for (const period of periods)
+    for (const stress of ['1.0', '1.5']) {
+      const pair = versions.map((v) =>
+        rows.find(
+          (r) =>
+            r.market === market &&
+            r.start === period &&
+            r.stress === stress &&
+            r.version === v &&
+            r.dimension === 'all',
+        ),
+      )
+      const [ref, alt] = pair
+      const minimum = period === periods[0] ? 30 : 15
+      if (!ref || !alt || ref.closed < minimum || alt.closed < minimum) {
+        findings.add('Too few closed trades')
+        continue
+      }
+      if (alt.mean == null || ref.mean == null || alt.drawdown == null || ref.drawdown == null) {
+        findings.add('Missing risk or outcome data')
+        continue
+      }
+      if (alt.mean <= 0) findings.add('Nonpositive challenger expectancy')
+      if (alt.mean <= ref.mean) findings.add('No consistent expectancy improvement')
+      if (alt.drawdown > ref.drawdown) findings.add('Higher drawdown')
+    }
+  return [...findings]
+}
