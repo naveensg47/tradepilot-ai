@@ -19,6 +19,7 @@ ChatGPT · frontend/plan-limits · waiting-plan quote context · no ADR or migra
    `docs/<topic>` or `chore/<topic>`. Never push to `master`.
 3. **Naveen merges.** Only Naveen approves and merges PRs into `master`.
 4. **Claude reviews ChatGPT PRs** before Naveen merges them.
+   - ChatGPT · backend/entry-location · ADR 0092 offline location filter · no new ADR or migration · in progress.
 5. **Keep the row current.** Set status to `open (PR #N)` when the PR is up;
    move the row to *Done* when it merges.
    - ChatGPT · backend/entry-delay-study · ADR 0092 offline timing diagnostic, no new ADR or migration · open (PR #180).
