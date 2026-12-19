@@ -4,6 +4,10 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
+## Active UI work
+
+ChatGPT · frontend/opportunity-queue · Home waiting plans · no ADR or migration · in progress.
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
@@ -34,8 +38,6 @@ _Checked against `master` on 2026-12-19 after #180 (ADR 0093, V46, V47–V52 res
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
-
-ChatGPT · frontend/opportunity-queue · Home waiting plans · no ADR or migration · in progress.
 
 ChatGPT · frontend/retest-evidence · replay-clock recovery review · no ADR or migration · open (PR #186).
 
