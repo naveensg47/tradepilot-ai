@@ -18,6 +18,7 @@ ChatGPT · backend/paired-strategy-replay · ADR 0092, V50 unused · open (PR #1
 4. **Claude reviews ChatGPT PRs** before Naveen merges them.
 5. **Keep the row current.** Set status to `open (PR #N)` when the PR is up;
    move the row to *Done* when it merges.
+   - ChatGPT · backend/entry-delay-study · ADR 0092 offline timing diagnostic, no new ADR or migration · in progress.
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
@@ -35,8 +36,6 @@ _Checked against `master` on 2026-12-17 after #165 (ADR 0088, V46)._
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
-
-ChatGPT · backend/entry-delay-study · ADR 0092 offline timing diagnostic, no new ADR or migration · in progress.
 
 ChatGPT · frontend/restore-opportunity-watch · Home and Markets UI from #167 · ADR 0089 shared, no migration · open (PR #168).
 

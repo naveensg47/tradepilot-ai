@@ -62,6 +62,8 @@ public final class PairedReplayCli {
           for (var arm : List.of(result.reference(), result.challenger())) {
             var s = arm.stats();
             String key = symbol + "," + w.start() + "," + stress + "," + arm.version();
+            EntryDelayStudy.report(
+                key, arm, symbol, history.get(symbol), w, exit, costs.stressed(stress), rules);
             System.out.printf(
                 Locale.ROOT,
                 "RESULT,%s,%d,%d,%d,%.2f,%.4f,%.3f,%.3f,%s%n",

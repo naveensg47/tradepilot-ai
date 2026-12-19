@@ -40,6 +40,10 @@ Ran the backend offline Gradle build with --continue before and after, plus spot
 
 ReadyTradeControllerTest covers a short retest at 4035 with 3 points cost and 0.56 estimated net R, plus a long retest without costs. HourRangeTest replays synthetic bars in both directions with rejection, two-sided sweep, inside, incomplete, duplicate and forming cases. MarketRadarTest requests one symbol 16 times in parallel plus once again, verifying one M1 and one M5 call in the cache window. This checks request counts only. No latency or model spend benchmark.
 
+## One-bar entry delay · HOLD
+
+[Matched replay](validation/entry-delay/README.md) shows mixed effects and negative delayed means. Offline timing diagnostic only. No changes to execution, risk, model decisions or UI. Collect actual latency evidence before attributing misses to inference.
+
 ## Batch C1 · ed2ac5b
 
 HomePage and PlanWatch separate observations from execution, show quote quality and net R, and expose plan details on demand. ReadyTradesPanel and InstrumentDetailPage share the explanation and suppress stale overlays. MarketRadarCard and RangeStrip place the close against prior extremes. Updated insightsTypes, types, chartLevels and its test. Additive types allow older responses.
