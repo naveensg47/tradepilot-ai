@@ -28,6 +28,7 @@ import {
 import { assetName } from '../lib/decisions'
 import { formatClock } from '../lib/discipline'
 import { STYLE_LABELS, STYLES, TIMEFRAME_LABELS } from '../lib/signals'
+import { StrategyComparison } from './StrategyComparison'
 import { StrategyFinder } from './StrategyFinder'
 
 /** Query key of the past runs. */
@@ -44,8 +45,8 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && !(error instanceof ApiError) ? error.message : fallback
 }
 
-/** The page's two tabs. */
-type Tab = 'find' | 'test'
+/** The page's research tabs. */
+type Tab = 'find' | 'test' | 'compare'
 
 /**
  * Strategies & Backtest (/strategies). "Find strategies" (Phase 3c, ADR-0030) searches one to two
@@ -70,7 +71,10 @@ export function StrategiesPage() {
           settings unless you adopt a strategy.
         </p>
       </div>
-      <div role="tablist" className="inline-flex gap-1 rounded-lg border border-slate-800 p-1">
+      <div
+        role="tablist"
+        className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-800 p-1"
+      >
         <button
           type="button"
           role="tab"
@@ -89,8 +93,23 @@ export function StrategiesPage() {
         >
           Test my rules
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'compare'}
+          onClick={() => setTab('compare')}
+          className={tabClass('compare')}
+        >
+          Compare strategies
+        </button>
       </div>
-      {tab === 'find' ? <StrategyFinder /> : <BacktestTab />}
+      {tab === 'find' ? (
+        <StrategyFinder />
+      ) : tab === 'compare' ? (
+        <StrategyComparison />
+      ) : (
+        <BacktestTab />
+      )}
     </div>
   )
 }
