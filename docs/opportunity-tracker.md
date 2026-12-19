@@ -58,6 +58,10 @@ Gold and Bitcoin SCALP target points already default to 10 and 200 in applicatio
 
 [Matched replay](validation/entry-delay/README.md) shows mixed effects and negative delayed means. Offline timing diagnostic only. No changes to execution, risk, model decisions or UI. Collect actual latency evidence before attributing misses to inference.
 
+## Entry location filter · rejected
+
+[Closed-bar location study](validation/entry-location/README.md) replayed a midpoint rule with full daily and position controls. None of 24 filtered means were positive. Keep this rule offline. No live strategy, execution, risk or UI changes.
+
 ## B11 P1 · Fixed-target qualification · DEVELOP
 
 Current chase distance alone does not check remaining reward. [ShadowEntryWindow](shadow-entry-window.md), ReadyTradeView and ReadyTradeController now compute a shadow limit using the active style. Signal and API checks passed. Read-only output and offline decision logic only. Live decisions, execution, risk and UI unchanged. Account clearance and fill simulation remain separate. No validated performance gain.

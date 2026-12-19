@@ -49,10 +49,14 @@ public final class PairedReplay {
       CostModel costs,
       TradingRules rules) {
     var tape = prepare(symbol, history, window, labeller);
+    return evaluate(tape, signals(tape, window), window, exit, costs, rules);
+  }
+
+  record Signals(byte[] reference, byte[] adaptive) {}
+
+  static Signals signals(Tape tape, Window window) {
     var indicators = tape.indicators();
     var labels = tape.labels();
-    var bars = tape.bars();
-    var atr = tape.atr();
     byte[] pull =
         SetupRules.signals(SetupFamily.TREND_PULLBACK, Map.of("fast", 9, "slow", 21), indicators);
     byte[] sweep =
@@ -60,12 +64,25 @@ public final class PairedReplay {
     byte[] reference = RegimeLabels.calmOnly(pull, labels);
     byte[] adaptive = select(pull, sweep, labels, window.stableBars());
     for (int i = 0; i < labels.length; i++) if (labels[i] == RegimeLabels.UNKNOWN) reference[i] = 0;
+    return new Signals(reference, adaptive);
+  }
+
+  static Result evaluate(
+      Tape tape,
+      Signals signals,
+      Window window,
+      ExitPlan exit,
+      CostModel costs,
+      TradingRules rules) {
+    var labels = tape.labels();
+    var bars = tape.bars();
+    var atr = tape.atr();
     return new Result(
         run(
             "pullback-v1",
             "TREND_PULLBACK",
             "TREND_PULLBACK",
-            reference,
+            signals.reference(),
             labels,
             bars,
             atr,
@@ -77,7 +94,7 @@ public final class PairedReplay {
             "stable-playbook-v1",
             "TREND_PULLBACK",
             "SWEEP_RECLAIM",
-            adaptive,
+            signals.adaptive(),
             labels,
             bars,
             atr,
