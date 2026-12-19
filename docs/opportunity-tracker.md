@@ -30,6 +30,10 @@ A quiet period can result from cadence, budget reservation, no setup, invalid ou
 | B4 P2 | Existing strategy profiles, structured decisions, risk gates | IMPROVE calibration | AiLedRead, SetupPromptBuilder, DecisionPipeline. Measure duplicate reads and reasons before changing strategy | Deferred for controlled replay | Prompt edits could change real entries |
 | D1 P2 | Existing map replay, AI baseline, strategy research and adoption | DEVELOP versioned, as-of opportunity outcomes | MapReplayEngine, research reports. Compare shadow results across sealed windows | Deferred | Selection bias and incomplete fills |
 
+## Strategy Lab costs and timing · implemented
+
+The bundled comparison links original cost attribution to the matching delay experiment for each strategy and filter combination. Matched means exclude unresolved pairs. Local metrics imports hide bundled evidence. Informational UI only. No changes to execution, selection, risk or live data.
+
 ## C3 P1 · Compare strategies · DEVELOP
 
 StrategiesPage now presents both ADR-0092 arms side by side in StrategyComparison. The paired parser checks report structure, required slices and metric consistency. Local file selection stays in memory. The research verdict covers both windows and both cost scenarios even when the user is viewing just one slice. It cannot adopt a strategy. The bundled challenger failed.

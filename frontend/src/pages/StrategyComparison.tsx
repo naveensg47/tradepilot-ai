@@ -1,3 +1,4 @@
+import { ReplayEvidence } from './ReplayEvidence'
 import { useState } from 'react'
 import { groups, parseStudy, periods, studyFindings, versions, type StudyRow } from '../lib/paired'
 
@@ -216,6 +217,7 @@ export function StrategyComparison() {
                 switches between trend pullbacks and range sweeps. Missing cohorts show a dash.
                 Small samples are inconclusive.
               </p>
+              {source === 'Bundled replay' && <ReplayEvidence rows={[base, alt]} />}
               <p className="mt-3 border-t border-slate-800 pt-3 text-xs text-amber-200">
                 Simulation only. Neither strategy can be activated from this comparison.
               </p>
