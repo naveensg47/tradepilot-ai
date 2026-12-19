@@ -27,7 +27,7 @@ Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from
 
 ## Active position work
 
-ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · in progress.
+ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · open (PR #197).
 
 ## Next free numbers
 
