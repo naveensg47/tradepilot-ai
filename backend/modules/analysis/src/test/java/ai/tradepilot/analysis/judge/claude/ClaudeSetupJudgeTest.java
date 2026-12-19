@@ -33,6 +33,52 @@ class ClaudeSetupJudgeTest {
       Clock.fixed(Instant.parse("2026-12-07T10:00:00Z"), ZoneOffset.UTC);
 
   @Test
+  void onlyTheFallbackInTheSameJudgmentReusesRenderedContext() {
+    var renders = new java.util.concurrent.atomic.AtomicInteger();
+    var builder =
+        new SetupPromptBuilder() {
+          @Override
+          public String userMessage(SetupRequest request) {
+            renders.incrementAndGet();
+            return super.userMessage(request);
+          }
+        };
+    var judge = new ClaudeSetupJudge(settings(""), builder, budget(settings("")), CLOCK);
+    var first = judge.new InvocationPrompt(request().withMarketInputs("first context"));
+    var second = judge.new InvocationPrompt(request().withMarketInputs("second context"));
+    judge.judge(request());
+    assertThat(renders.get()).isZero();
+    var strong = first.params(true).rawParams().messages();
+    var separate = second.params(false).rawParams().messages();
+    assertThat(first.params(false).rawParams().messages()).isEqualTo(strong);
+    assertThat(separate).isNotEqualTo(strong);
+    assertThat(renders.get()).isEqualTo(2);
+    judge.close();
+  }
+
+  @Test
+  void failedRenderingLeavesFallbackFreeToRetry() {
+    var builder =
+        new SetupPromptBuilder() {
+          boolean fail = true;
+
+          @Override
+          public String userMessage(SetupRequest request) {
+            if (fail) {
+              fail = false;
+              throw new IllegalStateException("render failed");
+            }
+            return super.userMessage(request);
+          }
+        };
+    var judge = new ClaudeSetupJudge(settings(""), builder, budget(settings("")), CLOCK);
+    var prompt = judge.new InvocationPrompt(request());
+    assertThatThrownBy(() -> prompt.params(true)).isInstanceOf(IllegalStateException.class);
+    assertThat(prompt.params(false).rawParams().messages()).hasSize(1);
+    judge.close();
+  }
+
+  @Test
   void withoutAKeyEverySetupIsSkippedAsDisabled() {
     var judge =
         new ClaudeSetupJudge(settings(""), new SetupPromptBuilder(), budget(settings("")), CLOCK);
@@ -50,7 +96,7 @@ class ClaudeSetupJudgeTest {
         new ClaudeSetupJudge(
             settings("test-key"), new SetupPromptBuilder(), budget(settings("test-key")), CLOCK);
 
-    var params = judge.params(request());
+    var params = judge.new InvocationPrompt(request()).params(false);
 
     assertThat(params.rawParams().model().asString()).isEqualTo("claude-opus-5-5");
     assertThat(params.rawParams().outputConfig()).isPresent();
@@ -81,12 +127,13 @@ class ClaudeSetupJudgeTest {
             budget(settings("test-key")),
             CLOCK);
 
-    var params = judge.params(request(), true);
+    var params = judge.new InvocationPrompt(request()).params(true);
 
     assertThat(params.rawParams().model().asString()).isEqualTo("claude-fable-5-2");
     assertThat(params.rawParams().maxTokens()).isEqualTo(16000);
     assertThat(params.rawParams().fallbacks()).isPresent();
-    assertThat(judge.params(request()).rawParams().model().asString()).isEqualTo("claude-opus-5-5");
+    assertThat(judge.new InvocationPrompt(request()).params(false).rawParams().model().asString())
+        .isEqualTo("claude-opus-5-5");
     judge.close();
   }
 
@@ -101,9 +148,20 @@ class ClaudeSetupJudgeTest {
             budget(settings("test-key")),
             CLOCK);
 
-    var usual = judge.params(request()).rawParams().system().orElseThrow().asBetaTextBlockParams();
+    var usual =
+        judge.new InvocationPrompt(request())
+            .params(false)
+            .rawParams()
+            .system()
+            .orElseThrow()
+            .asBetaTextBlockParams();
     var strong =
-        judge.params(request(), true).rawParams().system().orElseThrow().asBetaTextBlockParams();
+        judge.new InvocationPrompt(request())
+            .params(true)
+            .rawParams()
+            .system()
+            .orElseThrow()
+            .asBetaTextBlockParams();
 
     assertThat(usual)
         .singleElement()

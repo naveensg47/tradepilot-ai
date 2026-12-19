@@ -153,6 +153,7 @@ public class ClaudeSetupJudge implements SetupJudge {
       return new JudgeResult.Unavailable(
           "AI_DISABLED", "No Claude API key configured (ANTHROPIC_API_KEY)", null);
     }
+    var prompt = new InvocationPrompt(request);
     Optional<String> moment =
         strongClient == null ? Optional.empty() : KeyMoment.of(request, clock.instant(), strong);
     if (moment.isPresent() && budget.tryReserveStrong()) {
@@ -161,7 +162,7 @@ public class ClaudeSetupJudge implements SetupJudge {
           request.symbol(),
           moment.get(),
           strong.model());
-      JudgeResult result = trace.attempt(true, () -> call(request, true));
+      JudgeResult result = trace.attempt(true, () -> call(prompt, true));
       budget.settle(callOf(result), true);
       if (result instanceof JudgeResult.Judged) {
         return result;
@@ -173,7 +174,7 @@ public class ClaudeSetupJudge implements SetupJudge {
       log.warn("{}; skipping {}", refused.get(), request.symbol());
       return new JudgeResult.Unavailable("AI_BUDGET_EXHAUSTED", refused.get(), null);
     }
-    JudgeResult result = trace.attempt(false, () -> call(request, false));
+    JudgeResult result = trace.attempt(false, () -> call(prompt, false));
     budget.settle(callOf(result));
     return result;
   }
@@ -187,11 +188,11 @@ public class ClaudeSetupJudge implements SetupJudge {
   }
 
   /** Sends the request to Claude (the usual or the stronger model) and interprets the answer. */
-  private JudgeResult call(SetupRequest request, boolean useStrong) {
+  private JudgeResult call(InvocationPrompt prompt, boolean useStrong) {
     long started = clock.millis();
     try {
       StructuredMessage<ClaudeVerdict> message =
-          (useStrong ? strongClient : client).beta().messages().create(params(request, useStrong));
+          (useStrong ? strongClient : client).beta().messages().create(prompt.params(useStrong));
       long uncached = message.usage().inputTokens();
       long written = message.usage().cacheCreationInputTokens().orElse(0L);
       long cached = message.usage().cacheReadInputTokens().orElse(0L);
@@ -204,7 +205,7 @@ public class ClaudeSetupJudge implements SetupJudge {
       log.info(
           "Claude judged {} in {} ms ({} in, {} cache write, {} cache read = {} billed-equivalent"
               + " in / {} out tokens, model {})",
-          request.symbol(),
+          prompt.request.symbol(),
           call.latencyMillis(),
           uncached,
           written,
@@ -226,29 +227,35 @@ public class ClaudeSetupJudge implements SetupJudge {
     }
   }
 
-  /** Builds the request on the usual model. */
-  StructuredMessageCreateParams<ClaudeVerdict> params(SetupRequest request) {
-    return params(request, false);
-  }
-
   /**
-   * Builds the request: fixed system prompt, one user message, schema-constrained output, on the
-   * usual or the stronger model (whose thinking is always on; only its effort is set).
+   * Owned by one synchronous judgment. Render inside the reserved attempt so disabled and refused
+   * calls never assemble private context. Only a successful render is reused. Model settings,
+   * system cache policy and output limits remain specific to each attempt.
    */
-  StructuredMessageCreateParams<ClaudeVerdict> params(SetupRequest request, boolean useStrong) {
-    return MessageCreateParams.builder()
-        .model(useStrong ? strong.model() : settings.model())
-        .maxTokens(useStrong ? strong.maxTokens() : settings.maxTokens())
-        .systemOfBetaTextBlockParams(List.of(systemBlock(useStrong)))
-        .addUserMessage(prompts.userMessage(request))
-        .outputConfig(
-            StructuredOutputConfig.<ClaudeVerdict>builder()
-                .format(ClaudeVerdict.class, JsonSchemaLocalValidation.YES)
-                .effort(useStrong ? effortOf(strong.effort()) : effort())
-                .build())
-        .fallbacksDefault()
-        .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
-        .build();
+  final class InvocationPrompt {
+    private final SetupRequest request;
+    private String message;
+
+    InvocationPrompt(SetupRequest request) {
+      this.request = request;
+    }
+
+    StructuredMessageCreateParams<ClaudeVerdict> params(boolean useStrong) {
+      if (message == null) message = prompts.userMessage(request);
+      return MessageCreateParams.builder()
+          .model(useStrong ? strong.model() : settings.model())
+          .maxTokens(useStrong ? strong.maxTokens() : settings.maxTokens())
+          .systemOfBetaTextBlockParams(List.of(systemBlock(useStrong)))
+          .addUserMessage(message)
+          .outputConfig(
+              StructuredOutputConfig.<ClaudeVerdict>builder()
+                  .format(ClaudeVerdict.class, JsonSchemaLocalValidation.YES)
+                  .effort(useStrong ? effortOf(strong.effort()) : effort())
+                  .build())
+          .fallbacksDefault()
+          .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
+          .build();
+    }
   }
 
   /**

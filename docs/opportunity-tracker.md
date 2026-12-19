@@ -82,6 +82,10 @@ ReadyTradeControllerTest covers a short retest at 4035 with 3 points cost and 0.
 
 Inspect chase skips by observed time, distinguish confirmed retests from incomplete evidence, and jump between skip and observation. The Shadow filter excludes later outcomes and hypothetical P&L. Existing full-day panels remain retrospective. Informational UI only, no change to risk approval, trade decisions or execution.
 
+## Fallback request preparation · implemented
+
+ClaudeSetupJudge renders the user message lazily after reservation and reuses it only for the synchronous fallback within that judgment. Model-specific options and budget accounting stay independent. Tests cover distinct context, disabled calls and retry on rendering failure. No response caching, reduction in model calls or demonstrated latency savings. No execution, risk, UI or strategy changes.
+
 ## B12 P1 · Model invocation attribution · IMPROVE
 
 An analysis row may hide a strong-model failure followed by a successful standard call. ClaudeSetupJudge now emits one bounded AI_READ_V1 event per returned judgment. JudgeTrace records each adapter call independently. The [offline summary](../tools/decision-study/ai-reads.md) separates fallback attempts, repeated log lines and repeated same-candle decisions. Java analysis and signal checks and two offline summary tests passed. No model traffic was generated for validation. This changes diagnostics only. Historical logs cannot be backfilled and actual latency savings are unproven. Review new evidence before any suppression or scheduling change.
