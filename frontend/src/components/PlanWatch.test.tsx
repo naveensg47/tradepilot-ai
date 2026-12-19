@@ -205,3 +205,41 @@ it('does not rank crossed levels, missing geometry or expired snapshots', () => 
   expect(screen.getByText('Waiting plans out of date')).toBeInTheDocument()
   expect(screen.queryByRole('meter')).toBeNull()
 })
+
+it('compares levels and keeps reached warnings visible before inspecting a plan', () => {
+  const queue = (price: string) => (
+    <MemoryRouter>
+      <OpportunityQueue
+        plans={[trade]}
+        live={live(price)}
+        instruments={{}}
+        updatedAt={Date.now()}
+      />
+    </MemoryRouter>
+  )
+  const view = render(queue('4033'))
+  fireEvent.click(screen.getByRole('button', { name: 'Compare levels' }))
+  expect(screen.getByText('0.050%')).toBeInTheDocument()
+  expect(screen.queryByText('Rejection')).toBeNull()
+  view.rerender(queue('4036'))
+  expect(screen.queryByText('0.050%')).toBeNull()
+  expect(screen.getByText(/Level reached/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Inspect XAUTUSD/ }))
+  expect(screen.getByText('Rejection')).toBeInTheDocument()
+})
+
+it('withholds expired levels during comparison', () => {
+  render(
+    <MemoryRouter>
+      <OpportunityQueue
+        plans={[{ ...trade, expiresAt: new Date(0).toISOString() }]}
+        live={live()}
+        instruments={{}}
+        updatedAt={Date.now()}
+      />
+    </MemoryRouter>,
+  )
+  fireEvent.click(screen.getByText('Compare levels'))
+  expect(screen.getByText(/Expired/)).toBeInTheDocument()
+  expect(screen.queryByText('TP1')).toBeNull()
+})

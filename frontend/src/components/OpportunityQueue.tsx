@@ -5,7 +5,7 @@ import type { InstrumentInfo } from '../api/types'
 import type { LivePrices } from '../hooks/useLivePrices'
 import { useNow } from '../hooks/useNow'
 import { assetName } from '../lib/decisions'
-import { formatAge } from '../lib/format'
+import { formatAge, formatTimeLeft, formatPriceToTick } from '../lib/format'
 import { observePlan } from '../lib/planObservation'
 import { PlanDetails, PlanSnapshot } from './PlanWatch'
 import { SideBadge } from './SideBadge'
@@ -22,6 +22,8 @@ export function OpportunityQueue({
   instruments: Readonly<Record<string, InstrumentInfo>>
 }) {
   const now = useNow()
+  const [compact, setCompact] = useState(false)
+  const [selected, setSelected] = useState<number | null>(null)
   const [order, setOrder] = useState('original')
   if (!Number.isFinite(updatedAt) || now - updatedAt > 60000 || updatedAt > now + 1000)
     return <p className="text-amber-300">Waiting plans out of date</p>
@@ -38,6 +40,14 @@ export function OpportunityQueue({
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
         <p>Updated {formatAge(new Date(updatedAt).toISOString(), now)} · Subject to risk checks</p>
+        <button
+          type="button"
+          aria-pressed={compact}
+          onClick={() => setCompact(!compact)}
+          className="rounded border border-slate-700 px-2 py-1.5 text-slate-200 aria-pressed:border-cyan-500 aria-pressed:text-cyan-200"
+        >
+          Compare levels
+        </button>
         <select
           aria-label="Sort waiting plans"
           className="rounded border border-slate-700 bg-slate-950 p-1.5 text-slate-200"
@@ -55,7 +65,7 @@ export function OpportunityQueue({
           follow.
         </p>
       )}
-      <ul aria-label="Waiting plans" className="mt-3 divide-y divide-slate-800">
+      <ul aria-label="Waiting plans" className="@container mt-3 divide-y divide-slate-800">
         {rows.map(({ trade: r, observation }) => (
           <li key={r.id} className="py-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
@@ -65,14 +75,79 @@ export function OpportunityQueue({
               </Link>
               <span className="ml-auto font-mono text-xs text-slate-300">AI {r.conviction}/5</span>
             </div>
-            <PlanSnapshot
-              trade={r}
-              now={now}
-              observation={observation}
-              tick={instruments[r.symbol]?.tickSize}
-            />
-            <p className="mt-2 text-xs text-slate-300">{r.reason}</p>
-            <PlanDetails trade={r} />
+            {compact && (
+              <>
+                {selected !== r.id && !observation.expired && (
+                  <dl className="mt-2 grid grid-cols-3 gap-x-2 gap-y-1 rounded bg-slate-950 p-2 text-xs tabular-nums @min-[34rem]:grid-cols-6">
+                    {[
+                      [
+                        'Trigger',
+                        (r.context?.triggerSense === 'AT_OR_ABOVE'
+                          ? '≥ '
+                          : r.context?.triggerSense === 'AT_OR_BELOW'
+                            ? '≤ '
+                            : '') +
+                          formatPriceToTick(r.triggerPrice, instruments[r.symbol]?.tickSize),
+                      ],
+                      ['Stop', formatPriceToTick(r.stopPrice, instruments[r.symbol]?.tickSize)],
+                      ['TP1', formatPriceToTick(r.target1, instruments[r.symbol]?.tickSize)],
+                      [
+                        'Gap',
+                        observation.distancePct == null
+                          ? '—'
+                          : observation.distancePct < 0.001
+                            ? '<0.001%'
+                            : observation.distancePct.toFixed(3) + '%',
+                      ],
+                      ['Est. net R', r.context?.netRiskReward ?? '—'],
+                      [
+                        'Expires',
+                        Number.isFinite(Date.parse(r.expiresAt))
+                          ? formatTimeLeft(r.expiresAt, now)
+                          : '—',
+                      ],
+                    ].map(([label, value]) => (
+                      <div key={label}>
+                        <dt className="text-slate-400">{label}</dt>
+                        <dd className="break-all font-mono text-slate-100">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-xs">
+                  {selected !== r.id && (
+                    <span
+                      className={
+                        observation.distancePct == null ? 'text-amber-300' : 'text-slate-300'
+                      }
+                    >
+                      {observation.message}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="py-1 text-cyan-300 hover:underline"
+                    aria-label={'Inspect ' + r.symbol + ' plan ' + r.id}
+                    aria-expanded={selected === r.id}
+                    onClick={() => setSelected(selected === r.id ? null : r.id)}
+                  >
+                    {selected === r.id ? 'Collapse' : 'Inspect'}
+                  </button>
+                </div>
+              </>
+            )}
+            {(!compact || selected === r.id) && (
+              <>
+                <PlanSnapshot
+                  trade={r}
+                  now={now}
+                  observation={observation}
+                  tick={instruments[r.symbol]?.tickSize}
+                />
+                <p className="mt-2 text-xs text-slate-300">{r.reason}</p>
+                <PlanDetails trade={r} />
+              </>
+            )}
           </li>
         ))}
       </ul>
