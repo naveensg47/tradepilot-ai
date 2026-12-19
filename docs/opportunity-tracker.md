@@ -140,3 +140,7 @@ On 19 December the correction brings #170 to master after its original base bran
 ## Regime direction and trend reclaim · HOLD
 
 [ADR 0095 replay](validation/regime-direction/README.md) separates directional accuracy from net-positive fixed holds and tests a trend replacement. Sparse trend entries and negative net means rule out adoption. Range-only paths outperformed the candidate for Bitcoin. No live decision, execution, risk or UI change.
+
+## Instrument-specific entry qualification · HOLD
+
+[Gold and Bitcoin comparison](validation/instrument-playbooks/README.md) evaluated range room and breakout quality on separate regime baselines. All 12 candidate means were negative including December. Offline decision research only. No live gate, risk, execution or UI changes.

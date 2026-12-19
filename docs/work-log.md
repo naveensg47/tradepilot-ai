@@ -4,10 +4,6 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
-## Active UI work
-
-ChatGPT · frontend/opportunity-queue · Home waiting plans · no ADR or migration · open (PR #188).
-
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
@@ -27,10 +23,10 @@ ChatGPT · frontend/opportunity-queue · Home waiting plans · no ADR or migrati
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0096 |
-| Flyway migration | V54 |
+| ADR | 0097 |
+| Flyway migration | V55 |
 
-_Checked against `master` on 2026-12-20 after #186 (ADR 0094, V46, V47–V53 reserved unused, ADR 0095 below)._
+_Checked against `master` on 2026-12-20 after #189 (ADR 0095, V46, V47–V54 reserved unused, ADR 0096 below)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -38,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/regime-direction | Direction and trend reclaim replay | 0095 | V53 unused | open (PR #187) |
+| ChatGPT | backend/instrument-playbooks | Offline instrument qualification | 0096 | V54 unused | open (PR #190) |
 
 ### Local integration on 19 December
 
@@ -46,14 +42,13 @@ PRs #174–178 combined locally at cd320d2b4b2c438b2006523916b1a1ad05ea1dcd on m
 
 ### Fallback preparation and combined verification
 
-ChatGPT · backend/judge-prompt-reuse · invocation-local fallback prompt · no ADR or migration · open (PR #189).
-
 PRs #187–189 tested locally at 544bfdb5e660470c02acb82d2d0f05cd8bda68bc from master 92295e3f60748f4bc14fa3368e0c5dfe181d212e before this documentation update. Offline Gradle build reran 113 tasks. JUnit XML recorded 1,100 tests with no errors, failures or skips. Frontend check passed 318 tests and production build. Two Python AI diagnostics tests passed. The paired replay reproduced metrics, costs, delays, halfway, excursions, matched controls, direction, reclaim and range-only rows byte for byte. Browser preview used synthetic quotes in a 360px panel. No live or testnet orders, performance claims or measured provider savings.
 
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-20 | ChatGPT | Verified regime direction, Home queue and fallback reuse on master | #187–189 |
 | 2026-12-20 | ChatGPT | Verified excursions, stop study, comparison UI, matched controls, location and shadow review on master | #181–186 |
 | 2026-12-19 | ChatGPT | Verified retest, strategy comparison, diagnostics, plan limits, qualification, attribution and timing on master | #174–180 |
 | 2026-12-19 | ChatGPT | Verified on master – watchlist, replay evidence, reward study, entry window and paired strategy comparison | #168, #169, #171, #172, #173 |
