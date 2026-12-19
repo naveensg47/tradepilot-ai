@@ -42,6 +42,10 @@ Existing StrategySearch selects candidates. [PairedReplay](validation/paired-rep
 
 Gold and Bitcoin SCALP target points already default to 10 and 200 in application.yml. They are separate from the AI TP1 floor. No forced minimum trade count. Keep the existing chart library. Use 1m, derived 3m and 5m radar bars, with 15m, 1h and 4h context already used by the AI. Treat tick prices as monitoring data. Existing book, calendar, flow and macro inputs are conditional. No new OI, liquidations, funding, spot basis, DXY or yields are inferred from candles.
 
+## One-bar entry delay · HOLD
+
+[Matched replay](validation/entry-delay/README.md) shows mixed effects and negative delayed means. Offline timing diagnostic only. No changes to execution, risk, model decisions or UI. Collect actual latency evidence before attributing misses to inference.
+
 ## B11 P1 · Fixed-target qualification · DEVELOP
 
 Current chase distance alone does not check remaining reward. [ShadowEntryWindow](shadow-entry-window.md), ReadyTradeView and ReadyTradeController now compute a shadow limit using the active style. Signal and API checks passed. Read-only output and offline decision logic only. Live decisions, execution, risk and UI unchanged. Account clearance and fill simulation remain separate. No validated performance gain.
