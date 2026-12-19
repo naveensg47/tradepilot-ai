@@ -29,5 +29,21 @@ class ReadEvidenceTest(unittest.TestCase):
         self.assertEqual(report["groups"][0]["adapter_attempts"], 0)
 
 
+
+
+class TimingTest(unittest.TestCase):
+    def test_split_without_double_counting(self):
+        a = row(11, strong="AI_ERROR").replace("strong_ms=0", "strong_ms=8")
+        b = row(4).replace("standard_ms=0", "standard_ms=5")
+        c = row(9).replace("candle=300", "candle=600")
+        d = row(10, usual="NONE")
+        costs = summary([a, b, c, a, d])["groups"][0]["timing"]
+        self.assertEqual(costs, summary([c, b, a])["groups"][0]["timing"])
+        self.assertEqual(costs["repeated_fallback"]["elapsed_outside_adapters_ms"], 3)
+        self.assertEqual(costs["repeated_single"]["inconsistent_clocks"], 1)
+        self.assertEqual(costs["unique_single"]["judged"], 1)
+        self.assertEqual(sum(v["elapsed_ms"] for v in costs.values()), 24)
+
+
 if __name__ == "__main__":
     unittest.main()

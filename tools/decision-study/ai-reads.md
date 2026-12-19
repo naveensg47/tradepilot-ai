@@ -16,3 +16,7 @@ python3 -B tools/decision-study/test_ai_reads.py
 - Empty groups mean no usable events. Review malformed lines, process restarts, log rotation and time range before drawing conclusions. A missing event cannot establish an absent attempt.
 
 There is no deduplication in the trading path. No budget, cadence, key moment, prompt, fallback or trade admission rule changes. The read-only analysis_run study remains useful for historical cohorts that lack these events.
+
+### Where judge time went
+
+Within each symbol, frame and route, timing partitions attempted decisions by candle multiplicity and single versus fallback path. Compare elapsed_ms, adapter_ms and judged counts across buckets. Every attempted decision appears once. Repeated groups include the first decision. They can reflect changed inputs. Summed time can overlap across concurrent decisions and cannot estimate savings. The residual is elapsed less adapter time, floored at zero per decision. Check inconsistent_clocks for rounding or timing discrepancies before interpreting it. No production trace was supplied for this study.

@@ -32,11 +32,11 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/decision-timing · decision list API and Insights UI · no new ADR or migration · open (PR #191).
+ChatGPT · backend/read-cost · offline judge diagnostics · no ADR or migration · open (PR #192).
 
-| Who | Branch | Area | ADR | Migration | Status |
-| --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/instrument-playbooks | Offline instrument qualification | 0096 | V54 unused | open (PR #190) |
+### Merged #190 and #191
+
+Instrument replay (ADR 0096, V54 unused) and decision timing merged on master c3a8bfe. Combined checks passed 451 backend and 321 frontend tests and reproduced ten replay files.
 
 ### Local integration on 19 December
 
