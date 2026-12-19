@@ -1,0 +1,5 @@
+# Paper exit comparison
+
+Freeze the rule before viewing outcomes. Use only allowed PAPER decisions for one account. Baseline is the signal tracker's recorded result in R. Test whether two progressively worse five-minute closes against entry, the second at least half a risk unit adverse, justify a hypothetical exit at the next open. Use the first two complete bars strictly after activation. Require the activation bar and following two bars to stay inside the original stop and first target. Do not change a trade already closed by the proposed exit. Never assume a fill through a gap across either boundary.
+
+Use the same operator-specified round-trip point cost on both arms for each symbol. Report matched mean R and closed-trade drawdown in R, including losses avoided and winners cut. Keep the rule offline. An independent forward sample must show positive net expectancy, an improvement over baseline and no worse drawdown under normal and stressed costs before considering any new review. No automatic promotion.
