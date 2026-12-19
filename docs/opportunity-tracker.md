@@ -68,6 +68,8 @@ Current chase distance alone does not check remaining reward. [ShadowEntryWindow
 
 ## Home waiting-plan comparison · implemented
 
+Compare levels aligns trigger, stop, TP1, gap, estimated net R and expiry in the Home queue. Inspect expands one plan by ID. Quote warnings remain visible. No execution controls or polling changes.
+
 Use original order, percentage distance to the trigger, or expiry. Only fresh untriggered quote observations receive proximity ranks. The progress meter uses arming and trigger prices, independent of side. These are sampled observations. No trigger, fill, risk approval or execution change is implied. Unit coverage includes crossed, stale, expired and invalid observations.
 
 ## C4 P1 · Fixed-target limits on waiting plans · IMPROVE

@@ -4,6 +4,10 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
+## Active UI work
+
+ChatGPT · frontend/plan-terminal · waiting plan comparison · no ADR or migration · in progress.
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
