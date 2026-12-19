@@ -29,3 +29,27 @@ python3 ../tools/decision-study/paired_metrics.py < /private/path/run.log > /pri
 ```
 
 Two local runs produced 1,018 identical result and trade lines. The summary script cross-checks closed counts, net R and drawdown. Simulated stop slippage uses the last closed ATR. No exchange, LLM, new market download, strategy adoption or live risk change occurred. Reusing this holdout to choose new parameters would compromise its independence.
+
+## Cost attribution on the original trade paths
+
+[Cost ledger](costs.csv) uses the same 16 arms as metrics.csv. This is a retrospective diagnostic on previously inspected samples. It does not measure a new strategy or actual exchange charges.
+
+| November, baseline | Closed | Gross R | Fees incl. tax R | Other costs R | Net R | Gross wins erased |
+|---|---:|---:|---:|---:|---:|---:|
+| Bitcoin pullback | 68 | −0.050 | 0.484 | 0.034 | −0.567 | 3 of 28 |
+| Bitcoin stable | 60 | −0.178 | 0.484 | 0.035 | −0.697 | 3 of 21 |
+| Gold pullback | 66 | 0.056 | 0.112 | 0.023 | −0.080 | 2 of 31 |
+| Gold stable | 64 | −0.079 | 0.113 | 0.028 | −0.219 | 2 of 26 |
+
+Amounts are per resolved trade, rounded independently. October gross means were negative for all four baseline arms. Only November Gold pullbacks had positive gross expectancy at baseline. Fees alone exceeded that margin. The other seven comparisons need better underlying price outcomes on these paths even before trading costs. This cannot identify whether timing, direction or exits caused the shortfall.
+
+Gross adds the simulator's costR back to net. Trade selection, target placement, gaps, stops and cooldowns remain those of the original replay. A zero-cost simulation could follow a different path. Erased counts gross results above 1e-8 R ending at zero or below. Fees include modeled tax. Market fills pay half spread and fixed slippage, maker targets pay neither. Additional stop slippage is the residual after those amounts and funding, checked for unexpected residuals on other exits. Funding uses ADR 0092's conservative flat fallback. Different stress scenarios can have different trade counts.
+
+After running the command above, compare the new ledger and verify the original summary independently.
+
+```sh
+grep '^COST,' /private/path/run.log | cut -d, -f2- | diff - <(tail -n +2 ../docs/validation/paired-replay/costs.csv)
+cmp /private/path/metrics.csv ../docs/validation/paired-replay/metrics.csv
+```
+
+Use Bash or Zsh. No raw trade or account records are included.

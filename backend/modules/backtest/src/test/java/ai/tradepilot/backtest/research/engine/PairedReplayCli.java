@@ -74,6 +74,7 @@ public final class PairedReplayCli {
                 s.totalR(),
                 s.maxDrawdownR(),
                 s.profitFactor());
+            ReplayAttribution.report(key, arm, exit.stopPoints(), costs.stressed(stress));
             for (var o : arm.resolved()) {
               var t = o.trade();
               int h = Instant.ofEpochSecond(t.entryTime()).atZone(ZoneId.of("UTC")).getHour();
