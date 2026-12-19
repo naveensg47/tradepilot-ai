@@ -1,0 +1,5 @@
+# 0098 · Measure technical selection before portfolio limits
+
+Freeze the comparison before inspecting outcomes. Reuse ADR 0092 bars and costs for October and November 2026. For every raw trend pullback (9/21) and sweep reclaim (20), evaluate the stable playbook's selection at signal close. Attribute selection only to the matching family, even if both fire in the same direction. Score the next open independently using the unchanged simulator and time, stop and target distances. Group by symbol, month, cost scale, family, selection and signal regime. Count closed hours and unresolved trades separately. Compare mean net R of selected versus rejected within a family and versus skipping (zero). Report gross before modeled costs as net R plus cost R.
+
+This diagnostic excludes portfolio history so the same opportunity can overlap other trades. Neither a technical rejection nor a portfolio skip is an AI judgment. No optimization, production change or promotion. The sample was previously inspected. V56 unused.
