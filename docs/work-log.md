@@ -47,6 +47,8 @@ ChatGPT · backend/partial-exit-study · ADR 0092 offline matched controls · no
 
 PRs #174–178 combined locally at cd320d2b4b2c438b2006523916b1a1ad05ea1dcd on master 0d1bc7fd739f4a0d1df0d388dfdd7a3dd66a804f before this documentation update. Offline Gradle build reran all 113 tasks, with 1,078 tests and zero failures, errors or skips. Frontend npm run check passed 313 tests and built successfully. Disposable PostgreSQL gate fixture and two Python AI diagnostics tests passed. No live or testnet orders. No promotion of the unproven qualification experiment.
 
+ChatGPT · backend/judge-prompt-reuse · invocation-local fallback prompt · no ADR or migration · in progress.
+
 ## Done (recent)
 
 | Date | Who | What | PRs |
