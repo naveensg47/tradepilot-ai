@@ -38,7 +38,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/candidate-quality · isolated pre-risk selection · ADR 0098, V56 unused · in progress.
+ChatGPT · backend/candidate-quality · isolated pre-risk selection · ADR 0098, V56 unused · open (PR #195).
 
 ### Merged #190 and #191
 
