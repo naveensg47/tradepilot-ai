@@ -1,0 +1,5 @@
+# Entry timing sensitivity
+
+Exploratory protocol declared before the delay replay. Reuse already inspected ADR 0092 windows, both arms and both cost scenarios. For every resolved original entry, isolate its direction and simulate it once at the original open and once at the next five-minute open. Require exact reproduction of the original trade. Keep stop and target distances and holding horizon relative to each fill. Use only the previous closed ATR and discard bars beyond each period. Count unavailable delayed entries and unresolved exits separately. Compare matched mean net R and report better, worse and unchanged counts (1e-8 R tolerance).
+
+The original entries reflect portfolio controls. Each isolated pair starts flat, retaining market closure checks but ignoring interactions with other positions and accumulated daily state. Delays may overlap other trades. This does not estimate portfolio returns, AI latency, continued signal validity or the benefit of changing any confirmation rule. No strategy adoption or execution change.

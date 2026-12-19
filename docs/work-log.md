@@ -36,6 +36,8 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
+ChatGPT · backend/entry-delay-study · ADR 0092 offline timing diagnostic, no new ADR or migration · in progress.
+
 ChatGPT · frontend/restore-opportunity-watch · Home and Markets UI from #167 · ADR 0089 shared, no migration · open (PR #168).
 
 | Who | Branch | Area | ADR | Migration | Status |
