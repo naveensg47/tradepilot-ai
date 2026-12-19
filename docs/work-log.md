@@ -17,7 +17,7 @@ ChatGPT · frontend/plan-limits · waiting-plan quote context · no ADR or migra
    - ChatGPT · backend/regime-qualification · offline selection · ADR 0093, V51 reserved unused · open (PR #178). Next free including #174 is ADR 0094 and V52.
 2. **Feature branches only.** `backend/<topic>`, `frontend/<topic>`,
    `docs/<topic>` or `chore/<topic>`. Never push to `master`.
-   - ChatGPT · backend/halfway-replay · offline ADR 0092 exit sensitivity · no new ADR or migration · in progress.
+   - ChatGPT · backend/halfway-replay · offline ADR 0092 exit sensitivity · no new ADR or migration · open (PR #182).
 3. **Naveen merges.** Only Naveen approves and merges PRs into `master`.
 4. **Claude reviews ChatGPT PRs** before Naveen merges them.
 5. **Keep the row current.** Set status to `open (PR #N)` when the PR is up;
