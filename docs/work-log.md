@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0093 |
-| Flyway migration | V51 |
+| ADR | 0094 |
+| Flyway migration | V52 |
 
-_Checked against `master` on 2026-12-19 after #173 (ADR 0092, V46, V47–V50 reserved unused)._
+_Checked against `master` on 2026-12-19 after #173 (ADR 0092, V46, V47–V51 reserved unused, ADR 0093 claimed by #178)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
@@ -35,6 +35,10 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | backend/restore-retest-study | Restore #170 to master | 0091 | V49 unused | open (PR #174) |
+
+### Local integration on 19 December
+
+PRs #174–178 combined locally at cd320d2b4b2c438b2006523916b1a1ad05ea1dcd on master 0d1bc7fd739f4a0d1df0d388dfdd7a3dd66a804f before this documentation update. Offline Gradle build reran all 113 tasks, with 1,078 tests and zero failures, errors or skips. Frontend npm run check passed 313 tests and built successfully. Disposable PostgreSQL gate fixture and two Python AI diagnostics tests passed. No live or testnet orders. No promotion of the unproven qualification experiment.
 
 ## Done (recent)
 
