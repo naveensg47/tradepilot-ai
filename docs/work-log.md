@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/restore-retest-study | Restore #170 to master | 0091 | V49 unused | validation |
+| ChatGPT | backend/restore-retest-study | Restore #170 to master | 0091 | V49 unused | open (PR #174) |
 
 ## Done (recent)
 
