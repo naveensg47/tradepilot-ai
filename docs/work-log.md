@@ -6,7 +6,7 @@ your own PR.
 
 ## Active UI work
 
-ChatGPT · frontend/opportunity-queue · Home waiting plans · no ADR or migration · in progress.
+ChatGPT · frontend/opportunity-queue · Home waiting plans · no ADR or migration · open (PR #188).
 
 ## Rules
 
