@@ -12,7 +12,7 @@ ChatGPT · backend/paired-strategy-replay · ADR 0092, V50 unused · open (PR #1
    Flyway numbers below, add a row to *In progress*, and bump *Next free*.
    Re-check `master` (`docs/adr/`, `backend/**/db/migration/`) right before
    opening the PR; if someone merged first, renumber yours.
-   - ChatGPT · backend/regime-qualification · offline selection · ADR 0093, V51 reserved unused · in progress. Next free including #174 is ADR 0094 and V52.
+   - ChatGPT · backend/regime-qualification · offline selection · ADR 0093, V51 reserved unused · open (PR #178). Next free including #174 is ADR 0094 and V52.
 2. **Feature branches only.** `backend/<topic>`, `frontend/<topic>`,
    `docs/<topic>` or `chore/<topic>`. Never push to `master`.
 3. **Naveen merges.** Only Naveen approves and merges PRs into `master`.
