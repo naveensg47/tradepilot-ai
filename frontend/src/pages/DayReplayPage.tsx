@@ -295,14 +295,31 @@ function Plans({
   jump: (at: number) => void
 }) {
   const [filter, setFilter] = useState('All')
-  const visible = plans.filter(
-    ({ plan }) =>
-      filter === 'All' ||
-      (filter === 'Fired' && plan.status === 'FIRED') ||
-      (filter === 'Replaced' && plan.status === 'REPLACED') ||
-      (filter === 'Expired' && plan.status === 'EXPIRED') ||
-      (filter === 'Invalidated' && plan.status === 'STOPPED_OUT_FIRST'),
-  )
+  const shadowMode = filter === 'Shadow'
+  const observed = shadowMode
+    ? plans.filter(
+        ({ plan, shadow }) =>
+          shadow &&
+          plan.closedAt &&
+          Date.parse(plan.closedAt) <= Date.parse(shadow.observedAt) &&
+          Date.parse(shadow.observedAt) <= clock * 1000,
+      )
+    : []
+  const retests = observed.filter(({ shadow }) => shadow?.state === 'RETEST').length
+  const uncertain = observed.filter(
+    ({ shadow }) => shadow && ['AMBIGUOUS', 'DATA_GAP', 'NO_FULL_MINUTE'].includes(shadow.state),
+  ).length
+  const pending = observed.filter(({ shadow }) => shadow?.state === 'PENDING').length
+  const visible = shadowMode
+    ? observed.sort((a, b) => Date.parse(b.shadow!.observedAt) - Date.parse(a.shadow!.observedAt))
+    : plans.filter(
+        ({ plan }) =>
+          filter === 'All' ||
+          (filter === 'Fired' && plan.status === 'FIRED') ||
+          (filter === 'Replaced' && plan.status === 'REPLACED') ||
+          (filter === 'Expired' && plan.status === 'EXPIRED') ||
+          (filter === 'Invalidated' && plan.status === 'STOPPED_OUT_FIRST'),
+      )
   function point(label: string, iso: string, id: number) {
     const at = Date.parse(iso) / 1000
     if (!(at <= end)) return null
@@ -328,14 +345,16 @@ function Plans({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-slate-200">
-          Plan review · {visible.length}/{plans.length}
+          {shadowMode
+            ? 'Shadow review · ' + observed.length + ' observed'
+            : `Plan review · ${visible.length}/${plans.length}`}
         </h2>
         <div
           role="group"
           aria-label="Filter plans"
           className="flex flex-wrap gap-1 rounded bg-slate-950 p-1"
         >
-          {['All', 'Fired', 'Replaced', 'Expired', 'Invalidated'].map((f) => (
+          {['All', 'Fired', 'Replaced', 'Expired', 'Invalidated', 'Shadow'].map((f) => (
             <button
               type="button"
               key={f}
@@ -348,11 +367,39 @@ function Plans({
           ))}
         </div>
       </div>
-      <p className="my-2 text-xs text-slate-400">
-        Full-day outcomes · Select a time to pause and inspect the chart. Hypothetical R uses
-        planned risk and includes fees.
-      </p>
-      {!visible.length && <p className="py-3 text-sm text-slate-400">No matching plans.</p>}
+      {shadowMode ? (
+        <div className="my-3 text-xs">
+          <div className="grid grid-cols-2 gap-2 rounded-md bg-slate-950 p-3 sm:grid-cols-4">
+            {(
+              [
+                ['Retested', retests],
+                ['No retest', observed.length - retests - uncertain - pending],
+                ['Uncertain', uncertain],
+                ['Pending', pending],
+              ] as const
+            ).map(([label, count]) => (
+              <div key={label} className="flex items-center justify-between gap-2 px-1">
+                <span className="text-slate-400">{label}</span>
+                <strong className="font-mono text-cyan-200">{count}</strong>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 leading-5 text-slate-400">
+            Chase skips with evidence by {clockText(clock, zone)} · Newest first. A retest is a
+            price observation only.
+          </p>
+        </div>
+      ) : (
+        <p className="my-2 text-xs text-slate-400">
+          Full-day outcomes · Select a time to pause and inspect the chart. Hypothetical R uses
+          planned risk and includes fees.
+        </p>
+      )}
+      {!visible.length && (
+        <p className="py-3 text-sm text-slate-400">
+          {shadowMode ? 'No shadow observations at this replay time.' : 'No matching plans.'}
+        </p>
+      )}
       <ul className="max-h-96 divide-y divide-slate-800 overflow-y-auto text-sm tabular-nums">
         {visible.map(({ plan, whatIf, whatIfR, shadow }) => (
           <li key={plan.id} className="py-2">
@@ -377,15 +424,18 @@ function Plans({
                     ? 'Fired'
                     : plan.status.toLowerCase().replaceAll('_', ' ')}
                 </strong>
-                <p className={rTone(whatIfR)}>
-                  {whatIf ? `If left to run: ${WHAT_IF_LABELS[whatIf] ?? whatIf}` : ''}
-                  {whatIfR != null && ` (${formatR(whatIfR)})`}
-                </p>
+                {!shadowMode && (
+                  <p className={rTone(whatIfR)}>
+                    {whatIf ? `If left to run: ${WHAT_IF_LABELS[whatIf] ?? whatIf}` : ''}
+                    {whatIfR != null && ` (${formatR(whatIfR)})`}
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
               {point('Armed', plan.createdAt, plan.id)}
-              {plan.closedAt && point('Ended', plan.closedAt, plan.id)}
+              {plan.closedAt && point(shadowMode ? 'Skipped' : 'Ended', plan.closedAt, plan.id)}
+              {shadowMode && shadow && point('Observed', shadow.observedAt, plan.id)}
             </div>
             <details className="text-xs text-slate-400">
               <summary className="cursor-pointer">Decision evidence</summary>
@@ -400,6 +450,23 @@ function Plans({
                   {shadow.close != null && ` · Close ${shadow.close}`} ·{' '}
                   <time dateTime={shadow.observedAt}>{shadow.observedAt}</time>
                 </p>
+                {shadowMode && plan.closedAt && (
+                  <p className="my-1 font-mono">
+                    {Math.floor((Date.parse(shadow.observedAt) - Date.parse(plan.closedAt)) / 1000)}
+                    s after skip
+                    {shadow.state === 'RETEST' && shadow.close != null && (
+                      <>
+                        {' '}
+                        ·{' '}
+                        {(
+                          (plan.target1 - shadow.close) *
+                          (plan.direction === 'LONG' ? 1 : -1)
+                        ).toFixed(2)}{' '}
+                        pts to TP1 before costs
+                      </>
+                    )}
+                  </p>
+                )}
                 <p className="text-slate-400">
                   Complete minutes after the skip only. No fill, risk approval or P&amp;L inferred.
                 </p>

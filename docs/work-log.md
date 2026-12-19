@@ -35,6 +35,8 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
+ChatGPT · frontend/retest-evidence · replay-clock recovery review · no ADR or migration · open (PR #186).
+
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | backend/entry-excursions | Offline excursion bounds and target economics | 0094 | V52 unused | open (PR #181) |

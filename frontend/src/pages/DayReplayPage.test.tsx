@@ -197,4 +197,37 @@ describe('DayReplayPage', () => {
     await user.click(screen.getByRole('button', { name: 'Reject' }))
     expect(decide).toHaveBeenCalledWith('k-1', 'REJECTED')
   })
+
+  it('isolates shadow observations by replay time and rewinds without exposing later retests', async () => {
+    const day = sampleDay()
+    const view = day.plans[0]
+    view.plan.status = 'EXPIRED'
+    view.plan.direction = 'SHORT'
+    view.plan.target1 = 2640
+    view.shadow = { state: 'RETEST', observedAt: at(94), close: 2648 }
+    day.plans.push({
+      ...view,
+      plan: { ...view.plan, id: 9 },
+      shadow: { state: 'DATA_GAP', observedAt: at(92), close: null },
+    })
+    vi.spyOn(api, 'fetchDayReplay').mockResolvedValue(day)
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(screen.getByRole('button', { name: 'Load day' }))
+    await user.click(await screen.findByRole('button', { name: 'Shadow' }))
+    const section = within(screen.getByLabelText("The AI's plans"))
+    expect(section.getByText(/No shadow observations/)).toBeInTheDocument()
+    const seek = (m: number) =>
+      fireEvent.change(screen.getByRole('slider'), { target: { value: Date.parse(at(m)) / 1000 } })
+    seek(92)
+    expect(section.getByText(/Missing or duplicate minute/)).toBeInTheDocument()
+    expect(section.queryByText(/Trigger retested/)).toBeNull()
+    seek(98)
+    expect(section.getByText(/240s after skip.*8.00 pts to TP1/)).toBeInTheDocument()
+    expect(section.queryByText(/If left to run/)).toBeNull()
+    await user.click(section.getByRole('button', { name: 'Jump to plan 7 Observed' }))
+    expect(screen.getByLabelText('Replay time')).toHaveTextContent('01:34')
+    await user.click(section.getByRole('button', { name: 'Jump to plan 7 Skipped' }))
+    expect(section.getByText(/No shadow observations/)).toBeInTheDocument()
+  })
 })
