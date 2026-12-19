@@ -22,6 +22,12 @@ A quiet period can result from cadence, budget reservation, no setup, invalid ou
 | B4 P2 | Existing strategy profiles, structured decisions, risk gates | IMPROVE calibration | AiLedRead, SetupPromptBuilder, DecisionPipeline. Measure duplicate reads and reasons before changing strategy | Deferred for controlled replay | Prompt edits could change real entries |
 | D1 P2 | Existing map replay, AI baseline, strategy research and adoption | DEVELOP versioned, as-of opportunity outcomes | MapReplayEngine, research reports. Compare shadow results across sealed windows | Deferred | Selection bias and incomplete fills |
 
+## C3 P1 · Compare strategies · DEVELOP
+
+StrategiesPage now presents both ADR-0092 arms side by side in StrategyComparison. The paired parser checks report structure, required slices and metric consistency. Local file selection stays in memory. The research verdict covers both windows and both cost scenarios even when the user is viewing just one slice. It cannot adopt a strategy. The bundled challenger failed.
+
+Frontend check passed 310 tests including StrategyComparison.test. Isolated browser preview verified the bundled results, instrument, cost and regime selection and 360-pixel layout. The authenticated application was not started. This view accepts the specific ADR-0092 format and does not verify the provenance of local files. Next compare recorded inference latency with fallback and overlapping requests.
+
 ## D3 P1 · Paired strategy replay · DEVELOP
 
 Existing StrategySearch selects candidates. [PairedReplay](validation/paired-replay/README.md) instead freezes a reference and challenger and checks both on the same historical data. Reuses SetupRules, RegimeLabeller, FastSimulator and SliceStats. Offline shadow decision improvement tested and rejected. PairedReplayTest verifies stability, side, gaps, duplicates and cutoff. PairedReplayCli and paired_metrics.py reproduced the scores. Neither arm showed positive expectancy. No UI, execution or risk changes. Next use independent research windows for new hypotheses, with portfolio limits and session-aware evaluation.
