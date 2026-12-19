@@ -12,7 +12,9 @@ Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from
 
 ## Active analysis work
 
-ChatGPT · backend/judgment-evidence · read-only decision comparison · no new ADR or migration · in progress.
+ChatGPT · backend/judgment-evidence · read-only decision comparison · no new ADR or migration · open (PR #196).
+
+Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from master 542f3fc before this status update. Signal and backtest checks passed 389 tests, five Python tests passed, isolated PostgreSQL fixtures passed and eleven replay files matched. Local historical verdict comparison pending database access.
 
 ## Rules
 
