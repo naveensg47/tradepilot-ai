@@ -90,6 +90,10 @@ Inspect chase skips by observed time, distinguish confirmed retests from incompl
 
 ClaudeSetupJudge renders the user message lazily after reservation and reuses it only for the synchronous fallback within that judgment. Model-specific options and budget accounting stay independent. Tests cover distinct context, disabled calls and retry on rendering failure. No response caching, reduction in model calls or demonstrated latency savings. No execution, risk, UI or strategy changes.
 
+## Decision Observatory · recorded call timing
+
+AI Insights now exposes the recorded duration via DecisionSummaryView and optional frontend field aiLatencyMillis. Inspect median, P95 (minimum 20 timings), timed signals versus skips and slowest first within the current list of up to 200 decisions. Missing or nonpositive durations are unscored. This is one recorded call per decision. Use AI_READ_V1 to investigate fallback and repeated attempts. Informational UI only. No extra queries per row, model calls, execution, risk or decision changes.
+
 ## B12 P1 · Model invocation attribution · IMPROVE
 
 An analysis row may hide a strong-model failure followed by a successful standard call. ClaudeSetupJudge now emits one bounded AI_READ_V1 event per returned judgment. JudgeTrace records each adapter call independently. The [offline summary](../tools/decision-study/ai-reads.md) separates fallback attempts, repeated log lines and repeated same-candle decisions. Java analysis and signal checks and two offline summary tests passed. No model traffic was generated for validation. This changes diagnostics only. Historical logs cannot be backfilled and actual latency savings are unproven. Review new evidence before any suppression or scheduling change.

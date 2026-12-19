@@ -3,6 +3,8 @@ import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useParams } from 'react-router'
 import { fetchDecisions } from '../api/insightsApi'
 import type { DecisionOutcome } from '../api/insightsTypes'
+import { DecisionTiming } from '../components/DecisionTiming'
+import { callTime, durationText, orderDecisions } from '../lib/decisionTiming'
 import { FeedbackMark } from '../components/CallFeedbackButtons'
 import { DecisionPill } from '../components/DecisionPill'
 import { ScoreBadge } from '../components/ScoreBadge'
@@ -39,7 +41,9 @@ export function InsightsPage() {
     queryFn: () => fetchDecisions({ symbol: symbol || undefined, outcome, limit: 200 }),
     refetchInterval: 60_000,
   })
+  const [slowest, setSlowest] = useState(false)
   const list = decisions.data ?? []
+  const ordered = orderDecisions(list, slowest)
 
   return (
     <div className="space-y-4">
@@ -78,6 +82,9 @@ export function InsightsPage() {
             </select>
           </div>
 
+          {decisions.isSuccess && list.length > 0 && (
+            <DecisionTiming rows={list} slowest={slowest} onSort={setSlowest} />
+          )}
           {decisions.isPending && <p className="text-sm text-slate-400">Loading decisions…</p>}
           {decisions.error && (
             <p className="text-sm text-rose-300">
@@ -85,13 +92,12 @@ export function InsightsPage() {
             </p>
           )}
           {decisions.isSuccess && list.length === 0 && (
-            <p className="text-sm text-slate-400">
-              No decisions yet. The AI checks each market once an hour.
-            </p>
+            <p className="text-sm text-slate-400">No recorded decisions match these filters.</p>
           )}
 
           <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
-            {list.map((d) => {
+            {ordered.map((d) => {
+              const duration = callTime(d)
               const price = (value: string | null) =>
                 formatPriceToTick(value, instruments[d.symbol]?.tickSize)
               const result = plainResult(d.signalStatus, d.resultUsd)
@@ -115,6 +121,11 @@ export function InsightsPage() {
                       <span className="text-xs text-slate-500">{formatAge(d.decidedAt, now)}</span>
                     </div>
                     <p className="mt-1 text-sm text-slate-200">{plainHeadline(d, price)}</p>
+                    {duration != null && (
+                      <p className="mt-1 text-xs text-cyan-300 tabular-nums">
+                        AI call · {durationText(duration)}
+                      </p>
+                    )}
                     {d.aiSummary && (
                       <p className="mt-1 line-clamp-2 text-sm text-slate-400">{d.aiSummary}</p>
                     )}
