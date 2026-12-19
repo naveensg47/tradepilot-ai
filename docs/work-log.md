@@ -26,7 +26,7 @@ your own PR.
 | ADR | 0098 |
 | Flyway migration | V56 |
 
-ChatGPT · backend/shadow-paths · timing, recovery and exit replay · ADR 0097, V55 unused · in progress.
+ChatGPT · backend/shadow-paths · timing, recovery and exit replay · ADR 0097, V55 unused · open (PR #193).
 
 _Checked against `master` on 2026-12-20 after #189 (ADR 0095, V46, V47–V54 reserved unused, ADR 0096 below)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
