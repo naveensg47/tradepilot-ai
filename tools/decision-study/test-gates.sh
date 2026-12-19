@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+tmp=$(mktemp -d /tmp/tradepilot-study.XXXXXXXX)
+trap 'pg_ctl -D "$tmp/db" -m fast -w stop >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+initdb -D "$tmp/db" -A trust --locale=C -E UTF8 >/dev/null
+pg_ctl -D "$tmp/db" -o "-c listen_addresses='' -k $tmp" -l "$tmp/log" -w start >/dev/null
+psql -XqAt -h "$tmp" -d postgres -v ON_ERROR_STOP=1 \
+ -v account=00000000-0000-0000-0000-000000000001 \
+ -v since=2026-01-01 -v until=2026-01-02 -f fixture.sql >"$tmp/results"
+cut -d'|' -f3-5,8-10 "$tmp/results" | LC_ALL=C sort >"$tmp/actual"
+diff -u - "$tmp/actual" <<'EXPECTED'
+DIRECT|ALLOWED_NO_TRADE_RECORD||1|1|500
+DIRECT|ANALYSIS_NO_DATA||1|1|500
+DIRECT|ENTRY_RECORDED||1|1|500
+DIRECT|NO_ACCOUNT_CHECK||1|1|500
+DIRECT|NO_RECORDED_ENTRY||1|1|500
+PLAN|PLAN_CHASED||1|1|500
+PLAN|PLAN_WAITING||1|1|500
+PLAN|RISK_VETO|A,B|1|1|500
+EXPECTED

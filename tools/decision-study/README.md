@@ -1,0 +1,10 @@
+# Offline attribution
+
+Use a read-only PostgreSQL connection to a trusted TradePilot snapshot. Run psql with -X, ON_ERROR_STOP=1, since and until as UTC timestamps and account as the authorized account UUID. Pass values with -v and run each file with -f. Keep account details, raw history and results out of Git.
+
+- gates.sql follows source decisions into direct signals and original plans, then into fired analysis, account checks and recorded entries. Counts are paths. Multiple plans per source are possible. Latency percentiles are path weighted. Absence of a recorded entry before cutoff is unresolved.
+- reads.sql removes fired derivatives and counts nearby model records with the same prompt version, timeframe, model and symbol. The diagnostic six-minute interval captures adjacent five-minute reads. Matching skip codes do not establish identical prompts or wasted inference.
+- replacements.sql compares actual cancellation with continued level observation on the same stored minutes. Requires expiry inside the study boundary, excludes the partial cancellation minute, separates historical policy versions and suppresses missing windows. A level observed on OHLC data does not establish tick sequence, fill or profit. This is an exploratory retrospective using stored plan endings.
+- Run sh tools/decision-study/test-gates.sh with PostgreSQL tools on PATH for an isolated fixture. It creates a disposable cluster on a private socket with no TCP listener and cleans up its own temporary directory.
+
+Source decisions and original plans are shared market evidence. Account joins are scoped. A current account can have history across modes. Use mode-specific provenance for performance reporting. See ADR-0091 for uncovered decision gates.

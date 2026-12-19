@@ -4,8 +4,6 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
-ChatGPT · backend/paired-strategy-replay · ADR 0092, V50 unused · open (PR #173), challenger rejected. Reserve 0093 and V51 next including #169 and #170.
-
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
@@ -21,33 +19,32 @@ ChatGPT · backend/paired-strategy-replay · ADR 0092, V50 unused · open (PR #1
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
-ChatGPT · chore/reward-evidence · offline reward qualification study · no migration or ADR · open (PR #171).
-
 ## Next free numbers
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0091 |
-| Flyway migration | V49 |
+| ADR | 0094 |
+| Flyway migration | V52 |
 
-_Checked against `master` on 2026-12-17 after #165 (ADR 0088, V46)._
+_Checked against `master` on 2026-12-19 after #173 (ADR 0092, V46, V47–V51 reserved unused, ADR 0093 claimed by #178)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
 
-ChatGPT · frontend/restore-opportunity-watch · Home and Markets UI from #167 · ADR 0089 shared, no migration · open (PR #168).
-
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/shadow-retest | Day replay missed trigger evidence | 0090 | V48 reserved, unused | open (PR #169) |
+| ChatGPT | backend/restore-retest-study | Restore #170 to master | 0091 | V49 unused | open (PR #174) |
 
-ChatGPT · backend/shadow-entry-window · fixed-target shadow qualification · no migration or ADR · open (PR #172).
+### Local integration on 19 December
+
+PRs #174–178 combined locally at cd320d2b4b2c438b2006523916b1a1ad05ea1dcd on master 0d1bc7fd739f4a0d1df0d388dfdd7a3dd66a804f before this documentation update. Offline Gradle build reran all 113 tasks, with 1,078 tests and zero failures, errors or skips. Frontend npm run check passed 313 tests and built successfully. Disposable PostgreSQL gate fixture and two Python AI diagnostics tests passed. No live or testnet orders. No promotion of the unproven qualification experiment.
 
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-19 | ChatGPT | Verified on master – watchlist, replay evidence, reward study, entry window and paired strategy comparison | #168, #169, #171, #172, #173 |
 | 2026-12-17 | ChatGPT | Read-only radar and plan context | #166 |
 | 2026-12-17 | Claude | R17 replay as of, actual vs hypothetical, private learning proposals (ADR-0088, V46); R15 radar card | #152, #153 |
 | 2026-12-17 | Claude | R16 bounded AI listed and pinned, AI vs code baseline report (ADR-0087) | #151 |
