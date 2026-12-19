@@ -101,3 +101,47 @@ it('labels incomplete and historical range snapshots', () => {
   expect(screen.getByText('Low rejected')).toBeInTheDocument()
   expect(screen.getByText(/Latest close unconfirmed/)).toBeInTheDocument()
 })
+
+it('checks extension only after a fresh breakout and keeps the exact boundary inclusive', () => {
+  const short: ReadyTrade = {
+    ...trade,
+    context: { ...trade.context!, triggerSense: 'AT_OR_BELOW', priceAtArming: '4040' },
+    shadowWindow: { limit: 'FIRST_TARGET', firstMinimum: '6', headroom: '2', boundary: '4033' },
+  }
+  const view = render(<PlanWatch trade={short} live={live('4033')} />)
+  expect(screen.getByText(/2 pts beyond trigger/)).toBeInTheDocument()
+  expect(screen.queryByText(/beyond fixed-target/)).toBeNull()
+  view.rerender(<PlanWatch trade={short} live={live('4032.99')} />)
+  expect(screen.getByText(/beyond fixed-target/)).toBeInTheDocument()
+  view.rerender(
+    <PlanWatch
+      trade={short}
+      live={live('4032.99', new Date(Date.parse(time) - 1).toISOString())}
+    />,
+  )
+  expect(screen.getByText(/Awaiting first quote/)).toBeInTheDocument()
+  expect(screen.queryByText(/beyond fixed-target/)).toBeNull()
+})
+it('distinguishes a long at zero headroom from unavailable context', () => {
+  const long: ReadyTrade = {
+    ...trade,
+    direction: 'LONG',
+    stopPrice: '4025',
+    target1: '4041',
+    shadowWindow: { limit: 'FIRST_TARGET', firstMinimum: '6', headroom: '0', boundary: '4035' },
+  }
+  const view = render(<PlanWatch trade={long} live={live('4036')} />)
+  expect(screen.getByText('No extension')).toBeInTheDocument()
+  expect(screen.getByText(/beyond fixed-target/)).toBeInTheDocument()
+  view.rerender(
+    <PlanWatch
+      trade={{
+        ...long,
+        shadowWindow: { limit: 'UNKNOWN_COST', firstMinimum: null, headroom: null, boundary: null },
+      }}
+      live={live('4036')}
+    />,
+  )
+  expect(screen.getByText(/missing cost estimate/)).toBeInTheDocument()
+  expect(screen.queryByText(/beyond fixed-target/)).toBeNull()
+})
