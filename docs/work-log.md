@@ -25,6 +25,10 @@ Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
+## Active position work
+
+ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · in progress.
+
 ## Next free numbers
 
 | Item | Next free |

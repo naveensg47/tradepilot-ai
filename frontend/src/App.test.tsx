@@ -1008,7 +1008,11 @@ describe('App', () => {
     expect(await screen.findByText('Bitcoin · 4 contracts')).toBeInTheDocument()
     expect(screen.getByText('Stop at break-even')).toBeInTheDocument()
     expect(screen.getByText(/2 contracts taken off at target 1/)).toBeInTheDocument()
-    expect(screen.getByText(/Stop now 96,096/)).toBeInTheDocument()
+    expect(screen.getByText('Stop now').nextElementSibling).toHaveTextContent('96,096')
+    expect(screen.getByRole('link', { name: 'Review decision' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/insights\/\d+$/),
+    )
     await user.click(screen.getByRole('button', { name: 'Close trade' }))
     expect(
       screen.getByText('Close the rest of this trade at the market price now?'),

@@ -30,6 +30,7 @@ import {
   tradeResult,
   tradeTone,
 } from '../lib/trades'
+import { positionQuote } from '../lib/positionQuote'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
 
 /** Colour of a trade's status pill; finished trades are grey. */
@@ -239,15 +240,19 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
 /** One running trade: side, market, live result, status, plan and its history on demand. */
 function TradeRow({ trade, now }: { trade: Trade; now: number }) {
   const [open, setOpen] = useState(false)
-  const { book } = useSharedLivePrices()
+  const live = useSharedLivePrices()
   const instruments = useInstruments()
   const tick = instruments[trade.symbol]?.tickSize
-  const price = Number(book[trade.symbol]?.ticker?.lastPrice)
-  const pnl = livePnl(
-    trade,
-    Number.isFinite(price) ? price : null,
-    instruments[trade.symbol]?.contractValue,
-  )
+  const sampledAt = useNow()
+  const price =
+    trade.status === 'OPEN' ? positionQuote(live, trade.symbol, sampledAt, trade.openedAt) : null
+  const pnl = livePnl(trade, price, instruments[trade.symbol]?.contractValue)
+  const levels = [
+    [trade.entryPrice ? 'Filled entry' : 'Planned entry', trade.entryPrice ?? trade.plannedEntry],
+    ['Last', price == null ? null : String(price)],
+    [currentStop(trade) !== trade.stopPrice ? 'Stop now' : 'Stop', currentStop(trade)],
+    ['Take-profit', trade.takeProfitPrice],
+  ]
   const result = tradeResult(trade)
   const plan = planLine(trade, now)
   return (
@@ -279,14 +284,35 @@ function TradeRow({ trade, now }: { trade: Trade; now: number }) {
           <span className="text-xs text-slate-500">{formatAge(trade.createdAt, now)}</span>
         </span>
       </div>
-      <p className="mt-1 font-mono text-xs text-slate-300 tabular-nums">
-        Entry {formatPriceToTick(trade.entryPrice ?? trade.plannedEntry, tick)}
-        {pnl && ` · Now ${formatPriceToTick(String(price), tick)}`} ·{' '}
-        {currentStop(trade) !== trade.stopPrice ? 'Stop now' : 'Stop'}{' '}
-        {formatPriceToTick(currentStop(trade), tick)} · Take-profit{' '}
-        {formatPriceToTick(trade.takeProfitPrice, tick)}
-        {trade.riskAmount && ` · Risk ${formatUsd(Number(trade.riskAmount))}`}
-      </p>
+      <dl className="my-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-slate-800 sm:grid-cols-4">
+        {levels.map(([label, value]) => (
+          <div key={label} className="bg-slate-950 px-3 py-2">
+            <dt className="text-xs text-slate-400">{label}</dt>
+            <dd className="break-all font-mono tabular-nums">
+              {value == null ? '—' : formatPriceToTick(value, tick)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {trade.status === 'OPEN' && price == null && (
+        <p className="text-xs text-amber-300">
+          Fresh last price unavailable · estimated P&amp;L hidden
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
+        {trade.riskAmount && (
+          <span>Initial risk before fees {formatUsd(Number(trade.riskAmount))}</span>
+        )}
+        {trade.plan?.target1HitAt && (
+          <span>TP1 reached {formatAge(trade.plan.target1HitAt, now)}</span>
+        )}
+        {trade.plan?.target2HitAt && (
+          <span>TP2 reached {formatAge(trade.plan.target2HitAt, now)}</span>
+        )}
+        <Link className="text-sky-300 hover:underline" to={`/insights/${trade.decisionId}`}>
+          Review decision
+        </Link>
+      </div>
       {plan ? (
         <p className="mt-1 text-slate-300">{plan}</p>
       ) : (
