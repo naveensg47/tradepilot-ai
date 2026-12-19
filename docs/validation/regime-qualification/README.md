@@ -6,7 +6,7 @@ All eight June instrument and setup pairs lost after costs under both scenarios.
 
 | August fixed playbook | Costs | Closed | Net R | Drawdown R |
 |---|---:|---:|---:|---:|
-| BTCUSD | 1x | 74 | −40.69 | 40.69 |
+| BTCUSD | 1x | 74 | −40.69 | 40.77 |
 | BTCUSD | 1.5x | 67 | −52.91 | 52.91 |
 | XAUTUSD | 1x | 65 | −6.92 | 8.05 |
 | XAUTUSD | 1.5x | 64 | −11.28 | 12.35 |
