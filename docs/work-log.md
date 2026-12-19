@@ -12,11 +12,8 @@ your own PR.
    opening the PR; if someone merged first, renumber yours.
 2. **Feature branches only.** `backend/<topic>`, `frontend/<topic>`,
    `docs/<topic>` or `chore/<topic>`. Never push to `master`.
-   - ChatGPT · backend/halfway-replay · offline ADR 0092 exit sensitivity · no new ADR or migration · open (PR #182).
 3. **Naveen merges.** Only Naveen approves and merges PRs into `master`.
-   - ChatGPT · frontend/replay-evidence · comparison diagnostics · no new ADR or migration · open (PR #183).
 4. **Claude reviews ChatGPT PRs** before Naveen merges them.
-   - ChatGPT · backend/entry-location · ADR 0092 offline location filter · no new ADR or migration · open (PR #185).
 5. **Keep the row current.** Set status to `open (PR #N)` when the PR is up;
    move the row to *Done* when it merges.
 6. **One area at a time.** If a row already covers the files or module you
@@ -26,24 +23,20 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0095 |
-| Flyway migration | V53 |
+| ADR | 0096 |
+| Flyway migration | V54 |
 
-_Checked against `master` on 2026-12-19 after #180 (ADR 0093, V46, V47–V52 reserved unused, ADR 0094 reserved below)._
+_Checked against `master` on 2026-12-20 after #186 (ADR 0094, V46, V47–V53 reserved unused, ADR 0095 below)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
 
-ChatGPT · frontend/retest-evidence · replay-clock recovery review · no ADR or migration · open (PR #186).
-
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/entry-excursions | Offline excursion bounds and target economics | 0094 | V52 unused | open (PR #181) |
+| ChatGPT | backend/regime-direction | Direction and trend reclaim replay | 0095 | V53 unused | in progress |
 
 ### Local integration on 19 December
-
-ChatGPT · backend/partial-exit-study · ADR 0092 offline matched controls · no new ADR or migration · open (PR #184).
 
 PRs #174–178 combined locally at cd320d2b4b2c438b2006523916b1a1ad05ea1dcd on master 0d1bc7fd739f4a0d1df0d388dfdd7a3dd66a804f before this documentation update. Offline Gradle build reran all 113 tasks, with 1,078 tests and zero failures, errors or skips. Frontend npm run check passed 313 tests and built successfully. Disposable PostgreSQL gate fixture and two Python AI diagnostics tests passed. No live or testnet orders. No promotion of the unproven qualification experiment.
 
@@ -51,6 +44,7 @@ PRs #174–178 combined locally at cd320d2b4b2c438b2006523916b1a1ad05ea1dcd on m
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-20 | ChatGPT | Verified excursions, stop study, comparison UI, matched controls, location and shadow review on master | #181–186 |
 | 2026-12-19 | ChatGPT | Verified retest, strategy comparison, diagnostics, plan limits, qualification, attribution and timing on master | #174–180 |
 | 2026-12-19 | ChatGPT | Verified on master – watchlist, replay evidence, reward study, entry window and paired strategy comparison | #168, #169, #171, #172, #173 |
 | 2026-12-17 | ChatGPT | Read-only radar and plan context | #166 |
