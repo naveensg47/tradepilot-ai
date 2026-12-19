@@ -53,6 +53,7 @@ record EntryDelayStudy(
       else if (delta < -1e-8) worse++;
       else tied++;
     }
+    MatchedControls.report(key, arm, study);
     int n = better + worse + tied;
     System.out.printf(
         Locale.ROOT,
