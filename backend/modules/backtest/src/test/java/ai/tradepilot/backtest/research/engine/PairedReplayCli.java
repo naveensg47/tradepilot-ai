@@ -109,6 +109,18 @@ public final class PairedReplayCli {
                   t.reason());
             }
           }
+          var protectedResult =
+              PairedReplay.compare(
+                  symbol,
+                  history.get(symbol),
+                  w,
+                  labeller,
+                  HalfwayStudy.protect(exit),
+                  costs.stressed(stress),
+                  rules);
+          String prefix = symbol + "," + w.start() + "," + stress;
+          HalfwayStudy.report(prefix, result.reference(), protectedResult.reference());
+          HalfwayStudy.report(prefix, result.challenger(), protectedResult.challenger());
         }
       }
     }
