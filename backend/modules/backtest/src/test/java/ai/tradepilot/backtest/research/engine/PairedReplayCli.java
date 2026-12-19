@@ -22,7 +22,8 @@ public final class PairedReplayCli {
 
   public static void main(String[] args) throws Exception {
     if (args.length != 1
-        && !(args.length == 2 && List.of("qualification", "location").contains(args[1])))
+        && !(args.length == 2
+            && List.of("qualification", "location", "specialized").contains(args[1])))
       throw new IllegalArgumentException("Supply a path to a local research CSV");
     var history =
         Files.readAllLines(Path.of(args[0])).stream()
@@ -48,6 +49,10 @@ public final class PairedReplayCli {
               FundingRates.flat(.0001, 28800));
       var rules = new TradingRules(4, 1, 2, 3600, ZoneId.of("Asia/Kolkata"), gold);
       var exit = new ExitPlan(gold ? 8 : 150, gold ? 10 : 200, 0, 12);
+      if (args.length == 2 && "specialized".equals(args[1])) {
+        InstrumentPlaybooks.report(symbol, history.get(symbol), labeller, exit, costs, rules);
+        continue;
+      }
       if (args.length == 2 && "location".equals(args[1])) {
         EntryLocationStudy.report(symbol, history.get(symbol), labeller, exit, costs, rules);
         continue;
