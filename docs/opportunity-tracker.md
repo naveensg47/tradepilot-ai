@@ -66,6 +66,10 @@ Gold and Bitcoin SCALP target points already default to 10 and 200 in applicatio
 
 Current chase distance alone does not check remaining reward. [ShadowEntryWindow](shadow-entry-window.md), ReadyTradeView and ReadyTradeController now compute a shadow limit using the active style. Signal and API checks passed. Read-only output and offline decision logic only. Live decisions, execution, risk and UI unchanged. Account clearance and fill simulation remain separate. No validated performance gain.
 
+## Home waiting-plan comparison · implemented
+
+Use original order, percentage distance to the trigger, or expiry. Only fresh untriggered quote observations receive proximity ranks. The progress meter uses arming and trigger prices, independent of side. These are sampled observations. No trigger, fill, risk approval or execution change is implied. Unit coverage includes crossed, stale, expired and invalid observations.
+
 ## C4 P1 · Fixed-target limits on waiting plans · IMPROVE
 
 PlanWatch and PlanDetails now show B11's limiting constraint, fixed TP1 minimum and shadow boundary. A fresh sampled mark beyond the limit produces a warning. Quotes earlier than the plan cannot establish a crossing. Older responses still work. Frontend check passed 308 tests including long and short, inclusive boundary, stale pre-arm quote, missing costs and zero extension. No change to admission, risk or execution. Continuous-price estimates cannot guarantee fills or improved performance.

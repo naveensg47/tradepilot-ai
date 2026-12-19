@@ -10,7 +10,7 @@ import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
-import { PlanDetails, PlanWatch } from '../components/PlanWatch'
+import { OpportunityQueue } from '../components/OpportunityQueue'
 import { assetName, formatUsd } from '../lib/decisions'
 import { lossToday, meterFraction, STATE_LABELS, stateTone, TONE_CLASS } from '../lib/discipline'
 import { formatAge, formatPriceToTick } from '../lib/format'
@@ -176,33 +176,12 @@ export function HomePage() {
           ) : !ready.data?.length ? (
             <p className="text-sm text-slate-400">No waiting plans in the latest update.</p>
           ) : (
-            <>
-              <p className="text-xs text-slate-400">
-                Updated {formatAge(new Date(ready.dataUpdatedAt).toISOString(), now)} · Subject to
-                risk checks
-              </p>
-              <ul className="mt-3 space-y-3">
-                {ready.data.map((r) => (
-                  <li
-                    key={r.id}
-                    className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-sm"
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <SideBadge sell={r.direction === 'SHORT'} />
-                      <Link className="font-semibold hover:underline" to={`/markets/${r.symbol}`}>
-                        {assetName(r.symbol)}
-                      </Link>
-                      <span className="ml-auto font-mono text-xs text-slate-300">
-                        AI {r.conviction}/5
-                      </span>
-                    </div>
-                    <PlanWatch trade={r} live={live} tick={instruments[r.symbol]?.tickSize} />
-                    <p className="mt-2 text-xs text-slate-300">{r.reason}</p>
-                    <PlanDetails trade={r} />
-                  </li>
-                ))}
-              </ul>
-            </>
+            <OpportunityQueue
+              plans={ready.data}
+              live={live}
+              updatedAt={ready.dataUpdatedAt}
+              instruments={instruments}
+            />
           )}
         </Card>
         <Card title="Latest AI calls" link={{ to: '/autopilot', label: 'All calls' }}>
