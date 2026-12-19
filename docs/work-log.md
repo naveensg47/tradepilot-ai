@@ -40,7 +40,7 @@ ChatGPT · backend/ai-attempt-evidence · AI request diagnostics · no ADR or mi
 
 ## In progress
 
-ChatGPT · frontend/retest-evidence · replay-clock recovery review · no ADR or migration · in progress.
+ChatGPT · frontend/retest-evidence · replay-clock recovery review · no ADR or migration · open (PR #186).
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
