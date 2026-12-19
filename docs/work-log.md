@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/regime-direction | Direction and trend reclaim replay | 0095 | V53 unused | in progress |
+| ChatGPT | backend/regime-direction | Direction and trend reclaim replay | 0095 | V53 unused | open (PR #187) |
 
 ### Local integration on 19 December
 
