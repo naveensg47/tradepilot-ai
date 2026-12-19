@@ -48,7 +48,9 @@ Instrument replay (ADR 0096, V54 unused) and decision timing merged on master c3
 
 ### Active paper analysis
 
-ChatGPT · backend/paper-exit-evidence · tools/paper-evidence only · no ADR or migration · in progress.
+ChatGPT · backend/paper-exit-evidence · tools/paper-evidence only · no ADR or migration · open (PR #198).
+
+Local integration #195–198 at 626bc0dc04f4d20732025b8109473469d4d20a84 on 542f3fc before this status update passed 489 backend tests, 325 frontend tests and production build, five Python tests and both isolated PostgreSQL suites. No visual sign-off or real paper performance evidence.
 
 ### Local integration on 19 December
 
