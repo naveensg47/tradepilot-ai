@@ -22,6 +22,7 @@ ChatGPT · frontend/plan-limits · waiting-plan quote context · no ADR or migra
 5. **Keep the row current.** Set status to `open (PR #N)` when the PR is up;
    move the row to *Done* when it merges.
    - ChatGPT · backend/entry-delay-study · ADR 0092 offline timing diagnostic, no new ADR or migration · open (PR #180).
+   - ChatGPT · backend/partial-exit-study · ADR 0092 offline matched controls · no new ADR or migration · in progress.
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
