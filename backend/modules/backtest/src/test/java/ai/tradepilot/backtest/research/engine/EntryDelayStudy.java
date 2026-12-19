@@ -53,6 +53,7 @@ record EntryDelayStudy(
       else if (delta < -1e-8) worse++;
       else tied++;
     }
+    ShadowPaths.report(key, arm, study);
     MatchedControls.report(key, arm, study);
     int n = better + worse + tied;
     System.out.printf(

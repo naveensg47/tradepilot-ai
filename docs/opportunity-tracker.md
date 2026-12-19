@@ -44,6 +44,10 @@ StrategiesPage now presents both ADR-0092 arms side by side in StrategyCompariso
 
 Frontend check passed 310 tests including StrategyComparison.test. Isolated browser preview verified the bundled results, instrument, cost and regime selection and 360-pixel layout. The authenticated application was not started. This view accepts the specific ADR-0092 format and does not verify the provenance of local files. Next compare recorded inference latency with fallback and overlapping requests.
 
+## Timing, recovery and time stops · HOLD
+
+[ADR 0097 replay](validation/shadow-paths/README.md) found no consistently preferable entry time. Retry lost to flat in all 16 comparisons. Shorter exits reduced losses in 12 but remained negative. No live change.
+
 ## Matched partial exits and direction · HOLD
 
 [Controls](validation/matched-controls/README.md) isolated early profit-taking and the opposite side. Neither achieved positive matched mean R in any arm. Test location and direction using only pre-entry information. Offline decision diagnostics only. No runtime risk, UI or execution change.
