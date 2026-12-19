@@ -55,6 +55,7 @@ it('updates the paired difference and clears stale results after an invalid file
   expect(await screen.findByText('-1.000 R')).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Instrument'), { target: { value: 'XAUTUSD' } })
   expect(screen.getByText('1.000 R')).toBeInTheDocument()
+  expect(screen.queryByText('Costs and timing')).toBeNull()
   open('wrong')
   expect(await screen.findByRole('alert')).toBeInTheDocument()
   expect(screen.queryByRole('table')).toBeNull()
@@ -81,4 +82,18 @@ it('requires adequate samples and improvement across every window and cost case'
   )
   expect(studyFindings(stressed, 'XAUTUSD')).toContain('Higher drawdown')
   expect(studyFindings(stressed, 'XAUTUSD')).toContain('Nonpositive challenger expectancy')
+})
+
+it('keeps matched timing distinct from overall net and follows filters', () => {
+  const files = import.meta.glob('../../../docs/validation/entry-delay/results.csv')
+  if (!Object.keys(files).length) return
+  render(<StrategyComparison />)
+  expect(screen.getByText(/68 matched · 0 excluded/)).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Instrument'), { target: { value: 'XAUTUSD' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Challenger' }))
+  expect(screen.getByText(/63 matched · 1 excluded/)).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Cost scenario'), { target: { value: '1.5' } })
+  expect(screen.getByText(/61 matched · 1 excluded/)).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Evaluation window'), { target: { value: periods[0] } })
+  expect(screen.getByText(/64 matched · 0 excluded/)).toBeInTheDocument()
 })

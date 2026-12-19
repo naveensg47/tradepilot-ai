@@ -14,6 +14,7 @@ your own PR.
    `docs/<topic>` or `chore/<topic>`. Never push to `master`.
    - ChatGPT · backend/halfway-replay · offline ADR 0092 exit sensitivity · no new ADR or migration · open (PR #182).
 3. **Naveen merges.** Only Naveen approves and merges PRs into `master`.
+   - ChatGPT · frontend/replay-evidence · comparison diagnostics · no new ADR or migration · open (PR #183).
 4. **Claude reviews ChatGPT PRs** before Naveen merges them.
 5. **Keep the row current.** Set status to `open (PR #N)` when the PR is up;
    move the row to *Done* when it merges.
