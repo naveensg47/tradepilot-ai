@@ -8,6 +8,10 @@ your own PR.
 
 ChatGPT · frontend/opportunity-queue · Home waiting plans · no ADR or migration · open (PR #188).
 
+## Active Insights work
+
+ChatGPT · backend/decision-timing · decision list API and Insights UI · no new ADR or migration · in progress.
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
