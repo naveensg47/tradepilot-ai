@@ -34,7 +34,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/entry-excursions | Offline excursion bounds and target economics | 0094 | V52 unused | in progress |
+| ChatGPT | backend/entry-excursions | Offline excursion bounds and target economics | 0094 | V52 unused | open (PR #181) |
 
 ### Local integration on 19 December
 
