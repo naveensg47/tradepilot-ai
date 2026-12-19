@@ -1,0 +1,5 @@
+# 0097 · Separate preparation, simulated missed entries and time exits
+
+Research only. Use the ADR 0092 resolved entries, both instruments, arms, months and cost scales. Freeze before replay. Compare the earliest legal next open with one and two bars of processing lag. Never backdate a signal. Simulate missing every original entry. At the first close allow one retry only after a strict pullback across the original raw open and a close back on the directional side within a quarter stop. Reject any touch of the original stop or target around that open. Retry at the following open with the simulator's normal fill model. A rejected or unfilled retry earns zero. Compare to zero, original and indiscriminate one-bar delay. Separately shorten or extend the 12-bar time exit to 6 and 18 bars with unchanged distances. Attribute changes to original exit reasons.
+
+Isolated trades can overlap. Exclude end-of-data outcomes from paired means and count separately. No production adoption from this retrospective study. All months were previously inspected. Reserve V55 unused.
