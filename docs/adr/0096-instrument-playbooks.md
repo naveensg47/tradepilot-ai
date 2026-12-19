@@ -1,0 +1,9 @@
+# 0096 · Instrument-specific eligibility in offline replay
+
+Freeze before scoring. V54 reserved unused. Compare each specialized rule to its own unrestricted setup within the same regime. Use ADR 0092 costs at 1x and 1.5x, hold limits, exits, three stable five-minute labels, and full portfolio rules. No runtime wiring, settings changes or promotion.
+
+- Gold baseline uses the existing 20-bar sweep reclaim in ranges. The candidate requires enough room from signal close to the opposite edge of the preceding 20 bars for entry friction, the 10-point target and maker trade-through. Reject a sweep of both edges.
+- Bitcoin baseline uses the existing 20-bar breakout with EMA 50 aligned with trend. Require a directional candle closing in the outer quarter in its direction, a high-low span no larger than twice the prior closed ATR and a trailing 12-bar range including this close at least as wide as the 200-point target. This is a movement proxy only.
+- Both candidates require positive target proceeds after modeled entry and maker fees, including tax. Use the signal close plus directional market friction as the estimated fill. Funding, gap risk and realized price differences remain in simulation. No forward data in qualification.
+
+Run October and November 2026 with September warmup, then December 1–15 inclusive with November warmup, UTC. Cut each path before its end. December is separate from the previous paired comparison and may overlap unrelated research. Freeze all paths before inspection. Require at least 30 closed candidate trades per full month and 15 for December, positive net expectancy, higher total R and no greater drawdown than baseline in every cost case and period per instrument to warrant replication. A sparse result is inconclusive. Do not tune thresholds after inspection.
