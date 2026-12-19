@@ -142,6 +142,13 @@ public class ClaudeSetupJudge implements SetupJudge {
   /** {@inheritDoc} */
   @Override
   public JudgeResult judge(SetupRequest request) {
+    JudgeTrace trace = new JudgeTrace();
+    JudgeResult result = judge(request, trace);
+    if (log.isInfoEnabled()) log.info("{}", trace.summary(request, result));
+    return result;
+  }
+
+  private JudgeResult judge(SetupRequest request, JudgeTrace trace) {
     if (client == null) {
       return new JudgeResult.Unavailable(
           "AI_DISABLED", "No Claude API key configured (ANTHROPIC_API_KEY)", null);
@@ -154,7 +161,7 @@ public class ClaudeSetupJudge implements SetupJudge {
           request.symbol(),
           moment.get(),
           strong.model());
-      JudgeResult result = call(request, true);
+      JudgeResult result = trace.attempt(true, () -> call(request, true));
       budget.settle(callOf(result), true);
       if (result instanceof JudgeResult.Judged) {
         return result;
@@ -166,7 +173,7 @@ public class ClaudeSetupJudge implements SetupJudge {
       log.warn("{}; skipping {}", refused.get(), request.symbol());
       return new JudgeResult.Unavailable("AI_BUDGET_EXHAUSTED", refused.get(), null);
     }
-    JudgeResult result = call(request, false);
+    JudgeResult result = trace.attempt(false, () -> call(request, false));
     budget.settle(callOf(result));
     return result;
   }
