@@ -196,7 +196,16 @@ function Player({ day }: { day: DayReplay }) {
           />
         </div>
         {day.note && <p className="text-xs text-amber-300">{day.note}</p>}
-        <Plans plans={day.plans} clock={clock} />
+        <Plans
+          plans={day.plans}
+          clock={clock}
+          zone={day.zone}
+          end={end}
+          jump={(at) => {
+            pause()
+            seek(at)
+          }}
+        />
         <PlanComparisonSection symbol={day.symbol} date={day.date} />
         <AsOfSnapshot day={day} clock={clock} />
         <LearningIdeasSection day={day} clock={clock} />
@@ -272,7 +281,43 @@ const evidence = {
   NO_FULL_MINUTE: 'No complete minute before expiry',
   NO_CONFIRMED_RETEST: 'No qualifying close before expiry',
 }
-function Plans({ plans, clock }: { plans: ReplayPlanView[]; clock: number }) {
+function Plans({
+  plans,
+  clock,
+  zone,
+  end,
+  jump,
+}: {
+  plans: ReplayPlanView[]
+  clock: number
+  zone: string
+  end: number
+  jump: (at: number) => void
+}) {
+  const [filter, setFilter] = useState('All')
+  const visible = plans.filter(
+    ({ plan }) =>
+      filter === 'All' ||
+      (filter === 'Fired' && plan.status === 'FIRED') ||
+      (filter === 'Replaced' && plan.status === 'REPLACED') ||
+      (filter === 'Expired' && plan.status === 'EXPIRED') ||
+      (filter === 'Invalidated' && plan.status === 'STOPPED_OUT_FIRST'),
+  )
+  function point(label: string, iso: string, id: number) {
+    const at = Date.parse(iso) / 1000
+    if (!(at <= end)) return null
+    return (
+      <button
+        type="button"
+        aria-label={`Jump to plan ${id} ${label}`}
+        onClick={() => jump(at)}
+        className="rounded px-1 py-1 font-mono text-xs text-cyan-300 hover:bg-cyan-950 focus-visible:outline-cyan-300"
+      >
+        {label} {clockText(at, zone)}
+      </button>
+    )
+  }
+
   if (plans.length === 0) {
     return null
   }
@@ -281,28 +326,72 @@ function Plans({ plans, clock }: { plans: ReplayPlanView[]; clock: number }) {
       aria-label="The AI's plans"
       className="rounded-lg border border-slate-800 bg-slate-900 p-3"
     >
-      <h2 className="text-sm font-semibold text-slate-200">The AI's plans this day</h2>
-      <p className="mb-2 text-xs text-slate-400">
-        "If left to run": each plan replayed on real prices until it would have run out, after fees.
-        1 R = the risk it planned.
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-slate-200">
+          Plan review · {visible.length}/{plans.length}
+        </h2>
+        <div
+          role="group"
+          aria-label="Filter plans"
+          className="flex flex-wrap gap-1 rounded bg-slate-950 p-1"
+        >
+          {['All', 'Fired', 'Replaced', 'Expired', 'Invalidated'].map((f) => (
+            <button
+              type="button"
+              key={f}
+              aria-pressed={filter === f}
+              onClick={() => setFilter(f)}
+              className="rounded px-2 py-1 text-xs text-slate-400 aria-pressed:bg-slate-700 aria-pressed:text-white"
+            >
+              {f}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="my-2 text-xs text-slate-400">
+        Full-day outcomes · Select a time to pause and inspect the chart. Hypothetical R uses
+        planned risk and includes fees.
       </p>
-      <ul className="divide-y divide-slate-800 text-sm">
-        {plans.map(({ plan, whatIf, whatIfR, shadow }) => (
-          <li key={plan.id} className="flex flex-wrap items-baseline gap-x-3 py-1.5">
-            <span className={plan.direction === 'LONG' ? 'text-emerald-300' : 'text-rose-300'}>
-              {plan.direction === 'LONG' ? 'Buy' : 'Sell'} at {plan.trigger}
-            </span>
-            <span className="text-xs text-slate-400">
-              stop {plan.stop} · TP {plan.target1} / {plan.target2} / {plan.target3} ·{' '}
-              {plan.conviction}/5
-            </span>
-            <span className="text-xs text-slate-300">
-              {plan.status === 'FIRED' ? 'Fired' : plan.status.toLowerCase().replace(/_/g, ' ')}
-            </span>
-            <span className={`ml-auto text-xs ${rTone(whatIfR)}`}>
-              {whatIf ? `If left to run: ${WHAT_IF_LABELS[whatIf] ?? whatIf}` : ''}
-              {whatIfR != null && ` (${formatR(whatIfR)})`}
-            </span>
+      {!visible.length && <p className="py-3 text-sm text-slate-400">No matching plans.</p>}
+      <ul className="max-h-96 divide-y divide-slate-800 overflow-y-auto text-sm tabular-nums">
+        {visible.map(({ plan, whatIf, whatIfR, shadow }) => (
+          <li key={plan.id} className="py-2">
+            <div className="grid grid-cols-2 items-baseline gap-x-3 gap-y-1 xl:grid-cols-[1fr_1fr_1.5fr]">
+              <div>
+                <span className={plan.direction === 'LONG' ? 'text-emerald-300' : 'text-rose-300'}>
+                  {plan.direction === 'LONG' ? 'Buy' : 'Sell'} at {plan.trigger}
+                </span>
+                <p className="text-xs text-slate-400">
+                  {plan.setupType.replaceAll('_', ' ')} · {plan.conviction}/5
+                </p>
+              </div>
+              <div className="text-xs text-slate-300">
+                Stop {plan.stop}
+                <p>
+                  TP {[plan.target1, plan.target2, plan.target3].filter((v) => v > 0).join(' / ')}
+                </p>
+              </div>
+              <div className="col-span-2 text-xs xl:col-span-1">
+                <strong>
+                  {plan.status === 'FIRED'
+                    ? 'Fired'
+                    : plan.status.toLowerCase().replaceAll('_', ' ')}
+                </strong>
+                <p className={rTone(whatIfR)}>
+                  {whatIf ? `If left to run: ${WHAT_IF_LABELS[whatIf] ?? whatIf}` : ''}
+                  {whatIfR != null && ` (${formatR(whatIfR)})`}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {point('Armed', plan.createdAt, plan.id)}
+              {plan.closedAt && point('Ended', plan.closedAt, plan.id)}
+            </div>
+            <details className="text-xs text-slate-400">
+              <summary className="cursor-pointer">Decision evidence</summary>
+              <p>{plan.reason}</p>
+              {plan.closedDetail && <p>{plan.closedDetail}</p>}
+            </details>
             {shadow && Date.parse(shadow.observedAt) <= clock * 1000 && (
               <div className="mt-1 w-full rounded border border-slate-800 bg-slate-950/70 p-2 text-xs text-slate-300">
                 <strong className="text-cyan-300">Chase skipped · Shadow replay</strong>
