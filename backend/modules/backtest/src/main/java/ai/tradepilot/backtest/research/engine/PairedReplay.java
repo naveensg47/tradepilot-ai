@@ -48,6 +48,48 @@ public final class PairedReplay {
       ExitPlan exit,
       CostModel costs,
       TradingRules rules) {
+    var tape = prepare(symbol, history, window, labeller);
+    var indicators = tape.indicators();
+    var labels = tape.labels();
+    var bars = tape.bars();
+    var atr = tape.atr();
+    byte[] pull =
+        SetupRules.signals(SetupFamily.TREND_PULLBACK, Map.of("fast", 9, "slow", 21), indicators);
+    byte[] sweep =
+        SetupRules.signals(SetupFamily.SWEEP_RECLAIM, Map.of("lookback", 20), indicators);
+    byte[] reference = RegimeLabels.calmOnly(pull, labels);
+    byte[] adaptive = select(pull, sweep, labels, window.stableBars());
+    for (int i = 0; i < labels.length; i++) if (labels[i] == RegimeLabels.UNKNOWN) reference[i] = 0;
+    return new Result(
+        run(
+            "pullback-v1",
+            "TREND_PULLBACK",
+            "TREND_PULLBACK",
+            reference,
+            labels,
+            bars,
+            atr,
+            window,
+            exit,
+            costs,
+            rules),
+        run(
+            "stable-playbook-v1",
+            "TREND_PULLBACK",
+            "SWEEP_RECLAIM",
+            adaptive,
+            labels,
+            bars,
+            atr,
+            window,
+            exit,
+            costs,
+            rules));
+  }
+
+  record Tape(Bars bars, IndicatorCache indicators, byte[] labels, double[] atr) {}
+
+  static Tape prepare(String symbol, List<Candle> history, Window window, RegimeLabeller labeller) {
     var candles =
         history.stream()
             .filter(
@@ -67,18 +109,9 @@ public final class PairedReplay {
     Bars bars = Bars.of(symbol, Timeframe.M5, candles);
     IndicatorCache indicators = new IndicatorCache(bars);
     byte[] labels = labeller.label(Timeframe.M5, candles);
-    byte[] pull =
-        SetupRules.signals(SetupFamily.TREND_PULLBACK, Map.of("fast", 9, "slow", 21), indicators);
-    byte[] sweep =
-        SetupRules.signals(SetupFamily.SWEEP_RECLAIM, Map.of("lookback", 20), indicators);
-    byte[] reference = RegimeLabels.calmOnly(pull, labels);
-    byte[] adaptive = select(pull, sweep, labels, window.stableBars());
     double[] atr = indicators.atr().clone();
     for (int i = atr.length - 1; i > 0; i--) atr[i] = atr[i - 1];
-    for (int i = 0; i < labels.length; i++) if (labels[i] == RegimeLabels.UNKNOWN) reference[i] = 0;
-    return new Result(
-        run(false, reference, labels, bars, atr, window, exit, costs, rules),
-        run(true, adaptive, labels, bars, atr, window, exit, costs, rules));
+    return new Tape(bars, indicators, labels, atr);
   }
 
   static byte[] select(byte[] pull, byte[] sweep, byte[] labels, int minimum) {
@@ -94,8 +127,10 @@ public final class PairedReplay {
     return selected;
   }
 
-  private static Arm run(
-      boolean adaptive,
+  static Arm run(
+      String version,
+      String trend,
+      String range,
       byte[] signals,
       byte[] labels,
       Bars bars,
@@ -112,10 +147,7 @@ public final class PairedReplay {
     for (var trade : trades) {
       if (trade.reason() == SimulatedTrade.Exit.END_OF_DATA) continue;
       int i = bars.indexAtOrAfter(trade.entryTime()) - 1;
-      String family =
-          adaptive && RegimeLabels.slot(labels[i]) == PlaybookRegime.RANGING
-              ? "SWEEP_RECLAIM"
-              : "TREND_PULLBACK";
+      String family = RegimeLabels.slot(labels[i]) == PlaybookRegime.RANGING ? range : trend;
       resolved.add(new Observation(trade, RegimeLabels.regime(labels[i]).name(), family));
     }
     var stats =
@@ -126,10 +158,6 @@ public final class PairedReplay {
             w.riskPct(),
             w.end().getEpochSecond());
     return new Arm(
-        adaptive ? "stable-playbook-v1" : "pullback-v1",
-        eligible,
-        trades.size() - resolved.size(),
-        stats,
-        List.copyOf(resolved));
+        version, eligible, trades.size() - resolved.size(), stats, List.copyOf(resolved));
   }
 }
