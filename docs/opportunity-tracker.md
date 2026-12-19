@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## Cost attribution · offline diagnostic
+
+[Paired replay ledger](validation/paired-replay/README.md#cost-attribution-on-the-original-trade-paths) separates fill costs and net results. Seven of eight baseline arms were negative gross. Investigate entry timing on matched opportunities before changing gates. Informational only. Runtime decisions, execution, risk and UI unchanged.
+
 ## B10 P0 · Reward attribution · IMPROVE
 
 The funnel groups multiple independent limits under LOW_REWARD_TO_RISK. The read-only [reward study](../tools/decision-study/reward-study.md) separates chart room, swing stop, final ratio and fired TP1 minimum. Implemented in reward.sql and fire-window.sql. Tested against local PostgreSQL history under paired floor scenarios. Informational only. Decision, execution, risk settings and UI remain unchanged. Historical text precision and missing risk snapshots prevent performance claims. Next test price intervals in shadow mode.
