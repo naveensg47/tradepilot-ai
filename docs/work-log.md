@@ -6,6 +6,8 @@ your own PR.
 
 ChatGPT · backend/paired-strategy-replay · ADR 0092, V50 unused · open (PR #173), challenger rejected. Reserve 0093 and V51 next including #169 and #170.
 
+ChatGPT · backend/regime-qualification · offline selection · ADR 0093, V51 reserved unused · in progress. Next free including #174 is ADR 0094 and V52.
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
