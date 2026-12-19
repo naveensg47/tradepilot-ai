@@ -34,6 +34,8 @@ _Checked against `master` on 2026-12-17 after #165 (ADR 0088, V46)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
+ChatGPT · backend/ai-attempt-evidence · AI request diagnostics · no ADR or migration · in progress.
+
 ## In progress
 
 ChatGPT · frontend/restore-opportunity-watch · Home and Markets UI from #167 · ADR 0089 shared, no migration · open (PR #168).
@@ -45,8 +47,6 @@ ChatGPT · frontend/restore-opportunity-watch · Home and Markets UI from #167 �
 ChatGPT · backend/shadow-entry-window · fixed-target shadow qualification · no migration or ADR · open (PR #172).
 
 ## Done (recent)
-
-ChatGPT · backend/ai-attempt-evidence · AI request diagnostics · no ADR or migration · in progress.
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |

@@ -40,6 +40,10 @@ Ran the backend offline Gradle build with --continue before and after, plus spot
 
 ReadyTradeControllerTest covers a short retest at 4035 with 3 points cost and 0.56 estimated net R, plus a long retest without costs. HourRangeTest replays synthetic bars in both directions with rejection, two-sided sweep, inside, incomplete, duplicate and forming cases. MarketRadarTest requests one symbol 16 times in parallel plus once again, verifying one M1 and one M5 call in the cache window. This checks request counts only. No latency or model spend benchmark.
 
+## B12 P1 · Model invocation attribution · IMPROVE
+
+An analysis row may hide a strong-model failure followed by a successful standard call. ClaudeSetupJudge now emits one bounded AI_READ_V1 event per returned judgment. JudgeTrace records each adapter call independently. The [offline summary](../tools/decision-study/ai-reads.md) separates fallback attempts, repeated log lines and repeated same-candle decisions. Java analysis and signal checks and two offline summary tests passed. No model traffic was generated for validation. This changes diagnostics only. Historical logs cannot be backfilled and actual latency savings are unproven. Review new evidence before any suppression or scheduling change.
+
 ## Batch C1 · ed2ac5b
 
 HomePage and PlanWatch separate observations from execution, show quote quality and net R, and expose plan details on demand. ReadyTradesPanel and InstrumentDetailPage share the explanation and suppress stale overlays. MarketRadarCard and RangeStrip place the close against prior extremes. Updated insightsTypes, types, chartLevels and its test. Additive types allow older responses.
