@@ -46,6 +46,8 @@ ChatGPT · backend/shadow-entry-window · fixed-target shadow qualification · n
 
 ## Done (recent)
 
+ChatGPT · backend/ai-attempt-evidence · AI request diagnostics · no ADR or migration · in progress.
+
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
 | 2026-12-17 | ChatGPT | Read-only radar and plan context | #166 |
