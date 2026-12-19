@@ -12,6 +12,19 @@ EVENT = re.compile(
 )
 
 
+def timing(rows, candles):
+    # Keep all calls on a repeated candle together. Log order need not be call order.
+    costs = {}
+    for candle, strong, sm, usual, um, result, elapsed in rows:
+        path = "fallback" if strong != "NONE" and usual != "NONE" else "single"
+        key = ("repeated" if candles[candle] > 1 else "unique") + "_" + path
+        bucket = costs.setdefault(key, Counter())
+        bucket.update(decisions=1, judged=int(result == "JUDGED"), elapsed_ms=elapsed,
+                      adapter_ms=sm + um, elapsed_outside_adapters_ms=max(0, elapsed-sm-um),
+                      inconsistent_clocks=int(sm + um > elapsed))
+    return costs
+
+
 def summary(lines):
     seen = set()
     groups = defaultdict(list)
@@ -45,6 +58,7 @@ def summary(lines):
             extra_same_candle_decisions=sum(n-1 for n in candles.values()),
             strong_ms=sum(r[2] for r in rows), standard_ms=sum(r[4] for r in rows),
             p95_elapsed_ms=latencies[math.ceil(.95*len(latencies))-1] if latencies else None,
+            timing=timing(attempts, candles),
             outcomes=dict(Counter(r[5] for r in rows)),
         ))
     return dict(malformed=invalid, duplicate_log_lines=duplicates, groups=records)
