@@ -40,6 +40,8 @@ ChatGPT · backend/ai-attempt-evidence · AI request diagnostics · no ADR or mi
 
 ## In progress
 
+ChatGPT · frontend/retest-evidence · replay-clock recovery review · no ADR or migration · in progress.
+
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
 | ChatGPT | backend/restore-retest-study | Restore #170 to master | 0091 | V49 unused | open (PR #174) |
