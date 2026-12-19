@@ -3,7 +3,6 @@ package ai.tradepilot.backtest.research.engine;
 import ai.tradepilot.analysis.indicator.IndicatorSettings;
 import ai.tradepilot.analysis.regime.RegimeClassifier;
 import ai.tradepilot.analysis.regime.RegimeSettings;
-import ai.tradepilot.analysis.setup.Bars;
 import ai.tradepilot.backtest.research.regime.RegimeLabeller;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Timeframe;
@@ -65,18 +64,13 @@ public final class PairedReplayCli {
                 Instant.parse(holdout ? "2026-12-01T00:00:00Z" : "2026-11-01T00:00:00Z"),
                 3,
                 3);
-        var bars =
-            Bars.of(
-                symbol,
-                Timeframe.M5,
-                history.get(symbol).stream()
-                    .filter(
-                        c -> !c.openTime().isBefore(w.warmup()) && c.openTime().isBefore(w.end()))
-                    .toList());
+        var tape = PairedReplay.prepare(symbol, history.get(symbol), w, labeller);
+        var bars = tape.bars();
+        var signals = PairedReplay.signals(tape, w);
         for (double stress : new double[] {1, 1.5}) {
-          var result =
-              PairedReplay.compare(
-                  symbol, history.get(symbol), w, labeller, exit, costs.stressed(stress), rules);
+          var result = PairedReplay.evaluate(tape, signals, w, exit, costs.stressed(stress), rules);
+          RegimeDirection.study(
+              symbol, tape, w, exit, costs.stressed(stress), rules, result, stress);
           for (var arm : List.of(result.reference(), result.challenger())) {
             var s = arm.stats();
             String key = symbol + "," + w.start() + "," + stress + "," + arm.version();

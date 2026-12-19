@@ -128,3 +128,7 @@ On 19 December the correction brings #170 to master after its original base bran
 ## Entry excursions and target economics · measured
 
 [ADR 0094 replay](validation/entry-excursions/README.md) bounds intrabar movement and separates target coverage from overall net results. All 190 simulated target fills covered costs across overlapping arms. Investigate halfway protection separately. No production decision, risk, execution or UI changes.
+
+## Regime direction and trend reclaim · HOLD
+
+[ADR 0095 replay](validation/regime-direction/README.md) separates directional accuracy from net-positive fixed holds and tests a trend replacement. Sparse trend entries and negative net means rule out adoption. Range-only paths outperformed the candidate for Bitcoin. No live decision, execution, risk or UI change.
