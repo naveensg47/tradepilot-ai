@@ -6,7 +6,7 @@ The original entries reflect portfolio controls. Each isolated pair starts flat,
 
 ## Results
 
-[Matched results](results.csv) from the protocol at db2fe4b. A one-bar wait increased mean net R in eight of 16 comparisons, with negative delayed means in all 16. Arms share opportunities across strategies and stress levels, so these are dependent comparisons. No general wait rule is supported.
+[Matched results](results.csv) from the protocol at db2fe4b. A one-bar wait increased mean net R in nine of 16 comparisons, with negative delayed means in all 16. Of 1,002 resolved original trades across arms, 1,000 had resolved counterparts. Arms share opportunities across strategies and stress levels, so these are dependent comparisons. No general wait rule is supported.
 
 | November baseline | Matched | Immediate mean R | Delayed mean R | Change R |
 |---|---:|---:|---:|---:|

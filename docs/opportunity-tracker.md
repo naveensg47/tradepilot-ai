@@ -28,6 +28,10 @@ Existing StrategySearch selects candidates. [PairedReplay](validation/paired-rep
 
 Gold and Bitcoin SCALP target points already default to 10 and 200 in application.yml. They are separate from the AI TP1 floor. No forced minimum trade count. Keep the existing chart library. Use 1m, derived 3m and 5m radar bars, with 15m, 1h and 4h context already used by the AI. Treat tick prices as monitoring data. Existing book, calendar, flow and macro inputs are conditional. No new OI, liquidations, funding, spot basis, DXY or yields are inferred from candles.
 
+## One-bar entry delay · HOLD
+
+[Matched replay](validation/entry-delay/README.md) shows mixed effects and negative delayed means. Offline timing diagnostic only. No changes to execution, risk, model decisions or UI. Collect actual latency evidence before attributing misses to inference.
+
 ## B11 P1 · Fixed-target qualification · DEVELOP
 
 Current chase distance alone does not check remaining reward. [ShadowEntryWindow](shadow-entry-window.md), ReadyTradeView and ReadyTradeController now compute a shadow limit using the active style. Signal and API checks passed. Read-only output and offline decision logic only. Live decisions, execution, risk and UI unchanged. Account clearance and fill simulation remain separate. No validated performance gain.
@@ -39,10 +43,6 @@ Waiting trades previously exposed prices without crossing direction or cost-adju
 Ran the backend offline Gradle build with --continue before and after, plus spotlessApply before the final build. Baseline XML reported 1,055 cases. Final build succeeded with 1,058 across 205 suites, zero failures, errors or skips. Gradle executed 19 tasks and retained 94 up-to-date tasks, so counts include reused results. App, API, signal, execution and backtest tests reran. Coverage includes SprintMigrationIT, JdbcReadyTradeRepositoryIT, PreTradeCheckRunner concurrency and veto tests, MapReplayEngineTest and DayReplayAsOfTest. No new migration.
 
 ReadyTradeControllerTest covers a short retest at 4035 with 3 points cost and 0.56 estimated net R, plus a long retest without costs. HourRangeTest replays synthetic bars in both directions with rejection, two-sided sweep, inside, incomplete, duplicate and forming cases. MarketRadarTest requests one symbol 16 times in parallel plus once again, verifying one M1 and one M5 call in the cache window. This checks request counts only. No latency or model spend benchmark.
-
-## One-bar entry delay · HOLD
-
-[Matched replay](validation/entry-delay/README.md) shows mixed effects and negative delayed means. Offline timing diagnostic only. No changes to execution, risk, model decisions or UI. Collect actual latency evidence before attributing misses to inference.
 
 ## Batch C1 · ed2ac5b
 
