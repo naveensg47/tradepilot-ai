@@ -34,7 +34,7 @@ _Checked against `master` on 2026-12-17 after #165 (ADR 0088, V46)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
-ChatGPT · backend/ai-attempt-evidence · AI request diagnostics · no ADR or migration · in progress.
+ChatGPT · backend/ai-attempt-evidence · AI request diagnostics · no ADR or migration · open (PR #176).
 
 ## In progress
 
