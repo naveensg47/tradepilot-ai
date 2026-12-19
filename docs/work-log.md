@@ -32,7 +32,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/read-cost · offline judge diagnostics · no ADR or migration · in progress.
+ChatGPT · backend/read-cost · offline judge diagnostics · no ADR or migration · open (PR #192).
 
 ### Merged #190 and #191
 
