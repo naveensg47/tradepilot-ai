@@ -234,6 +234,13 @@ export interface PriceActionSnapshot {
  * when the AI gave none.
  */
 export interface ReadyTrade {
+  /** Fixed levels from the research evaluator. Null boundary means no estimate at trigger. */
+  shadowWindow?: {
+    limit: string
+    firstMinimum: string | null
+    headroom: string | null
+    boundary: string | null
+  } | null
   context?: {
     triggerSense: 'AT_OR_ABOVE' | 'AT_OR_BELOW'
     priceAtArming: string

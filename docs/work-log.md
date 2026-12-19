@@ -8,6 +8,8 @@ your own PR.
 
 ## Rules
 
+ChatGPT · frontend/plan-limits · waiting-plan quote context · no ADR or migration · open (PR #177).
+
 1. **Claim numbers first.** Before writing code, take the next free ADR and
    Flyway numbers below, add a row to *In progress*, and bump *Next free*.
    Re-check `master` (`docs/adr/`, `backend/**/db/migration/`) right before
