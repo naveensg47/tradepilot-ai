@@ -1,27 +1,21 @@
 # Work log: Claude and ChatGPT
 
-ChatGPT · frontend/strategy-comparison · paired evidence viewer · no ADR or migration · open (PR #175).
-
 Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
 ## Rules
 
-ChatGPT · frontend/plan-limits · waiting-plan quote context · no ADR or migration · open (PR #177).
-
 1. **Claim numbers first.** Before writing code, take the next free ADR and
    Flyway numbers below, add a row to *In progress*, and bump *Next free*.
    Re-check `master` (`docs/adr/`, `backend/**/db/migration/`) right before
    opening the PR; if someone merged first, renumber yours.
-   - ChatGPT · backend/regime-qualification · offline selection · ADR 0093, V51 reserved unused · open (PR #178). Next free including #174 is ADR 0094 and V52.
 2. **Feature branches only.** `backend/<topic>`, `frontend/<topic>`,
    `docs/<topic>` or `chore/<topic>`. Never push to `master`.
 3. **Naveen merges.** Only Naveen approves and merges PRs into `master`.
 4. **Claude reviews ChatGPT PRs** before Naveen merges them.
 5. **Keep the row current.** Set status to `open (PR #N)` when the PR is up;
    move the row to *Done* when it merges.
-   - ChatGPT · backend/entry-delay-study · ADR 0092 offline timing diagnostic, no new ADR or migration · open (PR #180).
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
@@ -29,31 +23,28 @@ ChatGPT · frontend/plan-limits · waiting-plan quote context · no ADR or migra
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0094 |
-| Flyway migration | V52 |
+| ADR | 0095 |
+| Flyway migration | V53 |
 
-_Checked against `master` on 2026-12-19 after #173 (ADR 0092, V46, V47–V51 reserved unused, ADR 0093 claimed by #178)._
+_Checked against `master` on 2026-12-19 after #180 (ADR 0093, V46, V47–V52 reserved unused, ADR 0094 reserved below)._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
-
-ChatGPT · backend/ai-attempt-evidence · AI request diagnostics · no ADR or migration · open (PR #176).
 
 ## In progress
 
 | Who | Branch | Area | ADR | Migration | Status |
 | --- | --- | --- | --- | --- | --- |
-| ChatGPT | backend/restore-retest-study | Restore #170 to master | 0091 | V49 unused | open (PR #174) |
+| ChatGPT | backend/entry-excursions | Offline excursion bounds and target economics | 0094 | V52 unused | open (PR #181) |
 
 ### Local integration on 19 December
 
 PRs #174–178 combined locally at cd320d2b4b2c438b2006523916b1a1ad05ea1dcd on master 0d1bc7fd739f4a0d1df0d388dfdd7a3dd66a804f before this documentation update. Offline Gradle build reran all 113 tasks, with 1,078 tests and zero failures, errors or skips. Frontend npm run check passed 313 tests and built successfully. Disposable PostgreSQL gate fixture and two Python AI diagnostics tests passed. No live or testnet orders. No promotion of the unproven qualification experiment.
 
-ChatGPT · backend/replay-attribution · offline ADR 0092 diagnostic only, no new ADR or migration · open (PR #179).
-
 ## Done (recent)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-19 | ChatGPT | Verified retest, strategy comparison, diagnostics, plan limits, qualification, attribution and timing on master | #174–180 |
 | 2026-12-19 | ChatGPT | Verified on master – watchlist, replay evidence, reward study, entry window and paired strategy comparison | #168, #169, #171, #172, #173 |
 | 2026-12-17 | ChatGPT | Read-only radar and plan context | #166 |
 | 2026-12-17 | Claude | R17 replay as of, actual vs hypothetical, private learning proposals (ADR-0088, V46); R15 radar card | #152, #153 |

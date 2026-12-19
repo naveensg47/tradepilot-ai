@@ -104,3 +104,7 @@ Optimize sustainable net outcomes, decision quality and controlled opportunity c
 Backtest check passed with 108 cases. Standalone frontend check passed 303 tests and a local combined check with #168 passed 307, including formatting, lint and build. No full application build in this batch. Account-specific results stay local.
 
 On 19 December the correction brings #170 to master after its original base branch was already merged. B10, B11 and D3 above supersede the earlier research plan. No improvement in trading outcomes has been demonstrated.
+
+## Entry excursions and target economics · measured
+
+[ADR 0094 replay](validation/entry-excursions/README.md) bounds intrabar movement and separates target coverage from overall net results. All 190 simulated target fills covered costs across overlapping arms. Investigate halfway protection separately. No production decision, risk, execution or UI changes.

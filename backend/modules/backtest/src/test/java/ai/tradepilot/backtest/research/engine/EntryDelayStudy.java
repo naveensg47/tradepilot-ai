@@ -2,9 +2,6 @@ package ai.tradepilot.backtest.research.engine;
 
 import ai.tradepilot.analysis.setup.Bars;
 import ai.tradepilot.analysis.setup.IndicatorCache;
-import ai.tradepilot.common.domain.Candle;
-import ai.tradepilot.common.domain.Timeframe;
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -26,20 +23,10 @@ record EntryDelayStudy(
   static void report(
       String key,
       PairedReplay.Arm arm,
-      String symbol,
-      List<Candle> history,
-      PairedReplay.Window window,
+      Bars bars,
       ExitPlan exit,
       CostModel costs,
       TradingRules rules) {
-    var bars =
-        Bars.of(
-            symbol,
-            Timeframe.M5,
-            history.stream()
-                .filter(c ->
-                    !c.openTime().isBefore(window.warmup()) && c.openTime().isBefore(window.end()))
-                .toList());
     var atr = new IndicatorCache(bars).atr().clone();
     for (int i = atr.length - 1; i > 0; i--) atr[i] = atr[i - 1];
     var study = new EntryDelayStudy(bars, atr, exit, costs, rules);
