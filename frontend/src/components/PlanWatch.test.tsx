@@ -1,4 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { OpportunityQueue } from './OpportunityQueue'
+import { observePlan } from '../lib/planObservation'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import type { ReadyTrade } from '../api/insightsTypes'
 import type { LivePrices } from '../hooks/useLivePrices'
@@ -144,4 +147,61 @@ it('distinguishes a long at zero headroom from unavailable context', () => {
   )
   expect(screen.getByText(/missing cost estimate/)).toBeInTheDocument()
   expect(screen.queryByText(/beyond fixed-target/)).toBeNull()
+})
+
+it('ranks relative distance rather than point size and leaves stale and expired plans unranked', () => {
+  const prices = live()
+  const gold = prices.book.XAUTUSD
+  prices.book = {
+    ...prices.book,
+    BTCUSD: { ...gold, ticker: { ...gold.ticker!, symbol: 'BTCUSD', markPrice: '99990' } },
+  }
+  const btc: ReadyTrade = {
+    ...trade,
+    id: 2,
+    symbol: 'BTCUSD',
+    reason: 'BTC candidate',
+    triggerPrice: '100000',
+    stopPrice: '100100',
+    context: { ...trade.context!, priceAtArming: '99900' },
+    expiresAt: new Date(Date.now() + 900000).toISOString(),
+  }
+  const expired = { ...trade, id: 3, reason: 'Old plan', expiresAt: new Date(0).toISOString() }
+  const plans = [expired, trade, btc]
+  const queue = () => (
+    <MemoryRouter>
+      <OpportunityQueue plans={plans} live={prices} instruments={{}} updatedAt={Date.now()} />
+    </MemoryRouter>
+  )
+  const view = render(queue())
+  const first = () =>
+    within(screen.getByRole('list', { name: 'Waiting plans' })).getAllByRole('listitem')[0]
+  const sort = (value: string) =>
+    fireEvent.change(screen.getByLabelText('Sort waiting plans'), { target: { value } })
+  expect(first()).toHaveTextContent('Old plan')
+  sort('nearest')
+  expect(first()).toHaveTextContent('BTC candidate')
+  expect(within(first()).getByRole('meter')).toHaveAttribute('aria-valuenow', '90')
+  sort('expiry')
+  expect(first()).toHaveTextContent('Rejection')
+  prices.book.BTCUSD.ticker!.stale = true
+  view.rerender(queue())
+  sort('nearest')
+  expect(first()).toHaveTextContent('Rejection')
+  expect(screen.getAllByRole('meter')).toHaveLength(1)
+  expect(plans[0]).toBe(expired)
+})
+it('does not rank crossed levels, missing geometry or expired snapshots', () => {
+  const now = Date.now()
+  expect(observePlan(trade, live('4035'), now).distancePct).toBeUndefined()
+  expect(observePlan({ ...trade, triggerPrice: 'bad' }, live(), now).distancePct).toBeUndefined()
+  expect(observePlan({ ...trade, createdAt: 'bad' }, live(), now).distancePct).toBeUndefined()
+  expect(observePlan(trade, live('4031'), now).progress).toBeCloseTo(20)
+  render(
+    <MemoryRouter>
+      <OpportunityQueue plans={[trade]} live={live()} instruments={{}} updatedAt={now - 61000} />
+    </MemoryRouter>,
+  )
+  expect(screen.getByText('Waiting plans out of date')).toBeInTheDocument()
+  expect(screen.queryByRole('meter')).toBeNull()
 })
