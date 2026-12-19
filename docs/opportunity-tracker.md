@@ -102,6 +102,8 @@ AI Insights now exposes the recorded duration via DecisionSummaryView and option
 
 ## B12 P1 · Model invocation attribution · IMPROVE
 
+[Recorded judgment pairs](../tools/decision-study/judgment-pairs.md) now score AI agreement, opposition and decline on an independent sweep benchmark. Disposable PostgreSQL fixture passed. Historical attribution pending authorized local data access.
+
 Offline AI_READ_V1 timing now separates single and fallback paths on unique and repeated candles. Three fixture tests passed. Real request savings remain unmeasured.
 
 An analysis row may hide a strong-model failure followed by a successful standard call. ClaudeSetupJudge now emits one bounded AI_READ_V1 event per returned judgment. JudgeTrace records each adapter call independently. The [offline summary](../tools/decision-study/ai-reads.md) separates fallback attempts, repeated log lines and repeated same-candle decisions. Java analysis and signal checks and two offline summary tests passed. No model traffic was generated for validation. This changes diagnostics only. Historical logs cannot be backfilled and actual latency savings are unproven. Review new evidence before any suppression or scheduling change.

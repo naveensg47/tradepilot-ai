@@ -19,3 +19,15 @@ PLAN|PLAN_CHASED||1|1|500
 PLAN|PLAN_WAITING||1|1|500
 PLAN|RISK_VETO|A,B|1|1|500
 EXPECTED
+psql -XqAt -h "$tmp" -d postgres -v ON_ERROR_STOP=1 -v symbol=X -v cost=0.5 \
+ -v since=2026-01-01 -v until=2026-01-02 -f judgment-fixture.sql >"$tmp/pairs"
+diff -u - "$tmp/pairs" <<'EXPECTED'
+X|fixture|p1|0.5|AGREE|1|1.500000|1.500000|0.000000
+X|fixture|p1|0.5|CENSORED|1|||
+X|fixture|p1|0.5|DECLINE|1|1.500000|0.000000|-1.500000
+X|fixture|p1|0.5|INCOMPLETE_HISTORY|1|||
+X|fixture|p1|0.5|INVALID_TIME|1|||
+X|fixture|p1|0.5|INVALID_VERDICT|1|||
+X|fixture|p1|0.5|NO_SWEEP|1|||
+X|fixture|p1|0.5|OPPOSE|1|-2.500000|1.500000|4.000000
+EXPECTED

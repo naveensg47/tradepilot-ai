@@ -10,6 +10,10 @@ ChatGPT · frontend/plan-terminal · waiting plan comparison · no ADR or migrat
 
 Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from c3a8bfe before this status update passed API, signal and backtest checks (453 tests), frontend check (323 tests and build) and five offline Python tests. Ten replay files including shadow paths matched byte for byte. No browser sign-off, orders or strategy promotion.
 
+## Active analysis work
+
+ChatGPT · backend/judgment-evidence · read-only decision comparison · no new ADR or migration · in progress.
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and

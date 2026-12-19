@@ -8,3 +8,5 @@ Use a read-only PostgreSQL connection to a trusted TradePilot snapshot. Run psql
 - Run sh tools/decision-study/test-gates.sh with PostgreSQL tools on PATH for an isolated fixture. It creates a disposable cluster on a private socket with no TCP listener and cleans up its own temporary directory.
 
 Source decisions and original plans are shared market evidence. Account joins are scoped. A current account can have history across modes. Use mode-specific provenance for performance reporting. See ADR-0091 for uncovered decision gates.
+
+See [recorded verdict pairs](judgment-pairs.md) for a five-minute sweep comparison with a common post-decision entry.
