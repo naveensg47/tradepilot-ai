@@ -36,6 +36,10 @@ StrategiesPage now presents both ADR-0092 arms side by side in StrategyCompariso
 
 Frontend check passed 310 tests including StrategyComparison.test. Isolated browser preview verified the bundled results, instrument, cost and regime selection and 360-pixel layout. The authenticated application was not started. This view accepts the specific ADR-0092 format and does not verify the provenance of local files. Next compare recorded inference latency with fallback and overlapping requests.
 
+## Matched partial exits and direction · HOLD
+
+[Controls](validation/matched-controls/README.md) isolated early profit-taking and the opposite side. Neither achieved positive matched mean R in any arm. Test location and direction using only pre-entry information. Offline decision diagnostics only. No runtime risk, UI or execution change.
+
 ## D3 P1 · Paired strategy replay · DEVELOP
 
 Existing StrategySearch selects candidates. [PairedReplay](validation/paired-replay/README.md) instead freezes a reference and challenger and checks both on the same historical data. Reuses SetupRules, RegimeLabeller, FastSimulator and SliceStats. Offline shadow decision improvement tested and rejected. PairedReplayTest verifies stability, side, gaps, duplicates and cutoff. PairedReplayCli and paired_metrics.py reproduced the scores. Neither arm showed positive expectancy. No UI, execution or risk changes. Next use independent research windows for new hypotheses, with portfolio limits and session-aware evaluation.
