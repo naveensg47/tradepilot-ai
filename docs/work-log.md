@@ -44,7 +44,7 @@ ChatGPT · frontend/restore-opportunity-watch · Home and Markets UI from #167 �
 
 ChatGPT · backend/shadow-entry-window · fixed-target shadow qualification · no migration or ADR · open (PR #172).
 
-ChatGPT · backend/replay-attribution · offline ADR 0092 diagnostic only, no new ADR or migration · in progress.
+ChatGPT · backend/replay-attribution · offline ADR 0092 diagnostic only, no new ADR or migration · open (PR #179).
 
 ## Done (recent)
 
