@@ -12,6 +12,10 @@
 
 The funnel groups multiple independent limits under LOW_REWARD_TO_RISK. The read-only [reward study](../tools/decision-study/reward-study.md) separates chart room, swing stop, final ratio and fired TP1 minimum. Implemented in reward.sql and fire-window.sql. Tested against local PostgreSQL history under paired floor scenarios. Informational only. Decision, execution, risk settings and UI remain unchanged. Historical text precision and missing risk snapshots prevent performance claims. Next test price intervals in shadow mode.
 
+## Technical candidate quality · HOLD
+
+[Selection before portfolio gates](validation/candidate-quality/README.md) improved mean net R relative to rejected setups in 10 of 16 comparisons. Both groups lost to flat in all 16. No AI attribution or promotion.
+
 ## Offline regime selection · HOLD
 
 [0093 results](validation/regime-qualification/README.md) show all June candidates failed net expectancy. Selection and abstention implemented and replayed offline. No challenger trades, no performance claim. Execution, runtime decisions, risk and UI unchanged.
