@@ -4,9 +4,9 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
-## Active UI work
+## Completed #192–194
 
-ChatGPT · frontend/plan-terminal · waiting plan comparison · no ADR or migration · open (PR #194).
+Read cost attribution, shadow paths (ADR 0097, V55 unused) and plan comparison merged on master 542f3fc.
 
 Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from c3a8bfe before this status update passed API, signal and backtest checks (453 tests), frontend check (323 tests and build) and five offline Python tests. Ten replay files including shadow paths matched byte for byte. No browser sign-off, orders or strategy promotion.
 
@@ -29,18 +29,16 @@ Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0098 |
-| Flyway migration | V56 |
+| ADR | 0099 |
+| Flyway migration | V57 |
 
-ChatGPT · backend/shadow-paths · timing, recovery and exit replay · ADR 0097, V55 unused · open (PR #193).
-
-_Checked against `master` on 2026-12-20 after #189 (ADR 0095, V46, V47–V54 reserved unused, ADR 0096 below)._
+_Checked against master 542f3fc. Latest ADR 0097 and migration V46. V47–V56 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
 
-ChatGPT · backend/read-cost · offline judge diagnostics · no ADR or migration · open (PR #192).
+ChatGPT · backend/candidate-quality · isolated pre-risk selection · ADR 0098, V56 unused · open (PR #195).
 
 ### Merged #190 and #191
 
