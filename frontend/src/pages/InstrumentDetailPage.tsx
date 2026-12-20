@@ -1,3 +1,5 @@
+import { ForwardDesk } from '../components/ForwardDesk'
+import { DecisionReview, Thesis } from '../components/DecisionReview'
 import { OpportunityHistory } from '../components/OpportunityHistory'
 import { useNow } from '../hooks/useNow'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -66,7 +68,11 @@ export function InstrumentDetailPage() {
   return <MarketWorkspace key={symbol} symbol={symbol} />
 }
 function MarketWorkspace({ symbol }: { symbol: string }) {
-  const [history, setHistory] = useState(false)
+  const [tab, setTab] = useState(0)
+  const [inspection, setInspection] = useState<{
+    time: number
+    frame: Parameters<typeof bucketStart>[1]
+  }>()
   const { book } = useSharedLivePrices()
   const tickSize = useInstruments()[symbol]?.tickSize
   const ticker = book[symbol]?.ticker
@@ -298,6 +304,13 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
           {loading && <p className="px-3 pt-2 text-sm text-slate-400">Loading candles…</p>}
           <div className="p-2">
             <CandleChart
+              onInspect={(time) => {
+                setInspection({ time, frame: timeframe })
+                setTab(2)
+                document
+                  .getElementById('opportunity-workspace')
+                  ?.scrollIntoView?.({ block: 'nearest' })
+              }}
               bars={bars}
               tickSize={tickSize}
               emas={emas}
@@ -309,29 +322,60 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
               resetKey={`${symbol}:${timeframe}`}
             />
           </div>
+          <p className="px-3 pb-2 text-xs text-slate-400">
+            Select a candle to compare decisions by opening time, or use Compare.
+          </p>
         </section>
 
         <aside
+          id="opportunity-workspace"
           aria-label="Opportunity workspace"
           className="min-w-0 space-y-3 xl:max-h-[76vh] xl:overflow-y-auto xl:pr-1"
         >
           <div className="sticky top-0 z-10 flex rounded-lg border border-slate-800 bg-slate-950 p-1 text-sm">
-            {['Live watch', 'Plan history'].map((title, index) => (
+            {['Live watch', 'Plan history', 'Compare', 'Evidence'].map((title, index) => (
               <button
                 type="button"
                 key={title}
-                aria-pressed={history === (index === 1)}
-                className="flex-1 rounded py-2 text-slate-400 aria-pressed:bg-slate-800 aria-pressed:text-cyan-200"
-                onClick={() => setHistory(index === 1)}
+                aria-pressed={tab === index}
+                className="flex-1 rounded py-2 text-xs text-slate-400 aria-pressed:bg-slate-800 aria-pressed:text-cyan-200"
+                onClick={() => setTab(index)}
               >
                 {title}
               </button>
             ))}
           </div>
-          {history ? (
+          {tab === 3 ? (
+            <ForwardDesk symbol={symbol} />
+          ) : tab === 2 ? (
+            <DecisionReview
+              key={String(inspection?.time) + inspection?.frame + String(list.length > 0)}
+              list={list}
+              time={inspection?.time}
+              matching={
+                inspection
+                  ? list.filter(
+                      (d) =>
+                        bucketStart(Date.parse(d.candleOpenTime) / 1000, inspection.frame) ===
+                        inspection.time,
+                    )
+                  : []
+              }
+            />
+          ) : tab === 1 ? (
             <OpportunityHistory symbol={symbol} tick={tickSize} />
           ) : (
             <>
+              {liveTrade && (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold">Position thesis · original plan</h3>
+                  <Thesis
+                    id={liveTrade.decisionId}
+                    current={decisions.error ? undefined : latest}
+                  />
+                </div>
+              )}
+              <ForwardDesk symbol={symbol} compact />
               {latest && !decisions.error && (
                 <Link
                   className="block rounded-lg border border-slate-800 bg-slate-900 p-3 text-sm hover:border-sky-600"

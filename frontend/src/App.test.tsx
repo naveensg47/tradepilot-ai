@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +24,11 @@ import { applyTickers } from './lib/priceBook'
 
 // The chart draws on a canvas, which jsdom lacks; its maths is tested in lib/candles.test.ts.
 vi.mock('./components/CandleChart', () => ({
-  CandleChart: () => <div data-testid="candle-chart" />,
+  CandleChart: ({ onInspect }: { onInspect?: (time: number) => void }) => (
+    <button data-testid="candle-chart" onClick={() => onInspect?.(1)}>
+      Inspect candle
+    </button>
+  ),
 }))
 
 // The balance chart draws on a canvas too.
@@ -910,7 +914,9 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'BTCUSD' })).toBeInTheDocument()
     expect(await screen.findByText('+0.0100%')).toBeInTheDocument()
     expect(await screen.findByText('Stop-loss hit · lost $50.00')).toBeInTheDocument()
-    expect(screen.getByTestId('candle-chart')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('candle-chart'))
+    expect(await screen.findByText(/No loaded read in candle/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Selected decision')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '15m' })).toHaveAttribute('aria-pressed', 'true')
   })
 
