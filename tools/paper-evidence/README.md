@@ -13,3 +13,11 @@ Run `sh tools/paper-evidence/watch.sh` once or append `watch` for foreground rep
 The report includes only activated signals checked by the activation time. Count each signal once. Open or not yet closed at cutoff is pending. Missing required bars exclude the pair. An already closed baseline or a boundary touch retains the baseline outcome. The activation candle is a conservative veto because its intrabar ordering is unknown. The following two complete candles supply the closes. Assume an idealized next-open fill without latency. The candidate is scored only after its baseline resolves. Drawdown uses cumulative unweighted R in each arm's exit order with signal ID breaking ties. This is a closed-trade diagnostic, not account equity. Costs are a sensitivity assumption. The ADR 0067 simulator remains necessary for realistic execution validation.
 
 Run `sh tools/paper-evidence/test.sh` on an isolated disposable PostgreSQL cluster. No historical account evidence was available during development. This experiment never submits trades or changes risk settings.
+
+## Optional forward review checks
+
+Before collecting a new forward sample, record the hypothesis, start time, cost assumptions and minimum counts. To opt in, set both PAPER_MIN_PAIRS (resolved comparisons) and PAPER_MIN_EXITS (actual changes) to precommitted positive integers. Omitting both preserves the original report. These counts are operator choices, not estimates of statistical power.
+
+Each row now reports the first reason to hold the experiment. Resolve missing data or pending trades before evaluating sample size. Zero costs are diagnostic only. Candidate mean net R must be positive and higher than baseline at six decimal places. Maximum drawdown must be no worse using unrounded values. The test fixture includes a case where earlier closes cluster losses and increase drawdown despite better mean R.
+
+Require REVIEW_ONLY on **both** normal and stressed rows before requesting an independent forward review. It does not authorize adoption. Confirm sample independence, execution realism, unchanged account settings and the ADR 0067 replay separately. Neither the watcher nor this report changes a strategy or submits an order.

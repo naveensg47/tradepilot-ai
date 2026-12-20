@@ -10,6 +10,8 @@
 
 ## Paper adverse closes · shadow only
 
+Optional precommitted pair and changed-exit counts add per-scenario hold reasons. Both scenarios must qualify for further review. No automatic promotion. PostgreSQL fixtures include a higher-mean, worse-drawdown case.
+
 [Paper review](../tools/paper-evidence/README.md) compares the recorded result to exiting after two worsening closes. Repeated cost scenarios share a snapshot. Synthetic PostgreSQL checks only. Real forward evidence pending.
 
 ## B10 P0 · Reward attribution · IMPROVE
