@@ -47,7 +47,9 @@ Local read-only operator review completed for five-minute AI source judgments, 7
 
 ## Opportunity research
 
-ChatGPT · backend/opportunity-quality · test-only setup replay · ADR 0101, V59 unused · in progress.
+ChatGPT · backend/opportunity-quality · test-only setup replay · ADR 0101, V59 unused · open (PR #207).
+
+Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b297 before this status update passed 457 Java tests (analysis, signal and backtest), eight Python tests and both isolated PostgreSQL suites. Fifteen replay files reproduced byte for byte. Cohort and denominator checks passed. Private decision history stays outside Git. No deployment or order activity.
 
 ## Next free numbers
 
