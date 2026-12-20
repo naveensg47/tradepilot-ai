@@ -66,7 +66,9 @@ PRs #174–178 combined locally at cd320d2b4b2c438b2006523916b1a1ad05ea1dcd on m
 
 ### Paper review checks
 
-ChatGPT · backend/paper-review · tools/paper-evidence · no ADR or migration · in progress.
+ChatGPT · backend/paper-review · tools/paper-evidence · no ADR or migration · open (PR #202).
+
+Local integration of #199–202 at c85943e3574598d31ea8f2b6e29e0168d1ac04ee from 2a9b453 before this status update passed 491 backend tests, 327 frontend tests and build, five Python tests and both isolated PostgreSQL suites. Twelve replay outputs matched. No browser sign-off or historical AI calibration. No promotion or orders.
 
 ### Fallback preparation and combined verification
 
