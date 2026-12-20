@@ -1,3 +1,4 @@
+import { ExecutionStrip } from './components/ExecutionStrip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -1120,4 +1121,15 @@ describe('App', () => {
     renderAt('/markets', true)
     expect(await screen.findByText('46,460.5')).toBeInTheDocument()
   })
+})
+
+it('withholds distances on stale quotes and warns without asserting a fill', () => {
+  const trade: Trade = { ...TRADES[0], status: 'OPEN', plan: null }
+  const { rerender } = render(<ExecutionStrip trade={trade} last={null} />)
+  expect(screen.getByText('Live distance unavailable')).toBeInTheDocument()
+  rerender(<ExecutionStrip trade={trade} last={94999} />)
+  expect(screen.getByText(/verify execution in Positions/)).toBeInTheDocument()
+  rerender(<ExecutionStrip trade={{ ...trade, status: 'WAITING_FOR_ENTRY' }} last={95000} />)
+  expect(screen.getByText('Waiting for entry')).toBeInTheDocument()
+  expect(screen.queryByText(/verify execution/)).not.toBeInTheDocument()
 })

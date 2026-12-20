@@ -354,14 +354,49 @@ export function CandleChart({
     zonesRef.current?.setZone(zone)
   }, [zone])
 
+  const notes = markers.filter((m) => m.kind === 'note')
   const shown = hover?.bar ?? lastOhlc(bars)
   const decimals = tickSize && Number(tickSize) > 0 ? tickDecimals(tickSize) : 2
   return (
-    <div className={`relative ${heightClass} w-full`}>
-      <div ref={containerRef} className="h-full w-full" data-testid="candle-chart" />
-      <OhlcLegend title={title} bar={shown} decimals={decimals} marker={hover?.marker ?? null} />
-      {hover?.line && <LineNote hovered={hover.line} />}
-    </div>
+    <>
+      {notes.length > 0 && (
+        <nav
+          aria-label="Jump to execution candle"
+          className="flex items-center gap-2 overflow-x-auto pb-2 text-xs whitespace-nowrap"
+        >
+          <button
+            type="button"
+            className="rounded bg-slate-800 p-2 text-cyan-200"
+            onClick={() => chartRef.current?.timeScale().scrollToRealTime()}
+          >
+            Latest candle
+          </button>
+          {notes.map((m) => {
+            const i = bars.findIndex((b) => b.time === m.time)
+            const from = Math.max(0, Math.min(i - 20, bars.length - 38))
+            return (
+              <button
+                type="button"
+                key={m.time}
+                disabled={i < 0}
+                className="rounded border border-slate-700 p-2 text-sky-200 disabled:text-slate-500"
+                onClick={() =>
+                  chartRef.current?.timeScale().setVisibleLogicalRange({ from, to: from + 40 })
+                }
+              >
+                {m.text} · {new Date(m.time * 1000).toLocaleString()}
+                {i < 0 ? ' · outside chart' : ''}
+              </button>
+            )
+          })}
+        </nav>
+      )}
+      <div className={`relative ${heightClass} w-full`}>
+        <div ref={containerRef} className="h-full w-full" data-testid="candle-chart" />
+        <OhlcLegend title={title} bar={shown} decimals={decimals} marker={hover?.marker ?? null} />
+        {hover?.line && <LineNote hovered={hover.line} />}
+      </div>
+    </>
   )
 }
 

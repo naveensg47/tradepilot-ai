@@ -38,6 +38,10 @@ The funnel groups multiple independent limits under LOW_REWARD_TO_RISK. The read
 
 [Selection before portfolio gates](validation/candidate-quality/README.md) improved mean net R relative to rejected setups in 10 of 16 comparisons. Both groups lost to flat in all 16. No AI attribution or promotion.
 
+## E5
+
+Chart position supervision · Jump to recorded manager event candles and back to the latest candle. The execution monitor displays filled contracts, planned or actual entry, current stop, take-profit and last-price distances. Stale quotes, waiting entries or exiting positions suppress distances. A price crossing does not establish a fill. No order controls, risk changes or model calls added.
+
 ## Offline regime selection · HOLD
 
 [0093 results](validation/regime-qualification/README.md) show all June candidates failed net expectancy. Selection and abstention implemented and replayed offline. No challenger trades, no performance claim. Execution, runtime decisions, risk and UI unchanged.
