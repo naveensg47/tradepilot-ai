@@ -23,7 +23,8 @@ public final class PairedReplayCli {
   public static void main(String[] args) throws Exception {
     if (args.length != 1
         && !(args.length == 2
-            && List.of("qualification", "location", "specialized", "candidates").contains(args[1])))
+            && List.of("qualification", "location", "specialized", "candidates", "watch")
+                .contains(args[1])))
       throw new IllegalArgumentException("Supply a path to a local research CSV");
     var history =
         Files.readAllLines(Path.of(args[0])).stream()
@@ -74,6 +75,10 @@ public final class PairedReplayCli {
         var signals = PairedReplay.signals(tape, w);
         for (double stress : new double[] {1, 1.5}) {
           if (args.length == 2) {
+            if ("watch".equals(args[1])) {
+              SweepWatch.report(symbol, tape, w, exit, costs.stressed(stress), rules, stress);
+              continue;
+            }
             CandidateQuality.report(symbol, tape, w, exit, costs.stressed(stress), rules, stress);
             continue;
           }

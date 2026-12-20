@@ -10,9 +10,9 @@ Read cost attribution, shadow paths (ADR 0097, V55 unused) and plan comparison m
 
 Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from c3a8bfe before this status update passed API, signal and backtest checks (453 tests), frontend check (323 tests and build) and five offline Python tests. Ten replay files including shadow paths matched byte for byte. No browser sign-off, orders or strategy promotion.
 
-## Active analysis work
+## Completed analysis
 
-ChatGPT · backend/judgment-evidence · read-only decision comparison · no new ADR or migration · open (PR #196).
+ChatGPT · backend/judgment-evidence · read-only decision comparison · no new ADR or migration · merged (PR #196).
 
 Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from master 542f3fc before this status update. Signal and backtest checks passed 389 tests, five Python tests passed, isolated PostgreSQL fixtures passed and eleven replay files matched. Local historical verdict comparison pending database access.
 
@@ -31,32 +31,36 @@ Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from 
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
-## Active position work
+## Completed position work
 
-ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · open (PR #197).
+ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · merged (PR #197).
 
 ## Next free numbers
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0099 |
-| Flyway migration | V57 |
+| ADR | 0100 |
+| Flyway migration | V58 |
 
-_Checked against master 542f3fc. Latest ADR 0097 and migration V46. V47–V56 reserved unused._
+_Checked against master 2a9b453. Latest ADR 0098 and migration V46. V47–V56 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
 
-ChatGPT · backend/candidate-quality · isolated pre-risk selection · ADR 0098, V56 unused · open (PR #195).
+ChatGPT · backend/sweep-watch · advance warning replay · ADR 0099, V57 unused · open (PR #199).
+
+### Completed selection
+
+ChatGPT · backend/candidate-quality · isolated pre-risk selection · ADR 0098, V56 unused · merged (PR #195).
 
 ### Merged #190 and #191
 
 Instrument replay (ADR 0096, V54 unused) and decision timing merged on master c3a8bfe. Combined checks passed 451 backend and 321 frontend tests and reproduced ten replay files.
 
-### Active paper analysis
+### Completed paper analysis
 
-ChatGPT · backend/paper-exit-evidence · tools/paper-evidence only · no ADR or migration · open (PR #198).
+ChatGPT · backend/paper-exit-evidence · tools/paper-evidence only · no ADR or migration · merged (PR #198).
 
 Local integration #195–198 at 626bc0dc04f4d20732025b8109473469d4d20a84 on 542f3fc before this status update passed 489 backend tests, 325 frontend tests and production build, five Python tests and both isolated PostgreSQL suites. No visual sign-off or real paper performance evidence.
 
