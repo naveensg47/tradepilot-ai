@@ -30,7 +30,7 @@ ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or mi
 
 ## Forward health
 
-ChatGPT · frontend/evidence-health · G5 forward API diagnostics and terminal · no ADR or migration · open (PR #221).
+ChatGPT · frontend/evidence-health · G5 forward API diagnostics and terminal · no ADR or migration · merged (PR #221).
 
 G1–G5 combined locally against cf79805 at 99123d2838cfbe0e211a1a6cf1e11a5be4e4bae2. Passed 339 frontend tests and build, 163 backtest tests, 67 API tests and four PostgreSQL integration tests. Gradle reused up-to-date outputs during combined checks. All 136 structural replay rows reproduced exactly and the independent selector check passed. Synthetic desktop and mobile preview. No deployment or live trading changes.
 
@@ -114,7 +114,11 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/structure-walk · G1–G4 structural selection and entry replay · ADR 0104, no migration · open (PR #220).
+ChatGPT · frontend/terminal-workspaces · K1–K7 workspace integration and accessibility · no ADR or migration · open (PR #222).
+
+### Completed structural study
+
+ChatGPT · backend/structure-walk · G1–G4 structural selection and entry replay · ADR 0104, no migration · merged (PR #220).
 
 ### Completed entry feasibility
 

@@ -36,10 +36,15 @@ function fmt(n: number | null | undefined, field: string) {
   return n.toFixed(3)
 }
 const select = 'rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100'
-export function StrategyComparison() {
+export function StrategyComparison({
+  instrument,
+  onMarket,
+}: { instrument?: string; onMarket?: (value: string) => void } = {}) {
   const [rows, setRows] = useState(bundled)
   const [source, setSource] = useState('Bundled replay')
-  const [market, setMarket] = useState('BTCUSD')
+  const [localMarket, setLocalMarket] = useState('BTCUSD')
+  const market = instrument ?? localMarket
+  const setMarket = onMarket ?? setLocalMarket
   const [period, setPeriod] = useState(periods[1])
   const [stress, setStress] = useState('1.0')
   const [dimension, setDimension] = useState('all')
