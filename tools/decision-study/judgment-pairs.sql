@@ -4,6 +4,10 @@
 \else
 \set conviction_report false
 \endif
+\if :{?intervention_report}
+\else
+\set intervention_report false
+\endif
 WITH inputs AS (
  SELECT :'since'::timestamptz lo, :'until'::timestamptz hi,
         :'symbol'::text symbol, :'cost'::numeric fee
@@ -44,10 +48,36 @@ WITH inputs AS (
    SELECT count(*) n,max(b.close) FILTER (WHERE g.i=11)-max(b.open) FILTER (WHERE g.i=0) AS move
    FROM generate_series(0,11) g(i) JOIN candle b ON b.symbol=s.symbol AND b.timeframe='5m'
     AND b.open_time=s.entry_at+g.i*interval '5 minutes' AND b.open_time+interval '5 minutes'<=s.hi
-   WHERE s.issue IS NULL AND (s.side IS NOT NULL OR :'conviction_report'::boolean)
+   WHERE s.issue IS NULL AND (s.side IS NOT NULL OR :'conviction_report'::boolean OR :'intervention_report'::boolean)
  ) f
 )
-\if :conviction_report
+\if :intervention_report
+, outcomes AS (
+ SELECT symbol,ai_model,prompt_version,fee,
+  CASE WHEN issue IS NOT NULL THEN issue
+       WHEN forward_count<>12 OR entry_at+interval '1 hour'>hi THEN 'CENSORED'
+       WHEN side IS NULL AND ai=0 THEN 'BOTH_FLAT'
+       WHEN side IS NULL THEN 'AI_ONLY'
+       ELSE cohort END intervention,
+  CASE WHEN issue IS NULL AND forward_count=12 AND entry_at+interval '1 hour'<=hi THEN
+    CASE WHEN side IS NULL THEN 0 ELSE side*move-fee END END technical,
+  CASE WHEN issue IS NULL AND forward_count=12 AND entry_at+interval '1 hour'<=hi THEN
+    CASE WHEN ai=0 THEN 0 ELSE ai*move-fee END END model_points
+ FROM paired
+), policies AS (
+ SELECT *,CASE WHEN intervention='AGREE' THEN technical
+               WHEN technical IS NOT NULL THEN 0 END AS agreement_only
+ FROM outcomes
+)
+SELECT symbol,ai_model,prompt_version,fee,coalesce(intervention,'ALL') AS action,
+ count(*) AS observations,count(technical) AS scored,
+ count(*) FILTER (WHERE model_points>technical) AS better,
+ count(*) FILTER (WHERE model_points<technical) AS worse,
+ round(avg(technical),6) AS sweep_points,round(avg(agreement_only),6) AS agreement_points,
+ round(avg(model_points),6) AS ai_points,round(avg(model_points-technical),6) AS paired_delta
+FROM policies GROUP BY symbol,ai_model,prompt_version,fee,ROLLUP(intervention)
+ORDER BY 1,2,3,4,5;
+\elif :conviction_report
 , directional AS (
  SELECT symbol,ai_model,prompt_version,fee,
    CASE WHEN ai_judgement->'conviction' IN ('1'::jsonb,'2'::jsonb,'3'::jsonb,'4'::jsonb,'5'::jsonb)

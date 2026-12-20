@@ -39,6 +39,10 @@ ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or mi
 
 ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · merged (PR #197).
 
+## Active intervention study
+
+ChatGPT · backend/ai-intervention · recorded decision SQL · no ADR or migration · in progress.
+
 ## Next free numbers
 
 | Item | Next free |
