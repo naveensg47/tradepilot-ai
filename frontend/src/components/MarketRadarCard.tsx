@@ -27,7 +27,7 @@ export function MarketRadarCard({ symbol }: { symbol: string }) {
           Fast-chart radar · {assetName(symbol)}
         </h2>
         <span className="text-xs text-slate-500">
-          For information; the autopilot does not trade it
+          Developing setups · the autopilot does not trade it
         </span>
       </div>
       {radars.isPending && <p className="mt-2 text-sm text-slate-400">Loading…</p>}

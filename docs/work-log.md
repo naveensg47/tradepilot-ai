@@ -82,6 +82,12 @@ Local integration #195–198 at 626bc0dc04f4d20732025b8109473469d4d20a84 on 542f
 
 ChatGPT · frontend/position-distances · position level distances · no ADR or migration · merged (PR #201).
 
+### Market workspace
+
+ChatGPT · frontend/market-workspace · instrument chart and lifecycle · no ADR or migration · open (PR #205).
+
+Combined #203–205 locally at b66cf1e527769894b5a464d5f610b41208d4acbb on 66d0fdd before this documentation update. Offline backend build reran 113 tasks, 1112 JUnit tests without errors, failures or skips. Frontend check passed 330 tests and production build. Five Python tests, both isolated PostgreSQL suites and 13 reproducible replay files passed. Synthetic Chrome previews at desktop and 366px content width. No promotion or orders.
+
 ### Local integration on 19 December
 
 PRs #174–178 combined locally at cd320d2b4b2c438b2006523916b1a1ad05ea1dcd on master 0d1bc7fd739f4a0d1df0d388dfdd7a3dd66a804f before this documentation update. Offline Gradle build reran all 113 tasks, with 1,078 tests and zero failures, errors or skips. Frontend npm run check passed 313 tests and built successfully. Disposable PostgreSQL gate fixture and two Python AI diagnostics tests passed. No live or testnet orders. No promotion of the unproven qualification experiment.
