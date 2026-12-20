@@ -10,9 +10,9 @@ Read cost attribution, shadow paths (ADR 0097, V55 unused) and plan comparison m
 
 Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from c3a8bfe before this status update passed API, signal and backtest checks (453 tests), frontend check (323 tests and build) and five offline Python tests. Ten replay files including shadow paths matched byte for byte. No browser sign-off, orders or strategy promotion.
 
-## E1 review
+## E1 completed
 
-ChatGPT · backend/sweep-timing · paired entry timing replay · no ADR or migration · open (PR #212).
+ChatGPT · backend/sweep-timing · paired entry timing replay · no ADR or migration · merged (PR #212).
 
 ## Completed analysis
 
@@ -20,9 +20,9 @@ ChatGPT · backend/judgment-evidence · read-only decision comparison · no new 
 
 Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from master 542f3fc before this status update. Signal and backtest checks passed 389 tests, five Python tests passed, isolated PostgreSQL fixtures passed and eleven replay files matched. Local historical verdict comparison pending database access.
 
-## E2 review
+## E2 completed
 
-ChatGPT · backend/decline-recovery · declined sweep shadow recovery · no ADR or migration · open (PR #213).
+ChatGPT · backend/decline-recovery · declined sweep shadow recovery · no ADR or migration · merged (PR #213).
 
 ## Completed verdict analysis
 
@@ -40,9 +40,9 @@ ChatGPT · frontend/decision-attribution · evidence and AI comparison UI · no 
 
 Against dfac2ce, #210 passed 155 backtest, 67 API and 3 PostgreSQL integration tests. #211 passed npm run check including 333 tests and production build. No deployed data evaluated.
 
-## E5 review
+## E5 completed
 
-ChatGPT · frontend/position-chart · chart position supervision · no ADR or migration · open (PR #216).
+ChatGPT · frontend/position-chart · chart position supervision · no ADR or migration · merged (PR #216).
 
 Combined E1–E5 locally on 186e565 at 255b7b533a70ad866a049705ffde8500609643de. Passed 335 frontend tests, lint, formatting, typecheck, production build, 12 Python tests and isolated PostgreSQL fixtures. Timing CSV reproduced byte for byte. Synthetic desktop and narrow layout checks. Private read-only historical analysis only. No deployment or strategy promotion.
 
@@ -61,9 +61,9 @@ Combined E1–E5 locally on 186e565 at 255b7b533a70ad866a049705ffde8500609643de.
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
-## E3 review
+## E3 completed
 
-ChatGPT · frontend/watch-lifecycle · waiting plan reassessment · no ADR or migration · open (PR #214).
+ChatGPT · frontend/watch-lifecycle · waiting plan reassessment · no ADR or migration · merged (PR #214).
 
 ## Completed position work
 
@@ -75,9 +75,9 @@ ChatGPT · backend/ai-intervention · recorded decision SQL · no ADR or migrati
 
 Local read-only operator review completed for five-minute AI source judgments, 7–19 December UTC. Compared sweep, agreement and model under normal and stressed cost assumptions and inspected conviction coverage. Private evidence outside Git. No policy change.
 
-## E4 review
+## E4 completed
 
-ChatGPT · backend/call-audit · model call counterfactual audit · no ADR or migration · open (PR #215).
+ChatGPT · backend/call-audit · model call counterfactual audit · no ADR or migration · merged (PR #215).
 
 ## Completed opportunity research
 
@@ -89,14 +89,16 @@ Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0103 |
+| ADR | 0104 |
 | Flyway migration | V61 |
 
-_Checked against master dfac2ce. Latest ADR 0102 and migration V60. V47–V59 reserved unused._
+_Checked against master b72b976. Latest ADR 0102 and migration V60. V47–V59 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
+
+ChatGPT · backend/entry-feasibility · paired selection and next-open feasibility · ADR 0103, no migration · in progress.
 
 ### Completed coverage
 
