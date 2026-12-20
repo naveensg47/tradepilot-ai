@@ -1,0 +1,199 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { fetchForward, type ForwardReport, type Forecast } from '../api/forward'
+
+const fmt = (v: number | null) => (v == null ? '—' : v.toFixed(2))
+const side = (v: number | null) =>
+  v == null ? 'Absent' : v === 0 ? 'Flat' : v === 1 ? 'Long' : 'Short'
+const stamp = (v: number) => new Date(v * 1000).toLocaleString()
+const selectClass = 'w-full rounded border border-slate-700 bg-slate-950 p-2 text-slate-200'
+
+export function ForecastLine({ f }: { f: Forecast }) {
+  const direction = f.sweep || f.breakout || f.watch
+  const room = direction > 0 ? f.up : direction < 0 ? f.down : null
+  const needed = f.target + f.friction
+  return (
+    <div className="space-y-1 text-xs text-slate-300">
+      <div className="flex flex-wrap justify-between gap-1 text-cyan-200">
+        <b>
+          {f.sweep ? 'Sweep' : f.breakout ? 'Breakout' : f.watch ? 'Watch' : 'No setup'} ·{' '}
+          {side(direction)}
+        </b>
+        <span>AI · {side(f.ai)}</span>
+      </div>
+      <p>
+        {f.session} · {f.regime}{' '}
+        {f.breakout !== 0 && (f.fragile ? ' · Fragile breakout' : ' · Firm breakout')}
+      </p>
+      <p>
+        Directional median {fmt(room)} / {fmt(needed)} pts needed ·{' '}
+        {room == null ? 'Unrated' : room >= needed ? 'Qualified' : 'Below threshold'}
+      </p>
+      <p className="text-slate-400">
+        Research target {fmt(f.target)} + costs {fmt(f.friction)} · 24h history
+      </p>
+    </div>
+  )
+}
+
+export function ForwardDesk({ symbol, compact = false }: { symbol: string; compact?: boolean }) {
+  const [days, setDays] = useState(7)
+  const { data, error } = useQuery({
+    queryKey: ['reports', 'forward', symbol, days],
+    queryFn: () => fetchForward(symbol, days),
+    refetchInterval: 60000,
+    retry: false,
+  })
+  const latest = data?.recent?.[0]
+  return (
+    <section className="space-y-3 border-y border-slate-800 py-3 text-xs leading-relaxed text-slate-300 tabular-nums">
+      <header className="flex items-center justify-between">
+        <strong className="text-sm text-slate-100">
+          {compact ? 'Last shadow forecast' : 'Forward evidence'}
+        </strong>
+        {!compact && (
+          <select
+            aria-label="Rolling window"
+            className="bg-slate-900 p-1"
+            value={days}
+            onChange={(e) => setDays(Number(e.target.value))}
+          >
+            {[7, 14, 30].map((n) => (
+              <option key={n} value={n}>
+                {n} days
+              </option>
+            ))}
+          </select>
+        )}
+      </header>
+      {error || (data && (data.symbol !== symbol || data.days !== days || !data.recent)) ? (
+        <p>Forward report unavailable.</p>
+      ) : !data ? (
+        <p>Loading observations…</p>
+      ) : compact ? (
+        latest ? (
+          <>
+            <p>
+              {latest.forecast.entry < data.asOf ? 'Past entry' : 'Entry window'} ·{' '}
+              {stamp(latest.forecast.entry)}
+            </p>
+            <ForecastLine f={latest.forecast} />
+          </>
+        ) : (
+          <p>Awaiting first capture.</p>
+        )
+      ) : (
+        <Evidence key={days} report={data} />
+      )}
+    </section>
+  )
+}
+
+export function Evidence({ report: r }: { report: ForwardReport }) {
+  const [filter, setFilter] = useState('')
+  const key = (g: ForwardReport['groups'][number]) => g.dimension + ' · ' + g.label
+  const g = r.groups.find((row) => key(row) === filter) ?? r.groups[0]
+  const a = r.account
+  return (
+    <>
+      <p>As of {stamp(r.asOf)} · Simulated, overlapping one-hour windows. Review only.</p>
+      {g && (
+        <>
+          <select
+            className={selectClass}
+            aria-label="Market cohort"
+            value={key(g)}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            {r.groups.map((row) => (
+              <option key={key(row)}>{key(row)}</option>
+            ))}
+          </select>
+          <p>
+            {g.captured} captured · {g.pending} pending · {g.gaps} gaps · <b>{g.paired} paired</b>
+          </p>
+          <p>
+            Review minimum · {r.minPairs} pairs, {r.minChanges} changes and no gaps. Net gains and
+            drawdown checked at both costs.
+          </p>
+          <div className="grid grid-cols-[1.4fr_1fr_1fr_1fr] gap-y-2 text-right">
+            <span className="text-left">Role</span>
+            <span>Fills / Δ</span>
+            <span>Net pts</span>
+            <span>1.5×</span>
+            {g.roles.map((m) => (
+              <div
+                key={m.name}
+                className="col-span-4 grid grid-cols-subgrid border-t border-slate-800 pt-2"
+              >
+                <b className="text-left text-cyan-200">{m.name}</b>
+                <span>
+                  {m.fills} / {m.changes}
+                </span>
+                <span>{fmt(m.mean)}</span>
+                <span>{fmt(m.stressed)}</span>
+                <span className="col-span-2 text-left text-slate-400">
+                  {m.review.replaceAll('_', ' ')}
+                </span>
+                <span className="text-slate-400">DD {fmt(m.drawdown)}</span>
+                <span className="text-slate-400">{fmt(m.stressedDrawdown)}</span>
+              </div>
+            ))}
+          </div>
+          <p>Mean per pair · Δ changes vs Technical · DD cumulative point drawdown.</p>
+          <div className="border-y border-slate-800 py-2">
+            <p>
+              Watches {g.watched} · confirmed {g.confirmed}/{g.watchScored} scored
+            </p>
+            <p>
+              Failed breakouts · fragile {g.failedFragile}/{g.fragile} · firm {g.failedFirm}/
+              {g.firm}
+            </p>
+            <p>
+              Mean net pts · qualified {fmt(g.qualifiedMean)} ({g.qualified}) · below{' '}
+              {fmt(g.belowMean)} ({g.below})
+            </p>
+          </div>
+        </>
+      )}
+      <h3 className="font-semibold text-slate-100">All cohorts · {r.days} days</h3>
+      <p>
+        Market plans · {a.plansExpired} expired · {a.invalidated} invalidated
+      </p>
+      <p>
+        My checks · {a.accepted} accepted · {a.rejected} rejected
+        <br />
+        Missed orders {a.missed} · Paper expired {a.paperExpired}
+      </p>
+      <p>
+        My paper closes ({a.closed}) · mean R<br />
+        Recorded {fmt(a.paperR)} · net {fmt(a.netR)} · stressed {fmt(a.stressedR)}
+      </p>
+      <h3 className="font-semibold text-slate-100">Recent captures · all cohorts</h3>
+      {!r.recent.length && <p>Awaiting first capture.</p>}
+      {r.recent.map(({ forecast: f, outcome: o, decisionId }) => (
+        <details key={f.entry} className="border-t border-slate-800 pt-2">
+          <summary className="cursor-pointer">
+            {stamp(f.entry)} ·{' '}
+            {!o
+              ? 'Pending'
+              : o.gap
+                ? 'Gap'
+                : o.failed
+                  ? 'Failed breakout'
+                  : o.watchConfirmed
+                    ? 'Confirmed watch'
+                    : 'Scored'}
+          </summary>
+          <ForecastLine f={f} />
+          {decisionId != null && (
+            <Link className="underline" to={'/insights/' + decisionId}>
+              Open decision #{decisionId}
+            </Link>
+          )}
+        </details>
+      ))}
+    </>
+  )
+}

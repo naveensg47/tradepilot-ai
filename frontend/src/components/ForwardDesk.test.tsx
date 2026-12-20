@@ -1,0 +1,82 @@
+import { render, screen, fireEvent } from '@testing-library/react'
+import { it, expect } from 'vitest'
+import { Evidence, ForecastLine } from './ForwardDesk'
+import type { Forecast, ForwardReport } from '../api/forward'
+
+const f: Forecast = {
+  entry: 100,
+  session: 'Asia',
+  regime: 'Range',
+  ai: null,
+  sweep: -1,
+  breakout: 0,
+  watch: 0,
+  fragile: false,
+  up: 50,
+  down: null,
+  target: 10,
+  friction: 1,
+}
+it('separates missing history and AI from a decline and qualifies the correct direction after costs', () => {
+  const { rerender } = render(<ForecastLine f={f} />)
+  expect(screen.getByText('AI · Absent')).toBeInTheDocument()
+  expect(screen.getByText(/Unrated/)).toBeInTheDocument()
+  rerender(<ForecastLine f={{ ...f, ai: 0, down: 10 }} />)
+  expect(screen.getByText('AI · Flat')).toBeInTheDocument()
+  expect(screen.getByText(/Below threshold/)).toBeInTheDocument()
+  rerender(<ForecastLine f={{ ...f, down: 11 }} />)
+  expect(screen.getByText(/Qualified/)).toBeInTheDocument()
+})
+it('changes cohorts without filtering private totals or treating a gap as scored', () => {
+  const g = {
+    dimension: 'session',
+    label: 'Asia',
+    captured: 2,
+    pending: 1,
+    gaps: 1,
+    paired: 0,
+    watched: 0,
+    confirmed: 0,
+    watchScored: 0,
+    fragile: 0,
+    failedFragile: 0,
+    firm: 0,
+    failedFirm: 0,
+    qualified: 0,
+    below: 0,
+    qualifiedMean: null,
+    belowMean: null,
+    roles: [],
+  }
+  const r: ForwardReport = {
+    symbol: 'BTCUSD',
+    days: 7,
+    asOf: 200,
+    minPairs: 100,
+    minChanges: 30,
+    groups: [g, { ...g, label: 'London', captured: 5, paired: 3 }],
+    recent: [
+      { forecast: f, decisionId: null, outcome: { gap: true, failed: null, watchConfirmed: null } },
+    ],
+    account: {
+      accepted: 7,
+      rejected: 4,
+      missed: 2,
+      paperExpired: 1,
+      closed: 0,
+      paperR: null,
+      netR: null,
+      stressedR: null,
+      plansExpired: 1,
+      invalidated: 0,
+    },
+  }
+  render(<Evidence report={r} />)
+  expect(screen.getByText('0 paired')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Market cohort'), {
+    target: { value: 'session · London' },
+  })
+  expect(screen.getByText('3 paired')).toBeInTheDocument()
+  expect(screen.getByText(/7 accepted/)).toBeInTheDocument()
+  expect(screen.getByText(/· Gap/)).toBeInTheDocument()
+})

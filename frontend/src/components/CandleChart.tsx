@@ -32,6 +32,7 @@ import { PlanZonesPrimitive } from './planZones'
 
 /** Props of {@link CandleChart}. */
 export interface CandleChartProps {
+  onInspect?: (seconds: number) => void
   bars: readonly Bar[]
   /** Instrument tick size; sets the price scale's precision. */
   tickSize?: string
@@ -95,6 +96,7 @@ const t = (seconds: number) => seconds as UTCTimestamp
  * newest bar, and is pushed with `update` instead of redrawing every candle.
  */
 export function CandleChart({
+  onInspect,
   bars,
   tickSize,
   emas = [],
@@ -107,6 +109,10 @@ export function CandleChart({
   title,
   visibleBars = 120,
 }: CandleChartProps) {
+  const inspect = useRef(onInspect)
+  useEffect(() => {
+    inspect.current = onInspect
+  }, [onInspect])
   const containerRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const candlesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
@@ -207,9 +213,20 @@ export function CandleChart({
           : null,
       })
     }
+    const click = (p: MouseEventParams<Time>) => {
+      if (
+        p.point &&
+        typeof p.time === 'number' &&
+        candlesRef.current &&
+        p.seriesData.has(candlesRef.current)
+      )
+        inspect.current?.(p.time)
+    }
+    chart.subscribeClick(click)
     chart.subscribeCrosshairMove(onMove)
     const emaSeries = emaRefs.current
     return () => {
+      chart.unsubscribeClick(click)
       chart.unsubscribeCrosshairMove(onMove)
       chart.remove()
       chartRef.current = null
