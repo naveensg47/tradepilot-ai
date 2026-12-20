@@ -71,7 +71,7 @@ ChatGPT · frontend/position-workspace · positions UI · no ADR or migration ·
 
 ## Price improvement study
 
-ChatGPT · backend/price-improvement · offline sweep entry pricing · no ADR or migration · in progress.
+ChatGPT · backend/price-improvement · offline sweep entry pricing · no ADR or migration · open (PR #218).
 
 ## Completed intervention study
 
