@@ -64,7 +64,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/forward-evidence · forward collector, outcome evaluation and report API · ADR 0102, V60 · in progress.
+ChatGPT · backend/forward-evidence · forward collector, outcome evaluation and report API · ADR 0102, V60 · open (PR #208).
 
 ### Completed decision roles
 
