@@ -39,9 +39,9 @@ ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or mi
 
 ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · merged (PR #197).
 
-## Active intervention study
+## Completed intervention study
 
-ChatGPT · backend/ai-intervention · recorded decision SQL · no ADR or migration · open (PR #204).
+ChatGPT · backend/ai-intervention · recorded decision SQL · no ADR or migration · merged (PR #204).
 
 Local read-only operator review completed for five-minute AI source judgments, 7–19 December UTC. Compared sweep, agreement and model under normal and stressed cost assumptions and inspected conviction coverage. Private evidence outside Git. No policy change.
 
@@ -58,7 +58,11 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/context-paths · offline movement, timeframe and structure replay · ADR 0100, V58 unused · open (PR #203).
+ChatGPT · backend/decision-roles · private role comparison and fixtures · no new ADR or migration · open (PR #206).
+
+### Completed context paths
+
+ChatGPT · backend/context-paths · offline movement, timeframe and structure replay · ADR 0100, V58 unused · merged (PR #203).
 
 ### Completed watch
 
@@ -82,9 +86,9 @@ Local integration #195–198 at 626bc0dc04f4d20732025b8109473469d4d20a84 on 542f
 
 ChatGPT · frontend/position-distances · position level distances · no ADR or migration · merged (PR #201).
 
-### Market workspace
+### Completed market workspace
 
-ChatGPT · frontend/market-workspace · instrument chart and lifecycle · no ADR or migration · open (PR #205).
+ChatGPT · frontend/market-workspace · instrument chart and lifecycle · no ADR or migration · merged (PR #205).
 
 Combined #203–205 locally at b66cf1e527769894b5a464d5f610b41208d4acbb on 66d0fdd before this documentation update. Offline backend build reran 113 tasks, 1112 JUnit tests without errors, failures or skips. Frontend check passed 330 tests and production build. Five Python tests, both isolated PostgreSQL suites and 13 reproducible replay files passed. Synthetic Chrome previews at desktop and 366px content width. No promotion or orders.
 

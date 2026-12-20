@@ -44,3 +44,15 @@ psql -XqAt -h "$tmp" -d postgres -v ON_ERROR_STOP=1 -v symbol=X -v cost=0.5 \
  -f judgment-fixture.sql >"$tmp/interventions"
 grep -Fqx 'X|fixture|p1|0.5|ALL|8|4|1|2|0.125000|0.375000|0.125000|0.000000' "$tmp/interventions"
 grep -Fqx 'X|fixture|p1|0.5|AI_ONLY|1|1|0|1|0.000000|0.000000|-2.500000|-2.500000' "$tmp/interventions"
+psql -Xq --csv -h "$tmp" -d postgres -v ON_ERROR_STOP=1 -v symbol=X -v cost=0.5 \
+ -v since=2026-01-01 -v until=2026-01-02 -v role_paths=true \
+ -f judgment-fixture.sql >"$tmp/paths"
+python3 -B roles.py <"$tmp/paths" >"$tmp/summary"
+python3 - "$tmp/summary" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    s = json.load(f)
+assert s["coverage"] == dict(scored=4, excluded=4, fallback=2, unfilled=1, no_setup=1), s
+assert s["fills"] == dict(technical=3, ai=3, veto=1, advisory=2), s
+assert s["mean_points"] == dict(technical="0.125000", ai="0.125000", veto="0.375000", advisory="-0.250000"), s
+PY
