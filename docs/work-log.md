@@ -28,7 +28,9 @@ Validation against master 29dc668. Backend f925cb8 passed offline Gradle build (
 
 ## Terminal diagnostics
 
-ChatGPT · frontend/decision-attribution · evidence and AI comparison UI · no ADR or migration · in progress.
+ChatGPT · frontend/decision-attribution · evidence and AI comparison UI · no ADR or migration · open (PR #211).
+
+Against dfac2ce, #210 passed 155 backtest, 67 API and 3 PostgreSQL integration tests. #211 passed npm run check including 333 tests and production build. No deployed data evaluated.
 
 ## Rules
 
