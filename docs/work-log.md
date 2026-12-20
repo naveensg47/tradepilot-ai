@@ -65,6 +65,12 @@ Combined E1–E5 locally on 186e565 at 255b7b533a70ad866a049705ffde8500609643de.
 
 ChatGPT · frontend/watch-lifecycle · waiting plan reassessment · no ADR or migration · merged (PR #214).
 
+## Plan economics
+
+ChatGPT · frontend/plan-economics · cost-sensitive plan comparison · no ADR or migration · open (PR #219).
+
+Local combined validation on b72b976 at e09b4cc56cd279126cf453727f395403307e5ba8 before this note. 338 frontend tests and production build, 158 backtest test results, 14 Python tests. ADR 0101 and 0103 data rows, E1 and price-improvement CSVs matched. No live execution changes.
+
 ## Completed position work
 
 ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · merged (PR #197).
