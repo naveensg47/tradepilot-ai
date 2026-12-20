@@ -18,7 +18,12 @@ public final class ForwardModel {
 
   public record Advice(double stop, double target, Double trigger, Double anchor, long expires) {}
 
-  public record Read(Long id, String regime, String decision, Integer ai, Advice direct) {}
+  public record Read(
+      Long id, String regime, String decision, Integer ai, Advice direct, Integer conviction) {
+    public Read(Long id, String regime, String decision, Integer ai, Advice direct) {
+      this(id, regime, decision, ai, direct, null);
+    }
+  }
 
   public record Snapshot(
       int version,
@@ -39,7 +44,8 @@ public final class ForwardModel {
       double friction,
       double target,
       double atr,
-      Advice advice) {}
+      Advice advice,
+      Integer conviction) {}
 
   public record Result(int side, double net, double stressed) {}
 
@@ -52,7 +58,10 @@ public final class ForwardModel {
       Result veto,
       Result advisory,
       Result breakout,
-      Boolean watchConfirmed) {}
+      Boolean watchConfirmed,
+      Recheck recheck) {}
+
+  public record Recheck(String state, int slots, Result result) {}
 
   static CostModel costs(String symbol) {
     boolean gold = symbol.equals("XAUTUSD");
@@ -127,12 +136,17 @@ public final class ForwardModel {
         friction,
         symbol.equals("XAUTUSD") ? 10 : 200,
         Double.isFinite(atr) ? atr : 0,
-        advice);
+        advice,
+        read.ai() != null && read.ai() != 0 ? read.conviction() : null);
   }
 
   static Outcome score(String symbol, Snapshot s, List<Candle> path) {
+    return score(symbol, s, path, List.of());
+  }
+
+  static Outcome score(String symbol, Snapshot s, List<Candle> path, List<Snapshot> later) {
     if (!complete(path, Instant.ofEpochSecond(s.entry() - 300), 13))
-      return new Outcome(true, null, false, null, null, null, null, null, null);
+      return new Outcome(true, null, false, null, null, null, null, null, null, null);
     var next = path.getFirst();
     double close = next.close().doubleValue(), open = next.open().doubleValue();
     Boolean confirmed =
@@ -154,7 +168,40 @@ public final class ForwardModel {
         ai == null ? null : ai == s.sweep() ? tech : flat(),
         s.advice() == null ? tech : trade(b, s, s.sweep(), s.advice(), c),
         trade(b, s, s.breakout(), null, c),
-        confirmed);
+        confirmed,
+        ai != null && ai == 0 && s.sweep() != 0 ? reassess(s, b, c, next, later) : null);
+  }
+
+  static Recheck reassess(Snapshot s, Bars b, CostModel c, Candle pending, List<Snapshot> later) {
+    int d = s.sweep();
+    double wick = d > 0 ? s.low() : s.high();
+    if (d * ((d > 0 ? pending.low() : pending.high()).doubleValue() - wick) <= 0)
+      return new Recheck("INVALIDATED", 0, flat());
+    int declines = 0;
+    for (int i = 1; i <= 3; i++) {
+      double adverse = d > 0 ? b.low(i - 1) : b.high(i - 1);
+      double favorable = d > 0 ? b.high(i - 1) : b.low(i - 1);
+      double open = b.open(i);
+      if (d * (adverse - wick) <= 0 || d * (open - wick) <= 0)
+        return new Recheck("INVALIDATED", i, flat());
+      if (d * (favorable - b.open(0)) >= s.target() || d * (open - b.open(0)) >= s.target())
+        return new Recheck("SPENT", i, flat());
+      if (later.size() < i || later.get(i - 1).entry() != s.entry() + i * 300L)
+        return new Recheck("GAP", i, null);
+      Integer ai = later.get(i - 1).ai();
+      if (ai == null) continue;
+      if (ai == 0) {
+        declines++;
+        continue;
+      }
+      if (ai != d) return new Recheck("OPPOSED", i, flat());
+      return new Recheck(
+          "ALIGNED",
+          i,
+          new Result(d, net(b, s, d, null, c, i), net(b, s, d, null, c.stressed(1.5), i)));
+    }
+    return new Recheck(
+        declines == 3 ? "DECLINED" : declines == 0 ? "UNREAD" : "PARTIAL", 3, flat());
   }
 
   private static Result flat() {

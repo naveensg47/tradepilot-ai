@@ -151,4 +151,83 @@ class ForwardModelTest {
     assertThat(ForwardAudit.summarize(rows, f.entry() + 899, true).missingSlots()).isEqualTo(2);
     assertThat(ForwardAudit.summarize(List.of(), f.entry(), true).missingSlots()).isNull();
   }
+
+  private Snapshot later(int offset, Integer ai) {
+    var candles =
+        history().stream()
+            .map(b ->
+                new Candle(
+                    GOLD,
+                    Timeframe.M5,
+                    b.openTime().plusSeconds(offset * 300L),
+                    b.open(),
+                    b.high(),
+                    b.low(),
+                    b.close(),
+                    BigDecimal.ONE))
+            .toList();
+    return ForwardModel.predict(
+        GOLD,
+        ENTRY.plusSeconds(offset * 300L),
+        candles,
+        new Read(2L, "RANGING", "SIGNAL", ai, null, 4),
+        null);
+  }
+
+  @Test
+  void laterReadCannotRescueInvalidationOrFillAcrossMissingEvidence() {
+    var s = snapshot(0, null);
+    var bars = path();
+    var a = ForwardModel.score(GOLD, s, bars, List.of(later(1, 1)));
+    assertThat(a.recheck().state()).isEqualTo("ALIGNED");
+    assertThat(a.recheck().slots()).isOne();
+    assertThat(a.ai().side()).isZero();
+    assertThat(ForwardModel.score(GOLD, s, bars, List.of(later(2, 1))).recheck().result()).isNull();
+    assertThat(ForwardModel.score(GOLD, s, bars, List.of(later(1, -1))).recheck().state())
+        .isEqualTo("OPPOSED");
+    bars.set(1, bar(0, 100, 111, 96, 103));
+    assertThat(ForwardModel.score(GOLD, s, bars, List.of(later(1, 1))).recheck().state())
+        .isEqualTo("SPENT");
+    bars.set(1, bar(0, 100, 105, 95, 103));
+    assertThat(ForwardModel.score(GOLD, s, bars, List.of(later(1, 1))).recheck().state())
+        .isEqualTo("INVALIDATED");
+  }
+
+  @Test
+  void calibrationUsesOnlyDirectionalReadsAndSeparatesGaps() {
+    var direct = later(0, 1);
+    var s = snapshot(0, null);
+    var scored =
+        ForwardModel.score(
+            GOLD, s, path(), List.of(later(1, null), later(2, null), later(3, null)));
+    assertThat(scored.recheck().state()).isEqualTo("UNREAD");
+    var study =
+        AiStudy.summarize(
+            List.of(
+                new Observation(2L, direct, ForwardModel.score(GOLD, direct, path())),
+                new Observation(3L, s, scored),
+                new Observation(4L, s, ForwardModel.score(GOLD, s, path()))));
+    assertThat(study.bands()).hasSize(1);
+    assertThat(study.bands().getFirst().rating()).isEqualTo(4);
+    assertThat(study.comparable()).isOne();
+    assertThat(study.delayed()).isZero();
+    assertThat(study.states()).containsEntry("GAP", 1);
+  }
+
+  @Test
+  void shortRecheckUsesOnlyOpenOfFillBarForAdmission() {
+    var bars = history();
+    bars.set(bars.size() - 1, bar(-2, 103, 105, 99, 100));
+    var shortSignal =
+        ForwardModel.predict(GOLD, ENTRY, bars, new Read(1L, "RANGING", "SKIPPED", 0, null), null);
+    assertThat(shortSignal.sweep()).isEqualTo(-1);
+    var path = path();
+    path.set(2, bar(1, 101, 109, 92, 97));
+    var result = ForwardModel.score(GOLD, shortSignal, path, List.of(later(1, -1)));
+    assertThat(result.recheck().state()).isEqualTo("ALIGNED");
+    assertThat(result.recheck().result().side()).isEqualTo(-1);
+    path.set(2, bar(1, 105, 109, 92, 97));
+    assertThat(ForwardModel.score(GOLD, shortSignal, path, List.of(later(1, -1))).recheck().state())
+        .isEqualTo("INVALIDATED");
+  }
 }

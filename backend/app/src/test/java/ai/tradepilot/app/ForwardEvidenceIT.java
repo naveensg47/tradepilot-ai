@@ -59,7 +59,7 @@ class ForwardEvidenceIT {
     db.sql(
             """
             INSERT INTO analysis_run(symbol,timeframe,candle_open_time,decided_at,close_price,outcome,ai_judgement)
-            VALUES('TESTV','5m',?,?,101,'SIGNAL','{"trade":true,"direction":"LONG","plan":{"stop":95,"target1":110}}')
+            VALUES('TESTV','5m',?,?,101,'SIGNAL','{"trade":true,"conviction":4,"direction":"LONG","plan":{"stop":95,"target1":110}}')
             """)
         .params(Timestamp.from(closed.minusSeconds(300)), Timestamp.from(closed))
         .update();
@@ -68,6 +68,7 @@ class ForwardEvidenceIT {
     collector.capture("TESTV", closed.plusSeconds(60));
     var f = reports.report(UUID.randomUUID(), "TESTV", 7).recent().getFirst().forecast();
     assertThat(f.ai()).isEqualTo(1);
+    assertThat(f.conviction()).isEqualTo(4);
     assertThat(reports.report(UUID.randomUUID(), "TESTV", 7).health().lastVerdict()).isNotNull();
     assertThat(f.sweep()).isEqualTo(1);
     assertThat(f.advice().stop()).isEqualTo(95);
@@ -124,6 +125,9 @@ class ForwardEvidenceIT {
     assertThat(report.groups().getFirst().paired()).isEqualTo(1);
     assertThat(report.recent().getFirst().outcome().ai().side()).isZero();
     assertThat(report.account().closed()).isEqualTo(1);
+    assertThat(report.paths()).hasSize(1);
+    assertThat(report.paths().getFirst().allowed()).isOne();
+    assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).paths()).isEmpty();
     assertThat(report.account().netR()).isLessThan(report.account().paperR());
     assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).account().accepted()).isZero();
   }

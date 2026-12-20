@@ -147,3 +147,36 @@ it('separates delayed bars from missing captures and counts absent verdicts', ()
   rerender(<Evidence report={r} />)
   expect(screen.getByText('Recent capture')).toBeVisible()
 })
+
+it('separates hypothetical declines from personal order paths and preserves unrated reads', () => {
+  const r = fixture()
+  r.groups[0].study = {
+    bands: [{ rating: 0, count: 2, positive: 1, mean: 1, stressed: -1, delta: 2 }],
+    states: { GAP: 1 },
+    comparable: 0,
+    passedWins: 0,
+    avoidedLosses: 0,
+    immediate: null,
+    immediateStress: null,
+    delayed: null,
+    delayedStress: null,
+  }
+  r.paths = [
+    {
+      verdict: 'DECLINE',
+      mode: 'PAPER',
+      route: 'PLAN',
+      checks: 1,
+      allowed: 1,
+      opened: 0,
+      closed: 0,
+    },
+  ]
+  render(<Evidence report={r} />)
+  fireEvent.click(screen.getByText('Conviction and net outcomes'))
+  expect(screen.getByText('Unrated · 1/2 positive')).toBeVisible()
+  fireEvent.click(screen.getByText(/15m reassessment/))
+  expect(screen.getByText(/Reassess —/)).toBeVisible()
+  fireEvent.click(screen.getByText(/My linked checks/))
+  expect(screen.getByText('PAPER · DECLINE → PLAN')).toBeVisible()
+})

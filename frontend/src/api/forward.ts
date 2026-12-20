@@ -1,6 +1,7 @@
 import { getAuthJson } from './http'
 type Mean = number | null
 export interface Forecast {
+  conviction?: number | null
   entry: number
   session: string
   regime: string
@@ -25,7 +26,34 @@ export interface EvidenceHealth {
   retryWindow: number
   overdue: number
 }
+export interface AiStudy {
+  bands: {
+    rating: number
+    count: number
+    positive: number
+    mean: number
+    stressed: number
+    delta: number
+  }[]
+  states: Record<string, number>
+  comparable: number
+  passedWins: number
+  avoidedLosses: number
+  immediate: Mean
+  delayed: Mean
+  immediateStress: Mean
+  delayedStress: Mean
+}
 export interface ForwardReport {
+  paths?: {
+    verdict: string
+    route: string
+    mode: string
+    checks: number
+    allowed: number
+    opened: number
+    closed: number
+  }[]
   health?: EvidenceHealth
   symbol: string
   days: number
@@ -35,9 +63,19 @@ export interface ForwardReport {
   recent: {
     decisionId: number | null
     forecast: Forecast
-    outcome: { gap: boolean; failed: boolean | null; watchConfirmed: boolean | null } | null
+    outcome: {
+      recheck?: {
+        state: string
+        slots: number
+        result: { net: number; stressed: number } | null
+      } | null
+      gap: boolean
+      failed: boolean | null
+      watchConfirmed: boolean | null
+    } | null
   }[]
   groups: {
+    study?: AiStudy
     dimension: string
     label: string
     captured: number

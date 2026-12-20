@@ -33,7 +33,8 @@ class ForwardControllerTest {
                 List.of(),
                 List.of(),
                 new ForwardReport.Account(1, 0, 0, 0, 0, null, null, null, 0, 0),
-                new ForwardReport.Health(null, null, null, 0, 0, 0, 0, 0, 0)));
+                new ForwardReport.Health(null, null, null, 0, 0, 0, 0, 0, 0),
+                List.of()));
     mvc.perform(get(url + "&user=" + UUID.randomUUID()).principal(user::toString))
         .andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", "no-store"))

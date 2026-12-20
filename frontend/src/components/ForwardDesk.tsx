@@ -1,4 +1,4 @@
-import type { Audit } from '../api/forward'
+import type { Audit, AiStudy } from '../api/forward'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -117,6 +117,7 @@ export function Evidence({ report: r }: { report: ForwardReport }) {
             {g.captured} captured · {g.pending} pending · {g.gaps} gaps · <b>{g.paired} paired</b>
           </p>
           {g.audit && <Attribution audit={g.audit} />}
+          {g.study && <Study study={g.study} />}
           <p>
             Review minimum · {r.minPairs} pairs, {r.minChanges} changes and no outcome gaps. Net
             gains and drawdown checked at both costs.
@@ -174,6 +175,29 @@ export function Evidence({ report: r }: { report: ForwardReport }) {
         My paper closes ({a.closed}) · mean R<br />
         Recorded {fmt(a.paperR)} · net {fmt(a.netR)} · stressed {fmt(a.stressedR)}
       </p>
+      {r.paths && (
+        <details className="border-y border-slate-800 py-2">
+          <summary className="cursor-pointer text-cyan-200">My linked checks · all cohorts</summary>
+          <p>
+            Original verdict → direct or fired plan. Counts are checks, not unique opportunities.
+            Opened and closed count recorded orders only. Paper scores are separate.
+          </p>
+          {!r.paths.length && <p>No linked checks in this window.</p>}
+          {r.paths.map((p) => (
+            <div
+              key={[p.mode, p.route, p.verdict].join('-')}
+              className="border-t border-slate-800 py-1"
+            >
+              <b>
+                {p.mode} · {p.verdict} → {p.route}
+              </b>
+              <p>
+                {p.checks} checks · {p.allowed} allowed · {p.opened} opened · {p.closed} closed
+              </p>
+            </div>
+          ))}
+        </details>
+      )}
       <h3 className="font-semibold text-slate-100">Recent captures · all cohorts</h3>
       {!r.recent.length && <p>Awaiting first capture.</p>}
       {r.recent.map(({ forecast: f, outcome: o, decisionId }) => (
@@ -191,6 +215,13 @@ export function Evidence({ report: r }: { report: ForwardReport }) {
                     : 'Scored'}
           </summary>
           <ForecastLine f={f} />
+          {f.conviction != null && <p>Frozen conviction · {f.conviction}/5</p>}
+          {o?.recheck && (
+            <p>
+              Shadow reassessment · {o.recheck.state} · {o.recheck.slots} intervals ·{' '}
+              {fmt(o.recheck.result?.net ?? null)} net pts
+            </p>
+          )}
           {decisionId != null && (
             <Link className="underline" to={'/insights/' + decisionId}>
               Open decision #{decisionId}
@@ -329,6 +360,56 @@ export function HealthStrip({
         Market closed includes recorded pauses. Counts describe past captures. Pair count alone
         cannot qualify a strategy.
       </p>
+    </section>
+  )
+}
+
+export function Study({ study: s }: { study: AiStudy }) {
+  return (
+    <section className="space-y-2">
+      <details>
+        <summary className="cursor-pointer text-cyan-200">Conviction and net outcomes</summary>
+        <p>
+          Scored directional reads. Ratings are ordinal. Positive counts use simulated net points.
+        </p>
+        {!s.bands.length && <p>No scored directional reads.</p>}
+        {s.bands.map((b) => (
+          <div key={b.rating} className="border-t border-slate-800 py-1">
+            <strong>
+              {b.rating ? b.rating + '/5' : 'Unrated'} · {b.positive}/{b.count} positive
+            </strong>
+            <p>
+              Mean {fmt(b.mean)} pts · 1.5× {fmt(b.stressed)} · vs Technical {fmt(b.delta)}
+            </p>
+          </div>
+        ))}
+      </details>
+      <details>
+        <summary className="cursor-pointer text-cyan-200">
+          Declined sweeps · 15m reassessment
+        </summary>
+        <p>
+          Wait up to three slots for a recorded aligned verdict. Stop on invalidation, opposition or
+          an exhausted move. Same one-hour exit. Shadow only.
+        </p>
+        <p>
+          {Object.entries(s.states)
+            .map(([key, count]) => key + ' ' + count)
+            .join(' · ') || 'No scored declines on sweeps.'}
+        </p>
+        <p>
+          Comparable {s.comparable} · {s.passedWins} positive and {s.avoidedLosses} negative
+          immediate outcomes. Legacy and gap rows excluded. Unread means no later verdict.
+        </p>
+        <p>Mean net points · normal / 1.5× costs</p>
+        <p>
+          Immediate {fmt(s.immediate)} / {fmt(s.immediateStress)}
+          <br />
+          Reassess {fmt(s.delayed)} / {fmt(s.delayedStress)}
+          <br />
+          Stay flat 0 / 0
+        </p>
+      </details>
     </section>
   )
 }
