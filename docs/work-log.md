@@ -10,7 +10,7 @@ ChatGPT · docs/readiness-ijl · M integrated validation · no ADR or migration 
 
 ## In progress · N7 audit durability
 
-ChatGPT · backend/atomic-reconciliation · atomic state and event persistence · no new ADR or migration · in progress.
+ChatGPT · backend/atomic-reconciliation · atomic state and event persistence · no new ADR or migration · open (PR #228).
 
 ## Completed #192–194
 
