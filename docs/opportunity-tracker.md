@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## N1–N6 · Prospective ranking · HOLD
+
+ADR 0108 and V61 freeze a role choice before entry, compare against sweep on identical windows and isolate account paper outcomes. No retrospective scoring of unranked observations. Hold until covered windows, sufficient changes, paper validation and independent study.
+
 ## Rolling review · observation only
 
 ADR 0107 extends the forward report with role and regime drift, matched recovery and account-scoped timing. Keep promotion on HOLD pending prospective evidence.

@@ -36,7 +36,8 @@ class ForwardControllerTest {
                 new ForwardReport.Health(null, null, null, 0, 0, 0, 0, 0, 0),
                 List.of(),
                 new ai.tradepilot.backtest.forward.RollingReview(1, 2, 3, 1, 0, 0, List.of()),
-                List.of()));
+                List.of(),
+                null));
     mvc.perform(get(url + "&user=" + UUID.randomUUID()).principal(user::toString))
         .andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", "no-store"))

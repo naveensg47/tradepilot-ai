@@ -67,6 +67,11 @@ class ForwardEvidenceIT {
     db.sql("UPDATE analysis_run SET ai_judgement=NULL WHERE symbol='TESTV'").update();
     collector.capture("TESTV", closed.plusSeconds(60));
     var f = reports.report(UUID.randomUUID(), "TESTV", 7).recent().getFirst().forecast();
+    assertThat(
+            db.sql("SELECT selection->>'version' FROM forward_evidence WHERE symbol='TESTV'")
+                .query(String.class)
+                .single())
+        .isEqualTo("1");
     assertThat(f.ai()).isEqualTo(1);
     assertThat(f.conviction()).isEqualTo(4);
     assertThat(reports.report(UUID.randomUUID(), "TESTV", 7).health().lastVerdict()).isNotNull();
@@ -131,6 +136,21 @@ class ForwardEvidenceIT {
     assertThat(report.timing().getFirst().decisionFill()).isZero();
     assertThat(report.timing().getFirst().paperClosed()).isOne();
     assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).timing()).isEmpty();
+    assertThat(report.shadow().legacy()).isOne();
+    assertThat(report.shadow().paper().eligible()).isZero();
+    db.sql(
+            "UPDATE forward_evidence SET selection=jsonb_build_object('version',1,'entry',snapshot->'entry','expires',snapshot->'entry','regime','RANGING','ranked','[]'::jsonb,'choice','SWEEP','side',1) WHERE symbol='FWIT'")
+        .update();
+    db.sql("UPDATE signal SET activated_at=?,closed_at=? WHERE analysis_run_id=?")
+        .params(Timestamp.from(entry), Timestamp.from(entry.plusSeconds(600)), id)
+        .update();
+    db.sql("UPDATE pre_trade_check SET checked_at=? WHERE decision_id=?")
+        .params(Timestamp.from(entry), id)
+        .update();
+    var matched = reports.report(owner, "FWIT", 7).shadow().paper();
+    assertThat(matched.matched()).isOne();
+    assertThat(matched.filteredR()).isEqualTo(matched.baselineR());
+    assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).shadow().paper().eligible()).isZero();
     assertThat(report.paths()).hasSize(1);
     assertThat(report.paths().getFirst().allowed()).isOne();
     assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).paths()).isEmpty();
