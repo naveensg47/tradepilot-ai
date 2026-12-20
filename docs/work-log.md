@@ -52,7 +52,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/context-paths · offline movement, timeframe and structure replay · ADR 0100, V58 unused · in progress.
+ChatGPT · backend/context-paths · offline movement, timeframe and structure replay · ADR 0100, V58 unused · open (PR #203).
 
 ### Completed watch
 
