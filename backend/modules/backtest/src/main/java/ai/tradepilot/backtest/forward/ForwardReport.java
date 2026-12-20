@@ -18,7 +18,8 @@ public record ForwardReport(
     Health health,
     List<Path> paths,
     RollingReview rolling,
-    List<Timing> timing) {
+    List<Timing> timing,
+    ShadowReview shadow) {
   public record Timing(
       String route,
       String mode,

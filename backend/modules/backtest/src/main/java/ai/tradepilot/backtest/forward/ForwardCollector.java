@@ -151,8 +151,8 @@ public class ForwardCollector {
     }
     db.sql(
             """
-            INSERT INTO forward_evidence(symbol,entry_at,decision_id,snapshot)
-            SELECT ?,?,?,CAST(? AS jsonb) WHERE clock_timestamp()>=? AND clock_timestamp()<?
+            INSERT INTO forward_evidence(symbol,entry_at,decision_id,snapshot,selection)
+            SELECT ?,?,?,CAST(? AS jsonb),CAST(? AS jsonb) WHERE clock_timestamp()>=? AND clock_timestamp()<?
             ON CONFLICT DO NOTHING
             """)
         .params(
@@ -160,6 +160,7 @@ public class ForwardCollector {
             Timestamp.from(entry),
             read.id(),
             json.writeValueAsString(s),
+            json.writeValueAsString(ShadowSelection.capture(db, symbol, now, s)),
             Timestamp.from(closed),
             Timestamp.from(entry))
         .update();

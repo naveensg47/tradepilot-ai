@@ -46,7 +46,7 @@ public class ForwardReports {
         db.sql(
                 """
                 SELECT f.decision_id,f.snapshot,f.outcome,f.captured_at,
-                a.id IS NOT NULL linked,a.skip_reason='MARKET_CLOSED' closed
+                a.id IS NOT NULL linked,a.skip_reason='MARKET_CLOSED' closed,f.selection
                 FROM forward_evidence f LEFT JOIN analysis_run a ON a.id=f.decision_id
                 AND a.symbol=f.symbol AND a.timeframe='5m'
                 AND a.candle_open_time=f.entry_at-interval '10 minutes'
@@ -63,7 +63,10 @@ public class ForwardReports {
                             : json.readValue(r.getString(3), Outcome.class)),
                     r.getTimestamp(4).toInstant().getEpochSecond(),
                     r.getBoolean(5),
-                    r.getBoolean(6)))
+                    r.getBoolean(6),
+                    r.getString(7) == null
+                        ? null
+                        : json.readValue(r.getString(7), ShadowSelection.class)))
             .list();
     var rows = samples.stream().map(Sample::row).toList();
     List<Group> groups = new ArrayList<>();
@@ -82,6 +85,15 @@ public class ForwardReports {
                   ForwardReport.aggregate(dim, k, v, minPairs, minChanges, now.getEpochSecond())));
     }
     var recent = rows.reversed().stream().limit(80).toList();
+    var rolling = RollingReview.calculate(rows, now.getEpochSecond(), days);
+    var review =
+        ShadowReview.build(
+            samples.stream().map(x -> new ShadowReview.Input(x.row(), x.selection())).toList(),
+            rolling,
+            now.getEpochSecond(),
+            minPairs,
+            minChanges,
+            paper(user, symbol, since, Timestamp.from(now)));
     return new ForwardReport(
         symbol,
         days,
@@ -93,8 +105,63 @@ public class ForwardReports {
         account(user, symbol, since),
         health(samples, symbol, now),
         paths(user, symbol, since, now),
-        RollingReview.calculate(rows, now.getEpochSecond(), days),
-        timing(user, symbol, since, Timestamp.from(now)));
+        rolling,
+        timing(user, symbol, since, Timestamp.from(now)),
+        review);
+  }
+
+  private ShadowReview.Paper paper(UUID user, String symbol, Timestamp since, Timestamp now) {
+    record Match(Check check, boolean keep) {}
+    var matches =
+        db.sql(
+                """
+                SELECT s.result_r::float8,s.risk_per_unit,s.direction,s.entry_price,s.exit_price,s.activated_at,s.closed_at,
+                f.selection->>'choice' IN ('SWEEP','BREAKOUT') AND (f.selection->>'side')::int=CASE WHEN s.direction='LONG' THEN 1 ELSE -1 END
+                FROM forward_evidence f JOIN analysis_run a ON a.id=f.decision_id AND a.symbol=f.symbol
+                AND a.timeframe='5m' AND a.candle_open_time=f.entry_at-interval '10 minutes'
+                JOIN signal s ON s.analysis_run_id=a.id AND s.symbol=f.symbol AND s.timeframe='5m'
+                WHERE f.symbol=? AND f.captured_at>=? AND f.selection->>'version'='1'
+                AND s.activated_at>=f.entry_at AND s.activated_at<f.entry_at+interval '5 minutes'
+                AND s.closed_at BETWEEN s.activated_at AND ? AND s.status IN ('STOPPED','TARGET_HIT','TIMED_OUT')
+                AND s.result_r IS NOT NULL AND s.risk_per_unit>0 AND s.exit_price>0
+                AND EXISTS(SELECT 1 FROM pre_trade_check c WHERE c.decision_id=a.id AND c.user_id=?
+                AND c.allowed AND c.trading_mode='PAPER' AND c.checked_at<=s.activated_at)
+                """)
+            .params(symbol, since, now, user)
+            .query((r, i) ->
+                new Match(
+                    new Check(
+                        true,
+                        false,
+                        false,
+                        r.getDouble(1),
+                        r.getDouble(2),
+                        "LONG".equals(r.getString(3)) ? 1 : -1,
+                        r.getDouble(4),
+                        r.getDouble(5),
+                        r.getTimestamp(6),
+                        r.getTimestamp(7)),
+                    r.getBoolean(8)))
+            .list();
+    var costs = ForwardModel.costs(symbol);
+    int kept = 0;
+    double all = 0, filtered = 0, stress = 0;
+    for (var m : matches) {
+      double net = m.check().net(costs);
+      all += net;
+      if (m.keep()) {
+        kept++;
+        filtered += net;
+        stress += m.check().net(costs.stressed(1.5));
+      }
+    }
+    int n = matches.size();
+    return new ShadowReview.Paper(
+        n,
+        kept,
+        ForwardReport.mean(all, n),
+        ForwardReport.mean(filtered, n),
+        ForwardReport.mean(stress, n));
   }
 
   private List<ForwardReport.Timing> timing(
@@ -192,7 +259,8 @@ FROM checks GROUP BY 1,2,3 ORDER BY 1,2,3;
         .list();
   }
 
-  private record Sample(Observation row, long captured, boolean linked, boolean closed) {}
+  private record Sample(
+      Observation row, long captured, boolean linked, boolean closed, ShadowSelection selection) {}
 
   private ForwardReport.Health health(List<Sample> samples, String symbol, Instant now) {
     Long lastBar =

@@ -63,10 +63,29 @@ class ForwardEvidenceIT {
             """)
         .params(Timestamp.from(closed.minusSeconds(300)), Timestamp.from(closed))
         .update();
+    db.sql("UPDATE analysis_run SET regime='RANGING' WHERE symbol='TESTV'").update();
+    db.sql(
+            """
+            WITH slots AS (SELECT ?::timestamptz cutoff)
+            INSERT INTO forward_evidence(symbol,entry_at,captured_at,snapshot,outcome,resolved_at)
+            SELECT 'TESTV',cutoff-i*interval '1 day',cutoff-i*interval '1 day'-interval '1 minute',
+            '{"version":1,"regime":"RANGING","sweep":1}'::jsonb,
+            '{"gap":false,"technical":{"stressed":2}}'::jsonb,
+            cutoff+CASE WHEN i=10 THEN interval '1 day' ELSE interval '-1 day' END
+            FROM slots,generate_series(10,11) i
+            """)
+        .param(Timestamp.from(closed))
+        .update();
     collector.capture("TESTV", closed.plusSeconds(30));
     db.sql("UPDATE analysis_run SET ai_judgement=NULL WHERE symbol='TESTV'").update();
     collector.capture("TESTV", closed.plusSeconds(60));
     var f = reports.report(UUID.randomUUID(), "TESTV", 7).recent().getFirst().forecast();
+    assertThat(
+            db.sql(
+                    "SELECT selection->'ranked'->0->>'samples' FROM forward_evidence WHERE symbol='TESTV' AND selection IS NOT NULL")
+                .query(String.class)
+                .single())
+        .isEqualTo("1");
     assertThat(f.ai()).isEqualTo(1);
     assertThat(f.conviction()).isEqualTo(4);
     assertThat(reports.report(UUID.randomUUID(), "TESTV", 7).health().lastVerdict()).isNotNull();
@@ -131,6 +150,21 @@ class ForwardEvidenceIT {
     assertThat(report.timing().getFirst().decisionFill()).isZero();
     assertThat(report.timing().getFirst().paperClosed()).isOne();
     assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).timing()).isEmpty();
+    assertThat(report.shadow().legacy()).isOne();
+    assertThat(report.shadow().paper().eligible()).isZero();
+    db.sql(
+            "UPDATE forward_evidence SET selection=jsonb_build_object('version',1,'entry',snapshot->'entry','expires',snapshot->'entry','regime','RANGING','high',102,'low',98,'target',10,'ranked','[]'::jsonb,'choice','SWEEP','side',1) WHERE symbol='FWIT'")
+        .update();
+    db.sql("UPDATE signal SET activated_at=?,closed_at=? WHERE analysis_run_id=?")
+        .params(Timestamp.from(entry), Timestamp.from(entry.plusSeconds(600)), id)
+        .update();
+    db.sql("UPDATE pre_trade_check SET checked_at=? WHERE decision_id=?")
+        .params(Timestamp.from(entry), id)
+        .update();
+    var matched = reports.report(owner, "FWIT", 7).shadow().paper();
+    assertThat(matched.matched()).isOne();
+    assertThat(matched.filteredR()).isEqualTo(matched.baselineR());
+    assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).shadow().paper().eligible()).isZero();
     assertThat(report.paths()).hasSize(1);
     assertThat(report.paths().getFirst().allowed()).isOne();
     assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).paths()).isEmpty();

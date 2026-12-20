@@ -10,7 +10,7 @@ ChatGPT · docs/readiness-ijl · M integrated validation · no ADR or migration 
 
 ## In progress · N7 audit durability
 
-ChatGPT · backend/atomic-reconciliation · atomic state and event persistence · no new ADR or migration · open (PR #228).
+ChatGPT · backend/atomic-reconciliation · atomic state and event persistence · no new ADR or migration · merged (PR #228).
 
 ## Completed #192–194
 
@@ -123,8 +123,8 @@ Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0108 |
-| Flyway migration | V61 |
+| ADR | 0109 |
+| Flyway migration | V62 |
 
 _Checked against master 640fbf1. Latest ADR 0104 and migration V60. V47–V59 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
@@ -132,7 +132,11 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/restart-drill · N7 isolated application restart and stability checks · no ADR or migration · open (PR #229).
+ChatGPT · backend/shadow-selection · N1–N6 paper research and selection · ADR 0108, V61 · open (PR #230).
+
+### Completed N7
+
+ChatGPT · backend/restart-drill · N7 isolated application restart and stability checks · no ADR or migration · merged (PR #229).
 
 ### Completed forward monitor
 
