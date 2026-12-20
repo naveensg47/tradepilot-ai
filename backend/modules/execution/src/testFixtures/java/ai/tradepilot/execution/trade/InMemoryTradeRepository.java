@@ -11,6 +11,11 @@ import java.util.UUID;
 
 /** {@link TradeRepository} kept in memory, for tests. */
 public class InMemoryTradeRepository implements TradeRepository {
+  @Override
+  public void updateWithEvent(ManagedTrade trade, TradeEventType type, String detail, Instant at) {
+    update(trade);
+    appendEvent(trade.id(), type, detail, at);
+  }
 
   /** Stored trades by id. */
   public final Map<Long, ManagedTrade> trades = new LinkedHashMap<>();

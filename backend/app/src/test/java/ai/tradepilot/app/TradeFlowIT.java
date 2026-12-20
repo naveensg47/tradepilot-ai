@@ -103,8 +103,13 @@ class TradeFlowIT {
             .sized(50, new BigDecimal("0.001"), new BigDecimal("50"), new BigDecimal("10000"), now)
             .withExchangeOrderId(777, now)
             .opened(50, new BigDecimal("96000"), now);
-    trades.update(open);
-    trades.appendEvent(saved.id(), TradeEventType.FILLED, "Entry filled", now);
+    // The event detail is NOT NULL. Force the second statement to fail after the state write.
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> trades.updateWithEvent(open, TradeEventType.FILLED, null, now))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    assertThat(trades.find(saved.id()).orElseThrow().status()).isEqualTo(TradeStatus.PLACING);
+    assertThat(trades.events(saved.id())).isEmpty();
+    trades.updateWithEvent(open, TradeEventType.FILLED, "Entry filled", now);
     trades.update(
         open.closed(
             new BigDecimal("94990"),
