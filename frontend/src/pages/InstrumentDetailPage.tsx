@@ -1,3 +1,5 @@
+import { ExecutionStrip } from '../components/ExecutionStrip'
+import { positionQuote } from '../lib/positionQuote'
 import { ForwardDesk } from '../components/ForwardDesk'
 import { DecisionReview, Thesis } from '../components/DecisionReview'
 import { OpportunityHistory } from '../components/OpportunityHistory'
@@ -73,7 +75,8 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
     time: number
     frame: Parameters<typeof bucketStart>[1]
   }>()
-  const { book } = useSharedLivePrices()
+  const live = useSharedLivePrices()
+  const { book } = live
   const tickSize = useInstruments()[symbol]?.tickSize
   const ticker = book[symbol]?.ticker
   const [timeframe, setTimeframe] = useChartTimeframe()
@@ -149,12 +152,19 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
     [readyTrades.data, plansUnavailable, planClock],
   )
   const latestSignal = list.find((d) => d.outcome === 'SIGNAL')
+  const recentSteps =
+    !liveTradeSteps.isError &&
+    liveTradeSteps.data?.trade?.id === liveTrade?.id &&
+    tradeClock - liveTradeSteps.dataUpdatedAt <= 2 * LIVE_TRADE_POLL_MS &&
+    liveTradeSteps.dataUpdatedAt <= tradeClock + 1000
+      ? liveTradeSteps.data?.events
+      : undefined
   const markers = useMemo(
     () => [
       ...decisionMarkers(list, timeframe, showSkipped),
-      ...(liveTrade ? liveTradeNotes(liveTradeSteps.data?.events ?? [], timeframe) : []),
+      ...(liveTrade ? liveTradeNotes(recentSteps ?? [], timeframe) : []),
     ],
-    [list, timeframe, showSkipped, liveTrade, liveTradeSteps.data],
+    [list, timeframe, showSkipped, liveTrade, recentSteps],
   )
   const analysis = useMutation({
     mutationFn: () => analyseNow(symbol),
@@ -302,6 +312,13 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
             </p>
           )}
           {loading && <p className="px-3 pt-2 text-sm text-slate-400">Loading candles…</p>}
+          {liveTrade && (
+            <ExecutionStrip
+              trade={liveTrade}
+              tick={tickSize}
+              last={positionQuote(live, symbol, tradeClock, liveTrade.openedAt)}
+            />
+          )}
           <div className="p-2">
             <CandleChart
               onInspect={(time) => {
