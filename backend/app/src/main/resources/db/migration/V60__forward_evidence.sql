@@ -13,3 +13,4 @@ CREATE TABLE forward_evidence (
  CHECK (resolved_at IS NULL OR resolved_at >= entry_at + interval '1 hour')
 );
 CREATE INDEX forward_pending ON forward_evidence(entry_at) WHERE outcome IS NULL;
+COMMENT ON TABLE forward_evidence IS 'Why: Preserve predictions before entry for prospective comparisons without hindsight or execution effects.';
