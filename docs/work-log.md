@@ -54,6 +54,12 @@ ChatGPT · backend/candidate-quality · isolated pre-risk selection · ADR 0098,
 
 Instrument replay (ADR 0096, V54 unused) and decision timing merged on master c3a8bfe. Combined checks passed 451 backend and 321 frontend tests and reproduced ten replay files.
 
+### Active paper analysis
+
+ChatGPT · backend/paper-exit-evidence · tools/paper-evidence only · no ADR or migration · open (PR #198).
+
+Local integration #195–198 at 626bc0dc04f4d20732025b8109473469d4d20a84 on 542f3fc before this status update passed 489 backend tests, 325 frontend tests and production build, five Python tests and both isolated PostgreSQL suites. No visual sign-off or real paper performance evidence.
+
 ### Local integration on 19 December
 
 PRs #174–178 combined locally at cd320d2b4b2c438b2006523916b1a1ad05ea1dcd on master 0d1bc7fd739f4a0d1df0d388dfdd7a3dd66a804f before this documentation update. Offline Gradle build reran all 113 tasks, with 1,078 tests and zero failures, errors or skips. Frontend npm run check passed 313 tests and built successfully. Disposable PostgreSQL gate fixture and two Python AI diagnostics tests passed. No live or testnet orders. No promotion of the unproven qualification experiment.
