@@ -58,7 +58,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/decision-roles · private role comparison and fixtures · no new ADR or migration · in progress.
+ChatGPT · backend/decision-roles · private role comparison and fixtures · no new ADR or migration · open (PR #206).
 
 ### Completed context paths
 
