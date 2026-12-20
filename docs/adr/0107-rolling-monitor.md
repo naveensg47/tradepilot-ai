@@ -1,0 +1,9 @@
+# 0107 · In-application rolling review
+
+Proposed. Extend the authenticated no-store forward report with descriptive diagnostics from ADR 0106. No new persistence. Never read private operator journals or infer approval from rolling observations. Keep sealed studies, independent hourly checks and switching decisions offline.
+
+Use equal five-minute entry grids within the selected capture interval. Round down to the last five-minute boundary. Exclude the latest hour and leave an hour between periods to prevent shared outcome bars across the boundary. Allow two extra slots for boundary rounding and capture before entry. Count resolved v1 rows without gaps and expose the expected grid. Within each half observations overlap. Missing coverage and changing participation can bias comparisons.
+
+Compare base and stressed points per observation, including flat results. Flag lower base means only at 30 or more observations per side. Report technical on all observations and separately on available AI pairs. Directional AI excludes flat verdicts. Quality and verdict breakdowns use sweep outcomes and frozen research targets. Compare delayed results only with their matching immediate entries. All-regime totals and regime breakdowns overlap.
+
+Account timing follows the source decision through direct or original fired-plan checks, including wait for trigger. Match source symbol, timeframe and candle, scope checks and orders to the principal. Paper activation and exchange open are separate proxies. Use the first open per check and group by route, mode and outcome. The 60-second boundary describes check-to-open delay only. Entry time selects timing cohorts, unlike capture time for the legacy path summary. Repeated checks may describe one opportunity. No causal or performance inference, strategy changes or execution commands.

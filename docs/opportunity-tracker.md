@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## Rolling review · observation only
+
+ADR 0107 extends the forward report with role and regime drift, matched recovery and account-scoped timing. Keep promotion on HOLD pending prospective evidence.
+
 ## I, J and L · HOLD
 
 [Prospective review](../tools/forward-review/README.md) pairs frozen roles, tests movement and recheck cohorts, and reports paper and exchange delay separately. No sealed forward win or approved switch. See ADR 0106.
