@@ -96,6 +96,10 @@ Gold and Bitcoin SCALP target points already default to 10 and 200 in applicatio
 
 Current chase distance alone does not check remaining reward. [ShadowEntryWindow](shadow-entry-window.md), ReadyTradeView and ReadyTradeController now compute a shadow limit using the active style. Signal and API checks passed. Read-only output and offline decision logic only. Live decisions, execution, risk and UI unchanged. Account clearance and fill simulation remain separate. No validated performance gain.
 
+## Decision attribution in Evidence
+
+Expand the AI comparison under any cohort to compare scored technical sweeps against AI declines, opposing decisions and other outcomes. Capture gaps appear only on the overall view. Requires #210 for diagnostics. Existing reports render without the new section. No change to live orders, risk or settings.
+
 ## Instrument terminal · review
 
 The instrument chart opens Compare using the selected candle bucket and up to 200 loaded reads. Compare shows recorded explanations, original levels, invalidation and paper status. Live watch keeps source thesis separate from current reads. Manage position retains the existing confirmation flow.

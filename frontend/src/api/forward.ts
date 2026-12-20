@@ -32,6 +32,7 @@ export interface ForwardReport {
     pending: number
     gaps: number
     paired: number
+    audit?: Audit
     watched: number
     confirmed: number
     watchScored: number
@@ -71,4 +72,23 @@ export function fetchForward(symbol: string, days: number) {
   return getAuthJson<ForwardReport>(
     `/api/v1/reports/forward?symbol=${encodeURIComponent(symbol)}&days=${days}`,
   )
+}
+
+export interface Audit {
+  lastEntry: number | null
+  missingSlots: number | null
+  overdue: number
+  absent: number
+  declines: number
+  directional: number
+  comparisons: {
+    kind: string
+    count: number
+    profitableTechnical: number
+    losingTechnical: number
+    technicalMean: number
+    aiMean: number
+    delta: number
+    stressedDelta: number
+  }[]
 }

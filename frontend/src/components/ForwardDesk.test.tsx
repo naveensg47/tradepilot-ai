@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { it, expect } from 'vitest'
-import { Evidence, ForecastLine } from './ForwardDesk'
+import { Attribution, Evidence, ForecastLine } from './ForwardDesk'
 import type { Forecast, ForwardReport } from '../api/forward'
 
 const f: Forecast = {
@@ -79,4 +79,36 @@ it('changes cohorts without filtering private totals or treating a gap as scored
   expect(screen.getByText('3 paired')).toBeInTheDocument()
   expect(screen.getByText(/7 accepted/)).toBeInTheDocument()
   expect(screen.getByText(/· Gap/)).toBeInTheDocument()
+})
+
+it('shows missing intervals separately from overdue observations and explains declined sweeps', () => {
+  render(
+    <Attribution
+      audit={{
+        lastEntry: 300,
+        missingSlots: 4,
+        overdue: 2,
+        absent: 3,
+        declines: 5,
+        directional: 1,
+        comparisons: [
+          {
+            kind: 'DECLINED',
+            count: 2,
+            profitableTechnical: 1,
+            losingTechnical: 1,
+            technicalMean: 1,
+            aiMean: 0,
+            delta: -1,
+            stressedDelta: 0.5,
+          },
+        ],
+      }}
+    />,
+  )
+  expect(screen.getByText(/4 uncaptured/)).toBeInTheDocument()
+  expect(screen.getByText(/2 unresolved/)).toBeInTheDocument()
+  fireEvent.click(screen.getByText(/Where did AI/))
+  expect(screen.getByText(/AI declined a sweep · 2/)).toBeVisible()
+  expect(screen.getByText(/AI minus Technical · -1.00 · 1.5× costs 0.50/)).toBeVisible()
 })
