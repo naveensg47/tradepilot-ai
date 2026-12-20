@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## Selection and entry feasibility · HOLD
+
+[ADR 0103 results](validation/entry-feasibility/README.md) compare room, next-open economics and both together. Only 27 of 11,642 normal-cost opportunities survived both checks. No policy qualified across periods. Offline only.
+
 ## Forward evidence · implemented
 
 [ADR 0102](adr/0102-forward-evidence.md) adds V60, a forward-only collector and authenticated rolling reviews. Capture, isolation, gap handling and role outcomes tested on synthetic records. Real prospective results start only after deployment.

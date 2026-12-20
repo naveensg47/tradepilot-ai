@@ -1,0 +1,8 @@
+# 0103 · Is the original opportunity still available?
+
+Freeze before replay on b72b976. Offline diagnostic, no Flyway number or deployment. Use ADR 0101 inputs, families, dates, fixed exits, simulator, normal and stressed costs. These periods have been inspected. No training or parameter search.
+
+1. Selection at the signal close. Use the preceding 24 complete hourly excursions as in ADR 0101. Require directional median at least target plus estimated friction and at least opposing median plus friction. Estimate two market fills and two taker fees at the signal close under the scenario.
+2. Feasibility at the next open. Require the estimated market fill strictly inside the original signal wick on the adverse side and inside the fixed stop and target anchored to the signal close. Require remaining reward after estimated round-trip friction to cover remaining risk including friction. Evaluate as a hypothetical open-price check, without looking at that bar's range. The simulator still uses its standard fill-relative exits. This is a selection test, not a new order model.
+3. Compare all, selection only, feasibility only and both on each resolved original trade. Count skipped signals as zero in per-opportunity returns. Show accepted and rejected net means, skipped winners and skipped losses. No summation across overlapping families or scenarios.
+4. Require at least 30 accepted and 30 rejected, positive retained mean, superior retained versus rejected and improvement per original opportunity in every period and cost scenario per symbol and family. Even a pass requires independent prospective evidence. No automatic promotion.
