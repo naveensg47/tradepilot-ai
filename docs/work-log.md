@@ -49,7 +49,7 @@ Against dfac2ce, #210 passed 155 backtest, 67 API and 3 PostgreSQL integration t
 
 ## E3 review
 
-ChatGPT · frontend/watch-lifecycle · waiting plan reassessment · no ADR or migration · in progress.
+ChatGPT · frontend/watch-lifecycle · waiting plan reassessment · no ADR or migration · open (PR #214).
 
 ## Completed position work
 
