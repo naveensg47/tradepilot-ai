@@ -1,3 +1,4 @@
+import { WorkspaceTitle, DeskLink } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { fetchPreTradeChecks, requestResume } from '../api/autopilotApi'
@@ -38,7 +39,10 @@ export function AutopilotPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight">Autopilot</h1>
+        <WorkspaceTitle title="Autopilot" area="Trading controls">
+          <DeskLink to="/review/risk">Risk center</DeskLink>
+          <DeskLink to="/settings/discipline">Discipline settings</DeskLink>
+        </WorkspaceTitle>
         <p className="text-sm text-slate-400">
           Whether your AI trader can trade now, how it did, and every call it made.
         </p>

@@ -1,3 +1,4 @@
+import { AssetMark } from '../components/AssetMark'
 import { ExecutionStrip } from '../components/ExecutionStrip'
 import { positionQuote } from '../lib/positionQuote'
 import { ForwardDesk } from '../components/ForwardDesk'
@@ -70,6 +71,7 @@ export function InstrumentDetailPage() {
   return <MarketWorkspace key={symbol} symbol={symbol} />
 }
 function MarketWorkspace({ symbol }: { symbol: string }) {
+  const [expanded, setExpanded] = useState(false)
   const [tab, setTab] = useState(0)
   const [inspection, setInspection] = useState<{
     time: number
@@ -79,6 +81,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
   const { book } = live
   const tickSize = useInstruments()[symbol]?.tickSize
   const ticker = book[symbol]?.ticker
+  const quoteTime = Date.parse(ticker?.timestamp ?? '')
   const [timeframe, setTimeframe] = useChartTimeframe()
   const [emas, setEmas] = useState<number[]>([20, 50])
   const [showVolume, setShowVolume] = useState(true)
@@ -229,8 +232,13 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
     )
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div
+      className="space-y-4 market-detail"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && expanded) setExpanded(false)
+      }}
+    >
+      <div className="workspace-title instrument-heading">
         <div>
           <p className="text-sm text-slate-400">
             <Link to="/markets" className="hover:underline">
@@ -238,12 +246,29 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
             </Link>{' '}
             › {instrumentName(symbol) ?? symbol}
           </p>
-          <h1 className="text-2xl font-bold">{symbol}</h1>
+          <div className="mt-1 flex items-center gap-3">
+            <AssetMark symbol={symbol} />
+            <h1>{symbol}</h1>
+          </div>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <span className="font-mono text-3xl tabular-nums" data-testid="detail-price">
-            {formatPriceToTick(ticker?.lastPrice ?? lastClose(bars), tickSize)}
-          </span>
+          <div className="text-right">
+            <span className="quote-number" data-testid="detail-price">
+              {formatPriceToTick(ticker?.lastPrice ?? lastClose(bars), tickSize)}
+            </span>
+            <p className="text-xs text-slate-400">
+              {ticker?.lastPrice == null
+                ? 'Candle close'
+                : ticker.stale ||
+                    !Number.isFinite(quoteTime) ||
+                    tradeClock - quoteTime > 15000 ||
+                    quoteTime > tradeClock + 1000 ||
+                    live.connection !== 'open' ||
+                    live.status?.state !== 'CONNECTED'
+                  ? 'Last quote · verify feed'
+                  : 'Quote · ' + formatAge(ticker.timestamp, tradeClock)}
+            </p>
+          </div>
           {latest && <RegimeBadge regime={latest.regime} />}
           <BigPictureBadge
             trend={analysis.data?.bigPicture?.overall ?? latest?.bigPicture}
@@ -281,10 +306,20 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
         </p>
       )}
 
-      <div className="grid min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className={'chart-layout ' + (expanded ? 'full-chart' : '')}>
         <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-3 py-2">
             <TimeframeTabs value={timeframe} onChange={setTimeframe} />
+            <button
+              type="button"
+              className="desk-link"
+              aria-pressed={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? 'Restore split view' : 'Expand chart'}
+            </button>
+          </div>
+          <div className="chart-tools">
             <div
               role="group"
               aria-label="Chart layers"
@@ -321,6 +356,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
           )}
           <div className="p-2">
             <CandleChart
+              heightClass={expanded ? 'h-[72vh]' : undefined}
               onInspect={(time) => {
                 setInspection({ time, frame: timeframe })
                 setTab(2)
@@ -347,9 +383,9 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
         <aside
           id="opportunity-workspace"
           aria-label="Opportunity workspace"
-          className="min-w-0 space-y-3 xl:max-h-[76vh] xl:overflow-y-auto xl:pr-1"
+          className="chart-inspector min-w-0 space-y-3"
         >
-          <div className="sticky top-0 z-10 flex rounded-lg border border-slate-800 bg-slate-950 p-1 text-sm">
+          <div className="inspector-tabs segments text-sm">
             {['Live watch', 'Plan history', 'Compare', 'Evidence'].map((title, index) => (
               <button
                 type="button"
@@ -496,7 +532,7 @@ function Chip({
 }) {
   return (
     <label
-      className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 select-none ${
+      className={`layer-switch flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 select-none ${
         checked
           ? 'border-slate-600 bg-slate-800 text-slate-100'
           : 'border-slate-800 text-slate-500 hover:text-slate-300'

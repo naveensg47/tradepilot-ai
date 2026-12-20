@@ -23,7 +23,7 @@ function errorText(error: unknown): string {
 export function SleepSettingsPage() {
   const sleep = useQuery({ queryKey: SLEEP_KEY, queryFn: fetchSleepMode, refetchInterval: 30_000 })
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="settings-layout">
       <h1 className="text-2xl font-bold">Settings · Sleep mode</h1>
       <SettingsTabs />
       {sleep.isPending && <p className="text-slate-400">Loading…</p>}

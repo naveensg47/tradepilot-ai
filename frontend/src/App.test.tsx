@@ -914,6 +914,11 @@ describe('App', () => {
       ),
     ).toBeInTheDocument()
     expect(await screen.findByText('AI call · 9.10 s')).toBeInTheDocument()
+    fireEvent.change(await screen.findByLabelText('Search decisions'), {
+      target: { value: 'unmatched-query' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(screen.getByLabelText('Search decisions')).toHaveValue('')
     // in the list card and in the panel
     expect(
       screen.getAllByText('Buying: the price dipped in a steady uptrend and buyers are back.'),
@@ -949,6 +954,11 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'BTCUSD' })).toBeInTheDocument()
     expect(await screen.findByText('+0.0100%')).toBeInTheDocument()
     expect(await screen.findByText('Stop-loss hit · lost $50.00')).toBeInTheDocument()
+    const expand = screen.getByRole('button', { name: 'Expand chart' })
+    fireEvent.click(expand)
+    expect(expand).toHaveAccessibleName('Restore split view')
+    fireEvent.keyDown(expand, { key: 'Escape' })
+    expect(expand).toHaveAccessibleName('Expand chart')
     fireEvent.click(screen.getByTestId('candle-chart'))
     expect(await screen.findByText(/No loaded read in candle/)).toBeInTheDocument()
     expect(screen.getByLabelText('Selected decision')).toBeInTheDocument()
@@ -1041,6 +1051,11 @@ describe('App', () => {
     expect(await screen.findByText('$4,974.25')).toBeInTheDocument()
     expect(screen.getByText('Stop-loss')).toBeInTheDocument()
     expect(screen.getAllByText('Sell').length).toBeGreaterThan(0)
+    fireEvent.change(screen.getByLabelText('Search finished trades'), {
+      target: { value: 'unmatched-query' },
+    })
+    expect(within(finished).queryByText('Stop-loss hit')).toBeNull()
+    expect(screen.getByText('Bitcoin · 4 contracts')).toBeVisible()
   })
 
   it('shows the trade manager plan and closes a trade after one confirming click', async () => {

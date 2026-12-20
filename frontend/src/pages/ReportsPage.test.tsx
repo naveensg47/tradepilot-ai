@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -269,6 +269,19 @@ describe('ReportsPage', () => {
     await userEvent.click(within(whatIfTabs).getByRole('tab', { name: '30 days' }))
     expect(fetch).toHaveBeenCalledWith(7)
     expect(fetch).toHaveBeenCalledWith(30)
+  })
+
+  it('inspects drawdown from the period peak using the slider', async () => {
+    vi.spyOn(api, 'fetchPerformance').mockResolvedValue(report)
+    vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
+    vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
+    renderPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Drawdown' }))
+    const slider = screen.getByRole('slider', { name: 'Inspect closed trade' })
+    expect(slider.getAttribute('aria-valuetext')).toMatch(/Trade #2.*−[$]10[.]00/)
+    fireEvent.change(slider, { target: { value: '0' } })
+    expect(slider.getAttribute('aria-valuetext')).toMatch(/Trade #1.*[$]0[.]00/)
   })
 
   it('shows the key numbers, discipline record and go-live checks', async () => {

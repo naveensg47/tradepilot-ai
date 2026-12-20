@@ -14,7 +14,13 @@ import { MapReplaySection } from '../components/MapReplaySection'
 import { OpportunityFunnelSection } from '../components/OpportunityFunnelSection'
 import { WhatIfSection } from '../components/WhatIfSection'
 import { formatSignedUsd, moneyTone } from '../lib/money'
-import { equityPath, headline, profitFactorLabel, streakLabel } from '../lib/reports'
+import {
+  periodDrawdown,
+  equityPath,
+  headline,
+  profitFactorLabel,
+  streakLabel,
+} from '../lib/reports'
 
 /** The period tabs. */
 const PERIODS: { value: ReportPeriod; label: string }[] = [
@@ -96,7 +102,7 @@ function Performance({ report }: { report: PerformanceReport }) {
         <span className={moneyTone(report.netPnl)}>{formatSignedUsd(report.netPnl)}</span>{' '}
         <span className="text-slate-300">{headline(report)}</span>
       </p>
-      <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <section aria-label="Key numbers" className="report-grid grid grid-cols-2 md:grid-cols-4">
         <Tile
           label="Win rate"
           value={report.winRatePct == null ? '–' : `${report.winRatePct.toFixed(1)}%`}
@@ -185,15 +191,56 @@ function Tile({
 function EquityCurve({ report }: { report: PerformanceReport }) {
   const width = 800
   const height = 160
-  const { path, zeroY } = equityPath(report.equityCurve, width, height)
-  const up = report.netPnl >= 0
+  const [drawdown, setDrawdown] = useState(false)
+  const [selected, setSelected] = useState<number | null>(null)
+  const points = drawdown ? periodDrawdown(report.equityCurve) : report.equityCurve
+  const last = points.length - 1
+  const index = Math.min(selected ?? last, last)
+  const point = points[index]
+  const x = (width * (index + 1)) / points.length
+  const { path, zeroY } = equityPath(points, width, height)
+  const up = !drawdown && report.netPnl >= 0
+  const caption =
+    index === -1
+      ? 'Period open · $0.00'
+      : 'Trade #' +
+        point.tradeId +
+        ' · ' +
+        new Date(point.at).toLocaleString() +
+        ' · ' +
+        formatSignedUsd(point.cumulativePnl)
   return (
-    <section
-      aria-label="Running result"
-      className="rounded-lg border border-slate-800 bg-slate-900 p-4"
-    >
-      <h2 className="mb-2 text-sm font-semibold text-slate-300">Running result, trade by trade</h2>
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full" preserveAspectRatio="none">
+    <section aria-label="Running result" className="surface curve-panel">
+      <div className="workspace-title">
+        <h2>Running result, trade by trade</h2>
+        <div className="segments">
+          <button aria-pressed={!drawdown} onClick={() => setDrawdown(false)}>
+            Net P&amp;L
+          </button>
+          <button aria-pressed={drawdown} onClick={() => setDrawdown(true)}>
+            Drawdown
+          </button>
+        </div>
+      </div>
+      <p className="text-xs text-slate-400">
+        {drawdown
+          ? 'Below the highest cumulative result in this period, starting at $0.'
+          : 'Cumulative result after fees.'}
+      </p>
+      <output>{caption}</output>
+      <svg
+        aria-hidden
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-40 w-full"
+        preserveAspectRatio="none"
+        onPointerMove={(e) => {
+          const box = e.currentTarget.getBoundingClientRect()
+          setSelected(
+            Math.max(-1, Math.round(((e.clientX - box.left) / box.width) * points.length) - 1),
+          )
+        }}
+      >
+        <line x1={x} x2={x} y1={0} y2={height} stroke="#aabaff" />
         <line x1={0} x2={width} y1={zeroY} y2={zeroY} stroke="#475569" strokeDasharray="4 4" />
         <path
           d={path}
@@ -203,6 +250,15 @@ function EquityCurve({ report }: { report: PerformanceReport }) {
           vectorEffect="non-scaling-stroke"
         />
       </svg>
+      <input
+        type="range"
+        aria-label="Inspect closed trade"
+        aria-valuetext={caption}
+        min={-1}
+        max={last}
+        value={index}
+        onChange={(e) => setSelected(Number(e.target.value))}
+      />
     </section>
   )
 }

@@ -41,7 +41,7 @@ function errorText(error: unknown, fallback: string): string {
 export function SignalSettingsPage() {
   const styles = useQuery({ queryKey: STYLES_KEY, queryFn: fetchTradingStyles })
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="settings-layout">
       <h1 className="text-2xl font-bold">Settings · Signals</h1>
       <SettingsTabs />
       {styles.isPending && <p className="text-slate-400">Loading…</p>}

@@ -1,3 +1,5 @@
+import { AssetMark } from '../components/AssetMark'
+import { WorkspaceTitle, DeskLink } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
@@ -53,7 +55,10 @@ const RESULT_CLASS = { gain: 'text-emerald-300', loss: 'text-rose-300', neutral:
 export function PositionsPage() {
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Trades</h1>
+      <WorkspaceTitle title="Trades" area="Execution">
+        <DeskLink to="/review/risk">Risk center</DeskLink>
+        <DeskLink to="/review/journal">Trade journal</DeskLink>
+      </WorkspaceTitle>
       <TradesSection />
       <OnDeltaSection />
     </div>
@@ -61,7 +66,12 @@ export function PositionsPage() {
 }
 
 /** Statuses that are still running: waiting for the entry, or open. */
-const RUNNING: ReadonlySet<Trade['status']> = new Set(['WAITING_FOR_ENTRY', 'OPEN', 'PLACING'])
+const RUNNING: ReadonlySet<Trade['status']> = new Set([
+  'WAITING_FOR_ENTRY',
+  'OPEN',
+  'PLACING',
+  'UNCONFIRMED',
+])
 
 /**
  * The autopilot's real trades (ADR-0042 layout): totals of the finished ones, then the trades
@@ -146,6 +156,14 @@ function Totals({ trades, running }: { trades: readonly Trade[]; running: number
 function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number }) {
   const instruments = useInstruments()
   const [open, setOpen] = useState<number | null>(null)
+  const [filter, setFilter] = useState('')
+  const query = filter.trim().toLowerCase()
+  const visible = trades.filter((t) =>
+    [t.symbol, assetName(t.symbol), '#' + t.id, t.direction, TRADE_STATUS_LABELS[t.status]]
+      .join(' ')
+      .toLowerCase()
+      .includes(query),
+  )
   const ids = trades.map((t) => t.id)
   const notes = useQuery({
     queryKey: [...TRADE_NOTES_KEY, ids],
@@ -154,7 +172,22 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
   const noteFor = (id: number) => notes.data?.find((n) => n.tradeId === id)
   return (
     <div className="space-y-2">
-      <h2 className="text-lg font-semibold">Finished</h2>
+      <div className="workspace-title">
+        <h2 className="text-lg font-semibold">Finished</h2>
+        <input
+          type="search"
+          className="desk-search"
+          aria-label="Search finished trades"
+          placeholder="Market, direction, ID or status"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+      </div>
+      {query && (
+        <p role="status">
+          {visible.length} of {trades.length} finished trades
+        </p>
+      )}
       <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
         <table className="w-full text-sm whitespace-nowrap tabular-nums">
           <thead className="text-left text-xs text-slate-400">
@@ -170,7 +203,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
             </tr>
           </thead>
           <tbody>
-            {trades.map((t) => {
+            {visible.map((t) => {
               const tick = instruments[t.symbol]?.tickSize
               const points = closedPoints(t)
               const money = finishedMoney(t)
@@ -271,8 +304,14 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
   const result = tradeResult(trade)
   const plan = planLine(trade, now)
   return (
-    <li className="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-sm">
+    <li className="surface position-ticket text-sm">
+      {trade.status === 'UNCONFIRMED' && (
+        <p className="mb-3 text-amber-200">
+          Verify this order on the exchange before taking further action.
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
+        <AssetMark symbol={trade.symbol} />
         <SideBadge sell={trade.direction === 'SHORT'} />
         <Link to={`/markets/${trade.symbol}`} className="font-medium hover:underline">
           {assetName(trade.symbol)} · {contractsLine(trade)}

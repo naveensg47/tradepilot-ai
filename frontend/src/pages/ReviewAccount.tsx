@@ -30,10 +30,11 @@ export function Journal() {
     return <p>{q.error ? 'Trade history unavailable' : 'Loading trade history…'}</p>
   const closed = q.data.filter((t) => t.status === 'CLOSED')
   const trade = closed.find((t) => t.id === id) ?? closed[0]
+  const index = closed.indexOf(trade)
   if (!trade) return <p>No closed trades in the last 100 records.</p>
   return (
     <div className="space-y-3">
-      <div className="desk">
+      <div className="desk journal-picker">
         <label>
           Closed trade · last 100 records{' '}
           <select value={trade.id} onChange={(e) => setId(Number(e.target.value))}>
@@ -45,6 +46,25 @@ export function Journal() {
             ))}
           </select>
         </label>
+        <div className="workspace-actions">
+          <button
+            className="desk-link"
+            disabled={index === 0}
+            onClick={() => setId(closed[index - 1].id)}
+          >
+            Previous
+          </button>
+          <span aria-live="polite">
+            {index + 1} / {closed.length}
+          </span>
+          <button
+            className="desk-link"
+            disabled={index === closed.length - 1}
+            onClick={() => setId(closed[index + 1].id)}
+          >
+            Next
+          </button>
+        </div>
       </div>
       <ReviewTrade key={trade.id} trade={trade} />
     </div>
@@ -218,7 +238,8 @@ export function Risk() {
                 {max > 0 && (
                   <progress
                     aria-label={label}
-                    className="w-full accent-cyan-400"
+                    className="risk-meter"
+                    data-limit={value >= max}
                     value={Math.min(value, max)}
                     max={max}
                   />

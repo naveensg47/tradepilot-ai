@@ -302,3 +302,7 @@ Evidence displays the latest completed candle, capture and frozen AI verdict acr
 Report every five-minute slot missing after the first observed entry in the rolling window through the last completed capture window. Include an already frozen next entry. Empty windows have unknown coverage. Unobserved slots can reflect market closures or missing history and are distinct from holes in a captured outcome. Only overall coverage can count these slots. Overdue counts unresolved observations two hours after entry, past the normal retry window.
 
 Count absent verdicts, explicit declines and directional calls on all captures. For scored pairs only, partition into both flat, AI only, technical declined by AI, aligned and opposed. Report technical winners and losers and mean AI minus technical net points at both cost levels. These are overlapping hypothetical opportunities, not executed trades. Positive delta favours AI. Negative delta favours technical. Inspect coverage independently before accepting any REVIEW_ONLY result. No strategy, promotion, execution or risk changes.
+
+## UI-2 through UI-8 · Workspace review
+
+Home prioritizes plans needing a status check, then the nearest fresh gap. Decisions and waiting plans show counts from the loaded selection. These displays do not rank candidates for execution, change risk policy or add forward evidence. Existing holds remain in force. See the [review gallery](validation/workspace-suite/README.md).

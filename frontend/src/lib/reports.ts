@@ -56,3 +56,14 @@ export function equityPath(
     .join(' ')
   return { path, zeroY: y(0) }
 }
+
+/** Signed difference from the period high, including the opening zero. */
+export function periodDrawdown(points: readonly EquityPoint[]): EquityPoint[] {
+  let peak = 0
+  const result = []
+  for (const point of points) {
+    peak = Math.max(peak, point.cumulativePnl)
+    result.push({ ...point, cumulativePnl: point.cumulativePnl - peak })
+  }
+  return result
+}

@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
+@import './workspaces.css';
 
 /* Dark native controls and scrollbars, matching the dark theme (ADR-0040). */
 :root {
@@ -277,25 +278,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
-.command-strip {
-  font-size: 12px;
-  gap: 6px 10px;
-}
-.command-strip a {
-  border: 1px solid #2a3349;
-  color: #c6d0e9;
-  border-radius: 8px;
-  background: #171e2e;
-  padding: 7px 12px;
-  font-weight: 500;
-}
-.command-strip a:first-child {
-  color: #ffcf83;
-}
-.command-strip a:hover {
-  border-color: #889aff;
-  color: white;
-}
 .metric-strip {
   background: linear-gradient(106deg, #1b2237, #131925 68%);
   padding: 18px 0;
@@ -458,13 +440,6 @@
   }
   .quote {
     padding: 14px;
-  }
-  .command-strip {
-    gap: 6px;
-  }
-  .command-strip a {
-    padding: 6px 8px;
-    font-size: 11px;
   }
   .metric dt {
     font-size: 11px;
