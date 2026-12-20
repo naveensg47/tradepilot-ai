@@ -120,7 +120,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · chore/strategy-review · I, J and L offline forward review and learning controls · ADR 0106, no migration · in progress.
+ChatGPT · chore/strategy-review · I, J and L offline forward review and learning controls · ADR 0106, no migration · open (PR #224).
 
 ### Completed terminal work
 
