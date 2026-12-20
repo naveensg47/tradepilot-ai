@@ -132,7 +132,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/shadow-selection · N1–N6 paper research and selection · ADR 0108, V61 · in progress.
+ChatGPT · backend/shadow-selection · N1–N6 paper research and selection · ADR 0108, V61 · open (PR #230).
 
 ### Completed N7
 
