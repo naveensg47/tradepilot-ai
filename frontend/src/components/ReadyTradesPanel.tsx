@@ -1,3 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
+import { fetchCandles } from '../api/marketApi'
+import { toBars } from '../lib/candles'
+import { planPath } from '../lib/planPath'
 import { PlanDetails } from './PlanWatch'
 import type { ReadyTrade } from '../api/insightsTypes'
 import { useNow } from '../hooks/useNow'
@@ -16,7 +20,15 @@ interface ReadyTradesPanelProps {
  * when it expires, and the AI's reason. Hidden when there are none.
  */
 export function ReadyTradesPanel({ trades, tickSize }: ReadyTradesPanelProps) {
-  const now = useNow(30_000)
+  const now = useNow(5000)
+  const symbol = trades[0]?.symbol
+  const history = useQuery({
+    queryKey: ['market', 'candles', symbol, '5m', 500],
+    queryFn: () => fetchCandles(symbol, '5m', 500),
+    enabled: !!symbol,
+    refetchInterval: 60000,
+  })
+  const bars = history.data && !history.error ? toBars(history.data) : []
   if (trades.length === 0) {
     return null
   }
@@ -29,10 +41,10 @@ export function ReadyTradesPanel({ trades, tickSize }: ReadyTradesPanelProps) {
       <h2 className="text-sm font-semibold text-slate-200">
         Waiting trades{' '}
         <span className="font-normal text-slate-400">
-          · dashed triggers still require risk checks
+          · candle touches do not confirm fills or cancellations
         </span>
       </h2>
-      <ul className="mt-3 grid gap-3 md:grid-cols-2">
+      <ul className="mt-3 grid gap-3 ">
         {trades.map((t) => {
           const sell = t.direction === 'SHORT'
           return (
@@ -58,6 +70,12 @@ export function ReadyTradesPanel({ trades, tickSize }: ReadyTradesPanelProps) {
                 {Math.round(readyPoints(t) * 10) / 10} pts to TP1
               </p>
               <p className="mt-1 text-slate-400">{t.reason}</p>
+              <p className="mt-2 border-t border-slate-800 pt-2 text-xs text-cyan-200">
+                Closed 5m bars ·{' '}
+                {t.symbol === symbol && history.data && !history.error
+                  ? planPath(t, bars, now)
+                  : 'Path unavailable'}
+              </p>
               <PlanDetails trade={t} />
             </li>
           )

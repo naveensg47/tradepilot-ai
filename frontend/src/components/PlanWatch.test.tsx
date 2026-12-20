@@ -1,3 +1,4 @@
+import { planPath } from '../lib/planPath'
 import { MemoryRouter } from 'react-router'
 import { OpportunityQueue } from './OpportunityQueue'
 import { observePlan } from '../lib/planObservation'
@@ -242,4 +243,25 @@ it('withholds expired levels during comparison', () => {
   fireEvent.click(screen.getByText('Compare levels'))
   expect(screen.getByText(/Expired/)).toBeInTheDocument()
   expect(screen.queryByText('TP1')).toBeNull()
+})
+
+it('reassesses only complete post-arm bars and never guesses intrabar sequence', () => {
+  const plan = {
+    ...trade,
+    createdAt: new Date(1).toISOString(),
+    expiresAt: new Date(2000000).toISOString(),
+  }
+  const b = { time: 300, open: 4030, high: 4032, low: 4029, close: 4031, volume: 1 }
+  const c = { ...b, time: 600, high: 4034, close: 4033 }
+  const read = (high: number) =>
+    planPath(
+      plan,
+      [{ ...b, time: 0, high: 4050 }, b, { ...c, high }, { ...b, time: 900, high: 4050 }],
+      900000,
+    )
+  expect(read(4034)).toMatch(/Approaching/)
+  expect(read(4036)).toMatch(/faded/)
+  expect(read(4042)).toMatch(/unknown/)
+  expect(planPath(plan, [c], 900000)).toMatch(/Incomplete/)
+  expect(planPath(plan, [b, c], 2000000)).toMatch(/Expired/)
 })
