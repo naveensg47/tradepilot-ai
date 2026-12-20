@@ -1,0 +1,121 @@
+package ai.tradepilot.backtest.forward;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import ai.tradepilot.backtest.forward.ForwardModel.*;
+import ai.tradepilot.backtest.forward.ForwardReport.Observation;
+import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.Timeframe;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class ForwardModelTest {
+  private static final String GOLD = "XAUTUSD";
+  private static final Instant ENTRY = Instant.parse("2026-11-02T14:30:00Z");
+
+  private Candle bar(int offset, int open, int hi, int low, int close) {
+    return new Candle(
+        GOLD,
+        Timeframe.M5,
+        ENTRY.plusSeconds(offset * 300L),
+        BigDecimal.valueOf(open),
+        BigDecimal.valueOf(hi),
+        BigDecimal.valueOf(low),
+        BigDecimal.valueOf(close),
+        BigDecimal.ONE);
+  }
+
+  private List<Candle> history() {
+    List<Candle> bars = new ArrayList<>();
+    for (int i = -289; i < -2; i++) bars.add(bar(i, 100, 104, 96, 100));
+    bars.add(bar(-2, 97, 101, 95, 100));
+    return bars;
+  }
+
+  private List<Candle> path() {
+    List<Candle> bars = new ArrayList<>();
+    for (int i = -1; i < 12; i++) bars.add(bar(i, 100, 104, 96, 103));
+    return bars;
+  }
+
+  private Snapshot snapshot(Integer ai, Advice plan) {
+    return ForwardModel.predict(
+        GOLD, ENTRY, history(), new Read(1L, "RANGING", "SIGNAL", ai, plan), null);
+  }
+
+  @Test
+  void neverReadsTheConfirmationBarDuringPrediction() {
+    var previous = history();
+    previous.add(bar(-1, 105, 120, 90, 99));
+    assertThatThrownBy(() ->
+            ForwardModel.predict(
+                GOLD, ENTRY, previous, new Read(null, "UNKNOWN", "UNREAD", null, null), null))
+        .isInstanceOf(IllegalArgumentException.class);
+    var s = snapshot(null, null);
+    assertThat(s.sweep()).isEqualTo(1);
+    assertThat(s.session()).isEqualTo("NEW_YORK");
+    assertThat(s.up()).isEqualTo(4);
+    var o = ForwardModel.score(GOLD, s, path());
+    assertThat(o.ai()).isNull();
+    assertThat(o.veto()).isNull();
+    assertThat(o.technical().stressed()).isLessThan(o.technical().net());
+    assertThat(ForwardModel.score(GOLD, s, path().subList(1, 13)).gap()).isTrue();
+  }
+
+  @Test
+  void distinguishesDeclineOppositionAndAdvice() {
+    var decline = ForwardModel.score(GOLD, snapshot(0, null), path());
+    assertThat(decline.ai().side()).isZero();
+    assertThat(decline.veto().side()).isZero();
+    var oppose = ForwardModel.score(GOLD, snapshot(-1, null), path());
+    assertThat(oppose.ai().net()).isNegative();
+    assertThat(oppose.advisory()).isEqualTo(oppose.technical());
+    var advice = ForwardModel.score(GOLD, snapshot(1, new Advice(98, 102, null, null, 0)), path());
+    assertThat(advice.advisory().net()).isLessThan(-2);
+    assertThat(advice.veto()).isEqualTo(advice.technical());
+  }
+
+  @Test
+  void triggerNeedsANextOpenBeforeExpiry() {
+    var s =
+        ForwardModel.predict(
+            GOLD,
+            ENTRY,
+            history(),
+            new Read(1L, "RANGING", "SKIPPED", 0, null),
+            new Advice(90, 110, 102., 100., ENTRY.getEpochSecond() + 300));
+    assertThat(ForwardModel.score(GOLD, s, path()).advisory().side()).isZero();
+  }
+
+  @Test
+  void breakoutFailureIsMeasuredOnFirstUnseenClose() {
+    var bars = history();
+    bars.set(287, bar(-2, 103, 110, 100, 105));
+    var s =
+        ForwardModel.predict(GOLD, ENTRY, bars, new Read(1L, "RANGING", "SKIPPED", 1, null), null);
+    assertThat(s.fragile()).isTrue();
+    var p = path();
+    p.set(1, bar(0, 105, 108, 104, 107));
+    assertThat(ForwardModel.score(GOLD, s, p).failed()).isTrue();
+  }
+
+  @Test
+  void missingAndPendingNeverEnterPairedMeans() {
+    var s = snapshot(0, null);
+    var rows =
+        List.of(
+            new Observation(1L, s, null),
+            new Observation(2L, s, ForwardModel.score(GOLD, s, path())),
+            new Observation(3L, s, ForwardModel.score(GOLD, s, List.of())));
+    var group = ForwardReport.aggregate("overall", "All", rows, 1, 1);
+    assertThat(group.paired()).isOne();
+    assertThat(group.pending()).isOne();
+    assertThat(group.gaps()).isOne();
+    assertThat(group.roles().get(1).review()).isEqualTo("GAPS");
+    assertThat(group.roles().getFirst().mean()).isPositive();
+  }
+}

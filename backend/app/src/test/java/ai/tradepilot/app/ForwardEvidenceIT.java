@@ -1,0 +1,126 @@
+package ai.tradepilot.app;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ai.tradepilot.backtest.forward.ForwardCollector;
+import ai.tradepilot.backtest.forward.ForwardReports;
+import ai.tradepilot.common.domain.Timeframe;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest
+@Import(PostgresTestContainer.class)
+@Transactional
+class ForwardEvidenceIT {
+  @Autowired JdbcClient db;
+  @Autowired ForwardCollector collector;
+  @Autowired ForwardReports reports;
+
+  @Test
+  void captureIsUniqueAndNeverBackfills() {
+    Instant closed = Timeframe.M5.floor(Instant.now());
+    db.sql(
+            """
+            INSERT INTO candle(symbol,timeframe,open_time,open,high,low,close,volume)
+            SELECT 'TESTF','5m',?::timestamptz-i*interval '5 minutes',100,102,98,101,1 FROM generate_series(1,320) i
+            """)
+        .param(Timestamp.from(closed))
+        .update();
+    collector.capture("TESTF", closed.minusSeconds(60));
+    collector.capture("TESTF", closed.plusSeconds(240));
+    collector.capture("TESTF", closed.plusSeconds(240));
+    var report = reports.report(UUID.randomUUID(), "TESTF", 7);
+    assertThat(report.groups().getFirst().pending()).isEqualTo(1);
+    assertThat(report.groups().getFirst().paired()).isZero();
+  }
+
+  @Test
+  void freezesTheSourceVerdictAndIgnoresLaterEdits() {
+    Instant closed = Timeframe.M5.floor(Instant.now());
+    db.sql(
+            """
+            INSERT INTO candle(symbol,timeframe,open_time,open,high,low,close,volume)
+            SELECT 'TESTV','5m',?::timestamptz-i*interval '5 minutes',100,102,CASE WHEN i=1 THEN 95 ELSE 98 END,101,1 FROM generate_series(1,288) i
+            """)
+        .param(Timestamp.from(closed))
+        .update();
+    db.sql(
+            """
+            INSERT INTO analysis_run(symbol,timeframe,candle_open_time,decided_at,close_price,outcome,ai_judgement)
+            VALUES('TESTV','5m',?,?,101,'SIGNAL','{"trade":true,"direction":"LONG","plan":{"stop":95,"target1":110}}')
+            """)
+        .params(Timestamp.from(closed.minusSeconds(300)), Timestamp.from(closed))
+        .update();
+    collector.capture("TESTV", closed.plusSeconds(30));
+    db.sql("UPDATE analysis_run SET ai_judgement=NULL WHERE symbol='TESTV'").update();
+    collector.capture("TESTV", closed.plusSeconds(60));
+    var f = reports.report(UUID.randomUUID(), "TESTV", 7).recent().getFirst().forecast();
+    assertThat(f.ai()).isEqualTo(1);
+    assertThat(f.sweep()).isEqualTo(1);
+    assertThat(f.advice().stop()).isEqualTo(95);
+  }
+
+  @Test
+  void resolvesOnceAndScopesPaperOutcomes() {
+    UUID owner = UUID.randomUUID();
+    db.sql(
+            "INSERT INTO app_user (id,email,password_hash,role,status,created_at) VALUES (?,?,'x','USER','ACTIVE',now())")
+        .params(owner, owner + "@example.com")
+        .update();
+    Instant entry = Timeframe.M5.floor(Instant.now()).minusSeconds(5400);
+    long id =
+        db.sql(
+                """
+                INSERT INTO analysis_run(symbol,timeframe,candle_open_time,decided_at,close_price,outcome)
+                VALUES('FWIT','5m',now()-interval '2 hours',now(),100,'SIGNAL') RETURNING id
+                """)
+            .query(Long.class)
+            .single();
+    db.sql(
+            """
+            INSERT INTO signal(analysis_run_id,symbol,timeframe,direction,setup_type,conviction,entry_price,stop_price,target1_price,target2_price,target3_price,risk_per_unit,reward_to_risk,size_contracts,risk_amount,notional,leverage,capped_by_leverage,reference_equity,status,created_at,activated_at,closed_at,exit_price,result_r)
+            VALUES(?,'FWIT','5m','LONG','RETEST',3,100,90,110,120,130,10,3,1,10,100,1,false,1000,'TIMED_OUT',now(),now(),now(),105,0.5)
+            """)
+        .param(id)
+        .update();
+    db.sql(
+            "INSERT INTO pre_trade_check(decision_id,user_id,allowed,state,vetoes,allowed_risk_pct,checked_at) VALUES(?,?,true,'OK','[]',0.5,now())")
+        .params(id, owner)
+        .update();
+    db.sql(
+            """
+            INSERT INTO forward_evidence(symbol,entry_at,captured_at,decision_id,snapshot)
+            VALUES ('FWIT',?, ?, ?,jsonb_build_object('version',1,'entry',?::bigint,'session','OTHER','regime','RANGING','ai',0,'sweep',1,'breakout',0,'watch',0,'high',102,'low',98,'edge',98,'fragile',false,'friction',1,'target',10,'atr',2))
+            """)
+        .params(
+            Timestamp.from(entry),
+            Timestamp.from(entry.minusSeconds(60)),
+            id,
+            entry.getEpochSecond())
+        .update();
+    db.sql(
+            """
+            INSERT INTO candle(symbol,timeframe,open_time,open,high,low,close,volume)
+            SELECT 'FWIT','5m',?::timestamptz+i*interval '5 minutes',100,102,98,101,1 FROM generate_series(-1,11) i
+            """)
+        .param(Timestamp.from(entry))
+        .update();
+    collector.resolve("FWIT", Instant.now());
+    collector.resolve("FWIT", Instant.now());
+    var report = reports.report(owner, "FWIT", 7);
+    assertThat(report.groups().getFirst().paired()).isEqualTo(1);
+    assertThat(report.recent().getFirst().outcome().ai().side()).isZero();
+    assertThat(report.account().closed()).isEqualTo(1);
+    assertThat(report.account().netR()).isLessThan(report.account().paperR());
+    assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).account().accepted()).isZero();
+  }
+}

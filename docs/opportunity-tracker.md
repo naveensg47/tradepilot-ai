@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## Forward evidence · implemented
+
+[ADR 0102](adr/0102-forward-evidence.md) adds V60, a forward-only collector and authenticated rolling reviews. Capture, isolation, gap handling and role outcomes tested on synthetic records. Real prospective results start only after deployment.
+
 ## Cost attribution · offline diagnostic
 
 [Paired replay ledger](validation/paired-replay/README.md#cost-attribution-on-the-original-trade-paths) separates fill costs and net results. Seven of eight baseline arms were negative gross. Investigate entry timing on matched opportunities before changing gates. Informational only. Runtime decisions, execution, risk and UI unchanged.
