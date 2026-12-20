@@ -24,7 +24,7 @@ ChatGPT · frontend/forward-monitor · evidence comparisons and check timing UI 
 
 ## In progress · shadow terminal
 
-ChatGPT · frontend/shadow-selection · N1–N6 ranking, comparison and private learning workflow · no ADR or migration · in progress.
+ChatGPT · frontend/shadow-selection · N1–N6 ranking, comparison and private learning workflow · no ADR or migration · open (PR #231).
 
 ## E1 completed
 
