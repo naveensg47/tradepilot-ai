@@ -48,3 +48,9 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
 }
+
+// The restart drill launches fresh JVMs outside the Gradle worker classloader.
+tasks.test {
+    systemProperty("drill.classpath", classpath.asPath)
+    inputs.property("drill.seconds", providers.environmentVariable("N7_SECONDS").orElse("1"))
+}
