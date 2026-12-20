@@ -1,0 +1,7 @@
+# 0102 · Prospective observations independent of execution
+
+Reserve V60. Capture only on the application feed, never research candles. One immutable prediction per market and five-minute interval before the next entry open. No historical backfill. Wait for a decision or late in the interval, then freeze even when no AI verdict exists. A missing AI verdict is not a decline. No model requests, order actions, private notes, prompts or user identifiers in shared observations. Scope account outcomes by authenticated principal at read time.
+
+Version 1 evaluates the four #206 roles on the same 12 complete forward bars with ADR 0067 costs under normal and 1.5x assumptions. Breakout and movement diagnostics are separate from the paired sweep cohort. Precommit a fragile breakout if the signal closes less than a quarter of its range beyond the prior 20-bar edge. Actual failure means the next close returns to or inside that edge. Compare directional movement from the previous 24 completed rolling hours to the fixed research targets plus friction. No parameter is written back to trading settings.
+
+Report evidence only. Require a minimum number of changed decisions, complete observations, positive and improved net mean under both cost assumptions and no increase in cumulative point drawdown before flagging a candidate for independent review. No automatic promotion. Overlapping horizons are dependent. Neither potential nor historical performance establishes a live edge.
