@@ -6,7 +6,7 @@ your own PR.
 
 ## In progress · validation
 
-ChatGPT · docs/readiness-ijl · M integrated validation · no ADR or migration · open (PR #225).
+ChatGPT · docs/readiness-ijl · M integrated validation · no ADR or migration · merged (PR #225).
 
 ## Completed #192–194
 
@@ -115,7 +115,7 @@ Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0107 |
+| ADR | 0108 |
 | Flyway migration | V61 |
 
 _Checked against master 640fbf1. Latest ADR 0104 and migration V60. V47–V59 reserved unused._
@@ -124,7 +124,11 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · chore/strategy-review · I, J and L offline forward review and learning controls · ADR 0106, no migration · open (PR #224).
+ChatGPT · backend/forward-monitor · rolling role comparisons and execution timing · ADR 0107, no migration · in progress.
+
+### Completed offline reviews
+
+ChatGPT · chore/strategy-review · I, J and L offline forward review and learning controls · ADR 0106, no migration · merged (PR #224).
 
 ### Completed terminal work
 
