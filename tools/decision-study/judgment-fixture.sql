@@ -21,5 +21,7 @@ UPDATE candle c SET close=102 FROM analysis_run a WHERE c.open_time=a.decided_at
 DELETE FROM candle WHERE open_time='2026-01-01 12:25';
 INSERT INTO analysis_run SELECT 8,symbol,timeframe,ai_model,prompt_version,candle_open_time,decided_at,999,ai_judgement FROM analysis_run WHERE id=1;
 INSERT INTO analysis_run SELECT 9,symbol,timeframe,ai_model,prompt_version,candle_open_time,candle_open_time,close_price,ai_judgement FROM analysis_run WHERE id=1;
+UPDATE analysis_run SET ai_judgement=ai_judgement || jsonb_build_object('conviction',CASE WHEN id IN (1,4,5) THEN 5 WHEN id=3 THEN 2 ELSE 0 END) WHERE id<>6;
+UPDATE analysis_run SET ai_judgement=jsonb_set(ai_judgement,'{direction}','"SHORT"') WHERE id=5;
 \ir judgment-pairs.sql
 ROLLBACK;
