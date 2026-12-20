@@ -67,7 +67,7 @@ ChatGPT · frontend/watch-lifecycle · waiting plan reassessment · no ADR or mi
 
 ## Plan economics
 
-ChatGPT · frontend/plan-economics · cost-sensitive plan comparison · no ADR or migration · in progress.
+ChatGPT · frontend/plan-economics · cost-sensitive plan comparison · no ADR or migration · open (PR #219).
 
 Local combined validation on b72b976 at e09b4cc56cd279126cf453727f395403307e5ba8 before this note. 338 frontend tests and production build, 158 backtest test results, 14 Python tests. ADR 0101 and 0103 data rows, E1 and price-improvement CSVs matched. No live execution changes.
 
