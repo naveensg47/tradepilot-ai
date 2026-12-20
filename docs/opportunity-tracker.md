@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## I, J and L · HOLD
+
+[Prospective review](../tools/forward-review/README.md) pairs frozen roles, tests movement and recheck cohorts, and reports paper and exchange delay separately. No sealed forward win or approved switch. See ADR 0106.
+
 ## G1–G4 structural walk · HOLD
 
 [Chronological comparison](validation/structure-walk/README.md) evaluated continuation, liquidity reclaim and failed breaks with instrument-specific execution assumptions and dynamic price windows. All twelve monthly selections abstained. No order, signal admission, settings or risk changes.
