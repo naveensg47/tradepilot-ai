@@ -42,19 +42,30 @@ public class ForwardReports {
   public ForwardReport report(UUID user, String symbol, int days) {
     Instant now = clock.instant();
     var since = Timestamp.from(now.minusSeconds(days * 86400L));
-    var rows =
+    var samples =
         db.sql(
                 """
-                SELECT decision_id,snapshot,outcome FROM forward_evidence
-                WHERE symbol=? AND captured_at>=? AND captured_at<=? ORDER BY entry_at
+                SELECT f.decision_id,f.snapshot,f.outcome,f.captured_at,
+                a.id IS NOT NULL linked,a.skip_reason='MARKET_CLOSED' closed
+                FROM forward_evidence f LEFT JOIN analysis_run a ON a.id=f.decision_id
+                AND a.symbol=f.symbol AND a.timeframe='5m'
+                AND a.candle_open_time=f.entry_at-interval '10 minutes'
+                WHERE f.symbol=? AND f.captured_at>=? AND f.captured_at<=? ORDER BY f.entry_at
                 """)
             .params(symbol, since, Timestamp.from(now))
             .query((r, i) ->
-                new Observation(
-                    r.getObject(1, Long.class),
-                    json.readValue(r.getString(2), Snapshot.class),
-                    r.getString(3) == null ? null : json.readValue(r.getString(3), Outcome.class)))
+                new Sample(
+                    new Observation(
+                        r.getObject(1, Long.class),
+                        json.readValue(r.getString(2), Snapshot.class),
+                        r.getString(3) == null
+                            ? null
+                            : json.readValue(r.getString(3), Outcome.class)),
+                    r.getTimestamp(4).toInstant().getEpochSecond(),
+                    r.getBoolean(5),
+                    r.getBoolean(6)))
             .list();
+    var rows = samples.stream().map(Sample::row).toList();
     List<Group> groups = new ArrayList<>();
     groups.add(
         ForwardReport.aggregate(
@@ -79,7 +90,42 @@ public class ForwardReports {
         minChanges,
         groups,
         recent,
-        account(user, symbol, since));
+        account(user, symbol, since),
+        health(samples, symbol, now));
+  }
+
+  private record Sample(Observation row, long captured, boolean linked, boolean closed) {}
+
+  private ForwardReport.Health health(List<Sample> samples, String symbol, Instant now) {
+    Long lastBar =
+        db.sql(
+                """
+                SELECT open_time FROM candle WHERE symbol=? AND timeframe='5m'
+                AND open_time<=? ORDER BY open_time DESC LIMIT 1
+                """)
+            .params(symbol, Timestamp.from(now.minusSeconds(300)))
+            .query((r, i) -> r.getTimestamp(1).toInstant().getEpochSecond() + 300)
+            .optional()
+            .orElse(null);
+    Long lastCapture = null, lastVerdict = null;
+    int closed = 0, missing = 0, other = 0, maturing = 0, retry = 0, overdue = 0;
+    for (var s : samples) {
+      lastCapture = s.captured();
+      var row = s.row();
+      // A linked skip can explain an absence, but never replace a frozen verdict.
+      if (row.forecast().ai() != null) lastVerdict = s.captured();
+      else if (!s.linked()) missing++;
+      else if (s.closed()) closed++;
+      else other++;
+      if (row.outcome() == null) {
+        long age = now.getEpochSecond() - row.forecast().entry();
+        if (age < 3600) maturing++;
+        else if (age < 7200) retry++;
+        else overdue++;
+      }
+    }
+    return new ForwardReport.Health(
+        lastCapture, lastBar, lastVerdict, closed, missing, other, maturing, retry, overdue);
   }
 
   private record Check(

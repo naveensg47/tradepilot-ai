@@ -75,6 +75,7 @@ export function ForwardDesk({ symbol, compact = false }: { symbol: string; compa
       ) : compact ? (
         latest ? (
           <>
+            <HealthStrip report={data} compact />
             <p>
               {latest.forecast.entry < data.asOf ? 'Past entry' : 'Entry window'} ·{' '}
               {stamp(latest.forecast.entry)}
@@ -99,6 +100,7 @@ export function Evidence({ report: r }: { report: ForwardReport }) {
   return (
     <>
       <p>As of {stamp(r.asOf)} · Simulated, overlapping one-hour windows. Review only.</p>
+      <HealthStrip report={r} />
       {g && (
         <>
           <select
@@ -257,5 +259,76 @@ export function Attribution({ audit: a }: { audit: Audit }) {
         )}
       </details>
     </div>
+  )
+}
+
+export function HealthStrip({
+  report: r,
+  compact = false,
+}: {
+  report: ForwardReport
+  compact?: boolean
+}) {
+  const h = r.health
+  const overall = r.groups.find((g) => g.dimension === 'overall')
+  if (!h || !overall) return null
+  // Compare clocks on the server. One completed interval of grace for ingestion.
+  const delayedBar = h.lastBarClose == null || r.asOf - h.lastBarClose >= 600
+  const delayedCapture = h.lastCapture == null || r.asOf - h.lastCapture >= 600
+  const status = delayedBar
+    ? '5m candles missing or delayed'
+    : delayedCapture
+      ? 'Capture missing or delayed'
+      : h.overdue
+        ? 'Resolution overdue'
+        : 'Recent capture'
+  const when = (v: number | null) => (v == null ? '—' : stamp(v))
+  const needed = Math.max(0, r.minPairs - overall.paired)
+  const warning = delayedBar || delayedCapture || h.overdue > 0
+  if (compact) return warning ? <p className="text-amber-200">{status} · check Evidence</p> : null
+  return (
+    <section
+      aria-label="Forward evidence health"
+      className="space-y-1 border-y border-slate-700 py-2 tabular-nums"
+    >
+      <div className="flex flex-wrap justify-between gap-1">
+        <b className={warning ? 'text-amber-200' : 'text-cyan-200'}>{status}</b>
+        <span>All cohorts · {r.days}d</span>
+      </div>
+      {delayedBar ? (
+        <p>Check market hours and the candle feed before diagnosing collection.</p>
+      ) : delayedCapture ? (
+        <p>Recent bars available. Check collector activity and consecutive history.</p>
+      ) : null}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-2 text-slate-400">
+        <dt>5m close</dt>
+        <dd className="text-right">{when(h.lastBarClose)}</dd>
+        <dt>Capture</dt>
+        <dd className="text-right">{when(h.lastCapture)}</dd>
+        <dt>AI verdict</dt>
+        <dd className="text-right">{when(h.lastVerdict)}</dd>
+      </dl>
+      <p>
+        Awaiting 1h · {h.maturing} | Retry window · {h.retryWindow} | Overdue · {h.overdue}
+      </p>
+      <p>
+        Absent verdicts by source · {h.marketClosed} market closed · {h.noSource} unlinked ·{' '}
+        {h.otherAbsent} other
+      </p>
+      <p>
+        {overall.paired} / {r.minPairs} pairs ·{' '}
+        {needed ? needed + ' more needed' : 'Pair minimum met'}
+      </p>
+      <progress
+        className="block h-1 w-full accent-cyan-400"
+        aria-label="Overall paired evidence"
+        value={Math.min(overall.paired, r.minPairs)}
+        max={r.minPairs}
+      />
+      <p className="text-slate-400">
+        Market closed includes recorded pauses. Counts describe past captures. Pair count alone
+        cannot qualify a strategy.
+      </p>
+    </section>
   )
 }

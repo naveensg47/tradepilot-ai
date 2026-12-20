@@ -14,7 +14,20 @@ public record ForwardReport(
     int minChanges,
     List<Group> groups,
     List<Observation> recent,
-    Account account) {
+    Account account,
+    Health health) {
+  /** Overall for the requested window. Times are epoch seconds. */
+  public record Health(
+      Long lastCapture,
+      Long lastBarClose,
+      Long lastVerdict,
+      int marketClosed,
+      int noSource,
+      int otherAbsent,
+      int maturing,
+      int retryWindow,
+      int overdue) {}
+
   public record Observation(Long decisionId, Snapshot forecast, Outcome outcome) {}
 
   public record Account(

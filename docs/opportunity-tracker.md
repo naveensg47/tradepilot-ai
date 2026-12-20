@@ -249,6 +249,10 @@ On 19 December the correction brings #170 to master after its original base bran
 
 [Gold and Bitcoin comparison](validation/instrument-playbooks/README.md) evaluated range room and breakout quality on separate regime baselines. All 12 candidate means were negative including December. Offline decision research only. No live gate, risk, execution or UI changes.
 
+## G5 forward evidence health
+
+Evidence displays the latest completed candle, capture and frozen AI verdict across the rolling window. A ten-minute delay flags missing bars before capture lag. Pending outcomes are split at one and two hours. The source breakdown uses current linked records matched on decision, instrument, 5m and candle time for missing verdicts only. Recorded MARKET_CLOSED includes weekend pauses. It cannot establish current market status. An absent link does not prove no later decision. A pair count alone is insufficient for promotion. Read-only, no settings or execution changes.
+
 ## Forward evidence coverage and AI attribution
 
 Report every five-minute slot missing after the first observed entry in the rolling window through the last completed capture window. Include an already frozen next entry. Empty windows have unknown coverage. Unobserved slots can reflect market closures or missing history and are distinct from holes in a captured outcome. Only overall coverage can count these slots. Overdue counts unresolved observations two hours after entry, past the normal retry window.

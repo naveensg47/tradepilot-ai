@@ -14,7 +14,19 @@ export interface Forecast {
   friction: number
   target: number
 }
+export interface EvidenceHealth {
+  lastCapture: number | null
+  lastBarClose: number | null
+  lastVerdict: number | null
+  marketClosed: number
+  noSource: number
+  otherAbsent: number
+  maturing: number
+  retryWindow: number
+  overdue: number
+}
 export interface ForwardReport {
+  health?: EvidenceHealth
   symbol: string
   days: number
   asOf: number
