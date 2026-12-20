@@ -93,7 +93,7 @@ Local read-only operator review completed for five-minute AI source judgments, 7
 
 ## AI contribution review
 
-ChatGPT · backend/ai-contribution · H1–H5 prospective AI contribution, calibration and rechecks · ADR 0105, no migration · open (PR #223).
+ChatGPT · backend/ai-contribution · H1–H5 prospective AI contribution, calibration and rechecks · ADR 0105, no migration · merged (PR #223).
 
 Validated K and H locally at 71dc92ef5158717a07a4821aaf42c327275e4720 on master 640fbf1. Frontend check passed with 344 tests and production build. Matching backend passed 166 backtest, 67 API and four PostgreSQL integration tests. Synthetic desktop and mobile K preview. No deployment, account execution or prospective performance claim.
 
@@ -111,7 +111,7 @@ Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0106 |
+| ADR | 0107 |
 | Flyway migration | V61 |
 
 _Checked against master 640fbf1. Latest ADR 0104 and migration V60. V47–V59 reserved unused._
@@ -120,7 +120,11 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · frontend/terminal-workspaces · K1–K7 workspace integration and accessibility · no ADR or migration · open (PR #222).
+ChatGPT · chore/strategy-review · I, J and L offline forward review and learning controls · ADR 0106, no migration · in progress.
+
+### Completed terminal work
+
+ChatGPT · frontend/terminal-workspaces · K1–K7 workspace integration and accessibility · no ADR or migration · merged (PR #222).
 
 ### Completed structural study
 
