@@ -8,6 +8,10 @@
 \else
 \set intervention_report false
 \endif
+\if :{?role_paths}
+\else
+\set role_paths false
+\endif
 WITH inputs AS (
  SELECT :'since'::timestamptz lo, :'until'::timestamptz hi,
         :'symbol'::text symbol, :'cost'::numeric fee
@@ -48,10 +52,24 @@ WITH inputs AS (
    SELECT count(*) n,max(b.close) FILTER (WHERE g.i=11)-max(b.open) FILTER (WHERE g.i=0) AS move
    FROM generate_series(0,11) g(i) JOIN candle b ON b.symbol=s.symbol AND b.timeframe='5m'
     AND b.open_time=s.entry_at+g.i*interval '5 minutes' AND b.open_time+interval '5 minutes'<=s.hi
-   WHERE s.issue IS NULL AND (s.side IS NOT NULL OR :'conviction_report'::boolean OR :'intervention_report'::boolean)
+   WHERE s.issue IS NULL AND (s.side IS NOT NULL OR :'conviction_report'::boolean OR :'intervention_report'::boolean OR :'role_paths'::boolean)
  ) f
 )
-\if :intervention_report
+\if :role_paths
+SELECT p.symbol,p.fee,p.side,p.ai,p.ai_judgement->'plan'->'stop' AS stop,
+ p.ai_judgement->'plan'->'target1' AS target,r.trigger_price,r.price_at_arming,
+ r.stop_price,r.target1_price,extract(epoch FROM r.expires_at-p.entry_at) AS lifetime,
+ CASE WHEN p.issue IS NULL AND p.forward_count=12 AND p.entry_at+interval '1 hour'<=p.hi THEN
+ (SELECT json_agg(json_build_array(b.open,b.high,b.low,b.close) ORDER BY b.open_time)
+  FROM generate_series(0,11) g(i) JOIN candle b ON b.symbol=p.symbol AND b.timeframe='5m'
+  AND b.open_time=p.entry_at+g.i*interval '5 minutes') END AS bars
+FROM paired p LEFT JOIN LATERAL (
+ SELECT r.* FROM ready_trade r WHERE r.source_decision_id=p.id AND r.symbol=p.symbol
+ AND r.direction=CASE p.side WHEN 1 THEN 'LONG' WHEN -1 THEN 'SHORT' END
+ AND r.created_at<=p.entry_at AND r.expires_at>p.entry_at AND r.re_entry_of_trade IS NULL
+ ORDER BY r.created_at,r.id LIMIT 1
+) r ON true;
+\elif :intervention_report
 , outcomes AS (
  SELECT symbol,ai_model,prompt_version,fee,
   CASE WHEN issue IS NOT NULL THEN issue
