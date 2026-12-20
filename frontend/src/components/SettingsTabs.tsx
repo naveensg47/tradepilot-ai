@@ -12,13 +12,13 @@ const TABS = [
 /** The sections of Settings, shown at the top of each settings page. */
 export function SettingsTabs() {
   return (
-    <nav aria-label="Settings sections" className="flex gap-2 border-b border-slate-800">
+    <nav aria-label="Settings sections" className="review-tabs flex-wrap">
       {TABS.map((tab) => (
         <NavLink
           key={tab.to}
           to={tab.to}
           className={({ isActive }) =>
-            `-mb-px border-b-2 px-3 py-2 text-sm ${
+            `px-3 py-2 text-sm ${
               isActive
                 ? 'border-sky-500 text-slate-100'
                 : 'border-transparent text-slate-400 hover:text-slate-200'

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { fetchExchangeAccount, fetchTrades } from '../api/autopilotApi'
 import type { AutopilotStatus, Trade } from '../api/autopilotTypes'
 import { fetchReadyTrades, fetchScorecard } from '../api/insightsApi'
+import { MarketPulse } from '../components/MarketPulse'
 import { GamePlanCard } from '../components/GamePlanCard'
 import { SideBadge } from '../components/SideBadge'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
@@ -67,6 +68,7 @@ export function HomePage() {
   })
 
   const all = trades.data ?? []
+  const pending = all.some((t) => t.status === 'UNCONFIRMED' || t.status === 'PLACING')
   const active = all.filter((t) => ACTIVE.has(t.status))
   const closed = all.filter((t) => t.status === 'CLOSED').slice(0, RECENT_CLOSED)
   const priceOf = (symbol: string) => {
@@ -83,13 +85,20 @@ export function HomePage() {
   const balance = balanceView(account.data, account.isError)
 
   return (
-    <div className="space-y-5">
+    <div className="home-grid">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-bold">Home</h1>
-        <PriceStrip />
+        <time className="text-xs font-medium text-slate-400" dateTime={new Date(now).toISOString()}>
+          {new Date(now).toLocaleDateString(undefined, {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
+        </time>
       </div>
 
-      <nav aria-label="Command center" className="desk flex flex-wrap gap-3 items-center text-sm">
+      <nav aria-label="Command center" className="command-strip flex flex-wrap items-center">
         <Link to="/review/risk" className="font-medium text-amber-200">
           {status.isError || !status.data || now - status.dataUpdatedAt > 30000
             ? 'Check risk status'
@@ -98,7 +107,7 @@ export function HomePage() {
         <Link to="/positions">
           {trades.isError || !trades.data || now - trades.dataUpdatedAt > 20000
             ? 'Verify positions'
-            : all.some((t) => t.status === 'UNCONFIRMED' || t.status === 'PLACING')
+            : pending
               ? 'Check pending execution'
               : active.length + ' running'}
         </Link>
@@ -106,7 +115,7 @@ export function HomePage() {
         <Link to="/review/missed">Investigate misses</Link>
         <Link to="/review/journal">Journal</Link>
       </nav>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="surface metric-strip grid grid-cols-2 lg:grid-cols-4">
         <Kpi
           label="Today"
           value={status.data ? formatSignedUsd(status.data.meters.pnlToday) : '–'}
@@ -120,15 +129,27 @@ export function HomePage() {
         <Kpi
           label="Open trades now"
           value={
-            active.length === 0 ? 'None' : openUsd === null ? 'Unknown' : formatSignedUsd(openUsd)
+            trades.isError || !trades.data
+              ? '–'
+              : active.length === 0
+                ? pending
+                  ? 'Pending'
+                  : 'None'
+                : openUsd === null
+                  ? 'Unknown'
+                  : formatSignedUsd(openUsd)
           }
           tone={moneyTone(openUsd)}
           hint={
-            active.length === 0
-              ? 'Nothing running'
-              : open.unpriced > 0
-                ? `${active.length} running; ${open.unpriced} without a live price yet, left out`
-                : `${active.length} running, at live prices, before fees`
+            trades.isError || !trades.data
+              ? undefined
+              : active.length === 0
+                ? pending
+                  ? 'Verify orders'
+                  : 'Nothing running'
+                : open.unpriced > 0
+                  ? `${active.length} running; ${open.unpriced} without a live price yet, left out`
+                  : `${active.length} running, at live prices, before fees`
           }
         />
         <Kpi
@@ -151,56 +172,64 @@ export function HomePage() {
         />
       </dl>
 
-      <GamePlanCard />
+      <MarketPulse now={now} />
 
-      <div className="grid items-start gap-4 xl:grid-cols-3">
-        <Card
-          title="Open trades"
-          link={{ to: '/positions', label: 'All trades' }}
-          className="xl:col-span-2"
-        >
-          {active.length === 0 ? (
-            <p className="text-sm text-slate-400">
-              No trades running. The autopilot opens one when the market gives a setup.
-            </p>
-          ) : (
-            <ul className="divide-y divide-slate-800/80">
-              {active.map((t, i) => (
-                <OpenTradeRow
-                  key={t.id}
-                  trade={t}
-                  pnl={pnls[i]}
-                  price={priceOf(t.symbol)}
-                  tickSize={instruments[t.symbol]?.tickSize}
-                />
-              ))}
-            </ul>
-          )}
-        </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 grid-cols-1 gap-4">
+          <Card title="Open trades" link={{ to: '/positions', label: 'All trades' }}>
+            {trades.isError || !trades.data ? (
+              <p className="text-sm text-slate-400">
+                {trades.isError ? 'Position data unavailable' : 'Loading positions…'}
+              </p>
+            ) : active.length === 0 ? (
+              pending ? (
+                <Link className="text-sm text-amber-300" to="/positions">
+                  Execution pending · verify orders
+                </Link>
+              ) : (
+                <p className="text-sm text-slate-400">
+                  No open trades or orders waiting for entry.
+                </p>
+              )
+            ) : (
+              <ul className="divide-y divide-slate-800/80">
+                {active.map((t, i) => (
+                  <OpenTradeRow
+                    key={t.id}
+                    trade={t}
+                    pnl={pnls[i]}
+                    price={priceOf(t.symbol)}
+                    tickSize={instruments[t.symbol]?.tickSize}
+                  />
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card title="AI waiting trades" link={{ to: '/markets', label: 'See on chart' }}>
+            {ready.isPending ? (
+              <p>Loading plans…</p>
+            ) : ready.isError ? (
+              <p role="alert" className="text-amber-300">
+                Waiting plans unavailable
+              </p>
+            ) : now - ready.dataUpdatedAt > 60000 ? (
+              <p className="text-amber-300">Waiting plans out of date</p>
+            ) : !ready.data?.length ? (
+              <p className="text-sm text-slate-400">No waiting plans in the latest update.</p>
+            ) : (
+              <OpportunityQueue
+                plans={ready.data}
+                live={live}
+                updatedAt={ready.dataUpdatedAt}
+                instruments={instruments}
+              />
+            )}
+          </Card>
+        </div>
         {status.data && <LimitsCard status={status.data} />}
       </div>
-
+      <GamePlanCard />
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Card title="AI waiting trades" link={{ to: '/markets', label: 'See on chart' }}>
-          {ready.isPending ? (
-            <p>Loading plans…</p>
-          ) : ready.isError ? (
-            <p role="alert" className="text-amber-300">
-              Waiting plans unavailable
-            </p>
-          ) : now - ready.dataUpdatedAt > 60000 ? (
-            <p className="text-amber-300">Waiting plans out of date</p>
-          ) : !ready.data?.length ? (
-            <p className="text-sm text-slate-400">No waiting plans in the latest update.</p>
-          ) : (
-            <OpportunityQueue
-              plans={ready.data}
-              live={live}
-              updatedAt={ready.dataUpdatedAt}
-              instruments={instruments}
-            />
-          )}
-        </Card>
         <Card title="Latest AI calls" link={{ to: '/autopilot', label: 'All calls' }}>
           {(scorecard.data?.predictions ?? []).length === 0 ? (
             <p className="text-sm text-slate-400">No calls in the last 7 days yet.</p>
@@ -230,31 +259,30 @@ export function HomePage() {
             </ul>
           )}
         </Card>
+        <Card title="Recently closed" link={{ to: '/positions', label: 'All trades' }}>
+          {closed.length === 0 ? (
+            <p className="text-sm text-slate-400">No closed trades yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-800/80 text-sm">
+              {closed.map((t) => (
+                <li key={t.id} className="flex items-center gap-3 py-2">
+                  <SideBadge sell={t.direction === 'SHORT'} />
+                  <span className="font-medium">{assetName(t.symbol)}</span>
+                  <span className="hidden text-slate-400 sm:inline">{tradeResult(t).text}</span>
+                  <span className="ml-auto flex items-center gap-3">
+                    <span className={`font-semibold tabular-nums ${moneyTone(Number(t.pnl))}`}>
+                      {t.pnl == null ? '' : formatSignedUsd(Number(t.pnl))}
+                    </span>
+                    <span className="w-16 text-right text-xs text-slate-500">
+                      {formatAge(t.closedAt, now)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       </div>
-
-      <Card title="Recently closed" link={{ to: '/positions', label: 'All trades' }}>
-        {closed.length === 0 ? (
-          <p className="text-sm text-slate-400">No closed trades yet.</p>
-        ) : (
-          <ul className="divide-y divide-slate-800/80 text-sm">
-            {closed.map((t) => (
-              <li key={t.id} className="flex items-center gap-3 py-2">
-                <SideBadge sell={t.direction === 'SHORT'} />
-                <span className="font-medium">{assetName(t.symbol)}</span>
-                <span className="hidden text-slate-400 sm:inline">{tradeResult(t).text}</span>
-                <span className="ml-auto flex items-center gap-3">
-                  <span className={`font-semibold tabular-nums ${moneyTone(Number(t.pnl))}`}>
-                    {t.pnl == null ? '' : formatSignedUsd(Number(t.pnl))}
-                  </span>
-                  <span className="w-16 text-right text-xs text-slate-500">
-                    {formatAge(t.closedAt, now)}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
     </div>
   )
 }
@@ -275,7 +303,7 @@ function Kpi({
   extraTone?: string
 }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+    <div className="metric">
       <dt className="text-xs text-slate-400">{label}</dt>
       <dd className={`mt-1 text-2xl font-semibold tabular-nums ${tone}`}>{value}</dd>
       {hint && <dd className={`mt-0.5 text-xs ${extraTone || 'text-slate-500'}`}>{hint}</dd>}
@@ -296,10 +324,7 @@ function Card({
   children: ReactNode
 }) {
   return (
-    <section
-      aria-label={title}
-      className={`rounded-xl border border-slate-800 bg-slate-900/60 p-4 ${className}`}
-    >
+    <section aria-label={title} className={`surface home-panel p-4 ${className}`}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="font-semibold">{title}</h2>
         {link && (
@@ -391,7 +416,7 @@ function LimitsCard({ status }: { status: AutopilotStatus }) {
       >
         {STATE_LABELS[status.state]}
         <span className="ml-2 font-normal opacity-80">
-          {status.mode === 'EXCHANGE' ? 'Delta testnet' : 'Practice'}
+          {status.mode === 'EXCHANGE' ? 'Exchange' : 'Practice'}
         </span>
       </p>
       <ul className="mt-3 space-y-2.5 text-sm">
@@ -412,32 +437,5 @@ function LimitsCard({ status }: { status: AutopilotStatus }) {
         })}
       </ul>
     </Card>
-  )
-}
-
-/** Live price of every followed market, each a link to its chart. */
-function PriceStrip() {
-  const { book } = useSharedLivePrices()
-  const instruments = useInstruments()
-  return (
-    <div className="flex flex-wrap gap-2">
-      {Object.values(book).map((entry) =>
-        entry?.ticker ? (
-          <Link
-            key={entry.ticker.symbol}
-            to={`/markets/${entry.ticker.symbol}`}
-            className="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-1.5 text-sm hover:border-slate-600"
-          >
-            <span className="text-slate-400">{assetName(entry.ticker.symbol)}</span>{' '}
-            <span className="font-mono font-semibold tabular-nums">
-              {formatPriceToTick(
-                entry.ticker.lastPrice,
-                instruments[entry.ticker.symbol]?.tickSize,
-              )}
-            </span>
-          </Link>
-        ) : null,
-      )}
-    </div>
   )
 }

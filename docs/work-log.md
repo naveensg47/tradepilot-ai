@@ -24,7 +24,7 @@ ChatGPT · frontend/forward-monitor · evidence comparisons and check timing UI 
 
 ## In progress · shadow terminal
 
-ChatGPT · frontend/shadow-selection · N1–N6 ranking, comparison and private learning workflow · no ADR or migration · open (PR #231).
+ChatGPT · frontend/shadow-selection · N1–N6 ranking, comparison and private learning workflow · no ADR or migration · merged (PR #231).
 
 ## E1 completed
 
@@ -136,7 +136,11 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/shadow-selection · N1–N6 paper research and selection · ADR 0108, V61 · open (PR #230).
+ChatGPT · frontend/terminal-design · terminal navigation, dashboard and shared page design · no ADR or migration · open (PR #232).
+
+### Completed selection
+
+ChatGPT · backend/shadow-selection · N1–N6 paper research and selection · ADR 0108, V61 · merged (PR #230).
 
 ### Completed N7
 

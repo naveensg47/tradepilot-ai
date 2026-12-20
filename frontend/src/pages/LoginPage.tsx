@@ -78,13 +78,11 @@ export function LoginPage() {
 
   if (challenge) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4">
-        <form
-          onSubmit={onSubmitCode}
-          className="w-full max-w-sm space-y-4 rounded-xl border border-slate-800 bg-slate-900/60 p-6"
-        >
+      <div className="login-screen flex min-h-screen items-center justify-center px-4">
+        <form onSubmit={onSubmitCode} className="surface w-full max-w-[400px] space-y-5 p-7">
           <div>
-            <h1 className="text-xl font-bold">Enter your code</h1>
+            <img className="mb-5" alt="" src="/favicon.svg" width="44" height="44" />
+            <h1 className="text-2xl font-bold">Enter your code</h1>
             <p className="text-sm text-slate-400">
               Open your authenticator app and type the 6-digit code for TradePilot.
             </p>
@@ -133,13 +131,11 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
-      <form
-        onSubmit={onSubmit}
-        className="w-full max-w-sm space-y-4 rounded-xl border border-slate-800 bg-slate-900/60 p-6"
-      >
+    <div className="login-screen flex min-h-screen items-center justify-center px-4">
+      <form onSubmit={onSubmit} className="surface w-full max-w-[400px] space-y-5 p-7">
         <div>
-          <h1 className="text-xl font-bold">TradePilot AI</h1>
+          <img className="mb-5" alt="" src="/favicon.svg" width="44" height="44" />
+          <h1 className="text-2xl font-bold">TradePilot AI</h1>
           <p className="text-sm text-slate-400">Sign in to continue</p>
         </div>
         <label className="block text-sm">

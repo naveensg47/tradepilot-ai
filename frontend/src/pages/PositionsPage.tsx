@@ -82,11 +82,11 @@ function TradesSection() {
       {trades.error && <p className="text-rose-300">Could not load the trades.</p>}
       {trades.isSuccess && all.length === 0 && (
         <p className="text-sm text-slate-400">
-          No real trades yet. Choose{' '}
+          No exchange trades recorded.{' '}
           <Link to="/autopilot" className="text-sky-300 hover:underline">
-            Delta testnet
+            Review trading mode
           </Link>{' '}
-          on the Autopilot page and allowed trades will appear here.
+          on the Autopilot page.
         </p>
       )}
       {all.length > 0 && <Totals trades={all} running={running.length} />}
@@ -130,9 +130,9 @@ function Totals({ trades, running }: { trades: readonly Trade[]; running: number
     { label: 'Running now', value: String(running), tone: '', hint: 'open or waiting for entry' },
   ]
   return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <dl className="surface metric-strip grid grid-cols-2 lg:grid-cols-4">
       {tiles.map((t) => (
-        <div key={t.label} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+        <div key={t.label} className="metric">
           <dt className="text-xs text-slate-400">{t.label}</dt>
           <dd className={`mt-1 text-2xl font-semibold tabular-nums ${t.tone}`}>{t.value}</dd>
           <dd className="text-xs text-slate-500">{t.hint}</dd>

@@ -36,7 +36,7 @@ export function MarketsPage() {
         <p className="text-slate-400">Waiting for the first prices…</p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="quote-grid grid gap-4">
         {symbols.map((symbol) => (
           <PriceCard
             key={symbol}
@@ -49,9 +49,9 @@ export function MarketsPage() {
         ))}
       </div>
 
+      {selected && <MiniChart symbol={selected} tickSize={instruments[selected]?.tickSize} />}
       {selected && <BuyersSellersMeter symbol={selected} />}
       {selected && <MarketRadarCard symbol={selected} />}
-      {selected && <MiniChart symbol={selected} tickSize={instruments[selected]?.tickSize} />}
     </div>
   )
 }
