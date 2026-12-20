@@ -50,8 +50,8 @@ export function InsightsPage() {
       <h1 className="text-2xl font-bold">AI Insights</h1>
       <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
         <section aria-label="Decisions" className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div role="tablist" className="flex gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div role="tablist" className="flex flex-wrap gap-1">
               {TABS.map((t, i) => (
                 <button
                   key={t.label}
@@ -111,7 +111,7 @@ export function InsightsPage() {
                         : 'border-slate-800 bg-slate-900/60 hover:border-slate-600'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="flex items-center gap-2 font-medium">
                         {assetName(d.symbol)}
                         <DecisionPill decision={d} />

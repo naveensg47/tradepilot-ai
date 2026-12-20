@@ -58,7 +58,7 @@ export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
   return (
     <div
-      className="flex min-h-screen flex-col"
+      className="terminal flex min-h-screen flex-col"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && menuOpen) {
           setMenuOpen(false)
@@ -72,7 +72,7 @@ export function AppShell() {
       >
         Skip to workspace
       </a>
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-800 bg-slate-900/95 px-3 py-3 backdrop-blur sm:gap-4 sm:px-4">
+      <header className="terminal-bar sticky top-0 z-30 flex items-center gap-2 border-b border-slate-800 sm:gap-3">
         <button
           type="button"
           id="drawer-toggle"
@@ -94,20 +94,23 @@ export function AppShell() {
             <path d={menuOpen ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} />
           </svg>
         </button>
-        <NavLink to="/" className="text-lg font-bold tracking-wide whitespace-nowrap">
-          TradePilot AI
+        <NavLink to="/" aria-label="TradePilot AI" className="brand">
+          <img src="/favicon.svg" alt="" width="32" height="32" />
+          <span>
+            TradePilot <b>AI</b>
+          </span>
         </NavLink>
         <TradingModeBadge />
-        <span className="hidden sm:inline-flex">
+        <span className="pilot-state hidden sm:inline-flex">
           <AutopilotStatusPill />
         </span>
-        <div className="ml-auto flex items-center gap-2 sm:gap-4">
+        <div className="ml-auto flex min-w-0 items-center gap-2 xl:gap-4">
           <span className="hidden md:inline-flex">
             <FeedStatusBadge status={status} connection={connection} />
           </span>
           <KillSwitchButton />
           <span
-            className="hidden max-w-48 truncate text-sm text-slate-400 md:inline"
+            className="hidden max-w-40 truncate border-l border-slate-700 pl-4 text-xs text-slate-300 xl:inline"
             title={`Signed in as ${user?.email ?? ''}`}
           >
             {user?.email}
@@ -125,18 +128,21 @@ export function AppShell() {
         {menuOpen && (
           <div
             aria-hidden
-            className="fixed inset-x-0 top-[57px] bottom-0 z-20 bg-black/50 lg:hidden"
+            className="fixed inset-x-0 top-[var(--bar)] bottom-0 z-20 bg-black/50 lg:hidden"
             onClick={() => setMenuOpen(false)}
           />
         )}
         <nav
           id="main-nav"
           aria-label="Main"
-          className={`${menuOpen ? 'fixed top-[57px] bottom-0 left-0 z-30 block overflow-y-auto bg-slate-950 shadow-xl' : 'hidden'} w-52 shrink-0 border-r border-slate-800 p-3 lg:static lg:block lg:shadow-none`}
+          className={`${menuOpen ? 'fixed top-[var(--bar)] bottom-0 left-0 z-30 block overflow-y-auto bg-slate-950 shadow-xl' : 'hidden'} rail shrink-0 border-r border-slate-800 lg:static lg:block lg:shadow-none`}
         >
-          <ul className="space-y-1 lg:sticky lg:top-20">
+          <ul className="nav-list">
             {NAV_ITEMS.map((item) => (
               <li key={item.to}>
+                {item.to === '/' && <p className="nav-group">Workspace</p>}
+                {item.to === '/insights' && <p className="nav-group">Research</p>}
+                {item.to === '/settings' && <p className="nav-group">Controls</p>}
                 <NavLink
                   to={item.to}
                   end={item.to === '/'}
@@ -152,7 +158,7 @@ export function AppShell() {
                   <svg
                     aria-hidden
                     viewBox="0 0 24 24"
-                    className="h-4 w-4 shrink-0"
+                    className="size-[18px] shrink-0"
                     fill="none"
                     stroke="currentColor"
                     strokeWidth={1.8}
@@ -165,7 +171,11 @@ export function AppShell() {
                 </NavLink>
               </li>
             ))}
-            <li className="border-t border-slate-800 pt-2 sm:hidden">
+            <li className="mt-4 space-y-2 border-t border-slate-800 pt-3 xl:hidden">
+              <p className="break-all px-3 text-xs text-slate-400">Signed in as {user?.email}</p>
+              <FeedStatusBadge status={status} connection={connection} />
+            </li>
+            <li className="pt-2 sm:hidden">
               <button
                 type="button"
                 onClick={() => void signOut()}
@@ -176,7 +186,7 @@ export function AppShell() {
             </li>
           </ul>
         </nav>
-        <main id="workspace" tabIndex={-1} className="min-w-0 flex-1 p-4 sm:p-6">
+        <main id="workspace" tabIndex={-1} className="min-w-0 flex-1">
           <Suspense fallback={<p className="text-slate-400">Loading…</p>}>
             <Outlet />
           </Suspense>

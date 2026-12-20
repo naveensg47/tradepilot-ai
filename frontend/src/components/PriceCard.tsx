@@ -1,3 +1,4 @@
+import { AssetMark } from './AssetMark'
 import { instrumentName } from '../lib/instruments'
 import {
   formatAge,
@@ -40,57 +41,72 @@ export function PriceCard({ state, selected, onSelect, nowMillis, tickSize }: Pr
       type="button"
       onClick={() => onSelect(ticker.symbol)}
       aria-pressed={selected}
-      className={`w-full rounded-xl border p-5 text-left transition-colors ${
+      className={`price-tile w-full min-w-0 rounded-2xl border p-4 text-left transition-colors ${
         selected
           ? 'border-sky-500 bg-slate-900'
           : 'border-slate-800 bg-slate-900/60 hover:border-slate-600'
       }`}
     >
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold tracking-wide">{ticker.symbol}</h2>
-          {name && <p className="text-xs text-slate-400">{name}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <AssetMark symbol={ticker.symbol} />
+          <div>
+            <h2 className="text-base font-semibold">{ticker.symbol}</h2>
+            {name && <p className="text-xs text-slate-400">{name}</p>}
+          </div>
+          {ticker.stale && (
+            <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">
+              Stale
+            </span>
+          )}
         </div>
-        {ticker.stale && (
-          <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">
-            Stale
-          </span>
-        )}
+
+        <p
+          key={changeCount}
+          data-testid="last-price"
+          className={`quote-number rounded ${directionColour[direction]} ${flash}`}
+        >
+          {price(ticker.lastPrice)}
+        </p>
       </div>
 
-      <p
-        key={changeCount}
-        data-testid="last-price"
-        className={`mt-2 rounded font-mono text-3xl tabular-nums ${directionColour[direction]} ${flash}`}
-      >
-        {price(ticker.lastPrice)}
-      </p>
-
-      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-slate-400">Mark</dt>
-        <dd className="text-right font-mono whitespace-nowrap tabular-nums">
-          {price(ticker.markPrice)}
-        </dd>
-        <dt className="text-slate-400">Bid / Ask</dt>
-        <dd className="text-right font-mono whitespace-nowrap tabular-nums">
-          {price(ticker.bestBid)} / {price(ticker.bestAsk)}
-        </dd>
-        <dt className="text-slate-400">Spread</dt>
-        <dd className="text-right font-mono whitespace-nowrap tabular-nums">
-          {formatSpread(ticker.bestBid, ticker.bestAsk)}
-        </dd>
-        <dt className="text-slate-400">24h volume</dt>
-        <dd className="text-right font-mono whitespace-nowrap tabular-nums">
-          {formatCompact(ticker.volume24h)}
-        </dd>
-        <dt className="text-slate-400">Updated</dt>
-        <dd className="text-right">{formatAge(ticker.timestamp, nowMillis)}</dd>
-        <dt className="text-slate-400" title="Time from the exchange to your screen">
-          Delay
-        </dt>
-        <dd className="text-right font-mono tabular-nums" data-testid="feed-delay">
-          {formatDelay(delayMs)}
-        </dd>
+      <dl className="quote-stats">
+        <div>
+          <dt className="text-slate-400">Mark</dt>
+          <dd className="text-right font-mono whitespace-nowrap tabular-nums">
+            {price(ticker.markPrice)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-slate-400">Bid / Ask</dt>
+          <dd className="text-right font-mono whitespace-nowrap tabular-nums">
+            {price(ticker.bestBid)} / {price(ticker.bestAsk)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-slate-400">Spread</dt>
+          <dd className="text-right font-mono whitespace-nowrap tabular-nums">
+            {formatSpread(ticker.bestBid, ticker.bestAsk)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-slate-400">24h volume</dt>
+          <dd className="text-right font-mono whitespace-nowrap tabular-nums">
+            {formatCompact(ticker.volume24h)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-slate-400">Updated</dt>
+          <dd className="text-right">{formatAge(ticker.timestamp, nowMillis)}</dd>
+        </div>
+        <div>
+          <dt className="text-slate-400" title="Time from the exchange to your screen">
+            Delay
+          </dt>
+          <dd className="text-right font-mono tabular-nums" data-testid="feed-delay">
+            {formatDelay(delayMs)}
+          </dd>
+        </div>{' '}
       </dl>
     </button>
   )

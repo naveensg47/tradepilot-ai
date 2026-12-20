@@ -48,7 +48,11 @@ export function ReportsPage() {
           <h1 className="text-2xl font-bold">Reports</h1>
           <p className="text-sm text-slate-400">The autopilot's closed trades, after fees.</p>
         </div>
-        <div role="tablist" aria-label="Period" className="flex rounded-lg bg-slate-900 p-1">
+        <div
+          role="tablist"
+          aria-label="Period"
+          className="flex flex-wrap rounded-lg bg-slate-900 p-1"
+        >
           {PERIODS.map((p) => (
             <button
               key={p.value}

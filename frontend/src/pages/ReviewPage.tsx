@@ -41,10 +41,7 @@ export default function ReviewPage() {
             : status.data.mode}
         </span>
       </header>
-      <nav
-        aria-label="Review workspaces"
-        className="flex flex-wrap gap-1 border-b border-slate-700 pb-2"
-      >
+      <nav aria-label="Review workspaces" className="review-tabs flex flex-wrap gap-1">
         {tabs.map(([key, label]) => (
           <NavLink
             key={key}
@@ -118,7 +115,7 @@ function Observatory({ symbol }: { symbol: string }) {
   }
   const list = rows.filter((d) => filter === 'All' || (d.skipReason ?? d.outcome) === filter)
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_23rem]">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <section className="desk space-y-3">
         <h2>Recorded decisions · {rows.length} loaded</h2>
         {q.isError ? (

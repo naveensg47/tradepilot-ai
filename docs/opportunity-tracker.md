@@ -36,6 +36,10 @@ Expand Rolling review in Evidence to compare prior and recent points and wins by
 
 [Selection review](validation/n-selection/README.md) covers ranked candidates, comparison windows and opt-in private proposals. Read-only until the user explicitly saves a proposal.
 
+## Terminal design · UI review
+
+[Dashboard and Markets previews](validation/terminal-design/README.md) use synthetic data. Shared navigation and quote inspection only. No trading policy change.
+
 ## E1
 
 [Matched sweep timing](../tools/decision-study/sweep_timing.csv) · HOLD. Run python3 tools/decision-study/sweep_timing.py with ADR 0101 five-minute input on stdin (SHA256 1d538f1622c6548cdc14966f09efb9d02d03459b4bbcd4df321070802ca29646). September through partial December UTC including warm-up history. Strict prior 20 sweep. Enter next open, three-bar signal body midpoint limit with opening improvement, or second open after a favourable first close versus signal close. Exit at twelfth close. Gaps excluded, misses zero. Two taxed taker fees, one tick each leg, spread and hourly funding proxy at normal and 1.5x. Optimistic limit touches, overlapping observations and no stop or portfolio simulation. All 48 scenario means negative on 2,908 complete opportunities. Confirmation underperformed immediate on its retained signals in all 16 comparisons. Offline only.
