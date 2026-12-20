@@ -31,6 +31,10 @@ Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from 
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
+## Active position work
+
+ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · open (PR #197).
+
 ## Next free numbers
 
 | Item | Next free |
