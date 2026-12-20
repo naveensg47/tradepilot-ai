@@ -1,0 +1,42 @@
+package ai.tradepilot.api.reports;
+
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import ai.tradepilot.backtest.forward.ForwardReport;
+import ai.tradepilot.backtest.forward.ForwardReports;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+class ForwardControllerTest {
+  @Test
+  void scopedReadOnlyContract() throws Exception {
+    var service = mock(ForwardReports.class);
+    var mvc = MockMvcBuilders.standaloneSetup(new ForwardController(service)).build();
+    var user = UUID.randomUUID();
+    String url = "/api/v1/reports/forward?symbol=XAUTUSD";
+    mvc.perform(get(url)).andExpect(status().isUnauthorized());
+    mvc.perform(get(url + "&days=500").principal(user::toString))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(service);
+    when(service.report(user, "XAUTUSD", 7))
+        .thenReturn(
+            new ForwardReport(
+                "XAUTUSD",
+                7,
+                1,
+                100,
+                30,
+                List.of(),
+                List.of(),
+                new ForwardReport.Account(1, 0, 0, 0, 0, null, null, null, 0, 0)));
+    mvc.perform(get(url + "&user=" + UUID.randomUUID()).principal(user::toString))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.account.accepted").value(1));
+    verify(service).report(user, "XAUTUSD", 7);
+  }
+}

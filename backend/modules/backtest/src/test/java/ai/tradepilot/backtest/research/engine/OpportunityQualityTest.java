@@ -3,6 +3,7 @@ package ai.tradepilot.backtest.research.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.tradepilot.analysis.setup.Bars;
+import ai.tradepilot.backtest.forward.MarketFeatures;
 import ai.tradepilot.common.domain.Timeframe;
 import java.time.Instant;
 import java.util.Optional;
@@ -41,9 +42,9 @@ class OpportunityQualityTest {
     h[288] = 999;
     h[0] = 888;
     l[299] = 1;
-    assertThat(OpportunityQuality.movement(bars(), 288, 1)).isEqualTo(5);
-    assertThat(OpportunityQuality.movement(bars(), 288, -1)).isEqualTo(2);
-    assertThat(OpportunityQuality.movement(bars(), 287, 1)).isNaN();
+    assertThat(MarketFeatures.movement(bars(), 288, 1)).isEqualTo(5);
+    assertThat(MarketFeatures.movement(bars(), 288, -1)).isEqualTo(2);
+    assertThat(MarketFeatures.movement(bars(), 287, 1)).isNaN();
   }
 
   @Test
@@ -56,16 +57,11 @@ class OpportunityQualityTest {
 
   @Test
   void sessionTracksLocalClocksAcrossDst() {
-    assertThat(OpportunityQuality.session(Instant.parse("2026-10-20T07:00:00Z")))
-        .isEqualTo("LONDON");
-    assertThat(OpportunityQuality.session(Instant.parse("2026-11-20T07:00:00Z")))
-        .isEqualTo("OTHER");
-    assertThat(OpportunityQuality.session(Instant.parse("2026-11-20T14:30:00Z")))
-        .isEqualTo("NEW_YORK");
-    assertThat(OpportunityQuality.session(Instant.parse("2026-11-20T16:30:00Z")))
-        .isEqualTo("OTHER");
-    assertThat(OpportunityQuality.session(Instant.parse("2026-11-20T00:00:00Z")))
-        .isEqualTo("TOKYO");
+    assertThat(MarketFeatures.session(Instant.parse("2026-10-20T07:00:00Z"))).isEqualTo("LONDON");
+    assertThat(MarketFeatures.session(Instant.parse("2026-11-20T07:00:00Z"))).isEqualTo("OTHER");
+    assertThat(MarketFeatures.session(Instant.parse("2026-11-20T14:30:00Z"))).isEqualTo("NEW_YORK");
+    assertThat(MarketFeatures.session(Instant.parse("2026-11-20T16:30:00Z"))).isEqualTo("OTHER");
+    assertThat(MarketFeatures.session(Instant.parse("2026-11-20T00:00:00Z"))).isEqualTo("TOKYO");
   }
 
   @Test

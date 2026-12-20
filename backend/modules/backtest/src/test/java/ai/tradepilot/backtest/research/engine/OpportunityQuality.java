@@ -2,13 +2,12 @@ package ai.tradepilot.backtest.research.engine;
 
 import ai.tradepilot.analysis.setup.Bars;
 import ai.tradepilot.analysis.setup.SetupRules;
+import ai.tradepilot.backtest.forward.MarketFeatures;
 import ai.tradepilot.backtest.research.regime.RegimeLabeller;
 import ai.tradepilot.backtest.research.regime.RegimeLabels;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.strategy.SetupFamily;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,18 +17,6 @@ import java.util.TreeMap;
 final class OpportunityQuality {
   private OpportunityQuality() {}
 
-  private static boolean during(Instant time, String zone, int start) {
-    int minute = time.atZone(ZoneId.of(zone)).toLocalTime().toSecondOfDay() / 60;
-    return minute >= start && minute < start + 120;
-  }
-
-  static String session(Instant time) {
-    if (during(time, "Europe/London", 480)) return "LONDON";
-    if (during(time, "America/New_York", 570)) return "NEW_YORK";
-    if (during(time, "Asia/Tokyo", 540)) return "TOKYO";
-    return "OTHER";
-  }
-
   static String structure(byte[] labels, int at) {
     boolean changed = false;
     for (int i = at - 3; i <= at; i++) {
@@ -37,18 +24,6 @@ final class OpportunityQuality {
       if (i < at && labels[i] != labels[i + 1]) changed = true;
     }
     return changed ? "TRANSITION" : "STABLE";
-  }
-
-  static double movement(Bars b, int end, int d) {
-    if (end < 288) return Double.NaN;
-    double[] moves = new double[24];
-    for (int k = 0; k < 24; k++, end -= 12) {
-      double start = b.open(end - 12);
-      for (int i = end - 12; i < end; i++)
-        moves[k] = Math.max(moves[k], d * ((d == 1 ? b.high(i) : b.low(i)) - start));
-    }
-    Arrays.sort(moves);
-    return (moves[11] + moves[12]) / 2;
   }
 
   static boolean strongSweep(Bars b, int i, int d, double lo, double hi) {
@@ -123,11 +98,11 @@ final class OpportunityQuality {
       var trade = sim.replay(entry, d);
       var costs = sim.costs();
       double friction = 2 * (costs.marketFillCost() + costs.fee(b.close(i), false));
-      boolean room = movement(b, i + 1, d) >= sim.exit().targetPoints() + friction;
+      boolean room = MarketFeatures.movement(b, i + 1, d) >= sim.exit().targetPoints() + friction;
       for (String label :
           List.of(
               "ALL",
-              session(Instant.ofEpochSecond(entry)),
+              MarketFeatures.session(Instant.ofEpochSecond(entry)),
               structure(tape.labels(), i),
               room ? "ROOM" : "SHORTFALL")) {
         add(groups, label, trade);

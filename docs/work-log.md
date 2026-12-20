@@ -45,9 +45,9 @@ ChatGPT · backend/ai-intervention · recorded decision SQL · no ADR or migrati
 
 Local read-only operator review completed for five-minute AI source judgments, 7–19 December UTC. Compared sweep, agreement and model under normal and stressed cost assumptions and inspected conviction coverage. Private evidence outside Git. No policy change.
 
-## Opportunity research
+## Completed opportunity research
 
-ChatGPT · backend/opportunity-quality · test-only setup replay · ADR 0101, V59 unused · open (PR #207).
+ChatGPT · backend/opportunity-quality · test-only setup replay · ADR 0101, V59 unused · merged (PR #207).
 
 Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b297 before this status update passed 457 Java tests (analysis, signal and backtest), eight Python tests and both isolated PostgreSQL suites. Fifteen replay files reproduced byte for byte. Cohort and denominator checks passed. Private decision history stays outside Git. No deployment or order activity.
 
@@ -55,16 +55,20 @@ Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0102 |
-| Flyway migration | V60 |
+| ADR | 0103 |
+| Flyway migration | V61 |
 
-_Checked against master 128b297. Latest ADR 0100 and migration V46. V47–V58 reserved unused._
+_Checked against master 29dc668. Latest ADR 0101 and migration V46. V47–V59 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
 
-ChatGPT · backend/decision-roles · private role comparison and fixtures · no new ADR or migration · open (PR #206).
+ChatGPT · backend/forward-evidence · forward collector, outcome evaluation and report API · ADR 0102, V60 · open (PR #208).
+
+### Completed decision roles
+
+ChatGPT · backend/decision-roles · private role comparison and fixtures · no new ADR or migration · merged (PR #206).
 
 ### Completed context paths
 
