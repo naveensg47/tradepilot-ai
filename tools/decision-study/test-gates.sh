@@ -31,3 +31,11 @@ X|fixture|p1|0.5|INVALID_VERDICT|1|||
 X|fixture|p1|0.5|NO_SWEEP|1|||
 X|fixture|p1|0.5|OPPOSE|1|-2.500000|1.500000|4.000000
 EXPECTED
+psql -XqAt -h "$tmp" -d postgres -v ON_ERROR_STOP=1 -v symbol=X -v cost=0.5 \
+ -v since=2026-01-01 -v until=2026-01-02 -v conviction_report=true \
+ -f judgment-fixture.sql >"$tmp/ratings"
+diff -u - "$tmp/ratings" <<'EXPECTED'
+X|fixture|p1|0.5|2|1|1|0|1|1.500000|1.000000
+X|fixture|p1|0.5|5|3|2|1|1|-0.500000|0.500000
+X|fixture|p1|0.5||2|0|2|0||
+EXPECTED

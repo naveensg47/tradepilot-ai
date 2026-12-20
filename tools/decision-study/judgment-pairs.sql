@@ -1,5 +1,9 @@
 -- Source verdicts only. Reconstruct SetupRules.SWEEP_RECLAIM(20) on the same feed.
 -- Round-trip point cost supplied separately for each symbol. See judgment-pairs.md.
+\if :{?conviction_report}
+\else
+\set conviction_report false
+\endif
 WITH inputs AS (
  SELECT :'since'::timestamptz lo, :'until'::timestamptz hi,
         :'symbol'::text symbol, :'cost'::numeric fee
@@ -31,7 +35,7 @@ WITH inputs AS (
     AND b.open_time=s.candle_open_time-g.i*interval '5 minutes'
  ) h
 ), paired AS (
- SELECT s.*,f.move,
+ SELECT s.*,f.move,f.n AS forward_count,
    coalesce(issue,CASE WHEN side IS NULL THEN 'NO_SWEEP'
     WHEN entry_at+interval '1 hour'>hi OR f.n<>12 THEN 'CENSORED'
     WHEN ai=0 THEN 'DECLINE' WHEN ai=side THEN 'AGREE' ELSE 'OPPOSE' END) AS cohort
@@ -40,9 +44,26 @@ WITH inputs AS (
    SELECT count(*) n,max(b.close) FILTER (WHERE g.i=11)-max(b.open) FILTER (WHERE g.i=0) AS move
    FROM generate_series(0,11) g(i) JOIN candle b ON b.symbol=s.symbol AND b.timeframe='5m'
     AND b.open_time=s.entry_at+g.i*interval '5 minutes' AND b.open_time+interval '5 minutes'<=s.hi
-   WHERE s.issue IS NULL AND s.side IS NOT NULL
+   WHERE s.issue IS NULL AND (s.side IS NOT NULL OR :'conviction_report'::boolean)
  ) f
-), scores AS (
+)
+\if :conviction_report
+, directional AS (
+ SELECT symbol,ai_model,prompt_version,fee,
+   CASE WHEN ai_judgement->'conviction' IN ('1'::jsonb,'2'::jsonb,'3'::jsonb,'4'::jsonb,'5'::jsonb)
+        THEN (ai_judgement->>'conviction')::numeric END rating,
+   CASE WHEN issue IS NULL AND entry_at+interval '1 hour'<=hi AND forward_count=12
+        THEN ai*move-fee END points
+ FROM paired WHERE ai IN (-1,1)
+)
+SELECT symbol,ai_model,prompt_version,fee,rating,count(*) AS directional_reads,
+ count(points) AS scored,count(*)-count(points) AS excluded,
+ count(*) FILTER (WHERE points>0) AS positive,
+ round(avg(points),6) AS mean_net_points,
+ round(avg((points>0)::int),6) AS positive_fraction
+FROM directional GROUP BY 1,2,3,4,5 ORDER BY 1,2,3,4,5;
+\else
+, scores AS (
  SELECT symbol,ai_model,prompt_version,fee,cohort,
   CASE WHEN cohort IN ('AGREE','DECLINE','OPPOSE') THEN side*move-fee END AS technical,
   CASE WHEN cohort IN ('AGREE','DECLINE','OPPOSE') THEN
@@ -53,3 +74,4 @@ SELECT symbol,ai_model,prompt_version,fee,cohort,count(*) AS observations,
  round(avg(technical),6) AS technical_points,round(avg(verdict),6) AS verdict_points,
  round(avg(verdict-technical),6) AS delta_points
 FROM scores GROUP BY 1,2,3,4,5 ORDER BY 1,2,3,4,5;
+\endif

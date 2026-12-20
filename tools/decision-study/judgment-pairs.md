@@ -15,3 +15,11 @@ Compare both directions from the first five-minute open strictly after the recor
 This measures conditional direction at a common horizon. An AI trade idea can require a trigger and be rejected downstream. This study ignores those triggers, stops, targets, funding schedules, variable costs and portfolio limits. It cannot estimate actual fills, causal AI value or net account returns. Use the ADR 0067 simulator for execution research. Overlapping observations are dependent.
 
 Run sh tools/decision-study/test-gates.sh for synthetic checks on an isolated socket. Local database authentication was unavailable during development. No historical verdict result is claimed.
+
+## Conviction and subsequent direction
+
+Add `-v conviction_report=true` before `-f` to compare numeric conviction ratings from 1 to 5. The default sweep report remains unchanged. The rating report includes every valid long or short source idea, even without a sweep. Declines and malformed directions have no side and are excluded. Missing or invalid conviction has a separate blank rating. Never mix it into the five ordered levels.
+
+For each symbol, model, prompt and cost, inspect directional_reads and scored before interpreting the positive fraction or mean net points. Excluded rows failed the same decision-time, history or forward coverage checks as the benchmark. The positive fraction counts strictly positive net moves among scored ideas. Zero after costs is not positive. Compare adjacent levels within each group. A high rating with sparse observations is inconclusive. These ordinal ratings are not probabilities. Findings are conditional on the AI giving a direction, independent of whether a plan or order was created.
+
+The isolated fixture deliberately includes a high-conviction losing short without a sweep, a missing forward bar and unrated rows. It verifies the arithmetic only. No operator history was used to set a threshold.
