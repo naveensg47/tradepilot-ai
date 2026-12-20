@@ -69,6 +69,10 @@ ChatGPT · backend/ai-intervention · recorded decision SQL · no ADR or migrati
 
 Local read-only operator review completed for five-minute AI source judgments, 7–19 December UTC. Compared sweep, agreement and model under normal and stressed cost assumptions and inspected conviction coverage. Private evidence outside Git. No policy change.
 
+## E4 review
+
+ChatGPT · backend/call-audit · model call counterfactual audit · no ADR or migration · open (PR #215).
+
 ## Completed opportunity research
 
 ChatGPT · backend/opportunity-quality · test-only setup replay · ADR 0101, V59 unused · merged (PR #207).

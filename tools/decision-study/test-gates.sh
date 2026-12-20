@@ -56,3 +56,7 @@ assert s["coverage"] == dict(scored=4, excluded=4, fallback=2, unfilled=1, no_se
 assert s["fills"] == dict(technical=3, ai=3, veto=1, advisory=2), s
 assert s["mean_points"] == dict(technical="0.125000", ai="0.125000", veto="0.375000", advisory="-0.250000"), s
 PY
+
+psql -XqAt -h "$tmp" -d postgres -v ON_ERROR_STOP=1 -v symbol=X \
+ -v since=2026-01-01 -v until=2026-01-02 -f call-fixture.sql >"$tmp/audit"
+grep -Fqx 'X|20|3|1|1|1|1|0|15|300' "$tmp/audit"

@@ -46,6 +46,10 @@ Waiting plan reassessment · Instrument Live watch uses closed five-minute bars 
 
 [One-bar sweep watch](validation/sweep-watch/README.md) anticipated 84% of sweeps but only 17.3% of watches confirmed and every watched cohort lost after costs. No alerts or trades enabled.
 
+## E4
+
+Call efficiency · HOLD. Run tools/decision-study/call-audit.sql with psql -X -v ON_ERROR_STOP=1 and symbol, since and until variables like judgment-pairs.md. Evaluate the third closed five-minute read per UTC quarter after two unarmed declines with equal skip reason, unchanged regime, model and prompt version, and consecutive moves within 0.1%. Count recorded signals, armed recommendations, directional verdicts and missing judgments separately. Categories overlap. Recorded tokens and latency can be incomplete and do not imply savings. Retrospective source rows omit failed attempts. Plan linkage and model metadata are retrospective, so this cannot establish safe real-time suppression. Private results ruled out suppressing calls under this heuristic. No cadence changes.
+
 ## Technical candidate quality · HOLD
 
 [Selection before portfolio gates](validation/candidate-quality/README.md) improved mean net R relative to rejected setups in 10 of 16 comparisons. Both groups lost to flat in all 16. No AI attribution or promotion.
