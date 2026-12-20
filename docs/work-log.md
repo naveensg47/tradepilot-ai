@@ -32,6 +32,10 @@ ChatGPT · frontend/decision-attribution · evidence and AI comparison UI · no 
 
 Against dfac2ce, #210 passed 155 backtest, 67 API and 3 PostgreSQL integration tests. #211 passed npm run check including 333 tests and production build. No deployed data evaluated.
 
+## E5 review
+
+ChatGPT · frontend/position-chart · chart position supervision · no ADR or migration · in progress.
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
