@@ -24,6 +24,7 @@ public final class PairedReplayCli {
     if (args.length != 1
         && !(args.length == 2
             && List.of(
+                    "structure",
                     "qualification",
                     "location",
                     "specialized",
@@ -58,6 +59,10 @@ public final class PairedReplayCli {
               FundingRates.flat(.0001, 28800));
       var rules = new TradingRules(4, 1, 2, 3600, ZoneId.of("Asia/Kolkata"), gold);
       var exit = new ExitPlan(gold ? 8 : 150, gold ? 10 : 200, 0, 12);
+      if (args.length == 2 && "structure".equals(args[1])) {
+        StructureWalk.report(symbol, history.get(symbol), labeller, exit, costs, rules, tick);
+        continue;
+      }
       if (args.length == 2 && List.of("quality", "feasibility").contains(args[1])) {
         OpportunityQuality.report(
             symbol,
