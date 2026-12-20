@@ -169,7 +169,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** One idea with its status and, while it waits, the decision buttons. */
-function ProposalRow({ proposal }: { proposal: LearningProposal }) {
+export function ProposalRow({ proposal }: { proposal: LearningProposal }) {
   const queryClient = useQueryClient()
   const decision = useMutation({
     mutationFn: (d: ProposalDecision) => decide(proposal.key, d),

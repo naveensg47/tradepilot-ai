@@ -1,3 +1,4 @@
+import { ShadowDesk } from './ShadowDesk'
 import type { Audit, AiStudy } from '../api/forward'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -81,6 +82,14 @@ export function ForwardDesk({ symbol, compact = false }: { symbol: string; compa
               {stamp(latest.forecast.entry)}
             </p>
             <ForecastLine f={latest.forecast} />
+            {data.shadow?.queue
+              .filter((p) => p.choice !== 'PASS')
+              .map((p) => (
+                <p key={p.entry} className="text-xs text-cyan-200">
+                  Shadow · {p.choice} · {side(p.side)} ·{' '}
+                  {p.choice === 'RECHECK' ? 'review through' : 'entry'} {stamp(p.expires)}
+                </p>
+              ))}
           </>
         ) : (
           <p>Awaiting first capture.</p>
@@ -101,6 +110,7 @@ export function Evidence({ report: r }: { report: ForwardReport }) {
     <>
       <p>As of {stamp(r.asOf)} · Simulated, overlapping one-hour windows. Review only.</p>
       <HealthStrip report={r} />
+      {r.shadow && <ShadowDesk report={r} study={r.shadow} key={r.symbol + r.days} />}
       {r.rolling && <ReviewMonitor review={r.rolling} />}
       {g && (
         <>
