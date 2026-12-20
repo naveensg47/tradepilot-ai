@@ -4,6 +4,10 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
+## In progress · validation
+
+ChatGPT · docs/readiness-ijl · M integrated validation · no ADR or migration · open (PR #225).
+
 ## Completed #192–194
 
 Read cost attribution, shadow paths (ADR 0097, V55 unused) and plan comparison merged on master 542f3fc.
