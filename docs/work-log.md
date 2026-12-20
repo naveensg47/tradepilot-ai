@@ -74,7 +74,9 @@ ChatGPT · frontend/position-distances · position level distances · no ADR or 
 
 ### Market workspace
 
-ChatGPT · frontend/market-workspace · instrument chart and lifecycle · no ADR or migration · in progress.
+ChatGPT · frontend/market-workspace · instrument chart and lifecycle · no ADR or migration · open (PR #205).
+
+Combined #203–205 locally at b66cf1e527769894b5a464d5f610b41208d4acbb on 66d0fdd before this documentation update. Offline backend build reran 113 tasks, 1112 JUnit tests without errors, failures or skips. Frontend check passed 330 tests and production build. Five Python tests, both isolated PostgreSQL suites and 13 reproducible replay files passed. Synthetic Chrome previews at desktop and 366px content width. No promotion or orders.
 
 ### Local integration on 19 December
 
