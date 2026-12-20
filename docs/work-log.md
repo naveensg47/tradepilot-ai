@@ -18,7 +18,7 @@ Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from 
 
 ## Active verdict analysis
 
-ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or migration · in progress.
+ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or migration · open (PR #200).
 
 ## Rules
 
