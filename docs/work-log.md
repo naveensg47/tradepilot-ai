@@ -36,6 +36,8 @@ Against dfac2ce, #210 passed 155 backtest, 67 API and 3 PostgreSQL integration t
 
 ChatGPT · frontend/position-chart · chart position supervision · no ADR or migration · in progress.
 
+Combined E1–E5 locally on 186e565 at 255b7b533a70ad866a049705ffde8500609643de. Passed 335 frontend tests, lint, formatting, typecheck, production build, 12 Python tests and isolated PostgreSQL fixtures. Timing CSV reproduced byte for byte. Synthetic desktop and narrow layout checks. Private read-only historical analysis only. No deployment or strategy promotion.
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
