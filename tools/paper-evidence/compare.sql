@@ -52,7 +52,7 @@ WITH params AS (
 ), drawdowns AS (
  SELECT *,greatest(0,max(b) OVER (ORDER BY closed_at,id))-b bdd,
           greatest(0,max(a) OVER (ORDER BY candidate_at,id))-a add_r FROM curves
-)
+), summary AS (
 SELECT (SELECT count(*) FROM decisions WHERE action='pending') pending,
  (SELECT count(*) FROM decisions WHERE action='invalid') invalid,
  (SELECT count(*) FROM decisions WHERE action='missing') missing,
@@ -61,5 +61,24 @@ SELECT (SELECT count(*) FROM decisions WHERE action='pending') pending,
  count(*) FILTER (WHERE action='exit' AND baseline>0 AND candidate<baseline) winners_cut,
  count(*) FILTER (WHERE action='exit' AND baseline<0 AND candidate>baseline) losses_reduced,
  round(avg(baseline),6) baseline_r,round(avg(candidate),6) candidate_r,
- round(max(bdd),6) baseline_drawdown_r,round(max(add_r),6) candidate_drawdown_r
-FROM drawdowns;
+ max(bdd) baseline_drawdown_r,max(add_r) candidate_drawdown_r
+FROM drawdowns
+)
+SELECT pending,invalid,missing,paired,boundary,early,winners_cut,losses_reduced,baseline_r,candidate_r,
+ round(baseline_drawdown_r,6) AS baseline_drawdown_r,round(candidate_drawdown_r,6) AS candidate_drawdown_r
+\if :{?min_pairs}
+ ,CASE
+  WHEN :'min_pairs'::bigint<1 OR :'min_exits'::bigint<1 THEN 'INVALID_MINIMUM'
+  WHEN :'cost'::numeric<=0 OR :'cost'::numeric>='Infinity'::numeric THEN 'CHECK_COST'
+  WHEN invalid+missing>0 THEN 'INCOMPLETE'
+  WHEN pending>0 THEN 'UNRESOLVED'
+  WHEN paired<:'min_pairs'::bigint OR early<:'min_exits'::bigint THEN 'SPARSE'
+  WHEN candidate_r IS NULL OR baseline_r IS NULL OR candidate_drawdown_r IS NULL
+    OR baseline_drawdown_r IS NULL OR candidate_r>='Infinity'::numeric
+    OR baseline_r>='Infinity'::numeric THEN 'INCOMPLETE'
+  WHEN candidate_r<=0 THEN 'NONPOSITIVE'
+  WHEN candidate_r<=baseline_r THEN 'NO_GAIN'
+  WHEN candidate_drawdown_r>baseline_drawdown_r THEN 'WORSE_DRAWDOWN'
+  ELSE 'REVIEW_ONLY' END AS scenario
+\endif
+FROM summary;
