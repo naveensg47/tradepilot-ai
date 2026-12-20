@@ -59,7 +59,7 @@ Local read-only operator review completed for five-minute AI source judgments, 7
 
 ## E4 review
 
-ChatGPT · backend/call-audit · model call counterfactual audit · no ADR or migration · in progress.
+ChatGPT · backend/call-audit · model call counterfactual audit · no ADR or migration · open (PR #215).
 
 ## Completed opportunity research
 
