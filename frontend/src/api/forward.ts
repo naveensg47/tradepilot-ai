@@ -44,7 +44,42 @@ export interface AiStudy {
   immediateStress: Mean
   delayedStress: Mean
 }
+export interface ReviewPeriod {
+  samples: number
+  wins: number
+  mean: Mean
+  stressed: Mean
+}
 export interface ForwardReport {
+  rolling?: {
+    start: number
+    split: number
+    end: number
+    expected: number
+    priorResolved: number
+    recentResolved: number
+    comparisons: {
+      role: string
+      regime: string
+      prior: ReviewPeriod
+      recent: ReviewPeriod
+      state: 'SPARSE' | 'DECLINING' | 'NO_DECLINE'
+    }[]
+  }
+  timing?: {
+    route: string
+    mode: string
+    result: string
+    samples: number
+    paperClosed: number
+    paperR: Mean
+    exchangeClosed: number
+    realized: Mean
+    decisionCheck: Mean
+    checkFillP95: Mean
+    decisionFill: Mean
+  }[]
+
   paths?: {
     verdict: string
     route: string

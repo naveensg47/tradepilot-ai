@@ -101,6 +101,7 @@ export function Evidence({ report: r }: { report: ForwardReport }) {
     <>
       <p>As of {stamp(r.asOf)} · Simulated, overlapping one-hour windows. Review only.</p>
       <HealthStrip report={r} />
+      {r.rolling && <ReviewMonitor review={r.rolling} />}
       {g && (
         <>
           <select
@@ -175,6 +176,7 @@ export function Evidence({ report: r }: { report: ForwardReport }) {
         My paper closes ({a.closed}) · mean R<br />
         Recorded {fmt(a.paperR)} · net {fmt(a.netR)} · stressed {fmt(a.stressedR)}
       </p>
+      {r.timing && <CheckTiming rows={r.timing} />}
       {r.paths && (
         <details className="border-y border-slate-800 py-2">
           <summary className="cursor-pointer text-cyan-200">My linked checks · all cohorts</summary>
@@ -411,5 +413,157 @@ export function Study({ study: s }: { study: AiStudy }) {
         </p>
       </details>
     </section>
+  )
+}
+
+function ReviewMonitor({ review: w }: { review: NonNullable<ForwardReport['rolling']> }) {
+  const [selected, setSelected] = useState('')
+  const regimes = [...new Set(w.comparisons.map((c) => c.regime).filter(Boolean))]
+  const regime = regimes.includes(selected) ? selected : ''
+  const rows = w.comparisons.filter((c) => c.regime === regime)
+  const declines = rows.filter((c) => c.state === 'DECLINING')
+  const sparse = rows.every((c) => c.state === 'SPARSE')
+  const incomplete = w.priorResolved !== w.expected || w.recentResolved !== w.expected
+  return (
+    <details className="border-y border-slate-800 py-2">
+      <summary className="cursor-pointer text-cyan-200">
+        Rolling review · {regime || 'All regimes'} ·{' '}
+        {sparse
+          ? 'Collecting evidence'
+          : declines.length
+            ? declines.length + ' lower means'
+            : 'No measured declines'}
+      </summary>
+      <div className="space-y-2 pt-2">
+        <p className={incomplete ? 'text-amber-200' : 'text-slate-300'}>
+          {incomplete ? 'Partial coverage' : 'Complete grid'} · prior {w.priorResolved}/{w.expected}{' '}
+          · recent {w.recentResolved}/{w.expected}
+        </p>
+        <p>
+          Prior {stamp(w.start)} – {stamp(w.split - 3600)}
+          <br />
+          Recent {stamp(w.split)} – {stamp(w.end)}
+        </p>
+        <p>
+          All sessions. One hour separates periods. Within each period outcomes overlap. A lower
+          mean flags a review at 30+ observations per side. No strategy switches.
+        </p>
+        <label className="block">
+          Review regime
+          <select
+            className={selectClass}
+            value={regime}
+            onChange={(e) => setSelected(e.target.value)}
+          >
+            <option value="">All regimes</option>
+            {regimes.map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        {!rows.length ? (
+          <p>No mature observations yet.</p>
+        ) : (
+          <>
+            {declines.length > 0 && (
+              <p className="text-amber-200">
+                Review {declines.map((c) => c.role).join(', ')}. Compare sample coverage and
+                stressed outcomes before drawing conclusions.
+              </p>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full text-right tabular-nums text-xs">
+                <caption className="pb-2 text-left">
+                  Mean net points · stressed points · wins / samples
+                </caption>
+                <thead>
+                  <tr>
+                    <th className="text-left">Cohort</th>
+                    <th>Prior</th>
+                    <th>Recent</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((c) => (
+                    <tr key={c.role} className="border-t border-slate-800">
+                      <th scope="row" className="py-2 text-left font-medium">
+                        {c.role}
+                        <br />
+                        <span
+                          className={c.state === 'DECLINING' ? 'text-amber-200' : 'text-slate-400'}
+                        >
+                          {c.state === 'SPARSE'
+                            ? 'Sparse'
+                            : c.state === 'DECLINING'
+                              ? 'Lower'
+                              : 'No decline'}
+                        </span>
+                      </th>
+                      {([c.prior, c.recent] as const).map((p, i) => (
+                        <td key={i} className="whitespace-nowrap pl-2">
+                          {fmt(p.mean)} · {fmt(p.stressed)}
+                          <br />
+                          <span className="text-slate-400">
+                            {p.wins} / {p.samples}
+                          </span>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Compare AI with paired technical, and delayed with matched immediate. Verdict and
+              target groups show simulated sweep outcomes. Missing reads stay separate from
+              declines.
+            </p>
+          </>
+        )}
+      </div>
+    </details>
+  )
+}
+
+function CheckTiming({ rows }: { rows: NonNullable<ForwardReport['timing']> }) {
+  const labels: Record<string, string> = {
+    within_60s: 'Within 60s',
+    over_60s: 'Over 60s',
+    clock_error: 'Timestamp conflict',
+    expired: 'Expired',
+    unfilled: 'Unfilled',
+    blocked: 'Blocked',
+  }
+  return (
+    <details className="border-y border-slate-800 py-2">
+      <summary className="cursor-pointer text-cyan-200">My execution timing · all cohorts</summary>
+      <p>
+        Checks by source entry window. Plan delays include trigger wait. The 60s split measures
+        check to paper activation or exchange open. Repeated checks can share a decision.
+      </p>
+      {!rows.length && <p>No linked timing observations.</p>}
+      {rows.map((p) => (
+        <div
+          className="border-t border-slate-800 py-2 tabular-nums"
+          key={[p.route, p.mode, p.result].join('/')}
+        >
+          <b>
+            {p.mode} · {p.route} · {labels[p.result] ?? p.result} · {p.samples} checks
+          </b>
+          <p>
+            Median seconds · decision to check {fmt(p.decisionCheck)} · decision to{' '}
+            {p.mode === 'PAPER' ? 'activation' : 'open'} {fmt(p.decisionFill)}
+          </p>
+          <p>
+            Check to {p.mode === 'PAPER' ? 'activation' : 'open'} p95 · {fmt(p.checkFillP95)} s
+          </p>
+          <p>
+            {p.mode === 'PAPER'
+              ? p.paperClosed + ' closed · ' + fmt(p.paperR) + ' R'
+              : p.exchangeClosed + ' closed · ' + fmt(p.realized) + ' quote currency'}
+          </p>
+        </div>
+      ))}
+    </details>
   )
 }

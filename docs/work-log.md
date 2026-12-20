@@ -14,6 +14,10 @@ Read cost attribution, shadow paths (ADR 0097, V55 unused) and plan comparison m
 
 Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from c3a8bfe before this status update passed API, signal and backtest checks (453 tests), frontend check (323 tests and build) and five offline Python tests. Ten replay files including shadow paths matched byte for byte. No browser sign-off, orders or strategy promotion.
 
+## In progress · forward terminal
+
+ChatGPT · frontend/forward-monitor · evidence comparisons and check timing UI · no ADR or migration · open (PR #227).
+
 ## E1 completed
 
 ChatGPT · backend/sweep-timing · paired entry timing replay · no ADR or migration · merged (PR #212).
