@@ -18,6 +18,10 @@ Optional precommitted pair and changed-exit counts add per-scenario hold reasons
 
 The funnel groups multiple independent limits under LOW_REWARD_TO_RISK. The read-only [reward study](../tools/decision-study/reward-study.md) separates chart room, swing stop, final ratio and fired TP1 minimum. Implemented in reward.sql and fire-window.sql. Tested against local PostgreSQL history under paired floor scenarios. Informational only. Decision, execution, risk settings and UI remain unchanged. Historical text precision and missing risk snapshots prevent performance claims. Next test price intervals in shadow mode.
 
+## Movement, higher frames and structural exits · HOLD
+
+[ADR 0100 replay](validation/context-paths/README.md) found one positive combined-filter group on ten trades, negative under stress. Structural invalidation changed 104 normal-cost exits. No promotion.
+
 ## Advance warning · HOLD
 
 [One-bar sweep watch](validation/sweep-watch/README.md) anticipated 84% of sweeps but only 17.3% of watches confirmed and every watched cohort lost after costs. No alerts or trades enabled.
