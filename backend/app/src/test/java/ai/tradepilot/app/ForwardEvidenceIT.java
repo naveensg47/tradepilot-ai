@@ -40,6 +40,9 @@ class ForwardEvidenceIT {
     collector.capture("TESTF", closed.plusSeconds(240));
     var report = reports.report(UUID.randomUUID(), "TESTF", 7);
     assertThat(report.groups().getFirst().pending()).isEqualTo(1);
+    assertThat(report.health().noSource()).isOne();
+    assertThat(report.health().lastBarClose()).isEqualTo(closed.getEpochSecond());
+    assertThat(report.health().maturing()).isOne();
     assertThat(report.groups().getFirst().paired()).isZero();
   }
 
@@ -65,6 +68,7 @@ class ForwardEvidenceIT {
     collector.capture("TESTV", closed.plusSeconds(60));
     var f = reports.report(UUID.randomUUID(), "TESTV", 7).recent().getFirst().forecast();
     assertThat(f.ai()).isEqualTo(1);
+    assertThat(reports.report(UUID.randomUUID(), "TESTV", 7).health().lastVerdict()).isNotNull();
     assertThat(f.sweep()).isEqualTo(1);
     assertThat(f.advice().stop()).isEqualTo(95);
   }
@@ -122,5 +126,28 @@ class ForwardEvidenceIT {
     assertThat(report.account().closed()).isEqualTo(1);
     assertThat(report.account().netR()).isLessThan(report.account().paperR());
     assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).account().accepted()).isZero();
+  }
+
+  @Test
+  void reportsClosureSeparatelyFromUnlinkedAndOverdue() {
+    var owner = UUID.randomUUID();
+    var empty = reports.report(owner, "TESTH", 7).health();
+    assertThat(empty.lastBarClose()).isNull();
+    assertThat(empty.lastCapture()).isNull();
+    db.sql(
+"""
+WITH t AS (SELECT date_bin('5 minutes',now(),timestamptz '2000-01-01 UTC')-interval '3 hours' e),
+a AS (INSERT INTO analysis_run(symbol,timeframe,candle_open_time,decided_at,close_price,outcome,skip_reason)
+SELECT 'TESTH','5m',e-interval '10 minutes',e-interval '5 minutes',100,'SKIPPED','MARKET_CLOSED' FROM t RETURNING id)
+INSERT INTO forward_evidence(symbol,entry_at,captured_at,decision_id,snapshot)
+SELECT 'TESTH',e,e-interval '1 minute',id,
+jsonb_build_object('entry',extract(epoch from e)::bigint,'session','OTHER','regime','UNKNOWN','version',1,'sweep',0,'breakout',0,'watch',0,'high',102,'low',98,'edge',98,'fragile',false,'friction',1,'target',10,'atr',2) FROM t,a
+""")
+        .update();
+    var health = reports.report(owner, "TESTH", 7).health();
+    assertThat(health.lastVerdict()).isNull();
+    assertThat(health.overdue()).isOne();
+    assertThat(health.marketClosed()).isOne();
+    assertThat(health.noSource()).isZero();
   }
 }

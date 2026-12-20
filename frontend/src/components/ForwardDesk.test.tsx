@@ -28,6 +28,50 @@ it('separates missing history and AI from a decline and qualifies the correct di
   expect(screen.getByText(/Qualified/)).toBeInTheDocument()
 })
 it('changes cohorts without filtering private totals or treating a gap as scored', () => {
+  const r = fixture()
+  render(<Evidence report={r} />)
+  expect(screen.getByText('0 paired')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Market cohort'), {
+    target: { value: 'session · London' },
+  })
+  expect(screen.getByText('3 paired')).toBeInTheDocument()
+  expect(screen.getByText(/7 accepted/)).toBeInTheDocument()
+  expect(screen.getByText(/· Gap/)).toBeInTheDocument()
+})
+
+it('shows missing intervals separately from overdue observations and explains declined sweeps', () => {
+  render(
+    <Attribution
+      audit={{
+        lastEntry: 300,
+        missingSlots: 4,
+        overdue: 2,
+        absent: 3,
+        declines: 5,
+        directional: 1,
+        comparisons: [
+          {
+            kind: 'DECLINED',
+            count: 2,
+            profitableTechnical: 1,
+            losingTechnical: 1,
+            technicalMean: 1,
+            aiMean: 0,
+            delta: -1,
+            stressedDelta: 0.5,
+          },
+        ],
+      }}
+    />,
+  )
+  expect(screen.getByText(/4 uncaptured/)).toBeInTheDocument()
+  expect(screen.getByText(/2 unresolved/)).toBeInTheDocument()
+  fireEvent.click(screen.getByText(/Where did AI/))
+  expect(screen.getByText(/AI declined a sweep · 2/)).toBeVisible()
+  expect(screen.getByText(/AI minus Technical · -1.00 · 1.5× costs 0.50/)).toBeVisible()
+})
+
+function fixture() {
   const g = {
     dimension: 'session',
     label: 'Asia',
@@ -71,44 +115,35 @@ it('changes cohorts without filtering private totals or treating a gap as scored
       invalidated: 0,
     },
   }
-  render(<Evidence report={r} />)
-  expect(screen.getByText('0 paired')).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('Market cohort'), {
-    target: { value: 'session · London' },
-  })
-  expect(screen.getByText('3 paired')).toBeInTheDocument()
-  expect(screen.getByText(/7 accepted/)).toBeInTheDocument()
-  expect(screen.getByText(/· Gap/)).toBeInTheDocument()
-})
+  return r
+}
 
-it('shows missing intervals separately from overdue observations and explains declined sweeps', () => {
-  render(
-    <Attribution
-      audit={{
-        lastEntry: 300,
-        missingSlots: 4,
-        overdue: 2,
-        absent: 3,
-        declines: 5,
-        directional: 1,
-        comparisons: [
-          {
-            kind: 'DECLINED',
-            count: 2,
-            profitableTechnical: 1,
-            losingTechnical: 1,
-            technicalMean: 1,
-            aiMean: 0,
-            delta: -1,
-            stressedDelta: 0.5,
-          },
-        ],
-      }}
-    />,
-  )
-  expect(screen.getByText(/4 uncaptured/)).toBeInTheDocument()
-  expect(screen.getByText(/2 unresolved/)).toBeInTheDocument()
-  fireEvent.click(screen.getByText(/Where did AI/))
-  expect(screen.getByText(/AI declined a sweep · 2/)).toBeVisible()
-  expect(screen.getByText(/AI minus Technical · -1.00 · 1.5× costs 0.50/)).toBeVisible()
+it('separates delayed bars from missing captures and counts absent verdicts', () => {
+  const r = fixture()
+  r.groups[0].dimension = 'overall'
+  r.asOf = 1200
+  r.health = {
+    lastCapture: 500,
+    lastBarClose: 600,
+    lastVerdict: null,
+    marketClosed: 1,
+    noSource: 1,
+    otherAbsent: 0,
+    maturing: 0,
+    retryWindow: 0,
+    overdue: 1,
+  }
+  const { rerender } = render(<Evidence report={r} />)
+  expect(screen.getByText(/5m candles missing/)).toBeVisible()
+  expect(screen.getByText(/1 market closed · 1 unlinked/)).toBeVisible()
+  expect(screen.getByText(/100 more needed/)).toBeVisible()
+  r.health.lastBarClose = 1200
+  rerender(<Evidence report={r} />)
+  expect(screen.getByText('Capture missing or delayed')).toBeVisible()
+  r.health.lastCapture = 1150
+  rerender(<Evidence report={r} />)
+  expect(screen.getByText('Resolution overdue')).toBeVisible()
+  r.health.overdue = 0
+  rerender(<Evidence report={r} />)
+  expect(screen.getByText('Recent capture')).toBeVisible()
 })
