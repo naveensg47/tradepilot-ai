@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## G1–G4 structural walk · HOLD
+
+[Chronological comparison](validation/structure-walk/README.md) evaluated continuation, liquidity reclaim and failed breaks with instrument-specific execution assumptions and dynamic price windows. All twelve monthly selections abstained. No order, signal admission, settings or risk changes.
+
 ## Selection and entry feasibility · HOLD
 
 [ADR 0103 results](validation/entry-feasibility/README.md) compare room, next-open economics and both together. Only 27 of 11,642 normal-cost opportunities survived both checks. No policy qualified across periods. Offline only.
