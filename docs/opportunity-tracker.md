@@ -32,6 +32,10 @@ Expand Rolling review in Evidence to compare prior and recent points and wins by
 
 [Matched sweep timing](../tools/decision-study/sweep_timing.csv) · HOLD. Run python3 tools/decision-study/sweep_timing.py with ADR 0101 five-minute input on stdin (SHA256 1d538f1622c6548cdc14966f09efb9d02d03459b4bbcd4df321070802ca29646). September through partial December UTC including warm-up history. Strict prior 20 sweep. Enter next open, three-bar signal body midpoint limit with opening improvement, or second open after a favourable first close versus signal close. Exit at twelfth close. Gaps excluded, misses zero. Two taxed taker fees, one tick each leg, spread and hourly funding proxy at normal and 1.5x. Optimistic limit touches, overlapping observations and no stop or portfolio simulation. All 48 scenario means negative on 2,908 complete opportunities. Confirmation underperformed immediate on its retained signals in all 16 comparisons. Offline only.
 
+## N7 · Restart validation
+
+[Isolated drill](validation/n7/README.md) exercises an interrupted placement, owner enforcement, repeated reconciliation and protection loss. Keep production rollout on hold.
+
 ## M readiness · HOLD
 
 [Validation and remaining gates](validation/ijl/README.md). Automated checks passed. Paper performance, operational soak and independent acceptance remain open.

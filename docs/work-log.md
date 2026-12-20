@@ -20,7 +20,7 @@ Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from
 
 ## In progress · forward terminal
 
-ChatGPT · frontend/forward-monitor · evidence comparisons and check timing UI · no ADR or migration · open (PR #227).
+ChatGPT · frontend/forward-monitor · evidence comparisons and check timing UI · no ADR or migration · merged (PR #227).
 
 ## E1 completed
 
@@ -132,7 +132,11 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/forward-monitor · rolling role comparisons and execution timing · ADR 0107, no migration · open (PR #226).
+ChatGPT · backend/restart-drill · N7 isolated application restart and stability checks · no ADR or migration · open (PR #229).
+
+### Completed forward monitor
+
+ChatGPT · backend/forward-monitor · rolling role comparisons and execution timing · ADR 0107, no migration · merged (PR #226).
 
 ### Completed offline reviews
 
