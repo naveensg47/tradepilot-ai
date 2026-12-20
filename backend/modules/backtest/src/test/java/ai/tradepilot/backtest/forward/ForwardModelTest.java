@@ -230,4 +230,41 @@ class ForwardModelTest {
     assertThat(ForwardModel.score(GOLD, shortSignal, path, List.of(later(1, -1))).recheck().state())
         .isEqualTo("INVALIDATED");
   }
+
+  private Observation point(long entry, double gain) {
+    var s =
+        new Snapshot(
+            1, entry, "London", "RANGING", "SIGNAL", null, 1, 0, 0, 100, 90, 90, false, 12., 12., 1,
+            10, 1, null, null);
+    var r = new Result(1, gain, gain - 1);
+    return new Observation(1L, s, new Outcome(false, null, false, r, null, null, r, r, null, null));
+  }
+
+  @Test
+  void rollingUsesMatureSeparatedWindowsAndNeverInventsAi() {
+    long now = ENTRY.getEpochSecond();
+    var w = RollingReview.calculate(List.of(), now, 7);
+    List<Observation> rows = new ArrayList<>();
+    for (int i = 0; i < 30; i++) {
+      rows.add(point(w.start() + 300 * i, 2));
+      rows.add(point(w.split() + 300 * i, -1));
+    }
+    rows.add(point(w.end(), 100));
+    rows.add(point(w.split() - 3600, 100));
+    var review = RollingReview.calculate(rows, now, 7);
+    assertThat(review.priorResolved()).isEqualTo(30);
+    assertThat(review.recentResolved()).isEqualTo(30);
+    assertThat(review.comparisons()).noneMatch(c -> c.role().equals("AI"));
+    var tech =
+        review.comparisons().stream()
+            .filter(c -> c.role().equals("Technical") && c.regime().equals("RANGING"))
+            .findFirst()
+            .orElseThrow();
+    assertThat(tech.state()).isEqualTo("DECLINING");
+    assertThat(tech.prior().wins()).isEqualTo(30);
+    assertThat(tech.recent().stressed()).isEqualTo(-2);
+    rows.remove(0);
+    assertThat(RollingReview.calculate(rows, now, 7).comparisons())
+        .allMatch(c -> c.state().equals("SPARSE"));
+  }
 }

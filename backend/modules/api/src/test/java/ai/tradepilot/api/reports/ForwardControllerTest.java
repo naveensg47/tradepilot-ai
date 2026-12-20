@@ -34,10 +34,14 @@ class ForwardControllerTest {
                 List.of(),
                 new ForwardReport.Account(1, 0, 0, 0, 0, null, null, null, 0, 0),
                 new ForwardReport.Health(null, null, null, 0, 0, 0, 0, 0, 0),
+                List.of(),
+                new ai.tradepilot.backtest.forward.RollingReview(1, 2, 3, 1, 0, 0, List.of()),
                 List.of()));
     mvc.perform(get(url + "&user=" + UUID.randomUUID()).principal(user::toString))
         .andExpect(status().isOk())
         .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(jsonPath("$.rolling.expected").value(1))
+        .andExpect(jsonPath("$.timing").isArray())
         .andExpect(jsonPath("$.health.overdue").value(0))
         .andExpect(jsonPath("$.account.accepted").value(1));
     verify(service).report(user, "XAUTUSD", 7);

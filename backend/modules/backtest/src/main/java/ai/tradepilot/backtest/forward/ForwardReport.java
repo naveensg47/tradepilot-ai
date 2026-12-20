@@ -16,7 +16,22 @@ public record ForwardReport(
     List<Observation> recent,
     Account account,
     Health health,
-    List<Path> paths) {
+    List<Path> paths,
+    RollingReview rolling,
+    List<Timing> timing) {
+  public record Timing(
+      String route,
+      String mode,
+      String result,
+      int samples,
+      int paperClosed,
+      Double paperR,
+      int exchangeClosed,
+      Double realized,
+      Double decisionCheck,
+      Double checkFillP95,
+      Double decisionFill) {}
+
   public record Path(
       String verdict, String route, String mode, int checks, int allowed, int opened, int closed) {}
 

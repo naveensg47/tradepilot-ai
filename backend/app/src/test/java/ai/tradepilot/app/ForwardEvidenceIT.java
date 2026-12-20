@@ -86,8 +86,9 @@ class ForwardEvidenceIT {
         db.sql(
                 """
                 INSERT INTO analysis_run(symbol,timeframe,candle_open_time,decided_at,close_price,outcome)
-                VALUES('FWIT','5m',now()-interval '2 hours',now(),100,'SIGNAL') RETURNING id
+                VALUES('FWIT','5m',?::timestamptz-interval '10 minutes',now(),100,'SIGNAL') RETURNING id
                 """)
+            .param(Timestamp.from(entry))
             .query(Long.class)
             .single();
     db.sql(
@@ -125,6 +126,11 @@ class ForwardEvidenceIT {
     assertThat(report.groups().getFirst().paired()).isEqualTo(1);
     assertThat(report.recent().getFirst().outcome().ai().side()).isZero();
     assertThat(report.account().closed()).isEqualTo(1);
+    assertThat(report.rolling().recentResolved()).isOne();
+    assertThat(report.timing()).hasSize(1);
+    assertThat(report.timing().getFirst().decisionFill()).isZero();
+    assertThat(report.timing().getFirst().paperClosed()).isOne();
+    assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).timing()).isEmpty();
     assertThat(report.paths()).hasSize(1);
     assertThat(report.paths().getFirst().allowed()).isOne();
     assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).paths()).isEmpty();
