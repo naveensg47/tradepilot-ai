@@ -26,6 +26,12 @@ ChatGPT · frontend/forward-terminal · instrument decision workspace and forwar
 
 Validation against master 29dc668. Backend f925cb8 passed offline Gradle build (1,126 tests, including three forward PostgreSQL cases). Frontend 780d188 passed npm run check (332 tests, typecheck and production build). Eight decision-study tests passed. Combined tree matches both tested code trees. Synthetic desktop and mobile preview only. No deployed end-to-end run. Deploy #208 before #209 and collect real prospective evidence before evaluating performance.
 
+## Terminal diagnostics
+
+ChatGPT · frontend/decision-attribution · evidence and AI comparison UI · no ADR or migration · open (PR #211).
+
+Against dfac2ce, #210 passed 155 backtest, 67 API and 3 PostgreSQL integration tests. #211 passed npm run check including 333 tests and production build. No deployed data evaluated.
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and

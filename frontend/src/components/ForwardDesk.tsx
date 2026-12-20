@@ -1,3 +1,4 @@
+import type { Audit } from '../api/forward'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -113,9 +114,10 @@ export function Evidence({ report: r }: { report: ForwardReport }) {
           <p>
             {g.captured} captured · {g.pending} pending · {g.gaps} gaps · <b>{g.paired} paired</b>
           </p>
+          {g.audit && <Attribution audit={g.audit} />}
           <p>
-            Review minimum · {r.minPairs} pairs, {r.minChanges} changes and no gaps. Net gains and
-            drawdown checked at both costs.
+            Review minimum · {r.minPairs} pairs, {r.minChanges} changes and no outcome gaps. Net
+            gains and drawdown checked at both costs.
           </p>
           <div className="grid grid-cols-[1.4fr_1fr_1fr_1fr] gap-y-2 text-right">
             <span className="text-left">Role</span>
@@ -195,5 +197,65 @@ export function Evidence({ report: r }: { report: ForwardReport }) {
         </details>
       ))}
     </>
+  )
+}
+
+const labels: Record<string, string> = {
+  DECLINED: 'AI declined a sweep',
+  OPPOSED: 'Opposite directions',
+  AI_ONLY: 'AI alone',
+  ALIGNED: 'Same direction',
+  BOTH_FLAT: 'Both flat',
+}
+export function Attribution({ audit: a }: { audit: Audit }) {
+  return (
+    <div className="space-y-2 border-l-2 border-slate-700 pl-2">
+      {a.lastEntry == null ? (
+        <p>Coverage unknown · waiting for first capture.</p>
+      ) : (
+        <p>Latest entry window · {stamp(a.lastEntry)}</p>
+      )}
+      {a.missingSlots != null && (
+        <p className={a.missingSlots ? 'text-amber-200' : 'text-slate-400'}>
+          {a.missingSlots} uncaptured 5m intervals since first capture in window. Includes possible
+          market closures.
+        </p>
+      )}
+      {a.overdue > 0 && (
+        <p className="text-amber-200">{a.overdue} unresolved at least two hours after entry</p>
+      )}
+      <p>
+        AI verdicts · {a.absent} absent · {a.declines} declined · {a.directional} directional
+      </p>
+      <details>
+        <summary className="cursor-pointer text-cyan-200">Where did AI help or hurt?</summary>
+        {!a.comparisons.length ? (
+          <p>Waiting for scored pairs.</p>
+        ) : (
+          <>
+            <p className="my-2">
+              Mean net points per scored pair. Positive differences favour AI. Negative differences
+              favour Technical.
+            </p>
+            {a.comparisons.map((c) => (
+              <div key={c.kind} className="border-t border-slate-800 py-2">
+                <strong>
+                  {labels[c.kind] ?? c.kind} · {c.count}
+                </strong>
+                <p>
+                  Technical {fmt(c.technicalMean)} · AI {fmt(c.aiMean)}
+                </p>
+                <p>
+                  AI minus Technical · {fmt(c.delta)} · 1.5× costs {fmt(c.stressedDelta)}
+                </p>
+                <p className="text-slate-400">
+                  Technical wins {c.profitableTechnical} · losses {c.losingTechnical}
+                </p>
+              </div>
+            ))}
+          </>
+        )}
+      </details>
+    </div>
   )
 }
