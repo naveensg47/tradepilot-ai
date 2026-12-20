@@ -56,7 +56,9 @@ public class ForwardReports {
                     r.getString(3) == null ? null : json.readValue(r.getString(3), Outcome.class)))
             .list();
     List<Group> groups = new ArrayList<>();
-    groups.add(ForwardReport.aggregate("overall", "All", rows, minPairs, minChanges));
+    groups.add(
+        ForwardReport.aggregate(
+            "overall", "All", rows, minPairs, minChanges, now.getEpochSecond()));
     for (String dim : List.of("session", "regime")) {
       rows.stream()
           .collect(
@@ -64,7 +66,9 @@ public class ForwardReports {
                   x -> dim.equals("session") ? x.forecast().session() : x.forecast().regime(),
                   TreeMap::new,
                   Collectors.toList()))
-          .forEach((k, v) -> groups.add(ForwardReport.aggregate(dim, k, v, minPairs, minChanges)));
+          .forEach((k, v) ->
+              groups.add(
+                  ForwardReport.aggregate(dim, k, v, minPairs, minChanges, now.getEpochSecond())));
     }
     var recent = rows.reversed().stream().limit(80).toList();
     return new ForwardReport(

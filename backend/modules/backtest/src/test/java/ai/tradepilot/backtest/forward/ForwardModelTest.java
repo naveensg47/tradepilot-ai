@@ -111,11 +111,44 @@ class ForwardModelTest {
             new Observation(1L, s, null),
             new Observation(2L, s, ForwardModel.score(GOLD, s, path())),
             new Observation(3L, s, ForwardModel.score(GOLD, s, List.of())));
-    var group = ForwardReport.aggregate("overall", "All", rows, 1, 1);
+    var group = ForwardReport.aggregate("overall", "All", rows, 1, 1, ENTRY.getEpochSecond());
     assertThat(group.paired()).isOne();
     assertThat(group.pending()).isOne();
     assertThat(group.gaps()).isOne();
     assertThat(group.roles().get(1).review()).isEqualTo("GAPS");
     assertThat(group.roles().getFirst().mean()).isPositive();
+  }
+
+  @Test
+  void auditSeparatesSilenceFromRefusalAndCountsOnlyMaturePairs() {
+    var no = snapshot(null, null);
+    var flat = snapshot(0, null);
+    var opposite = snapshot(-1, null);
+    var rows =
+        List.of(
+            new Observation(null, no, null),
+            new Observation(1L, flat, ForwardModel.score(GOLD, flat, path())),
+            new Observation(2L, opposite, ForwardModel.score(GOLD, opposite, path())));
+    var a = ForwardAudit.summarize(rows, no.entry() + 7200, false);
+    assertThat(a.missingSlots()).isNull();
+    assertThat(a.overdue()).isOne();
+    assertThat(a.absent()).isOne();
+    assertThat(a.declines()).isOne();
+    assertThat(a.directional()).isOne();
+    assertThat(a.comparisons())
+        .extracting(ForwardAudit.Comparison::kind)
+        .containsExactly("DECLINED", "OPPOSED");
+    var decline = a.comparisons().getFirst();
+    assertThat(decline.delta()).isEqualTo(-decline.technicalMean());
+    assertThat(decline.aiMean()).isZero();
+  }
+
+  @Test
+  void onlyEndedSlotsSinceFirstCaptureAreCounted() {
+    var f = snapshot(null, null);
+    var rows = List.of(new Observation(null, f, null));
+    assertThat(ForwardAudit.summarize(rows, f.entry() - 1, true).missingSlots()).isZero();
+    assertThat(ForwardAudit.summarize(rows, f.entry() + 899, true).missingSlots()).isEqualTo(2);
+    assertThat(ForwardAudit.summarize(List.of(), f.entry(), true).missingSlots()).isNull();
   }
 }

@@ -208,3 +208,9 @@ On 19 December the correction brings #170 to master after its original base bran
 ## Instrument-specific entry qualification · HOLD
 
 [Gold and Bitcoin comparison](validation/instrument-playbooks/README.md) evaluated range room and breakout quality on separate regime baselines. All 12 candidate means were negative including December. Offline decision research only. No live gate, risk, execution or UI changes.
+
+## Forward evidence coverage and AI attribution
+
+Report every five-minute slot missing after the first observed entry in the rolling window through the last completed capture window. Include an already frozen next entry. Empty windows have unknown coverage. Unobserved slots can reflect market closures or missing history and are distinct from holes in a captured outcome. Only overall coverage can count these slots. Overdue counts unresolved observations two hours after entry, past the normal retry window.
+
+Count absent verdicts, explicit declines and directional calls on all captures. For scored pairs only, partition into both flat, AI only, technical declined by AI, aligned and opposed. Report technical winners and losers and mean AI minus technical net points at both cost levels. These are overlapping hypothetical opportunities, not executed trades. Positive delta favours AI. Negative delta favours technical. Inspect coverage independently before accepting any REVIEW_ONLY result. No strategy, promotion, execution or risk changes.
