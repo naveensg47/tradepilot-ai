@@ -114,7 +114,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · frontend/terminal-workspaces · K1–K7 workspace integration and accessibility · no ADR or migration · in progress.
+ChatGPT · frontend/terminal-workspaces · K1–K7 workspace integration and accessibility · no ADR or migration · open (PR #222).
 
 ### Completed structural study
 
