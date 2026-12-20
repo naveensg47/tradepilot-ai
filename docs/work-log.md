@@ -16,9 +16,9 @@ ChatGPT · backend/judgment-evidence · read-only decision comparison · no new 
 
 Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from master 542f3fc before this status update. Signal and backtest checks passed 389 tests, five Python tests passed, isolated PostgreSQL fixtures passed and eleven replay files matched. Local historical verdict comparison pending database access.
 
-## Active verdict analysis
+## Completed verdict analysis
 
-ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or migration · open (PR #200).
+ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or migration · merged (PR #200).
 
 ## Rules
 
@@ -43,16 +43,20 @@ ChatGPT · frontend/position-workspace · positions UI · no ADR or migration ·
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0100 |
-| Flyway migration | V58 |
+| ADR | 0101 |
+| Flyway migration | V59 |
 
-_Checked against master 2a9b453. Latest ADR 0098 and migration V46. V47–V56 reserved unused._
+_Checked against master 66d0fdd. Latest ADR 0099 and migration V46. V47–V57 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
 
-ChatGPT · backend/sweep-watch · advance warning replay · ADR 0099, V57 unused · open (PR #199).
+ChatGPT · backend/context-paths · offline movement, timeframe and structure replay · ADR 0100, V58 unused · in progress.
+
+### Completed watch
+
+ChatGPT · backend/sweep-watch · advance warning replay · ADR 0099, V57 unused · merged (PR #199).
 
 ### Completed selection
 
@@ -70,7 +74,7 @@ Local integration #195–198 at 626bc0dc04f4d20732025b8109473469d4d20a84 on 542f
 
 ### Position monitoring
 
-ChatGPT · frontend/position-distances · position level distances · no ADR or migration · open (PR #201).
+ChatGPT · frontend/position-distances · position level distances · no ADR or migration · merged (PR #201).
 
 ### Local integration on 19 December
 
@@ -78,7 +82,7 @@ PRs #174–178 combined locally at cd320d2b4b2c438b2006523916b1a1ad05ea1dcd on m
 
 ### Paper review checks
 
-ChatGPT · backend/paper-review · tools/paper-evidence · no ADR or migration · open (PR #202).
+ChatGPT · backend/paper-review · tools/paper-evidence · no ADR or migration · merged (PR #202).
 
 Local integration of #199–202 at c85943e3574598d31ea8f2b6e29e0168d1ac04ee from 2a9b453 before this status update passed 491 backend tests, 327 frontend tests and build, five Python tests and both isolated PostgreSQL suites. Twelve replay outputs matched. No browser sign-off or historical AI calibration. No promotion or orders.
 
