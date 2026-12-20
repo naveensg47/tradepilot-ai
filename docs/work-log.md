@@ -93,7 +93,7 @@ Local read-only operator review completed for five-minute AI source judgments, 7
 
 ## AI contribution review
 
-ChatGPT · backend/ai-contribution · H1–H5 prospective AI contribution, calibration and rechecks · ADR 0105, no migration · in progress.
+ChatGPT · backend/ai-contribution · H1–H5 prospective AI contribution, calibration and rechecks · ADR 0105, no migration · open (PR #223).
 
 Validated K and H locally at 71dc92ef5158717a07a4821aaf42c327275e4720 on master 640fbf1. Frontend check passed with 344 tests and production build. Matching backend passed 166 backtest, 67 API and four PostgreSQL integration tests. Synthetic desktop and mobile K preview. No deployment, account execution or prospective performance claim.
 
