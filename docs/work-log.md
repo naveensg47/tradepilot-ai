@@ -55,6 +55,10 @@ Against dfac2ce, #210 passed 155 backtest, 67 API and 3 PostgreSQL integration t
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
+## E3 review
+
+ChatGPT · frontend/watch-lifecycle · waiting plan reassessment · no ADR or migration · open (PR #214).
+
 ## Completed position work
 
 ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · merged (PR #197).

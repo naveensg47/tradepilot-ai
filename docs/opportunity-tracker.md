@@ -30,6 +30,10 @@ Optional precommitted pair and changed-exit counts add per-scenario hold reasons
 
 The funnel groups multiple independent limits under LOW_REWARD_TO_RISK. The read-only [reward study](../tools/decision-study/reward-study.md) separates chart room, swing stop, final ratio and fired TP1 minimum. Implemented in reward.sql and fire-window.sql. Tested against local PostgreSQL history under paired floor scenarios. Informational only. Decision, execution, risk settings and UI remain unchanged. Historical text precision and missing risk snapshots prevent performance claims. Next test price intervals in shadow mode.
 
+## E3
+
+Waiting plan reassessment · Instrument Live watch uses closed five-minute bars since the first full post-arm interval. Shows approach, retreat, fades, trigger-side closes and stop or target observations. Partial candles, expired plans and gaps cannot establish a path. OHLC cannot establish fills, cancellations or order within a candle. No model requests or trading changes.
+
 ## Opportunity generation quality · HOLD
 
 [ADR 0101](validation/opportunity-quality/README.md) tested sweep quality, momentum, sustained breakouts, regime changes, movement relative to costs and local sessions. Breakout confirmation reduced losses in 12/12 comparisons, but delay helped only 2/12 retained cohorts. No promotion.
