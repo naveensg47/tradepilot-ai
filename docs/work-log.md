@@ -70,7 +70,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/forward-coverage · observation coverage and paired decision attribution · no migration or ADR · in progress.
+ChatGPT · backend/forward-coverage · observation coverage and paired decision attribution · no migration or ADR · open (PR #210).
 
 ### Completed forward evidence
 
