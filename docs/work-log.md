@@ -18,7 +18,7 @@ Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from 
 
 ## E2 review
 
-ChatGPT · backend/decline-recovery · declined sweep shadow recovery · no ADR or migration · in progress.
+ChatGPT · backend/decline-recovery · declined sweep shadow recovery · no ADR or migration · open (PR #213).
 
 ## Completed verdict analysis
 
