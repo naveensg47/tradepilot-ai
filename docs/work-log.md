@@ -48,7 +48,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/sweep-watch · advance warning replay · ADR 0099, V57 unused · in progress.
+ChatGPT · backend/sweep-watch · advance warning replay · ADR 0099, V57 unused · open (PR #199).
 
 ### Completed selection
 
