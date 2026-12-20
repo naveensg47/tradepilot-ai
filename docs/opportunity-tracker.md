@@ -16,6 +16,10 @@
 
 [ADR 0102](adr/0102-forward-evidence.md) adds V60, a forward-only collector and authenticated rolling reviews. Capture, isolation, gap handling and role outcomes tested on synthetic records. Real prospective results start only after deployment.
 
+## Evidence terminal · rolling diagnostics
+
+Expand Rolling review in Evidence to compare prior and recent points and wins by regime. Check coverage first. My execution timing separates paper activations and exchange opens. Optional report fields require the forward monitor API in PR #226. No promotion action.
+
 ## E1
 
 [Matched sweep timing](../tools/decision-study/sweep_timing.csv) · HOLD. Run python3 tools/decision-study/sweep_timing.py with ADR 0101 five-minute input on stdin (SHA256 1d538f1622c6548cdc14966f09efb9d02d03459b4bbcd4df321070802ca29646). September through partial December UTC including warm-up history. Strict prior 20 sweep. Enter next open, three-bar signal body midpoint limit with opening improvement, or second open after a favourable first close versus signal close. Exit at twelfth close. Gaps excluded, misses zero. Two taxed taker fees, one tick each leg, spread and hourly funding proxy at normal and 1.5x. Optimistic limit touches, overlapping observations and no stop or portfolio simulation. All 48 scenario means negative on 2,908 complete opportunities. Confirmation underperformed immediate on its retained signals in all 16 comparisons. Offline only.

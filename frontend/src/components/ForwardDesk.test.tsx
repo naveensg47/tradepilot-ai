@@ -180,3 +180,52 @@ it('separates hypothetical declines from personal order paths and preserves unra
   fireEvent.click(screen.getByText(/My linked checks/))
   expect(screen.getByText('PAPER · DECLINE → PLAN')).toBeVisible()
 })
+
+it('flags incomplete periods, changes regimes and isolates mode-specific results', () => {
+  const r: ForwardReport = fixture()
+  const prior = { samples: 30, wins: 20, mean: 2, stressed: 1 }
+  const recent = { samples: 30, wins: 12, mean: -1, stressed: -2 }
+  r.rolling = {
+    start: 0,
+    split: 18000,
+    end: 32400,
+    expected: 48,
+    priorResolved: 30,
+    recentResolved: 30,
+    comparisons: [
+      { role: 'Technical', prior, recent, regime: '', state: 'DECLINING' },
+      {
+        role: 'Technical',
+        prior,
+        recent: { samples: 0, wins: 0, mean: null, stressed: null },
+        regime: 'Range',
+        state: 'SPARSE',
+      },
+    ],
+  }
+  r.timing = [
+    {
+      route: 'plan',
+      mode: 'PAPER',
+      result: 'over_60s',
+      samples: 2,
+      paperClosed: 1,
+      paperR: 0.5,
+      exchangeClosed: 0,
+      realized: null,
+      decisionCheck: 10,
+      checkFillP95: 90,
+      decisionFill: 100,
+    },
+  ]
+  render(<Evidence report={r} />)
+  fireEvent.click(screen.getByText(/Rolling review/))
+  expect(screen.getByText(/Partial coverage/)).toBeVisible()
+  expect(screen.getByText('Lower')).toBeVisible()
+  fireEvent.change(screen.getByLabelText('Review regime'), { target: { value: 'Range' } })
+  expect(screen.getByText('Sparse')).toBeVisible()
+  expect(screen.queryByText('Lower')).toBeNull()
+  fireEvent.click(screen.getByText(/My execution timing/))
+  expect(screen.getByText('1 closed · 0.50 R')).toBeVisible()
+  expect(screen.getByText(/activation p95 · 90.00 s/)).toBeVisible()
+})
