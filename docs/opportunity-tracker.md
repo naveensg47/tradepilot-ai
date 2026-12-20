@@ -12,6 +12,10 @@
 
 [Paired replay ledger](validation/paired-replay/README.md#cost-attribution-on-the-original-trade-paths) separates fill costs and net results. Seven of eight baseline arms were negative gross. Investigate entry timing on matched opportunities before changing gates. Informational only. Runtime decisions, execution, risk and UI unchanged.
 
+## E2
+
+Shadow recovery · HOLD. Use the read-only roles.md pipeline with recovery.py instead of roles.py. Only explicit declines with a reconstructed sweep qualify. After a close against the first executable open require a separate close back beyond that open within four bars. Fill next open once, exit at original twelfth close, subtract supplied round-trip points. Misses score zero, incomplete paths excluded. Compare recovery and immediate per opportunity and per retained fill against staying flat at zero. No stop, portfolio or order simulation. Private evaluation limited by sparse history. No trading changes.
+
 ## Halfway stop sensitivity · rejected
 
 [Offline decision experiment](validation/halfway/README.md) changed stop timing on full replay paths. All 16 changed means remained negative. Preserve user controls. No runtime risk, execution or UI change.

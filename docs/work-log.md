@@ -20,6 +20,10 @@ ChatGPT · backend/judgment-evidence · read-only decision comparison · no new 
 
 Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from master 542f3fc before this status update. Signal and backtest checks passed 389 tests, five Python tests passed, isolated PostgreSQL fixtures passed and eleven replay files matched. Local historical verdict comparison pending database access.
 
+## E2 review
+
+ChatGPT · backend/decline-recovery · declined sweep shadow recovery · no ADR or migration · open (PR #213).
+
 ## Completed verdict analysis
 
 ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or migration · merged (PR #200).
