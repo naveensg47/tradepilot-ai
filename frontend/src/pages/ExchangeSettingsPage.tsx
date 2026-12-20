@@ -38,7 +38,7 @@ function errorText(error: unknown): string {
 export function ExchangeSettingsPage() {
   const state = useQuery({ queryKey: EXCHANGE_KEY, queryFn: fetchExchangeKey })
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="settings-layout">
       <h1 className="text-2xl font-bold">Settings · Exchange</h1>
       <SettingsTabs />
       {state.isPending && <p className="text-slate-400">Loading…</p>}

@@ -1,3 +1,4 @@
+import { WorkspaceTitle, DeskLink } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { fetchBacktest, fetchBacktests, fetchLiveStrategy, runBacktest } from '../api/backtestApi'
@@ -64,17 +65,17 @@ export function StrategiesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Strategies &amp; Backtest</h1>
+        <WorkspaceTitle title="Strategies &amp; Backtest" area="Research">
+          <DeskLink to="/review/lab">Strategy lab</DeskLink>
+          <DeskLink to="/reports">Performance</DeskLink>
+        </WorkspaceTitle>
         <p className="mt-1 max-w-3xl text-sm text-slate-300">
           Find strategies that worked on BTC and gold over the last one to two years, or replay your
           own rules. Both use Delta&apos;s fees, cost nothing, use no AI and never change your live
           settings unless you adopt a strategy.
         </p>
       </div>
-      <div
-        role="tablist"
-        className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-800 p-1"
-      >
+      <div role="tablist" className="strategy-modes">
         <button
           type="button"
           role="tab"
@@ -82,7 +83,7 @@ export function StrategiesPage() {
           onClick={() => setTab('find')}
           className={tabClass('find')}
         >
-          Find strategies
+          Find strategies<small aria-hidden>Explore historical results</small>
         </button>
         <button
           type="button"
@@ -91,7 +92,7 @@ export function StrategiesPage() {
           onClick={() => setTab('test')}
           className={tabClass('test')}
         >
-          Test my rules
+          Test my rules<small aria-hidden>Replay a custom setup</small>
         </button>
         <button
           type="button"
@@ -100,7 +101,7 @@ export function StrategiesPage() {
           onClick={() => setTab('compare')}
           className={tabClass('compare')}
         >
-          Compare strategies
+          Compare strategies<small aria-hidden>Review differences</small>
         </button>
       </div>
       {tab === 'find' ? (

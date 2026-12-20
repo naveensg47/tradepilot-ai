@@ -1,3 +1,4 @@
+import { WorkspaceTitle, DeskLink, MixBar } from '../components/Workspace'
 import { useQuery } from '@tanstack/react-query'
 import { Suspense, useState } from 'react'
 import { NavLink, Outlet, useParams } from 'react-router'
@@ -43,13 +44,64 @@ export function InsightsPage() {
   })
   const [slowest, setSlowest] = useState(false)
   const list = decisions.data ?? []
-  const ordered = orderDecisions(list, slowest)
+  const [search, setSearch] = useState('')
+  const term = search.trim().toLowerCase()
+  const ordered = orderDecisions(
+    list.filter((d) =>
+      [
+        d.symbol,
+        assetName(d.symbol),
+        String(d.id),
+        d.skipReason?.replaceAll('_', ' '),
+        d.aiSummary,
+      ].some((v) => v?.toLowerCase().includes(term)),
+    ),
+    slowest,
+  )
+  const signals = ordered.filter((d) => d.outcome === 'SIGNAL').length
+  const skipped = ordered.filter((d) => d.outcome === 'SKIPPED').length
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">AI Insights</h1>
-      <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
-        <section aria-label="Decisions" className="space-y-3">
+      <WorkspaceTitle area="Decision intelligence" title="AI Insights">
+        <DeskLink to="/review/missed">Missed opportunities</DeskLink>
+        <DeskLink to="/review/decisions">Evidence</DeskLink>
+      </WorkspaceTitle>
+      {decisions.isSuccess && list.length > 0 && (
+        <section className="surface decision-mix">
+          <div>
+            <p className="eyebrow">Current selection</p>
+            <strong>
+              {ordered.length} of {list.length} reads
+            </strong>
+          </div>
+          <MixBar
+            label="Filtered decision outcomes"
+            items={[
+              { title: 'Signals', count: signals, color: '#41dbb0' },
+              { title: 'Skipped', count: skipped, color: '#96a2fa' },
+            ]}
+          />
+          <input
+            className="desk-search"
+            type="search"
+            aria-label="Search decisions"
+            placeholder="Symbol, ID, reason or summary"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </section>
+      )}
+      {list.length > 0 && ordered.length === 0 && (
+        <p role="status">
+          No matching reads.{' '}
+          <button className="desk-link" onClick={() => setSearch('')}>
+            Clear search
+          </button>
+        </p>
+      )}
+      <div className="grid gap-4 lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.55fr)]">
+        <section aria-label="Decisions" className="decisions-list min-w-0 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div role="tablist" className="flex flex-wrap gap-1">
               {TABS.map((t, i) => (
@@ -95,7 +147,7 @@ export function InsightsPage() {
             <p className="text-sm text-slate-400">No recorded decisions match these filters.</p>
           )}
 
-          <ul className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
+          <ul className="max-h-[46vh] lg:max-h-[70vh] space-y-2 overflow-y-auto pr-1">
             {ordered.map((d) => {
               const duration = callTime(d)
               const price = (value: string | null) =>
@@ -112,7 +164,7 @@ export function InsightsPage() {
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="flex items-center gap-2 font-medium">
+                      <span className="flex flex-wrap items-center gap-2 font-medium">
                         {assetName(d.symbol)}
                         <DecisionPill decision={d} />
                         <ScoreBadge score={d.checklistScore} />

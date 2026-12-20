@@ -1,3 +1,5 @@
+import { WorkspaceTitle, DeskLink } from '../components/Workspace'
+import { observePlan } from '../lib/planObservation'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -41,7 +43,7 @@ const RECENT_CALLS = 5
  * latest calls, and recently closed trades. Every block links to the page with the full detail.
  */
 export function HomePage() {
-  const now = useNow(15_000)
+  const now = useNow(1_000)
   const live = useSharedLivePrices()
   const { book } = live
   const instruments = useInstruments()
@@ -84,10 +86,23 @@ export function HomePage() {
   const week = scorecard.data?.lines.find((l) => l.symbol === 'ALL') ?? scorecard.data?.lines[0]
   const balance = balanceView(account.data, account.isError)
 
+  const riskUnknown = status.isError || !status.data || now - status.dataUpdatedAt > 30000
+  const exposureUnknown = trades.isError || !trades.data || now - trades.dataUpdatedAt > 20000
+  const planUnknown =
+    ready.isError ||
+    !ready.data ||
+    now - ready.dataUpdatedAt > 60000 ||
+    ready.dataUpdatedAt > now + 1000
+  const plans = planUnknown ? [] : (ready.data ?? [])
+  const observations = plans.map((t) => ({ trade: t, watch: observePlan(t, live, now) }))
+  const attention = observations.find((x) => x.watch.warning || x.watch.expired)
+  const nearest = observations
+    .filter((x) => x.watch.distancePct != null)
+    .sort((a, b) => Number(a.watch.distancePct) - Number(b.watch.distancePct))[0]
+  const next = attention ?? nearest
   return (
     <div className="home-grid">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-bold">Home</h1>
+      <WorkspaceTitle area="Trading workspace" title="Home">
         <time className="text-xs font-medium text-slate-400" dateTime={new Date(now).toISOString()}>
           {new Date(now).toLocaleDateString(undefined, {
             weekday: 'long',
@@ -96,24 +111,53 @@ export function HomePage() {
             year: 'numeric',
           })}
         </time>
-      </div>
+      </WorkspaceTitle>
 
-      <nav aria-label="Command center" className="command-strip flex flex-wrap items-center">
-        <Link to="/review/risk" className="font-medium text-amber-200">
-          {status.isError || !status.data || now - status.dataUpdatedAt > 30000
-            ? 'Check risk status'
-            : status.data.mode + ' · ' + status.data.state.replaceAll('_', ' ')}
+      <nav aria-label="Command center" className="command-lane">
+        <Link
+          className={riskUnknown || status.data?.state !== 'ACTIVE' ? 'attention' : ''}
+          to="/review/risk"
+        >
+          <span>Risk controls</span>
+          <b>
+            {riskUnknown
+              ? 'Check risk status'
+              : status.data?.mode + ' · ' + status.data?.state.replaceAll('_', ' ')}
+          </b>
         </Link>
-        <Link to="/positions">
-          {trades.isError || !trades.data || now - trades.dataUpdatedAt > 20000
-            ? 'Verify positions'
-            : pending
-              ? 'Check pending execution'
-              : active.length + ' running'}
+        <Link className={exposureUnknown || pending ? 'attention' : ''} to="/positions">
+          <span>Execution</span>
+          <b>
+            {exposureUnknown
+              ? 'Verify positions'
+              : pending
+                ? 'Check pending execution'
+                : active.length + ' running'}
+          </b>
         </Link>
-        <Link to="/review/decisions">Decision review</Link>
-        <Link to="/review/missed">Investigate misses</Link>
-        <Link to="/review/journal">Journal</Link>
+        <Link
+          className={planUnknown || attention ? 'attention' : ''}
+          to={next ? '/markets/' + next.trade.symbol : '/markets'}
+        >
+          <span>{attention ? 'Check plan' : nearest ? 'Nearest trigger' : 'Waiting plans'}</span>
+          <b>
+            {planUnknown
+              ? 'Verify plan feed'
+              : attention
+                ? assetName(attention.trade.symbol) + ' · ' + attention.watch.message
+                : nearest
+                  ? assetName(nearest.trade.symbol) +
+                    ' · ' +
+                    nearest.watch.distancePct?.toFixed(2) +
+                    '% away'
+                  : plans.length + ' recorded'}
+          </b>
+        </Link>
+        <div className="workspace-actions">
+          <DeskLink to="/review/decisions">Decision review</DeskLink>
+          <DeskLink to="/review/missed">Investigate misses</DeskLink>
+          <DeskLink to="/review/journal">Journal</DeskLink>
+        </div>
       </nav>
       <dl className="surface metric-strip grid grid-cols-2 lg:grid-cols-4">
         <Kpi
@@ -129,7 +173,7 @@ export function HomePage() {
         <Kpi
           label="Open trades now"
           value={
-            trades.isError || !trades.data
+            exposureUnknown
               ? '–'
               : active.length === 0
                 ? pending
@@ -141,7 +185,7 @@ export function HomePage() {
           }
           tone={moneyTone(openUsd)}
           hint={
-            trades.isError || !trades.data
+            exposureUnknown
               ? undefined
               : active.length === 0
                 ? pending
@@ -177,9 +221,11 @@ export function HomePage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           <Card title="Open trades" link={{ to: '/positions', label: 'All trades' }}>
-            {trades.isError || !trades.data ? (
+            {exposureUnknown ? (
               <p className="text-sm text-slate-400">
-                {trades.isError ? 'Position data unavailable' : 'Loading positions…'}
+                {trades.isError || trades.data
+                  ? 'Verify positions · data unavailable or out of date'
+                  : 'Loading positions…'}
               </p>
             ) : active.length === 0 ? (
               pending ? (
@@ -212,7 +258,7 @@ export function HomePage() {
               <p role="alert" className="text-amber-300">
                 Waiting plans unavailable
               </p>
-            ) : now - ready.dataUpdatedAt > 60000 ? (
+            ) : now - ready.dataUpdatedAt > 60000 || ready.dataUpdatedAt > now + 1000 ? (
               <p className="text-amber-300">Waiting plans out of date</p>
             ) : !ready.data?.length ? (
               <p className="text-sm text-slate-400">No waiting plans in the latest update.</p>

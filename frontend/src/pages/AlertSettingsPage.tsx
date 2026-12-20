@@ -20,7 +20,7 @@ function errorText(error: unknown, fallback: string): string {
 export function AlertSettingsPage() {
   const settings = useQuery({ queryKey: ALERTS_KEY, queryFn: fetchAlertSettings })
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="settings-layout">
       <h1 className="text-2xl font-bold">Settings · Alerts</h1>
       <SettingsTabs />
       {settings.isPending && <p className="text-slate-400">Loading…</p>}

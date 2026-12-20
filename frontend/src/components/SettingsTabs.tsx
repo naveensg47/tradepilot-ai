@@ -1,18 +1,18 @@
 import { NavLink } from 'react-router'
 
 const TABS = [
-  { to: '/settings/discipline', label: 'Discipline' },
-  { to: '/settings/signals', label: 'Signals' },
-  { to: '/settings/alerts', label: 'Alerts' },
-  { to: '/settings/sleep', label: 'Sleep mode' },
-  { to: '/settings/exchange', label: 'Exchange' },
-  { to: '/settings/security', label: 'Security' },
+  { to: '/settings/discipline', label: 'Discipline', hint: 'Limits & timing' },
+  { to: '/settings/signals', label: 'Signals', hint: 'Signal preferences' },
+  { to: '/settings/alerts', label: 'Alerts', hint: 'Notifications' },
+  { to: '/settings/sleep', label: 'Sleep mode', hint: 'Pause schedule' },
+  { to: '/settings/exchange', label: 'Exchange', hint: 'Connection' },
+  { to: '/settings/security', label: 'Security', hint: 'Account access' },
 ] as const
 
 /** The sections of Settings, shown at the top of each settings page. */
 export function SettingsTabs() {
   return (
-    <nav aria-label="Settings sections" className="review-tabs flex-wrap">
+    <nav aria-label="Settings sections" className="settings-rail">
       {TABS.map((tab) => (
         <NavLink
           key={tab.to}
@@ -26,6 +26,7 @@ export function SettingsTabs() {
           }
         >
           {tab.label}
+          <small aria-hidden>{tab.hint}</small>
         </NavLink>
       ))}
     </nav>

@@ -1,3 +1,4 @@
+import { MixBar } from './Workspace'
 import { planEconomics } from '../lib/planEconomics'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -42,6 +43,8 @@ export function OpportunityQueue({
     }
     rows.sort((a, b) => rank(a) - rank(b))
   }
+  const alerts = rows.filter((r) => r.observation.warning || r.observation.expired).length
+  const fresh = rows.filter((r) => r.observation.distancePct != null).length
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
@@ -79,6 +82,16 @@ export function OpportunityQueue({
           Gap as a percentage of trigger price. Only fresh, unreached levels are ranked. Other plans
           follow.
         </p>
+      )}
+      {rows.length > 0 && (
+        <MixBar
+          label="Plan observations"
+          items={[
+            { title: 'Fresh gap', count: fresh, color: '#aabaff' },
+            { title: 'Check status', count: alerts, color: '#ffcb78' },
+            { title: 'Other', count: rows.length - alerts - fresh, color: '#8694ae' },
+          ]}
+        />
       )}
       <ul aria-label="Waiting plans" className="@container mt-3 divide-y divide-slate-800">
         {rows.map(({ trade: r, observation, math }) => (

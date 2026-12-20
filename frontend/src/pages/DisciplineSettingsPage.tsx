@@ -44,7 +44,7 @@ const EVENTS_KEY = ['discipline', 'events'] as const
  */
 export function DisciplineSettingsPage() {
   return (
-    <div className="max-w-3xl space-y-8">
+    <div className="settings-layout">
       <h1 className="text-2xl font-bold">Settings · Discipline</h1>
       <SettingsTabs />
       <LimitsForm />
@@ -114,6 +114,14 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
         Making a limit <b>stricter</b> works right away. Making it <b>looser</b> waits until
         midnight, so a bad moment can never undo your plan.
       </p>
+      {(changed.length > 0 || invalid) && (
+        <div className="surface edit-summary" role="status">
+          Unsaved · {changed.filter((e) => e.effect === 'now').length} immediate ·{' '}
+          {changed.filter((e) => e.effect === 'at-reset').length} at reset ·{' '}
+          {changed.filter((e) => e.effect === 'withdraw').length} withdrawals{' '}
+          {invalid && '· Fix invalid values before saving'}
+        </div>
+      )}
       <div className="divide-y divide-slate-800 rounded-xl border border-slate-800">
         {effects.map(({ row, effect }) => (
           <div key={row.key} className="flex flex-wrap items-center gap-3 p-3">
