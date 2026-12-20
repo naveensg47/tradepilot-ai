@@ -67,7 +67,7 @@ ChatGPT · frontend/watch-lifecycle · waiting plan reassessment · no ADR or mi
 
 ## Plan economics
 
-ChatGPT · frontend/plan-economics · cost-sensitive plan comparison · no ADR or migration · open (PR #219).
+ChatGPT · frontend/plan-economics · cost-sensitive plan comparison · no ADR or migration · merged (PR #219).
 
 Local combined validation on b72b976 at e09b4cc56cd279126cf453727f395403307e5ba8 before this note. 338 frontend tests and production build, 158 backtest test results, 14 Python tests. ADR 0101 and 0103 data rows, E1 and price-improvement CSVs matched. No live execution changes.
 
@@ -77,7 +77,7 @@ ChatGPT · frontend/position-workspace · positions UI · no ADR or migration ·
 
 ## Price improvement study
 
-ChatGPT · backend/price-improvement · offline sweep entry pricing · no ADR or migration · open (PR #218).
+ChatGPT · backend/price-improvement · offline sweep entry pricing · no ADR or migration · merged (PR #218).
 
 ## Completed intervention study
 
@@ -99,16 +99,20 @@ Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0104 |
+| ADR | 0105 |
 | Flyway migration | V61 |
 
-_Checked against master b72b976. Latest ADR 0102 and migration V60. V47–V59 reserved unused._
+_Checked against master cf79805. Latest ADR 0103 and migration V60. V47–V59 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
 
-ChatGPT · backend/entry-feasibility · paired selection and next-open feasibility · ADR 0103, no migration · open (PR #217).
+ChatGPT · backend/structure-walk · G1–G4 structural selection and entry replay · ADR 0104, no migration · in progress.
+
+### Completed entry feasibility
+
+ChatGPT · backend/entry-feasibility · paired selection and next-open feasibility · ADR 0103, no migration · merged (PR #217).
 
 ### Completed coverage
 
