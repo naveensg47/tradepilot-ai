@@ -44,7 +44,8 @@ final class OpportunityQuality {
       RegimeLabeller labeller,
       ExitPlan exit,
       CostModel costs,
-      TradingRules rules) {
+      TradingRules rules,
+      boolean feasibility) {
     String[] dates = {"2026-10-01", "2026-11-01", "2026-12-01", "2026-12-16"};
     for (int j = 0; j < 3; j++) {
       var w =
@@ -66,13 +67,13 @@ final class OpportunityQuality {
         var signals = SetupRules.signals(family, params, tape.indicators());
         for (double stress : new double[] {1, 1.5}) {
           String key = symbol + "," + dates[j] + "," + stress + "," + family;
-          study(
-              key,
-              tape,
-              w,
-              signals,
-              family,
-              new EntryDelayStudy(tape.bars(), tape.atr(), exit, costs.stressed(stress), rules));
+          var simulation =
+              new EntryDelayStudy(tape.bars(), tape.atr(), exit, costs.stressed(stress), rules);
+          if (feasibility) {
+            EntryFeasibility.report(key, w, signals, simulation);
+            continue;
+          }
+          study(key, tape, w, signals, family, simulation);
         }
       }
     }
