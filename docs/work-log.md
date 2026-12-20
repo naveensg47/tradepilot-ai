@@ -10,6 +10,10 @@ Read cost attribution, shadow paths (ADR 0097, V55 unused) and plan comparison m
 
 Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from c3a8bfe before this status update passed API, signal and backtest checks (453 tests), frontend check (323 tests and build) and five offline Python tests. Ten replay files including shadow paths matched byte for byte. No browser sign-off, orders or strategy promotion.
 
+## E1 review
+
+ChatGPT · backend/sweep-timing · paired entry timing replay · no ADR or migration · in progress.
+
 ## Completed analysis
 
 ChatGPT · backend/judgment-evidence · read-only decision comparison · no new ADR or migration · merged (PR #196).
@@ -28,7 +32,7 @@ Validation against master 29dc668. Backend f925cb8 passed offline Gradle build (
 
 ## Terminal diagnostics
 
-ChatGPT · frontend/decision-attribution · evidence and AI comparison UI · no ADR or migration · open (PR #211).
+ChatGPT · frontend/decision-attribution · evidence and AI comparison UI · no ADR or migration · merged (PR #211).
 
 Against dfac2ce, #210 passed 155 backtest, 67 API and 3 PostgreSQL integration tests. #211 passed npm run check including 333 tests and production build. No deployed data evaluated.
 
@@ -76,7 +80,9 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/forward-coverage · observation coverage and paired decision attribution · no migration or ADR · open (PR #210).
+### Completed coverage
+
+ChatGPT · backend/forward-coverage · observation coverage and paired decision attribution · no migration or ADR · merged (PR #210).
 
 ### Completed forward evidence
 
