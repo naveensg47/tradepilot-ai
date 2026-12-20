@@ -122,7 +122,7 @@ AI Insights now exposes the recorded duration via DecisionSummaryView and option
 
 ## B12 P1 · Model invocation attribution · IMPROVE
 
-Paired intervention mode compares technical, agreement-only and recorded AI policies on identical reads, including AI-only ideas. Isolated PostgreSQL assertions passed. Historical effect requires private operator data.
+Paired intervention mode compares technical, agreement-only and recorded AI policies on identical reads, including AI-only ideas. Isolated PostgreSQL assertions passed. Read-only paired and conviction studies ran on local operator history. Aggregates retained privately. No performance or policy claim.
 
 Optional conviction report groups directional source judgments by numeric rating, model and prompt, including ideas without a sweep. Reports coverage and cost-adjusted one-hour direction. Synthetic SQL checks passed. Historical calibration pending.
 
