@@ -253,6 +253,10 @@ On 19 December the correction brings #170 to master after its original base bran
 
 [Gold and Bitcoin comparison](validation/instrument-playbooks/README.md) evaluated range room and breakout quality on separate regime baselines. All 12 candidate means were negative including December. Offline decision research only. No live gate, risk, execution or UI changes.
 
+## H1–H5 AI contribution · shadow only
+
+[ADR 0105](adr/0105-ai-contribution.md) adds authenticated direct and fired-plan check attribution per source verdict and trading mode. Conviction bands, reassessment and decline outcomes use the existing overall, session and regime partitions per instrument. Unrated legacy predictions retain their original evidence. No activation or empirical performance claim. Caller-specific outcomes never enter the shared ledger.
+
 ## G5 forward evidence health
 
 Evidence displays the latest completed candle, capture and frozen AI verdict across the rolling window. A ten-minute delay flags missing bars before capture lag. Pending outcomes are split at one and two hours. The source breakdown uses current linked records matched on decision, instrument, 5m and candle time for missing verdicts only. Recorded MARKET_CLOSED includes weekend pauses. It cannot establish current market status. An absent link does not prove no later decision. A pair count alone is insufficient for promotion. Read-only, no settings or execution changes.

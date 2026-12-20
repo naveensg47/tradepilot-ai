@@ -91,7 +91,43 @@ public class ForwardReports {
         groups,
         recent,
         account(user, symbol, since),
-        health(samples, symbol, now));
+        health(samples, symbol, now),
+        paths(user, symbol, since, now));
+  }
+
+  private List<ForwardReport.Path> paths(UUID user, String symbol, Timestamp since, Instant now) {
+    return db.sql(
+            """
+            WITH sources AS (
+             SELECT decision_id, CASE snapshot->>'ai' WHEN '0' THEN 'DECLINE'
+              WHEN '1' THEN 'LONG' WHEN '-1' THEN 'SHORT' ELSE 'ABSENT' END verdict
+             FROM forward_evidence WHERE symbol=? AND captured_at BETWEEN ? AND ? AND decision_id IS NOT NULL
+            ), links AS (
+             SELECT verdict,'DIRECT' route, decision_id FROM sources
+             UNION
+             SELECT s.verdict,'PLAN',r.fired_decision_id FROM sources s JOIN ready_trade r
+             ON r.source_decision_id=s.decision_id AND r.symbol=? AND r.re_entry_of_trade IS NULL
+             WHERE r.fired_decision_id IS NOT NULL
+            )
+            SELECT l.verdict,l.route,c.trading_mode,count(distinct c.id),
+             count(distinct c.id) FILTER(WHERE c.allowed),
+             count(distinct c.id) FILTER(WHERE t.opened_at IS NOT NULL),
+             count(distinct c.id) FILTER(WHERE t.status='CLOSED')
+            FROM links l JOIN pre_trade_check c ON c.decision_id=l.decision_id AND c.user_id=?
+            LEFT JOIN trade t ON t.pre_trade_check_id=c.id AND t.user_id=c.user_id
+            WHERE c.checked_at<=? GROUP BY 1,2,3 ORDER BY 1,2,3
+            """)
+        .params(symbol, since, Timestamp.from(now), symbol, user, Timestamp.from(now))
+        .query((r, i) ->
+            new ForwardReport.Path(
+                r.getString(1),
+                r.getString(2),
+                r.getString(3),
+                r.getInt(4),
+                r.getInt(5),
+                r.getInt(6),
+                r.getInt(7)))
+        .list();
   }
 
   private record Sample(Observation row, long captured, boolean linked, boolean closed) {}

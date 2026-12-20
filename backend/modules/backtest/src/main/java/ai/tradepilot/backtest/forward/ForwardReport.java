@@ -15,7 +15,11 @@ public record ForwardReport(
     List<Group> groups,
     List<Observation> recent,
     Account account,
-    Health health) {
+    Health health,
+    List<Path> paths) {
+  public record Path(
+      String verdict, String route, String mode, int checks, int allowed, int opened, int closed) {}
+
   /** Overall for the requested window. Times are epoch seconds. */
   public record Health(
       Long lastCapture,
@@ -61,7 +65,8 @@ public record ForwardReport(
       Double qualifiedMean,
       Double belowMean,
       List<Role> roles,
-      ForwardAudit audit) {}
+      ForwardAudit audit,
+      AiStudy study) {}
 
   public record Role(
       String name,
@@ -213,6 +218,7 @@ public record ForwardReport(
         mean(roomNet, qualified),
         mean(belowNet, below),
         roles,
-        ForwardAudit.summarize(rows, now, "overall".equals(dimension)));
+        ForwardAudit.summarize(rows, now, "overall".equals(dimension)),
+        AiStudy.summarize(rows));
   }
 }

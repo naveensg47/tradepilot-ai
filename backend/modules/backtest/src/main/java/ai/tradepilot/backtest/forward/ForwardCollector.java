@@ -73,7 +73,10 @@ public class ForwardCollector {
     var read =
         db.sql(
                 """
-                SELECT id,coalesce(regime,'UNKNOWN') regime,outcome,
+                SELECT id,
+                CASE WHEN ai_judgement->'conviction' IN ('1'::jsonb,'2'::jsonb,'3'::jsonb,'4'::jsonb,'5'::jsonb)
+                THEN (ai_judgement->>'conviction')::numeric::int END conviction,
+                coalesce(regime,'UNKNOWN') regime,outcome,
                 CASE WHEN ai_judgement->'trade'='false'::jsonb AND ai_judgement->>'direction' IS NULL THEN 0
                 WHEN ai_judgement->'trade'='true'::jsonb THEN CASE ai_judgement->>'direction' WHEN 'LONG' THEN 1 WHEN 'SHORT' THEN -1 END END ai,
                 ai_judgement->'plan'->>'stop' stop,ai_judgement->'plan'->>'target1' target
@@ -94,7 +97,8 @@ public class ForwardCollector {
                     r.getObject("ai", Integer.class),
                     r.getDouble("stop") > 0 && r.getDouble("target") > 0
                         ? new Advice(r.getDouble("stop"), r.getDouble("target"), null, null, 0)
-                        : null))
+                        : null,
+                    r.getObject("conviction", Integer.class)))
             .optional()
             .orElse(new Read(null, "UNKNOWN", "UNREAD", null, null));
     if (read.id() == null && now.isBefore(closed.plusSeconds(210))) return;
@@ -111,7 +115,14 @@ public class ForwardCollector {
       var labels = labeller.label(Timeframe.M5, tail);
       var state = RegimeLabels.regime(labels[labels.length - 1]);
       if (state != null)
-        read = new Read(read.id(), state.name(), read.decision(), read.ai(), read.direct());
+        read =
+            new Read(
+                read.id(),
+                state.name(),
+                read.decision(),
+                read.ai(),
+                read.direct(),
+                read.conviction());
     }
     var s = ForwardModel.predict(symbol, entry, tail, read, null);
     if (read.id() != null && s.sweep() != 0) {
@@ -168,7 +179,18 @@ public class ForwardCollector {
       Instant entry = Instant.ofEpochSecond(s.entry());
       var path =
           candles.findRange(symbol, Timeframe.M5, entry.minusSeconds(300), entry.plusSeconds(3600));
-      Outcome outcome = ForwardModel.score(symbol, s, path);
+      List<Snapshot> later = List.of();
+      if (s.sweep() != 0 && Integer.valueOf(0).equals(s.ai())) {
+        later =
+            db.sql(
+                    """
+                    SELECT snapshot FROM forward_evidence WHERE symbol=? AND entry_at>? AND entry_at<=? ORDER BY entry_at
+                    """)
+                .params(symbol, Timestamp.from(entry), Timestamp.from(entry.plusSeconds(900)))
+                .query((r, i) -> json.readValue(r.getString(1), Snapshot.class))
+                .list();
+      }
+      Outcome outcome = ForwardModel.score(symbol, s, path, later);
       if (outcome.gap() && now.isBefore(entry.plusSeconds(7200))) continue;
       db.sql(
               "UPDATE forward_evidence SET outcome=CAST(? AS jsonb),resolved_at=clock_timestamp() WHERE symbol=? AND entry_at=? AND outcome IS NULL")
