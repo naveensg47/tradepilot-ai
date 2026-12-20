@@ -28,3 +28,19 @@ export function positionQuote(
     ? price
     : null
 }
+
+/** Last-price distances only. A quote cannot establish exchange trigger or fill status. */
+export function positionDistances(
+  side: 'LONG' | 'SHORT',
+  stop: number,
+  target: number,
+  last: number | null,
+) {
+  if (last == null || ![last, stop, target].every((n) => Number.isFinite(n) && n > 0)) return null
+  const sign = side === 'LONG' ? 1 : -1
+  const width = (target - stop) * sign
+  if (width <= 0) return null
+  const toStop = (last - stop) * sign
+  const toTarget = (target - last) * sign
+  return { toStop, toTarget, percent: Math.min(100, Math.max(0, 100 * (toStop / width))) }
+}
