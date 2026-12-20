@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * PostgreSQL implementation of {@link TradeRepository} on tables {@code trade} and {@code
@@ -18,6 +19,12 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class JdbcTradeRepository implements TradeRepository {
+  @Override
+  @Transactional
+  public void updateWithEvent(ManagedTrade trade, TradeEventType type, String detail, Instant at) {
+    update(trade);
+    appendEvent(trade.id(), type, detail, at);
+  }
 
   private static final String LIVE =
       TradeStatus.LIVE.stream().map(s -> "'" + s.name() + "'").reduce((a, b) -> a + "," + b).get();

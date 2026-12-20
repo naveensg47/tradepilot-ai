@@ -222,8 +222,8 @@ public class TradeReconciler {
     } else if (age.compareTo(properties.giveUpAfter()) >= 0) {
       Instant now = clock.instant();
       String why = "The order never reached Delta, so no trade was opened.";
-      trades.update(trade.withStatus(TradeStatus.REJECTED, why, now));
-      trades.appendEvent(trade.id(), TradeEventType.REJECTED, why, now);
+      trades.updateWithEvent(
+          trade.withStatus(TradeStatus.REJECTED, why, now), TradeEventType.REJECTED, why, now);
       log.warn(
           "Trade {} ({}) not found on Delta after {}; marked rejected",
           trade.id(),
@@ -272,9 +272,8 @@ public class TradeReconciler {
     }
     BigDecimal price =
         order.averageFillPrice() != null ? order.averageFillPrice() : trade.plannedEntry();
-    trades.update(trade.partlyFilled(filled, price, now));
-    trades.appendEvent(
-        trade.id(),
+    trades.updateWithEvent(
+        trade.partlyFilled(filled, price, now),
         TradeEventType.FILLED,
         "Entry partly filled: %d of %d contracts at %s; the rest still waits."
             .formatted(filled, trade.contracts(), price.toPlainString()),
@@ -309,11 +308,9 @@ public class TradeReconciler {
     switch (order.state()) {
       case OPEN, PENDING -> {
         if (trade.status() != TradeStatus.WAITING_FOR_ENTRY) {
-          trades.update(
+          trades.updateWithEvent(
               trade.withStatus(
-                  TradeStatus.WAITING_FOR_ENTRY, "Waiting for the price to reach the entry.", now));
-          trades.appendEvent(
-              trade.id(),
+                  TradeStatus.WAITING_FOR_ENTRY, "Waiting for the price to reach the entry.", now),
               TradeEventType.ACCEPTED,
               "Delta order %d is on the book".formatted(order.exchangeOrderId()),
               now);
@@ -329,9 +326,11 @@ public class TradeReconciler {
               expired
                   ? "The price did not reach the entry in time, so the order was cancelled."
                   : "The entry order was cancelled on Delta before it filled.";
-          trades.update(trade.withStatus(end, why, now));
-          trades.appendEvent(
-              trade.id(), expired ? TradeEventType.EXPIRED : TradeEventType.CANCELLED, why, now);
+          trades.updateWithEvent(
+              trade.withStatus(end, why, now),
+              expired ? TradeEventType.EXPIRED : TradeEventType.CANCELLED,
+              why,
+              now);
           log.info("Trade {} {}: {}", trade.id(), end, why);
         }
       }
@@ -343,9 +342,8 @@ public class TradeReconciler {
   private void open(ManagedTrade trade, ExchangeOrder order, Instant now, String what) {
     BigDecimal price =
         order.averageFillPrice() != null ? order.averageFillPrice() : trade.plannedEntry();
-    trades.update(trade.opened(order.filledSize(), price, now));
-    trades.appendEvent(
-        trade.id(),
+    trades.updateWithEvent(
+        trade.opened(order.filledSize(), price, now),
         TradeEventType.FILLED,
         "%s: %d contracts at %s".formatted(what, order.filledSize(), price.toPlainString()),
         now);
@@ -440,9 +438,8 @@ public class TradeReconciler {
             .multiply(BigDecimal.valueOf(trade.filledContracts()))
             .multiply(value);
     BigDecimal pnl = gross.subtract(fees).setScale(4, RoundingMode.HALF_UP);
-    trades.update(trade.closed(exitPrice, fees, pnl, reason, note, now));
-    trades.appendEvent(
-        trade.id(),
+    trades.updateWithEvent(
+        trade.closed(exitPrice, fees, pnl, reason, note, now),
         TradeEventType.CLOSED,
         "Closed (%s) at %s. Result %s after %s fees."
             .formatted(reason, exitPrice.toPlainString(), money(pnl), money(fees)),

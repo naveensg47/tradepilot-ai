@@ -23,6 +23,9 @@ public interface TradeRepository {
    */
   void update(ManagedTrade trade);
 
+  /** Commit the reconciled state and its audit event together. */
+  void updateWithEvent(ManagedTrade trade, TradeEventType type, String detail, Instant at);
+
   /**
    * One trade.
    *

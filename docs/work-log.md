@@ -8,6 +8,10 @@ your own PR.
 
 ChatGPT · docs/readiness-ijl · M integrated validation · no ADR or migration · merged (PR #225).
 
+## In progress · N7 audit durability
+
+ChatGPT · backend/atomic-reconciliation · atomic state and event persistence · no new ADR or migration · open (PR #228).
+
 ## Completed #192–194
 
 Read cost attribution, shadow paths (ADR 0097, V55 unused) and plan comparison merged on master 542f3fc.
