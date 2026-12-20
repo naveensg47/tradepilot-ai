@@ -69,6 +69,10 @@ ChatGPT · frontend/watch-lifecycle · waiting plan reassessment · no ADR or mi
 
 ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · merged (PR #197).
 
+## Price improvement study
+
+ChatGPT · backend/price-improvement · offline sweep entry pricing · no ADR or migration · in progress.
+
 ## Completed intervention study
 
 ChatGPT · backend/ai-intervention · recorded decision SQL · no ADR or migration · merged (PR #204).
