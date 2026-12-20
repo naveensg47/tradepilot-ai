@@ -41,7 +41,7 @@ ChatGPT · frontend/position-workspace · positions UI · no ADR or migration ·
 
 ## Active intervention study
 
-ChatGPT · backend/ai-intervention · recorded decision SQL · no ADR or migration · in progress.
+ChatGPT · backend/ai-intervention · recorded decision SQL · no ADR or migration · open (PR #204).
 
 ## Next free numbers
 
