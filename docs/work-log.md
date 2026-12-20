@@ -20,6 +20,10 @@ Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from 
 
 ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or migration · merged (PR #200).
 
+## Active terminal work
+
+ChatGPT · frontend/forward-terminal · instrument decision workspace and forward reports · no ADR or migration · in progress.
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
