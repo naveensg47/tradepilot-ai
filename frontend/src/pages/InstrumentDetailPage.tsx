@@ -1,3 +1,4 @@
+import { OpportunityHistory } from '../components/OpportunityHistory'
 import { useNow } from '../hooks/useNow'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
@@ -62,6 +63,10 @@ const CHART_CANDLES = 500
  */
 export function InstrumentDetailPage() {
   const symbol = (useParams().symbol ?? '').toUpperCase()
+  return <MarketWorkspace key={symbol} symbol={symbol} />
+}
+function MarketWorkspace({ symbol }: { symbol: string }) {
+  const [history, setHistory] = useState(false)
   const { book } = useSharedLivePrices()
   const tickSize = useInstruments()[symbol]?.tickSize
   const ticker = book[symbol]?.ticker
@@ -95,7 +100,16 @@ export function InstrumentDetailPage() {
     queryFn: () => fetchTrades(20),
     refetchInterval: LIVE_TRADE_POLL_MS,
   })
-  const liveTrade = useMemo(() => liveTradeOn(trades.data ?? [], symbol), [trades.data, symbol])
+  const tradeClock = useNow(1000)
+  const staleTrade =
+    trades.isError ||
+    (trades.isSuccess &&
+      (tradeClock - trades.dataUpdatedAt > 2 * LIVE_TRADE_POLL_MS ||
+        trades.dataUpdatedAt > tradeClock + 1000))
+  const liveTrade = useMemo(
+    () => (staleTrade ? undefined : liveTradeOn(trades.data ?? [], symbol)),
+    [trades.data, symbol, staleTrade],
+  )
   const liveTradeSteps = useQuery({
     queryKey: ['autopilot', 'trade', liveTrade?.id],
     queryFn: () => fetchTrade(liveTrade!.id),
@@ -140,10 +154,10 @@ export function InstrumentDetailPage() {
     mutationFn: () => analyseNow(symbol),
     onSuccess: (a) => setTimeframe(a.timeframe),
   })
-  const plan = analysis.data?.levels ? analysis.data : undefined
+  const plan = !staleTrade && analysis.data?.levels ? analysis.data : undefined
   const zone = useMemo<PlanZone | null>(
     () =>
-      liveTrade && !plan?.levels
+      liveTrade
         ? liveTradeZone(liveTrade, timeframe)
         : plan?.levels
           ? {
@@ -175,8 +189,8 @@ export function InstrumentDetailPage() {
         { price: l.target3, title: 'TP3', kind: 'target' },
       ]
     }
-    return showLevels && latestSignal ? decisionLevels(latestSignal) : []
-  }, [plan, showLevels, latestSignal, liveTrade])
+    return !staleTrade && showLevels && latestSignal ? decisionLevels(latestSignal) : []
+  }, [plan, showLevels, latestSignal, liveTrade, staleTrade])
   const priceAction = latestDetail.data?.priceAction
   const levels = useMemo<ChartLevel[]>(
     () => [
@@ -210,7 +224,7 @@ export function InstrumentDetailPage() {
           </p>
           <h1 className="text-2xl font-bold">{symbol}</h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           <span className="font-mono text-3xl tabular-nums" data-testid="detail-price">
             {formatPriceToTick(ticker?.lastPrice ?? lastClose(bars), tickSize)}
           </span>
@@ -226,6 +240,11 @@ export function InstrumentDetailPage() {
         </div>
       </div>
 
+      {staleTrade && (
+        <p role="alert" className="text-sm text-amber-300">
+          Position update unavailable · trade overlays hidden. Verify on Delta.
+        </p>
+      )}
       {liveTrade && (
         <p
           className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-100"
@@ -235,63 +254,116 @@ export function InstrumentDetailPage() {
           {planLine(liveTrade) ??
             (liveTrade.status === 'WAITING_FOR_ENTRY'
               ? 'Waiting for the entry price.'
-              : 'The chart shows its entry, stop and targets.')}
+              : 'The chart shows its entry, stop and targets.')}{' '}
+          <Link to="/positions" className="underline">
+            Manage position
+          </Link>{' '}
+          ·{' '}
+          <Link to={`/insights/${liveTrade.decisionId}`} className="underline">
+            Source decision
+          </Link>
         </p>
       )}
 
-      <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-3 py-2">
-          <TimeframeTabs value={timeframe} onChange={setTimeframe} />
-          <div
-            role="group"
-            aria-label="Chart layers"
-            className="flex flex-wrap items-center gap-1.5 text-xs"
-          >
-            {EMA_LINES.map((line) => (
-              <Chip
-                key={line.period}
-                label={`EMA ${line.period}`}
-                colour={line.color}
-                checked={emas.includes(line.period)}
-                onChange={() => toggleEma(line.period)}
-              />
-            ))}
-            <Chip label="Key levels" checked={showKeyLevels} onChange={setShowKeyLevels} />
-            <Chip label="Waiting trades" checked={showReady} onChange={setShowReady} />
-            <Chip label="Latest signal" checked={showLevels} onChange={setShowLevels} />
-            <Chip label="Skipped candles" checked={showSkipped} onChange={setShowSkipped} />
-            <Chip label="Volume" checked={showVolume} onChange={setShowVolume} />
+      <div className="grid min-w-0 grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-3 py-2">
+            <TimeframeTabs value={timeframe} onChange={setTimeframe} />
+            <div
+              role="group"
+              aria-label="Chart layers"
+              className="flex flex-wrap items-center gap-1.5 text-xs"
+            >
+              {EMA_LINES.map((line) => (
+                <Chip
+                  key={line.period}
+                  label={`EMA ${line.period}`}
+                  colour={line.color}
+                  checked={emas.includes(line.period)}
+                  onChange={() => toggleEma(line.period)}
+                />
+              ))}
+              <Chip label="Key levels" checked={showKeyLevels} onChange={setShowKeyLevels} />
+              <Chip label="Waiting trades" checked={showReady} onChange={setShowReady} />
+              <Chip label="Latest signal" checked={showLevels} onChange={setShowLevels} />
+              <Chip label="Skipped candles" checked={showSkipped} onChange={setShowSkipped} />
+              <Chip label="Volume" checked={showVolume} onChange={setShowVolume} />
+            </div>
           </div>
-        </div>
-        {error && (
-          <p className="px-3 pt-2 text-sm text-rose-300">Could not load candles: {error.message}</p>
-        )}
-        {loading && <p className="px-3 pt-2 text-sm text-slate-400">Loading candles…</p>}
-        <div className="p-2">
-          <CandleChart
-            bars={bars}
-            tickSize={tickSize}
-            emas={emas}
-            showVolume={showVolume}
-            markers={markers}
-            levels={levels}
-            zone={zone}
-            title={`${instrumentName(symbol) ?? symbol} · ${timeframe === '1d' ? '1D' : timeframe}`}
-            resetKey={`${symbol}:${timeframe}`}
-          />
-        </div>
-      </section>
+          {error && (
+            <p className="px-3 pt-2 text-sm text-rose-300">
+              Could not load candles: {error.message}
+            </p>
+          )}
+          {loading && <p className="px-3 pt-2 text-sm text-slate-400">Loading candles…</p>}
+          <div className="p-2">
+            <CandleChart
+              bars={bars}
+              tickSize={tickSize}
+              emas={emas}
+              showVolume={showVolume}
+              markers={markers}
+              levels={levels}
+              zone={zone}
+              title={`${instrumentName(symbol) ?? symbol} · ${timeframe === '1d' ? '1D' : timeframe}`}
+              resetKey={`${symbol}:${timeframe}`}
+            />
+          </div>
+        </section>
 
-      {showReady && plansUnavailable && (
-        <p role="alert" className="text-sm text-amber-300">
-          Waiting plans unavailable. Trigger lines hidden.
-        </p>
-      )}
-      {showReady && <ReadyTradesPanel trades={waiting} tickSize={tickSize} />}
-
+        <aside
+          aria-label="Opportunity workspace"
+          className="min-w-0 space-y-3 xl:max-h-[76vh] xl:overflow-y-auto xl:pr-1"
+        >
+          <div className="sticky top-0 z-10 flex rounded-lg border border-slate-800 bg-slate-950 p-1 text-sm">
+            {['Live watch', 'Plan history'].map((title, index) => (
+              <button
+                type="button"
+                key={title}
+                aria-pressed={history === (index === 1)}
+                className="flex-1 rounded py-2 text-slate-400 aria-pressed:bg-slate-800 aria-pressed:text-cyan-200"
+                onClick={() => setHistory(index === 1)}
+              >
+                {title}
+              </button>
+            ))}
+          </div>
+          {history ? (
+            <OpportunityHistory symbol={symbol} tick={tickSize} />
+          ) : (
+            <>
+              {latest && !decisions.error && (
+                <Link
+                  className="block rounded-lg border border-slate-800 bg-slate-900 p-3 text-sm hover:border-sky-600"
+                  to={`/insights/${latest.id}`}
+                >
+                  <span className="flex flex-wrap justify-between gap-2 text-xs text-sky-300">
+                    Latest decision · {latest.outcome}
+                    <span>{formatAge(latest.decidedAt, planClock)}</span>
+                  </span>
+                  <span className="mt-1 line-clamp-3 text-slate-200">
+                    {latest.aiSummary || latest.headline || latest.skipReason || 'View decision'}
+                  </span>
+                </Link>
+              )}
+              {showReady && plansUnavailable && (
+                <p role="alert" className="text-sm text-amber-300">
+                  Waiting plans unavailable. Trigger lines hidden.
+                </p>
+              )}
+              {showReady && !plansUnavailable && readyTrades.isSuccess && (
+                <p className="text-xs text-slate-400">Armed plans · {waiting.length}</p>
+              )}
+              {!showReady && (
+                <p className="text-xs text-slate-400">Waiting plans hidden by chart settings</p>
+              )}
+              {showReady && <ReadyTradesPanel trades={waiting} tickSize={tickSize} />}
+              <MarketRadarCard symbol={symbol} />
+            </>
+          )}
+        </aside>
+      </div>
       <BuyersSellersMeter symbol={symbol} />
-      <MarketRadarCard symbol={symbol} />
-
       <AnalyseNowPanel
         analysis={analysis.data}
         pending={analysis.isPending}
