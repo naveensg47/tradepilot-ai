@@ -6,7 +6,7 @@ your own PR.
 
 ## In progress · validation
 
-ChatGPT · docs/readiness-ijl · M integrated validation · no ADR or migration · in progress.
+ChatGPT · docs/readiness-ijl · M integrated validation · no ADR or migration · open (PR #225).
 
 ## Completed #192–194
 
