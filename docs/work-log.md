@@ -12,7 +12,7 @@ Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from
 
 ## E1 review
 
-ChatGPT · backend/sweep-timing · paired entry timing replay · no ADR or migration · in progress.
+ChatGPT · backend/sweep-timing · paired entry timing replay · no ADR or migration · open (PR #212).
 
 ## Completed analysis
 
