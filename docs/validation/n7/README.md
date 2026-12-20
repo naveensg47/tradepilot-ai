@@ -28,3 +28,7 @@ Timings measure one synchronous reconciliation pass with a local container and s
 ## Observed on 2026-12-20
 
 The 120-second drill on the base above passed with one test executed, no skips and no failures. The bounded repeat phase completed 102,218 passes, p95 in the 3 ms bucket and maximum 134.823 ms. The whole Gradle invocation took 165 seconds. An earlier overlapping invocation lost its Gradle result file and is excluded. No credentials or private ledger rows are included.
+
+Combined the backend files from #228 (5a4e898) and #229 (f60fa40) in an isolated working tree. Gradle offline checks for app, execution, reconciliation and risk passed in 128 seconds with 12 tasks executed and 48 up to date. XML totals were 68 app, 86 execution, 21 reconciliation and 110 risk tests, zero failures, errors or skips. The combined restart test used its default one-second phase and completed 452 passes. The earlier two-minute measurement excludes the transactional change.
+
+The separate TradeFlowIT fault injection rejected the event detail after writing the trade. Without a transaction the persisted state was OPEN instead of PLACING. With #228 the state rolled back to PLACING and a valid retry succeeded. No repair of historical events was attempted.
