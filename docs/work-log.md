@@ -22,7 +22,9 @@ ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or mi
 
 ## Active terminal work
 
-ChatGPT · frontend/forward-terminal · instrument decision workspace and forward reports · no ADR or migration · in progress.
+ChatGPT · frontend/forward-terminal · instrument decision workspace and forward reports · no ADR or migration · open (PR #209).
+
+Validation against master 29dc668. Backend f925cb8 passed offline Gradle build (1,126 tests, including three forward PostgreSQL cases). Frontend 780d188 passed npm run check (332 tests, typecheck and production build). Eight decision-study tests passed. Combined tree matches both tested code trees. Synthetic desktop and mobile preview only. No deployed end-to-end run. Deploy #208 before #209 and collect real prospective evidence before evaluating performance.
 
 ## Rules
 
