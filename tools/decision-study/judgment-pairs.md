@@ -23,3 +23,15 @@ Add `-v conviction_report=true` before `-f` to compare numeric conviction rating
 For each symbol, model, prompt and cost, inspect directional_reads and scored before interpreting the positive fraction or mean net points. Excluded rows failed the same decision-time, history or forward coverage checks as the benchmark. The positive fraction counts strictly positive net moves among scored ideas. Zero after costs is not positive. Compare adjacent levels within each group. A high rating with sparse observations is inconclusive. These ordinal ratings are not probabilities. Findings are conditional on the AI giving a direction, independent of whether a plan or order was created.
 
 The isolated fixture deliberately includes a high-conviction losing short without a sweep, a missing forward bar and unrated rows. It verifies the arithmetic only. No operator history was used to set a threshold.
+
+## Paired intervention comparison
+
+Add `-v intervention_report=true` before `-f` to compare three policies on identical original AI reads. This option takes precedence over the conviction view. Use the same fixed dates and cost in each comparison. Repeat with a stressed cost before drawing conclusions. No additional AI calls are made.
+
+* Sweep takes the technical side, otherwise flat.
+* Agreement trades only when both sides agree.
+* AI takes its recorded direction, otherwise flat.
+
+ALL includes every source verdict, with the same scored denominator across policies. It is a subtotal. Do not sum it with action rows. AI_ONLY isolates ideas without a sweep. DECLINE measures avoiding a sweep. OPPOSE measures reversing one. BOTH_FLAT and AGREE have zero incremental effect. Better and worse compare AI with sweep on each observation. The difference in net points includes avoided trading costs when staying flat. Missing history or forward coverage leaves all three scores null.
+
+This is a conditional comparison on candles with a recorded judgment, not a continuous technical backtest. Positive paired delta can still mean a net loss. The fixture exercises an AI-only short whose loss exactly cancels the aggregate gains on sweep rows. Never infer performance from fixture data.
