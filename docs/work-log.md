@@ -32,6 +32,8 @@ ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or mi
 
 ChatGPT · frontend/evidence-health · G5 forward API diagnostics and terminal · no ADR or migration · in progress.
 
+G1–G5 combined locally against cf79805 at 99123d2838cfbe0e211a1a6cf1e11a5be4e4bae2. Passed 339 frontend tests and build, 163 backtest tests, 67 API tests and four PostgreSQL integration tests. Gradle reused up-to-date outputs during combined checks. All 136 structural replay rows reproduced exactly and the independent selector check passed. Synthetic desktop and mobile preview. No deployment or live trading changes.
+
 ## Completed terminal work
 
 ChatGPT · frontend/forward-terminal · instrument decision workspace and forward reports · no ADR or migration · merged (PR #209).
