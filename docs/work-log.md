@@ -45,14 +45,20 @@ ChatGPT · backend/ai-intervention · recorded decision SQL · no ADR or migrati
 
 Local read-only operator review completed for five-minute AI source judgments, 7–19 December UTC. Compared sweep, agreement and model under normal and stressed cost assumptions and inspected conviction coverage. Private evidence outside Git. No policy change.
 
+## Opportunity research
+
+ChatGPT · backend/opportunity-quality · test-only setup replay · ADR 0101, V59 unused · open (PR #207).
+
+Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b297 before this status update passed 457 Java tests (analysis, signal and backtest), eight Python tests and both isolated PostgreSQL suites. Fifteen replay files reproduced byte for byte. Cohort and denominator checks passed. Private decision history stays outside Git. No deployment or order activity.
+
 ## Next free numbers
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0101 |
-| Flyway migration | V59 |
+| ADR | 0102 |
+| Flyway migration | V60 |
 
-_Checked against master 66d0fdd. Latest ADR 0099 and migration V46. V47–V57 reserved unused._
+_Checked against master 128b297. Latest ADR 0100 and migration V46. V47–V58 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
