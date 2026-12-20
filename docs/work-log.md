@@ -28,6 +28,10 @@ ChatGPT · backend/decline-recovery · declined sweep shadow recovery · no ADR 
 
 ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or migration · merged (PR #200).
 
+## Forward health
+
+ChatGPT · frontend/evidence-health · G5 forward API diagnostics and terminal · no ADR or migration · in progress.
+
 ## Completed terminal work
 
 ChatGPT · frontend/forward-terminal · instrument decision workspace and forward reports · no ADR or migration · merged (PR #209).
