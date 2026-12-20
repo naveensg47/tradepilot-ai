@@ -124,7 +124,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/forward-monitor · rolling role comparisons and execution timing · ADR 0107, no migration · in progress.
+ChatGPT · backend/forward-monitor · rolling role comparisons and execution timing · ADR 0107, no migration · open (PR #226).
 
 ### Completed offline reviews
 
