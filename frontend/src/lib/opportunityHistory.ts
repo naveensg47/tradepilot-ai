@@ -12,12 +12,12 @@ const states: Readonly<Record<string, string>> = {
 export function opportunityHistory(day: DayReplay) {
   const rows = day.plans
     .filter(({ plan: p }) => p.symbol === day.symbol)
-    .map(({ plan: p }) => {
+    .map(({ plan: p, whatIf, whatIfR, shadow }) => {
       const linked = day.events.filter((e) => e.planId === p.id)
       const missed = linked.some((e) => e.kind === 'ENTRY_MISSED')
       const filled = linked.some((e) => e.kind === 'ENTRY')
       const state = Object.hasOwn(states, p.status) ? states[p.status] : 'Unknown'
-      return { plan: p, state, missed, filled, linked }
+      return { plan: p, state, missed, filled, linked, whatIf, whatIfR, shadow }
     })
   return rows.sort((a, b) => Date.parse(b.plan.createdAt) - Date.parse(a.plan.createdAt))
 }

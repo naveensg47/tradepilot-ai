@@ -6,10 +6,18 @@ import { yesterday } from '../lib/dayReplay'
 import { opportunityHistory } from '../lib/opportunityHistory'
 import { formatPriceToTick } from '../lib/format'
 
-export function OpportunityHistory({ symbol, tick }: { symbol: string; tick?: string }) {
+export function OpportunityHistory({
+  symbol,
+  tick,
+  initialFilter = 'All',
+}: {
+  symbol: string
+  tick?: string
+  initialFilter?: string
+}) {
   const today = yesterday(useNow(30000) + 86400000)
   const [date, setDate] = useState(today)
-  const [filter, setFilter] = useState('All')
+  const [filter, setFilter] = useState(initialFilter)
   const replay = useQuery({
     queryKey: ['reports', 'day-replay', symbol, date],
     queryFn: () => fetchDayReplay(symbol, date),
@@ -87,7 +95,7 @@ export function OpportunityHistory({ symbol, tick }: { symbol: string; tick?: st
             IST
           </p>
           <ul className="divide-y divide-slate-800">
-            {visible.map(({ plan: p, state, missed, filled, linked }) => (
+            {visible.map(({ plan: p, state, missed, filled, linked, whatIf, whatIfR, shadow }) => (
               <li key={p.id} className="space-y-1 py-3">
                 <div className="flex flex-wrap justify-between gap-2">
                   <strong className="text-slate-100">
@@ -108,6 +116,13 @@ export function OpportunityHistory({ symbol, tick }: { symbol: string; tick?: st
                 <details>
                   <summary className="cursor-pointer text-sky-300">Plan and event history</summary>
                   <p>{p.reason}</p>
+                  {whatIf && (
+                    <p className="text-cyan-300">
+                      Simulated through expiry · {whatIf}{' '}
+                      {whatIfR != null && whatIfR.toFixed(2) + ' R'}
+                    </p>
+                  )}
+                  {shadow && <p>Shadow retest · {shadow.state.replaceAll('_', ' ')}</p>}
                   <ol className="mt-2 space-y-1">
                     {linked.map((event, i) => (
                       <li key={i} className="border-l border-sky-800 pl-2">

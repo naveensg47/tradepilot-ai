@@ -702,6 +702,11 @@ function api(url: string, init?: RequestInit): Response {
   }
   if (url === '/api/v1/autopilot/trades/2/close' && init?.method === 'POST')
     return ok({ message: 'A market order to close the trade was sent to Delta.' })
+  if (url === '/api/v1/autopilot/trades/1')
+    return ok({
+      trade: TRADES[0],
+      events: [{ at: TRADES[0].closedAt, type: 'CLOSED', detail: 'Journal close' }],
+    })
   if (url.startsWith('/api/v1/autopilot/trades')) return ok(TRADES)
   if (url === '/api/v1/autopilot/exchange') return ok(EXCHANGE)
   if (url === '/api/v1/autopilot/kill') return ok(KILLED)
@@ -842,6 +847,35 @@ describe('App', () => {
     vi.unstubAllGlobals()
   })
 
+  it('navigates from review to the risk center without acting', async () => {
+    renderAt('/review', true)
+    expect(await screen.findByLabelText('Review instrument')).toBeVisible()
+    fireEvent.click(screen.getByRole('link', { name: 'Risk center' }))
+    expect(await screen.findByText('Score 55 is below your minimum of 60.')).toBeVisible()
+    expect(screen.getByText(/Exposure unknown/)).toBeVisible()
+    expect(screen.getByRole('link', { name: /Emergency controls/ })).toHaveAttribute(
+      'href',
+      '/panic',
+    )
+  })
+  it('opens the missed cohort without inferring an outcome', async () => {
+    renderAt('/review/missed', true)
+    expect(await screen.findByLabelText('Opportunity state')).toHaveValue('Missed')
+  })
+  it('shows recorded journal events and preserves missing version disclosure', async () => {
+    renderAt('/review/journal', true)
+    expect(await screen.findByText('Journal close')).toBeVisible()
+    expect(screen.getByText(/Historical settings version/)).toBeVisible()
+  })
+  it('separates the historical challenger from an abstaining selector', async () => {
+    renderAt('/review/lab', true)
+    expect(await screen.findByText(/No eligible strategy/)).toBeVisible()
+    expect(screen.getByLabelText('Instrument')).toHaveValue('XAUTUSD')
+    fireEvent.change(screen.getByLabelText('Instrument'), { target: { value: 'BTCUSD' } })
+    expect(screen.getByLabelText('Lab instrument')).toHaveValue('BTCUSD')
+    fireEvent.change(screen.getByLabelText('Evaluation month'), { target: { value: '2026-07' } })
+    expect(screen.getByText(/2026-05 and 2026-06/)).toBeVisible()
+  })
   it('sends a signed-out user to sign in, then back to the page they asked for', async () => {
     renderAt('/insights', false)
     const user = userEvent.setup()

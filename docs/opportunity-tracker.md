@@ -136,6 +136,10 @@ Expand the AI comparison under any cohort to compare scored technical sweeps aga
 
 Optional Net R at 1.5× cost order compares fixed TP1 and stop at trigger. The estimate scales configured round-trip points on both outcomes and displays the signed distance to reward/risk parity. Only fresh unreached levels with valid costs, positive stressed reward and sufficient gross reward for the supplied configured floor enter the ranking. Unranked plans remain visible. Original order is the default. No fill prediction, trading, risk or configuration changes.
 
+## K1–K7 · Review desk
+
+Home links account state, exposure and investigation. Review desk joins the decision gate filter, forward report, missed plan outcomes, historical journal, risk center and synchronized strategy simulations. Journal notes use existing authenticated controls. The trade API lacks an immutable settings version and historical mode. The desk labels these unavailable. Order presence does not certify protection. No new execution or configuration controls.
+
 ## Instrument terminal · review
 
 The instrument chart opens Compare using the selected candle bucket and up to 200 loaded reads. Compare shows recorded explanations, original levels, invalidation and paper status. Live watch keeps source thesis separate from current reads. Manage position retains the existing confirmation flow.

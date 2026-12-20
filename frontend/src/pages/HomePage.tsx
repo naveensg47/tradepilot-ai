@@ -89,6 +89,23 @@ export function HomePage() {
         <PriceStrip />
       </div>
 
+      <nav aria-label="Command center" className="desk flex flex-wrap gap-3 items-center text-sm">
+        <Link to="/review/risk" className="font-medium text-amber-200">
+          {status.isError || !status.data || now - status.dataUpdatedAt > 30000
+            ? 'Check risk status'
+            : status.data.mode + ' · ' + status.data.state.replaceAll('_', ' ')}
+        </Link>
+        <Link to="/positions">
+          {trades.isError || !trades.data || now - trades.dataUpdatedAt > 20000
+            ? 'Verify positions'
+            : all.some((t) => t.status === 'UNCONFIRMED' || t.status === 'PLACING')
+              ? 'Check pending execution'
+              : active.length + ' running'}
+        </Link>
+        <Link to="/review/decisions">Decision review</Link>
+        <Link to="/review/missed">Investigate misses</Link>
+        <Link to="/review/journal">Journal</Link>
+      </nav>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi
           label="Today"

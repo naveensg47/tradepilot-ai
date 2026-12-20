@@ -39,3 +39,31 @@
 @utility surface {
   @apply rounded-2xl border border-slate-800/80 bg-gradient-to-b from-slate-900/90 to-slate-900/50 shadow-lg shadow-black/20;
 }
+
+@utility desk {
+  @apply min-w-0 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-slate-300 tabular-nums;
+}
+.desk a {
+  @apply text-sky-300 underline-offset-4 hover:underline;
+}
+.desk h2 {
+  @apply mb-3 text-base font-semibold text-slate-100;
+}
+.desk select {
+  @apply max-w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-2;
+}
+:focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 3px;
+}
+#workspace {
+  scroll-margin-top: 5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash-up,
+  .flash-down,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
+  }
+}

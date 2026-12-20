@@ -7,6 +7,7 @@ import { LoginPage } from './pages/LoginPage'
 
 // Pages load on first visit (code splitting). The chart library is the largest dependency, so the
 // sign-in page stays small and each page downloads only what it uses.
+const ReviewPage = lazy(() => import('./pages/ReviewPage'))
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })))
 const MarketsPage = lazy(() =>
   import('./pages/MarketsPage').then((m) => ({ default: m.MarketsPage })),
@@ -99,6 +100,7 @@ export default function App() {
           <Route path=":decisionId" element={<DecisionDetailPanel />} />
         </Route>
         <Route path="strategies" element={<StrategiesPage />} />
+        <Route path="review/:view?" element={<ReviewPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="replay" element={<DayReplayPage />} />
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />

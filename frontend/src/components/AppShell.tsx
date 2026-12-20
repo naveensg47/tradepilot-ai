@@ -14,6 +14,7 @@ import { TradingModeBadge } from './TradingModeBadge'
  */
 const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
+  { to: '/review', label: 'Review desk', icon: 'M3 4h18v16H3zM8 4v16M11 9h7M11 14h5' },
   { to: '/positions', label: 'Trades', icon: 'M4 7h13l-3-3M20 17H7l3 3' },
   { to: '/markets', label: 'Markets & charts', icon: 'M4 19V5M4 19h16M8 15l3-4 3 2 5-6' },
   {
@@ -56,10 +57,25 @@ export function AppShell() {
   // Below the lg breakpoint the page list is a drawer opened from the menu button (ADR-0042).
   const [menuOpen, setMenuOpen] = useState(false)
   return (
-    <div className="flex min-h-screen flex-col">
+    <div
+      className="flex min-h-screen flex-col"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && menuOpen) {
+          setMenuOpen(false)
+          document.getElementById('drawer-toggle')?.focus()
+        }
+      }}
+    >
+      <a
+        href="#workspace"
+        className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-slate-950 focus:p-3"
+      >
+        Skip to workspace
+      </a>
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-slate-800 bg-slate-900/95 px-3 py-3 backdrop-blur sm:gap-4 sm:px-4">
         <button
           type="button"
+          id="drawer-toggle"
           aria-label="Menu"
           aria-expanded={menuOpen}
           aria-controls="main-nav"
@@ -160,7 +176,7 @@ export function AppShell() {
             </li>
           </ul>
         </nav>
-        <main className="min-w-0 flex-1 p-4 sm:p-6">
+        <main id="workspace" tabIndex={-1} className="min-w-0 flex-1 p-4 sm:p-6">
           <Suspense fallback={<p className="text-slate-400">Loading…</p>}>
             <Outlet />
           </Suspense>
