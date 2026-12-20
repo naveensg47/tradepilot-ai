@@ -1,3 +1,4 @@
+import { planEconomics } from '../lib/planEconomics'
 import { planPath } from '../lib/planPath'
 import { MemoryRouter } from 'react-router'
 import { OpportunityQueue } from './OpportunityQueue'
@@ -264,4 +265,51 @@ it('reassesses only complete post-arm bars and never guesses intrabar sequence',
   expect(read(4042)).toMatch(/unknown/)
   expect(planPath(plan, [c], 900000)).toMatch(/Incomplete/)
   expect(planPath(plan, [b, c], 2000000)).toMatch(/Expired/)
+})
+
+it('measures stressed room symmetrically and withholds bad inputs', () => {
+  const quote = { message: 'watch', distancePct: 0.1 }
+  const short = planEconomics(trade, quote)
+  expect(short?.stressed).toBeCloseTo(3.5 / 10.5)
+  expect(short?.margin).toBe(-3.5)
+  expect(
+    planEconomics({ ...trade, direction: 'LONG', stopPrice: '4029', target1: '4043' }, quote),
+  ).toEqual(short)
+  expect(
+    planEconomics({ ...trade, context: { ...trade.context!, costPoints: null } }, quote),
+  ).toBeNull()
+  expect(planEconomics(trade, { ...quote, expired: true })).toBeNull()
+  expect(planEconomics(trade, { ...quote, warning: true })).toBeNull()
+})
+
+it('keeps original order by default and ranks fresh plans by stressed R on request', () => {
+  const second = { ...trade, id: 2, reason: 'More room', target1: '4010' }
+  const queue = (q: LivePrices) => (
+    <MemoryRouter>
+      <OpportunityQueue plans={[trade, second]} live={q} instruments={{}} updatedAt={Date.now()} />
+    </MemoryRouter>
+  )
+  const view = render(queue(live()))
+  const first = () =>
+    within(screen.getByRole('list', { name: 'Waiting plans' })).getAllByRole('listitem')[0]
+  expect(first()).toHaveTextContent('Rejection')
+  fireEvent.change(screen.getByLabelText('Sort waiting plans'), { target: { value: 'economics' } })
+  expect(first()).toHaveTextContent('More room')
+  expect(first()).toHaveTextContent('Stressed 1.95 R')
+  view.rerender(queue(live('4036')))
+  expect(first()).toHaveTextContent('Unranked')
+  expect(screen.queryByText(/Stressed 1.95 R/)).toBeNull()
+})
+
+it('keeps decimal floor equality and distinguishes zero stressed room', () => {
+  const plan = {
+    ...trade,
+    triggerPrice: '100.3',
+    target1: '100.0',
+    stopPrice: '101',
+    context: { ...trade.context!, targetFloor: '0.3', costPoints: '0.2' },
+  }
+  const observation = { message: 'watch', distancePct: 1 }
+  expect(planEconomics(plan, observation)).toMatchObject({ belowFloor: false, stressed: 0 })
+  expect(planEconomics({ ...plan, target1: '100.01' }, observation)?.belowFloor).toBe(true)
 })

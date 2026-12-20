@@ -1,3 +1,4 @@
+import { planEconomics } from '../lib/planEconomics'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { ReadyTrade } from '../api/insightsTypes'
@@ -27,9 +28,14 @@ export function OpportunityQueue({
   const [order, setOrder] = useState('original')
   if (!Number.isFinite(updatedAt) || now - updatedAt > 60000 || updatedAt > now + 1000)
     return <p className="text-amber-300">Waiting plans out of date</p>
-  const rows = plans.map((trade) => ({ trade, observation: observePlan(trade, live, now) }))
+  const rows = plans.map((trade) => {
+    const observation = observePlan(trade, live, now)
+    return { trade, observation, math: planEconomics(trade, observation) }
+  })
   if (order !== 'original') {
-    const rank = ({ trade, observation }: (typeof rows)[number]) => {
+    const rank = ({ trade, observation, math }: (typeof rows)[number]) => {
+      if (order === 'economics')
+        return math && !math.belowFloor && math.stressed > 0 ? -math.stressed : Infinity
       if (order === 'nearest') return observation.distancePct ?? Infinity
       const expiry = Date.parse(trade.expiresAt)
       return expiry > now ? expiry : Infinity
@@ -54,11 +60,20 @@ export function OpportunityQueue({
           value={order}
           onChange={(e) => setOrder(e.target.value)}
         >
+          <option value="economics">Net R at 1.5× cost</option>
           <option value="original">Original order</option>
           <option value="nearest">Nearest trigger</option>
           <option value="expiry">Expires first</option>
         </select>
       </div>
+      {order === 'economics' && (
+        <p className="mt-2 text-xs text-slate-400">
+          At trigger, fixed TP1 and stop. Ranked by reward relative to risk after 1.5× configured
+          round-trip cost. Only fresh, unreached plans with positive stressed reward meeting the
+          supplied target floor rank. Others follow in original order. This does not estimate win
+          probability or change execution.
+        </p>
+      )}
       {order === 'nearest' && (
         <p className="mt-2 text-xs text-slate-400">
           Gap as a percentage of trigger price. Only fresh, unreached levels are ranked. Other plans
@@ -66,7 +81,7 @@ export function OpportunityQueue({
         </p>
       )}
       <ul aria-label="Waiting plans" className="@container mt-3 divide-y divide-slate-800">
-        {rows.map(({ trade: r, observation }) => (
+        {rows.map(({ trade: r, observation, math }) => (
           <li key={r.id} className="py-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <SideBadge sell={r.direction === 'SHORT'} />
@@ -75,6 +90,34 @@ export function OpportunityQueue({
               </Link>
               <span className="ml-auto font-mono text-xs text-slate-300">AI {r.conviction}/5</span>
             </div>
+            {order === 'economics' && (
+              <div className="mt-2 border-l-2 border-slate-700 pl-2 text-xs tabular-nums">
+                {math ? (
+                  <>
+                    <p>
+                      Configured {math.normal.toFixed(2)} R ·{' '}
+                      <strong className="text-cyan-200">
+                        Stressed {math.stressed.toFixed(2)} R
+                      </strong>
+                    </p>
+                    <p className="text-slate-400">
+                      {math.belowFloor
+                        ? 'Unranked · below target floor'
+                        : math.stressed <= 0
+                          ? 'Unranked · costs consume TP1'
+                          : math.margin < 0
+                            ? 'Better fill needed for 1:1'
+                            : 'Adverse fill room to 1:1'}
+                      {!math.belowFloor &&
+                        math.stressed > 0 &&
+                        ' · ' + Number(Math.abs(math.margin).toPrecision(5)) + ' pts at 1.5× cost'}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-slate-400">Unranked · trigger comparison unavailable</p>
+                )}
+              </div>
+            )}
             {compact && (
               <>
                 {selected !== r.id && !observation.expired && (
