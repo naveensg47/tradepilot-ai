@@ -30,7 +30,7 @@ import {
   tradeResult,
   tradeTone,
 } from '../lib/trades'
-import { positionQuote } from '../lib/positionQuote'
+import { positionQuote, positionDistances } from '../lib/positionQuote'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
 
 /** Colour of a trade's status pill; finished trades are grey. */
@@ -95,7 +95,12 @@ function TradesSection() {
           <h2 className="text-lg font-semibold">Running now</h2>
           <ul className="space-y-2">
             {running.map((t) => (
-              <TradeRow key={t.id} trade={t} now={now} />
+              <TradeRow
+                key={t.id}
+                trade={t}
+                now={now}
+                updated={trades.isError ? 0 : trades.dataUpdatedAt}
+              />
             ))}
           </ul>
         </div>
@@ -238,7 +243,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
 }
 
 /** One running trade: side, market, live result, status, plan and its history on demand. */
-function TradeRow({ trade, now }: { trade: Trade; now: number }) {
+function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated: number }) {
   const [open, setOpen] = useState(false)
   const live = useSharedLivePrices()
   const instruments = useInstruments()
@@ -246,7 +251,17 @@ function TradeRow({ trade, now }: { trade: Trade; now: number }) {
   const sampledAt = useNow()
   const price =
     trade.status === 'OPEN' ? positionQuote(live, trade.symbol, sampledAt, trade.openedAt) : null
-  const pnl = livePnl(trade, price, instruments[trade.symbol]?.contractValue)
+  const recent = updated > 0 && sampledAt - updated >= -1000 && sampledAt - updated <= 20000
+  const distance =
+    recent && trade.plan?.stage !== 'EXITING'
+      ? positionDistances(
+          trade.direction,
+          Number(currentStop(trade)),
+          Number(trade.takeProfitPrice),
+          price,
+        )
+      : null
+  const pnl = livePnl(trade, recent ? price : null, instruments[trade.symbol]?.contractValue)
   const levels = [
     [trade.entryPrice ? 'Filled entry' : 'Planned entry', trade.entryPrice ?? trade.plannedEntry],
     ['Last', price == null ? null : String(price)],
@@ -294,6 +309,42 @@ function TradeRow({ trade, now }: { trade: Trade; now: number }) {
           </div>
         ))}
       </dl>
+      {!recent && (
+        <p className="text-xs text-amber-300">
+          Trade update overdue · verify the position and levels on Delta
+        </p>
+      )}
+      {distance &&
+        (distance.toStop <= 0 || distance.toTarget <= 0 ? (
+          <p className="text-xs text-amber-300">
+            Last price at or beyond {distance.toStop <= 0 ? 'stop' : 'take-profit'} · verify order
+            status on Delta
+          </p>
+        ) : (
+          <div className="my-3 text-xs tabular-nums">
+            <div className="flex flex-wrap justify-between gap-2">
+              <span className="text-rose-200">
+                Stop · {Number(distance.toStop.toPrecision(6))} pts away
+              </span>
+              <span className="text-emerald-200">
+                Take-profit · {Number(distance.toTarget.toPrecision(6))} pts away
+              </span>
+            </div>
+            <div
+              aria-hidden
+              className="relative mx-1 my-2 h-1 rounded bg-linear-to-r from-rose-500/60 via-slate-600 to-emerald-400/60"
+            >
+              <span
+                className="absolute -top-1 h-3 w-1 -translate-x-1/2 rounded bg-white"
+                style={{ left: distance.percent + '%' }}
+              />
+            </div>
+            <p className="text-slate-400">
+              Last price relative to recorded levels · exchange triggers may differ
+            </p>
+          </div>
+        ))}
+
       {trade.status === 'OPEN' && price == null && (
         <p className="text-xs text-amber-300">
           Fresh last price unavailable · estimated P&amp;L hidden

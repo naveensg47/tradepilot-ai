@@ -84,6 +84,8 @@ Current chase distance alone does not check remaining reward. [ShadowEntryWindow
 
 ## Running position workspace · implemented
 
+Active positions show last-price gaps to recorded stop and take-profit. Suppress the strip during exits or after stale reads. A crossed level requires status verification and does not establish a fill. Frontend check passed 327 tests and production build.
+
 Positions aligns execution levels, target milestones and decision navigation. Estimated P&L requires a fresh last price after entry. Manual close controls remain independent of quote freshness.
 
 ## Home waiting-plan comparison · implemented
