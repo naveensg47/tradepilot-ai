@@ -51,6 +51,7 @@ export interface ReviewPeriod {
   stressed: Mean
 }
 export interface ForwardReport {
+  shadow?: ShadowReview
   rolling?: {
     start: number
     split: number
@@ -176,4 +177,55 @@ export interface Audit {
     delta: number
     stressedDelta: number
   }[]
+}
+
+export interface Selection {
+  version: number
+  entry: number
+  expires: number
+  regime: string
+  high: number
+  low: number
+  target: number
+  choice: string
+  side: number
+  ranked: {
+    role: string
+    side: number
+    samples: number
+    stressedMean: Mean
+    room: Mean
+    reason: string
+  }[]
+}
+
+export interface ShadowReview {
+  version: number
+  queue: Selection[]
+  recent: { selection: Selection; state: string; baseline: Mean; net: Mean; stressed: Mean }[]
+  legacy: number
+  pending: number
+  gaps: number
+  missedSlots: number
+  trials: {
+    period: string
+    pairs: number
+    changes: number
+    fills: number
+    champion: number
+    challenger: number
+    stressedChampion: number
+    stressedChallenger: number
+    baseDrawdown: number
+    drawdown: number
+    status: string
+  }[]
+  paper: {
+    eligible: number
+    matched: number
+    baselineR: Mean
+    filteredR: Mean
+    stressedFilteredR: Mean
+  }
+  recommendation: string
 }
