@@ -22,6 +22,10 @@ Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from
 
 ChatGPT · frontend/forward-monitor · evidence comparisons and check timing UI · no ADR or migration · merged (PR #227).
 
+## In progress · shadow terminal
+
+ChatGPT · frontend/shadow-selection · N1–N6 ranking, comparison and private learning workflow · no ADR or migration · in progress.
+
 ## E1 completed
 
 ChatGPT · backend/sweep-timing · paired entry timing replay · no ADR or migration · merged (PR #212).
