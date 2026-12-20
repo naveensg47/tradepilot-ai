@@ -16,6 +16,10 @@
 
 Shadow recovery · HOLD. Use the read-only roles.md pipeline with recovery.py instead of roles.py. Only explicit declines with a reconstructed sweep qualify. After a close against the first executable open require a separate close back beyond that open within four bars. Fill next open once, exit at original twelfth close, subtract supplied round-trip points. Misses score zero, incomplete paths excluded. Compare recovery and immediate per opportunity and per retained fill against staying flat at zero. No stop, portfolio or order simulation. Private evaluation limited by sparse history. No trading changes.
 
+## Cost-sized limit pricing · HOLD
+
+[Pricing attribution](../tools/decision-study/price-improvement.md) found favorable repricing in every scenario but no positive overall returns. Keep simulation offline.
+
 ## Halfway stop sensitivity · rejected
 
 [Offline decision experiment](validation/halfway/README.md) changed stop timing on full replay paths. All 16 changed means remained negative. Preserve user controls. No runtime risk, execution or UI change.

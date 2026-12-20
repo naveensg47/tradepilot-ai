@@ -28,7 +28,7 @@ def net(symbol, side, price, end, stress):
     return side * (end - price) - stress * costs
 
 
-def replay(lines):
+def opportunities(lines):
     markets = defaultdict(dict)
     for symbol, ts, *values in csv.reader(lines):
         t = int(ts)
@@ -53,11 +53,16 @@ def replay(lines):
             key = symbol, datetime.fromtimestamp(t, timezone.utc).strftime('%Y-%m')
             path = [bars.get(t+i*300) for i in range(1, 13)]
             groups[key].append(None if None in path else
-                               (side, entries(side, bars[t], path), path[-1][3]))
+                               (side, bars[t], path))
     if not groups:
         raise ValueError('No signals')
-    for (symbol, month), rows in sorted(groups.items()):
-        complete = [r for r in rows if r]
+    return sorted(groups.items())
+
+
+def replay(lines):
+    for (symbol, month), rows in opportunities(lines):
+        complete = [(side, entries(side, signal, path), path[-1][3])
+                    for side, signal, path in filter(None, rows)]
         for stress in (1, 1.5):
             for i, name in enumerate(('immediate', 'pullback', 'confirmation')):
                 filled = [r for r in complete if r[1][i] is not None]
