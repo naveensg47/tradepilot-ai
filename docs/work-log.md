@@ -128,7 +128,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/restart-drill · N7 isolated application restart and stability checks · no ADR or migration · in progress.
+ChatGPT · backend/restart-drill · N7 isolated application restart and stability checks · no ADR or migration · open (PR #229).
 
 ### Completed forward monitor
 
