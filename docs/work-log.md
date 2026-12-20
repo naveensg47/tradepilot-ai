@@ -98,7 +98,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/entry-feasibility · paired selection and next-open feasibility · ADR 0103, no migration · in progress.
+ChatGPT · backend/entry-feasibility · paired selection and next-open feasibility · ADR 0103, no migration · open (PR #217).
 
 ### Completed coverage
 
