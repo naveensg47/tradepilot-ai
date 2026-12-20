@@ -47,7 +47,8 @@ public record ForwardReport(
       int below,
       Double qualifiedMean,
       Double belowMean,
-      List<Role> roles) {}
+      List<Role> roles,
+      ForwardAudit audit) {}
 
   public record Role(
       String name,
@@ -80,7 +81,12 @@ public record ForwardReport(
   }
 
   static Group aggregate(
-      String dimension, String label, List<Observation> rows, int minPairs, int minChanges) {
+      String dimension,
+      String label,
+      List<Observation> rows,
+      int minPairs,
+      int minChanges,
+      long now) {
     int pending = 0,
         gaps = 0,
         paired = 0,
@@ -193,6 +199,7 @@ public record ForwardReport(
         below,
         mean(roomNet, qualified),
         mean(belowNet, below),
-        roles);
+        roles,
+        ForwardAudit.summarize(rows, now, "overall".equals(dimension)));
   }
 }

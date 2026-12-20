@@ -20,9 +20,9 @@ Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from 
 
 ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or migration · merged (PR #200).
 
-## Active terminal work
+## Completed terminal work
 
-ChatGPT · frontend/forward-terminal · instrument decision workspace and forward reports · no ADR or migration · open (PR #209).
+ChatGPT · frontend/forward-terminal · instrument decision workspace and forward reports · no ADR or migration · merged (PR #209).
 
 Validation against master 29dc668. Backend f925cb8 passed offline Gradle build (1,126 tests, including three forward PostgreSQL cases). Frontend 780d188 passed npm run check (332 tests, typecheck and production build). Eight decision-study tests passed. Combined tree matches both tested code trees. Synthetic desktop and mobile preview only. No deployed end-to-end run. Deploy #208 before #209 and collect real prospective evidence before evaluating performance.
 
@@ -64,13 +64,17 @@ Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b
 | ADR | 0103 |
 | Flyway migration | V61 |
 
-_Checked against master 29dc668. Latest ADR 0101 and migration V46. V47–V59 reserved unused._
+_Checked against master dfac2ce. Latest ADR 0102 and migration V60. V47–V59 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
 
-ChatGPT · backend/forward-evidence · forward collector, outcome evaluation and report API · ADR 0102, V60 · open (PR #208).
+ChatGPT · backend/forward-coverage · observation coverage and paired decision attribution · no migration or ADR · open (PR #210).
+
+### Completed forward evidence
+
+ChatGPT · backend/forward-evidence · forward collector, outcome evaluation and report API · ADR 0102, V60 · merged (PR #208).
 
 ### Completed decision roles
 
