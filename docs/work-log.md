@@ -108,7 +108,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-ChatGPT · backend/structure-walk · G1–G4 structural selection and entry replay · ADR 0104, no migration · in progress.
+ChatGPT · backend/structure-walk · G1–G4 structural selection and entry replay · ADR 0104, no migration · open (PR #220).
 
 ### Completed entry feasibility
 
