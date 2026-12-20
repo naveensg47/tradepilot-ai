@@ -62,7 +62,7 @@ Local integration #195–198 at 626bc0dc04f4d20732025b8109473469d4d20a84 on 542f
 
 ### Position monitoring
 
-ChatGPT · frontend/position-distances · position level distances · no ADR or migration · in progress.
+ChatGPT · frontend/position-distances · position level distances · no ADR or migration · open (PR #201).
 
 ### Local integration on 19 December
 
