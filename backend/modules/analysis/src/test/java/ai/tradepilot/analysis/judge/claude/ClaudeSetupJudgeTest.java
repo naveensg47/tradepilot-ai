@@ -381,4 +381,67 @@ class ClaudeSetupJudgeTest {
     assertThat(ClaudeSetupJudge.rejectDetail("private text")).isEqualTo("Claude API error 400");
     assertThat(ClaudeSetupJudge.rejectDetail(null)).isEqualTo("Claude API error 400");
   }
+
+  @Test
+  void rejectsBlankRenderedContentBeforeDispatch() {
+    var builder =
+        new SetupPromptBuilder() {
+          @Override
+          public String userMessage(SetupRequest r) {
+            return "  ";
+          }
+        };
+    var judge = new ClaudeSetupJudge(settings(""), builder, budget(settings("")), CLOCK);
+    assertThatThrownBy(() -> judge.new InvocationPrompt(request()).params(false))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void realSdkRejectsTwiceThenPausesWithoutAnotherReservation() throws Exception {
+    var calls = new java.util.concurrent.atomic.AtomicInteger();
+    var server =
+        com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/",
+        x -> {
+          calls.incrementAndGet();
+          x.getRequestBody().readAllBytes();
+          byte[] body =
+              """
+              {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low. private data"}}
+              """
+                  .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+          x.getResponseHeaders().add("Content-Type", "application/json");
+          x.sendResponseHeaders(400, body.length);
+          try (var out = x.getResponseBody()) {
+            out.write(body);
+          }
+        });
+    server.start();
+    var config = settings("fixture");
+    var ledger = org.mockito.Mockito.spy(budget(config));
+    var judge = new ClaudeSetupJudge(config, new SetupPromptBuilder(), ledger, CLOCK);
+    try {
+      judge.close();
+      var local =
+          com.anthropic.client.okhttp.AnthropicOkHttpClient.builder()
+              .apiKey("fixture")
+              .maxRetries(0)
+              .baseUrl("http://127.0.0.1:" + server.getAddress().getPort())
+              .build();
+      org.springframework.test.util.ReflectionTestUtils.setField(judge, "client", local);
+      for (int i = 0; i < 2; i++) {
+        var rejected = (JudgeResult.Unavailable) judge.judge(request());
+        assertThat(rejected.detail()).isEqualTo("Claude API error 400 (billing)");
+      }
+      var blocked = (JudgeResult.Unavailable) judge.judge(request());
+      assertThat(blocked.code()).isEqualTo("AI_REQUEST_BLOCKED");
+      assertThat(blocked.call()).isNull();
+      assertThat(calls.get()).isEqualTo(2);
+      org.mockito.Mockito.verify(ledger, org.mockito.Mockito.times(2)).tryReserve();
+    } finally {
+      server.stop(0);
+      judge.close();
+    }
+  }
 }

@@ -62,6 +62,7 @@ public class ClaudeGamePlanWriter implements GamePlanWriter {
       instruction.
       """;
 
+  private final RequestGuard guard;
   private final ClaudeSettings settings;
   private final DailyAiBudget budget;
   private final Clock clock;
@@ -73,6 +74,7 @@ public class ClaudeGamePlanWriter implements GamePlanWriter {
    * @param clock time source for latency
    */
   public ClaudeGamePlanWriter(ClaudeSettings settings, DailyAiBudget budget, Clock clock) {
+    guard = settings.guard();
     this.settings = settings;
     this.budget = budget;
     this.clock = clock;
@@ -92,6 +94,10 @@ public class ClaudeGamePlanWriter implements GamePlanWriter {
     if (client == null) {
       return GamePlanNotes.unavailable("No Claude API key configured", null);
     }
+    String blocked = guard.blocked(clock.instant());
+    if (blocked != null) return GamePlanNotes.unavailable(blocked, null);
+    if (facts == null || facts.isBlank())
+      return GamePlanNotes.unavailable("Missing AI request facts", null);
     Optional<String> refused = budget.tryReserve();
     if (refused.isPresent()) {
       log.warn("{}; the game plan is made without the AI", refused.get());
@@ -107,6 +113,7 @@ public class ClaudeGamePlanWriter implements GamePlanWriter {
     long started = clock.millis();
     try {
       StructuredMessage<ClaudeGamePlan> message = client.beta().messages().create(params(facts));
+      guard.reset();
       AiCallInfo call =
           new AiCallInfo(
               message.model().asString(),
@@ -135,10 +142,13 @@ public class ClaudeGamePlanWriter implements GamePlanWriter {
       }
       return toNotes(plan.get(), call);
     } catch (RuntimeException e) {
-      log.warn("Game plan AI call failed: {}", e.toString());
+      String detail = "Claude request failed";
+      if (e instanceof com.anthropic.errors.AnthropicServiceException error
+          && error.statusCode() == 400) detail = guard.rejected(error, clock.instant());
+      else guard.reset();
+      log.warn("ClaudeGamePlanWriter unavailable: {}", detail);
       return GamePlanNotes.unavailable(
-          "Claude could not be reached for the game plan",
-          new AiCallInfo(settings.model(), 0, 0, clock.millis() - started));
+          detail, new AiCallInfo(settings.model(), 0, 0, clock.millis() - started));
     }
   }
 

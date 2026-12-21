@@ -18,6 +18,7 @@ final class JudgeTrace {
   private static final Set<String> CODES =
       Set.of(
           "AI_DISABLED",
+          "AI_REQUEST_BLOCKED",
           "AI_BUDGET_EXHAUSTED",
           "AI_RATE_LIMITED",
           "AI_AUTH_FAILED",

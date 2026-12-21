@@ -53,6 +53,7 @@ public class ClaudeReviewWriter implements ReviewWriter {
       2.5 to 3 points on gold, so a win smaller than that is not a real win.
       """;
 
+  private final RequestGuard guard;
   private final ClaudeSettings settings;
   private final DailyAiBudget budget;
   private final Clock clock;
@@ -64,6 +65,7 @@ public class ClaudeReviewWriter implements ReviewWriter {
    * @param clock time source for latency
    */
   public ClaudeReviewWriter(ClaudeSettings settings, DailyAiBudget budget, Clock clock) {
+    guard = settings.guard();
     this.settings = settings;
     this.budget = budget;
     this.clock = clock;
@@ -83,6 +85,10 @@ public class ClaudeReviewWriter implements ReviewWriter {
     if (client == null) {
       return ReviewNotes.unavailable("No Claude API key configured", null);
     }
+    String blocked = guard.blocked(clock.instant());
+    if (blocked != null) return ReviewNotes.unavailable(blocked, null);
+    if (facts == null || facts.isBlank())
+      return ReviewNotes.unavailable("Missing AI request facts", null);
     Optional<String> refused = budget.tryReserve();
     if (refused.isPresent()) {
       log.warn("{}; the nightly review is written without the AI", refused.get());
@@ -98,6 +104,7 @@ public class ClaudeReviewWriter implements ReviewWriter {
     long started = clock.millis();
     try {
       StructuredMessage<ClaudeReview> message = client.beta().messages().create(params(facts));
+      guard.reset();
       AiCallInfo call =
           new AiCallInfo(
               message.model().asString(),
@@ -134,10 +141,13 @@ public class ClaudeReviewWriter implements ReviewWriter {
                   .toList();
       return new ReviewNotes(clip(review.get().summary().strip(), 800), lessons, call, null);
     } catch (RuntimeException e) {
-      log.warn("Nightly review AI call failed: {}", e.toString());
+      String detail = "Claude request failed";
+      if (e instanceof com.anthropic.errors.AnthropicServiceException error
+          && error.statusCode() == 400) detail = guard.rejected(error, clock.instant());
+      else guard.reset();
+      log.warn("ClaudeReviewWriter unavailable: {}", detail);
       return ReviewNotes.unavailable(
-          "Claude could not be reached for the review",
-          new AiCallInfo(settings.model(), 0, 0, clock.millis() - started));
+          detail, new AiCallInfo(settings.model(), 0, 0, clock.millis() - started));
     }
   }
 

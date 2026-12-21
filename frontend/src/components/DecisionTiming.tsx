@@ -13,6 +13,7 @@ export function DecisionTiming({
   const { count, median, p95, skipped } = summarizeTiming(rows)
   const delays = readDelays(rows)
   const unavailable = rows.filter((d) => d.skipReason === 'AI_UNAVAILABLE')
+  const blocked = unavailable.filter((d) => d.headline?.startsWith('AI_REQUEST_BLOCKED:')).length
   const rejected = unavailable.filter((d) =>
     d.headline?.startsWith('AI_ERROR: Claude API error 400'),
   ).length
@@ -69,8 +70,9 @@ export function DecisionTiming({
       {unavailable.length > 0 && (
         <p className="mt-2 text-amber-200">
           AI unavailable on {unavailable.length} loaded decisions
-          {rejected > 0 ? ' · ' + rejected + ' requests rejected (HTTP 400)' : ''}. These skips do
-          not represent market judgments.
+          {rejected > 0 ? ' · ' + rejected + ' requests rejected (HTTP 400)' : ''}
+          {blocked > 0 ? ' · ' + blocked + ' blocked locally' : ''}. These skips do not represent
+          market judgments.
         </p>
       )}
       {delays.timed > 0 && (
