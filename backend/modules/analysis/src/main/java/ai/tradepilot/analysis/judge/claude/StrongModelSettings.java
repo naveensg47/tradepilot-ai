@@ -40,6 +40,8 @@ public record StrongModelSettings(
 
   /** Validates the share. */
   public StrongModelSettings {
+    model = model == null ? "" : model.strip();
+    effort = effort == null ? "" : effort.strip();
     if (maxShare == null || maxShare.signum() < 0 || maxShare.compareTo(BigDecimal.ONE) > 0) {
       throw new IllegalArgumentException("ai.strong.max-share must be between 0 and 1");
     }
@@ -72,6 +74,6 @@ public record StrongModelSettings(
    * @return {@code true} for the stronger model
    */
   public boolean isStrong(String answeredBy) {
-    return enabled && answeredBy != null && answeredBy.startsWith(model);
+    return enabled && !model.isBlank() && answeredBy != null && answeredBy.startsWith(model);
   }
 }

@@ -4,10 +4,6 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
-## In progress · P through R
-
-ChatGPT · backend/decision-preparation · P–R concurrent analysis, provider rejection diagnostics, decision timing and entry preparation · no ADR or migration · open (PR #248).
-
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
@@ -23,34 +19,28 @@ ChatGPT · backend/decision-preparation · P–R concurrent analysis, provider r
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
-## In progress · S and T
-
-ChatGPT · backend/adaptive-review · regime adaptation and readiness checks · no ADR or migration · open (PR #249).
-
 ## Next free numbers
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0114 |
-| Flyway migration | V66 |
+| ADR | 0116 |
+| Flyway migration | V67 |
 
-_Checked against master acf6c4e on 2026-12-21. Latest ADR 0113 and migration V65 (this PR)._
+_Master e6396e2 has ADR 0113 and V65. PR #251 reserves ADR 0114 and V66. PR #250 reserves ADR 0115._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
 when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
 ## In progress
 
-ChatGPT · intelligence/selection-attribution · frozen opportunity and entry attribution · no ADR or migration · open (PR #246).
-
-Claude · claude/project-thread-pgzo8e · testnet trades judged on the real market, costs in the size, partial exit at final target (from the 2026-12-21 trade analysis) · ADR-0113, V65 · open (PR #245).
-
-ChatGPT · chore/sealed-selector · ADR 0106 independent comparison for frozen ADR 0108 picks · no new ADR or migration · open (PR #247).
+ChatGPT · backend/provider-reliability · request rejection and validation · ADR 0115, no migration · open (PR #250).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-21 | ChatGPT | Selection attribution, sealed study, preparation and adaptive replay | #246–#249 |
+| 2026-12-21 | Claude | Real market trade review, sizing and exits (ADR 0113, V65) | #245 |
 | 2026-12-21 | Claude | Last R18 screens, plain-language Evidence/Forward/Shadow, small chart sizes and alert delivery health (ADR-0112) | #238–#244 |
 | 2026-12-21 | Claude | Drawdown brake (ADR-0110, V63) and trader-drawn chart levels (ADR-0111, V64) | #235, #236 |
 | 2026-12-21 | Claude | Review of ChatGPT #166–233; forward instruments from settings (ADR-0102 am. 1), radar lock, latency.sql as-of bounds, missing ADR index rows, Javadoc, this log tidied | #237 |

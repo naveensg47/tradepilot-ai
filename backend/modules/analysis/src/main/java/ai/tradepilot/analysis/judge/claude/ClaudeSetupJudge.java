@@ -54,6 +54,7 @@ public class ClaudeSetupJudge implements SetupJudge {
   /** New ready trades kept from one answer (the trade map, ADR-0061). */
   static final int MAX_READY_TRADES = 4;
 
+  private final RequestGuard standardGuard, strongGuard;
   private final ClaudeSettings settings;
   private final StrongModelSettings strong;
   private final PromptCacheSettings cache;
@@ -108,6 +109,8 @@ public class ClaudeSetupJudge implements SetupJudge {
       SetupPromptBuilder prompts,
       DailyAiBudget budget,
       Clock clock) {
+    standardGuard = settings.guard();
+    strongGuard = new RequestGuard(strong.model(), strong.effort(), strong.maxTokens());
     this.settings = settings;
     this.strong = strong;
     this.cache = cache;
@@ -156,7 +159,9 @@ public class ClaudeSetupJudge implements SetupJudge {
     var prompt = new InvocationPrompt(request);
     Optional<String> moment =
         strongClient == null ? Optional.empty() : KeyMoment.of(request, clock.instant(), strong);
-    if (moment.isPresent() && budget.tryReserveStrong()) {
+    if (moment.isPresent()
+        && strongGuard.blocked(clock.instant()) == null
+        && budget.tryReserveStrong()) {
       log.info(
           "Key moment on {} ({}): asking the stronger model {}",
           request.symbol(),
@@ -169,6 +174,8 @@ public class ClaudeSetupJudge implements SetupJudge {
       }
       log.warn("Stronger model unavailable for {}; asking {}", request.symbol(), settings.model());
     }
+    String blocked = standardGuard.blocked(clock.instant());
+    if (blocked != null) return new JudgeResult.Unavailable("AI_REQUEST_BLOCKED", blocked, null);
     Optional<String> refused = budget.tryReserve();
     if (refused.isPresent()) {
       log.warn("{}; skipping {}", refused.get(), request.symbol());
@@ -190,9 +197,12 @@ public class ClaudeSetupJudge implements SetupJudge {
   /** Sends the request to Claude (the usual or the stronger model) and interprets the answer. */
   private JudgeResult call(InvocationPrompt prompt, boolean useStrong) {
     long started = clock.millis();
+    RequestGuard guard = useStrong ? strongGuard : standardGuard;
+    String requested = useStrong ? strong.model() : settings.model();
     try {
       StructuredMessage<ClaudeVerdict> message =
           (useStrong ? strongClient : client).beta().messages().create(prompt.params(useStrong));
+      guard.reset();
       long uncached = message.usage().inputTokens();
       long written = message.usage().cacheCreationInputTokens().orElse(0L);
       long cached = message.usage().cacheReadInputTokens().orElse(0L);
@@ -214,23 +224,22 @@ public class ClaudeSetupJudge implements SetupJudge {
           call.outputTokens(),
           call.model());
       return interpret(message, call);
-    } catch (RateLimitException e) {
-      return failure("AI_RATE_LIMITED", "Claude API rate limit: " + e.getMessage(), started, e);
-    } catch (UnauthorizedException e) {
-      return failure("AI_AUTH_FAILED", "Claude API key rejected", started, e);
     } catch (AnthropicServiceException e) {
-      if (e.statusCode() == 400) {
-        String detail = rejectDetail(e.getMessage());
-        long latency = clock.millis() - started;
-        log.error("Claude request rejected after {} ms ({})", latency, detail);
-        return new JudgeResult.Unavailable(
-            "AI_ERROR", detail, new AiCallInfo(settings.model(), 0, 0, latency));
-      }
-      return failure("AI_ERROR", "Claude API error " + e.statusCode(), started, e);
+      if (e.statusCode() == 400)
+        return failure("AI_ERROR", guard.rejected(e, clock.instant()), started, requested);
+      guard.reset();
+      if (e instanceof RateLimitException)
+        return failure("AI_RATE_LIMITED", "Claude API rate limit", started, requested);
+      if (e instanceof UnauthorizedException)
+        return failure("AI_AUTH_FAILED", "Claude API key rejected", started, requested);
+      return failure("AI_ERROR", "Claude API error " + e.statusCode(), started, requested);
     } catch (AnthropicIoException e) {
-      return failure("AI_UNREACHABLE", "Claude API unreachable: " + e.getMessage(), started, e);
+      guard.reset();
+      return failure("AI_UNREACHABLE", "Claude API unreachable", started, requested);
     } catch (RuntimeException e) {
-      return failure("AI_INVALID_OUTPUT", "Could not read Claude's answer: " + e, started, e);
+      guard.reset();
+      return failure(
+          "AI_INVALID_OUTPUT", "Could not prepare or read Claude's answer", started, requested);
     }
   }
 
@@ -248,7 +257,12 @@ public class ClaudeSetupJudge implements SetupJudge {
     }
 
     StructuredMessageCreateParams<ClaudeVerdict> params(boolean useStrong) {
-      if (message == null) message = prompts.userMessage(request);
+      if (message == null) {
+        String rendered = prompts.userMessage(request);
+        if (rendered == null || rendered.isBlank())
+          throw new IllegalArgumentException("Missing AI request");
+        message = rendered;
+      }
       return MessageCreateParams.builder()
           .model(useStrong ? strong.model() : settings.model())
           .maxTokens(useStrong ? strong.maxTokens() : settings.maxTokens())
@@ -441,12 +455,10 @@ public class ClaudeSetupJudge implements SetupJudge {
     return prefix;
   }
 
-  private JudgeResult failure(String code, String detail, long started, Exception e) {
+  private JudgeResult failure(String code, String detail, long started, String requested) {
     long latency = clock.millis() - started;
-    log.error("Claude call failed after {} ms ({}): {}", latency, code, e.getMessage());
-    log.debug("Claude failure detail", e);
-    return new JudgeResult.Unavailable(
-        code, detail, new AiCallInfo(settings.model(), 0, 0, latency));
+    log.error("Claude call failed after {} ms ({}): {}", latency, code, detail);
+    return new JudgeResult.Unavailable(code, detail, new AiCallInfo(requested, 0, 0, latency));
   }
 
   /** Cuts overly long model text so storage and UI stay tidy. */

@@ -103,6 +103,11 @@ export function plainHeadline(d: DecisionSummary, price: (value: string | null) 
  */
 export function skipLabel(d: Pick<DecisionSummary, 'skipReason' | 'headline'>): string {
   if (d.skipReason === 'AI_UNAVAILABLE') {
+    if (d.headline?.startsWith('AI_REQUEST_BLOCKED:')) {
+      if (d.headline.startsWith('AI_REQUEST_BLOCKED: Invalid AI'))
+        return 'Request blocked locally. Check the AI model, effort and token settings.'
+      return 'Repeated provider rejections paused this AI route for five minutes. No request was sent on this route.'
+    }
     if (d.headline?.startsWith('AI_ERROR: Claude API error 400')) {
       const hint = d.headline.match(
         /^AI_ERROR: Claude API error 400 [(](billing|output schema|input length|model|token limit)[)]$/,
