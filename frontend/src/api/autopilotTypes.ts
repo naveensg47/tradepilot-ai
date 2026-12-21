@@ -63,6 +63,28 @@ export interface AutopilotStatus {
   sleep?: { asleep: boolean; until: string | null }
   /** Protect a good day (ADR-0072). Absent on older servers. */
   goodDay?: GoodDayStatus
+  /** The drawdown brake (ADR-0110); absent on older servers. */
+  recovery?: RecoveryStatus
+}
+
+/** The drawdown brake right now (ADR-0110). */
+export interface RecoveryStatus {
+  /** Whether the brake is on. */
+  on: boolean
+  /** Fall from the best balance, in percent, that starts Recovery mode; null when off. */
+  brakePct: number | null
+  /** Whether Recovery mode halves the risk per trade now. */
+  recovering: boolean
+  /** Best realised balance the fall is measured from; null when off. */
+  peak: number | null
+  /** Balance now; null when off. */
+  balance: number | null
+  /** How far the balance is below its best now, in percent; null when off. */
+  fallPct: number | null
+  /** Balance at which Recovery mode ends; null when not recovering. */
+  recoverAt: number | null
+  /** Risk per trade in force now, percent of balance. */
+  riskPct: number | null
 }
 
 /** Protect a good day right now (ADR-0072). */

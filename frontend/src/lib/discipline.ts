@@ -1,4 +1,9 @@
-import type { DisciplineSettingRow, DisciplineState, GoodDayStatus } from '../api/autopilotTypes'
+import type {
+  DisciplineSettingRow,
+  DisciplineState,
+  GoodDayStatus,
+  RecoveryStatus,
+} from '../api/autopilotTypes'
 
 /**
  * Plain words for each discipline state (HLD "Discipline states"): a short title a trader reads
@@ -170,6 +175,8 @@ export const EVENT_LABELS: Readonly<Record<string, string>> = {
   SETTING_APPLIED: 'Looser limit now in force',
   SETTING_CANCELLED: 'Waiting change withdrawn',
   GOOD_DAY_PROTECTED: 'Good day protected',
+  RECOVERY_MODE_ON: 'Recovery mode on: half size',
+  RECOVERY_MODE_OFF: 'Recovery mode off: full size',
 }
 
 /**
@@ -204,5 +211,33 @@ export function goodDayLine(
         ? `Once today is up ${target}, the autopilot stops for the day.`
         : `Once today is up ${target}, the rest of the day trades at half size.`,
     protectedNow: false,
+  }
+}
+
+/**
+ * One plain line on the drawdown brake (ADR-0110), or null when it is off or the server is older.
+ * In Recovery mode it says what changed and when it ends; otherwise how far the balance is from its
+ * best. It never promises a recovery.
+ *
+ * @param r the status's recovery view
+ * @param formatUsd money formatter
+ */
+export function recoveryLine(
+  r: RecoveryStatus | undefined,
+  formatUsd: (value: number) => string,
+): { text: string; recovering: boolean } | null {
+  if (!r || !r.on || r.brakePct == null) {
+    return null
+  }
+  if (r.recovering && r.recoverAt != null && r.peak != null) {
+    return {
+      text: `Recovery mode: the balance is ${r.fallPct ?? '?'}% below its best (${formatUsd(r.peak)}), so trades risk half (${r.riskPct ?? '?'}% each) until it is back to ${formatUsd(r.recoverAt)}.`,
+      recovering: true,
+    }
+  }
+  const from = r.fallPct && r.fallPct > 0 ? `${r.fallPct}% below its best now. ` : ''
+  return {
+    text: `${from}If the balance falls ${r.brakePct}% below its best, trades go to half size until half is won back.`,
+    recovering: false,
   }
 }

@@ -15,7 +15,14 @@ import { useNow } from '../hooks/useNow'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { OpportunityQueue } from '../components/OpportunityQueue'
 import { assetName, formatUsd } from '../lib/decisions'
-import { lossToday, meterFraction, STATE_LABELS, stateTone, TONE_CLASS } from '../lib/discipline'
+import {
+  lossToday,
+  meterFraction,
+  recoveryLine,
+  STATE_LABELS,
+  stateTone,
+  TONE_CLASS,
+} from '../lib/discipline'
 import { formatAge, formatPriceToTick } from '../lib/format'
 import { formatSignedUsd, livePnl, moneyTone } from '../lib/money'
 import {
@@ -465,6 +472,7 @@ function LimitsCard({ status }: { status: AutopilotStatus }) {
           {status.mode === 'EXCHANGE' ? 'Exchange' : 'Practice'}
         </span>
       </p>
+      <RecoveryBanner status={status} />
       <ul className="mt-3 space-y-2.5 text-sm">
         {rows.map((r) => {
           const f = meterFraction(r.used, r.limit)
@@ -483,5 +491,28 @@ function LimitsCard({ status }: { status: AutopilotStatus }) {
         })}
       </ul>
     </Card>
+  )
+}
+
+/**
+ * "Recovery mode" (ADR-0110): shown on Home only while the drawdown brake halves the size, so the
+ * trader sees at a glance why trades are smaller and when full size comes back.
+ */
+function RecoveryBanner({ status }: { status: AutopilotStatus }) {
+  const line = recoveryLine(status.recovery, formatUsd)
+  if (!line?.recovering) {
+    return null
+  }
+  return (
+    <div
+      role="status"
+      aria-label="Recovery mode"
+      className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-100"
+    >
+      <p className="font-semibold">Recovery mode · half size</p>
+      <p className="mt-0.5 text-xs text-amber-200/90">
+        {line.text.replace(/^Recovery mode: the/, 'The')}
+      </p>
+    </div>
   )
 }

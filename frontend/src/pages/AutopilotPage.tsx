@@ -20,6 +20,7 @@ import {
   EVENT_LABELS,
   formatClock,
   goodDayLine,
+  recoveryLine,
   lossToday,
   meterFraction,
   STATE_LABELS,
@@ -120,6 +121,7 @@ function StatusHero({ status }: { status: AutopilotStatus }) {
           </ul>
         )}
         <GoodDayNote status={status} />
+        <RecoveryNote status={status} />
         {status.until && status.state !== 'KILLED' && (
           <p className="text-sm opacity-80">Until {formatClock(status.until, now)}</p>
         )}
@@ -169,6 +171,28 @@ function GoodDayNote({ status }: { status: AutopilotStatus }) {
       className={
         line.protectedNow
           ? 'rounded bg-emerald-500/10 p-2 text-sm text-emerald-200'
+          : 'text-xs opacity-70'
+      }
+    >
+      {line.text}
+    </p>
+  )
+}
+
+/**
+ * The drawdown brake (ADR-0110): Recovery mode when it halves the size, otherwise a quiet line on
+ * when it would start. Hidden when the brake is off.
+ */
+function RecoveryNote({ status }: { status: AutopilotStatus }) {
+  const line = recoveryLine(status.recovery, formatUsd)
+  if (!line) {
+    return null
+  }
+  return (
+    <p
+      className={
+        line.recovering
+          ? 'rounded bg-amber-500/10 p-2 text-sm text-amber-200'
           : 'text-xs opacity-70'
       }
     >
