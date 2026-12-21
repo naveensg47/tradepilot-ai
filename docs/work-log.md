@@ -33,13 +33,13 @@ migration fails on existing databases.
 
 ## In progress
 
-Claude · claude/project-thread-eusvyn · review of ChatGPT #166–233 and fixes · ADR-0102 amendment, no migration · open.
+Claude · claude/project-thread-eusvyn · review of ChatGPT #166–233 and fixes · ADR-0102 amendment, no migration · open (PR #237).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
-| 2026-12-21 | Claude | Review of ChatGPT #166–233; forward instruments from settings (ADR-0102 am. 1), radar lock, latency.sql as-of bounds, missing ADR index rows, Javadoc, this log tidied | this PR |
+| 2026-12-21 | Claude | Review of ChatGPT #166–233; forward instruments from settings (ADR-0102 am. 1), radar lock, latency.sql as-of bounds, missing ADR index rows, Javadoc, this log tidied | #237 |
 | 2026-12-21 | Claude | Testnet or real Delta account switch in the app (ADR-0109, V62) | #234 |
 | 2026-12-20 | ChatGPT | Trading workspaces UI-2 to UI-8; terminal design refresh | #232, #233 |
 | 2026-12-20 | ChatGPT | N1–N6 shadow selection and paper filter (ADR-0108, V61) with terminal; N7 atomic reconciliation and restart drill | #228–#231 |
