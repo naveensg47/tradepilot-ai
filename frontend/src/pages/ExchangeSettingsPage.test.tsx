@@ -84,9 +84,10 @@ describe('ExchangeSettingsPage', () => {
     await userEvent.type(screen.getByLabelText('API secret'), 'secret123')
     await userEvent.click(screen.getByRole('button', { name: 'Save and check' }))
 
+    // U12: a refused key is called a key problem, never a connection problem.
     expect(await screen.findByRole('alert')).toHaveProperty(
       'textContent',
-      'Delta refused this key. Check you copied both parts.',
+      'Problem with the keyDelta refused this key. Check you copied both parts.',
     )
   })
 
