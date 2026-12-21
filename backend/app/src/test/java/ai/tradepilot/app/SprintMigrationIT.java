@@ -90,7 +90,8 @@ class SprintMigrationIT {
         .stream()
         .map(table ->
             jdbc.sql(
-                    "SELECT (to_jsonb(t)-'good_day_pct'-'good_day_stop'-'owner_inputs'-'inputs_from')::text"
+                    "SELECT (to_jsonb(t)-'good_day_pct'-'good_day_stop'-'owner_inputs'-'inputs_from'"
+                        + "-'drawdown_brake_pct')::text"
                         + " FROM "
                         + table
                         + " t")
