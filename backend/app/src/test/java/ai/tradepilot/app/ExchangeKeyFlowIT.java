@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import ai.tradepilot.common.exchange.ExchangeAuthException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.exchange.delta.DeltaKeys;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
@@ -70,7 +71,7 @@ class ExchangeKeyFlowIT {
         .andExpect(jsonPath("$.available").value(true))
         .andExpect(jsonPath("$.saved").value(false));
 
-    when(exchange.getBalance("USD")).thenReturn(BigDecimal.TEN);
+    when(exchange.getBalance(ExchangeVenue.TESTNET, "USD")).thenReturn(BigDecimal.TEN);
     String saved =
         mvc.perform(
                 json(put(PATH), "{\"apiKey\":\"" + KEY + "\",\"apiSecret\":\"" + SECRET + "\"}")
@@ -91,7 +92,8 @@ class ExchangeKeyFlowIT {
     assertThat(deltaKeys.current().apiKey()).isEqualTo(KEY);
     assertThat(deltaKeys.source()).isEqualTo(DeltaKeys.Source.SETTINGS);
 
-    when(exchange.getBalance("USD")).thenThrow(new ExchangeAuthException("401", "bad_key"));
+    when(exchange.getBalance(ExchangeVenue.TESTNET, "USD"))
+        .thenThrow(new ExchangeAuthException("401", "bad_key"));
     mvc.perform(
             json(put(PATH), "{\"apiKey\":\"typoTYPO5678\",\"apiSecret\":\"" + SECRET + "\"}")
                 .header("Authorization", bearer))
