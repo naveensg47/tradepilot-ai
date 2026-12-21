@@ -173,6 +173,25 @@ ChatGPT · backend/opportunity-quality · test-only setup replay · ADR 0101, V5
 
 Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b297 before this status update passed 457 Java tests (analysis, signal and backtest), eight Python tests and both isolated PostgreSQL suites. Fifteen replay files reproduced byte for byte. Cohort and denominator checks passed. Private decision history stays outside Git. No deployment or order activity.
 
+## Next free numbers
+
+| Item | Next free |
+| --- | --- |
+| ADR | 0112 |
+| Flyway migration | V65 |
+
+_Checked against master 2ff2f41 on 2026-12-21. ADR 0109 and V62 shipped with PR #234 (real or
+testnet account); ADR 0110/0111 and V63/V64 by the drawdown brake and chart levels PRs.
+V47–V59 reserved unused._
+**Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
+runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
+
+## In progress
+
+Claude · backend/drawdown-brake-chart-levels + frontend/drawdown-brake-chart-levels · drawdown brake / Recovery mode (ADR-0110, V63) and the trader's own chart levels with Telegram ping and AI read (ADR-0111, V64) · open.
+
+ChatGPT · frontend/workspace-suite · UI-2 to UI-8 terminal workflows and responsive refinement · no ADR or migration · open (PR #233).
+
 ### Completed terminal design
 
 ChatGPT · frontend/terminal-design · terminal navigation, dashboard and shared page design · no ADR or migration · merged (PR #232).

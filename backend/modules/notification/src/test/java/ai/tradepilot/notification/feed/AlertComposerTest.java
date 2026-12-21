@@ -171,6 +171,20 @@ class AlertComposerTest {
         .isEqualTo("☀️ Morning report for Sun 13 Dec\n\nTwo wins.");
   }
 
+  @Test
+  void recoveryModeOnAndOffAreSafetyAlerts() {
+    var on = composer.discipline(discipline("RECOVERY_MODE_ON", "RECOVERY_MODE", null));
+    var off = composer.discipline(discipline("RECOVERY_MODE_OFF", "RECOVERY_MODE", null));
+
+    assertThat(on)
+        .hasValueSatisfying(a -> {
+          assertThat(a.type()).isEqualTo(AlertType.DISCIPLINE);
+          assertThat(a.text()).startsWith("🧯 Recovery mode on.").contains("only smaller");
+        });
+    assertThat(off)
+        .hasValueSatisfying(a -> assertThat(a.text()).startsWith("✅ Recovery mode off."));
+  }
+
   private static TradeStep step(
       String type, String detail, String exit, BigDecimal pnl, String reason) {
     return new TradeStep(

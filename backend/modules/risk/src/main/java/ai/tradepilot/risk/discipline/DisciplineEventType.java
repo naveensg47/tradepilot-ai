@@ -22,5 +22,12 @@ public enum DisciplineEventType {
    * Today's gain reached the trader's good-day level, so the rest of the day trades at half size
    * (ADR-0072). Written once a day; it keeps the half size even if a later trade gives some back.
    */
-  GOOD_DAY_PROTECTED
+  GOOD_DAY_PROTECTED,
+  /**
+   * The realised balance fell the trader's drawdown-brake share below its best level, so new trades
+   * risk half as much until half of the fall is won back (ADR-0110).
+   */
+  RECOVERY_MODE_ON,
+  /** Half of the fall was won back: Recovery mode ended and full size is back (ADR-0110). */
+  RECOVERY_MODE_OFF
 }

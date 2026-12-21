@@ -53,6 +53,15 @@ final class FakeLedger implements TradeLedger {
   }
 
   @Override
+  public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
+    return closed.stream()
+        .filter(t -> !t.closedAt().isBefore(since))
+        .sorted(Comparator.comparing(ClosedTrade::closedAt))
+        .map(ClosedTrade::pnl)
+        .toList();
+  }
+
+  @Override
   public int entriesSince(UUID userId, Instant since) {
     return (int) entries.stream().filter(t -> !t.isBefore(since)).count();
   }

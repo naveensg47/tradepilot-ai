@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { DisciplineSettingRow } from '../api/autopilotTypes'
 import {
   changeEffect,
+  recoveryLine,
   configuredValue,
   formatClock,
   goodDayLine,
@@ -127,5 +128,41 @@ describe('goodDayLine', () => {
   it('is hidden when off or on an older server', () => {
     expect(goodDayLine({ ...base, on: false, target: null }, usd)).toBeNull()
     expect(goodDayLine(undefined, usd)).toBeNull()
+  })
+})
+
+describe('recoveryLine (ADR-0110)', () => {
+  const usd = (v: number) => `$${v.toFixed(2)}`
+  const base = {
+    on: true,
+    brakePct: 5,
+    recovering: false,
+    peak: 10400,
+    balance: 10200,
+    fallPct: 1.92,
+    recoverAt: null,
+    riskPct: 3,
+  }
+
+  it('is hidden when the brake is off or the server is older', () => {
+    expect(recoveryLine(undefined, usd)).toBeNull()
+    expect(recoveryLine({ ...base, on: false, brakePct: null }, usd)).toBeNull()
+  })
+
+  it('says when it would start while trading normally', () => {
+    expect(recoveryLine(base, usd)).toEqual({
+      text: '1.92% below its best now. If the balance falls 5% below its best, trades go to half size until half is won back.',
+      recovering: false,
+    })
+  })
+
+  it('says why trades are smaller and when full size returns', () => {
+    const line = recoveryLine(
+      { ...base, recovering: true, balance: 9600, fallPct: 7.69, recoverAt: 10000, riskPct: 1.5 },
+      usd,
+    )
+    expect(line?.recovering).toBe(true)
+    expect(line?.text).toContain('7.69% below its best ($10400.00)')
+    expect(line?.text).toContain('risk half (1.5% each) until it is back to $10000.00')
   })
 })

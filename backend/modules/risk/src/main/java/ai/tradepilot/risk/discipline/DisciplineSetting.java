@@ -59,6 +59,21 @@ public enum DisciplineSetting {
       "0",
       "0",
       "1",
+      true),
+  /**
+   * Drawdown brake (ADR-0110): once the realised balance has fallen this percent below its best
+   * level across days, the autopilot trades at half size ("Recovery mode") until half of the fall
+   * is won back. 0 turns it off, which is the loosest value; otherwise a lower value is stricter
+   * (the brake starts sooner).
+   */
+  DRAWDOWN_BRAKE_PCT(
+      "drawdownBrakePct",
+      "Recovery mode after a fall from the best balance (%, 0 = off)",
+      false,
+      "5",
+      "0",
+      "50",
+      false,
       true);
 
   private final String key;
