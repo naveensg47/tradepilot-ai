@@ -14,6 +14,7 @@ function renderPage(auth: Partial<AuthState>) {
     signIn: vi.fn().mockResolvedValue(null),
     completeSignIn: vi.fn().mockResolvedValue(undefined),
     signOut: vi.fn(),
+    retry: vi.fn(),
     ...auth,
   }
   render(
