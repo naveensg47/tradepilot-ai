@@ -3,7 +3,9 @@ package ai.tradepilot.signal.ailed;
 import ai.tradepilot.analysis.judge.ReadyTrade;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TradingStyle;
 import java.math.BigDecimal;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -34,9 +36,9 @@ public class JdbcReadyTradeRepository implements ReadyTradeRepository {
                 """
                 INSERT INTO ready_trade (symbol, source_decision_id, direction, setup_type,
                   conviction, trigger_price, stop_price, target1_price, target2_price,
-                  target3_price, atr, price_at_arming, reason, created_at, expires_at)
+                  target3_price, atr, price_at_arming, reason, created_at, expires_at, trading_style)
                 VALUES (:symbol, :source, :direction, :setup, :conviction, :trigger, :stop, :t1,
-                  :t2, :t3, :atr, :price, :reason, :created, :expires)
+                  :t2, :t3, :atr, :price, :reason, :created, :expires, :style)
                 RETURNING id
                 """)
             .param("symbol", t.symbol())
@@ -54,6 +56,7 @@ public class JdbcReadyTradeRepository implements ReadyTradeRepository {
             .param("reason", r.reason())
             .param("created", utc(t.createdAt()))
             .param("expires", utc(t.expiresAt()))
+            .param("style", r.style() == null ? null : r.style().name(), Types.VARCHAR)
             .query(Long.class)
             .single();
     return t.withId(id);
@@ -77,7 +80,8 @@ public class JdbcReadyTradeRepository implements ReadyTradeRepository {
                   rs.getDouble("target2_price"),
                   rs.getDouble("target3_price"),
                   (int) Math.max(5, java.time.Duration.between(created, expires).toMinutes()),
-                  rs.getString("reason"));
+                  rs.getString("reason"),
+                  styleOf(rs.getString("trading_style")));
           return new ArmedTrade(
               rs.getLong("id"),
               rs.getString("symbol"),
@@ -155,10 +159,10 @@ public class JdbcReadyTradeRepository implements ReadyTradeRepository {
             INSERT INTO ready_trade (symbol, source_decision_id, direction, setup_type,
               conviction, trigger_price, stop_price, target1_price, target2_price,
               target3_price, atr, price_at_arming, reason, created_at, expires_at, status,
-              closed_at, closed_detail, re_entry_of_trade)
+              closed_at, closed_detail, re_entry_of_trade, trading_style)
             VALUES (:symbol, :source, :direction, :setup, :conviction, :trigger, :stop, :t1,
               :t2, :t3, :atr, :price, :reason, :created, :expires, 'FIRED', :at, :detail,
-              :stopped)
+              :stopped, :style)
             ON CONFLICT (re_entry_of_trade) DO NOTHING
             RETURNING id
             """)
@@ -177,12 +181,18 @@ public class JdbcReadyTradeRepository implements ReadyTradeRepository {
         .param("reason", r.reason())
         .param("created", utc(t.createdAt()))
         .param("expires", utc(t.expiresAt()))
+        .param("style", r.style() == null ? null : r.style().name(), Types.VARCHAR)
         .param("at", utc(at))
         .param("detail", detail)
         .param("stopped", stoppedTradeId)
         .query(Long.class)
         .optional()
         .map(t::withId);
+  }
+
+  /** The stored trade type, or {@code null} on rows from before trade types (ADR-0114). */
+  private static TradingStyle styleOf(String stored) {
+    return stored == null ? null : TradingStyle.valueOf(stored);
   }
 
   /** An instant as a UTC timestamp for PostgreSQL. */

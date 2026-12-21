@@ -9,6 +9,7 @@ import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.signal.ailed.ArmedTrade;
 import ai.tradepilot.signal.ailed.ReadyTradeRepository;
 import ai.tradepilot.signal.ailed.ReadyTradeStatus;
@@ -79,6 +80,37 @@ class JdbcReadyTradeRepositoryIT {
    * R07: a ready trade claimed as fired whose check never ran (stop or crash in between) gets one
    * plain note, once; one with a decision, or fired just now, is left alone.
    */
+  @Test
+  void keepsTheTradeTypeOfAMapTrade() {
+    ReadyTrade swing =
+        new ReadyTrade(
+            Direction.LONG,
+            SetupType.BREAK_RETEST,
+            4,
+            4050,
+            4022,
+            4090,
+            4120,
+            4150,
+            360,
+            "Buy the retest of the broken hourly high.",
+            TradingStyle.SWING);
+    Decision read = decisions.save(read(swing, OPEN.plusSeconds(2 * 86_400)));
+    assertThat(decisions.findById(read.id()).orElseThrow().judgement().readyTrades())
+        .containsExactly(swing);
+
+    ArmedTrade armed =
+        repository.save(
+            new ArmedTrade(
+                null, "XAUTUSD", read.id(), swing, 4, 14, 4060, OPEN, OPEN.plusSeconds(21_600)));
+
+    assertThat(repository.findWaiting())
+        .filteredOn(t -> t.id().equals(armed.id()))
+        .singleElement()
+        .satisfies(t -> assertThat(t.idea().style()).isEqualTo(TradingStyle.SWING));
+    repository.close(armed.id(), ReadyTradeStatus.EXPIRED, "test over", OPEN);
+  }
+
   @Test
   void aFiredTradeWithNoDecisionIsMarkedNotActedOnOnce() {
     ReadyTrade idea =

@@ -5,13 +5,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.signal.afternews.AfterNews;
 import ai.tradepilot.signal.afternews.AfterNewsSetup;
 import ai.tradepilot.signal.openingbell.OpeningBell;
 import ai.tradepilot.signal.openingbell.OpeningBellSetup;
 import ai.tradepilot.signal.style.StyleProfile;
+import ai.tradepilot.signal.style.TradeTypes;
+import ai.tradepilot.signal.style.TradingStyleSettings;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -168,6 +173,33 @@ class AiLedReadTest {
         .contains("TP1 at least 6 points")
         .contains("at least 1.2x the risk")
         .contains("about 3 points per round trip");
+  }
+
+  @Test
+  void typedBriefGivesEachTradeTypeItsOwnStopRange() {
+    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("0"));
+    TradingStyleSettings styles = TradingStyleSettings.defaultSettings();
+
+    String brief =
+        read.brief(
+            "XAUTUSD",
+            List.of(
+                new TradeTypes.Limits(
+                    TradingStyle.SCALP, styles.profile(TradingStyle.SCALP), Timeframe.M5, 3),
+                new TradeTypes.Limits(
+                    TradingStyle.INTRADAY, styles.profile(TradingStyle.INTRADAY), Timeframe.M15, 6),
+                new TradeTypes.Limits(
+                    TradingStyle.SWING, styles.profile(TradingStyle.SWING), Timeframe.H1, 14)),
+            null);
+
+    assertThat(brief)
+        .contains("set tradeType on every trade")
+        .contains("SCALP on 5m candles (normal range about 3 points): stop between 2.25 and 7.5")
+        .contains("INTRADAY on 15m candles (normal range about 6 points): stop between 6 and 15")
+        .contains("SWING on 1h candles (normal range about 14 points): stop between 14 and 42")
+        .contains("TP1 at least 6 points")
+        .contains("about 3 points per round trip")
+        .doesNotContain("- stop between");
   }
 
   /** A $5 budget with some spent. */

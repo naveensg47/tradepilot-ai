@@ -11,6 +11,8 @@ import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.execution.manager.TradeManagementRepository;
 import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
@@ -18,8 +20,10 @@ import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.signal.decision.SignalTracking;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.decision.StrategyPlan;
+import ai.tradepilot.signal.decision.TradeHorizon;
 import ai.tradepilot.signal.decision.TradeSignal;
 import ai.tradepilot.signal.levels.TradeLevels;
+import ai.tradepilot.signal.style.SignalTypes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -45,6 +49,8 @@ class JdbcDecisionRepositoryIT {
 
   @Autowired private DecisionRepository repository;
   @Autowired private JdbcClient jdbc;
+  @Autowired private SignalTypes signalTypes;
+  @Autowired private TradeManagementRepository managementPlans;
 
   @Test
   void storesAndReadsASignalWithItsPlan() {
@@ -149,6 +155,66 @@ class JdbcDecisionRepositoryIT {
             repository.findById(
                 repository.save(signal("XAUTUSD", OPEN.plusSeconds(5 * 3600), null)).id()))
         .hasValueSatisfying(d -> assertThat(d.signal().strategy()).isNull());
+  }
+
+  /**
+   * Trade types (ADR-0114, V66): the AI's pick is stored with the signal, read back, shown on the
+   * Trades page and used by the trade manager (its chart and ATR); a signal without one is shown
+   * with the type of its candle size.
+   */
+  @Test
+  void storesTheTradeTypeAndTheTradeManagerUsesItsChart() {
+    TradeHorizon intraday =
+        new TradeHorizon(TradingStyle.INTRADAY, Timeframe.M15, new BigDecimal("250.5"));
+    Decision typed = signal("BTCUSD", OPEN.plusSeconds(8 * 3600), null);
+    typed = withSignal(typed, typed.signal().withHorizon(intraday));
+    Decision saved = repository.save(typed);
+    Decision plain = repository.save(signal("XAUTUSD", OPEN.plusSeconds(9 * 3600), null));
+
+    assertThat(repository.findById(saved.id()).orElseThrow().signal().horizon())
+        .isEqualTo(intraday);
+    assertThat(repository.findById(plain.id()).orElseThrow().signal().horizon()).isNull();
+
+    var types = signalTypes.byDecision(List.of(saved.id(), plain.id()));
+    assertThat(types.get(saved.id()).style()).isEqualTo(TradingStyle.INTRADAY);
+    assertThat(types.get(saved.id()).inferred()).isFalse();
+    assertThat(types.get(saved.id()).target3()).isEqualByComparingTo("97800");
+    assertThat(types.get(plain.id()).style())
+        .as("an older 1h signal reads as a swing")
+        .isEqualTo(TradingStyle.SWING);
+    assertThat(types.get(plain.id()).inferred()).isTrue();
+
+    assertThat(managementPlans.seed(saved.id()))
+        .hasValueSatisfying(seed -> {
+          assertThat(seed.timeframe()).isEqualTo(Timeframe.M15);
+          assertThat(seed.atr()).isEqualByComparingTo("250.5");
+        });
+    assertThat(managementPlans.seed(plain.id()))
+        .hasValueSatisfying(seed -> assertThat(seed.timeframe()).isEqualTo(Timeframe.H1));
+  }
+
+  /** The same decision with another signal. */
+  private static Decision withSignal(Decision d, TradeSignal signal) {
+    return new Decision(
+        d.id(),
+        d.symbol(),
+        d.timeframe(),
+        d.candleOpenTime(),
+        d.decidedAt(),
+        d.closePrice(),
+        d.regime(),
+        d.regimeReason(),
+        d.indicators(),
+        d.derivatives(),
+        d.outcome(),
+        d.skipReason(),
+        d.skipDetail(),
+        d.judgement(),
+        d.aiCall(),
+        d.promptVersion(),
+        signal,
+        d.bigPicture(),
+        d.priceAction());
   }
 
   /**

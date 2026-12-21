@@ -9,6 +9,7 @@ import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.signal.checklist.Checklist;
 import ai.tradepilot.signal.filter.BigPicture;
@@ -62,11 +63,13 @@ public class JdbcDecisionRepository implements DecisionRepository {
         entry_price, stop_price, target1_price, target2_price, target3_price, risk_per_unit,
         reward_to_risk, opposing_level, size_contracts, risk_amount, notional, leverage,
         capped_by_leverage, reference_equity, status, created_at, checklist_score, checklist,
-        adopted_strategy_id, strategy_candidate, break_even_at_r, time_stop_bars)
+        adopted_strategy_id, strategy_candidate, break_even_at_r, time_stop_bars, trading_style,
+        style_timeframe, style_atr)
       VALUES (:runId, :symbol, :timeframe, :direction, :setupType, :conviction,
         :entry, :stop, :t1, :t2, :t3, :risk, :rr, :opposing, :contracts, :riskAmount, :notional,
         :leverage, :capped, :equity, :status, :createdAt, :checklistScore,
-        CAST(:checklist AS JSONB), :adoptedId, :candidate, :breakEvenAtR, :timeStopBars)
+        CAST(:checklist AS JSONB), :adoptedId, :candidate, :breakEvenAtR, :timeStopBars,
+        :tradingStyle, :styleTimeframe, :styleAtr)
       """;
 
   private static final String SELECT =
@@ -77,7 +80,7 @@ public class JdbcDecisionRepository implements DecisionRepository {
         s.capped_by_leverage, s.reference_equity, s.status, s.best_target, s.activated_at,
         s.closed_at, s.exit_price, s.result_r, s.max_favourable_r, s.max_adverse_r,
         s.checklist_score, s.checklist, s.adopted_strategy_id, s.strategy_candidate,
-        s.break_even_at_r, s.time_stop_bars
+        s.break_even_at_r, s.time_stop_bars, s.trading_style, s.style_timeframe, s.style_atr
       FROM analysis_run r LEFT JOIN signal s ON s.analysis_run_id = r.id
       """;
 
@@ -244,6 +247,7 @@ public class JdbcDecisionRepository implements DecisionRepository {
     TradeLevels l = s.levels();
     PositionSize size = s.size();
     StrategyPlan plan = s.strategy();
+    TradeHorizon h = s.horizon();
     return new MapSqlParameterSource()
         .addValue("runId", runId)
         .addValue("symbol", d.symbol())
@@ -273,7 +277,21 @@ public class JdbcDecisionRepository implements DecisionRepository {
         .addValue("adoptedId", plan == null ? null : plan.adoptedStrategyId(), Types.BIGINT)
         .addValue("candidate", plan == null ? null : plan.candidateId(), Types.VARCHAR)
         .addValue("breakEvenAtR", plan == null ? null : plan.breakEvenAtR(), Types.NUMERIC)
-        .addValue("timeStopBars", plan == null ? null : plan.timeStopBars(), Types.INTEGER);
+        .addValue("timeStopBars", plan == null ? null : plan.timeStopBars(), Types.INTEGER)
+        .addValue("tradingStyle", h == null ? null : h.style().name(), Types.VARCHAR)
+        .addValue("styleTimeframe", h == null ? null : h.timeframe().code(), Types.VARCHAR)
+        .addValue("styleAtr", h == null ? null : h.atr(), Types.NUMERIC);
+  }
+
+  /** Reads the trade type of a signal row (ADR-0114), or {@code null} on older rows. */
+  private static TradeHorizon horizon(ResultSet rs) throws SQLException {
+    String style = rs.getString("trading_style");
+    String timeframe = rs.getString("style_timeframe");
+    if (style == null || timeframe == null) {
+      return null;
+    }
+    return new TradeHorizon(
+        TradingStyle.valueOf(style), Timeframe.fromCode(timeframe), rs.getBigDecimal("style_atr"));
   }
 
   /** Reads the adopted strategy of a signal row, or {@code null} for the style's own rules. */
@@ -336,7 +354,8 @@ public class JdbcDecisionRepository implements DecisionRepository {
                   rs.getBigDecimal("max_favourable_r"),
                   rs.getBigDecimal("max_adverse_r")),
               fromJson(rs.getString("checklist"), Checklist.class),
-              strategyPlan(rs));
+              strategyPlan(rs),
+              horizon(rs));
     }
     return new Decision(
         rs.getLong("id"),

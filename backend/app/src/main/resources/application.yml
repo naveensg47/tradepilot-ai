@@ -305,6 +305,12 @@ tradepilot:
     # AI reads it itself, but hourly (every-by-symbol) and outside the fast windows, so gold keeps
     # its 5-minute reads in the opens. Reads outside the opens keep open-reserve-dollars back for
     # each open still ahead today, so the $5 budget is not gone before New York opens.
+    # Trade types (ADR-0114): on its own read the AI picks scalp (5m), intraday (15m) or swing (1h)
+    # for every trade; each is checked against its own chart's candle range (the style profiles
+    # above) and managed on that chart. Off: every trade follows the instrument's style.
+    trade-types:
+      enabled: ${TRADEPILOT_TRADE_TYPES:true}
+      allowed: [SCALP, INTRADAY, SWING]
     ai-led:
       enabled: ${TRADEPILOT_AI_LED:true}
       symbols: [XAUTUSD, BTCUSD]

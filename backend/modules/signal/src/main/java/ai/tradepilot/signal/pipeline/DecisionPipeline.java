@@ -37,6 +37,7 @@ import ai.tradepilot.marketdata.ConditionalOnMarketDataEnabled;
 import ai.tradepilot.marketdata.InstrumentCatalog;
 import ai.tradepilot.signal.SignalSettings;
 import ai.tradepilot.signal.ailed.AiLedRead;
+import ai.tradepilot.signal.ailed.TypedPlanCheck;
 import ai.tradepilot.signal.candidate.DetectedSetup;
 import ai.tradepilot.signal.candidate.SetupDetector;
 import ai.tradepilot.signal.checklist.Checklist;
@@ -153,6 +154,9 @@ public class DecisionPipeline {
 
   /** The buyers vs sellers check (ADR-0079); off until Spring wires the real one. */
   private OrderFlowCheck flow = OrderFlowCheck.off();
+
+  /** The AI's choice of scalp, intraday or swing (ADR-0114); {@code null} until Spring wires it. */
+  private TypedPlanCheck typedPlans;
 
   /**
    * Without the entry filters (ADR-0033): for tests written before them.
@@ -409,6 +413,17 @@ public class DecisionPipeline {
   @Autowired(required = false)
   public void useOrderFlow(OrderFlowCheck flow) {
     this.flow = flow == null ? OrderFlowCheck.off() : flow;
+  }
+
+  /**
+   * Lets the AI pick scalp, intraday or swing on its own reads, each checked on its own chart
+   * (ADR-0114). Without it every own-read plan follows the instrument's trading style.
+   *
+   * @param check the typed plan check
+   */
+  @Autowired(required = false)
+  public void useTradeTypes(TypedPlanCheck check) {
+    this.typedPlans = check;
   }
 
   /**
@@ -765,7 +780,7 @@ public class DecisionPipeline {
             withBiggerCharts(
                 draft.priceAction == null ? "" : draft.priceAction.describe(),
                 aiLed.biggerCharts(symbol, closeTime)),
-            aiLed.brief(symbol, atr, profile, closeTime)
+            brief(symbol, atr, profile, closeTime, draft.closed.timeframe())
                 + (scan.isBlank() ? "" : "- code's own scan of this candle: " + scan + "\n"));
     request = request.withMarketInputs(marketInputs(symbol));
     JudgeResult result = judge.judge(request);
@@ -781,8 +796,16 @@ public class DecisionPipeline {
                 draft,
                 result,
                 judgement ->
-                    evaluator.evaluateAiPlan(
-                        judgement, draft.closed.close(), atr, instrument, profile, minFirst)),
+                    typedPlans == null
+                        ? evaluator.evaluateAiPlan(
+                            judgement, draft.closed.close(), atr, instrument, profile, minFirst)
+                        : typedPlans.check(
+                            judgement,
+                            draft.closed.close(),
+                            instrument,
+                            closeTime,
+                            draft.closed.timeframe(),
+                            atr)),
             news);
     if (result instanceof JudgeResult.Judged j) {
       // Every answer updates the trade map: new ideas, cancels; the rest stay armed (ADR-0061).
@@ -795,6 +818,18 @@ public class DecisionPipeline {
           draft.closed.close().doubleValue());
     }
     return stored;
+  }
+
+  /**
+   * The AI's limits for its own read: one stop range per trade type when the AI picks the type
+   * (ADR-0114), else the instrument's style alone.
+   */
+  private String brief(
+      String symbol, double atr, StyleProfile profile, Instant closeTime, Timeframe readFrame) {
+    if (typedPlans == null || !typedPlans.enabled()) {
+      return aiLed.brief(symbol, atr, profile, closeTime);
+    }
+    return aiLed.brief(symbol, typedPlans.offered(symbol, closeTime, readFrame, atr), closeTime);
   }
 
   /** The entry chart's read followed by the bigger charts' reads (ADR-0039). */
