@@ -26,9 +26,19 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/market")
 public class MarketDataController {
 
-  /** Timeframes the chart offers. */
+  /**
+   * Timeframes the chart offers. 1m and 3m (R18, U03) come straight from the analysis feed, which
+   * builds them natively, like every size that is not stored (ADR-0112).
+   */
   static final Set<Timeframe> CHART_TIMEFRAMES =
-      Set.of(Timeframe.M5, Timeframe.M15, Timeframe.H1, Timeframe.H4, Timeframe.D1);
+      Set.of(
+          Timeframe.M1,
+          Timeframe.M3,
+          Timeframe.M5,
+          Timeframe.M15,
+          Timeframe.H1,
+          Timeframe.H4,
+          Timeframe.D1);
 
   private final InstrumentCatalog instruments;
   private final CandleQueryService candles;
@@ -60,7 +70,7 @@ public class MarketDataController {
    * Candle history for a chart.
    *
    * @param symbol instrument symbol, case-insensitive
-   * @param timeframe one of 5m, 15m, 1h, 4h, 1d
+   * @param timeframe one of 1m, 3m, 5m, 15m, 1h, 4h, 1d
    * @param limit number of candles, 1 to 1000
    * @return candles, oldest first
    */
@@ -86,6 +96,17 @@ public class MarketDataController {
     } catch (IllegalArgumentException e) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
     }
+  }
+
+  /**
+   * Where the chart's candles come from, so the chart can name its price source (R18, U03). Live
+   * quotes always come from the trading account's own feed; candles may not (ADR-0034).
+   *
+   * @return the source code and a plain label
+   */
+  @GetMapping("/candle-source")
+  public CandleSourceView candleSource() {
+    return CandleSourceView.from(candles.source());
   }
 
   /**
