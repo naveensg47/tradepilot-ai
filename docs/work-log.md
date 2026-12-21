@@ -23,6 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
+| ADR | 0117 |
+| Flyway migration | V68 |
+
+_Master 04cfb2b has ADR 0115 and V66. claude/project-thread-af0pw8 reserves ADR 0116 and V67._
 | ADR | 0116 |
 | Flyway migration | V67 |
 
@@ -33,6 +37,7 @@ migration fails on existing databases.
 
 ## In progress
 
+Claude · claude/project-thread-af0pw8 · No time stops, one-sided trade map, scalps read on 5m/15m/1h · ADR-0116, V67 · open (PR #254).
 Claude · claude/project-thread-xfbc9x · Last R18 items: Reports buys vs sells and market kind tables (U08), Discipline settings (U10) and sign-in (U14) re-check · ADR-0055 am. 1 and ADR-0018 am. 1, no new ADR, no migration · open (PR #253).
 
 ## Done (newest first)

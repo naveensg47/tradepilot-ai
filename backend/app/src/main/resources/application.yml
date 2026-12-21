@@ -563,8 +563,9 @@ tradepilot:
       secured-trail-atr-multiple: 1.0
       # A moved stop keeps at least this many ATRs from the price.
       min-stop-gap-atr: 0.25
-      # Close at market when target 1 has not come after this many candles of the signal's size.
-      time-stop-bars: 24
+      # Close at market when target 1 has not come after this many candles of the trade's chart.
+      # 0 = never close a trade because of time, for every trade type (ADR-0116, Naveen's ask).
+      time-stop-bars: ${TRADEPILOT_TIME_STOP_BARS:0}
       max-exit-attempts: 3
       pending-give-up-after: 2m
   # News, sentiment and the automatic calendar (ADR-0028). Free sources, read on a schedule and kept

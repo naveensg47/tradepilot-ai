@@ -1,6 +1,7 @@
 package ai.tradepilot.signal.ailed;
 
 import ai.tradepilot.analysis.judge.ReadyTrade;
+import ai.tradepilot.common.domain.Direction;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -75,6 +76,32 @@ public class ReadyTradeBook {
       List<Long> cancels,
       double atr,
       double price) {
+    return arm(symbol, sourceDecisionId, ideas, cancels, atr, price, null);
+  }
+
+  /**
+   * Updates the trade map with a new read, holding one side only (ADR-0116): buy and sell ideas
+   * never wait at the same time, because the second side firing closed the first side's trade early
+   * (trades 46 and 52). The side is the trade the read took now, else its strongest idea; ideas on
+   * the other side are dropped, and waiting ideas on the other side give way.
+   *
+   * @param symbol instrument
+   * @param sourceDecisionId the read that gave the ideas
+   * @param ideas new ready trades
+   * @param cancels numbers of earlier ready trades the AI cancels
+   * @param atr the entry chart's average range
+   * @param price the price at arming
+   * @param takenNow the side of a trade the same read takes at once, or {@code null}
+   * @return the trades armed now
+   */
+  public synchronized List<ArmedTrade> arm(
+      String symbol,
+      long sourceDecisionId,
+      List<ReadyTrade> ideas,
+      List<Long> cancels,
+      double atr,
+      double price,
+      Direction takenNow) {
     load();
     Instant now = clock.instant();
     List<ArmedTrade> list = waiting.computeIfAbsent(symbol, s -> new CopyOnWriteArrayList<>());
@@ -83,8 +110,31 @@ public class ReadyTradeBook {
         close(list, old, ReadyTradeStatus.REPLACED, "Cancelled by the AI's newer read", now);
       }
     }
+    Direction side = side(ideas, takenNow);
+    if (side != null) {
+      for (ArmedTrade old : List.copyOf(list)) {
+        if (old.idea().direction() != side) {
+          close(
+              list,
+              old,
+              ReadyTradeStatus.REPLACED,
+              "The newer read is on the %s side; the map holds one side only".formatted(side),
+              now);
+        }
+      }
+    }
     List<ArmedTrade> armed = new ArrayList<>();
     for (ReadyTrade idea : ideas) {
+      if (side != null && idea.direction() != side) {
+        log.info(
+            "{} ready trade {} at {} dropped: this read is on the {} side and the map holds one"
+                + " side only",
+            symbol,
+            idea.direction(),
+            idea.trigger(),
+            side);
+        continue;
+      }
       for (ArmedTrade old : List.copyOf(list)) {
         if (old.idea().direction() == idea.direction()
             && Math.abs(old.idea().trigger() - idea.trigger()) <= SAME_LEVEL_ATR * atr) {
@@ -129,6 +179,23 @@ public class ReadyTradeBook {
     }
     log.info("{} trade map: {} waiting", symbol, list.size());
     return List.copyOf(armed);
+  }
+
+  /**
+   * The one side a read's map holds: the trade it takes now, else its strongest idea (the first on
+   * a tie), or {@code null} when the read has neither.
+   */
+  static Direction side(List<ReadyTrade> ideas, Direction takenNow) {
+    if (takenNow != null) {
+      return takenNow;
+    }
+    ReadyTrade best = null;
+    for (ReadyTrade idea : ideas) {
+      if (best == null || idea.conviction() > best.conviction()) {
+        best = idea;
+      }
+    }
+    return best == null ? null : best.direction();
   }
 
   /**

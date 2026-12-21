@@ -31,7 +31,8 @@ import java.util.Objects;
  * @param partialContracts contracts taken off so far at targets 1 and 2 (0 when none)
  * @param target1HitAt when the price first reached target 1, {@code null} before
  * @param target2HitAt when the price first reached target 2, {@code null} before
- * @param timeStopAt the trade is closed at this time if target 1 has not been reached
+ * @param timeStopAt the trade is closed at this time if target 1 has not been reached; {@code null}
+ *     when time stops are off (ADR-0116)
  * @param pendingClientId client order id of a manager order whose answer was lost
  * @param pendingKind what that order was for
  * @param pendingSince when it was sent
@@ -70,7 +71,6 @@ public record TradeManagement(
     Objects.requireNonNull(stage, "stage");
     Objects.requireNonNull(stopNow, "stopNow");
     Objects.requireNonNull(bestPrice, "bestPrice");
-    Objects.requireNonNull(timeStopAt, "timeStopAt");
     Objects.requireNonNull(updatedAt, "updatedAt");
   }
 
