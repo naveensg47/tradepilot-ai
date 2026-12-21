@@ -32,3 +32,21 @@ python3 review.py "$LEDGER" seal BTCUSD "$START" 14 technical selector 200 "$REV
 Supply the target actually recorded by the collector. Only the technical sweep benchmark is supported for selector studies. Use the usual score command once all outcomes resolve. The evaluator reads the V61 selection alongside the original snapshot and outcome. It never recomputes a pick. SWEEP and BREAKOUT use immediate results. RECHECK uses its recorded delayed or flat outcome. PASS and WATCH stay flat including confirmed watches.
 
 A missing pick or unresolved selected result in a scored window prevents review even when the remaining observations look favorable. Inconsistent selection metadata rejects scoring. The same one-hour embargo, hourly repeat, drawdown, stress and drift checks apply. Route metrics describe selected outcomes within the paired data. They are descriptive and cannot replace the complete comparison. OWNER_REVIEW requires human review and cannot change a trading setting.
+
+## Opportunity availability and judgment effectiveness
+
+With the same read-only PostgreSQL service, run these from this directory. Pin the cutoff to a past UTC five-minute boundary in Unix seconds. Keep output private.
+
+```sh
+python3 -B availability.py BTCUSD --hours 12 --cutoff "$CUTOFF"
+python3 -B availability.py XAUTUSD --hours 12 --cutoff "$CUTOFF"
+```
+
+- The provider section covers 24 hours ending just before the cutoff. It counts recorded decisions, so retries inside one decision are invisible. Subsequent counts start strictly after the last recorded HTTP 400 for that instrument. If no rejection was found, subsequent counts are zero and the timestamp is null. A positive model verdict does not prove admission or execution.
+- Earlier and later cohorts are equally long. The last hour is reserved for resolution and an hour separates entry periods. The hourly sample uses a fixed UTC offset from each period start even when slots are missing. Both queries use the same cutoff in separate read-only transactions. Reruns can differ after historical corrections.
+- Movement starts at the entry candle open. Require twelve complete five-minute bars. Gross means the high or low reached the target. Net adds the frozen round-trip friction. Stress uses 1.5 times that friction. The either-direction ceiling chooses the better direction in hindsight. A touch ignores intrabar ordering, stops, liquidity and fill probability. Overlapping slots are not independent trades.
+- The directional rows use only the direction available before entry. Enough, shortfall and unrated split those rows by whether the prior movement estimate covered target plus cost. Compare with a second run using optional positive `--target` or nonnegative `--cost` in points. These change movement diagnostics only. No hypothetical arm is repriced or retrained.
+- Comparisons use stored simulated results. AI versus sweep includes explicit declines as flat and separates directional judgments. Missing judgments never receive an invented zero. The absent benchmark is descriptive only. The selector uses the sealed evaluator's mapping for frozen selections. No ledger is modified. Counts and points describe observations and cannot establish profitability.
+- Shortfalls reference the ADR 0106 pair, change and duration minima. They are diagnostics only. HOLD is unconditional. Do not tune a sealed study to these windows. Preserve the original evaluator revision for existing seals.
+
+Run `python3 -B -m unittest` and `sh test.sh` for fixture coverage, including missing bars, delayed resolution, private error redaction by aggregation, slot alignment, repeated rejection boundaries and the original sealed evaluator.

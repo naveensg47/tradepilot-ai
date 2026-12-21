@@ -49,3 +49,46 @@ assert samples == [list(r) for r in rows]
 assert evaluate(P, samples)['recommendation'] == 'OWNER_REVIEW'
 assert fetch('BTCUSD', P['start'], P['start']+300) == [samples[0][:2]]
 PY
+
+PGHOST="$tmp" PGDATABASE=postgres python3 -B - <<'PY'
+import subprocess
+from availability import fetch, report
+from test_selector import P
+start=P['start']
+sql=f"""
+ALTER TABLE forward_evidence ADD captured_at timestamptz, ADD resolved_at timestamptz;
+ALTER TABLE analysis_run ADD skip_reason text, ADD skip_detail text;
+CREATE TABLE candle(symbol text,timeframe text,open_time timestamptz,open numeric,low numeric,high numeric,close numeric);
+UPDATE forward_evidence SET resolved_at=entry_at+interval '1 hour', captured_at=entry_at-interval '1 minute';
+INSERT INTO candle SELECT 'BTCUSD','5m',to_timestamp({start}+300*i),500,499,701,500 FROM generate_series(0,11) i;
+"""
+subprocess.run(['psql','-Xq','-v','ON_ERROR_STOP=1'],input=sql,text=True,check=True)
+rows=fetch('BTCUSD',start,start+600,start+3600)
+assert rows[0]['bars']==12 and rows[1]['bars']==11
+assert rows[1]['outcome'] is None
+result=report(rows,start,start+600)
+assert result['coverage']['unresolved']==1
+assert result['movement']['sweep']['net']==1
+PY
+
+PGHOST="$tmp" PGDATABASE=postgres python3 -B - <<'PY'
+from availability import recovery
+import subprocess
+
+sql="""
+ALTER TABLE analysis_run ADD ai_judgement jsonb;
+INSERT INTO analysis_run(id,symbol,timeframe,decided_at,skip_reason,skip_detail,ai_judgement)
+VALUES (2,'BTCUSD','5m',to_timestamp(300),'AI_UNAVAILABLE','AI_ERROR: Claude API error 400',NULL),
+(3,'BTCUSD','5m',to_timestamp(310),NULL,NULL,'{"trade":true}'),
+(4,'BTCUSD','5m',to_timestamp(320),'AI_UNAVAILABLE','AI_ERROR: Claude API error 400 (model)',NULL),
+(5,'BTCUSD','5m',to_timestamp(330),NULL,NULL,'{"trade":false}'),
+(6,'BTCUSD','5m',to_timestamp(340),'AI_UNAVAILABLE','AI_REQUEST_BLOCKED: fixture',NULL),
+(7,'BTCUSD','5m',to_timestamp(600),NULL,NULL,'{"trade":true}');
+"""
+subprocess.run(['psql','-Xq','-v','ON_ERROR_STOP=1'],input=sql,text=True,check=True)
+data=recovery('BTCUSD',600)
+assert data==dict(last400Epoch=320,http400=2,locallyBlocked=1,subsequentUnavailable=1,
+                  subsequentTradeVerdicts=0,subsequentDeclines=1,totalVerdicts=2)
+assert recovery('XAUTUSD',600)['last400Epoch'] is None
+PY
+python3 -B -m unittest;git diff --check
