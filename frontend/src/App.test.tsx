@@ -1126,9 +1126,15 @@ describe('App', () => {
     expect(screen.getByText('Held up on new data')).toBeVisible()
     expect(screen.getByText('Did not hold up')).toBeVisible()
     expect(screen.getByText(/dips to the 9-candle average/)).toBeVisible()
-    const adopt = screen.getAllByRole('button', { name: 'Adopt' })
+    expect(screen.getByText(/never move one up the list/)).toBeVisible()
+    const adopt = screen.getAllByRole('button', { name: 'Review and adopt' })
     expect(adopt[1]).toBeDisabled()
     await user.click(adopt[0])
+    // U07: adopting needs a review step; the review names the never-seen sample.
+    expect(screen.getByRole('region', { name: 'Review before adopting' })).toHaveTextContent(
+      /trades in the never-seen months/,
+    )
+    await user.click(screen.getByRole('button', { name: 'Adopt now' }))
     expect(await screen.findByRole('button', { name: 'Stop using' })).toBeVisible()
     expect(screen.getByText('In use', { selector: 'span' })).toBeVisible()
   })
