@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.trade;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -84,5 +85,19 @@ public class InMemoryTradeRepository implements TradeRepository {
       throw new IllegalStateException("Expected one trade, found " + trades.size());
     }
     return trades.values().iterator().next();
+  }
+
+  private final Map<Long, BigDecimal> shifts = new LinkedHashMap<>();
+
+  /** {@inheritDoc} */
+  @Override
+  public synchronized void recordPriceShift(long tradeId, BigDecimal shift) {
+    shifts.put(tradeId, shift);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public synchronized Optional<BigDecimal> priceShiftOf(long tradeId) {
+    return Optional.ofNullable(shifts.get(tradeId));
   }
 }

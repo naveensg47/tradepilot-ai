@@ -1,6 +1,7 @@
 package ai.tradepilot.execution.trade;
 
 import ai.tradepilot.common.exchange.ExchangeVenue;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -92,5 +93,25 @@ public interface TradeRepository {
     Map<Long, ExchangeVenue> out = new HashMap<>();
     tradeIds.forEach(id -> out.put(id, ExchangeVenue.TESTNET));
     return out;
+  }
+
+  /**
+   * Records how far the trade's prices were moved from the real market's to the testnet's when it
+   * was sent (ADR-0113): testnet price minus real-market price. Real-market levels plus this shift
+   * give the trade's prices on the exchange.
+   *
+   * @param tradeId trade id
+   * @param shift the move, zero when none was needed
+   */
+  default void recordPriceShift(long tradeId, BigDecimal shift) {}
+
+  /**
+   * The move recorded by {@link #recordPriceShift}.
+   *
+   * @param tradeId trade id
+   * @return the shift, or empty for a trade on the real account or from before ADR-0113
+   */
+  default Optional<BigDecimal> priceShiftOf(long tradeId) {
+    return Optional.empty();
   }
 }

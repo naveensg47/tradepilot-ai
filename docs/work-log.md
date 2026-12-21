@@ -23,22 +23,24 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0110 |
-| Flyway migration | V63 |
+| ADR | 0114 |
+| Flyway migration | V66 |
 
-_Checked against master 2ff2f41 on 2026-12-21. Latest ADR 0109 and migration V62._
+_Checked against master acf6c4e on 2026-12-21. Latest ADR 0113 and migration V65 (this PR)._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
 when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
 ## In progress
 
-Claude · claude/project-thread-eusvyn · review of ChatGPT #166–233 and fixes · ADR-0102 amendment, no migration · open (PR #237).
+Claude · claude/project-thread-pgzo8e · testnet trades judged on the real market, costs in the size, partial exit at final target (from the 2026-12-21 trade analysis) · ADR-0113, V65 · open (PR #245).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-21 | Claude | Last R18 screens, plain-language Evidence/Forward/Shadow, small chart sizes and alert delivery health (ADR-0112) | #238–#244 |
+| 2026-12-21 | Claude | Drawdown brake (ADR-0110, V63) and trader-drawn chart levels (ADR-0111, V64) | #235, #236 |
 | 2026-12-21 | Claude | Review of ChatGPT #166–233; forward instruments from settings (ADR-0102 am. 1), radar lock, latency.sql as-of bounds, missing ADR index rows, Javadoc, this log tidied | #237 |
 | 2026-12-21 | Claude | Testnet or real Delta account switch in the app (ADR-0109, V62) | #234 |
 | 2026-12-20 | ChatGPT | Trading workspaces UI-2 to UI-8; terminal design refresh | #232, #233 |
@@ -172,31 +174,6 @@ ChatGPT · backend/call-audit · model call counterfactual audit · no ADR or mi
 ChatGPT · backend/opportunity-quality · test-only setup replay · ADR 0101, V59 unused · merged (PR #207).
 
 Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b297 before this status update passed 457 Java tests (analysis, signal and backtest), eight Python tests and both isolated PostgreSQL suites. Fifteen replay files reproduced byte for byte. Cohort and denominator checks passed. Private decision history stays outside Git. No deployment or order activity.
-
-## Next free numbers
-
-| Item | Next free |
-| --- | --- |
-| ADR | 0113 |
-| Flyway migration | V65 |
-
-_ADR 0110-0111 and V63-V64 are claimed by open PRs #235/#236, ADR 0112 by #238. V47–V59 reserved unused._
-| ADR | 0112 |
-| Flyway migration | V65 |
-
-_Checked against master 2ff2f41 on 2026-12-21. ADR 0109 and V62 shipped with PR #234 (real or
-testnet account); ADR 0110/0111 and V63/V64 by the drawdown brake and chart levels PRs.
-V47–V59 reserved unused._
-**Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
-runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
-
-## In progress
-
-Claude · backend/drawdown-brake-chart-levels + frontend/drawdown-brake-chart-levels · drawdown brake / Recovery mode (ADR-0110, V63) and the trader's own chart levels with Telegram ping and AI read (ADR-0111, V64) · open.
-
-Claude · backend/r18-chart-small-timeframes, frontend/r18-* · last R18 screens (U03, U06, U07, U08, U12, U15) and plain language on Evidence, Forward, Shadow · ADR 0112, no migration · open (PRs #238-#243).
-
-ChatGPT · frontend/workspace-suite · UI-2 to UI-8 terminal workflows and responsive refinement · no ADR or migration · open (PR #233).
 
 ### Completed terminal design
 

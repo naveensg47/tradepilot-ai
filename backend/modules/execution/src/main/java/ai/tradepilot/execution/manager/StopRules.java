@@ -56,7 +56,30 @@ public final class StopRules {
    */
   public static BigDecimal breakEven(
       Direction direction, BigDecimal entry, BigDecimal bufferPct, BigDecimal tick) {
+    return breakEven(direction, entry, bufferPct, BigDecimal.ZERO, tick);
+  }
+
+  /**
+   * The break-even stop with a floor on the buffer (ADR-0113): the larger of {@code bufferPct} of
+   * the entry and {@code minBuffer} points, so the buffer always pays the round-trip fees.
+   *
+   * @param direction long or short
+   * @param entry average entry price
+   * @param bufferPct buffer in percent of the entry
+   * @param minBuffer smallest buffer in price points, for example the round-trip fees
+   * @param tick price increment
+   * @return the stop price
+   */
+  public static BigDecimal breakEven(
+      Direction direction,
+      BigDecimal entry,
+      BigDecimal bufferPct,
+      BigDecimal minBuffer,
+      BigDecimal tick) {
     BigDecimal buffer = entry.multiply(bufferPct).divide(HUNDRED, 12, RoundingMode.HALF_UP);
+    if (minBuffer != null && minBuffer.compareTo(buffer) > 0) {
+      buffer = minBuffer;
+    }
     BigDecimal raw = entry.add(buffer.multiply(BigDecimal.valueOf(direction.sign())));
     return toTick(
         raw, tick, direction == Direction.LONG ? RoundingMode.CEILING : RoundingMode.FLOOR);
