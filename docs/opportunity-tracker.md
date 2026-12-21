@@ -8,7 +8,7 @@ ADR 0108 and V61 freeze a role choice before entry, compare against sweep on ide
 
 Concurrent manual reads share one in-flight analysis per symbol and service instance. AI Insights counts adjacent five-minute timed skips with matching reason and regime, plus decisions arriving a full bar late. Repeats cannot establish waste or causation. Scheduled trading decisions are unchanged.
 
-Waiting plans → Prepare entries compares required approach pace with the sampled average since arming. Status alerts come first. The remaining ranking uses an extra adverse spread at entry plus 1.5× configured round-trip cost with unchanged stop and TP1, target floor and chase boundary. This conservative sensitivity can overlap spread already included in costs. Missing inputs do not rank. No order or settings changes. Signal tests (257) and frontend check (379 tests and build) passed.
+Waiting plans → Prepare entries compares required approach pace with the sampled average since arming. Status alerts come first. The remaining ranking uses an extra adverse spread at entry plus 1.5× configured round-trip cost with unchanged stop and TP1, target floor and chase boundary. This conservative sensitivity can overlap spread already included in costs. Missing inputs do not rank. No order or settings changes. AI unavailability is counted separately from repeat judgments. HTTP 400 failures retain only a fixed diagnostic category when recognized. This does not repair provider failures. Signal (257), analysis (60) and frontend (380 tests and build) checks passed.
 
 ## Rolling review · observation only
 

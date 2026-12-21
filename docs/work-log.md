@@ -6,7 +6,7 @@ your own PR.
 
 ## In progress · P through R
 
-ChatGPT · backend/decision-preparation · P–R concurrent analysis, decision timing and entry preparation · no ADR or migration · open (PR #248).
+ChatGPT · backend/decision-preparation · P–R concurrent analysis, provider rejection diagnostics, decision timing and entry preparation · no ADR or migration · open (PR #248).
 
 ## Rules
 

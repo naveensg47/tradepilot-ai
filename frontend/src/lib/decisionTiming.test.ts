@@ -46,6 +46,9 @@ it('isolates adjacent repeats and distinguishes close delay from AI time', () =>
     nextBar: 4,
     repeats: [['BTCUSD · wait', { count: 1, ms: 300 }]],
   })
+  expect(
+    readDelays([0, 1].map((i) => ({ ...bar(i), skipReason: 'AI_UNAVAILABLE' }))).repeats,
+  ).toEqual([])
   expect(readDelays([bar(0), bar(1), bar(1), bar(2)]).repeats).toEqual([])
   expect(readDelays([bar(0), { ...bar(1), aiLatencyMillis: 0 }, bar(2)]).repeats).toEqual([])
 })

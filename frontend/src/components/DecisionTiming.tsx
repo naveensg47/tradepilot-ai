@@ -12,7 +12,11 @@ export function DecisionTiming({
 }) {
   const { count, median, p95, skipped } = summarizeTiming(rows)
   const delays = readDelays(rows)
-  if (!count && !slowest)
+  const unavailable = rows.filter((d) => d.skipReason === 'AI_UNAVAILABLE')
+  const rejected = unavailable.filter((d) =>
+    d.headline?.startsWith('AI_ERROR: Claude API error 400'),
+  ).length
+  if (!count && !slowest && unavailable.length === 0)
     return (
       <p className="text-xs text-slate-400">
         No usable AI call timings in these {rows.length} decisions.
@@ -62,6 +66,13 @@ export function DecisionTiming({
           </p>
         </>
       )}
+      {unavailable.length > 0 && (
+        <p className="mt-2 text-amber-200">
+          AI unavailable on {unavailable.length} loaded decisions
+          {rejected > 0 ? ' · ' + rejected + ' requests rejected (HTTP 400)' : ''}. These skips do
+          not represent market judgments.
+        </p>
+      )}
       {delays.timed > 0 && (
         <details className="mt-3">
           <summary className="cursor-pointer text-cyan-200">
@@ -72,7 +83,7 @@ export function DecisionTiming({
             close.
           </p>
           {delays.repeats.length === 0 ? (
-            <p>No adjacent timed repeats found.</p>
+            <p>No adjacent timed repeats outside AI unavailability.</p>
           ) : (
             delays.repeats.map(([label, r]) => (
               <p key={label}>
@@ -81,9 +92,9 @@ export function DecisionTiming({
             ))
           )}
           <p className="mt-2 text-slate-400">
-            Same skip reason and recorded regime on adjacent closes. Durations count follow-up calls
-            only. Market changes can justify another read. Includes all loaded rows before local
-            filters.
+            Excludes AI unavailable. Same skip reason and recorded regime on adjacent closes.
+            Durations count follow-up calls only. Market changes can justify another read. Includes
+            all loaded rows before local filters.
           </p>
         </details>
       )}

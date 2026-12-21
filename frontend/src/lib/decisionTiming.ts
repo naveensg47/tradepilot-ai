@@ -53,7 +53,13 @@ export function readDelays(rows: Read[]) {
   }
   const repeats = new Map<string, { count: number; ms: number }>()
   for (const d of seen.values()) {
-    if (!d?.skipReason || d.outcome !== 'SKIPPED' || !callTime(d)) continue
+    if (
+      !d?.skipReason ||
+      d.skipReason === 'AI_UNAVAILABLE' ||
+      d.outcome !== 'SKIPPED' ||
+      !callTime(d)
+    )
+      continue
     const prev = seen.get(d.symbol + '/' + (Date.parse(d.candleOpenTime) - interval))
     if (
       !prev ||

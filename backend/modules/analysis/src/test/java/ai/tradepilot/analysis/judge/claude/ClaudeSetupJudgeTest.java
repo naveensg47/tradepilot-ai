@@ -352,4 +352,16 @@ class ClaudeSetupJudgeTest {
   private static DailyAiBudget budget(ClaudeSettings settings) {
     return new DailyAiBudget(settings, since -> AiSpendHistory.AiUsage.NONE, CLOCK);
   }
+
+  @Test
+  void rejectedRequestsOnlyExposeFixedCategories() {
+    assertThat(ClaudeSetupJudge.rejectDetail("Credit balance is too low. Sensitive detail"))
+        .isEqualTo("Claude API error 400 (billing)");
+    assertThat(ClaudeSetupJudge.rejectDetail("Invalid output_config.format private text"))
+        .isEqualTo("Claude API error 400 (output schema)");
+    assertThat(ClaudeSetupJudge.rejectDetail("prompt is too long: private"))
+        .isEqualTo("Claude API error 400 (input length)");
+    assertThat(ClaudeSetupJudge.rejectDetail("private text")).isEqualTo("Claude API error 400");
+    assertThat(ClaudeSetupJudge.rejectDetail(null)).isEqualTo("Claude API error 400");
+  }
 }

@@ -157,3 +157,11 @@ describe('signalOutcome', () => {
     )
   })
 })
+
+it('distinguishes rejected requests from market declines without reflecting provider text', () => {
+  const label = (extra: string) =>
+    skipLabel({ skipReason: 'AI_UNAVAILABLE', headline: 'AI_ERROR: Claude API error 400' + extra })
+  expect(label('')).toContain('HTTP 400')
+  expect(label(' (billing)')).toContain('Check billing')
+  expect(label(' (private text)')).not.toContain('private')
+})
