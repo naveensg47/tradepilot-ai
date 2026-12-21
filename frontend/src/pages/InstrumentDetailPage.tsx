@@ -18,6 +18,10 @@ import { BigPictureBadge } from '../components/BigPictureBadge'
 import { BuyersSellersMeter } from '../components/BuyersSellersMeter'
 import { MarketRadarCard } from '../components/MarketRadarCard'
 import { CandleChart } from '../components/CandleChart'
+import { MyLevelsPanel } from '../components/MyLevelsPanel'
+import { useMyLevels } from '../hooks/useMyLevels'
+import { addLevel } from '../api/levelsApi'
+import { myLevelLines, snapToTick } from '../lib/myLevels'
 import { MarketContextPanel } from '../components/MarketContextPanel'
 import { NewsPanel } from '../components/NewsPanel'
 import { RegimeBadge } from '../components/RegimeBadge'
@@ -89,6 +93,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
   const [showLevels, setShowLevels] = useState(true)
   const [showKeyLevels, setShowKeyLevels] = useState(true)
   const [showReady, setShowReady] = useState(true)
+  const [showMine, setShowMine] = useState(true)
 
   const { bars, loading, error } = useChartBars(symbol, timeframe, ticker, CHART_CANDLES)
   const context = useQuery({
@@ -211,13 +216,32 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
     return !staleTrade && showLevels && latestSignal ? decisionLevels(latestSignal) : []
   }, [plan, showLevels, latestSignal, liveTrade, staleTrade])
   const priceAction = latestDetail.data?.priceAction
+  const myLevels = useMyLevels(symbol)
+  const [picking, setPicking] = useState(false)
+  const pickLevel = useMutation({
+    mutationFn: (price: number) => addLevel(symbol, snapToTick(price, tickSize)),
+    onSettled: () => {
+      setPicking(false)
+      return myLevels.refetch()
+    },
+  })
   const levels = useMemo<ChartLevel[]>(
     () => [
+      ...(showMine ? myLevelLines(myLevels.data ?? []) : []),
       ...tradeLevels,
       ...(showKeyLevels ? keyLevelLines(priceAction) : []),
       ...(showReady ? readyTradeLines(waiting, (p) => formatPriceToTick(p, tickSize)) : []),
     ],
-    [tradeLevels, showKeyLevels, priceAction, showReady, waiting, tickSize],
+    [
+      showMine,
+      myLevels.data,
+      tradeLevels,
+      showKeyLevels,
+      priceAction,
+      showReady,
+      waiting,
+      tickSize,
+    ],
   )
   const analysisError = analysis.error
     ? analysis.error instanceof ApiError && analysis.error.detail
@@ -334,6 +358,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
                   onChange={() => toggleEma(line.period)}
                 />
               ))}
+              <Chip label="Your levels" checked={showMine} onChange={setShowMine} />
               <Chip label="Key levels" checked={showKeyLevels} onChange={setShowKeyLevels} />
               <Chip label="Waiting trades" checked={showReady} onChange={setShowReady} />
               <Chip label="Latest signal" checked={showLevels} onChange={setShowLevels} />
@@ -373,11 +398,13 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
               zone={zone}
               title={`${instrumentName(symbol) ?? symbol} · ${timeframe === '1d' ? '1D' : timeframe}`}
               resetKey={`${symbol}:${timeframe}`}
+              onPickPrice={picking ? (price) => pickLevel.mutate(price) : undefined}
             />
           </div>
           <p className="px-3 pb-2 text-xs text-slate-400">
             Select a candle to compare decisions by opening time, or use Compare.
           </p>
+          <MyLevelsPanel symbol={symbol} picking={picking} onPickingChange={setPicking} />
         </section>
 
         <aside
