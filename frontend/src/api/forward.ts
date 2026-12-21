@@ -1,5 +1,56 @@
 import { getAuthJson } from './http'
 type Mean = number | null
+export interface AdaptiveTrial {
+  pairs: number
+  changed: number
+  original: number
+  filtered: number
+  stressedOriginal: number
+  stressedFiltered: number
+  originalDrawdown: number
+  filteredDrawdown: number
+  originalStressDrawdown: number
+  filteredStressDrawdown: number
+}
+export interface AdaptiveReview {
+  supply: {
+    picks: number
+    directional: number
+    watched: number
+    candidates: number
+    thin: number
+    floor: number
+    maximum: number
+    reasons: Record<string, number>
+  }
+  cutoff: number
+  prior: number
+  expectedPrior: number
+  expectedRecent: number
+  rules: {
+    regime: string
+    route: string
+    fills: number
+    net: number
+    stress: number
+    pause: boolean
+    laterFills: number
+    laterNet: number
+    laterStress: number
+  }[]
+  recent: AdaptiveTrial
+  hourly: AdaptiveTrial
+  paper: {
+    matched: number
+    retained: number
+    originalR: Mean
+    filteredR: Mean
+    originalStressR: Mean
+    filteredStressR: Mean
+  }
+  blockers: string[]
+}
+
 export interface Forecast {
   conviction?: number | null
   entry: number
@@ -229,55 +280,4 @@ export interface ShadowReview {
     stressedFilteredR: Mean
   }
   recommendation: string
-}
-
-export interface AdaptiveTrial {
-  pairs: number
-  changed: number
-  original: number
-  filtered: number
-  stressedOriginal: number
-  stressedFiltered: number
-  originalDrawdown: number
-  filteredDrawdown: number
-  originalStressDrawdown: number
-  filteredStressDrawdown: number
-}
-export interface AdaptiveReview {
-  supply: {
-    picks: number
-    directional: number
-    watched: number
-    candidates: number
-    thin: number
-    floor: number
-    maximum: number
-    reasons: Record<string, number>
-  }
-  cutoff: number
-  prior: number
-  expectedPrior: number
-  expectedRecent: number
-  rules: {
-    regime: string
-    route: string
-    fills: number
-    net: number
-    stress: number
-    pause: boolean
-    laterFills: number
-    laterNet: number
-    laterStress: number
-  }[]
-  recent: AdaptiveTrial
-  hourly: AdaptiveTrial
-  paper: {
-    matched: number
-    retained: number
-    originalR: Mean
-    filteredR: Mean
-    originalStressR: Mean
-    filteredStressR: Mean
-  }
-  blockers: string[]
 }
