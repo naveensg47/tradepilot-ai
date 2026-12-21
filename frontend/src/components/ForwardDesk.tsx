@@ -1,3 +1,4 @@
+import { AdaptiveDesk } from './AdaptiveDesk'
 import { ShadowDesk } from './ShadowDesk'
 import type { Audit, AiStudy } from '../api/forward'
 import { useState } from 'react'
@@ -153,6 +154,9 @@ export function Evidence({ report: r }: { report: ForwardReport }) {
       </p>
       <HealthStrip report={r} />
       {r.shadow && <ShadowDesk report={r} study={r.shadow} key={r.symbol + r.days} />}
+      {r.adaptive && (
+        <AdaptiveDesk study={r.adaptive} minimum={r.minPairs} changes={r.minChanges} />
+      )}
       {r.rolling && <ReviewMonitor review={r.rolling} />}
       {g && (
         <>

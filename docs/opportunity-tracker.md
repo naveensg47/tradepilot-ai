@@ -12,6 +12,10 @@ ADR 0107 extends the forward report with role and regime drift, matched recovery
 
 [Prospective review](../tools/forward-review/README.md) pairs frozen roles, tests movement and recheck cohorts, and reports paper and exchange delay separately. No sealed forward win or approved switch. See ADR 0106.
 
+## S–T · Regime replay and operational review · HOLD
+
+[Validation guide](validation/adaptive-review/README.md) covers the chronological abstention comparison, coverage checks, private paper review and rollback. Candidate counts include pending observations and expose overlapping sample shortfalls. No live selection or automatic promotion.
+
 ## N7 · Reconciliation audit consistency
 
 Reproduced a partial commit after rejecting the audit write in a disposable PostgreSQL test. Reconciler transitions now save together with their events. Verify rollback preserves PLACING and a subsequent retry records one fill. This does not repair historical records.
