@@ -3,6 +3,7 @@ package ai.tradepilot.signal.ailed;
 import ai.tradepilot.analysis.judge.ReadyTrade;
 import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
 import ai.tradepilot.analysis.judge.claude.DailyAiBudget;
+import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.signal.afternews.AfterNews;
 import ai.tradepilot.signal.filter.BusyHoursSettings.Session;
 import ai.tradepilot.signal.openingbell.OpeningBell;
@@ -182,6 +183,8 @@ public class AiLedRead {
    * @param ideas the AI's ready trades (possibly empty)
    * @param atr average candle range at the read
    * @param price the price at the read
+   * @param takenNow the side of a trade the read takes at once, or {@code null}; the map then holds
+   *     that side only (ADR-0116)
    */
   public void arm(
       String symbol,
@@ -189,9 +192,10 @@ public class AiLedRead {
       List<ReadyTrade> ideas,
       List<Long> cancels,
       double atr,
-      double price) {
+      double price,
+      Direction takenNow) {
     if (book != null) {
-      book.arm(symbol, decisionId, ideas, cancels, atr, price);
+      book.arm(symbol, decisionId, ideas, cancels, atr, price, takenNow);
     }
   }
 
