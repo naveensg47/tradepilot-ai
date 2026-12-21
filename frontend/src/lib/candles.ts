@@ -170,7 +170,7 @@ export interface ChartMarker {
 export interface ChartLevel {
   price: number
   title: string
-  kind: 'entry' | 'stop' | 'target' | 'key' | 'readyLong' | 'readyShort'
+  kind: 'entry' | 'stop' | 'target' | 'key' | 'readyLong' | 'readyShort' | 'mine'
   /** Text shown when the pointer rests on the line, for example the AI's reason. */
   note?: string
 }
