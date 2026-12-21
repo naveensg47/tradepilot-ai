@@ -190,8 +190,11 @@ public class TradeManager {
   public void onCandleClosed(CandleClosedEvent event) {
     Candle c = event.candle();
     closedCandles.put(key(c.symbol(), c.timeframe().code()), c);
-    if (settings.swingTrail() && c.timeframe() == settings.swingFrame()) {
-      swingCandles.compute(c.symbol(), (k, list) -> appended(list, c));
+    if (settings.swingTrail()
+        && c.timeframe().duration().compareTo(settings.swingFrame().duration()) >= 0) {
+      // Every size from the swing trail's up: an intraday or swing trade trails under the swings of
+      // its own chart (ADR-0114).
+      swingCandles.compute(key(c.symbol(), c.timeframe().code()), (k, list) -> appended(list, c));
     }
   }
 
@@ -621,7 +624,10 @@ public class TradeManager {
    */
   private void trail(ManagedTrade t, TradeManagement m, BigDecimal price) {
     boolean swingMode = settings.swingTrail();
-    Timeframe frame = swingMode ? settings.swingFrame() : m.timeframe();
+    // A trade planned on a bigger chart (intraday 15m, swing 1h, ADR-0114) trails under that
+    // chart's
+    // swings; 5 minute swings would take it out on the first pullback.
+    Timeframe frame = swingMode ? bigger(settings.swingFrame(), m.timeframe()) : m.timeframe();
     Candle candle = closedCandles.get(key(t.symbol(), frame.code()));
     if (candle == null
         || t.openedAt() == null
@@ -648,7 +654,7 @@ public class TradeManager {
         swingMode
             ? StopRules.swingStop(
                 dir,
-                swingCandles.getOrDefault(t.symbol(), List.of()),
+                swingCandles.getOrDefault(key(t.symbol(), frame.code()), List.of()),
                 settings.swingStrength(),
                 m.atr().multiply(settings.swingBufferAtr()),
                 tick)
@@ -681,6 +687,11 @@ public class TradeManager {
       return;
     }
     moveStop(t, m, stop, secured ? ManagementStage.SECURED : ManagementStage.TRAILING, what);
+  }
+
+  /** The longer of two candle sizes. */
+  private static Timeframe bigger(Timeframe a, Timeframe b) {
+    return a.duration().compareTo(b.duration()) >= 0 ? a : b;
   }
 
   /** Moves the stop-loss order on the exchange and records it. */

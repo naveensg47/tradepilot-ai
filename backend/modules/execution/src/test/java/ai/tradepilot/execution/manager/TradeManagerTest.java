@@ -480,7 +480,7 @@ class TradeManagerTest {
   @Test
   void afterTarget1TheStopFollowsEachNewFiveMinuteSwingLow() {
     ManagedTrade t = save(2);
-    plans.save(managed(t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    plans.save(managedOn(Timeframe.M5, t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
     when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
     price("97900");
     // Lows 97500, 97400, 97300 (swing), 97450, 97600; later a higher swing at 97550.
@@ -509,9 +509,56 @@ class TradeManagerTest {
   }
 
   @Test
+  void aSwingTradeTrailsUnderHourlySwingsNotFiveMinuteOnes() {
+    ManagedTrade t = save(2);
+    plans.save(managedOn(Timeframe.H1, t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
+    price("97900");
+    // A 5 minute swing low at 97,300 would pull the stop up close; a swing trade ignores it.
+    swingBarsOn(Timeframe.M5, 5);
+
+    manager.manageAll();
+
+    verify(exchange, never()).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97260"));
+
+    // The same shape on hourly candles is the swing trade's own chart: under it by 0.1 x 400.
+    swingBarsOn(Timeframe.H1, 60);
+    manager.manageAll();
+
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97260"));
+    assertThat(trades.events)
+        .extracting(e -> e.detail())
+        .anySatisfy(d -> assertThat(d).startsWith("Stop moved under the last 1h swing low"));
+  }
+
+  /** Lows 97500, 97400, 97300 (the swing), 97450, 97600 on one chart. */
+  private void swingBarsOn(Timeframe chart, int minutes) {
+    String[][] bars = {
+      {"97700", "97500"},
+      {"97650", "97400"},
+      {"97600", "97300"},
+      {"97800", "97450"},
+      {"97950", "97600"}
+    };
+    for (int n = 0; n < bars.length; n++) {
+      manager.onCandleClosed(
+          candleEvent(
+              new Candle(
+                  "BTCUSD",
+                  chart,
+                  OPENED.plus(Duration.ofMinutes((long) minutes * (n + 1))),
+                  new BigDecimal(bars[n][1]),
+                  new BigDecimal(bars[n][0]),
+                  new BigDecimal(bars[n][1]),
+                  new BigDecimal(bars[n][0]),
+                  BigDecimal.ONE)));
+    }
+  }
+
+  @Test
   void withoutASwingYetTheStopKeepsTheAtrTrail() {
     ManagedTrade t = save(2);
-    plans.save(managed(t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    plans.save(managedOn(Timeframe.M5, t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
     when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
     price("97900");
     // Rising lows: no swing low is confirmed.
@@ -676,9 +723,15 @@ class TradeManagerTest {
   }
 
   private TradeManagement managed(long id, ManagementStage stage, String stop, long open) {
+    return managedOn(Timeframe.H1, id, stage, stop, open);
+  }
+
+  /** A managed trade on a given chart: 5 minutes for a scalp, 1 hour for a swing (ADR-0114). */
+  private TradeManagement managedOn(
+      Timeframe chart, long id, ManagementStage stage, String stop, long open) {
     return new TradeManagement(
         id,
-        Timeframe.H1,
+        chart,
         new BigDecimal("97000"),
         null,
         new BigDecimal("400"),
@@ -849,7 +902,7 @@ class TradeManagerTest {
   @Test
   void repeatedAndReorderedSwingBarsProduceOnlyOneTightening() {
     ManagedTrade t = save(2);
-    plans.save(managed(t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    plans.save(managedOn(Timeframe.M5, t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
     when(exchange.editStopPrice(any(), anyLong(), any())).thenReturn(stopOrder());
     price("97900");
     fiveMinute(0, "97700", "97500");
@@ -907,6 +960,8 @@ class TradeManagerTest {
             new PreTradeRequest(
                 "BTCUSD", setup.direction(), 90, setup.at(), new BigDecimal("0.5")));
     assertThat(verdict.allowed()).isTrue();
+    // A scalp: managed on 5 minute candles, so it trails under 5 minute swings.
+    plans.seeds.put(9L, new PlanSeed(Timeframe.M5, new BigDecimal("97000"), new BigDecimal("400")));
     var trade = save(4);
     assertThat(trade.direction()).isEqualTo(setup.direction());
     assertThat(trade.plannedEntry()).isEqualByComparingTo(setup.entry());
@@ -937,7 +992,7 @@ class TradeManagerTest {
   @Test
   void panicWhileSwingEditIsPending() throws Exception {
     var trade = save(2);
-    plans.save(managed(trade.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    plans.save(managedOn(Timeframe.M5, trade.id(), ManagementStage.BREAK_EVEN, "96096", 2));
     price("97900");
     swingBars();
     var editing = new java.util.concurrent.CountDownLatch(1);
@@ -1017,7 +1072,7 @@ class TradeManagerTest {
   @Test
   void ambiguousStopResponseDoesNotRecordATighteningOrCancelProtection() {
     var trade = save(2);
-    plans.save(managed(trade.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    plans.save(managedOn(Timeframe.M5, trade.id(), ManagementStage.BREAK_EVEN, "96096", 2));
     price("97900");
     swingBars();
     when(exchange.editStopPrice(any(), anyLong(), any()))

@@ -81,13 +81,16 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
 
   /**
    * {@inheritDoc} The ATR is the {@code atr14} the AI was shown for the signal candle; an adopted
-   * strategy's exit rules come from the signal (ADR-0031).
+   * strategy's exit rules come from the signal (ADR-0031). A trade with a type (scalp, intraday or
+   * swing, ADR-0114) is managed on its type's chart and that chart's ATR, so its trailing stop and
+   * time stop fit how long it is meant to be held.
    */
   @Override
   public Optional<PlanSeed> seed(long decisionId) {
     return jdbc.sql(
-            "SELECT s.timeframe, s.target1_price, s.target2_price, s.break_even_at_r, s.time_stop_bars, s.entry_price,"
-                + " (r.indicators ->> 'atr14')::numeric AS atr"
+            "SELECT COALESCE(s.style_timeframe, s.timeframe) AS timeframe, s.target1_price,"
+                + " s.target2_price, s.break_even_at_r, s.time_stop_bars, s.entry_price,"
+                + " COALESCE(s.style_atr, (r.indicators ->> 'atr14')::numeric) AS atr"
                 + " FROM signal s JOIN analysis_run r ON r.id = s.analysis_run_id"
                 + " WHERE s.analysis_run_id = :id")
         .param("id", decisionId)
