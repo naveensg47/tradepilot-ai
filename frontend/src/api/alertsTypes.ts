@@ -34,3 +34,20 @@ export interface AlertSetup {
   /** Phone commands (/status, /panic) are switched on. */
   commandsOn: boolean
 }
+
+/** GET /api/v1/alerts/delivery (R18, U15, ADR-0112): counts and times only, since server start. */
+export interface DeliveryHealth {
+  /** Alerts are on and Telegram is set up. */
+  ready: boolean
+  /** Server start; nothing earlier is known. */
+  since: string
+  sent: number
+  failed: number
+  /** Alerts whose chart Telegram refused, sent as text instead. */
+  chartFallbacks: number
+  lastSentAt: string | null
+  lastFailedAt: string | null
+  /** UNREACHABLE (tried again) or REFUSED. */
+  lastFailure: 'UNREACHABLE' | 'REFUSED' | null
+  lastChartFallbackAt: string | null
+}

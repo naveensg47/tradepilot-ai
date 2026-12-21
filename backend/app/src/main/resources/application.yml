@@ -80,8 +80,17 @@ tradepilot:
       user-agent: TradePilotAI/0.1
       requests-per-second: 10
       max-attempts: 3
+      # The trader's real Delta account (ADR-0109), used when it is chosen in the app. Its key is
+      # saved in Settings › Exchange › Real account, or set here from .env. Never commit it.
+      live:
+        base-url: ${DELTA_LIVE_BASE_URL:https://api.india.delta.exchange}
+        api-key: ${DELTA_LIVE_API_KEY:}
+        api-secret: ${DELTA_LIVE_API_SECRET:}
+        websocket-url: ${DELTA_LIVE_WS_URL:wss://socket.india.delta.exchange}
+        # The real exchange offers the order book channels the testnet refuses (ADR-0021).
+        top-of-book-channels: ${DELTA_LIVE_WS_TOP_OF_BOOK_CHANNELS:ob_l1,l1_orderbook,l2_orderbook,mark_price}
       websocket:
-        # India testnet socket. Production: wss://socket.india.delta.exchange
+        # India testnet socket. The real account's socket is under live.websocket-url.
         url: ${DELTA_WS_URL:wss://socket-ind.testnet.deltaex.org}
         heartbeat-timeout: 35s
         # Channel names differ between Delta hosts and API versions. Each list is tried in order,
@@ -127,6 +136,13 @@ tradepilot:
       symbols: ${tradepilot.marketdata.symbols}
       cache-ttl: 10m
       stale-after: 30s
+    # Real-market prices next to the testnet (ADR-0113). The AI plans on the real market, but the
+    # testnet's own price drifts from it by several points. While trading on the testnet a second,
+    # public socket to the real market feeds ready-trade triggers and the trade manager; the testnet
+    # price stands in only while that socket has been silent for stale-after.
+    real-market-prices:
+      enabled: ${TRADEPILOT_REAL_MARKET_PRICES:true}
+      stale-after: 5s
     # Latency watchdog (ADR-0020): pause new entries when prices lag; resume after 30 s healthy.
     # Needs a time-synced clock (docs/setup/credentials.md, "Clock sync").
     # 2500 ms (ADR-0053): Delta's mark price channel stamps a price about once a second, so a
@@ -481,9 +497,10 @@ tradepilot:
     review-days: 14
   trading:
     exchange-owner-id: ${TRADEPILOT_TRADING_EXCHANGE_OWNER_ID:}
-    # Real-money orders. Stays false until the Phase 5 go-live gate: with it false, orders are
-    # only ever sent when tradepilot.exchange.delta.base-url is a testnet host.
-    live-enabled: false
+    # Whether this server may use the real Delta account at all (ADR-0109). The account itself is
+    # chosen in the app (Autopilot › Delta account), behind your password. Set false to keep this
+    # server on the testnet whatever is chosen.
+    live-enabled: ${TRADEPILOT_TRADING_LIVE_ENABLED:true}
     # Wallet asset that trades are sized from (Delta India settles in USD).
     settlement-asset: USD
     # Reconciliation pass: follows fills, exits and fees on Delta; pauses on a mismatch.
@@ -498,6 +515,21 @@ tradepilot:
     # over max-price-gap-pct means the testnet is not following the market: the trade is skipped.
     align-to-exchange-price: true
     max-price-gap-pct: 0.5
+    # Testnet trades judged on the real market (ADR-0113): the trade manager closes a testnet trade
+    # when the real market reaches its stop or final target. Delta's own stop and take-profit sit
+    # backstop-pct further out and act only if this app is down or the testnet runs far off.
+    real-market-exits:
+      enabled: ${TRADEPILOT_REAL_MARKET_EXITS:true}
+      backstop-pct: 0.15
+    # What a trade costs beyond its stop distance (ADR-0113), counted in the size so a stopped-out
+    # trade loses about the planned risk, and in the break-even stop so it pays the fees. Taker fee
+    # rates as Delta India lists them (same as tradepilot.research.costs); stop-slip-points is the
+    # usual stop slippage (2026-12-21: Bitcoin 2-28 points, gold 0.3-0.4).
+    costs:
+      fee-tax-pct: 18
+      symbols:
+        BTCUSD: { taker-fee-pct: 0.05, stop-slip-points: 10 }
+        XAUTUSD: { taker-fee-pct: 0.01, stop-slip-points: 0.3 }
     # One entry at a time per account (ADR-0075): a new entry waits this long for the previous
     # entry's check and order to finish, then is skipped (its signal would be stale by then).
     entry-lock-wait: 30s
@@ -615,6 +647,12 @@ tradepilot:
     # Longest range; candles older than tradepilot.marketdata.backfill-days are not stored.
     max-days: 365
     keep-runs: 50
+  # Forward evidence ledger (ADR-0102 amendment 1): a frozen five-minute prediction per instrument,
+  # scored an hour later. Research only; never places orders or calls the AI. An instrument listed
+  # here without a cost profile in ForwardModel is skipped with one warning.
+  forward:
+    enabled: ${TRADEPILOT_FORWARD_ENABLED:true}
+    symbols: [XAUTUSD, BTCUSD]
   # Replay any past day on the chart (ADR-0066): days run midnight to midnight in this zone; the
   # first replay of a day fetches its real-market 1-minute candles (as the map replay does).
   day-replay:

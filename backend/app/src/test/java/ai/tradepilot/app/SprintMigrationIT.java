@@ -65,6 +65,14 @@ class SprintMigrationIT {
       latest.migrate();
       latest.validate();
       assertThat(snapshot(jdbc)).isEqualTo(before);
+      // V62 (ADR-0109): everything before the account switch ran on the testnet.
+      assertThat(
+              jdbc.sql(
+                      "select (select venue from trade) = 'TESTNET'"
+                          + " and (select venue from exchange_api_key) = 'TESTNET'")
+                  .query(Boolean.class)
+                  .single())
+          .isTrue();
       // V43 (IR-02): an existing review keeps its text but its provenance is unknown, so it is
       // marked as taught by private inputs of no known owner and is no longer fed to the AI.
       assertThat(
@@ -75,7 +83,7 @@ class SprintMigrationIT {
     }
   }
 
-  /** Every original column of one seeded row per table, as JSON. */
+  /** Every original column of one seeded row per table, as JSON (later added columns left out). */
   private List<String> snapshot(JdbcClient jdbc) {
     return List.of(
             "app_user",
@@ -90,7 +98,8 @@ class SprintMigrationIT {
         .stream()
         .map(table ->
             jdbc.sql(
-                    "SELECT (to_jsonb(t)-'good_day_pct'-'good_day_stop'-'owner_inputs'-'inputs_from')::text"
+                    "SELECT (to_jsonb(t)-'good_day_pct'-'good_day_stop'-'owner_inputs'-'inputs_from'"
+                        + "-'venue'-'drawdown_brake_pct'-'price_shift')::text"
                         + " FROM "
                         + table
                         + " t")

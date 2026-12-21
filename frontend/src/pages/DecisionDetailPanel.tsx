@@ -4,6 +4,14 @@ import { Link, useParams } from 'react-router'
 import { durationText } from '../lib/decisionTiming'
 import { ApiError } from '../api/http'
 import { fetchDecision } from '../api/insightsApi'
+import { fetchTrades } from '../api/autopilotApi'
+import {
+  accountVerdict,
+  NO_TRADE_KIND_LABEL,
+  NO_TRADE_KIND_TEXT,
+  noTradeKind,
+} from '../lib/decisionFilters'
+import { tradeHeadline } from '../lib/trades'
 import type {
   DecisionDetail,
   IndicatorSnapshot,
@@ -46,6 +54,11 @@ import { callEndTime, callWindow, stepMarkers } from '../lib/callReplay'
  * money. Everything technical (regime, Claude's full reasoning, R multiples, indicators, funding
  * and open interest) sits under "Details for learning" (ADR-0020). Every number is what the backend
  * stored when it decided, so the page explains the decision as it was made.
+ *
+ * R18 (U06) adds: what kind of no-trade it was (a technical problem is never shown as the AI
+ * saying no), what your own account did with the read, how the read was made (candle, model,
+ * instructions version, answer time) outside the details, and the practice tracker labelled as
+ * "if followed exactly", apart from your account's real result.
  */
 export function DecisionDetailPanel() {
   const id = Number(useParams().decisionId)
@@ -97,6 +110,8 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
         <p className="text-sm text-slate-400">Decided {decidedAt}</p>
       </header>
 
+      <NoTradeBanner skipReason={summary.skipReason} />
+
       <section aria-label="In short" className="space-y-2">
         <p className="text-base text-slate-100">{plainHeadline(summary, price)}</p>
         {judgement?.summary && <p className="text-sm text-slate-300">{judgement.summary}</p>}
@@ -105,11 +120,20 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
         )}
       </section>
 
+      {summary.outcome === 'SIGNAL' && (
+        <AccountSection decisionId={summary.id} decidedAt={summary.decidedAt} />
+      )}
+
+      <HowMade detail={detail} />
+
       <section
         aria-label="Your view"
         className="rounded-lg border border-slate-800 bg-slate-950/40 p-3"
       >
         <CallFeedbackButtons decisionId={summary.id} withNote />
+        <p className="mt-2 text-xs text-slate-500">
+          Your rating and note are private to your sign-in.
+        </p>
       </section>
 
       {plan && (
@@ -158,6 +182,98 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
         </Link>
       </p>
     </Panel>
+  )
+}
+
+/** Recent trades looked at to find the account's trade from a read. */
+const VERDICT_TRADES = 200
+
+/**
+ * The kind of no-trade, as a banner (U06): a technical problem in amber with "not the AI saying
+ * no", the AI's own no, or a rule in code. Nothing for a trade.
+ */
+function NoTradeBanner({ skipReason }: { skipReason: string | null }) {
+  const kind = noTradeKind(skipReason)
+  if (!kind) return null
+  const technical = kind === 'TECHNICAL'
+  return (
+    <section
+      aria-label="Why no trade"
+      className={`rounded-lg border p-3 text-sm ${
+        technical
+          ? 'border-amber-500/50 bg-amber-500/10 text-amber-100'
+          : 'border-slate-700 bg-slate-950/40 text-slate-300'
+      }`}
+    >
+      <p className="font-medium">{NO_TRADE_KIND_LABEL[kind]}</p>
+      <p>{NO_TRADE_KIND_TEXT[kind]}</p>
+    </section>
+  )
+}
+
+/**
+ * What the trader's own account did with a trade idea (U06 "account verdict"): the real trade with
+ * a link, "no trade on your account", or "not known" when the trades could not be read or do not
+ * reach back far enough. Never guesses "not traded".
+ */
+function AccountSection({ decisionId, decidedAt }: { decisionId: number; decidedAt: string }) {
+  const trades = useQuery({
+    queryKey: ['autopilot', 'trades', VERDICT_TRADES],
+    queryFn: () => fetchTrades(VERDICT_TRADES),
+  })
+  const list = trades.isError ? undefined : trades.data
+  const oldest = list?.at(-1)
+  const complete =
+    list != null &&
+    (list.length < VERDICT_TRADES ||
+      (oldest != null && Date.parse(oldest.createdAt) <= Date.parse(decidedAt)))
+  const verdict = accountVerdict(decisionId, list, complete)
+  return (
+    <section aria-label="Your account" className="text-sm">
+      <h3 className="mb-1 font-medium">Your account</h3>
+      {trades.isPending ? (
+        <p className="text-slate-400">Checking your trades…</p>
+      ) : verdict.kind === 'TRADED' ? (
+        <p className="text-slate-200">
+          The autopilot placed a real order: {tradeHeadline(verdict.trade)}.{' '}
+          <Link to="/positions" className="text-sky-300 hover:underline">
+            See it in Trades
+          </Link>
+        </p>
+      ) : verdict.kind === 'NOT_TRADED' ? (
+        <p className="text-slate-400">
+          No order on your account from this idea (a limit, a pause or a newer read stopped it).{' '}
+          <Link to="/autopilot" className="text-sky-300 hover:underline">
+            See why on Autopilot
+          </Link>
+        </p>
+      ) : (
+        <p className="text-amber-300">Not known: your trades could not be checked right now.</p>
+      )}
+    </section>
+  )
+}
+
+/**
+ * How the read was made, in one plain line outside the details (U06): the candle it read, the AI
+ * model, the instructions (prompt) version and how long the AI took. Unknown parts are named.
+ */
+function HowMade({ detail }: { detail: DecisionDetail }) {
+  const { summary, ai, promptVersion } = detail
+  const candle = new Date(Date.parse(summary.candleOpenTime)).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  const took =
+    ai && Number.isSafeInteger(ai.latencyMillis) && ai.latencyMillis > 0
+      ? durationText(ai.latencyMillis)
+      : null
+  return (
+    <p aria-label="How this read was made" className="text-xs text-slate-500">
+      Read the {summary.timeframe} candle of {candle} · {ai ? `AI ${ai.model}` : 'AI not asked'}
+      {promptVersion ? ` · instructions ${promptVersion}` : ''}
+      {ai ? ` · answered in ${took ?? 'unknown time'}` : ''}
+    </p>
   )
 }
 
@@ -313,7 +429,12 @@ function PaperTrade({
 }) {
   return (
     <section>
-      <h3 className="mb-2 font-medium">Paper trade: {signalOutcome(plan.status, plan.resultR)}</h3>
+      <h3 className="mb-1 font-medium">
+        If followed exactly (practice tracker): {signalOutcome(plan.status, plan.resultR)}
+      </h3>
+      <p className="mb-2 text-xs text-slate-500">
+        A what-if on paper, not your account's result. Your real trade is under Your account.
+      </p>
       {plan.maxFavourableR != null && (
         <p className="mb-2 text-sm text-slate-400">
           Best {formatR(plan.maxFavourableR)} in favour, worst{' '}

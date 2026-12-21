@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.autopilot;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,4 +40,25 @@ public interface TradingAccountRepository {
    * does nothing.
    */
   default void lockCredentials() {}
+
+  /**
+   * Which Delta account this account trades on (ADR-0109).
+   *
+   * @param userId account owner
+   * @return the stored choice, or the testnet when none is stored
+   */
+  default ExchangeVenue venueOf(UUID userId) {
+    return ExchangeVenue.TESTNET;
+  }
+
+  /**
+   * Stores which Delta account this account trades on; creates the row on paper if there is none.
+   *
+   * @param userId account owner
+   * @param venue the testnet or the real account
+   * @param at when it changed
+   */
+  default void setVenue(UUID userId, ExchangeVenue venue, Instant at) {
+    throw new UnsupportedOperationException("Switching Delta accounts needs the database");
+  }
 }

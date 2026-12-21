@@ -12,6 +12,7 @@ const ICONS = {
   clock: 'M12 7v5l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
   bolt: 'M13 3 4 14h7l-1 7 9-11h-7l1-7Z',
   map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14',
+  wallet: 'M3 7h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7Zm0 0 2-3h11v3m0 7h.01',
 } as const
 
 /** Name of a section header icon. */

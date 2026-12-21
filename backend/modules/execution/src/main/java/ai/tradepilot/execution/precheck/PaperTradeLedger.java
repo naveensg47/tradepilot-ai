@@ -90,6 +90,21 @@ public class PaperTradeLedger implements TradeLedger {
         .single();
   }
 
+  /** {@inheritDoc} Closed paper trades in close order (ADR-0110). */
+  @Override
+  public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
+    return jdbc.sql(
+            "SELECT "
+                + PNL
+                + " AS pnl"
+                + CLOSED
+                + " AND s.closed_at >= :since ORDER BY s.closed_at, c.id")
+        .param("user", userId)
+        .param("since", utc(since))
+        .query(BigDecimal.class)
+        .list();
+  }
+
   /**
    * {@inheritDoc} A paper signal whose entry was never reached (EXPIRED) is not counted (ADR-0053).
    */

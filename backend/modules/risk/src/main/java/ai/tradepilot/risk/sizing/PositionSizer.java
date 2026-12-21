@@ -9,10 +9,13 @@ import org.springframework.stereotype.Component;
  * the setup or the mood (ADR-0014: the AI never sets size).
  *
  * <pre>
- *   contracts = floor( equity × risk% ÷ (|entry − stop| × contract value) )
+ *   contracts = floor( equity × risk% ÷ ((|entry − stop| + costs) × contract value) )
  * </pre>
  *
- * then capped so that {@code contracts × contract value × entry ≤ equity × max leverage}. Sizes
+ * <p>{@code costs} are the fees and usual stop slippage in price points (ADR-0113): they are paid
+ * on top of the stop distance, so counting them keeps a stopped-out trade's loss near the budget.
+ *
+ * <p>then capped so that {@code contracts × contract value × entry ≤ equity × max leverage}. Sizes
  * always round down, so the real risk is never above the budget.
  */
 @Component
@@ -65,6 +68,35 @@ public class PositionSizer {
       BigDecimal riskPct,
       BigDecimal maxLeverage,
       BigDecimal freeMargin) {
+    return size(entry, stop, contractValue, equity, riskPct, maxLeverage, freeMargin, null);
+  }
+
+  /**
+   * Computes the size of one trade, counting the costs a stopped-out trade pays beyond its stop
+   * (ADR-0113): fees in and out with tax, and the usual stop slippage. The reported risk includes
+   * them.
+   *
+   * @param entry planned entry price
+   * @param stop stop-loss price
+   * @param contractValue underlying quantity of one contract (for example 0.001 BTC)
+   * @param equity account equity in quote currency
+   * @param riskPct percent of equity to risk, for example 0.5
+   * @param maxLeverage largest allowed notional as a multiple of the free margin
+   * @param freeMargin balance free to back this trade; zero or less gives zero contracts
+   * @param costPoints fees and slippage in price points; {@code null} or zero for none
+   * @return the size; zero contracts when even one contract would exceed the budget
+   * @throws IllegalArgumentException for non-positive inputs, negative costs or a stop equal to the
+   *     entry
+   */
+  public PositionSize size(
+      BigDecimal entry,
+      BigDecimal stop,
+      BigDecimal contractValue,
+      BigDecimal equity,
+      BigDecimal riskPct,
+      BigDecimal maxLeverage,
+      BigDecimal freeMargin,
+      BigDecimal costPoints) {
     requirePositive(entry, "entry");
     requirePositive(stop, "stop");
     requirePositive(contractValue, "contractValue");
@@ -74,10 +106,15 @@ public class PositionSizer {
     if (freeMargin == null) {
       throw new IllegalArgumentException("freeMargin is required");
     }
-    BigDecimal riskPerContract = entry.subtract(stop).abs().multiply(contractValue);
-    if (riskPerContract.signum() == 0) {
+    if (costPoints != null && costPoints.signum() < 0) {
+      throw new IllegalArgumentException("costPoints must not be negative");
+    }
+    BigDecimal distance = entry.subtract(stop).abs();
+    if (distance.signum() == 0) {
       throw new IllegalArgumentException("stop must differ from entry");
     }
+    BigDecimal costs = costPoints == null ? BigDecimal.ZERO : costPoints;
+    BigDecimal riskPerContract = distance.add(costs).multiply(contractValue);
     BigDecimal budget = equity.multiply(riskPct).divide(HUNDRED, 8, RoundingMode.DOWN);
     long byRisk = budget.divide(riskPerContract, 0, RoundingMode.DOWN).longValueExact();
     BigDecimal notionalPerContract = contractValue.multiply(entry);

@@ -77,7 +77,7 @@ export function StrategyComparison({
           <p className="text-xs font-semibold tracking-widest text-cyan-300 uppercase">
             Historical research · ADR-0092
           </p>
-          <h2 className="mt-1 text-lg font-semibold">Reference and challenger</h2>
+          <h2 className="mt-1 text-lg font-semibold">Current rule and new rule</h2>
         </div>
         <label className="text-xs text-slate-400">
           Open metrics.csv locally
@@ -134,8 +134,8 @@ export function StrategyComparison({
               onChange={(e) => setPeriod(e.target.value)}
               className={select}
             >
-              <option value={periods[1]}>Nov 2026 · Holdout</option>
-              <option value={periods[0]}>Oct 2026 · Development</option>
+              <option value={periods[1]}>Nov 2026 · never-seen check</option>
+              <option value={periods[0]}>Oct 2026 · chosen on</option>
             </select>
             <select
               aria-label="Cost scenario"
@@ -150,7 +150,7 @@ export function StrategyComparison({
           </div>
           <div className="border-b border-slate-800 px-4 py-3 text-xs leading-5" role="status">
             <strong className={findings.length ? 'text-amber-300' : 'text-cyan-300'}>
-              {findings.length ? 'Challenger held back' : 'Eligible for further research only'}
+              {findings.length ? 'New rule held back' : 'Good enough for a further test only'}
             </strong>
             <span className="ml-2 text-slate-400">Both windows and cost scenarios · {market}</span>
             {findings.length > 0 && <p>{findings.join(' · ')}</p>}
@@ -161,8 +161,8 @@ export function StrategyComparison({
                 <thead className="text-xs text-slate-400">
                   <tr>
                     <th className="text-left">Metric</th>
-                    <th>Reference</th>
-                    <th>Challenger</th>
+                    <th>Current rule</th>
+                    <th>New rule</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -204,8 +204,8 @@ export function StrategyComparison({
               </div>
               <p className="my-3 text-xs text-slate-400">
                 Overall difference{' '}
-                <strong className="text-slate-100">{fmt(delta, 'mean')} R</strong> · Challenger
-                minus reference
+                <strong className="text-slate-100">{fmt(delta, 'mean')} R</strong> · new rule minus
+                current rule
               </p>
               {cohorts.map((group) => (
                 <div key={group} className="mb-4">
@@ -218,9 +218,10 @@ export function StrategyComparison({
                 </div>
               ))}
               <p className="text-xs leading-5 text-slate-400">
-                Reference uses calm-market pullbacks. Challenger requires three stable labels and
-                switches between trend pullbacks and range sweeps. Missing cohorts show a dash.
-                Small samples are inconclusive.
+                The current rule buys pullbacks in calm markets. The new rule waits until the market
+                kind has stayed the same for three reads, then trades pullbacks in trends and
+                stop-hunt reversals in sideways markets. A missing group shows a dash. A few trades
+                prove nothing either way.
               </p>
               {source === 'Bundled replay' && <ReplayEvidence rows={[base, alt]} />}
               <p className="mt-3 border-t border-slate-800 pt-3 text-xs text-amber-200">
@@ -239,7 +240,7 @@ function Bar({ row, scale, alt }: { row?: StudyRow; scale: number; alt: boolean 
   return (
     <div className="grid grid-cols-[6rem_1fr_4rem] items-center gap-2 py-1 text-xs">
       <div>
-        {alt ? 'Challenger' : 'Reference'}
+        {alt ? 'New rule' : 'Current rule'}
         <div className="text-slate-500">{row ? row.closed + ' closed' : '—'}</div>
       </div>
       <div className="relative h-5 bg-slate-900" aria-hidden>

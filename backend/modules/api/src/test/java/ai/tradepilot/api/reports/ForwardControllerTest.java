@@ -6,16 +6,38 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import ai.tradepilot.backtest.forward.ForwardReport;
 import ai.tradepilot.backtest.forward.ForwardReports;
+import ai.tradepilot.backtest.forward.ForwardSettings;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class ForwardControllerTest {
+  private static final ForwardSettings SETTINGS =
+      new ForwardSettings(true, List.of("XAUTUSD", "BTCUSD", "ETHUSD"));
+
+  @Test
+  void acceptsOnlyConfiguredInstrumentsWithACostProfile() throws Exception {
+    var service = mock(ForwardReports.class);
+    var mvc =
+        MockMvcBuilders.standaloneSetup(
+                new ForwardController(service, new ForwardSettings(true, List.of("XAUTUSD"))))
+            .build();
+    var user = UUID.randomUUID();
+    mvc.perform(get("/api/v1/reports/forward?symbol=BTCUSD").principal(user::toString))
+        .andExpect(status().isBadRequest());
+    var all = MockMvcBuilders.standaloneSetup(new ForwardController(service, SETTINGS)).build();
+    mvc.perform(get("/api/v1/reports/forward?symbol=ETHUSD").principal(user::toString))
+        .andExpect(status().isBadRequest());
+    all.perform(get("/api/v1/reports/forward?symbol=ETHUSD").principal(user::toString))
+        .andExpect(status().isBadRequest());
+    verifyNoInteractions(service);
+  }
+
   @Test
   void scopedReadOnlyContract() throws Exception {
     var service = mock(ForwardReports.class);
-    var mvc = MockMvcBuilders.standaloneSetup(new ForwardController(service)).build();
+    var mvc = MockMvcBuilders.standaloneSetup(new ForwardController(service, SETTINGS)).build();
     var user = UUID.randomUUID();
     String url = "/api/v1/reports/forward?symbol=XAUTUSD";
     mvc.perform(get(url)).andExpect(status().isUnauthorized());

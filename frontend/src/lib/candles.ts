@@ -24,6 +24,8 @@ export interface LinePoint {
 
 /** Length of each chart timeframe in seconds. */
 export const TIMEFRAME_SECONDS: Readonly<Record<ChartTimeframe, number>> = {
+  '1m': 60,
+  '3m': 180,
   '5m': 300,
   '15m': 900,
   '1h': 3600,
@@ -138,8 +140,29 @@ export function ema(bars: readonly Bar[], period: number): LinePoint[] {
   return points
 }
 
+/** Small candle sizes for timing an entry (R18, U03). */
+export const ENTRY_TIMEFRAMES: readonly ChartTimeframe[] = ['1m', '3m', '5m']
+
+/** Bigger candle sizes for the context around a trade (R18, U03). */
+export const CONTEXT_TIMEFRAMES: readonly ChartTimeframe[] = ['15m', '1h', '4h', '1d']
+
 /** Timeframes offered on charts, in order. */
-export const CHART_TIMEFRAMES: readonly ChartTimeframe[] = ['5m', '15m', '1h', '4h', '1d']
+export const CHART_TIMEFRAMES: readonly ChartTimeframe[] = [
+  ...ENTRY_TIMEFRAMES,
+  ...CONTEXT_TIMEFRAMES,
+]
+
+/**
+ * Whether a bar is still forming at a moment: its candle has not closed yet, so its high, low and
+ * close can still change (U03 asks for incomplete bars to be marked).
+ *
+ * @param bar the bar
+ * @param timeframe its size
+ * @param nowSeconds the moment, Unix seconds
+ */
+export function isForming(bar: Pick<Bar, 'time'>, timeframe: ChartTimeframe, nowSeconds: number) {
+  return bar.time + TIMEFRAME_SECONDS[timeframe] > nowSeconds
+}
 
 /** EMA periods the chart can draw, with their colours. Same periods the backend analyses. */
 export const EMA_LINES = [
@@ -170,7 +193,7 @@ export interface ChartMarker {
 export interface ChartLevel {
   price: number
   title: string
-  kind: 'entry' | 'stop' | 'target' | 'key' | 'readyLong' | 'readyShort'
+  kind: 'entry' | 'stop' | 'target' | 'key' | 'readyLong' | 'readyShort' | 'mine'
   /** Text shown when the pointer rests on the line, for example the AI's reason. */
   note?: string
 }

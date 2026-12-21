@@ -69,6 +69,42 @@ class PositionSizerTest {
         .isInstanceOf(IllegalArgumentException.class);
   }
 
+  @Test
+  void feesAndSlippageShrinkTheSizeSoALossStaysNearTheBudget() {
+    // ADR-0113. 10,000 equity, 0.5% = 50. Stop 500 away plus 125 points of costs = 625 points,
+    // 0.625 per contract -> 80 contracts (100 without costs). The reported risk includes costs.
+    PositionSize size =
+        new PositionSizer()
+            .size(
+                bd("96000"),
+                bd("95500"),
+                bd("0.001"),
+                bd("10000"),
+                bd("0.5"),
+                bd("5"),
+                bd("10000"),
+                bd("125"));
+
+    assertThat(size.contracts()).isEqualTo(80);
+    assertThat(size.riskAmount()).isEqualByComparingTo("50.00");
+  }
+
+  @Test
+  void negativeCostsAreRefused() {
+    org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            new PositionSizer()
+                .size(
+                    bd("96000"),
+                    bd("95500"),
+                    bd("0.001"),
+                    bd("10000"),
+                    bd("0.5"),
+                    bd("5"),
+                    bd("10000"),
+                    bd("-1")))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
   private static BigDecimal bd(String value) {
     return new BigDecimal(value);
   }

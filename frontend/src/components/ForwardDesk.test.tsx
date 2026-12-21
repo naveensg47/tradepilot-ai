@@ -19,24 +19,24 @@ const f: Forecast = {
 }
 it('separates missing history and AI from a decline and qualifies the correct direction after costs', () => {
   const { rerender } = render(<ForecastLine f={f} />)
-  expect(screen.getByText('AI · Absent')).toBeInTheDocument()
-  expect(screen.getByText(/Unrated/)).toBeInTheDocument()
+  expect(screen.getByText('AI · No answer')).toBeInTheDocument()
+  expect(screen.getByText(/Not rated/)).toBeInTheDocument()
   rerender(<ForecastLine f={{ ...f, ai: 0, down: 10 }} />)
-  expect(screen.getByText('AI · Flat')).toBeInTheDocument()
-  expect(screen.getByText(/Below threshold/)).toBeInTheDocument()
+  expect(screen.getByText('AI · Stay out')).toBeInTheDocument()
+  expect(screen.getByText(/Too small/)).toBeInTheDocument()
   rerender(<ForecastLine f={{ ...f, down: 11 }} />)
-  expect(screen.getByText(/Qualified/)).toBeInTheDocument()
+  expect(screen.getByText(/Big enough/)).toBeInTheDocument()
 })
 it('changes cohorts without filtering private totals or treating a gap as scored', () => {
   const r = fixture()
   render(<Evidence report={r} />)
-  expect(screen.getByText('0 paired')).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('Market cohort'), {
+  expect(screen.getByText('0 side-by-side')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Market group'), {
     target: { value: 'session · London' },
   })
-  expect(screen.getByText('3 paired')).toBeInTheDocument()
-  expect(screen.getByText(/7 accepted/)).toBeInTheDocument()
-  expect(screen.getByText(/· Gap/)).toBeInTheDocument()
+  expect(screen.getByText('3 side-by-side')).toBeInTheDocument()
+  expect(screen.getByText(/7 let through/)).toBeInTheDocument()
+  expect(screen.getByText(/· Missing data/)).toBeInTheDocument()
 })
 
 it('shows missing intervals separately from overdue observations and explains declined sweeps', () => {
@@ -64,11 +64,11 @@ it('shows missing intervals separately from overdue observations and explains de
       }}
     />,
   )
-  expect(screen.getByText(/4 uncaptured/)).toBeInTheDocument()
-  expect(screen.getByText(/2 unresolved/)).toBeInTheDocument()
-  fireEvent.click(screen.getByText(/Where did AI/))
-  expect(screen.getByText(/AI declined a sweep · 2/)).toBeVisible()
-  expect(screen.getByText(/AI minus Technical · -1.00 · 1.5× costs 0.50/)).toBeVisible()
+  expect(screen.getByText(/4 missing 5-minute moments/)).toBeInTheDocument()
+  expect(screen.getByText(/2 still without a result/)).toBeInTheDocument()
+  fireEvent.click(screen.getByText(/Where did the AI/))
+  expect(screen.getByText(/AI said no to a stop-hunt reversal · 2/)).toBeVisible()
+  expect(screen.getByText(/AI better by -1.00 · with 50% higher costs 0.50/)).toBeVisible()
 })
 
 function fixture() {
@@ -134,18 +134,18 @@ it('separates delayed bars from missing captures and counts absent verdicts', ()
     overdue: 1,
   }
   const { rerender } = render(<Evidence report={r} />)
-  expect(screen.getByText(/5m candles missing/)).toBeVisible()
-  expect(screen.getByText(/1 market closed · 1 unlinked/)).toBeVisible()
+  expect(screen.getByText(/5-minute candles missing/)).toBeVisible()
+  expect(screen.getByText(/1 market closed · 1 no AI call found/)).toBeVisible()
   expect(screen.getByText(/100 more needed/)).toBeVisible()
   r.health.lastBarClose = 1200
   rerender(<Evidence report={r} />)
-  expect(screen.getByText('Capture missing or delayed')).toBeVisible()
+  expect(screen.getByText('Recording missing or late')).toBeVisible()
   r.health.lastCapture = 1150
   rerender(<Evidence report={r} />)
-  expect(screen.getByText('Resolution overdue')).toBeVisible()
+  expect(screen.getByText('Results overdue')).toBeVisible()
   r.health.overdue = 0
   rerender(<Evidence report={r} />)
-  expect(screen.getByText('Recent capture')).toBeVisible()
+  expect(screen.getByText('Up to date')).toBeVisible()
 })
 
 it('separates hypothetical declines from personal order paths and preserves unrated reads', () => {
@@ -173,11 +173,11 @@ it('separates hypothetical declines from personal order paths and preserves unra
     },
   ]
   render(<Evidence report={r} />)
-  fireEvent.click(screen.getByText('Conviction and net outcomes'))
-  expect(screen.getByText('Unrated · 1/2 positive')).toBeVisible()
-  fireEvent.click(screen.getByText(/15m reassessment/))
-  expect(screen.getByText(/Reassess —/)).toBeVisible()
-  fireEvent.click(screen.getByText(/My linked checks/))
+  fireEvent.click(screen.getByText('Did higher AI confidence do better?'))
+  expect(screen.getByText('No rating · 1 of 2 made money')).toBeVisible()
+  fireEvent.click(screen.getByText(/second look 15 minutes later/))
+  expect(screen.getByText(/Second look —/)).toBeVisible()
+  fireEvent.click(screen.getByText(/What happened after each AI call/))
   expect(screen.getByText('PAPER · DECLINE → PLAN')).toBeVisible()
 })
 
@@ -219,13 +219,13 @@ it('flags incomplete periods, changes regimes and isolates mode-specific results
     },
   ]
   render(<Evidence report={r} />)
-  fireEvent.click(screen.getByText(/Rolling review/))
-  expect(screen.getByText(/Partial coverage/)).toBeVisible()
-  expect(screen.getByText('Lower')).toBeVisible()
-  fireEvent.change(screen.getByLabelText('Review regime'), { target: { value: 'Range' } })
-  expect(screen.getByText('Sparse')).toBeVisible()
-  expect(screen.queryByText('Lower')).toBeNull()
-  fireEvent.click(screen.getByText(/My execution timing/))
+  fireEvent.click(screen.getByText(/Recent vs earlier/))
+  expect(screen.getByText(/Some results missing/)).toBeVisible()
+  expect(screen.getByText('Worse')).toBeVisible()
+  fireEvent.change(screen.getByLabelText('Market kind'), { target: { value: 'Range' } })
+  expect(screen.getByText('Too few')).toBeVisible()
+  expect(screen.queryByText('Worse')).toBeNull()
+  fireEvent.click(screen.getByText(/How fast your account acted/))
   expect(screen.getByText('1 closed · 0.50 R')).toBeVisible()
-  expect(screen.getByText(/activation p95 · 90.00 s/)).toBeVisible()
+  expect(screen.getByText(/paper start, slowest 1 in 20 · 90.00 s/)).toBeVisible()
 })

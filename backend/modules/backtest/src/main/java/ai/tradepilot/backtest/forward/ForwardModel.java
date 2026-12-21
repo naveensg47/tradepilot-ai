@@ -12,19 +12,77 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/** Pure five-minute forecasts. No order, model, or account dependencies. */
+/**
+ * Pure five-minute forecasts for the forward evidence ledger (ADR-0102). No order, model, or
+ * account dependencies.
+ *
+ * <p>A snapshot is taken while the candle after the decision candle is still forming, and the
+ * hypothetical entry is the open of the candle after that ({@code entry}). The live autopilot can
+ * enter up to five minutes earlier, so results here measure a one-bar-later entry by design: the
+ * prediction is frozen before its entry, at the price of that delay.
+ */
 public final class ForwardModel {
+  /** Gold and Bitcoin fees, ticks and point targets; other instruments are not scored. */
+  private static final Map<String, Profile> PROFILES =
+      Map.of(
+          "XAUTUSD", new Profile(.0001, .0001, .01, .1, 10),
+          "BTCUSD", new Profile(.0002, .0005, .5, 1, 200));
+
   private ForwardModel() {}
 
+  /**
+   * One instrument's cost and target assumptions.
+   *
+   * @param makerFee maker fee as a share of notional
+   * @param takerFee taker fee as a share of notional
+   * @param tick price tick, also the slippage per fill and how far past a target a maker fill needs
+   * @param spread spread in points
+   * @param targetPoints the trader's point target (gold 10, Bitcoin 200)
+   */
+  private record Profile(
+      double makerFee, double takerFee, double tick, double spread, int targetPoints) {}
+
+  /**
+   * Whether this model has a cost profile for the instrument.
+   *
+   * @param symbol exchange symbol
+   * @return true for the instruments with known fees and ticks
+   */
+  public static boolean supports(String symbol) {
+    return PROFILES.containsKey(symbol);
+  }
+
+  /**
+   * The instrument's profile. The collector and the report endpoint accept only instruments that
+   * {@link #supports} names, so the Bitcoin fallback here is reached only by direct calls with a
+   * synthetic symbol (the integration tests isolate their rows that way), never by live data.
+   */
+  private static Profile profile(String symbol) {
+    return PROFILES.getOrDefault(symbol, PROFILES.get("BTCUSD"));
+  }
+
+  /**
+   * A plan's own levels: stop, first target and, for a ready trade, its trigger, the price when it
+   * was armed and its expiry (epoch seconds).
+   */
   public record Advice(double stop, double target, Double trigger, Double anchor, long expires) {}
 
+  /**
+   * What the recorded read of the decision candle said: its id, regime, outcome, the AI's side (1
+   * long, -1 short, 0 declined, null absent), the AI's own plan and its conviction.
+   */
   public record Read(
       Long id, String regime, String decision, Integer ai, Advice direct, Integer conviction) {
+    /** A read without a recorded conviction. */
     public Read(Long id, String regime, String decision, Integer ai, Advice direct) {
       this(id, regime, decision, ai, direct, null);
     }
   }
 
+  /**
+   * The frozen prediction for one five-minute entry: setups seen on the decision candle, the 20-bar
+   * range, movement estimates, friction, target and the plan in force.
+   */
   public record Snapshot(
       int version,
       long entry,
@@ -47,8 +105,13 @@ public final class ForwardModel {
       Advice advice,
       Integer conviction) {}
 
+  /** One role's hypothetical result: side taken and net points at normal and 1.5x costs. */
   public record Result(int side, double net, double stressed) {}
 
+  /**
+   * How the hour after entry played out for each decision role (technical, AI, veto, advisory,
+   * breakout), or a gap when the candles are incomplete.
+   */
   public record Outcome(
       boolean gap,
       Boolean failed,
@@ -61,22 +124,29 @@ public final class ForwardModel {
       Boolean watchConfirmed,
       Recheck recheck) {}
 
+  /** What became of a sweep the AI declined, over the next three reads. */
   public record Recheck(String state, int slots, Result result) {}
 
+  /**
+   * The cost model used to score this instrument.
+   *
+   * @param symbol exchange symbol
+   * @return fees, slippage and funding assumptions
+   */
   static CostModel costs(String symbol) {
-    boolean gold = symbol.equals("XAUTUSD");
-    double tick = gold ? .01 : .5;
+    Profile p = profile(symbol);
     return new CostModel(
-        gold ? .0001 : .0002,
-        gold ? .0001 : .0005,
+        p.makerFee(),
+        p.takerFee(),
         .18,
-        tick,
-        gold ? .1 : 1,
+        p.tick(),
+        p.spread(),
         .05,
-        tick,
+        p.tick(),
         FundingRates.flat(.0001, 28800));
   }
 
+  /** Whether {@code bars} holds exactly {@code n} consecutive five-minute candles from start. */
   static boolean complete(List<Candle> bars, Instant start, int n) {
     if (bars.size() != n) return false;
     for (int i = 0; i < n; i++)
@@ -84,6 +154,17 @@ public final class ForwardModel {
     return true;
   }
 
+  /**
+   * Freezes the prediction for one entry from the candles up to the decision candle.
+   *
+   * @param symbol exchange symbol
+   * @param entry the hypothetical entry time (two bars after the decision candle opened)
+   * @param history consecutive closed five-minute candles ending with the decision candle
+   * @param read what the recorded read said
+   * @param armed the ready trade in force for the sweep side, or null
+   * @return the snapshot
+   * @throws IllegalArgumentException when the history is short or has a gap
+   */
   static Snapshot predict(
       String symbol, Instant entry, List<Candle> history, Read read, Advice armed) {
     int n = history.size();
@@ -134,16 +215,26 @@ public final class ForwardModel {
         n >= 288 ? MarketFeatures.movement(b, n, 1) : null,
         n >= 288 ? MarketFeatures.movement(b, n, -1) : null,
         friction,
-        symbol.equals("XAUTUSD") ? 10 : 200,
+        profile(symbol).targetPoints(),
         Double.isFinite(atr) ? atr : 0,
         advice,
         read.ai() != null && read.ai() != 0 ? read.conviction() : null);
   }
 
+  /** Scores a snapshot without later reads (no recheck evidence). */
   static Outcome score(String symbol, Snapshot s, List<Candle> path) {
     return score(symbol, s, path, List.of());
   }
 
+  /**
+   * Scores a snapshot on the hour after entry.
+   *
+   * @param symbol exchange symbol
+   * @param s the frozen snapshot
+   * @param path thirteen consecutive candles: the pending candle then twelve after entry
+   * @param later the next snapshots, used only to recheck a declined sweep
+   * @return the outcome, or a gap outcome when the path is incomplete
+   */
   static Outcome score(String symbol, Snapshot s, List<Candle> path, List<Snapshot> later) {
     if (!complete(path, Instant.ofEpochSecond(s.entry() - 300), 13))
       return new Outcome(true, null, false, null, null, null, null, null, null, null);
@@ -172,6 +263,10 @@ public final class ForwardModel {
         ai != null && ai == 0 && s.sweep() != 0 ? reassess(s, b, c, next, later) : null);
   }
 
+  /**
+   * Follows a sweep the AI declined through the next three reads: invalidated, spent, a data gap,
+   * opposed, aligned (then traded) or still declined.
+   */
   static Recheck reassess(Snapshot s, Bars b, CostModel c, Candle pending, List<Snapshot> later) {
     int d = s.sweep();
     double wick = d > 0 ? s.low() : s.high();
@@ -204,10 +299,15 @@ public final class ForwardModel {
         declines == 3 ? "DECLINED" : declines == 0 ? "UNREAD" : "PARTIAL", 3, flat());
   }
 
+  /** No position, no result. */
   private static Result flat() {
     return new Result(0, 0, 0);
   }
 
+  /**
+   * One side's hypothetical trade over the hour: at the entry open, or once a plan's trigger closes
+   * through, exiting at its stop, target or the hour's last close.
+   */
   static Result trade(Bars b, Snapshot s, int d, Advice a, CostModel c) {
     if (d == 0) return flat();
     int first = 0;
@@ -226,10 +326,12 @@ public final class ForwardModel {
     return new Result(d, net(b, s, d, a, c, first), net(b, s, d, a, c.stressed(1.5), first));
   }
 
+  /** Whether a price lies strictly between the plan's stop and target. */
   private static boolean inside(int d, Advice a, double p) {
     return d * (p - a.stop()) > 0 && d * (a.target() - p) > 0;
   }
 
+  /** Net points after fees, fill costs and funding, from bar {@code first} to the exit. */
   private static double net(Bars b, Snapshot s, int d, Advice a, CostModel c, int first) {
     double entry = b.open(first) + d * c.marketFillCost();
     double exit = b.close(11) - d * c.marketFillCost();

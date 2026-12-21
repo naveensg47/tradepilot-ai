@@ -11,7 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
  * (ADR-0071): thumbs and notes on AI reads steer the AI that trades the owner's key, and the
  * morning report is written from them.
  */
-final class OwnerOnly {
+public final class OwnerOnly {
 
   private OwnerOnly() {}
 
@@ -22,7 +22,7 @@ final class OwnerOnly {
    * @param principal the signed-in account (the JWT subject is the user id)
    * @throws ResponseStatusException 401 without a valid principal, 403 for any other account
    */
-  static void require(ExchangeOwner owner, Principal principal) {
+  public static void require(ExchangeOwner owner, Principal principal) {
     UUID user;
     try {
       user = UUID.fromString(principal.getName());

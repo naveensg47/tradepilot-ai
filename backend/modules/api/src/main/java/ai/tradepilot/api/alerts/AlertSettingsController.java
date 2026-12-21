@@ -114,6 +114,21 @@ public class AlertSettingsController {
     }
   }
 
+  /**
+   * How Telegram delivery has gone since the server started (R18, U15): counts, the last send and
+   * the last failure as a kind, never message text, chat id or token. Only for the account whose
+   * phone gets the alerts, so no other account sees its delivery.
+   *
+   * @param principal signed-in user
+   * @return the delivery health
+   * @throws ResponseStatusException 403 for any other account
+   */
+  @GetMapping("/delivery")
+  public DeliveryHealthView delivery(Principal principal) {
+    requireAlertAccount(principal);
+    return DeliveryHealthView.from(alerts.status(), alerts.delivery());
+  }
+
   /** The view for an account. */
   private AlertSettingsView view(boolean canChange) {
     return AlertSettingsView.from(alerts.status(), alerts.switches(), canChange, setup());

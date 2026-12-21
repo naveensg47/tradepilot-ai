@@ -1,14 +1,22 @@
 package ai.tradepilot.execution.trade;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.exchange.ExchangeVenue;
+import ai.tradepilot.common.exchange.ExchangeVenueSource;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +24,12 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * PostgreSQL implementation of {@link TradeRepository} on tables {@code trade} and {@code
  * trade_event}. Why the tables exist is documented on {@link ManagedTrade} and {@link TradeEvent}.
+ *
+ * <p>Column {@code trade.venue} (Flyway V62, ADR-0109) records which Delta account, testnet or
+ * real, a trade was sent to. It is stamped on insert from the account in use, and never changes.
+ *
+ * <p>Column {@code trade.price_shift} (Flyway V65, ADR-0113) records how far a testnet trade's
+ * prices were moved from the real market's when it was sent.
  */
 @Repository
 public class JdbcTradeRepository implements TradeRepository {
@@ -30,12 +44,32 @@ public class JdbcTradeRepository implements TradeRepository {
       TradeStatus.LIVE.stream().map(s -> "'" + s.name() + "'").reduce((a, b) -> a + "," + b).get();
 
   private final JdbcClient jdbc;
+  private final ObjectProvider<ExchangeVenueSource> venues;
 
   /**
+   * @param jdbc client bound to the application data source
+   * @param venues which Delta account is in use (looked up lazily: it reads this repository)
+   */
+  @Autowired
+  public JdbcTradeRepository(JdbcClient jdbc, ObjectProvider<ExchangeVenueSource> venues) {
+    this.jdbc = jdbc;
+    this.venues = venues;
+  }
+
+  /**
+   * Testnet-only constructor for tests.
+   *
    * @param jdbc client bound to the application data source
    */
   public JdbcTradeRepository(JdbcClient jdbc) {
     this.jdbc = jdbc;
+    this.venues = null;
+  }
+
+  /** The account in use now; the testnet when nothing decides. */
+  private ExchangeVenue venueNow() {
+    ExchangeVenueSource source = venues == null ? null : venues.getIfAvailable();
+    return source == null ? ExchangeVenue.TESTNET : source.current();
   }
 
   /** {@inheritDoc} */
@@ -44,9 +78,11 @@ public class JdbcTradeRepository implements TradeRepository {
     return jdbc.sql(
             "INSERT INTO trade (pre_trade_check_id, decision_id, user_id, symbol, direction,"
                 + " status, client_order_id, contracts, planned_entry, stop_price,"
-                + " take_profit_price, risk_pct, note, entry_expires_at, created_at, updated_at)"
+                + " take_profit_price, risk_pct, note, entry_expires_at, created_at, updated_at,"
+                + " venue)"
                 + " VALUES (:check, :decision, :user, :symbol, :direction, :status, :cid,"
-                + " :contracts, :entry, :stop, :tp, :risk, :note, :expires, :created, :updated)"
+                + " :contracts, :entry, :stop, :tp, :risk, :note, :expires, :created, :updated,"
+                + " :venue)"
                 + " ON CONFLICT (pre_trade_check_id) DO NOTHING RETURNING id")
         .param("check", t.preTradeCheckId())
         .param("decision", t.decisionId())
@@ -64,9 +100,53 @@ public class JdbcTradeRepository implements TradeRepository {
         .param("expires", utc(t.entryExpiresAt()))
         .param("created", utc(t.createdAt()))
         .param("updated", utc(t.updatedAt()))
+        .param("venue", venueNow().name())
         .query(Long.class)
         .optional()
         .map(t::withId);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public ExchangeVenue venueOf(long tradeId) {
+    return jdbc.sql("SELECT venue FROM trade WHERE id = :id")
+        .param("id", tradeId)
+        .query(String.class)
+        .optional()
+        .map(ExchangeVenue::valueOf)
+        .orElse(ExchangeVenue.TESTNET);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Map<Long, ExchangeVenue> venuesOf(Collection<Long> tradeIds) {
+    Map<Long, ExchangeVenue> out = new HashMap<>();
+    if (tradeIds.isEmpty()) {
+      return out;
+    }
+    jdbc.sql("SELECT id, venue FROM trade WHERE id IN (:ids)")
+        .param("ids", List.copyOf(tradeIds))
+        .query((rs, n) -> out.put(rs.getLong("id"), ExchangeVenue.valueOf(rs.getString("venue"))))
+        .list();
+    return out;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void recordPriceShift(long tradeId, BigDecimal shift) {
+    jdbc.sql("UPDATE trade SET price_shift = :shift WHERE id = :id")
+        .param("shift", shift)
+        .param("id", tradeId)
+        .update();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<BigDecimal> priceShiftOf(long tradeId) {
+    return jdbc.sql("SELECT price_shift FROM trade WHERE id = :id AND price_shift IS NOT NULL")
+        .param("id", tradeId)
+        .query(BigDecimal.class)
+        .optional();
   }
 
   /** {@inheritDoc} */

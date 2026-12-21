@@ -1,4 +1,6 @@
 -- One check per row before aggregation. No account identifiers in output.
+-- As of :'until': checks, fills and closes recorded later are left out, so a past window is not
+-- coloured by what happened after it.
 BEGIN READ ONLY;
 WITH sources AS (
  SELECT DISTINCT f.decision_id, a.decided_at, f.symbol
@@ -15,15 +17,18 @@ WITH sources AS (
  SELECT l.route,c.trading_mode,c.id,c.allowed,l.decided_at,c.checked_at,
  CASE WHEN c.allowed THEN min(coalesce(t.opened_at,s.activated_at)) END AS filled,
  bool_or(coalesce(t.status,s.status)='EXPIRED') expired,
- max(s.result_r) FILTER(WHERE c.allowed AND s.activated_at>=c.checked_at AND s.closed_at IS NOT NULL
+ max(s.result_r) FILTER(WHERE c.allowed AND s.activated_at>=c.checked_at
+ AND s.closed_at<:'until'::timestamptz
  AND s.status IN ('STOPPED','TARGET_HIT','TIMED_OUT')) paper_r,
- sum(t.pnl) FILTER(WHERE t.status='CLOSED') pnl
+ sum(t.pnl) FILTER(WHERE t.status='CLOSED' AND t.closed_at<:'until'::timestamptz) pnl
  FROM links l JOIN pre_trade_check c ON c.decision_id=l.decision_id
  LEFT JOIN trade t ON t.pre_trade_check_id=c.id AND t.user_id=c.user_id
  AND c.trading_mode='EXCHANGE' AND t.symbol=l.symbol
+ AND (t.opened_at IS NULL OR t.opened_at<:'until'::timestamptz)
  LEFT JOIN signal s ON c.trading_mode='PAPER' AND s.analysis_run_id=c.decision_id
  AND s.symbol=l.symbol AND s.timeframe='5m'
- WHERE c.user_id=:'account'
+ AND (s.activated_at IS NULL OR s.activated_at<:'until'::timestamptz)
+ WHERE c.user_id=:'account' AND c.checked_at<:'until'::timestamptz
  GROUP BY l.route,c.trading_mode,c.id,c.allowed,l.decided_at,c.checked_at
 )
 SELECT route,trading_mode,CASE WHEN NOT allowed THEN 'blocked' WHEN filled IS NULL THEN

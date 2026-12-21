@@ -8,7 +8,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
-/** Per-invocation metadata. Never retains a prompt, response, exception or user identifier. */
+/**
+ * Timing and result codes of one AI judgment (the stronger model's try, then the usual model's),
+ * logged as one {@code AI_READ_V1} line. Never retains a prompt, response, exception or user
+ * identifier; unknown failure codes are logged as OTHER.
+ */
 final class JudgeTrace {
   private static final Pattern SYMBOL = Pattern.compile("[A-Z0-9_-]{1,32}");
   private static final Set<String> CODES =
@@ -28,6 +32,13 @@ final class JudgeTrace {
   private long strongMs;
   private long standardMs;
 
+  /**
+   * Runs one model call and records its result code and duration.
+   *
+   * @param useStrong whether this is the stronger model's try
+   * @param send the call
+   * @return the call's result, unchanged
+   */
   JudgeResult attempt(boolean useStrong, Supplier<JudgeResult> send) {
     long before = System.nanoTime();
     JudgeResult result = send.get();
@@ -42,6 +53,7 @@ final class JudgeTrace {
     return result;
   }
 
+  /** JUDGED, a known failure code, or OTHER. */
   private static String code(JudgeResult result) {
     if (result instanceof JudgeResult.Judged) return "JUDGED";
     if (result instanceof JudgeResult.Unavailable u && u.code() != null && CODES.contains(u.code()))
@@ -49,6 +61,14 @@ final class JudgeTrace {
     return "OTHER";
   }
 
+  /**
+   * The log line: a random id, instrument, candle, route, each try's code and time, the outcome and
+   * the total time.
+   *
+   * @param request what was judged
+   * @param result the final result
+   * @return one line, safe to log
+   */
   String summary(SetupRequest request, JudgeResult result) {
     String symbol = SYMBOL.matcher(request.symbol()).matches() ? request.symbol() : "UNKNOWN";
     return "AI_READ_V1 id="

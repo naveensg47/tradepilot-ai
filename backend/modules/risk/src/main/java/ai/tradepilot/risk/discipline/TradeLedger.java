@@ -52,6 +52,21 @@ public interface TradeLedger {
   }
 
   /**
+   * Realised profit of each trade closed since {@code since}, in the order they closed, for the
+   * drawdown brake (ADR-0110). Like {@link #realizedPnlSince}, a ledger that covers paper and real
+   * trades counts only the account's current mode.
+   *
+   * <p>The default is none, so a ledger that cannot order its trades never starts Recovery mode.
+   *
+   * @param userId account owner
+   * @param since lower bound, typically {@link DrawdownBrake#LOOKBACK} ago
+   * @return profit per trade, oldest first
+   */
+  default List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
+    return List.of();
+  }
+
+  /**
    * Number of trades entered since {@code since}.
    *
    * @param userId account owner

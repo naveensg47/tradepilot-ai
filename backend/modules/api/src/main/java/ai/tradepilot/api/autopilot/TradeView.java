@@ -1,6 +1,7 @@
 package ai.tradepilot.api.autopilot;
 
 import ai.tradepilot.api.market.Decimals;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.risk.quality.SetupGrade;
@@ -36,6 +37,7 @@ import java.time.Instant;
  * @param setupGrade A_PLUS (full per-trade risk) or STANDARD (the configured share of it,
  *     ADR-0064); the size actually used is {@code riskPct}, never implied by the grade. Null when
  *     not graded (grading off, IR-08) and for trades made before setup grades
+ * @param venue Delta account the order went to: TESTNET (demo money) or LIVE (real money, ADR-0109)
  */
 public record TradeView(
     long id,
@@ -61,7 +63,8 @@ public record TradeView(
     Instant openedAt,
     Instant closedAt,
     PlanView plan,
-    String setupGrade) {
+    String setupGrade,
+    String venue) {
 
   /**
    * Converts a stored trade the manager has no state for.
@@ -70,7 +73,7 @@ public record TradeView(
    * @return the view without a plan
    */
   static TradeView from(ManagedTrade t) {
-    return from(t, null, null);
+    return from(t, null, null, ExchangeVenue.TESTNET);
   }
 
   /**
@@ -79,9 +82,10 @@ public record TradeView(
    * @param t the trade
    * @param m the manager's state, {@code null} when it has none
    * @param grade the setup grade the trade was sized by, {@code null} when unknown
+   * @param venue the Delta account it went to
    * @return the view
    */
-  static TradeView from(ManagedTrade t, TradeManagement m, SetupGrade grade) {
+  static TradeView from(ManagedTrade t, TradeManagement m, SetupGrade grade, ExchangeVenue venue) {
     return new TradeView(
         t.id(),
         t.decisionId(),
@@ -106,7 +110,8 @@ public record TradeView(
         t.openedAt(),
         t.closedAt(),
         m == null ? null : PlanView.from(m),
-        grade == null ? null : grade.name());
+        grade == null ? null : grade.name(),
+        (venue == null ? ExchangeVenue.TESTNET : venue).name());
   }
 
   /**

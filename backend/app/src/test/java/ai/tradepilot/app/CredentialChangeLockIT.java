@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.execution.autopilot.TradingAccountRepository;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingMode;
@@ -68,9 +69,9 @@ class CredentialChangeLockIT {
   void keyChangesFreelyOnPaper() {
     keys.saveIfMutable(key("aaaa"));
 
-    assertThat(keys.find(OWNER_ID))
+    assertThat(keys.find(OWNER_ID, ExchangeVenue.TESTNET))
         .hasValueSatisfying(k -> assertThat(k.keyHint()).isEqualTo("aaaa"));
-    assertThat(keys.deleteIfMutable(OWNER_ID)).isTrue();
+    assertThat(keys.deleteIfMutable(OWNER_ID, ExchangeVenue.TESTNET)).isTrue();
   }
 
   /**
@@ -102,9 +103,9 @@ class CredentialChangeLockIT {
     assertThatThrownBy(() -> rotate.get(10, TimeUnit.SECONDS))
         .isInstanceOf(ExecutionException.class)
         .hasCauseInstanceOf(ExchangeKeyException.class);
-    assertThat(keys.find(OWNER_ID))
+    assertThat(keys.find(OWNER_ID, ExchangeVenue.TESTNET))
         .hasValueSatisfying(k -> assertThat(k.keyHint()).isEqualTo("aaaa"));
-    assertThatThrownBy(() -> keys.deleteIfMutable(OWNER_ID))
+    assertThatThrownBy(() -> keys.deleteIfMutable(OWNER_ID, ExchangeVenue.TESTNET))
         .isInstanceOf(ExchangeKeyException.class);
   }
 
@@ -130,14 +131,19 @@ class CredentialChangeLockIT {
     release.countDown();
     rotate.get(10, TimeUnit.SECONDS);
     assertThat(toExchange.get(10, TimeUnit.SECONDS)).isEqualTo(TradingMode.EXCHANGE);
-    assertThat(keys.find(OWNER_ID))
+    assertThat(keys.find(OWNER_ID, ExchangeVenue.TESTNET))
         .hasValueSatisfying(k -> assertThat(k.keyHint()).isEqualTo("cccc"));
   }
 
   /** A synthetic key row for the owner; the ciphers are placeholders, never decrypted here. */
   private static ExchangeKey key(String hint) {
     return new ExchangeKey(
-        OWNER_ID, "synthetic-key-" + hint, "synthetic-secret", hint, Instant.now());
+        OWNER_ID,
+        ExchangeVenue.TESTNET,
+        "synthetic-key-" + hint,
+        "synthetic-secret",
+        hint,
+        Instant.now());
   }
 
   /** Waits for the latch, failing the step if it never opens. */

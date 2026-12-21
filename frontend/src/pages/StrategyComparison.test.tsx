@@ -90,7 +90,7 @@ it('keeps matched timing distinct from overall net and follows filters', () => {
   render(<StrategyComparison />)
   expect(screen.getByText(/68 matched · 0 excluded/)).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Instrument'), { target: { value: 'XAUTUSD' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Challenger' }))
+  fireEvent.click(screen.getByRole('button', { name: 'New rule' }))
   expect(screen.getByText(/63 matched · 1 excluded/)).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Cost scenario'), { target: { value: '1.5' } })
   expect(screen.getByText(/61 matched · 1 excluded/)).toBeInTheDocument()

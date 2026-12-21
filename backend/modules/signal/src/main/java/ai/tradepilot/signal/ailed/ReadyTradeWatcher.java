@@ -1,8 +1,6 @@
 package ai.tradepilot.signal.ailed;
 
-import ai.tradepilot.common.domain.Ticker;
-import ai.tradepilot.marketdata.live.TickerUpdatedEvent;
-import java.math.BigDecimal;
+import ai.tradepilot.marketdata.live.RealMarketPriceEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -10,6 +8,10 @@ import org.springframework.stereotype.Component;
  * Watches every live price for the ready trades (ADR-0039) and hands a trade whose trigger traded
  * to {@link ReadyTradeFirer} on its own thread. Runs many times a second, so it only looks the
  * instrument up in the in-memory book.
+ *
+ * <p>Triggers are judged on the real market's price (ADR-0113), the market the AI planned on. On
+ * the testnet that comes from a second socket; the testnet's price stands in only while that socket
+ * is silent. Before ADR-0113 the testnet's price fired entries the real market never reached.
  */
 @Component
 public class ReadyTradeWatcher {
@@ -32,14 +34,13 @@ public class ReadyTradeWatcher {
    * @param event the price update
    */
   @EventListener
-  public void onTicker(TickerUpdatedEvent event) {
-    Ticker t = event.ticker();
-    BigDecimal price = t.markPrice() != null ? t.markPrice() : t.lastPrice();
-    if (t.symbol() == null || price == null) {
+  public void onPrice(RealMarketPriceEvent event) {
+    if (event.symbol() == null || event.price() == null) {
       return;
     }
-    for (ArmedTrade fired : book.onPrice(t.symbol(), price.doubleValue())) {
-      firer.fireAsync(fired, price.doubleValue());
+    double price = event.price().doubleValue();
+    for (ArmedTrade fired : book.onPrice(event.symbol(), price)) {
+      firer.fireAsync(fired, price);
     }
   }
 }

@@ -57,6 +57,24 @@ class CandleQueryServiceTest {
   }
 
   @Test
+  void neverReturnsACandleThatOpensAfterNow() {
+    Instant to = Instant.parse("2026-12-07T10:21:00Z");
+    Instant from = to.minus(Duration.ofMinutes(3));
+    when(exchange.getCandles("BTCUSD", Timeframe.M1, from, to))
+        .thenReturn(
+            List.of(
+                candle(Timeframe.M1, NOW.minus(Duration.ofMinutes(1))),
+                candle(Timeframe.M1, NOW),
+                candle(Timeframe.M1, NOW.plus(Duration.ofMinutes(1)))));
+
+    List<Candle> bars = service.recent("BTCUSD", Timeframe.M1, 3);
+
+    assertThat(bars)
+        .extracting(Candle::openTime)
+        .containsExactly(NOW.minus(Duration.ofMinutes(1)), NOW);
+  }
+
+  @Test
   void rejectsUnknownSymbolsAndBadLimits() {
     assertThatThrownBy(() -> service.recent("ETHUSD", Timeframe.H1, 10))
         .isInstanceOf(IllegalArgumentException.class);

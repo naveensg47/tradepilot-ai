@@ -5,6 +5,7 @@
  */
 
 import type { SetupGrade } from '../lib/setupGrade'
+import type { Venue } from './venueApi'
 
 /** Discipline state of the account (HLD "Discipline states"). Only ACTIVE opens new trades. */
 export type DisciplineState =
@@ -63,6 +64,28 @@ export interface AutopilotStatus {
   sleep?: { asleep: boolean; until: string | null }
   /** Protect a good day (ADR-0072). Absent on older servers. */
   goodDay?: GoodDayStatus
+  /** The drawdown brake (ADR-0110); absent on older servers. */
+  recovery?: RecoveryStatus
+}
+
+/** The drawdown brake right now (ADR-0110). */
+export interface RecoveryStatus {
+  /** Whether the brake is on. */
+  on: boolean
+  /** Fall from the best balance, in percent, that starts Recovery mode; null when off. */
+  brakePct: number | null
+  /** Whether Recovery mode halves the risk per trade now. */
+  recovering: boolean
+  /** Best realised balance the fall is measured from; null when off. */
+  peak: number | null
+  /** Balance now; null when off. */
+  balance: number | null
+  /** How far the balance is below its best now, in percent; null when off. */
+  fallPct: number | null
+  /** Balance at which Recovery mode ends; null when not recovering. */
+  recoverAt: number | null
+  /** Risk per trade in force now, percent of balance. */
+  riskPct: number | null
 }
 
 /** Protect a good day right now (ADR-0072). */
@@ -280,6 +303,8 @@ export interface Trade {
   plan: TradePlan | null
   /** A_PLUS or STANDARD (ADR-0064); the size used is riskPct. Absent on older trades and when grading was off. */
   setupGrade?: SetupGrade | null
+  /** Delta account the order went to (ADR-0109); absent from older servers, which means TESTNET. */
+  venue?: Venue
 }
 
 /** POST /api/v1/autopilot/trades/{id}/close. */

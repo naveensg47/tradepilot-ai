@@ -29,6 +29,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -67,9 +68,56 @@ public class BracketOrderPlacer {
   private final Clock clock;
   private final ExchangeOwner owner;
   private final EntryGuard guard;
+  private final RealMarketFrame frame;
+  private final TradingCosts costs;
 
   /**
    * @param exchange the trading venue
+   * @param trades trade store and audit log
+   * @param sizer fixed-fractional position sizing
+   * @param wallet wallet balance
+   * @param prices newest live prices
+   * @param properties live-trading switch
+   * @param clock time source
+   * @param owner the account allowed to act on the exchange key (ADR-0068)
+   * @param guard keeps entries out while the kill switch acts (ADR-0069)
+   * @param frame the real market's prices and each testnet trade's shift (ADR-0113)
+   * @param costs fees and slippage counted in the size (ADR-0113)
+   */
+  @Autowired
+  public BracketOrderPlacer(
+      ExchangeGateway exchange,
+      ExchangeSyncStatus sync,
+      TradeRepository trades,
+      PositionSizer sizer,
+      WalletEquity wallet,
+      LivePriceBook prices,
+      TradingProperties properties,
+      Clock clock,
+      ExchangeOwner owner,
+      EntryGuard guard,
+      RealMarketFrame frame,
+      TradingCosts costs) {
+    this.frame = frame;
+    this.costs = costs;
+    this.guard = guard;
+    this.owner = owner;
+    this.exchange = exchange;
+    this.sync = sync;
+    this.trades = trades;
+    this.sizer = sizer;
+    this.wallet = wallet;
+    this.prices = prices;
+    this.properties = properties;
+    this.clock = clock;
+  }
+
+  /**
+   * Constructor without real-market prices or costs: every price is the exchange's, and sizes count
+   * the stop distance only, as before ADR-0113. For tests.
+   *
+   * @param exchange the trading venue
+   * @param sync reconciliation state
    * @param trades trade store and audit log
    * @param sizer fixed-fractional position sizing
    * @param wallet wallet balance
@@ -90,16 +138,19 @@ public class BracketOrderPlacer {
       Clock clock,
       ExchangeOwner owner,
       EntryGuard guard) {
-    this.guard = guard;
-    this.owner = owner;
-    this.exchange = exchange;
-    this.sync = sync;
-    this.trades = trades;
-    this.sizer = sizer;
-    this.wallet = wallet;
-    this.prices = prices;
-    this.properties = properties;
-    this.clock = clock;
+    this(
+        exchange,
+        sync,
+        trades,
+        sizer,
+        wallet,
+        prices,
+        properties,
+        clock,
+        owner,
+        guard,
+        RealMarketFrame.exchangeOnly(prices, trades),
+        TradingCosts.none());
   }
 
   /**
@@ -234,12 +285,20 @@ public class BracketOrderPlacer {
     if (alignment.problem() != null) {
       return Optional.of(reject(saved.get(), alignment.problem()));
     }
+    if (exchange.isTestnet() && frame.enabled()) {
+      // Judged on the real market from here on (ADR-0113): stops and targets keep this shift.
+      frame.record(saved.get().id(), shift);
+    }
     if (shift.signum() != 0) {
       trades.appendEvent(
           saved.get().id(),
           TradeEventType.PRICE_ALIGNED,
-          "Plan moved by %s to the Delta testnet price (analysed on real-market candles)."
-              .formatted(shift.toPlainString()),
+          "Plan moved by %s to the Delta testnet price (analysed on %s)."
+              .formatted(
+                  shift.toPlainString(),
+                  alignment.fromLivePrice()
+                      ? "the real market's live price"
+                      : "real-market candles"),
           now);
     }
     return Optional.of(send(saved.get(), maxLeverage, fence));
@@ -256,16 +315,17 @@ public class BracketOrderPlacer {
    *     is skipped
    */
   Alignment align(Decision decision) {
-    if (!properties.alignToExchangePrice()
-        || !exchange.isTestnet()
-        || decision.closePrice() == null) {
-      return new Alignment(BigDecimal.ZERO, null);
+    if (!properties.alignToExchangePrice() || !exchange.isTestnet()) {
+      return new Alignment(BigDecimal.ZERO, null, false);
     }
     Optional<BigDecimal> live = prices.price(decision.symbol());
-    if (live.isEmpty()) {
-      return new Alignment(BigDecimal.ZERO, null);
+    // The real market's price now (ADR-0113) is the best reference; the analysed close can be
+    // minutes old. Without a fresh real price, the close stands in as before.
+    Optional<BigDecimal> realNow = frame.realPrice(decision.symbol());
+    if (live.isEmpty() || (realNow.isEmpty() && decision.closePrice() == null)) {
+      return new Alignment(BigDecimal.ZERO, null, false);
     }
-    BigDecimal close = decision.closePrice();
+    BigDecimal close = realNow.orElse(decision.closePrice());
     BigDecimal gap = live.get().subtract(close);
     BigDecimal gapPct =
         gap.abs().multiply(BigDecimal.valueOf(100)).divide(close, 4, RoundingMode.HALF_UP);
@@ -279,7 +339,8 @@ public class BracketOrderPlacer {
               .formatted(
                   live.get().toPlainString(),
                   gapPct.stripTrailingZeros().toPlainString(),
-                  close.toPlainString()));
+                  close.toPlainString()),
+          false);
     }
     BigDecimal shift = gap;
     try {
@@ -289,8 +350,13 @@ public class BracketOrderPlacer {
       log.warn(
           "{}: tick size unavailable, plan moved unrounded: {}", decision.symbol(), e.getMessage());
     }
-    log.info("{}: plan moved by {} to the testnet price {}", decision.symbol(), shift, live.get());
-    return new Alignment(shift, null);
+    log.info(
+        "{}: plan moved by {} to the testnet price {} (real market {})",
+        decision.symbol(),
+        shift,
+        live.get(),
+        close);
+    return new Alignment(shift, null, realNow.isPresent());
   }
 
   /**
@@ -298,8 +364,10 @@ public class BracketOrderPlacer {
    *
    * @param shift amount added to entry, stop and target
    * @param problem why the trade is skipped instead, or {@code null}
+   * @param fromLivePrice {@code true} when measured against the real market's live price, {@code
+   *     false} when against the analysed candle close
    */
-  record Alignment(BigDecimal shift, String problem) {}
+  record Alignment(BigDecimal shift, String problem, boolean fromLivePrice) {}
 
   /** Runs the last checks, sizes and sends the order, and records the outcome. */
   private ManagedTrade send(ManagedTrade trade, BigDecimal maxLeverage, EntryFence fence) {
@@ -320,6 +388,9 @@ public class BracketOrderPlacer {
       return reject(trade, "Could not read your Delta balance, so no order was sent.");
     }
     BigDecimal freeMargin = freeMargin(trade, equity, maxLeverage);
+    // Fees and the usual stop slippage come on top of the stop distance (ADR-0113), so they are
+    // part of the risk the size is worked out from: a stopped-out trade loses about the plan.
+    BigDecimal costPoints = costs.lossCostPoints(trade.symbol(), trade.plannedEntry());
     PositionSize size =
         sizer.size(
             trade.plannedEntry(),
@@ -328,7 +399,8 @@ public class BracketOrderPlacer {
             equity,
             trade.riskPct(),
             maxLeverage,
-            freeMargin);
+            freeMargin,
+            costPoints);
     Instant now = clock.instant();
     trade =
         trade.sized(size.contracts(), instrument.contractValue(), size.riskAmount(), equity, now);
@@ -347,6 +419,18 @@ public class BracketOrderPlacer {
       log.warn(
           "Trade {}: could not set leverage to {}x: {}", trade.id(), maxLeverage, e.getMessage());
     }
+    // A trade judged on the real market (ADR-0113) gets its exchange stop and take-profit a little
+    // further out: the app closes it at the real stop or target, and these only act as a backstop.
+    boolean judged = frame.judgedOnRealMarket(trade);
+    BigDecimal exchangeStop =
+        judged
+            ? frame.newOrderStop(trade.direction(), trade.stopPrice(), instrument.tickSize())
+            : trade.stopPrice();
+    BigDecimal exchangeTarget =
+        judged
+            ? frame.newOrderTarget(
+                trade.direction(), trade.takeProfitPrice(), instrument.tickSize())
+            : trade.takeProfitPrice();
     OrderRequest request =
         new OrderRequest(
             trade.symbol(),
@@ -355,14 +439,14 @@ public class BracketOrderPlacer {
             trade.contracts(),
             trade.plannedEntry(),
             trade.clientOrderId(),
-            trade.stopPrice(),
-            trade.takeProfitPrice(),
+            exchangeStop,
+            exchangeTarget,
             false);
     trades.update(trade);
     trades.appendEvent(
         trade.id(),
         TradeEventType.SENT,
-        "%s %d contracts of %s at %s, stop %s, target %s (%s%% risk of %s)"
+        "%s %d contracts of %s at %s, stop %s, target %s (%s%% risk of %s%s)%s"
             .formatted(
                 trade.direction() == Direction.LONG ? "Buy" : "Sell",
                 trade.contracts(),
@@ -371,7 +455,15 @@ public class BracketOrderPlacer {
                 trade.stopPrice().toPlainString(),
                 trade.takeProfitPrice().toPlainString(),
                 trade.riskPct().toPlainString(),
-                equity.toPlainString()),
+                equity.toPlainString(),
+                costPoints.signum() > 0
+                    ? ", counting about %s points of fees and slippage"
+                        .formatted(costPoints.setScale(2, RoundingMode.HALF_UP).toPlainString())
+                    : "",
+                judged
+                    ? ". Stop and target are watched on the real market; Delta's own sit at %s and %s as a backstop."
+                        .formatted(exchangeStop.toPlainString(), exchangeTarget.toPlainString())
+                    : ""),
         now);
     ExchangeOrder order;
     try {
@@ -437,6 +529,13 @@ public class BracketOrderPlacer {
     }
     if (!exchange.isTestnet() && !properties.liveEnabled()) {
       return Optional.of("Real-money trading is switched off, so no order was sent.");
+    }
+    if (trade.id() != null
+        && exchange.venue() != null
+        && trades.venueOf(trade.id()) != exchange.venue()) {
+      return Optional.of(
+          "The Delta account was switched while this trade was being prepared, so no order was"
+              + " sent.");
     }
     Optional<BigDecimal> price = prices.price(trade.symbol());
     if (price.isPresent()) {

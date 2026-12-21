@@ -1,5 +1,5 @@
 import { getAuthJson, requestJson } from './http'
-import type { AlertSettings } from './alertsTypes'
+import type { AlertSettings, DeliveryHealth } from './alertsTypes'
 
 const ALERTS_API = '/api/v1/alerts'
 
@@ -24,4 +24,12 @@ export function updateAlertSettings(values: Record<string, boolean>): Promise<Al
 /** Sends a test message to the trader's Telegram, whatever the switches say. */
 export function sendTestAlert(): Promise<{ sent: boolean }> {
   return requestJson<{ sent: boolean }>(`${ALERTS_API}/test`, { method: 'POST', auth: true })
+}
+
+/**
+ * How Telegram delivery has gone since the server started (U15). Only the alert account may read
+ * it; others get 403. Older servers answer 404.
+ */
+export function fetchAlertDelivery(): Promise<DeliveryHealth> {
+  return getAuthJson<DeliveryHealth>(`${ALERTS_API}/delivery`)
 }

@@ -1,5 +1,6 @@
 package ai.tradepilot.user.web;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.user.keys.ExchangeKeyException;
 import ai.tradepilot.user.keys.ExchangeKeyService;
 import jakarta.validation.Valid;
@@ -20,11 +21,15 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Settings › Exchange: the Delta API key, saved encrypted (ADR-0057). Responses never contain the
  * key or secret, only the last four characters of the key.
+ *
+ * <p>Each call takes {@code ?venue=TESTNET} (default) or {@code ?venue=LIVE}: the testnet and the
+ * real Delta account each have their own key (ADR-0109).
  */
 @RestController
 @RequestMapping("/api/v1/settings/exchange-key")
@@ -61,37 +66,46 @@ public class ExchangeKeyController {
    * What is saved and where the key in use comes from.
    *
    * @param jwt the verified access token
+   * @param venue the testnet or the real account
    * @return the state
    */
   @GetMapping
-  public ExchangeKeyService.Status status(@AuthenticationPrincipal Jwt jwt) {
-    return keys.status(userId(jwt));
+  public ExchangeKeyService.Status status(
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(defaultValue = "TESTNET") ExchangeVenue venue) {
+    return keys.status(userId(jwt), venue);
   }
 
   /**
    * Saves the key and checks it with Delta.
    *
    * @param jwt the verified access token
+   * @param venue the testnet or the real account
    * @param request key and secret
    * @return the new state and Delta's answer; never cached
    */
   @PutMapping
   public ResponseEntity<ExchangeKeyService.SaveResult> save(
-      @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody SaveKeyRequest request) {
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(defaultValue = "TESTNET") ExchangeVenue venue,
+      @Valid @RequestBody SaveKeyRequest request) {
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
-        .body(keys.save(userId(jwt), request.apiKey(), request.apiSecret()));
+        .body(keys.save(userId(jwt), venue, request.apiKey(), request.apiSecret()));
   }
 
   /**
    * Removes the saved key; signing falls back to {@code .env}.
    *
    * @param jwt the verified access token
+   * @param venue the testnet or the real account
    * @return the new state
    */
   @DeleteMapping
-  public ExchangeKeyService.Status remove(@AuthenticationPrincipal Jwt jwt) {
-    return keys.remove(userId(jwt));
+  public ExchangeKeyService.Status remove(
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestParam(defaultValue = "TESTNET") ExchangeVenue venue) {
+    return keys.remove(userId(jwt), venue);
   }
 
   /**

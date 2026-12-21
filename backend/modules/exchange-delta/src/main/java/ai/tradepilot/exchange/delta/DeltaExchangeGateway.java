@@ -11,6 +11,7 @@ import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.common.exchange.ExchangeRejectedException;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.exchange.delta.dto.DeltaCancelOrderBody;
 import ai.tradepilot.exchange.delta.dto.DeltaCandleDto;
 import ai.tradepilot.exchange.delta.dto.DeltaEditStopBody;
@@ -34,13 +35,18 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
  * {@link ExchangeGateway} adapter for Delta Exchange India (Adapter pattern).
  *
  * <p>Market data endpoints are public; order endpoints are signed. Contract specifications are
- * cached per symbol because they rarely change and every order needs the product id.
+ * cached per account and symbol because they rarely change and every order needs the product id,
+ * which differs between the testnet and the real exchange.
+ *
+ * <p>Every call goes to the Delta account chosen in the app, the testnet or the real account
+ * (ADR-0109).
  */
 @Component
 public class DeltaExchangeGateway implements ExchangeGateway {
@@ -60,15 +66,30 @@ public class DeltaExchangeGateway implements ExchangeGateway {
 
   private final DeltaRestClient client;
   private final DeltaProperties properties;
+  private final DeltaVenue venue;
   private final Map<String, Instrument> instrumentCache = new ConcurrentHashMap<>();
 
   /**
+   * Single-account constructor for tests and smoke tests: always the host in {@code properties}.
+   *
    * @param client low-level REST client
    * @param properties adapter configuration
    */
   public DeltaExchangeGateway(DeltaRestClient client, DeltaProperties properties) {
+    this(client, properties, null);
+  }
+
+  /**
+   * @param client low-level REST client
+   * @param properties adapter configuration
+   * @param venue which account is in use, and its host (ADR-0109); null for one fixed host
+   */
+  @Autowired
+  public DeltaExchangeGateway(
+      DeltaRestClient client, DeltaProperties properties, DeltaVenue venue) {
     this.client = client;
     this.properties = properties;
+    this.venue = venue;
   }
 
   /** {@inheritDoc} */
@@ -81,12 +102,17 @@ public class DeltaExchangeGateway implements ExchangeGateway {
   @Override
   public Instrument getInstrument(String symbol) {
     String checked = requireValidSymbol(symbol);
+    ExchangeVenue target = client.venue();
     return instrumentCache.computeIfAbsent(
-        checked,
+        target + ":" + checked,
         key -> {
           DeltaProductDto dto =
               client.get(
-                  "/v2/products/" + key, Map.of(), false, client.typeOf(DeltaProductDto.class));
+                  target,
+                  "/v2/products/" + checked,
+                  Map.of(),
+                  false,
+                  client.typeOf(DeltaProductDto.class));
           Instrument instrument = DeltaMapper.toInstrument(dto);
           log.info(
               "Loaded instrument {} (id={}, tick={}, tradable={})",
@@ -318,14 +344,25 @@ public class DeltaExchangeGateway implements ExchangeGateway {
   /** {@inheritDoc} Signed {@code GET /v2/wallet/balances}, picking the asset's row. */
   @Override
   public BigDecimal getBalance(String asset) {
+    return getBalance(client.venue(), asset);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Signed with that account's own key, on that account's host.
+   */
+  @Override
+  public BigDecimal getBalance(ExchangeVenue target, String asset) {
     List<DeltaWalletDto> rows =
-        client.get("/v2/wallet/balances", Map.of(), true, client.listOf(DeltaWalletDto.class));
+        client.get(
+            target, "/v2/wallet/balances", Map.of(), true, client.listOf(DeltaWalletDto.class));
     BigDecimal balance = DeltaMapper.balanceOf(rows, asset);
     if (balance == null) {
       throw new ExchangeException(
           "No " + asset + " balance in the Delta wallet", "asset_not_in_wallet", false, null);
     }
-    log.debug("Delta {} balance: {}", asset, balance.toPlainString());
+    log.debug("Delta {} {} balance: {}", target, asset, balance.toPlainString());
     return balance;
   }
 
@@ -347,9 +384,31 @@ public class DeltaExchangeGateway implements ExchangeGateway {
     return client.canSign();
   }
 
-  /** {@inheritDoc} Delta's test hosts all carry "testnet" in their name. */
+  /** {@inheritDoc} Signs for the given account only when that account has a key. */
+  @Override
+  public boolean tradingConfigured(ExchangeVenue target) {
+    return client.canSign(target);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>The account chosen in the app (ADR-0109).
+   */
+  @Override
+  public ExchangeVenue venue() {
+    return client.venue();
+  }
+
+  /**
+   * {@inheritDoc} Delta's test hosts all carry "testnet" in their name. Read from the host of the
+   * account in use, so a testnet setting that points at a real host still counts as real money.
+   */
   @Override
   public boolean isTestnet() {
+    if (venue != null) {
+      return venue.isTestHost(client.venue());
+    }
     String host = properties.baseUrl().getHost();
     return host != null && host.contains("testnet");
   }

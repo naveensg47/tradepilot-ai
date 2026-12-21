@@ -51,6 +51,11 @@ export interface CandleChartProps {
   title?: string
   /** How many of the newest candles are in view when a chart opens; older ones are a scroll away. */
   visibleBars?: number
+  /**
+   * When set, a click on the chart gives the price under the pointer here instead of selecting a
+   * candle, for drawing your own level (ADR-0111).
+   */
+  onPickPrice?: (price: number) => void
 }
 
 const UP = '#10b981'
@@ -65,6 +70,7 @@ const LEVEL_STYLE = {
   key: { color: '#64748b', lineWidth: 1, lineStyle: LineStyle.Dotted },
   readyLong: { color: UP, lineWidth: 1, lineStyle: LineStyle.LargeDashed },
   readyShort: { color: DOWN, lineWidth: 1, lineStyle: LineStyle.LargeDashed },
+  mine: { color: '#f59e0b', lineWidth: 2, lineStyle: LineStyle.Dashed },
 } as const
 /** A line counts as hovered when the pointer is this many pixels from it. */
 const HOVER_PX = 6
@@ -108,11 +114,16 @@ export function CandleChart({
   heightClass = 'h-[clamp(26rem,62vh,44rem)]',
   title,
   visibleBars = 120,
+  onPickPrice,
 }: CandleChartProps) {
   const inspect = useRef(onInspect)
   useEffect(() => {
     inspect.current = onInspect
   }, [onInspect])
+  const pick = useRef(onPickPrice)
+  useEffect(() => {
+    pick.current = onPickPrice
+  }, [onPickPrice])
   const containerRef = useRef<HTMLDivElement>(null)
   const chartRef = useRef<IChartApi | null>(null)
   const candlesRef = useRef<ISeriesApi<'Candlestick'> | null>(null)
@@ -214,6 +225,11 @@ export function CandleChart({
       })
     }
     const click = (p: MouseEventParams<Time>) => {
+      if (pick.current && p.point && candlesRef.current) {
+        const price = candlesRef.current.coordinateToPrice(p.point.y)
+        if (price != null) pick.current(price)
+        return
+      }
       if (
         p.point &&
         typeof p.time === 'number' &&
@@ -392,7 +408,11 @@ export function CandleChart({
         </nav>
       )}
       <div className={`relative ${heightClass} w-full`}>
-        <div ref={containerRef} className="h-full w-full" data-testid="candle-chart" />
+        <div
+          ref={containerRef}
+          className={`h-full w-full ${onPickPrice ? 'cursor-crosshair' : ''}`}
+          data-testid="candle-chart"
+        />
         <OhlcLegend title={title} bar={shown} decimals={decimals} marker={hover?.marker ?? null} />
         {hover?.line && <LineNote hovered={hover.line} />}
       </div>

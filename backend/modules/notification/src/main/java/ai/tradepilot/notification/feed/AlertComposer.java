@@ -141,10 +141,18 @@ public class AlertComposer {
               "🛑 Kill switch pressed. Open trades are being closed and the autopilot is stopped."
                   + "\nPress Resume in the app to trade again from the next daily reset."));
     }
+    String detail = step.detail() == null || step.detail().isBlank() ? "" : step.detail().trim();
+    if ("RECOVERY_MODE_ON".equals(step.type())) {
+      // ADR-0110: the brake changes size, not whether trades happen.
+      return Optional.of(
+          new Alert(AlertType.DISCIPLINE, "🧯 Recovery mode on. " + detail + recoveryNote()));
+    }
+    if ("RECOVERY_MODE_OFF".equals(step.type())) {
+      return Optional.of(new Alert(AlertType.DISCIPLINE, "✅ Recovery mode off. " + detail));
+    }
     if (!"STATE_CHANGED".equals(step.type()) || step.reason() == null) {
       return Optional.empty();
     }
-    String detail = step.detail() == null || step.detail().isBlank() ? "" : step.detail().trim();
     return switch (step.reason()) {
       case "LOCKED_FOR_DAY" ->
           Optional.of(
@@ -163,6 +171,11 @@ public class AlertComposer {
               : Optional.empty();
       default -> Optional.empty();
     };
+  }
+
+  /** The line under "Recovery mode on": what changes and what does not. */
+  private static String recoveryNote() {
+    return "\nThe autopilot keeps trading, only smaller. Open trades are not changed.";
   }
 
   /**

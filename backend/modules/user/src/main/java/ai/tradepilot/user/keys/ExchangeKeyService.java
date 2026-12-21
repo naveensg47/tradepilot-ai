@@ -4,12 +4,15 @@ import ai.tradepilot.common.exchange.ApiKeyPair;
 import ai.tradepilot.common.exchange.ExchangeAuthException;
 import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.common.exchange.StoredApiKeys;
 import ai.tradepilot.user.auth.SecretCipher;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -28,6 +31,9 @@ import org.springframework.stereotype.Service;
  * <p>Saving checks the key with Delta straight away by reading the wallet balance, a read-only
  * call. If Delta refuses it, the previous key (or none) is put back, so a typo cannot stop the
  * autopilot. If Delta cannot be reached, the key is kept and the trader is told it is unchecked.
+ *
+ * <p>Each Delta account has its own key (ADR-0109): a demo key for the testnet, a live key for the
+ * real account. A key is checked on its own account, whichever account is in use.
  */
 @Service
 public class ExchangeKeyService implements StoredApiKeys {
@@ -63,6 +69,7 @@ public class ExchangeKeyService implements StoredApiKeys {
   /**
    * What Settings shows.
    *
+   * @param venue the Delta account this is about
    * @param available whether keys can be saved (the server has an encryption key)
    * @param saved whether this account has a key saved
    * @param keyHint last four characters of the saved key, or null
@@ -70,7 +77,12 @@ public class ExchangeKeyService implements StoredApiKeys {
    * @param source where the key in use comes from
    */
   public record Status(
-      boolean available, boolean saved, String keyHint, Instant savedAt, Source source) {}
+      ExchangeVenue venue,
+      boolean available,
+      boolean saved,
+      String keyHint,
+      Instant savedAt,
+      Source source) {}
 
   /**
    * Result of saving a key.
@@ -105,8 +117,8 @@ public class ExchangeKeyService implements StoredApiKeys {
   /** How long a loaded key is reused before the database is read again. */
   private static final Duration RELOAD_AFTER = Duration.ofMinutes(1);
 
-  /** Key in use; null means not loaded yet. Reset on every save and remove. */
-  private volatile Cached active;
+  /** Key in use per Delta account; absent means not loaded yet. Reset on every save and remove. */
+  private final Map<ExchangeVenue, Cached> active = new EnumMap<>(ExchangeVenue.class);
 
   /**
    * @param repository stored keys
@@ -126,23 +138,35 @@ public class ExchangeKeyService implements StoredApiKeys {
   }
 
   /**
-   * Returns what Settings shows for one account.
+   * Returns what Settings shows for one account's testnet key.
    *
    * @param userId account id
    * @return the state
    */
   public Status status(UUID userId) {
-    Optional<ExchangeKey> mine = repository.find(userId);
+    return status(userId, ExchangeVenue.TESTNET);
+  }
+
+  /**
+   * Returns what Settings shows for one account's key on one Delta account.
+   *
+   * @param userId account id
+   * @param venue the testnet or the real account
+   * @return the state
+   */
+  public Status status(UUID userId, ExchangeVenue venue) {
+    Optional<ExchangeKey> mine = repository.find(userId, venue);
     return new Status(
+        venue,
         cipher.available(),
         mine.isPresent(),
         mine.map(ExchangeKey::keyHint).orElse(null),
         mine.map(ExchangeKey::createdAt).orElse(null),
-        source());
+        source(venue));
   }
 
   /**
-   * Encrypts and saves the key, then checks it with Delta.
+   * Encrypts and saves the testnet key, then checks it with Delta.
    *
    * @param userId account id
    * @param apiKey API key as pasted
@@ -150,91 +174,138 @@ public class ExchangeKeyService implements StoredApiKeys {
    * @return the new state and what Delta said
    * @throws ExchangeKeyException when it cannot be stored or Delta refuses it
    */
-  public synchronized SaveResult save(UUID userId, String apiKey, String apiSecret) {
+  public SaveResult save(UUID userId, String apiKey, String apiSecret) {
+    return save(userId, ExchangeVenue.TESTNET, apiKey, apiSecret);
+  }
+
+  /**
+   * Encrypts and saves the key of one Delta account, then checks it with Delta on that account.
+   *
+   * @param userId account id
+   * @param venue the testnet or the real account
+   * @param apiKey API key as pasted
+   * @param apiSecret API secret as pasted
+   * @return the new state and what Delta said
+   * @throws ExchangeKeyException when it cannot be stored or Delta refuses it
+   */
+  public synchronized SaveResult save(
+      UUID userId, ExchangeVenue venue, String apiKey, String apiSecret) {
     if (!cipher.available()) {
       throw new ExchangeKeyException(
           ExchangeKeyException.Reason.UNAVAILABLE,
           "Saving keys is off: set TRADEPILOT_ENCRYPTION_KEY on the server first.");
     }
-    repository.requireMutable(userId);
+    repository.requireMutable(userId, venue);
     String key = clean(apiKey, "API key");
     String secret = clean(apiSecret, "API secret");
-    Optional<ExchangeKey> previous = repository.find(userId);
+    Optional<ExchangeKey> previous = repository.find(userId, venue);
     ExchangeKey row =
         new ExchangeKey(
             userId,
+            venue,
             cipher.encrypt(key.getBytes(StandardCharsets.UTF_8)),
             cipher.encrypt(secret.getBytes(StandardCharsets.UTF_8)),
             key.substring(key.length() - 4),
             clock.instant());
     repository.saveIfMutable(row);
-    active = null;
-    log.info("Exchange key ****{} saved for user {}", row.keyHint(), userId);
+    forget(venue);
+    log.info("Exchange key ****{} saved for user {} ({})", row.keyHint(), userId, venue);
 
-    if (!inUseBy(userId)) {
+    if (!inUseBy(userId, venue)) {
       return new SaveResult(
-          status(userId),
+          status(userId, venue),
           Check.NOT_CHECKED,
           "Saved. Only the designated exchange owner’s saved keys can be used.");
     }
-    Check check = tryKey(userId, previous);
+    Check check = tryKey(userId, venue, previous);
+    String where = venue == ExchangeVenue.LIVE ? "real account" : "testnet";
     String message =
         check == Check.ACCEPTED
-            ? "Delta accepted the key. The autopilot uses it from now on."
-            : "Saved, but Delta could not be reached to check it. It is used from now on.";
-    return new SaveResult(status(userId), check, message);
+            ? "Delta accepted the "
+                + where
+                + " key. It is used whenever the "
+                + where
+                + " is chosen."
+            : "Saved, but Delta could not be reached to check it. It is used whenever the "
+                + where
+                + " is chosen.";
+    return new SaveResult(status(userId, venue), check, message);
   }
 
   /**
-   * Removes the account's saved key; signing falls back to {@code .env}, if set there.
+   * Removes the account's saved testnet key; signing falls back to {@code .env}, if set there.
    *
    * @param userId account id
    * @return the new state
    */
-  public synchronized Status remove(UUID userId) {
-    if (repository.deleteIfMutable(userId)) {
-      log.info("Exchange key removed for user {}", userId);
+  public Status remove(UUID userId) {
+    return remove(userId, ExchangeVenue.TESTNET);
+  }
+
+  /**
+   * Removes the account's saved key of one Delta account; signing falls back to {@code .env}.
+   *
+   * @param userId account id
+   * @param venue the testnet or the real account
+   * @return the new state
+   */
+  public synchronized Status remove(UUID userId, ExchangeVenue venue) {
+    if (repository.deleteIfMutable(userId, venue)) {
+      log.info("Exchange key removed for user {} ({})", userId, venue);
     }
-    active = null;
-    return status(userId);
+    forget(venue);
+    return status(userId, venue);
   }
 
   /**
    * {@inheritDoc}
    *
-   * <p>The key of the account trading on the exchange (see {@link
-   * ExchangeKeyRepository#findActive()}). Decrypted once and kept in memory until the next save or
-   * remove, and for at most a minute, so switching which account trades on the exchange is picked
-   * up without a restart.
+   * <p>The exchange owner's key for that Delta account (see {@link
+   * ExchangeKeyRepository#findActive}). Decrypted once and kept in memory until the next save or
+   * remove, and for at most a minute, so a change is picked up without a restart.
    */
   @Override
-  public Optional<ApiKeyPair> active() {
-    return activeKey().map(ActiveKey::pair);
+  public Optional<ApiKeyPair> active(ExchangeVenue venue) {
+    return activeKey(venue).map(ActiveKey::pair);
   }
 
-  /** The key in use with its owner, loading it on first use. */
-  private synchronized Optional<ActiveKey> activeKey() {
-    Cached current = active;
+  /**
+   * The owner's testnet key, as {@link #active(ExchangeVenue)}.
+   *
+   * @return the decrypted key pair, or empty when none is stored
+   */
+  public Optional<ApiKeyPair> active() {
+    return active(ExchangeVenue.TESTNET);
+  }
+
+  /** The key in use on one Delta account with its owner, loading it on first use. */
+  private synchronized Optional<ActiveKey> activeKey(ExchangeVenue venue) {
+    Cached current = active.get(venue);
     Instant now = clock.instant();
     if (current == null || current.loadedAt().plus(RELOAD_AFTER).isBefore(now)) {
-      current = new Cached(load(), now);
-      active = current;
+      current = new Cached(load(venue), now);
+      active.put(venue, current);
     }
     return current.key();
   }
 
-  /** Whether the key in use is the one this account saved. */
-  private boolean inUseBy(UUID userId) {
-    return activeKey().map(k -> k.userId().equals(userId)).orElse(false);
+  /** Drops the loaded key of one Delta account, so the next use reads it again. */
+  private synchronized void forget(ExchangeVenue venue) {
+    active.remove(venue);
   }
 
-  /** Where the key in use comes from, as the adapter sees it. */
-  private Source source() {
-    if (active().isPresent()) {
+  /** Whether the key in use on that Delta account is the one this account saved. */
+  private boolean inUseBy(UUID userId, ExchangeVenue venue) {
+    return activeKey(venue).map(k -> k.userId().equals(userId)).orElse(false);
+  }
+
+  /** Where the key of one Delta account comes from, as the adapter sees it. */
+  private Source source(ExchangeVenue venue) {
+    if (active(venue).isPresent()) {
       return Source.SETTINGS;
     }
     ExchangeGateway gateway = exchange.getIfAvailable();
-    return gateway != null && gateway.tradingConfigured() ? Source.ENV : Source.NONE;
+    return gateway != null && gateway.tradingConfigured(venue) ? Source.ENV : Source.NONE;
   }
 
   /**
@@ -242,19 +313,22 @@ public class ExchangeKeyService implements StoredApiKeys {
    *
    * @return whether Delta accepted it or could not be asked
    */
-  private Check tryKey(UUID userId, Optional<ExchangeKey> previous) {
+  private Check tryKey(UUID userId, ExchangeVenue venue, Optional<ExchangeKey> previous) {
     ExchangeGateway gateway = exchange.getIfAvailable();
     if (gateway == null) {
       return Check.NOT_CHECKED;
     }
     try {
-      gateway.getBalance(CHECK_ASSET);
-      log.info("Delta accepted the new exchange key for user {}", userId);
+      gateway.getBalance(venue, CHECK_ASSET);
+      log.info("Delta accepted the new {} exchange key for user {}", venue, userId);
       return Check.ACCEPTED;
     } catch (ExchangeAuthException e) {
-      previous.ifPresentOrElse(repository::save, () -> repository.delete(userId));
-      active = null;
-      log.warn("Delta refused the new exchange key for user {}; previous key restored", userId);
+      previous.ifPresentOrElse(repository::save, () -> repository.delete(userId, venue));
+      forget(venue);
+      log.warn(
+          "Delta refused the new {} exchange key for user {}; previous key restored",
+          venue,
+          userId);
       throw new ExchangeKeyException(
           ExchangeKeyException.Reason.REFUSED,
           "Delta refused this key. Check you copied both parts, the key has trading permission,"
@@ -266,9 +340,9 @@ public class ExchangeKeyService implements StoredApiKeys {
     }
   }
 
-  /** Decrypts the newest saved key; empty when none, or when it cannot be decrypted. */
-  private Optional<ActiveKey> load() {
-    Optional<ExchangeKey> latest = repository.findActive();
+  /** Decrypts the owner's saved key of one Delta account; empty when none. */
+  private Optional<ActiveKey> load(ExchangeVenue venue) {
+    Optional<ExchangeKey> latest = repository.findActive(venue);
     if (latest.isEmpty()) {
       return Optional.empty();
     }

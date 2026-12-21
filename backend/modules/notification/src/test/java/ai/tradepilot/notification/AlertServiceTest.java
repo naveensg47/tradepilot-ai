@@ -104,6 +104,25 @@ class AlertServiceTest {
     assertThat(channel.sent).isEmpty();
   }
 
+  /** U15: delivery health counts sends, failures by kind, and charts replaced by text. */
+  @Test
+  void deliveryHealthCountsWhatHappened() {
+    assertThat(service.delivery().lastSentAt()).isNull();
+
+    channel.photoFailures.add(new AlertDeliveryException("photo refused", false));
+    service.deliver(new Alert(AlertType.TRADE_CLOSED, "closed").withChart(new byte[] {1}));
+    channel.photoFailures.add(new AlertDeliveryException("timeout", true));
+    Alert retried = new Alert(AlertType.TRADE_CLOSED, "again").withChart(new byte[] {1});
+    assertThatThrownBy(() -> service.deliver(retried)).isInstanceOf(AlertDeliveryException.class);
+
+    DeliveryHealth.Snapshot health = service.delivery();
+    assertThat(health.sent()).isEqualTo(1);
+    assertThat(health.chartFallbacks()).isEqualTo(1);
+    assertThat(health.failed()).isEqualTo(1);
+    assertThat(health.lastFailure()).isEqualTo(DeliveryHealth.Failure.UNREACHABLE);
+    assertThat(health.lastSentAt()).isEqualTo(Instant.parse("2026-12-14T00:00:00Z"));
+  }
+
   /** IR-06: a text over the caption limit goes as a short caption plus the full text once. */
   @Test
   void aLongTextGoesAsShortCaptionThenTheFullText() {

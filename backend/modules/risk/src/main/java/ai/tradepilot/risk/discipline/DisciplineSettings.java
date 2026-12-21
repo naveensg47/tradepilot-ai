@@ -113,4 +113,12 @@ public record DisciplineSettings(Map<DisciplineSetting, BigDecimal> values) {
   public boolean goodDayStops() {
     return get(DisciplineSetting.GOOD_DAY_STOP).signum() > 0;
   }
+
+  /**
+   * Fall from the best realised balance, in percent, at which Recovery mode starts (ADR-0110); 0
+   * when off.
+   */
+  public BigDecimal drawdownBrakePct() {
+    return get(DisciplineSetting.DRAWDOWN_BRAKE_PCT);
+  }
 }

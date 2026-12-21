@@ -11,6 +11,8 @@ import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.common.exchange.ExchangeOwner;
 import ai.tradepilot.common.exchange.ExchangeRejectedException;
 import ai.tradepilot.execution.autopilot.LivePriceBook;
+import ai.tradepilot.execution.autopilot.RealMarketFrame;
+import ai.tradepilot.execution.autopilot.TradingCosts;
 import ai.tradepilot.execution.trade.ExitReason;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeEventType;
@@ -35,6 +37,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -71,6 +74,12 @@ import org.springframework.stereotype.Service;
  * reconciliation. Every order is saved before it is sent and carries a client order id, so a lost
  * answer is looked up, never sent twice. Reconciliation still records the close itself, with the
  * fills, fees and reason.
+ *
+ * <p>A testnet trade is judged on the real market (ADR-0113): the price the loop works on is the
+ * real market's live price moved by the gap recorded at entry ({@link RealMarketFrame}), and the
+ * loop itself closes the trade at market when that price reaches the stop or the final target. The
+ * exchange's own stop and take-profit sit a little further out as a backstop for when this app is
+ * down. On the real account the exchange's price is the real market and nothing changes.
  */
 @Service
 public class TradeManager {
@@ -89,11 +98,12 @@ public class TradeManager {
   private final ExchangeGateway exchange;
   private final TradeRepository trades;
   private final TradeManagementRepository plans;
-  private final LivePriceBook prices;
   private final TradeLock lock;
   private final TradeManagerSettings settings;
   private final Clock clock;
   private final ExchangeOwner owner;
+  private final RealMarketFrame realMarket;
+  private final TradingCosts costs;
 
   /** Newest closed candle per instrument and candle size, applied by the loop (trailing stop). */
   private final Map<String, Candle> closedCandles = new ConcurrentHashMap<>();
@@ -126,11 +136,46 @@ public class TradeManager {
       TradeManagerSettings settings,
       Clock clock,
       ExchangeOwner owner) {
+    this(
+        exchange,
+        trades,
+        plans,
+        lock,
+        settings,
+        clock,
+        owner,
+        RealMarketFrame.exchangeOnly(prices, trades),
+        TradingCosts.none());
+  }
+
+  /**
+   * @param exchange the trading venue
+   * @param trades trade store and audit log
+   * @param plans the manager's state per trade
+   * @param lock lock shared with reconciliation
+   * @param settings the rules' numbers
+   * @param clock time source
+   * @param owner the account allowed to act on the exchange key (ADR-0068)
+   * @param realMarket the real market's price and each testnet trade's shift (ADR-0113)
+   * @param costs fees, for the break-even stop (ADR-0113)
+   */
+  @Autowired
+  public TradeManager(
+      ExchangeGateway exchange,
+      TradeRepository trades,
+      TradeManagementRepository plans,
+      TradeLock lock,
+      TradeManagerSettings settings,
+      Clock clock,
+      ExchangeOwner owner,
+      RealMarketFrame realMarket,
+      TradingCosts costs) {
+    this.realMarket = realMarket;
+    this.costs = costs;
     this.owner = owner;
     this.exchange = exchange;
     this.trades = trades;
     this.plans = plans;
-    this.prices = prices;
     this.lock = lock;
     this.settings = settings;
     this.clock = clock;
@@ -211,6 +256,7 @@ public class TradeManager {
     newSignals
         .entrySet()
         .removeIf(e -> open.stream().noneMatch(t -> t.symbol().equals(e.getKey())));
+    realMarket.retain(open.stream().map(ManagedTrade::id).toList());
   }
 
   /**
@@ -265,7 +311,7 @@ public class TradeManager {
       }
       return;
     }
-    Optional<BigDecimal> live = prices.price(t.symbol());
+    Optional<BigDecimal> live = realMarket.priceFor(t);
     if (live.isEmpty()) {
       return;
     }
@@ -276,6 +322,9 @@ public class TradeManager {
     if (best.compareTo(m.bestPrice()) != 0) {
       m = m.withBest(best, now);
       plans.save(m);
+    }
+    if (realMarket.judgedOnRealMarket(t) && exitOnRealMarket(t, m, price)) {
+      return;
     }
     if (m.plan().fixed()) {
       manageFixed(t, m, price, now);
@@ -318,6 +367,42 @@ public class TradeManager {
       return;
     }
     trail(t, m, price);
+  }
+
+  /**
+   * The stop and final target of a trade judged on the real market (ADR-0113): when the real
+   * market, moved by the trade's shift, reaches either, the trade is closed at market here. The
+   * exchange's own orders sit further out and only act as a backstop.
+   *
+   * @return {@code true} when a close was sent
+   */
+  private boolean exitOnRealMarket(ManagedTrade t, TradeManagement m, BigDecimal price) {
+    Direction dir = t.direction();
+    if (price.subtract(m.stopNow()).signum() * dir.sign() <= 0) {
+      ExitReason reason =
+          switch (m.stage()) {
+            case BREAK_EVEN -> ExitReason.BREAK_EVEN;
+            case TRAILING, SECURED -> ExitReason.TRAILING_STOP;
+            default -> ExitReason.STOP_LOSS;
+          };
+      exit(
+          t,
+          m,
+          reason,
+          "The real market reached the stop %s (at %s)."
+              .formatted(m.stopNow().toPlainString(), price.toPlainString()));
+      return true;
+    }
+    if (StopRules.reached(dir, price, t.takeProfitPrice())) {
+      exit(
+          t,
+          m,
+          ExitReason.TAKE_PROFIT,
+          "The real market reached the final target %s (at %s)."
+              .formatted(t.takeProfitPrice().toPlainString(), price.toPlainString()));
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -364,6 +449,22 @@ public class TradeManager {
   private void onTarget1(ManagedTrade t, TradeManagement m, BigDecimal price, Instant now) {
     m = m.withTarget1Hit(now);
     plans.save(m);
+    if (StopRules.reached(t.direction(), m.target1(), t.takeProfitPrice())) {
+      // Target 1 is the final target: the take-profit closes the whole trade, so a partial exit
+      // would race it and be refused (trade 49 on 2026-12-21, no_position_for_reduce_only).
+      trades.appendEvent(
+          t.id(),
+          TradeEventType.PARTIAL_EXIT,
+          "Target 1 (%s) is also the final target, so the whole trade closes there."
+              .formatted(m.target1().toPlainString()),
+          now);
+      log.info(
+          "Trade {} {}: target 1 {} is the final target; no partial exit",
+          t.id(),
+          t.symbol(),
+          m.target1());
+      return;
+    }
     trades.appendEvent(
         t.id(),
         TradeEventType.PARTIAL_EXIT,
@@ -493,8 +594,15 @@ public class TradeManager {
   private void moveToBreakEven(ManagedTrade t, TradeManagement m, BigDecimal price) {
     BigDecimal tick = tick(t.symbol());
     BigDecimal entry = t.entryPrice() != null ? t.entryPrice() : t.plannedEntry();
+    // The buffer past the entry pays at least the round-trip fees (ADR-0113), so a break-even exit
+    // does not lose money: on Bitcoin the fees (about 0.12%) are more than the 0.1% default buffer.
     BigDecimal stop =
-        StopRules.breakEven(t.direction(), entry, settings.breakEvenBufferPct(), tick);
+        StopRules.breakEven(
+            t.direction(),
+            entry,
+            settings.breakEvenBufferPct(),
+            costs.feePoints(t.symbol(), entry),
+            tick);
     if (!StopRules.tightens(t.direction(), m.stopNow(), stop, tick)) {
       plans.save(m.withStage(ManagementStage.BREAK_EVEN, clock.instant()));
       return;
@@ -523,7 +631,9 @@ public class TradeManager {
     }
     trailedCandle.put(t.id(), candle.openTime());
     Direction dir = t.direction();
-    BigDecimal extreme = dir == Direction.LONG ? candle.high() : candle.low();
+    // Candles are the real market's; a trade judged on it moves them by its shift (ADR-0113).
+    BigDecimal extreme =
+        realMarket.toExchange(t, dir == Direction.LONG ? candle.high() : candle.low());
     BigDecimal best = StopRules.better(dir, m.bestPrice(), extreme);
     if (best.compareTo(m.bestPrice()) != 0) {
       m = m.withBest(best, clock.instant());
@@ -543,6 +653,9 @@ public class TradeManager {
                 m.atr().multiply(settings.swingBufferAtr()),
                 tick)
             : null;
+    if (swingStop != null) {
+      swingStop = realMarket.toExchange(t, swingStop);
+    }
     BigDecimal stop;
     String what;
     if (swingStop == null) {
@@ -581,8 +694,11 @@ public class TradeManager {
       log.warn("Trade {} {}: no stop-loss order on Delta to move", t.id(), t.symbol());
       return;
     }
+    // A trade judged on the real market keeps Delta's stop a little further out (ADR-0113); the
+    // stop the loop watches is the one recorded below.
+    BigDecimal onExchange = realMarket.exchangeStop(t, stop, tick(t.symbol()));
     try {
-      exchange.editStopPrice(t.symbol(), stopOrder.get().exchangeOrderId(), stop);
+      exchange.editStopPrice(t.symbol(), stopOrder.get().exchangeOrderId(), onExchange);
     } catch (ExchangeRejectedException e) {
       log.warn(
           "Trade {}: Delta refused to move the stop to {}: {} ({})",
@@ -668,8 +784,8 @@ public class TradeManager {
       boolean second = m.pendingKind() == PendingKind.PARTIAL2;
       TradeManagement after = o.filledSize() > 0 ? applyPartial(t, m, o) : m.withoutPending(now);
       plans.save(after);
-      prices
-          .price(t.symbol())
+      realMarket
+          .priceFor(t)
           .ifPresent(p -> {
             if (second) {
               lockProfit(t, after, p);
