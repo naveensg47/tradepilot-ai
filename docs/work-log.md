@@ -23,28 +23,23 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0115 |
-| Flyway migration | V67 |
-
-_Checked against master acf6c4e on 2026-12-21. Latest ADR 0114 and migration V66 (claude/project-thread-af0pw8)._
 | ADR | 0116 |
 | Flyway migration | V67 |
 
-_Master e6396e2 has ADR 0113 and V65. PR #251 reserves ADR 0114 and V66. PR #250 reserves ADR 0115._
+_Checked against master 04cfb2b, through ADR 0115 and V66._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
 when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
 ## In progress
 
-Claude · claude/project-thread-af0pw8 · AI picks scalp, intraday or swing per trade; Trades page and chart by type · ADR-0114, V66 · open (PR #251).
-ChatGPT · backend/provider-reliability · request rejection and validation · ADR 0115, no migration · open (PR #250).
+ChatGPT · chore/integrated-effectiveness · combined #250–252 validation and corrections · no migration or ADR · in progress.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
-| 2026-12-21 | Claude | Testnet trades judged on the real market, costs in the size (ADR-0113, V65) | #245 |
+| 2026-12-21 | Claude and ChatGPT | Provider guards, per-trade styles and forward diagnostics (ADR 0114–0115, V66) | #250–252 |
 | 2026-12-21 | ChatGPT | Selection attribution, sealed study, preparation and adaptive replay | #246–#249 |
 | 2026-12-21 | Claude | Real market trade review, sizing and exits (ADR 0113, V65) | #245 |
 | 2026-12-21 | Claude | Last R18 screens, plain-language Evidence/Forward/Shadow, small chart sizes and alert delivery health (ADR-0112) | #238–#244 |
@@ -272,7 +267,3 @@ Local integration of #199–202 at c85943e3574598d31ea8f2b6e29e0168d1ac04ee from
 ### Fallback preparation and combined verification
 
 PRs #187–189 tested locally at 544bfdb5e660470c02acb82d2d0f05cd8bda68bc from master 92295e3f60748f4bc14fa3368e0c5dfe181d212e before this documentation update. Offline Gradle build reran 113 tasks. JUnit XML recorded 1,100 tests with no errors, failures or skips. Frontend check passed 318 tests and production build. Two Python AI diagnostics tests passed. The paired replay reproduced metrics, costs, delays, halfway, excursions, matched controls, direction, reclaim and range-only rows byte for byte. Browser preview used synthetic quotes in a 360px panel. No live or testnet orders, performance claims or measured provider savings.
-
-## In progress · Forward diagnostics
-
-ChatGPT · chore/opportunity-validation · cost feasibility, AI effectiveness and evidence checks · no new ADR or migration · open (PR #252).
