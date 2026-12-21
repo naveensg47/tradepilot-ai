@@ -8,8 +8,10 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * Autopilot execution settings, bound from {@code tradepilot.trading.*} (ADR-0024).
  *
- * @param liveEnabled allow real orders when the exchange is not a testnet. Off by default and stays
- *     off until the Phase 5 go-live gate; with it off, orders only ever reach a test exchange
+ * @param liveEnabled allow the real Delta account at all on this server (ADR-0109). On by default:
+ *     choosing the real account is a deliberate switch in the app, behind the trader's password.
+ *     Set {@code TRADEPILOT_TRADING_LIVE_ENABLED=false} to keep a server on the testnet whatever is
+ *     chosen; with it off, orders only ever reach a test exchange
  * @param settlementAsset wallet asset trades are sized from ({@code USD} on Delta India)
  * @param confirmAfter a trade still being placed after this long is looked up on the exchange
  * @param giveUpAfter a trade the exchange still does not know after this long was never placed
@@ -30,7 +32,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties("tradepilot.trading")
 public record TradingProperties(
-    @DefaultValue("false") boolean liveEnabled,
+    @DefaultValue("true") boolean liveEnabled,
     @DefaultValue("USD") String settlementAsset,
     @DefaultValue("30s") Duration confirmAfter,
     @DefaultValue("2m") Duration giveUpAfter,
@@ -42,7 +44,7 @@ public record TradingProperties(
     @DefaultValue("0.9") BigDecimal marginUse,
     @DefaultValue("30s") Duration entryLockWait) {
 
-  /** Returns the defaults, for tests. */
+  /** Returns the defaults with real money off, for tests. */
   public static TradingProperties defaults() {
     return new TradingProperties(
         false,

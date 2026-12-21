@@ -1,6 +1,7 @@
 package ai.tradepilot.execution.autopilot;
 
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -13,6 +14,10 @@ import org.springframework.stereotype.Component;
 /**
  * The exchange wallet balance that real trades are sized from, read at most once per cache period
  * (the discipline engine asks every 15 s for every account).
+ *
+ * <p>A balance belongs to the Delta account it was read from (ADR-0109): after a switch between the
+ * testnet and the real account, an earlier read is never reused, so a real trade is never sized
+ * from the testnet's balance.
  */
 @Component
 public class WalletEquity {
@@ -28,6 +33,7 @@ public class WalletEquity {
   private final Duration retryPause;
   private BigDecimal cached;
   private Instant cachedAt;
+  private ExchangeVenue cachedVenue;
 
   /**
    * @param exchange the trading venue
@@ -60,8 +66,11 @@ public class WalletEquity {
    * @throws RuntimeException when the exchange cannot be read
    */
   public synchronized BigDecimal fresh() {
-    cached = exchange.getBalance(properties.settlementAsset());
+    ExchangeVenue venue = exchange.venue();
+    BigDecimal read = exchange.getBalance(properties.settlementAsset());
+    cached = read;
     cachedAt = clock.instant();
+    cachedVenue = venue;
     log.debug("Wallet balance {} {}", cached.toPlainString(), properties.settlementAsset());
     return cached;
   }
@@ -89,8 +98,7 @@ public class WalletEquity {
       }
     }
     synchronized (this) {
-      if (cached != null
-          && cachedAt.plus(properties.balanceFallbackFor()).isAfter(clock.instant())) {
+      if (sameVenue() && cachedAt.plus(properties.balanceFallbackFor()).isAfter(clock.instant())) {
         log.warn(
             "Using the balance read at {} ({} {}) to size the order",
             cachedAt,
@@ -123,18 +131,23 @@ public class WalletEquity {
    * @throws RuntimeException when there is no recent read and the exchange cannot be read
    */
   public synchronized BigDecimal current() {
-    if (cached != null && cachedAt.plus(properties.equityCacheFor()).isAfter(clock.instant())) {
+    if (sameVenue() && cachedAt.plus(properties.equityCacheFor()).isAfter(clock.instant())) {
       return cached;
     }
     return fresh();
   }
 
   /**
-   * The last balance read, however old.
+   * The last balance read on the Delta account in use, however old.
    *
-   * @return the balance, or {@code null} when it was never read
+   * @return the balance, or {@code null} when it was never read there
    */
   public synchronized BigDecimal lastKnown() {
-    return cached;
+    return sameVenue() ? cached : null;
+  }
+
+  /** Whether a balance was read, and from the Delta account in use now. */
+  private boolean sameVenue() {
+    return cached != null && cachedVenue == exchange.venue();
   }
 }

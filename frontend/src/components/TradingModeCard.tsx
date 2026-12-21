@@ -11,7 +11,8 @@ import { MODE_HINTS, MODE_LABELS } from '../lib/trades'
 const TRADING_MODE_KEY = ['autopilot', 'mode'] as const
 
 /**
- * "Where trades go" (Phase 2c, ADR-0024): practice only, or real orders on the Delta testnet.
+ * "Where trades go" (Phase 2c, ADR-0024): practice only, or real orders on the Delta account chosen
+ * in the Delta account card (testnet or real money, ADR-0109).
  * Switching to the testnet asks once more before it takes effect; switching back is one click.
  * When testnet orders are not possible (no key, not a testnet), the choice is disabled and the
  * reason is shown instead.
@@ -48,7 +49,9 @@ export function TradingModeCard() {
       <SectionHeader
         icon="route"
         title="Where trades go"
-        subtitle="Practice or real testnet orders"
+        subtitle={
+          mode.data.testnet ? 'Practice or testnet orders' : 'Practice or real-money orders'
+        }
       />
       <div role="radiogroup" aria-label="Where trades go" className="grid gap-2 sm:grid-cols-2">
         {(['PAPER', 'EXCHANGE'] as const).map((m) => {
@@ -83,8 +86,9 @@ export function TradingModeCard() {
       {confirming && (
         <div role="alert" className="space-y-2 rounded-lg border border-amber-500/40 p-3 text-sm">
           <p className="text-amber-100">
-            From now on, every trade your rules allow is sent to the Delta testnet at once. Test
-            money only; your limits and the kill switch still apply.
+            {mode.data.testnet
+              ? 'From now on, every trade your rules allow is sent to the Delta testnet at once. Test money only; your limits and the kill switch still apply.'
+              : 'From now on, every trade your rules allow is sent to your REAL Delta account at once, with real money. Your limits and the kill switch still apply.'}
           </p>
           <div className="flex gap-2">
             <button
@@ -93,7 +97,7 @@ export function TradingModeCard() {
               disabled={change.isPending}
               className="rounded-md bg-amber-500/20 px-3 py-1 text-amber-100 hover:bg-amber-500/30"
             >
-              Yes, send testnet orders
+              {mode.data.testnet ? 'Yes, send testnet orders' : 'Yes, send real-money orders'}
             </button>
             <button
               type="button"

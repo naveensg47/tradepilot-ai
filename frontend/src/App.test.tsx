@@ -1005,10 +1005,10 @@ describe('App', () => {
   it('asks once more before sending testnet orders', async () => {
     renderAt('/autopilot', true)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('radio', { name: /Delta testnet/ }))
+    await user.click(await screen.findByRole('radio', { name: /Real orders on Delta/ }))
     expect(screen.getByRole('alert')).toHaveTextContent('sent to the Delta testnet at once')
     await user.click(screen.getByRole('button', { name: 'Yes, send testnet orders' }))
-    expect(await screen.findByRole('radio', { name: /Delta testnet/ })).toHaveAttribute(
+    expect(await screen.findByRole('radio', { name: /Real orders on Delta/ })).toHaveAttribute(
       'aria-checked',
       'true',
     )

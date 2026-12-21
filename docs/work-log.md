@@ -127,14 +127,16 @@ Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0109 |
-| Flyway migration | V62 |
+| ADR | 0110 |
+| Flyway migration | V63 |
 
 _Checked against master 640fbf1. Latest ADR 0104 and migration V60. V47–V59 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
+
+Claude · claude/project-thread-h3vcry · testnet or real Delta account switch (backend + UI) · ADR 0109, V62 · open (PR #234).
 
 ChatGPT · frontend/workspace-suite · UI-2 to UI-8 terminal workflows and responsive refinement · no ADR or migration · open (PR #233).
 

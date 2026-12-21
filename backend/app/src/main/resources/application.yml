@@ -80,8 +80,17 @@ tradepilot:
       user-agent: TradePilotAI/0.1
       requests-per-second: 10
       max-attempts: 3
+      # The trader's real Delta account (ADR-0109), used when it is chosen in the app. Its key is
+      # saved in Settings › Exchange › Real account, or set here from .env. Never commit it.
+      live:
+        base-url: ${DELTA_LIVE_BASE_URL:https://api.india.delta.exchange}
+        api-key: ${DELTA_LIVE_API_KEY:}
+        api-secret: ${DELTA_LIVE_API_SECRET:}
+        websocket-url: ${DELTA_LIVE_WS_URL:wss://socket.india.delta.exchange}
+        # The real exchange offers the order book channels the testnet refuses (ADR-0021).
+        top-of-book-channels: ${DELTA_LIVE_WS_TOP_OF_BOOK_CHANNELS:ob_l1,l1_orderbook,l2_orderbook,mark_price}
       websocket:
-        # India testnet socket. Production: wss://socket.india.delta.exchange
+        # India testnet socket. The real account's socket is under live.websocket-url.
         url: ${DELTA_WS_URL:wss://socket-ind.testnet.deltaex.org}
         heartbeat-timeout: 35s
         # Channel names differ between Delta hosts and API versions. Each list is tried in order,
@@ -481,9 +490,10 @@ tradepilot:
     review-days: 14
   trading:
     exchange-owner-id: ${TRADEPILOT_TRADING_EXCHANGE_OWNER_ID:}
-    # Real-money orders. Stays false until the Phase 5 go-live gate: with it false, orders are
-    # only ever sent when tradepilot.exchange.delta.base-url is a testnet host.
-    live-enabled: false
+    # Whether this server may use the real Delta account at all (ADR-0109). The account itself is
+    # chosen in the app (Autopilot › Delta account), behind your password. Set false to keep this
+    # server on the testnet whatever is chosen.
+    live-enabled: ${TRADEPILOT_TRADING_LIVE_ENABLED:true}
     # Wallet asset that trades are sized from (Delta India settles in USD).
     settlement-asset: USD
     # Reconciliation pass: follows fills, exits and fees on Delta; pauses on a mismatch.

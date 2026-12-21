@@ -4,6 +4,7 @@ import ai.tradepilot.api.market.Decimals;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.execution.autopilot.TradingProperties;
@@ -17,6 +18,7 @@ import java.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
@@ -139,7 +141,10 @@ public class TradesController {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "limit must be between 1 and " + MAX_TRADES);
     }
-    return trades.recent(Accounts.of(principal), limit).stream().map(this::view).toList();
+    List<ManagedTrade> recent = trades.recent(Accounts.of(principal), limit);
+    Map<Long, ExchangeVenue> venues =
+        trades.venuesOf(recent.stream().map(ManagedTrade::id).toList());
+    return recent.stream().map(t -> view(t, venues.get(t.id()))).toList();
   }
 
   /**
@@ -159,7 +164,8 @@ public class TradesController {
             .filter(x -> x.userId().equals(user))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such trade"));
     return new TradeDetailView(
-        view(t), trades.events(id).stream().map(TradeDetailView.Step::from).toList());
+        view(t, trades.venueOf(id)),
+        trades.events(id).stream().map(TradeDetailView.Step::from).toList());
   }
 
   /**
@@ -227,10 +233,13 @@ public class TradesController {
     }
   }
 
-  /** A trade with the manager's state and the setup grade it was sized by. */
-  private TradeView view(ManagedTrade t) {
+  /** A trade with the manager's state, the setup grade it was sized by and its Delta account. */
+  private TradeView view(ManagedTrade t, ExchangeVenue venue) {
     return TradeView.from(
-        t, plans.find(t.id()).orElse(null), checks.gradeOf(t.preTradeCheckId()).orElse(null));
+        t,
+        plans.find(t.id()).orElse(null),
+        checks.gradeOf(t.preTradeCheckId()).orElse(null),
+        venue);
   }
 
   /** Builds the mode view. */

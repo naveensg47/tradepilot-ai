@@ -11,6 +11,7 @@ import ai.tradepilot.common.exchange.ApiKeyPair;
 import ai.tradepilot.common.exchange.ExchangeAuthException;
 import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.user.auth.SecretCipher;
 import ai.tradepilot.user.auth.TwoFactorProperties;
 import java.math.BigDecimal;
@@ -46,7 +47,7 @@ class ExchangeKeyServiceTest {
 
   @Test
   void savesEncryptedAndServesTheKeyAtOnce() {
-    when(gateway.getBalance("USD")).thenReturn(BigDecimal.TEN);
+    when(gateway.getBalance(ExchangeVenue.TESTNET, "USD")).thenReturn(BigDecimal.TEN);
 
     ExchangeKeyService.SaveResult result = service.save(ME, "  " + KEY + "\n", SECRET);
 
@@ -54,7 +55,7 @@ class ExchangeKeyServiceTest {
     assertThat(result.status().saved()).isTrue();
     assertThat(result.status().keyHint()).isEqualTo("wxyz");
     assertThat(result.status().source()).isEqualTo(ExchangeKeyService.Source.SETTINGS);
-    ExchangeKey row = store.rows.get(ME);
+    ExchangeKey row = store.rows.get(ME + ":TESTNET");
     assertThat(row.apiKeyCipher()).startsWith("v1:").doesNotContain(KEY);
     assertThat(row.apiSecretCipher()).doesNotContain(SECRET);
     assertThat(service.active()).contains(new ApiKeyPair(KEY, SECRET));
@@ -62,9 +63,10 @@ class ExchangeKeyServiceTest {
 
   @Test
   void refusedKeyIsRolledBackToThePreviousOne() {
-    when(gateway.getBalance("USD")).thenReturn(BigDecimal.TEN);
+    when(gateway.getBalance(ExchangeVenue.TESTNET, "USD")).thenReturn(BigDecimal.TEN);
     service.save(ME, KEY, SECRET);
-    when(gateway.getBalance("USD")).thenThrow(new ExchangeAuthException("401", "invalid_api_key"));
+    when(gateway.getBalance(ExchangeVenue.TESTNET, "USD"))
+        .thenThrow(new ExchangeAuthException("401", "invalid_api_key"));
 
     assertThatThrownBy(() -> service.save(ME, "wrongWRONG9999", SECRET))
         .isInstanceOfSatisfying(
@@ -77,7 +79,8 @@ class ExchangeKeyServiceTest {
 
   @Test
   void refusedFirstKeyLeavesNothingSaved() {
-    when(gateway.getBalance("USD")).thenThrow(new ExchangeAuthException("401", "invalid_api_key"));
+    when(gateway.getBalance(ExchangeVenue.TESTNET, "USD"))
+        .thenThrow(new ExchangeAuthException("401", "invalid_api_key"));
 
     assertThatThrownBy(() -> service.save(ME, KEY, SECRET))
         .isInstanceOf(ExchangeKeyException.class);
@@ -88,7 +91,8 @@ class ExchangeKeyServiceTest {
 
   @Test
   void unreachableDeltaKeepsTheKeyUnchecked() {
-    when(gateway.getBalance("USD")).thenThrow(new ExchangeException("503", "down", true, null));
+    when(gateway.getBalance(ExchangeVenue.TESTNET, "USD"))
+        .thenThrow(new ExchangeException("503", "down", true, null));
 
     ExchangeKeyService.SaveResult result = service.save(ME, KEY, SECRET);
 
@@ -109,8 +113,8 @@ class ExchangeKeyServiceTest {
 
   @Test
   void removeFallsBackToEnv() {
-    when(gateway.getBalance("USD")).thenReturn(BigDecimal.TEN);
-    when(gateway.tradingConfigured()).thenReturn(true);
+    when(gateway.getBalance(ExchangeVenue.TESTNET, "USD")).thenReturn(BigDecimal.TEN);
+    when(gateway.tradingConfigured(ExchangeVenue.TESTNET)).thenReturn(true);
     service.save(ME, KEY, SECRET);
 
     ExchangeKeyService.Status status = service.remove(ME);
@@ -144,7 +148,7 @@ class ExchangeKeyServiceTest {
 
   @Test
   void unreadableOwnerKeyBlocksFallback() {
-    when(gateway.getBalance("USD")).thenReturn(BigDecimal.TEN);
+    when(gateway.getBalance(ExchangeVenue.TESTNET, "USD")).thenReturn(BigDecimal.TEN);
     service.save(ME, KEY, SECRET);
     byte[] other = new byte[32];
     other[0] = 1;
@@ -152,6 +156,40 @@ class ExchangeKeyServiceTest {
     ExchangeKeyService rotated = service(cipher(Base64.getEncoder().encodeToString(other)));
 
     assertThatThrownBy(rotated::active).isInstanceOf(ExchangeKeyException.class);
+  }
+
+  @Test
+  void realAccountKeyIsKeptApartAndCheckedOnTheRealAccount() {
+    when(gateway.getBalance(ExchangeVenue.TESTNET, "USD")).thenReturn(BigDecimal.TEN);
+    when(gateway.getBalance(ExchangeVenue.LIVE, "USD")).thenReturn(BigDecimal.ONE);
+    service.save(ME, KEY, SECRET);
+
+    ExchangeKeyService.SaveResult live =
+        service.save(ME, ExchangeVenue.LIVE, "liveLIVE5678abcd", "liveSecretLiveSecret");
+
+    assertThat(live.check()).isEqualTo(ExchangeKeyService.Check.ACCEPTED);
+    assertThat(live.status().venue()).isEqualTo(ExchangeVenue.LIVE);
+    assertThat(live.status().keyHint()).isEqualTo("abcd");
+    verify(gateway).getBalance(ExchangeVenue.LIVE, "USD");
+    assertThat(service.active(ExchangeVenue.LIVE))
+        .contains(new ApiKeyPair("liveLIVE5678abcd", "liveSecretLiveSecret"));
+    assertThat(service.active(ExchangeVenue.TESTNET)).contains(new ApiKeyPair(KEY, SECRET));
+    assertThat(service.status(ME, ExchangeVenue.TESTNET).keyHint()).isEqualTo("wxyz");
+  }
+
+  @Test
+  void refusedRealAccountKeyLeavesTheTestnetKeyAlone() {
+    when(gateway.getBalance(ExchangeVenue.TESTNET, "USD")).thenReturn(BigDecimal.TEN);
+    when(gateway.getBalance(ExchangeVenue.LIVE, "USD"))
+        .thenThrow(new ExchangeAuthException("401", "invalid_api_key"));
+    service.save(ME, KEY, SECRET);
+
+    assertThatThrownBy(
+            () -> service.save(ME, ExchangeVenue.LIVE, "liveLIVE5678abcd", "liveSecretLiveSecret"))
+        .isInstanceOf(ExchangeKeyException.class);
+
+    assertThat(service.active(ExchangeVenue.LIVE)).isEmpty();
+    assertThat(service.active(ExchangeVenue.TESTNET)).contains(new ApiKeyPair(KEY, SECRET));
   }
 
   @Test
@@ -179,33 +217,35 @@ class ExchangeKeyServiceTest {
 
   /** In-memory store; {@link #exchangeAccount} mimics trading_account mode EXCHANGE. */
   private static final class MemoryKeys implements ExchangeKeyRepository {
-    final Map<UUID, ExchangeKey> rows = new HashMap<>();
+    final Map<String, ExchangeKey> rows = new HashMap<>();
     UUID exchangeAccount;
 
     @Override
-    public Optional<ExchangeKey> find(UUID userId) {
-      return Optional.ofNullable(rows.get(userId));
+    public Optional<ExchangeKey> find(UUID userId, ExchangeVenue venue) {
+      return Optional.ofNullable(rows.get(userId + ":" + venue));
     }
 
     @Override
-    public Optional<ExchangeKey> findActive() {
+    public Optional<ExchangeKey> findActive(ExchangeVenue venue) {
       if (exchangeAccount != null) {
-        return find(exchangeAccount);
+        return find(exchangeAccount, venue);
       }
-      return rows.values().stream().max((a, b) -> a.createdAt().compareTo(b.createdAt()));
+      return rows.values().stream()
+          .filter(k -> k.venue() == venue)
+          .max((a, b) -> a.createdAt().compareTo(b.createdAt()));
     }
 
     @Override
-    public void requireMutable(UUID userId) {}
+    public void requireMutable(UUID userId, ExchangeVenue venue) {}
 
     @Override
     public void save(ExchangeKey key) {
-      rows.put(key.userId(), key);
+      rows.put(key.userId() + ":" + key.venue(), key);
     }
 
     @Override
-    public boolean delete(UUID userId) {
-      return rows.remove(userId) != null;
+    public boolean delete(UUID userId, ExchangeVenue venue) {
+      return rows.remove(userId + ":" + venue) != null;
     }
   }
 }

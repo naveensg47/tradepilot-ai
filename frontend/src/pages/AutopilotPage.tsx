@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { fetchPreTradeChecks, requestResume } from '../api/autopilotApi'
 import type { AutopilotStatus, PreTradeCheck } from '../api/autopilotTypes'
 import { AfterNewsCard } from '../components/AfterNewsCard'
+import { DeltaAccountCard } from '../components/DeltaAccountCard'
 import { TradingModeCard } from '../components/TradingModeCard'
 import { MorningReportCard } from '../components/MorningReportCard'
 import { OpeningBellCard } from '../components/OpeningBellCard'
@@ -56,6 +57,7 @@ export function AutopilotPage() {
         <DecisionFeed />
         {status.data && (
           <div className="space-y-6">
+            <DeltaAccountCard />
             <TradingModeCard />
             <OpeningBellCard />
             <AfterNewsCard />
