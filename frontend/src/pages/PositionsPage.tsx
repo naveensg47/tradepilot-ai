@@ -33,6 +33,7 @@ import {
   tradeTone,
 } from '../lib/trades'
 import { positionQuote, positionDistances } from '../lib/positionQuote'
+import { isRealMoney } from '../lib/venue'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
 
 /** Colour of a trade's status pill; finished trades are grey. */
@@ -322,6 +323,11 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
           {TRADE_STATUS_LABELS[trade.status]}
         </span>
         <SetupGradeBadge grade={trade.setupGrade} riskPct={trade.riskPct} />
+        {isRealMoney(trade.venue) && (
+          <span className="rounded-full border border-rose-500/60 bg-rose-500/20 px-2 py-0.5 text-xs font-semibold text-rose-100">
+            Real money
+          </span>
+        )}
         {trade.status === 'OPEN' && trade.plan && (
           <span className="rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-xs text-sky-200">
             {STAGE_LABELS[trade.plan.stage]}

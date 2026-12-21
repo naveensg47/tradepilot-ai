@@ -4,6 +4,7 @@ import ai.tradepilot.common.exchange.ExchangeAuthException;
 import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeRateLimitedException;
 import ai.tradepilot.common.exchange.ExchangeRejectedException;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.exchange.delta.dto.DeltaEnvelope;
 import ai.tradepilot.exchange.delta.dto.DeltaErrorBody;
 import io.github.resilience4j.ratelimiter.RateLimiter;
@@ -13,6 +14,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
@@ -41,6 +43,10 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Retry policy: GET and DELETE are retried on retryable failures. POST (order placement) is
  * never retried here, because a timeout does not prove the order was rejected; the execution module
  * handles that through client order ids and reconciliation.
+ *
+ * <p>Two accounts (ADR-0109): the testnet and the trader's real account each have their own host
+ * and key. Every call picks the account in use when it starts and keeps it for all its retries, so
+ * one call never mixes the two.
  */
 @Component
 public class DeltaRestClient {
@@ -48,8 +54,9 @@ public class DeltaRestClient {
   private static final Logger log = LoggerFactory.getLogger(DeltaRestClient.class);
   private static final String RATE_LIMIT_RESET_HEADER = "X-RATE-LIMIT-RESET";
 
-  private final RestClient restClient;
-  private final DeltaSigner signer;
+  private final Map<ExchangeVenue, RestClient> restClients;
+  private final Map<ExchangeVenue, DeltaSigner> signers;
+  private final Supplier<ExchangeVenue> venue;
   private final JsonMapper jsonMapper;
   private final RateLimiter rateLimiter;
   private final Retry retry;
@@ -58,30 +65,61 @@ public class DeltaRestClient {
    * Spring constructor: builds the HTTP client, signer, rate limiter and retry policy from the
    * adapter settings.
    *
-   * @param properties adapter configuration
-   * @param keys the key to sign with: saved in Settings, else from .env (ADR-0057)
+   * @param properties adapter configuration (testnet host, timeouts, limits)
+   * @param live the real account's host (ADR-0109)
+   * @param venue which account is in use now
+   * @param keys the key to sign with per account: saved in Settings, else from .env (ADR-0057)
    * @param jsonMapper application JSON mapper
    * @param clock application clock, used for request signatures
    */
   @Autowired
   public DeltaRestClient(
-      DeltaProperties properties, DeltaKeys keys, JsonMapper jsonMapper, Clock clock) {
+      DeltaProperties properties,
+      DeltaLiveProperties live,
+      DeltaVenue venue,
+      DeltaKeys keys,
+      JsonMapper jsonMapper,
+      Clock clock) {
     this(
-        DeltaHttpPolicies.restClient(properties),
-        new DeltaSigner(keys::current, clock),
+        perVenue(
+            DeltaHttpPolicies.restClient(properties),
+            DeltaHttpPolicies.restClient(properties, live.baseUrl())),
+        perVenue(
+            new DeltaSigner(() -> keys.forVenue(ExchangeVenue.TESTNET), clock),
+            new DeltaSigner(() -> keys.forVenue(ExchangeVenue.LIVE), clock)),
+        venue::current,
         jsonMapper,
         DeltaHttpPolicies.rateLimiter(properties),
         DeltaHttpPolicies.retry(properties));
     log.info(
-        "Delta adapter configured: baseUrl={}, apiKey={} from {}",
+        "Delta adapter configured: testnet={} (key {} from {}), real account={} (key {} from {}),"
+            + " used as chosen in the app",
         properties.baseUrl(),
-        keys.current().maskedApiKey(),
-        keys.source());
+        keys.forVenue(ExchangeVenue.TESTNET).maskedApiKey(),
+        keys.source(ExchangeVenue.TESTNET),
+        live.baseUrl(),
+        keys.forVenue(ExchangeVenue.LIVE).maskedApiKey(),
+        keys.source(ExchangeVenue.LIVE));
   }
 
-  /** Returns whether a key is available now, so signed (trading) calls can work. */
+  /** Returns whether a key is available now, on the account in use, so trading calls can work. */
   public boolean canSign() {
-    return signer.canSign();
+    return canSign(venue.get());
+  }
+
+  /**
+   * Returns whether a key is available for one account.
+   *
+   * @param target the testnet or the real account
+   * @return whether signed calls there can work
+   */
+  public boolean canSign(ExchangeVenue target) {
+    return signers.get(target).canSign();
+  }
+
+  /** The account in use now. */
+  public ExchangeVenue venue() {
+    return venue.get();
   }
 
   /**
@@ -99,11 +137,46 @@ public class DeltaRestClient {
       JsonMapper jsonMapper,
       RateLimiter rateLimiter,
       Retry retry) {
-    this.restClient = restClient;
-    this.signer = signer;
+    this(
+        perVenue(restClient, restClient),
+        perVenue(signer, signer),
+        () -> ExchangeVenue.TESTNET,
+        jsonMapper,
+        rateLimiter,
+        retry);
+  }
+
+  /**
+   * Full constructor: one HTTP client and one signer per account, and the choice of account.
+   *
+   * @param restClients HTTP client per account, each with its base URL
+   * @param signers signer per account, each with that account's key
+   * @param venue supplies the account in use at the start of each call
+   * @param jsonMapper JSON mapper for bodies and envelopes
+   * @param rateLimiter client-side limiter shared by all calls
+   * @param retry retry policy applied to idempotent calls
+   */
+  DeltaRestClient(
+      Map<ExchangeVenue, RestClient> restClients,
+      Map<ExchangeVenue, DeltaSigner> signers,
+      Supplier<ExchangeVenue> venue,
+      JsonMapper jsonMapper,
+      RateLimiter rateLimiter,
+      Retry retry) {
+    this.restClients = Map.copyOf(restClients);
+    this.signers = Map.copyOf(signers);
+    this.venue = venue;
     this.jsonMapper = jsonMapper;
     this.rateLimiter = rateLimiter;
     this.retry = retry;
+  }
+
+  /** Builds a map with one value for the testnet and one for the real account. */
+  static <T> Map<ExchangeVenue, T> perVenue(T testnet, T live) {
+    Map<ExchangeVenue, T> map = new EnumMap<>(ExchangeVenue.class);
+    map.put(ExchangeVenue.TESTNET, testnet);
+    map.put(ExchangeVenue.LIVE, live);
+    return map;
   }
 
   /**
@@ -117,8 +190,30 @@ public class DeltaRestClient {
    * @return the deserialised result
    */
   public <T> T get(String path, Map<String, String> query, boolean signed, JavaType resultType) {
+    return get(venue.get(), path, query, signed, resultType);
+  }
+
+  /**
+   * Performs a GET request on one account, whichever is in use now (ADR-0109): checks a key before
+   * it is used.
+   *
+   * @param target the testnet or the real account
+   * @param path path including {@code /v2}
+   * @param query query parameters in the order they should appear; may be empty
+   * @param signed whether to sign the request
+   * @param resultType type of {@code result}
+   * @param <T> result type
+   * @return the deserialised result
+   */
+  public <T> T get(
+      ExchangeVenue target,
+      String path,
+      Map<String, String> query,
+      boolean signed,
+      JavaType resultType) {
     String queryString = toQueryString(query);
-    return withRetry(() -> execute(HttpMethod.GET, path, queryString, null, signed, resultType));
+    return withRetry(
+        () -> execute(target, HttpMethod.GET, path, queryString, null, signed, resultType));
   }
 
   /**
@@ -132,7 +227,8 @@ public class DeltaRestClient {
    */
   public <T> T post(String path, Object body, JavaType resultType) {
     String json = jsonMapper.writeValueAsString(body);
-    return withRateLimit(() -> execute(HttpMethod.POST, path, "", json, true, resultType));
+    ExchangeVenue target = venue.get();
+    return withRateLimit(() -> execute(target, HttpMethod.POST, path, "", json, true, resultType));
   }
 
   /**
@@ -146,7 +242,8 @@ public class DeltaRestClient {
    */
   public <T> T delete(String path, Object body, JavaType resultType) {
     String json = jsonMapper.writeValueAsString(body);
-    return withRetry(() -> execute(HttpMethod.DELETE, path, "", json, true, resultType));
+    ExchangeVenue target = venue.get();
+    return withRetry(() -> execute(target, HttpMethod.DELETE, path, "", json, true, resultType));
   }
 
   /**
@@ -161,7 +258,8 @@ public class DeltaRestClient {
    */
   public <T> T put(String path, Object body, JavaType resultType) {
     String json = jsonMapper.writeValueAsString(body);
-    return withRetry(() -> execute(HttpMethod.PUT, path, "", json, true, resultType));
+    ExchangeVenue target = venue.get();
+    return withRetry(() -> execute(target, HttpMethod.PUT, path, "", json, true, resultType));
   }
 
   /** Returns a result type for a single object of {@code type}. */
@@ -190,7 +288,7 @@ public class DeltaRestClient {
   }
 
   /**
-   * Sends one request and handles the response. Package-private for tests.
+   * Sends one request to the account in use and handles the response. Package-private for tests.
    *
    * @return the envelope result
    */
@@ -201,10 +299,28 @@ public class DeltaRestClient {
       String body,
       boolean signed,
       JavaType resultType) {
+    return execute(venue.get(), method, path, queryString, body, signed, resultType);
+  }
+
+  /**
+   * Sends one request to one account and handles the response.
+   *
+   * @return the envelope result
+   */
+  private <T> T execute(
+      ExchangeVenue target,
+      HttpMethod method,
+      String path,
+      String queryString,
+      String body,
+      boolean signed,
+      JavaType resultType) {
     long startNanos = System.nanoTime();
+    DeltaSigner signer = signers.get(target);
     try {
       RawResponse response =
-          restClient
+          restClients
+              .get(target)
               .method(method)
               .uri(path + queryString)
               .headers(headers -> {
@@ -227,7 +343,7 @@ public class DeltaRestClient {
                       res.getHeaders().getFirst(RATE_LIMIT_RESET_HEADER),
                       StreamUtils.copyToString(res.getBody(), StandardCharsets.UTF_8)));
       long tookMs = (System.nanoTime() - startNanos) / 1_000_000;
-      log.debug("Delta {} {} -> {} in {} ms", method, path, response.status(), tookMs);
+      log.debug("Delta {} {} {} -> {} in {} ms", target, method, path, response.status(), tookMs);
       return handle(method, path, response, resultType);
     } catch (ResourceAccessException e) {
       log.warn("Delta {} {} failed with I/O error: {}", method, path, e.getMessage());

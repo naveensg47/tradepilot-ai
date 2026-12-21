@@ -151,4 +151,41 @@ public interface ExchangeGateway {
 
   /** Returns {@code true} when the adapter talks to a test exchange, where money is not real. */
   boolean isTestnet();
+
+  /**
+   * Returns which Delta account the adapter trades on now (ADR-0109).
+   *
+   * @return the testnet or the real account
+   */
+  default ExchangeVenue venue() {
+    return isTestnet() ? ExchangeVenue.TESTNET : ExchangeVenue.LIVE;
+  }
+
+  /**
+   * Returns {@code true} when a key is set up for one account, whichever is in use now, so the app
+   * can say whether a switch would be able to trade (ADR-0109).
+   *
+   * @param venue the testnet or the real account
+   * @return whether signed calls would work there
+   */
+  default boolean tradingConfigured(ExchangeVenue venue) {
+    return venue == venue() && tradingConfigured();
+  }
+
+  /**
+   * Reads the wallet balance on one account, whichever is in use now: checks a key before it is
+   * used, and shows the trader what the account they are about to switch to holds (ADR-0109).
+   *
+   * @param venue the testnet or the real account
+   * @param asset settlement asset, for example {@code USD}
+   * @return available balance
+   * @throws ExchangeException when the call fails or the key is refused
+   */
+  default BigDecimal getBalance(ExchangeVenue venue, String asset) {
+    if (venue != venue()) {
+      throw new ExchangeException(
+          "This exchange cannot read another account", "unsupported", false, null);
+    }
+    return getBalance(asset);
+  }
 }

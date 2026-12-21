@@ -20,14 +20,14 @@ import { formatPrice } from './format'
 /** Short names for where trades go. */
 export const MODE_LABELS: Readonly<Record<TradingMode, string>> = {
   PAPER: 'Practice only',
-  EXCHANGE: 'Delta testnet',
+  EXCHANGE: 'Real orders on Delta',
 }
 
 /** One line under each mode choice. */
 export const MODE_HINTS: Readonly<Record<TradingMode, string>> = {
   PAPER: 'Your rules check every signal and the app follows it on live prices. No orders are sent.',
   EXCHANGE:
-    'Allowed trades are sent to Delta at once, with the stop-loss and take-profit on Delta. Test money only.',
+    'Allowed trades are sent at once to the Delta account chosen above, with the stop-loss and take-profit on Delta.',
 }
 
 /** A trade's status in a few words. */

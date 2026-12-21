@@ -1,6 +1,8 @@
 package ai.tradepilot.execution.ledger;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.exchange.ExchangeVenue;
+import ai.tradepilot.common.exchange.ExchangeVenueSource;
 import ai.tradepilot.execution.trade.TradeStatus;
 import ai.tradepilot.risk.discipline.TradeLedger;
 import java.math.BigDecimal;
@@ -10,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -21,6 +24,9 @@ import org.springframework.stereotype.Component;
  * <p>Equity is not known from trades alone; {@link AutopilotTradeLedger} takes it from the wallet.
  * {@link #equityAt} here returns only the profit of trades closed since {@code at}, which that
  * class subtracts from the current balance.
+ *
+ * <p>Only the trades of the Delta account in use count (ADR-0109): testnet losses never use up the
+ * real account's daily loss limit, and testnet profit never loosens it.
  */
 @Component
 public class ExchangeTradeLedger implements TradeLedger {
@@ -32,12 +38,25 @@ public class ExchangeTradeLedger implements TradeLedger {
   private static final String OPEN = "'PLACING', 'UNCONFIRMED', 'WAITING_FOR_ENTRY', 'OPEN'";
 
   private final JdbcClient jdbc;
+  private final ExchangeVenueSource venues;
 
   /**
    * @param jdbc client bound to the application data source
+   * @param venues which Delta account is in use (ADR-0109)
+   */
+  @Autowired
+  public ExchangeTradeLedger(JdbcClient jdbc, ExchangeVenueSource venues) {
+    this.jdbc = jdbc;
+    this.venues = venues;
+  }
+
+  /**
+   * Testnet-only constructor for tests.
+   *
+   * @param jdbc client bound to the application data source
    */
   public ExchangeTradeLedger(JdbcClient jdbc) {
-    this.jdbc = jdbc;
+    this(jdbc, () -> ExchangeVenue.TESTNET);
   }
 
   /**
@@ -54,9 +73,10 @@ public class ExchangeTradeLedger implements TradeLedger {
   @Override
   public BigDecimal realizedPnlSince(UUID userId, Instant since) {
     return jdbc.sql(
-            "SELECT COALESCE(SUM(pnl), 0) FROM trade WHERE user_id = :user AND status = 'CLOSED'"
+            "SELECT COALESCE(SUM(pnl), 0) FROM trade WHERE user_id = :user AND venue = :venue AND status = 'CLOSED'"
                 + " AND pnl IS NOT NULL AND closed_at >= :since")
         .param("user", userId)
+        .param("venue", venues.current().name())
         .param("since", utc(since))
         .query(BigDecimal.class)
         .single();
@@ -67,9 +87,10 @@ public class ExchangeTradeLedger implements TradeLedger {
   public BigDecimal peakRealizedPnlSince(UUID userId, Instant since) {
     return jdbc.sql(
             "SELECT GREATEST(COALESCE(MAX(running), 0), 0) FROM (SELECT SUM(pnl) OVER (ORDER BY"
-                + " closed_at, id) AS running FROM trade WHERE user_id = :user AND status ="
+                + " closed_at, id) AS running FROM trade WHERE user_id = :user AND venue = :venue AND status ="
                 + " 'CLOSED' AND pnl IS NOT NULL AND closed_at >= :since) t")
         .param("user", userId)
+        .param("venue", venues.current().name())
         .param("since", utc(since))
         .query(BigDecimal.class)
         .single();
@@ -95,12 +116,13 @@ public class ExchangeTradeLedger implements TradeLedger {
   public int entriesSince(UUID userId, Instant since) {
     Integer count =
         jdbc.sql(
-                "SELECT count(*) FROM trade WHERE user_id = :user AND (status IN ("
+                "SELECT count(*) FROM trade WHERE user_id = :user AND venue = :venue AND (status IN ("
                     + ENTERED
                     + ") OR (status IN ("
                     + ENDED_BEFORE_FILL
                     + ") AND filled_contracts > 0)) AND created_at >= :since")
             .param("user", userId)
+            .param("venue", venues.current().name())
             .param("since", utc(since))
             .query(Integer.class)
             .single();
@@ -111,9 +133,10 @@ public class ExchangeTradeLedger implements TradeLedger {
   @Override
   public List<ClosedTrade> recentClosed(UUID userId, int limit) {
     return jdbc.sql(
-            "SELECT symbol, closed_at, pnl, risk_pct FROM trade WHERE user_id = :user"
+            "SELECT symbol, closed_at, pnl, risk_pct FROM trade WHERE user_id = :user AND venue = :venue"
                 + " AND status = 'CLOSED' AND pnl IS NOT NULL ORDER BY closed_at DESC, id DESC LIMIT :limit")
         .param("user", userId)
+        .param("venue", venues.current().name())
         .param("limit", limit)
         .query((rs, n) ->
             new ClosedTrade(
@@ -127,8 +150,12 @@ public class ExchangeTradeLedger implements TradeLedger {
   /** {@inheritDoc} Trades being placed, waiting for entry or open. */
   @Override
   public List<String> openSymbols(UUID userId) {
-    return jdbc.sql("SELECT symbol FROM trade WHERE user_id = :user AND status IN (" + OPEN + ")")
+    return jdbc.sql(
+            "SELECT symbol FROM trade WHERE user_id = :user AND venue = :venue AND status IN ("
+                + OPEN
+                + ")")
         .param("user", userId)
+        .param("venue", venues.current().name())
         .query(String.class)
         .list();
   }
@@ -137,10 +164,11 @@ public class ExchangeTradeLedger implements TradeLedger {
   @Override
   public List<OpenTrade> openTrades(UUID userId) {
     return jdbc.sql(
-            "SELECT symbol, direction, risk_pct FROM trade WHERE user_id = :user AND status IN ("
+            "SELECT symbol, direction, risk_pct FROM trade WHERE user_id = :user AND venue = :venue AND status IN ("
                 + OPEN
                 + ")")
         .param("user", userId)
+        .param("venue", venues.current().name())
         .query((rs, row) ->
             new OpenTrade(
                 rs.getString("symbol"),

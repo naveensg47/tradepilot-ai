@@ -1,4 +1,5 @@
 import { getAuthJson, requestJson } from './http'
+import type { Venue } from './venueApi'
 
 const EXCHANGE_KEY_API = '/api/v1/settings/exchange-key'
 
@@ -7,6 +8,8 @@ export type KeySource = 'SETTINGS' | 'ENV' | 'NONE'
 
 /** Settings › Exchange state. The key and secret themselves are never sent back. */
 export interface ExchangeKeyStatus {
+  /** The Delta account this key is for (ADR-0109); absent from older servers (testnet). */
+  venue?: Venue
   /** False when the server has no TRADEPILOT_ENCRYPTION_KEY, so nothing can be saved. */
   available: boolean
   /** Whether this account has a key saved here. */
@@ -27,9 +30,18 @@ export interface SaveKeyResult {
   message: string
 }
 
-/** Reads what is saved and where the key in use comes from. */
-export function fetchExchangeKey(): Promise<ExchangeKeyStatus> {
-  return getAuthJson<ExchangeKeyStatus>(EXCHANGE_KEY_API)
+/** The endpoint for one Delta account's key. */
+function keyUrl(venue: Venue): string {
+  return `${EXCHANGE_KEY_API}?venue=${venue}`
+}
+
+/**
+ * Reads what is saved for one Delta account and where its key comes from.
+ *
+ * @param venue the testnet or the real account
+ */
+export function fetchExchangeKey(venue: Venue = 'TESTNET'): Promise<ExchangeKeyStatus> {
+  return getAuthJson<ExchangeKeyStatus>(keyUrl(venue))
 }
 
 /**
@@ -38,16 +50,25 @@ export function fetchExchangeKey(): Promise<ExchangeKeyStatus> {
  *
  * @param apiKey API key from Delta
  * @param apiSecret API secret from Delta
+ * @param venue the testnet or the real account
  */
-export function saveExchangeKey(apiKey: string, apiSecret: string): Promise<SaveKeyResult> {
-  return requestJson<SaveKeyResult>(EXCHANGE_KEY_API, {
+export function saveExchangeKey(
+  apiKey: string,
+  apiSecret: string,
+  venue: Venue = 'TESTNET',
+): Promise<SaveKeyResult> {
+  return requestJson<SaveKeyResult>(keyUrl(venue), {
     method: 'PUT',
     auth: true,
     body: { apiKey: apiKey.trim(), apiSecret: apiSecret.trim() },
   })
 }
 
-/** Removes the saved key; the app goes back to the key in .env, if any. */
-export function removeExchangeKey(): Promise<ExchangeKeyStatus> {
-  return requestJson<ExchangeKeyStatus>(EXCHANGE_KEY_API, { method: 'DELETE', auth: true })
+/**
+ * Removes one Delta account's saved key; the app goes back to the key in .env, if any.
+ *
+ * @param venue the testnet or the real account
+ */
+export function removeExchangeKey(venue: Venue = 'TESTNET'): Promise<ExchangeKeyStatus> {
+  return requestJson<ExchangeKeyStatus>(keyUrl(venue), { method: 'DELETE', auth: true })
 }

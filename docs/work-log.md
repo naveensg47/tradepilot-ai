@@ -130,8 +130,8 @@ Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b
 | ADR | 0112 |
 | Flyway migration | V65 |
 
-_Checked against master a4f8556 and open PRs on 2026-12-21. ADR 0109 and V62 are claimed by PR #234
-(real or testnet account), ADR 0110/0111 and V63/V64 by the drawdown brake and chart levels PRs.
+_Checked against master 2ff2f41 on 2026-12-21. ADR 0109 and V62 shipped with PR #234 (real or
+testnet account); ADR 0110/0111 and V63/V64 by the drawdown brake and chart levels PRs.
 V47–V59 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.

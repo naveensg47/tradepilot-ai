@@ -7,6 +7,7 @@ import io.github.resilience4j.ratelimiter.RateLimiter;
 import io.github.resilience4j.ratelimiter.RateLimiterConfig;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import org.slf4j.Logger;
@@ -29,13 +30,25 @@ final class DeltaHttpPolicies {
 
   /** Builds the HTTP client with timeouts, base URL and the User-Agent Delta's CDN requires. */
   static RestClient restClient(DeltaProperties properties) {
+    return restClient(properties, properties.baseUrl());
+  }
+
+  /**
+   * Builds the HTTP client for another host with the same timeouts and User-Agent (the real
+   * account's host, ADR-0109).
+   *
+   * @param properties timeouts and User-Agent
+   * @param baseUrl the host to call
+   * @return the client
+   */
+  static RestClient restClient(DeltaProperties properties, URI baseUrl) {
     HttpClient httpClient =
         HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
     JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
     factory.setReadTimeout(properties.readTimeout());
     return RestClient.builder()
         .requestFactory(factory)
-        .baseUrl(properties.baseUrl().toString())
+        .baseUrl(baseUrl.toString())
         .defaultHeader(HttpHeaders.USER_AGENT, properties.userAgent())
         .build();
   }

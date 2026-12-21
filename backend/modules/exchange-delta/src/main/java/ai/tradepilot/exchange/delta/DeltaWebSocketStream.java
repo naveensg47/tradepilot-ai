@@ -1,9 +1,12 @@
 package ai.tradepilot.exchange.delta;
 
 import ai.tradepilot.common.domain.Ticker;
+import ai.tradepilot.common.exchange.ExchangeVenue;
+import ai.tradepilot.common.exchange.ExchangeVenueChangedEvent;
 import ai.tradepilot.common.exchange.MarketDataListener;
 import ai.tradepilot.common.exchange.MarketDataStream;
 import ai.tradepilot.common.exchange.StreamState;
+import java.net.URI;
 import java.net.http.WebSocket;
 import java.time.Clock;
 import java.time.Duration;
@@ -20,10 +23,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -49,6 +54,10 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Threads: the JDK client delivers socket events on its own pool; reconnects and the watchdog
  * run on one daemon scheduler thread owned by this class.
+ *
+ * <p>Two accounts (ADR-0109): the stream connects to the socket of the Delta account chosen in the
+ * app, so live prices, stops and ready trades follow the market that orders go to. When the choice
+ * changes, the connection is replaced and channel names are learned again for the new host.
  */
 @Component
 public final class DeltaWebSocketStream implements MarketDataStream {
@@ -60,6 +69,8 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   private final DeltaWsCodec codec;
   private final ReconnectBackoff backoff;
   private final Clock clock;
+  private final Supplier<ExchangeVenue> venue;
+  private final DeltaLiveProperties live;
   private final AtomicInteger generation = new AtomicInteger();
   private final TickerAssembler assembler;
   private final Object subscriptionLock = new Object();
@@ -97,7 +108,9 @@ public final class DeltaWebSocketStream implements MarketDataStream {
    * caller starts it.
    *
    * @param properties REST adapter settings (for the User-Agent)
-   * @param webSocketProperties endpoint, timeouts and backoff
+   * @param webSocketProperties testnet endpoint, timeouts and backoff
+   * @param live the real account's socket and channel names (ADR-0109)
+   * @param venue which account is in use now
    * @param jsonMapper application JSON mapper
    * @param clock time source for the heartbeat watchdog
    */
@@ -105,6 +118,8 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   public DeltaWebSocketStream(
       DeltaProperties properties,
       DeltaWebSocketProperties webSocketProperties,
+      DeltaLiveProperties live,
+      DeltaVenue venue,
       JsonMapper jsonMapper,
       Clock clock) {
     this(
@@ -115,10 +130,13 @@ public final class DeltaWebSocketStream implements MarketDataStream {
             webSocketProperties.initialBackoff(),
             webSocketProperties.maxBackoff(),
             RandomGenerator.getDefault()),
-        clock);
+        clock,
+        venue::current,
+        live);
     log.info(
-        "Delta price stream configured: url={}, heartbeatTimeout={}",
+        "Delta price stream configured: testnet={}, real account={}, heartbeatTimeout={}",
         webSocketProperties.url(),
+        live.websocketUrl(),
         webSocketProperties.heartbeatTimeout());
   }
 
@@ -137,6 +155,37 @@ public final class DeltaWebSocketStream implements MarketDataStream {
       DeltaWsCodec codec,
       ReconnectBackoff backoff,
       Clock clock) {
+    this(
+        connector,
+        properties,
+        codec,
+        backoff,
+        clock,
+        () -> ExchangeVenue.TESTNET,
+        DeltaLiveProperties.defaults());
+  }
+
+  /**
+   * Explicit constructor with the account choice, used by tests of the switch.
+   *
+   * @param connector opens connections
+   * @param properties testnet endpoint, timeouts and backoff
+   * @param codec message encoder and decoder
+   * @param backoff reconnect delay policy
+   * @param clock time source for the heartbeat watchdog
+   * @param venue supplies the account in use when a connection opens
+   * @param live the real account's socket and channel names
+   */
+  DeltaWebSocketStream(
+      WebSocketConnector connector,
+      DeltaWebSocketProperties properties,
+      DeltaWsCodec codec,
+      ReconnectBackoff backoff,
+      Clock clock,
+      Supplier<ExchangeVenue> venue,
+      DeltaLiveProperties live) {
+    this.venue = venue;
+    this.live = live;
     this.connector = connector;
     this.properties = properties;
     this.codec = codec;
@@ -166,7 +215,7 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     this.scheduler =
         Executors.newSingleThreadScheduledExecutor(
             runnable -> Thread.ofPlatform().name("delta-ws").daemon().unstarted(runnable));
-    log.info("Starting Delta price stream: url={}, symbols={}", properties.url(), this.symbols);
+    log.info("Starting Delta price stream: url={}, symbols={}", url(), this.symbols);
     changeState(StreamState.CONNECTING);
     scheduler.execute(this::connect);
     long shortest =
@@ -202,16 +251,47 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     return state;
   }
 
+  /**
+   * Moves the stream to the socket of the Delta account just chosen (ADR-0109). Channel names are
+   * learned again, because each host accepts its own. Does nothing while stopped; the next start
+   * connects to the right socket anyway.
+   *
+   * @param event the switch
+   */
+  @EventListener
+  public synchronized void onVenueChanged(ExchangeVenueChangedEvent event) {
+    if (state == StreamState.STOPPED) {
+      return;
+    }
+    knownChannels = null;
+    log.warn(
+        "Delta account switched {} -> {}: moving prices to {}", event.from(), event.to(), url());
+    restart(generation.get(), "Delta account switched to " + event.to());
+  }
+
+  /** The socket of the account in use now. */
+  private URI url() {
+    return venue.get() == ExchangeVenue.LIVE ? live.websocketUrl() : properties.url();
+  }
+
+  /** Best bid/ask channel names of the account in use now. */
+  private List<String> topOfBookChannels() {
+    return venue.get() == ExchangeVenue.LIVE
+        ? live.topOfBookChannels()
+        : properties.topOfBookChannels();
+  }
+
   /** Opens a new connection; runs on the scheduler thread. */
   private void connect() {
     if (state == StreamState.STOPPED) {
       return;
     }
     int gen = generation.incrementAndGet();
-    log.debug("Connecting to {} (generation {})", properties.url(), gen);
+    URI target = url();
+    log.debug("Connecting to {} (generation {})", target, gen);
     try {
       connector
-          .connect(properties.url(), new Handler(gen))
+          .connect(target, new Handler(gen))
           .whenComplete((ws, error) -> {
             if (error != null) {
               onDisconnected(gen, "connect failed: " + rootMessage(error));
@@ -368,9 +448,9 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   private void startSubscriptions(int gen) {
     List<ChannelSubscriptionPlan.Feed> feeds = new ArrayList<>();
     feeds.add(new ChannelSubscriptionPlan.Feed("full ticker", properties.tickerChannels(), true));
-    if (!properties.topOfBookChannels().isEmpty()) {
-      feeds.add(
-          new ChannelSubscriptionPlan.Feed("best bid/ask", properties.topOfBookChannels(), false));
+    List<String> topOfBook = topOfBookChannels();
+    if (!topOfBook.isEmpty()) {
+      feeds.add(new ChannelSubscriptionPlan.Feed("best bid/ask", topOfBook, false));
     }
     if (!properties.tradeChannels().isEmpty()) {
       feeds.add(new ChannelSubscriptionPlan.Feed("trades", properties.tradeChannels(), false));
@@ -679,7 +759,7 @@ public final class DeltaWebSocketStream implements MarketDataStream {
       lastMessageAt = clock.instant();
       lastDataAt = clock.instant();
       dataExpected = false;
-      log.info("Delta WebSocket connected to {}", properties.url());
+      log.info("Delta WebSocket connected to {}", url());
       webSocket
           .sendText(codec.enableHeartbeat(), true)
           .whenComplete((ws, error) -> {
