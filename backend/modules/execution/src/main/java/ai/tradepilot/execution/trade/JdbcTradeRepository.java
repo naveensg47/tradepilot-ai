@@ -3,6 +3,7 @@ package ai.tradepilot.execution.trade;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.common.exchange.ExchangeVenueSource;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -26,6 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Column {@code trade.venue} (Flyway V62, ADR-0109) records which Delta account, testnet or
  * real, a trade was sent to. It is stamped on insert from the account in use, and never changes.
+ *
+ * <p>Column {@code trade.price_shift} (Flyway V65, ADR-0113) records how far a testnet trade's
+ * prices were moved from the real market's when it was sent.
  */
 @Repository
 public class JdbcTradeRepository implements TradeRepository {
@@ -125,6 +129,24 @@ public class JdbcTradeRepository implements TradeRepository {
         .query((rs, n) -> out.put(rs.getLong("id"), ExchangeVenue.valueOf(rs.getString("venue"))))
         .list();
     return out;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void recordPriceShift(long tradeId, BigDecimal shift) {
+    jdbc.sql("UPDATE trade SET price_shift = :shift WHERE id = :id")
+        .param("shift", shift)
+        .param("id", tradeId)
+        .update();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<BigDecimal> priceShiftOf(long tradeId) {
+    return jdbc.sql("SELECT price_shift FROM trade WHERE id = :id AND price_shift IS NOT NULL")
+        .param("id", tradeId)
+        .query(BigDecimal.class)
+        .optional();
   }
 
   /** {@inheritDoc} */

@@ -281,6 +281,58 @@ class BracketOrderPlacerTest {
   }
 
   @Test
+  void judgesATestnetTradeOnTheRealMarketWithABackstopOnDelta() {
+    // ADR-0113: the real market is at 96,050 now, the testnet at 96,010.5: shift -39.5.
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
+    prices.onTicker(new TickerUpdatedEvent(ticker("96010.5")));
+    BracketOrderPlacer judged = realMarketPlacer("96050", TradingCosts.none());
+
+    ManagedTrade trade = judged.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange).placeOrder(sent.capture());
+    assertThat(sent.getValue().limitPrice()).isEqualByComparingTo("95960.5");
+    // The app watches 94,960.5 and 98,960.5; Delta's own orders sit 0.15% further out.
+    assertThat(trade.stopPrice()).isEqualByComparingTo("94960.5");
+    assertThat(trade.takeProfitPrice()).isEqualByComparingTo("98960.5");
+    assertThat(sent.getValue().stopLossPrice()).isEqualByComparingTo("94818");
+    assertThat(sent.getValue().takeProfitPrice()).isEqualByComparingTo("99109");
+    assertThat(trades.priceShiftOf(trade.id())).contains(new BigDecimal("-39.5"));
+    assertThat(trades.events)
+        .anyMatch(e -> e.detail().contains("the real market's live price"))
+        .anyMatch(e -> e.detail().contains("watched on the real market"));
+  }
+
+  @Test
+  void noShiftIsRecordedOnTheRealAccount() {
+    when(exchange.isTestnet()).thenReturn(false);
+    BracketOrderPlacer judged = realMarketPlacer("96050", TradingCosts.none());
+
+    judged.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE);
+
+    verify(exchange, never()).placeOrder(any()); // live trading is off in these settings
+    assertThat(trades.priceShiftOf(1)).isEmpty();
+  }
+
+  @Test
+  void feesAndSlippageAreCountedInTheSize() {
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
+    TradingCosts costs =
+        new TradingCosts(
+            new BigDecimal("18"),
+            java.util.Map.of(
+                "BTCUSD",
+                new TradingCosts.SymbolCost(new BigDecimal("0.05"), new BigDecimal("10"))));
+    BracketOrderPlacer withCosts = realMarketPlacer(null, costs);
+
+    ManagedTrade trade = withCosts.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    // 50 USD budget; per contract (1,000 stop + 113.28 fees + 10 slippage) x 0.001 = 1.12 -> 44.
+    assertThat(trade.contracts()).isEqualTo(44);
+    assertThat(trades.events).anyMatch(e -> e.detail().contains("123.28 points of fees"));
+  }
+
+  @Test
   void skipsWhenTheTestnetPriceIsNotFollowingTheRealMarket() {
     prices.onTicker(new TickerUpdatedEvent(ticker("97000")));
 
@@ -482,6 +534,32 @@ class BracketOrderPlacerTest {
   /** A price update. */
   private static Ticker ticker(String mark) {
     return new Ticker("BTCUSD", new BigDecimal(mark), new BigDecimal(mark), null, null, null, NOW);
+  }
+
+  /** A placer with real-market prices (empty when {@code real} is null) and the given costs. */
+  private BracketOrderPlacer realMarketPlacer(String real, TradingCosts costs) {
+    RealMarketFrame frame =
+        new RealMarketFrame(
+            symbol -> Optional.ofNullable(real).map(BigDecimal::new),
+            prices,
+            trades,
+            RealMarketExitSettings.defaults());
+    return new BracketOrderPlacer(
+        exchange,
+        sync,
+        trades,
+        new PositionSizer(),
+        new WalletEquity(exchange, TradingProperties.defaults(), clock),
+        prices,
+        TradingProperties.defaults(),
+        clock,
+        ExchangeOwner.of(USER),
+        (u, entry) -> {
+          entry.run();
+          return true;
+        },
+        frame,
+        costs);
   }
 
   /** A placer with other settings. */
