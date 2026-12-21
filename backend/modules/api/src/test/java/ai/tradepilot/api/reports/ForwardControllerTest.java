@@ -59,6 +59,7 @@ class ForwardControllerTest {
                 List.of(),
                 new ai.tradepilot.backtest.forward.RollingReview(1, 2, 3, 1, 0, 0, List.of()),
                 List.of(),
+                null,
                 null));
     mvc.perform(get(url + "&user=" + UUID.randomUUID()).principal(user::toString))
         .andExpect(status().isOk())

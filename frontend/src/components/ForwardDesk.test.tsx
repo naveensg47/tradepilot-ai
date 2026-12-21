@@ -229,3 +229,67 @@ it('flags incomplete periods, changes regimes and isolates mode-specific results
   expect(screen.getByText('1 closed · 0.50 R')).toBeVisible()
   expect(screen.getByText(/paper start, slowest 1 in 20 · 90.00 s/)).toBeVisible()
 })
+
+it('keeps regime replay on hold and shows unavailable private evidence', () => {
+  const r = fixture()
+  const trial = {
+    pairs: 2,
+    changed: 1,
+    original: -1,
+    filtered: 2,
+    stressedOriginal: -2,
+    stressedFiltered: 1,
+    originalDrawdown: 3,
+    filteredDrawdown: 0,
+    originalStressDrawdown: 4,
+    filteredStressDrawdown: 0,
+  }
+  r.adaptive = {
+    supply: {
+      picks: 12,
+      directional: 2,
+      watched: 5,
+      candidates: 8,
+      thin: 6,
+      floor: 30,
+      maximum: 40,
+      reasons: { COST_SHORTFALL: 6, ELIGIBLE: 2 },
+    },
+    cutoff: 300,
+    prior: 1,
+    expectedPrior: 2,
+    expectedRecent: 3,
+    rules: [
+      {
+        regime: 'Range',
+        route: 'BREAKOUT',
+        fills: 30,
+        net: -5,
+        stress: -8,
+        pause: true,
+        laterFills: 1,
+        laterNet: -3,
+        laterStress: -4,
+      },
+    ],
+    recent: trial,
+    hourly: { ...trial, pairs: 0, changed: 0 },
+    paper: {
+      matched: 0,
+      retained: 0,
+      originalR: null,
+      filteredR: null,
+      originalStressR: null,
+      filteredStressR: null,
+    },
+    blockers: ['Private paper comparison'],
+  }
+  render(<Evidence report={r} />)
+  fireEvent.click(screen.getByText(/Regime replay · HOLD/))
+  expect(screen.getByText(/6 below the 30-example minimum/)).toBeVisible()
+  expect(screen.getByText('Insufficient room after costs')).toBeVisible()
+  expect(screen.getByText('Skip in replay')).toBeVisible()
+  expect(screen.getByText(/Net -1.00 → 2.00/)).toBeVisible()
+  expect(screen.getByText(/Mean R — → —/)).toBeVisible()
+  expect(screen.getByText(/Checks to resolve · Private paper comparison/)).toBeVisible()
+})

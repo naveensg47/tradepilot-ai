@@ -162,6 +162,8 @@ class ForwardEvidenceIT {
         .params(Timestamp.from(entry), id)
         .update();
     var matched = reports.report(owner, "FWIT", 7).shadow().paper();
+    assertThat(reports.report(owner, "FWIT", 7).adaptive().paper().matched()).isOne();
+    assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).adaptive().paper().matched()).isZero();
     assertThat(matched.matched()).isOne();
     assertThat(matched.filteredR()).isEqualTo(matched.baselineR());
     assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).shadow().paper().eligible()).isZero();
