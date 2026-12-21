@@ -20,6 +20,8 @@ import java.util.List;
  * @param target1Price first target: the minimum move the AI expects to capture, else 0
  * @param target2Price second target, else 0
  * @param target3Price final target, else 0
+ * @param tradeType what kind of trade the AI's own plan is: scalp, intraday or swing (prompt v13,
+ *     ADR-0114); it decides the stop range and how the trade is held
  * @param readyTrades up to four trades that may set up soon, entered by code when the price reaches
  *     the trigger (prompt v7, ADR-0039; four since the trade map, v9, ADR-0061)
  * @param cancelReadyTrades numbers of earlier waiting ready trades to cancel (prompt v9)
@@ -60,6 +62,12 @@ record ClaudeVerdict(
             "For TRADE: TP3, the furthest realistic level for this move. 0 for NO_TRADE.")
         double target3Price,
     @JsonPropertyDescription(
+            "For TRADE: SCALP (5 minute chart, held minutes to about 2 hours), INTRADAY (15 minute"
+                + " chart, held a few hours) or SWING (1 hour chart, held up to a day or two). Pick"
+                + " the one whose chart the stop and targets come from; it sets the allowed stop"
+                + " range. SCALP for NO_TRADE.")
+        TradeType tradeType,
+    @JsonPropertyDescription(
             "Your trade map: up to 4 new trades that may set up within the next two hours, entered"
                 + " automatically the moment the price reaches the trigger (empty list when none)."
                 + " Give them whether or not you trade now.")
@@ -82,6 +90,7 @@ record ClaudeVerdict(
    * @param target3Price TP3, or 0
    * @param validMinutes how long the idea holds
    * @param reason why, in one plain sentence
+   * @param tradeType scalp, intraday or swing (prompt v13, ADR-0114)
    */
   record Ready(
       @JsonPropertyDescription("LONG or SHORT") Side direction,
@@ -96,8 +105,20 @@ record ClaudeVerdict(
       @JsonPropertyDescription("TP1 price") double target1Price,
       @JsonPropertyDescription("TP2 price, or 0") double target2Price,
       @JsonPropertyDescription("TP3 price, or 0") double target3Price,
-      @JsonPropertyDescription("Minutes the idea stays valid, 15 to 120") int validMinutes,
-      @JsonPropertyDescription("Why, in one plain sentence") String reason) {}
+      @JsonPropertyDescription(
+              "Minutes the idea stays valid: 15 to 120 for a scalp, up to 240 for an intraday"
+                  + " trade, up to 480 for a swing")
+          int validMinutes,
+      @JsonPropertyDescription("Why, in one plain sentence") String reason,
+      @JsonPropertyDescription("SCALP, INTRADAY or SWING, as for your own plan")
+          TradeType tradeType) {}
+
+  /** The kind of trade, mirroring {@link ai.tradepilot.common.domain.TradingStyle}. */
+  enum TradeType {
+    SCALP,
+    INTRADAY,
+    SWING
+  }
 
   /** Trade or not. */
   enum Decision {
