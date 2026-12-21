@@ -120,6 +120,23 @@ final class InMemoryDisciplineRepository implements DisciplineRepository {
   }
 
   @Override
+  public synchronized boolean appendSwitch(
+      DisciplineEvent event, DisciplineEventType on, DisciplineEventType off) {
+    DisciplineEventType newest = null;
+    for (DisciplineEvent e : events) {
+      if (event.userId().equals(e.userId()) && (e.type() == on || e.type() == off)) {
+        newest = e.type();
+      }
+    }
+    boolean isOn = newest == on;
+    if (event.type() == on ? isOn : !isOn) {
+      return false;
+    }
+    append(event);
+    return true;
+  }
+
+  @Override
   public boolean enteredStateSince(UUID userId, DisciplineState state, Instant since) {
     return events.stream()
         .anyMatch(e ->

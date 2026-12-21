@@ -123,6 +123,18 @@ public interface DisciplineRepository {
   boolean appendOnceSince(DisciplineEvent event, Instant since);
 
   /**
+   * Appends an on or off event only when it changes the account's newest event of the pair, as one
+   * atomic step (ADR-0110): "on" is written when the newest of the two is not already "on", and
+   * "off" only right after an "on". Racing evaluations write each switch once.
+   *
+   * @param event the event to write, of type {@code on} or {@code off} (id ignored)
+   * @param on the type that switches the mode on
+   * @param off the type that switches it off
+   * @return {@code true} when this call wrote it
+   */
+  boolean appendSwitch(DisciplineEvent event, DisciplineEventType on, DisciplineEventType off);
+
+  /**
    * Tells whether an account recorded a state change into {@code state} since {@code since}.
    *
    * @param userId account owner

@@ -23,6 +23,8 @@ import java.util.List;
  * @param settings limits in force (the safer sleep-mode limits while asleep, ADR-0052)
  * @param sleep whether the trader is asleep or away, and until when
  * @param goodDay where today stands against the good-day level (ADR-0072)
+ * @param drawdown where the balance stands against its best, and whether Recovery mode halves the
+ *     risk (ADR-0110)
  */
 public record DisciplineStatus(
     DisciplineState state,
@@ -36,12 +38,59 @@ public record DisciplineStatus(
     Instant nextReset,
     DisciplineSettings settings,
     SleepStatus sleep,
-    GoodDay goodDay) {
+    GoodDay goodDay,
+    DrawdownBrake.Drawdown drawdown) {
 
-  /** Copies the reasons; an absent good-day view means the rule is off. */
+  /** Copies the reasons; an absent good-day or drawdown view means the rule is off. */
   public DisciplineStatus {
     reasons = List.copyOf(reasons);
     goodDay = goodDay == null ? GoodDay.OFF : goodDay;
+    drawdown = drawdown == null ? DrawdownBrake.Drawdown.OFF : drawdown;
+  }
+
+  /**
+   * A status without a drawdown view (brake off), as before ADR-0110.
+   *
+   * @param state strongest state that applies
+   * @param reasons every reason that blocks new trades
+   * @param until when the current state is expected to end
+   * @param meters today's counters
+   * @param feed latency watchdog snapshot
+   * @param killedAt when the kill switch was pressed
+   * @param resumeAt when trading resumes after a kill
+   * @param lastReset start of today's trading day
+   * @param nextReset start of the next trading day
+   * @param settings limits in force
+   * @param sleep whether the trader is asleep or away
+   * @param goodDay where today stands against the good-day level
+   */
+  public DisciplineStatus(
+      DisciplineState state,
+      List<String> reasons,
+      Instant until,
+      Meters meters,
+      FeedHealth feed,
+      Instant killedAt,
+      Instant resumeAt,
+      Instant lastReset,
+      Instant nextReset,
+      DisciplineSettings settings,
+      SleepStatus sleep,
+      GoodDay goodDay) {
+    this(
+        state,
+        reasons,
+        until,
+        meters,
+        feed,
+        killedAt,
+        resumeAt,
+        lastReset,
+        nextReset,
+        settings,
+        sleep,
+        goodDay,
+        DrawdownBrake.Drawdown.OFF);
   }
 
   /**
@@ -83,7 +132,8 @@ public record DisciplineStatus(
         nextReset,
         settings,
         sleep,
-        GoodDay.OFF);
+        GoodDay.OFF,
+        DrawdownBrake.Drawdown.OFF);
   }
 
   /** Returns {@code true} if new trades may open. */

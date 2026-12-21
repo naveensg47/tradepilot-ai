@@ -75,6 +75,18 @@ public class ExchangeTradeLedger implements TradeLedger {
         .single();
   }
 
+  /** {@inheritDoc} Closed real trades in close order (ADR-0110). */
+  @Override
+  public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
+    return jdbc.sql(
+            "SELECT pnl FROM trade WHERE user_id = :user AND status = 'CLOSED' AND pnl IS NOT NULL"
+                + " AND closed_at >= :since ORDER BY closed_at, id")
+        .param("user", userId)
+        .param("since", utc(since))
+        .query(BigDecimal.class)
+        .list();
+  }
+
   /**
    * {@inheritDoc} Trades sent to the exchange that may fill or did fill; an entry that expired or
    * was cancelled with nothing filled is not counted (ADR-0053).
