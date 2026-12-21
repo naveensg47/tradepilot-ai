@@ -73,6 +73,12 @@ public record StrategyConfig(
     BigDecimal targetPoints) {
 
   /**
+   * Candles a replayed trade may stay open when live trades have no time stop (ADR-0116). The
+   * replay needs an end for every trade, and 24 keeps new runs comparable with stored versions.
+   */
+  public static final int REPLAY_TIME_STOP_BARS = 24;
+
+  /**
    * Version of the entry and level rules (ADR-0029: code candidates and swing-point stops). Part of
    * the fingerprint, so results from the older rules are never mixed with these.
    */
@@ -146,7 +152,7 @@ public record StrategyConfig(
         manager.breakEvenBufferPct(),
         manager.trailAtrMultiple(),
         manager.minStopGapAtr(),
-        manager.timeStopBars(),
+        manager.timeStopsOn() ? manager.timeStopBars() : REPLAY_TIME_STOP_BARS,
         discipline.riskPct(),
         discipline.maxLeverage(),
         discipline.dailyLossPct(),

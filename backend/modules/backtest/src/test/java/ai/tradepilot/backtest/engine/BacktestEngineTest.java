@@ -124,7 +124,7 @@ class BacktestEngineTest {
   void targetOneThatNeverComesEndsInATimeStop() {
     List<Candle> scenario = new ArrayList<>();
     scenario.add(fillCandle());
-    for (int i = 0; i < TradeManagerSettings.defaults().timeStopBars() + 2; i++) {
+    for (int i = 0; i < StrategyConfig.REPLAY_TIME_STOP_BARS + 2; i++) {
       scenario.add(bar(entry.subtract(BigDecimal.TWO), entry.add(BigDecimal.TWO)));
     }
     BacktestResult result = recorded(scenario.toArray(Candle[]::new));
