@@ -7,6 +7,8 @@ import type {
   StrategyHealth,
 } from '../api/researchTypes'
 import {
+  adoptionFacts,
+  orderByOlderMonths,
   byMarketLine,
   checksSummary,
   costSentence,
@@ -239,5 +241,25 @@ describe('robustness checks and strategy health (ADR-0067)', () => {
       healthOf(item, [check(1, 'HEALTHY'), check(2, 'WEAKENING'), check(9, 'BROKEN')])?.status,
     ).toBe('WEAKENING')
     expect(healthOf(item, [])).toBeNull()
+  })
+})
+
+describe('orderByOlderMonths (U07)', () => {
+  const slice = (avgR: number, trades: number) =>
+    ({ avgR, trades, maxDrawdownR: 2 }) as unknown as import('../api/researchTypes').SliceStats
+
+  it('ranks by the older months only and puts failed ones last', () => {
+    const items = [
+      { id: 'a', verdict: 'HELD_UP' as const, training: slice(0.1, 100), unseen: slice(0.9, 100) },
+      { id: 'b', verdict: 'PROMISING' as const, training: slice(0.3, 100), unseen: slice(0.1, 50) },
+      { id: 'c', verdict: 'FAILED' as const, training: slice(0.9, 100), unseen: slice(-1, 50) },
+    ]
+    expect(orderByOlderMonths(items).map((i) => i.id)).toEqual(['b', 'a', 'c'])
+  })
+
+  it('calls out a small never-seen sample in the review facts', () => {
+    const facts = adoptionFacts({ training: slice(0.2, 80), unseen: slice(0.2, 12) }, undefined)
+    expect(facts[0]).toMatch(/Only 12 trades.*small sample/)
+    expect(facts.at(-1)).toMatch(/not run/)
   })
 })

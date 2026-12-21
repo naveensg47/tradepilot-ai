@@ -72,7 +72,8 @@ public class CandleQueryService {
    * @param symbol a followed instrument symbol
    * @param timeframe resolution
    * @param limit number of candles, 1 to {@value #MAX_LIMIT}
-   * @return candles; for timeframes fetched from the exchange the last one may still be forming
+   * @return candles; for timeframes fetched from the exchange the last one may still be forming,
+   *     and none opens after now
    * @throws IllegalArgumentException if the symbol is not followed or the limit is out of range
    */
   public List<Candle> recent(String symbol, Timeframe timeframe, int limit) {
@@ -93,10 +94,23 @@ public class CandleQueryService {
     }
     Instant to = timeframe.floor(now).plus(timeframe.duration());
     Instant from = to.minus(timeframe.duration().multipliedBy(limit));
-    List<Candle> candles = feed.candles(symbol, timeframe, from, to);
+    // A feed may answer with a candle that opens after now (clock skew); a chart never shows one.
+    List<Candle> candles =
+        feed.candles(symbol, timeframe, from, to).stream()
+            .filter(c -> !c.openTime().isAfter(now))
+            .toList();
     cache.put(key, new Cached(candles, now));
     log.debug("Fetched {} {} {} candle(s) for a chart", candles.size(), symbol, timeframe.code());
     return candles;
+  }
+
+  /**
+   * Where chart candles come from: stored candles were loaded from the same feed (ADR-0034).
+   *
+   * @return the analysis candle source
+   */
+  public AnalysisCandlesSettings.Source source() {
+    return feed.source();
   }
 
   /** One cache entry. */

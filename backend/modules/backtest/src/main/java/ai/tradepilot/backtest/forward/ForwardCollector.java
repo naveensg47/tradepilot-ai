@@ -13,27 +13,51 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Only writes the ADR 0102 observation ledger. Never starts a model or exchange request. */
+/**
+ * Writes the ADR 0102 forward evidence ledger: for every five-minute candle of each configured
+ * instrument, a prediction frozen before its entry, and an hour later its scored outcome. Only
+ * writes table {@code forward_evidence}; never starts a model or exchange request and never changes
+ * trading.
+ */
 @Service
 public class ForwardCollector {
+  private static final Logger log = LoggerFactory.getLogger(ForwardCollector.class);
+
   private final JdbcClient db;
   private final CandleRepository candles;
   private final Clock clock;
   private final RegimeLabeller labeller;
   private final JsonMapper json;
+  private final ForwardSettings settings;
 
+  /** Instruments already reported as unsupported, so the warning is logged once each. */
+  private final Set<String> warnedUnsupported = ConcurrentHashMap.newKeySet();
+
+  /**
+   * @param db database access
+   * @param candles stored five-minute candles
+   * @param clock time source
+   * @param json snapshot and outcome serialization
+   * @param labeller regime labels when the read did not record one
+   * @param settings which instruments to observe
+   */
   public ForwardCollector(
       JdbcClient db,
       CandleRepository candles,
       Clock clock,
       JsonMapper json,
-      RegimeLabeller labeller) {
+      RegimeLabeller labeller,
+      ForwardSettings settings) {
+    this.settings = settings;
     this.labeller = labeller;
     this.db = db;
     this.candles = candles;
@@ -41,9 +65,21 @@ public class ForwardCollector {
     this.json = json;
   }
 
+  /**
+   * Every 30 seconds, captures the pending entry and resolves matured ones for each configured
+   * instrument. One instrument's failure does not stop the others.
+   */
   @Scheduled(fixedDelay = 30000, initialDelay = 30000)
   public void tick() {
-    for (String symbol : List.of("XAUTUSD", "BTCUSD")) {
+    if (!settings.enabled()) return;
+    for (String symbol : settings.symbols()) {
+      if (!ForwardModel.supports(symbol)) {
+        if (warnedUnsupported.add(symbol))
+          log.warn(
+              "Forward evidence skips {}: no cost profile in ForwardModel, so it cannot be scored",
+              symbol);
+        continue;
+      }
       try {
         capture(symbol, clock.instant());
       } catch (RuntimeException e) {
@@ -57,11 +93,20 @@ public class ForwardCollector {
     }
   }
 
+  /** Logs a failed stage by exception type only, so no market or account text leaks. */
   private static void warn(String symbol, String stage, RuntimeException e) {
-    LoggerFactory.getLogger(ForwardCollector.class)
-        .warn("{} forward {} failed ({})", symbol, stage, e.getClass().getSimpleName());
+    log.warn("{} forward {} failed ({})", symbol, stage, e.getClass().getSimpleName());
   }
 
+  /**
+   * Freezes the prediction for the entry at the close of the candle now forming, once. Waits up to
+   * 3.5 minutes for the decision candle's read, then records it as unread. Skips when the stored
+   * history has fewer than 21 consecutive candles. The insert only lands while the clock is still
+   * before the entry, so no prediction is written after the fact.
+   *
+   * @param symbol exchange symbol
+   * @param now the current time
+   */
   public void capture(String symbol, Instant now) {
     Instant closed = Timeframe.M5.floor(now);
     Instant entry = closed.plusSeconds(300);
@@ -166,6 +211,13 @@ public class ForwardCollector {
         .update();
   }
 
+  /**
+   * Scores up to 24 of the oldest observations whose hour has passed. One with missing candles
+   * waits until two hours after entry, then is stored as a gap.
+   *
+   * @param symbol exchange symbol
+   * @param now the current time
+   */
   public void resolve(String symbol, Instant now) {
     var pending =
         db.sql(

@@ -479,3 +479,64 @@ export function healthOf(item: InUseItem, latest: StrategyHealth[]): StrategyHea
   }
   return worst
 }
+
+/** Fewer never-seen trades than this and the result is called a small sample (R18, U07). */
+export const SMALL_SAMPLE_TRADES = 30
+
+/**
+ * Orders strategies by the older months only (R18, U07: the never-seen months must never be used
+ * silently for ranking). Failed ones go last, because the never-seen months openly decide pass or
+ * fail; inside each group the order is the same score the search chose them by on the older
+ * months: average R per trade times the square root of the number of trades.
+ *
+ * @param items strategies or playbooks
+ * @returns a new array, best first
+ */
+export function orderByOlderMonths<T extends { verdict: Verdict; training: SliceStats }>(
+  items: readonly T[],
+): T[] {
+  const score = (s: SliceStats) => s.avgR * Math.sqrt(Math.max(1, s.trades))
+  return [...items].sort(
+    (a, b) =>
+      Number(a.verdict === 'FAILED') - Number(b.verdict === 'FAILED') ||
+      score(b.training) - score(a.training),
+  )
+}
+
+/**
+ * The facts a trader reviews before adopting (R18, U07 "explicit promotion review"), each as one
+ * plain line: the months, how many never-seen trades it rests on, the worst dip, what costs took,
+ * and how many checks passed.
+ *
+ * @param item the strategy or playbook
+ * @param window its older and never-seen months, if known
+ */
+export function adoptionFacts(
+  item: { training: SliceStats; unseen: SliceStats; robustness?: RobustnessReport | null },
+  window: SearchWindow | undefined,
+): string[] {
+  const facts: string[] = []
+  if (window) {
+    facts.push(
+      `Chosen on ${monthsBetween(window.from, window.split)} older months, checked on the next ${monthsBetween(window.split, window.to)} it never saw.`,
+    )
+  }
+  const n = item.unseen.trades
+  facts.push(
+    n < SMALL_SAMPLE_TRADES
+      ? `Only ${n} trades in the never-seen months: a small sample, so luck can play a big part.`
+      : `${n} trades in the never-seen months.`,
+  )
+  facts.push(
+    `Worst dip there: -${formatNumber(item.unseen.maxDrawdownR, 1)}R (R = the amount risked on one trade).`,
+  )
+  const r = item.robustness
+  if (r) {
+    facts.push(`Costs (fees, spread, slippage) took about ${formatNumber(r.avgCostR, 2)}R a trade.`)
+    const passed = r.checks.filter((c) => c.passed).length
+    facts.push(`${passed} of ${r.checks.length} trust checks passed.`)
+  } else {
+    facts.push('Trust checks were not run for this older search.')
+  }
+  return facts
+}

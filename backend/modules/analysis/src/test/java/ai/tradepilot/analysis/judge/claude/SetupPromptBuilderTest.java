@@ -78,7 +78,7 @@ class SetupPromptBuilderTest {
 
     assertThat(message)
         .contains(
-            "Live market inputs (order book, dollar, yields, crude, news alerts):\n"
+            "Live market inputs (order book, dollar, yields, crude, news alerts, your levels):\n"
                 + "- biggest resting asks (possible resistance): 3716.6\n"
                 + "- HIGH-IMPACT NEWS ALERT: USD CPI m/m in 10 min\n");
     assertThat(builder.systemPrompt()).contains("A HIGH-IMPACT NEWS ALERT means");

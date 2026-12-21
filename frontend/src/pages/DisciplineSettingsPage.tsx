@@ -28,12 +28,14 @@ const CHOICES: Readonly<Record<string, { value: string; label: string }[]>> = {
 const LABELS: Readonly<Record<string, string>> = {
   goodDayPct: 'Protect a good day once up (% of balance)',
   goodDayStop: 'After a good day',
+  drawdownBrakePct: 'Recovery mode after a fall from the best balance (%)',
 }
 
 /** Help lines that say more than the allowed range. */
 const HINTS: Readonly<Record<string, string>> = {
   goodDayPct: '0 to 50; 0 turns it off. Counts profit already banked today.',
   goodDayStop: 'Half size keeps trading but risks less; stop waits for midnight.',
+  drawdownBrakePct: '0 to 50; 0 turns it off. Trades risk half until half of the fall is won back.',
 }
 const EVENTS_KEY = ['discipline', 'events'] as const
 

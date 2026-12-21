@@ -20,6 +20,13 @@ export interface Ticker {
   stale: boolean
 }
 
+/** Where chart candles come from (GET /api/v1/market/candle-source, ADR-0112). */
+export interface CandleSource {
+  source: 'REAL_MARKET' | 'EXCHANGE'
+  /** Plain label, for example "Delta real market". */
+  label: string
+}
+
 /** Connection state of the backend's exchange feed. */
 export type FeedState = 'CONNECTED' | 'CONNECTING' | 'RECONNECTING' | 'STOPPED'
 
@@ -42,7 +49,7 @@ export interface InstrumentInfo {
 }
 
 /** Candle sizes the chart offers; the backend stores 1h and fetches the others from Delta. */
-export type ChartTimeframe = '5m' | '15m' | '1h' | '4h' | '1d'
+export type ChartTimeframe = '1m' | '3m' | '5m' | '15m' | '1h' | '4h' | '1d'
 
 /** One closed candle (CandleView): open time in Unix seconds, prices as decimal strings. */
 export interface CandleBar {

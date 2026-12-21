@@ -17,7 +17,7 @@ describe('useChartTimeframe', () => {
   })
 
   it('ignores an unknown saved value', () => {
-    localStorage.setItem(CHART_TIMEFRAME_KEY, '3m')
+    localStorage.setItem(CHART_TIMEFRAME_KEY, '7m')
     expect(renderHook(() => useChartTimeframe()).result.current[0]).toBe('15m')
   })
 })

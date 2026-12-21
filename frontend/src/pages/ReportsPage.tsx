@@ -15,6 +15,9 @@ import { OpportunityFunnelSection } from '../components/OpportunityFunnelSection
 import { WhatIfSection } from '../components/WhatIfSection'
 import { formatSignedUsd, moneyTone } from '../lib/money'
 import {
+  feeWaterfall,
+  provenanceLine,
+  sampleWarning,
   periodDrawdown,
   equityPath,
   headline,
@@ -98,6 +101,12 @@ function Performance({ report }: { report: PerformanceReport }) {
           Calls and results.
         </p>
       )}
+      <p className="text-xs text-slate-400" data-testid="report-provenance">
+        {provenanceLine(report)}
+      </p>
+      {sampleWarning(report.trades) && (
+        <p className="text-sm text-amber-300">{sampleWarning(report.trades)}</p>
+      )}
       <p className="text-lg">
         <span className={moneyTone(report.netPnl)}>{formatSignedUsd(report.netPnl)}</span>{' '}
         <span className="text-slate-300">{headline(report)}</span>
@@ -159,10 +168,49 @@ function Performance({ report }: { report: PerformanceReport }) {
           }
         />
       </section>
+      <FeeWaterfall report={report} />
       {report.equityCurve.length > 1 && <EquityCurve report={report} />}
       {report.bySymbol.length > 0 && <BySymbol report={report} />}
       <Discipline report={report} />
     </>
+  )
+}
+
+/**
+ * Result before fees, the fees, and the result after fees as three bars (R18, U08), so the trader
+ * sees how much of the profit the fees took. Bars are scaled to the largest of the three.
+ */
+function FeeWaterfall({ report }: { report: PerformanceReport }) {
+  const fall = feeWaterfall(report)
+  if (!fall) return null
+  const largest = Math.max(...fall.steps.map((s) => Math.abs(s.value)), 0.01)
+  return (
+    <section aria-label="Fees" className="rounded-lg border border-slate-800 bg-slate-900 p-4">
+      <h2 className="mb-2 text-sm font-semibold text-slate-300">What fees took</h2>
+      <ul className="space-y-1.5 text-sm">
+        {fall.steps.map((step) => (
+          <li key={step.label} className="grid grid-cols-[7rem_1fr_6rem] items-center gap-2">
+            <span className="text-slate-400">{step.label}</span>
+            <span className="h-2 rounded bg-slate-800">
+              <span
+                className={`block h-2 rounded ${
+                  step.kind === 'fees'
+                    ? 'bg-amber-400'
+                    : step.value >= 0
+                      ? 'bg-emerald-400'
+                      : 'bg-rose-400'
+                }`}
+                style={{ width: `${(Math.abs(step.value) / largest) * 100}%` }}
+              />
+            </span>
+            <span className={`text-right tabular-nums ${moneyTone(step.value)}`}>
+              {formatSignedUsd(step.value)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {fall.note && <p className="mt-2 text-xs text-amber-300">{fall.note}</p>}
+    </section>
   )
 }
 

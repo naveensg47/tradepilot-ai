@@ -7,7 +7,8 @@ import {
   type ExchangeKeyStatus,
   type KeySource,
 } from '../api/exchangeKeyApi'
-import { ApiError } from '../api/http'
+import { ProblemNote } from '../components/ProblemNote'
+import { keyProblem } from '../lib/problems'
 import type { Venue } from '../api/venueApi'
 import { SettingsTabs } from '../components/SettingsTabs'
 
@@ -36,13 +37,6 @@ const SOURCE_TEXT: Record<KeySource, string> = {
   SETTINGS: 'The key saved here is used.',
   ENV: 'The key from the server’s .env file is used. A key saved here replaces it.',
   NONE: 'No key yet: the autopilot cannot place trades on this account.',
-}
-
-/** Error text from a failed call: the server's explanation when it gave one. */
-function errorText(error: unknown): string {
-  return error instanceof ApiError && error.detail
-    ? error.detail
-    : 'Something went wrong. Try again.'
 }
 
 /**
@@ -182,11 +176,12 @@ function KeyForm({ replacing, venue }: { replacing: boolean; venue: Venue }) {
           {save.data.message}
         </p>
       )}
-      {save.error && (
-        <p role="alert" className="text-sm text-rose-300">
-          {errorText(save.error)}
+      {save.data?.check === 'NOT_CHECKED' && (
+        <p className="text-xs text-amber-200">
+          Delta could not be reached: a connection problem, not a problem with your key.
         </p>
       )}
+      {save.error && <ProblemNote problem={keyProblem(save.error)} />}
       <p className="text-xs text-slate-500">
         Stored encrypted. The key and secret are never shown again, only the last four characters.
       </p>
@@ -238,7 +233,7 @@ function RemoveKey({ venue }: { venue: Venue }) {
           Remove saved key
         </button>
       )}
-      {remove.error && <p className="text-sm text-rose-300">{errorText(remove.error)}</p>}
+      {remove.error && <ProblemNote problem={keyProblem(remove.error)} />}
     </div>
   )
 }

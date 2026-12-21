@@ -1,6 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { fetchAlertSettings, sendTestAlert, updateAlertSettings } from '../api/alertsApi'
+import {
+  fetchAlertDelivery,
+  fetchAlertSettings,
+  sendTestAlert,
+  updateAlertSettings,
+} from '../api/alertsApi'
+import { ProblemNote } from '../components/ProblemNote'
+import { alertTestProblem } from '../lib/problems'
+import { deliveryLines, deliveryState } from '../lib/deliveryHealth'
 import type { AlertItem, AlertSettings } from '../api/alertsTypes'
 import { ApiError } from '../api/http'
 import { SettingsTabs } from '../components/SettingsTabs'
@@ -29,6 +37,7 @@ export function AlertSettingsPage() {
         <>
           {settings.data.canChange === false && <ReadOnlyNote />}
           <TelegramStatus view={settings.data} />
+          {settings.data.canChange !== false && <Delivery />}
           <AlertSwitches view={settings.data} />
         </>
       )}
@@ -122,11 +131,7 @@ function TelegramStatus({ view }: { view: AlertSettings }) {
             Test message sent. Check Telegram.
           </p>
         )}
-        {test.error && (
-          <p role="alert" className="text-sm text-rose-300">
-            {errorText(test.error, 'The test message could not be sent.')}
-          </p>
-        )}
+        {test.error && <ProblemNote problem={alertTestProblem(test.error)} />}
       </div>
       <button
         type="button"
@@ -136,6 +141,65 @@ function TelegramStatus({ view }: { view: AlertSettings }) {
       >
         {test.isPending ? 'Sending…' : 'Send test message'}
       </button>
+    </section>
+  )
+}
+
+/** How often the delivery health is read again. */
+const DELIVERY_POLL_MS = 30_000
+
+/**
+ * Whether alerts are actually reaching Telegram (R18, U15): the last send, the last failure and
+ * its kind, and charts sent as text only. Shown to the alert account only; an older server without
+ * the endpoint shows a short "not available" line instead of guessing.
+ */
+function Delivery() {
+  const health = useQuery({
+    queryKey: ['alerts', 'delivery'],
+    queryFn: fetchAlertDelivery,
+    refetchInterval: DELIVERY_POLL_MS,
+    retry: false,
+  })
+  const when = (iso: string) => new Date(iso).toLocaleString()
+  const state = health.data ? deliveryState(health.data) : null
+  return (
+    <section
+      aria-label="Delivery"
+      className="space-y-1 rounded-lg border border-slate-800 bg-slate-900 p-4 text-sm"
+    >
+      <h2 className="text-lg font-semibold">
+        Delivery{' '}
+        {state && (
+          <span
+            className={`text-sm font-normal ${
+              state === 'OK'
+                ? 'text-emerald-300'
+                : state === 'PROBLEM'
+                  ? 'text-rose-300'
+                  : 'text-slate-400'
+            }`}
+          >
+            ·{' '}
+            {state === 'OK'
+              ? 'Working'
+              : state === 'PROBLEM'
+                ? 'Last try failed'
+                : state === 'OFF'
+                  ? 'Off'
+                  : 'Nothing sent yet'}
+          </span>
+        )}
+      </h2>
+      {health.isPending && <p className="text-slate-400">Checking…</p>}
+      {health.isError && (
+        <p className="text-slate-400">Delivery health is not available from this server.</p>
+      )}
+      {health.data &&
+        deliveryLines(health.data, when).map((line) => (
+          <p key={line} className="text-slate-300">
+            {line}
+          </p>
+        ))}
     </section>
   )
 }

@@ -67,3 +67,64 @@ export function periodDrawdown(points: readonly EquityPoint[]): EquityPoint[] {
   }
   return result
 }
+
+/** Fewer closed trades than this and the report says it is a small sample (R18, U08). */
+export const SMALL_REPORT_SAMPLE = 30
+
+/**
+ * Where the report's numbers come from and how many trades they rest on, in one plain line (R18,
+ * U08 "sample sizes and provenance").
+ *
+ * @param report the performance report
+ */
+export function provenanceLine(report: PerformanceReport): string {
+  const since = report.since ? ` since ${new Date(report.since).toLocaleDateString()}` : ''
+  return (
+    `From ${report.trades} closed trade${report.trades === 1 ? '' : 's'} the autopilot sent to Delta${since}, ` +
+    'after fees. Open trades count once they close; practice (paper) trades are not in here.'
+  )
+}
+
+/**
+ * A warning when the report rests on too few trades to trust, or null.
+ *
+ * @param trades closed trades in the period
+ */
+export function sampleWarning(trades: number): string | null {
+  if (trades === 0) return null
+  return trades < SMALL_REPORT_SAMPLE
+    ? `Small sample: ${trades} trade${trades === 1 ? '' : 's'}. A few wins or losses can swing these numbers a lot.`
+    : null
+}
+
+/** One step of the fee waterfall. */
+export interface FeeStep {
+  label: string
+  value: number
+  kind: 'gross' | 'fees' | 'net'
+}
+
+/**
+ * The fee waterfall (R18, U08): result before fees, minus fees, equals the result after fees. When
+ * some fees are not known, the "before fees" figure only counts the known ones, and the note says so.
+ *
+ * @param report the performance report
+ * @returns the three steps and a note, or null when there are no trades
+ */
+export function feeWaterfall(
+  report: PerformanceReport,
+): { steps: FeeStep[]; note: string | null } | null {
+  if (report.trades === 0) return null
+  const unknown = report.feesUnknown ?? 0
+  return {
+    steps: [
+      { label: 'Before fees', value: report.netPnl + report.fees, kind: 'gross' },
+      { label: 'Fees paid', value: -report.fees, kind: 'fees' },
+      { label: 'After fees', value: report.netPnl, kind: 'net' },
+    ],
+    note:
+      unknown > 0
+        ? `Fees of ${unknown} trade${unknown === 1 ? ' are' : 's are'} not known yet, so only the known fees are taken off here.`
+        : null,
+  }
+}

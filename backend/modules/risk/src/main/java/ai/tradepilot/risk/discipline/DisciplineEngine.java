@@ -42,7 +42,9 @@ import org.springframework.stereotype.Service;
  * </ol>
  *
  * <p>A good day the trader chose to keep trading after (ADR-0072) is not a state: the rest of the
- * day's trades risk half as much, shown in {@link DisciplineStatus#goodDay()}.
+ * day's trades risk half as much, shown in {@link DisciplineStatus#goodDay()}. Recovery mode after
+ * a fall from the best balance (ADR-0110) is not a state either: new trades risk half as much until
+ * half of the fall is won back, shown in {@link DisciplineStatus#drawdown()}.
  *
  * <p>Each change of state is written once to {@code discipline_event} (compare-and-set on the
  * profile's last state). A scheduled pass evaluates every account every 15 s, so trips and resets
@@ -149,6 +151,7 @@ public class DisciplineEngine {
     DisciplineStatus status = compute(profile, clock.instant());
     record(profile, status);
     noteGoodDay(profile.userId(), status);
+    noteRecovery(profile.userId(), status);
     return status;
   }
 
@@ -210,6 +213,7 @@ public class DisciplineEngine {
                 || repository.hasEventSince(
                     user, DisciplineEventType.GOOD_DAY_PROTECTED, lastReset));
     boolean goodDayStop = goodDay && s.goodDayStops();
+    DrawdownBrake.Drawdown drawdown = drawdown(user, s, now);
 
     Map<DisciplineState, Reason> reasons = new EnumMap<>(DisciplineState.class);
     if (profile.isKilled(now)) {
@@ -273,10 +277,11 @@ public class DisciplineEngine {
               cooldownUntil));
     }
 
-    // A good day kept trading at half size (ADR-0072); applied after the sleep overlay, so asleep
-    // on
-    // a good day is a quarter of the trader's risk.
-    DisciplineSettings inForce = goodDay && !goodDayStop ? DisciplineRules.halfSize(s) : s;
+    // Recovery mode (ADR-0110) and a good day kept trading (ADR-0072) each halve the risk; both
+    // come
+    // after the sleep overlay, so the safer limits stack rather than replace each other.
+    DisciplineSettings inForce = drawdown.recovering() ? DisciplineRules.halfSize(s) : s;
+    inForce = goodDay && !goodDayStop ? DisciplineRules.halfSize(inForce) : inForce;
     DisciplineState state =
         reasons.isEmpty() ? DisciplineState.ACTIVE : reasons.keySet().iterator().next();
     List<String> texts = new ArrayList<>();
@@ -307,7 +312,76 @@ public class DisciplineEngine {
         nextReset,
         inForce,
         asleep,
-        new DisciplineStatus.GoodDay(goodDayTarget, goodDay, s.goodDayStops()));
+        new DisciplineStatus.GoodDay(goodDayTarget, goodDay, s.goodDayStops()),
+        drawdown);
+  }
+
+  /**
+   * Where the account stands against its best balance (ADR-0110), from the current mode's trades
+   * closed in the {@link DrawdownBrake#LOOKBACK}. If the ledger cannot be read the brake counts as
+   * off for this evaluation; the trader's other limits still apply.
+   */
+  private DrawdownBrake.Drawdown drawdown(UUID user, DisciplineSettings s, Instant now) {
+    if (s.drawdownBrakePct().signum() <= 0) {
+      return DrawdownBrake.Drawdown.OFF;
+    }
+    try {
+      return DrawdownBrake.evaluate(
+          ledger.closedPnlsSince(user, now.minus(DrawdownBrake.LOOKBACK)),
+          ledger.equityAt(user, now),
+          s.drawdownBrakePct());
+    } catch (RuntimeException e) {
+      log.warn("Drawdown brake unavailable for user {}: {}", user, e.getMessage());
+      return DrawdownBrake.Drawdown.OFF;
+    }
+  }
+
+  /**
+   * Logs Recovery mode starting and ending (ADR-0110), once each, so alerts and the history show
+   * them. Racing evaluations write each switch once.
+   */
+  private void noteRecovery(UUID user, DisciplineStatus status) {
+    DrawdownBrake.Drawdown d = status.drawdown();
+    if (!d.on()) {
+      if (status.settings().drawdownBrakePct().signum() > 0) {
+        // On but the ledger could not be read: change nothing until it can.
+        return;
+      }
+      // Turned off: end a Recovery mode that was running, if any.
+      appendRecovery(user, DisciplineEventType.RECOVERY_MODE_OFF, "Drawdown brake turned off.");
+      return;
+    }
+    if (d.recovering()) {
+      appendRecovery(
+          user,
+          DisciplineEventType.RECOVERY_MODE_ON,
+          ("The balance is %s%% below its best (%s). New trades risk half as much until it is back"
+                  + " to %s.")
+              .formatted(d.fallPct().toPlainString(), money(d.peak()), money(d.recoverAt())));
+    } else {
+      appendRecovery(
+          user,
+          DisciplineEventType.RECOVERY_MODE_OFF,
+          "Half of the fall is won back (balance %s). Full size is back."
+              .formatted(money(d.balance())));
+    }
+  }
+
+  /** Writes one Recovery mode switch, if it changes anything. */
+  private void appendRecovery(UUID user, DisciplineEventType type, String detail) {
+    boolean written =
+        repository.appendSwitch(
+            event(user, type, "RECOVERY_MODE", detail, clock.instant()),
+            DisciplineEventType.RECOVERY_MODE_ON,
+            DisciplineEventType.RECOVERY_MODE_OFF);
+    if (!written) {
+      return;
+    }
+    if (type == DisciplineEventType.RECOVERY_MODE_ON) {
+      log.warn("User {}: Recovery mode on: {}", user, detail);
+    } else {
+      log.info("User {}: Recovery mode off: {}", user, detail);
+    }
   }
 
   /**

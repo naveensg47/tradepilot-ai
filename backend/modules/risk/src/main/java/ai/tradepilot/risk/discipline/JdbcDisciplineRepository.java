@@ -248,6 +248,33 @@ public class JdbcDisciplineRepository implements DisciplineRepository {
 
   /** {@inheritDoc} */
   @Override
+  @Transactional
+  public boolean appendSwitch(
+      DisciplineEvent event, DisciplineEventType on, DisciplineEventType off) {
+    jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(:key))")
+        .param("key", "discipline_event:" + event.userId() + ":" + on.name())
+        .query((rs, n) -> 1)
+        .list();
+    String newest =
+        jdbc.sql(
+                "SELECT event_type FROM discipline_event WHERE user_id = :user"
+                    + " AND event_type IN (:on, :off) ORDER BY occurred_at DESC, id DESC LIMIT 1")
+            .param("user", event.userId())
+            .param("on", on.name())
+            .param("off", off.name())
+            .query(String.class)
+            .optional()
+            .orElse(null);
+    boolean isOn = on.name().equals(newest);
+    if (event.type() == on ? isOn : !isOn) {
+      return false;
+    }
+    append(event);
+    return true;
+  }
+
+  /** {@inheritDoc} */
+  @Override
   public boolean hasEventSince(UUID userId, DisciplineEventType type, Instant since) {
     Integer count =
         jdbc.sql(
