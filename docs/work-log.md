@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0114 |
+| ADR | 0115 |
 | Flyway migration | V66 |
 
 _Checked against master acf6c4e on 2026-12-21. Latest ADR 0113 and migration V65 (this PR)._
@@ -33,7 +33,7 @@ migration fails on existing databases.
 
 ## In progress
 
-ChatGPT · backend/provider-reliability · request rejection and validation · no ADR or migration · in progress.
+ChatGPT · backend/provider-reliability · request rejection and validation · ADR 0114, no migration · in progress.
 
 ## Done (newest first)
 
