@@ -136,7 +136,7 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 
 ## In progress
 
-Claude · claude/project-thread-h3vcry · testnet or real Delta account switch (backend + UI) · ADR 0109, V62 · open.
+Claude · claude/project-thread-h3vcry · testnet or real Delta account switch (backend + UI) · ADR 0109, V62 · open (PR #234).
 
 ChatGPT · frontend/workspace-suite · UI-2 to UI-8 terminal workflows and responsive refinement · no ADR or migration · open (PR #233).
 
