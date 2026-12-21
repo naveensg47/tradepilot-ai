@@ -11,6 +11,7 @@ import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.context.MarketContextService;
+import ai.tradepilot.marketdata.AnalysisCandlesSettings;
 import ai.tradepilot.marketdata.CandleQueryService;
 import ai.tradepilot.marketdata.InstrumentCatalog;
 import java.math.BigDecimal;
@@ -64,8 +65,31 @@ class MarketDataControllerTest {
   }
 
   @Test
+  void servesOneAndThreeMinuteCandles() throws Exception {
+    Instant open = Instant.parse("2026-12-07T09:03:00Z");
+    BigDecimal p = new BigDecimal("4310.2");
+    for (Timeframe tf : List.of(Timeframe.M1, Timeframe.M3)) {
+      when(candles.recent("XAUTUSD", tf, 5))
+          .thenReturn(List.of(new Candle("XAUTUSD", tf, open, p, p, p, p, BigDecimal.ONE)));
+      mvc.perform(get("/api/v1/market/candles/XAUTUSD?timeframe=" + tf.code() + "&limit=5"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$[0].time").value(open.getEpochSecond()));
+    }
+  }
+
+  @Test
+  void namesTheCandleSource() throws Exception {
+    when(candles.source()).thenReturn(AnalysisCandlesSettings.Source.REAL_MARKET);
+
+    mvc.perform(get("/api/v1/market/candle-source"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.source").value("REAL_MARKET"))
+        .andExpect(jsonPath("$.label").value("Delta real market"));
+  }
+
+  @Test
   void rejectsUnsupportedTimeframes() throws Exception {
-    mvc.perform(get("/api/v1/market/candles/BTCUSD?timeframe=1m"))
+    mvc.perform(get("/api/v1/market/candles/BTCUSD?timeframe=30m"))
         .andExpect(status().isBadRequest());
     mvc.perform(get("/api/v1/market/candles/BTCUSD?timeframe=7h"))
         .andExpect(status().isBadRequest());

@@ -60,6 +60,15 @@ public class CandleFeed {
   }
 
   /**
+   * Which source this feed reads, so the chart can say where its candles come from (R18, U03).
+   *
+   * @return the configured source
+   */
+  public AnalysisCandlesSettings.Source source() {
+    return source;
+  }
+
+  /**
    * Loads candles with open time in {@code [from, to)}, oldest first. The last one may still be
    * forming; callers decide whether to keep it.
    *

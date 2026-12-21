@@ -5,6 +5,7 @@ import java.util.EnumMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -52,8 +53,35 @@ public class AlertService {
   private final AlertSettings settings;
   private final QuietHours quiet;
   private final Clock clock;
+  private final DeliveryHealth health;
 
   /**
+   * @param channel where alerts go (Telegram)
+   * @param preferences the trader's switches
+   * @param settings master switch and limits
+   * @param quiet sleep mode: which alerts wait for the morning
+   * @param clock time source
+   * @param health delivery counters shown in Settings › Alerts (U15)
+   */
+  @Autowired
+  public AlertService(
+      AlertChannel channel,
+      AlertPreferenceRepository preferences,
+      AlertSettings settings,
+      QuietHours quiet,
+      Clock clock,
+      DeliveryHealth health) {
+    this.channel = channel;
+    this.preferences = preferences;
+    this.settings = settings;
+    this.quiet = quiet;
+    this.clock = clock;
+    this.health = health;
+  }
+
+  /**
+   * Same, with its own delivery counters; for tests written before U15.
+   *
    * @param channel where alerts go (Telegram)
    * @param preferences the trader's switches
    * @param settings master switch and limits
@@ -66,11 +94,7 @@ public class AlertService {
       AlertSettings settings,
       QuietHours quiet,
       Clock clock) {
-    this.channel = channel;
-    this.preferences = preferences;
-    this.settings = settings;
-    this.quiet = quiet;
-    this.clock = clock;
+    this(channel, preferences, settings, quiet, clock, new DeliveryHealth(clock));
   }
 
   /**
@@ -110,11 +134,17 @@ public class AlertService {
       }
       text = new Alert(alert.type(), text + ASLEEP_HINT).text();
     }
-    if (alert.hasChart()) {
-      sendWithChart(alert, text, receipt);
-    } else {
-      sendText(text, receipt);
+    try {
+      if (alert.hasChart()) {
+        sendWithChart(alert, text, receipt);
+      } else {
+        sendText(text, receipt);
+      }
+    } catch (AlertDeliveryException e) {
+      health.failed(e.retryable());
+      throw e;
     }
+    health.sent();
     log.info("Alert {} sent{}", alert.type(), alert.hasChart() ? " with a chart" : "");
     return Outcome.SENT;
   }
@@ -142,6 +172,7 @@ public class AlertService {
         }
         log.warn(
             "Chart for alert {} refused ({}); sending the text only", alert.type(), e.getMessage());
+        health.chartFallback();
         sendText(text, receipt);
         return;
       }
@@ -173,7 +204,13 @@ public class AlertService {
     if (!settings.enabled() || !channel.configured()) {
       return;
     }
-    channel.send(new Alert(AlertType.MORNING_REPORT, text).text());
+    try {
+      channel.send(new Alert(AlertType.MORNING_REPORT, text).text());
+    } catch (AlertDeliveryException e) {
+      health.failed(e.retryable());
+      throw e;
+    }
+    health.sent();
     log.info("Wake-up summary sent");
   }
 
@@ -221,6 +258,13 @@ public class AlertService {
       log.info("Alert {} switched {}", type, on ? "on" : "off");
     });
     return switches();
+  }
+
+  /**
+   * @return how delivery has gone since the server started (U15); no text, chat id or token
+   */
+  public DeliveryHealth.Snapshot delivery() {
+    return health.snapshot();
   }
 
   /**

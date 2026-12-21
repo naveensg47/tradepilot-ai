@@ -13,10 +13,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import ai.tradepilot.notification.AlertService;
 import ai.tradepilot.notification.AlertType;
+import ai.tradepilot.notification.DeliveryHealth;
 import ai.tradepilot.notification.command.CommandAccount;
 import ai.tradepilot.notification.command.CommandSettings;
 import java.security.Principal;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -73,6 +75,23 @@ class AlertSettingsControllerTest {
         .andExpect(jsonPath("$.alerts[0].enabled").value(false));
     mvc.perform(post("/api/v1/alerts/test").principal(ME)).andExpect(status().isOk());
     verify(alerts).sendTest();
+  }
+
+  /** U15: delivery health goes to the alert account only, as counts, times and a failure kind. */
+  @Test
+  void deliveryHealthIsForTheAlertAccountOnly() throws Exception {
+    Instant at = Instant.parse("2026-12-21T10:00:00Z");
+    when(alerts.delivery())
+        .thenReturn(
+            new DeliveryHealth.Snapshot(at, 3, 1, 1, at, at, DeliveryHealth.Failure.REFUSED, at));
+
+    mvc.perform(get("/api/v1/alerts/delivery").principal(ME))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.ready").value(true))
+        .andExpect(jsonPath("$.sent").value(3))
+        .andExpect(jsonPath("$.chartFallbacks").value(1))
+        .andExpect(jsonPath("$.lastFailure").value("REFUSED"));
+    mvc.perform(get("/api/v1/alerts/delivery").principal(OTHER)).andExpect(status().isForbidden());
   }
 
   @Test
