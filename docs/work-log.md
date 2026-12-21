@@ -177,6 +177,10 @@ Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b
 
 | Item | Next free |
 | --- | --- |
+| ADR | 0113 |
+| Flyway migration | V65 |
+
+_ADR 0110-0111 and V63-V64 are claimed by open PRs #235/#236, ADR 0112 by #238. V47–V59 reserved unused._
 | ADR | 0112 |
 | Flyway migration | V65 |
 
@@ -189,6 +193,8 @@ runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that
 ## In progress
 
 Claude · backend/drawdown-brake-chart-levels + frontend/drawdown-brake-chart-levels · drawdown brake / Recovery mode (ADR-0110, V63) and the trader's own chart levels with Telegram ping and AI read (ADR-0111, V64) · open.
+
+Claude · backend/r18-chart-small-timeframes, frontend/r18-* · last R18 screens (U03, U06, U07, U08, U12, U15) and plain language on Evidence, Forward, Shadow · ADR 0112, no migration · open (PRs #238-#243).
 
 ChatGPT · frontend/workspace-suite · UI-2 to UI-8 terminal workflows and responsive refinement · no ADR or migration · open (PR #233).
 
