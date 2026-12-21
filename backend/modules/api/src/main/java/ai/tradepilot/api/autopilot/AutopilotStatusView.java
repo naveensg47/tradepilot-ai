@@ -4,6 +4,7 @@ import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.marketdata.health.FeedHealth;
 import ai.tradepilot.risk.discipline.DisciplineEvent;
 import ai.tradepilot.risk.discipline.DisciplineStatus;
+import ai.tradepilot.risk.discipline.DrawdownBrake;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -25,6 +26,7 @@ import java.util.Map;
  * @param recentEvents newest discipline events, newest first
  * @param sleep whether sleep mode's safer limits apply now, and until when (ADR-0052)
  * @param goodDay today against the good-day level (ADR-0072)
+ * @param recovery the balance against its best, and whether Recovery mode halves size (ADR-0110)
  */
 public record AutopilotStatusView(
     String mode,
@@ -38,7 +40,8 @@ public record AutopilotStatusView(
     Instant nextReset,
     List<EventView> recentEvents,
     SleepView sleep,
-    GoodDayView goodDay) {
+    GoodDayView goodDay,
+    RecoveryView recovery) {
 
   /** Converts a status, the newest events and the trading mode. */
   static AutopilotStatusView from(
@@ -57,7 +60,46 @@ public record AutopilotStatusView(
         s.sleep() == null
             ? new SleepView(false, null)
             : new SleepView(s.sleep().asleep(), s.sleep().until()),
-        GoodDayView.from(s));
+        GoodDayView.from(s),
+        RecoveryView.from(s));
+  }
+
+  /**
+   * The drawdown brake right now (ADR-0110), for the Recovery mode card on Home.
+   *
+   * @param on whether the brake is on
+   * @param brakePct fall from the best balance, in percent, that starts Recovery mode; null when
+   *     off
+   * @param recovering whether Recovery mode halves the risk per trade now
+   * @param peak best realised balance the fall is measured from; null when off
+   * @param balance balance now; null when off
+   * @param fallPct how far the balance is below its best now, in percent; null when off
+   * @param recoverAt balance at which Recovery mode ends; null when not recovering
+   * @param riskPct risk per trade in force now, percent of balance
+   */
+  public record RecoveryView(
+      boolean on,
+      BigDecimal brakePct,
+      boolean recovering,
+      BigDecimal peak,
+      BigDecimal balance,
+      BigDecimal fallPct,
+      BigDecimal recoverAt,
+      BigDecimal riskPct) {
+
+    /** Converts the status's drawdown view. */
+    static RecoveryView from(DisciplineStatus s) {
+      DrawdownBrake.Drawdown d = s.drawdown();
+      return new RecoveryView(
+          d.on(),
+          d.brakePct(),
+          d.recovering(),
+          d.peak(),
+          d.balance(),
+          d.fallPct(),
+          d.recoverAt(),
+          s.settings() == null ? null : s.settings().riskPct());
+    }
   }
 
   /**

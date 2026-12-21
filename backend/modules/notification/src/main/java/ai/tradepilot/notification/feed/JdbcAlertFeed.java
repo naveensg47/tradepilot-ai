@@ -125,7 +125,8 @@ public class JdbcAlertFeed implements AlertFeed {
                       AND p.event_type = 'STATE_CHANGED' AND p.id < e.id
                     ORDER BY p.id DESC LIMIT 1) AS previous_state
             FROM discipline_event e
-            WHERE e.id > :after AND e.event_type IN ('KILL', 'STATE_CHANGED')
+            WHERE e.id > :after
+              AND e.event_type IN ('KILL', 'STATE_CHANGED', 'RECOVERY_MODE_ON', 'RECOVERY_MODE_OFF')
             ORDER BY e.id
             LIMIT :limit
             """)
