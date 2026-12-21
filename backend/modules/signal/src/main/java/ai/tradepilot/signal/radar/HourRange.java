@@ -8,9 +8,28 @@ import java.time.Instant;
 import java.util.List;
 import java.util.TreeMap;
 
-/** Latest completed five minutes versus the twelve immediately preceding bars. */
+/**
+ * The latest closed five-minute candle against the hour before it (the twelve preceding bars), for
+ * the radar card. Information only.
+ *
+ * @param closedAt when the latest candle closed
+ * @param high highest price of the preceding hour
+ * @param low lowest price of the preceding hour
+ * @param close the latest candle's close
+ * @param state INSIDE, ABOVE_RANGE, BELOW_RANGE, FAILED_BREAK_HIGH, FAILED_BREAK_LOW or BOTH_SWEPT
+ * @param rangeMultiple the latest candle's range divided by the hour's average candle range
+ */
 public record HourRange(
     Instant closedAt, String high, String low, String close, String state, String rangeMultiple) {
+  /**
+   * Measures the latest closed candle, or returns null when any of the thirteen candles is missing,
+   * duplicated, misaligned or from another instrument, or the hour has no range.
+   *
+   * @param symbol instrument
+   * @param bars five-minute candles, forming ones included (they are ignored)
+   * @param now the current time
+   * @return the measurement, or null
+   */
   static HourRange measure(String symbol, List<Candle> bars, Instant now) {
     Instant end = Timeframe.M5.floor(now);
     Instant start = end.minusSeconds(13 * 300);

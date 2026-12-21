@@ -8,7 +8,22 @@ import java.time.Instant;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** Frozen at capture. Never inspect the future outcome when ranking. */
+/**
+ * The shadow ranking frozen with each forward observation (ADR-0108): which role (sweep, breakout,
+ * recheck) research policy v1 would have picked, from the last 30 days' resolved observations only.
+ * Never inspects the future outcome when ranking and never places a trade.
+ *
+ * @param version policy version (1)
+ * @param entry entry time, epoch seconds
+ * @param expires when the pick lapses (a recheck waits 15 minutes)
+ * @param regime the market regime at capture
+ * @param high the 20-bar high
+ * @param low the 20-bar low
+ * @param target the point target
+ * @param ranked every candidate with its reason
+ * @param choice SWEEP, BREAKOUT, RECHECK, WATCH or PASS
+ * @param side 1 long, -1 short, 0 none
+ */
 public record ShadowSelection(
     int version,
     long entry,
@@ -20,11 +35,25 @@ public record ShadowSelection(
     List<Candidate> ranked,
     String choice,
     int side) {
+  /**
+   * One ranked option: role, side, past examples, their mean stressed points, room left after costs
+   * and target, and ELIGIBLE or why not.
+   */
   public record Candidate(
       String role, int side, int samples, Double stressedMean, Double room, String reason) {}
 
+  /** Past resolved results of one role and side in the same regime. */
   record History(String role, int side, int n, double mean) {}
 
+  /**
+   * Ranks a snapshot against observations resolved by the cutoff in the previous 30 days.
+   *
+   * @param db database access
+   * @param symbol instrument
+   * @param cutoff the capture time; nothing resolved later is read
+   * @param f the snapshot
+   * @return the frozen selection
+   */
   static ShadowSelection capture(JdbcClient db, String symbol, Instant cutoff, Snapshot f) {
     if (f.sweep() == 0 && f.breakout() == 0) return select(f, List.of());
     var history =
@@ -53,6 +82,7 @@ public record ShadowSelection(
     return select(f, history);
   }
 
+  /** Picks the best eligible candidate, else a range-edge watch, else pass. */
   static ShadowSelection select(Snapshot f, List<History> history) {
     List<Candidate> options = new ArrayList<>();
     if (f.sweep() != 0)
@@ -79,6 +109,10 @@ public record ShadowSelection(
         side);
   }
 
+  /**
+   * Rates one role: AI conflict, fragile breakout, unrated, cost shortfall, sparse, weak or
+   * eligible.
+   */
   private static Candidate rate(Snapshot f, List<History> past, String role, int side) {
     var h =
         past.stream()
@@ -100,6 +134,7 @@ public record ShadowSelection(
     return new Candidate(role, side, h.n(), h.n() == 0 ? null : h.mean(), room, reason);
   }
 
+  /** The pick's result from the scored outcome (flat for a watch or pass). */
   Result score(Outcome o) {
     return switch (choice) {
       case "SWEEP" -> o.technical();

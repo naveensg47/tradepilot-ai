@@ -5,20 +5,40 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 
-/** Fixed-price research envelope only. Never grants execution permission. */
+/**
+ * How far past its trigger a waiting trade could still be entered and pass the style's checks,
+ * shown on the plan card. A fixed-price research estimate only: never grants execution permission.
+ *
+ * @param limit which rule sets the headroom (FIRST_TARGET, STOP_WIDTH, FINAL_RATIO, NET_COST,
+ *     CHASE, PULLBACK_TRIGGER) or why there is no estimate (NO_CONTEXT, CONVICTION, UNKNOWN_COST,
+ *     INVALID_LEVELS)
+ * @param firstMinimum the smallest first target the style accepts, in points
+ * @param headroom points past the trigger still acceptable, or null
+ * @param boundary the price at the end of that headroom, or null
+ */
 public record ShadowEntryWindow(
     String limit, String firstMinimum, String headroom, String boundary) {
   private static final int SCALE = 8;
 
+  /** A number as plain text without trailing zeros. */
   private static String plain(BigDecimal n) {
     return n.stripTrailingZeros().toPlainString();
   }
 
+  /** No estimate, for the given reason. */
   private static ShadowEntryWindow unknown(String reason) {
     return new ShadowEntryWindow(reason, null, null, null);
   }
 
-  /** Positive movement in trade direction consumes both remaining reward and stop allowance. */
+  /**
+   * Estimates the window. Movement in the trade's direction eats into both the remaining reward and
+   * the stop allowance, so the smallest of the style's limits wins.
+   *
+   * @param t the waiting trade
+   * @param settings costs and first-target floors per instrument
+   * @param profile the instrument's trading style, or null when unknown
+   * @return the window
+   */
   public static ShadowEntryWindow estimate(
       ArmedTrade t, AiLedSettings settings, StyleProfile profile) {
     if (profile == null || !Double.isFinite(t.atr()) || t.atr() <= 0) return unknown("NO_CONTEXT");
@@ -76,7 +96,17 @@ public record ShadowEntryWindow(
         limit, plain(minimum), plain(cap), plain(trigger.add(sign.multiply(cap))));
   }
 
-  /** Check a sampled mark against this plan's trigger-side envelope, without inferring a fill. */
+  /**
+   * Whether a sampled mark price lies inside this plan's window while the plan is live. Does not
+   * infer a fill.
+   *
+   * @param t the waiting trade
+   * @param settings costs and floors
+   * @param profile the trading style
+   * @param mark the mark price
+   * @param at when it was sampled
+   * @return true when triggered, not stopped or chased, and within the boundary
+   */
   public static boolean contains(
       ArmedTrade t, AiLedSettings settings, StyleProfile profile, BigDecimal mark, Instant at) {
     String boundary = estimate(t, settings, profile).boundary();
