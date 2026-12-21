@@ -33,7 +33,7 @@ migration fails on existing databases.
 
 ## In progress
 
-Claude · claude/project-thread-af0pw8 · AI picks scalp, intraday or swing per trade; Trades page and chart by type · ADR-0114, V66 · open.
+Claude · claude/project-thread-af0pw8 · AI picks scalp, intraday or swing per trade; Trades page and chart by type · ADR-0114, V66 · open (PR #251).
 
 ## Done (newest first)
 
