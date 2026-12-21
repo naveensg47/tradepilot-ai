@@ -25,6 +25,7 @@ import type {
   TradingStyle,
 } from '../api/researchTypes'
 import { RobustnessChecks } from '../components/RobustnessChecks'
+import { AdoptReview } from '../components/AdoptReview'
 import { RCurveChart } from '../components/RCurveChart'
 import { assetName } from '../lib/decisions'
 import { formatClock } from '../lib/discipline'
@@ -52,6 +53,8 @@ import {
   STYLE_LABELS,
   tradesPerWeek,
   unseenHeadline,
+  adoptionFacts,
+  orderByOlderMonths,
   VERDICT_CLASS,
   VERDICT_LABELS,
 } from '../lib/research'
@@ -439,7 +442,9 @@ function SearchView({
               `${assetName(w.symbol)}: chosen on ${monthsBetween(w.from, w.split)} months, ` +
               `checked on the next ${monthsBetween(w.split, w.to)}.`,
           )
-          .join(' ')}
+          .join(' ')}{' '}
+        Strategies are ordered by the older months only; the never-seen months decide just pass or
+        fail and never move one up the list.
       </p>
       {groups.length === 0 && (
         <p className="text-slate-300">
@@ -493,7 +498,8 @@ function StyleGroup({
 }) {
   const [all, setAll] = useState(false)
   const held = items.filter((c) => c.verdict !== 'FAILED').length
-  const shown = all ? items : items.slice(0, SHOWN_PER_STYLE)
+  const ordered = orderByOlderMonths(items)
+  const shown = all ? ordered : ordered.slice(0, SHOWN_PER_STYLE)
   return (
     <div className="space-y-2">
       <h3 className="text-base font-semibold text-slate-200">
@@ -504,7 +510,7 @@ function StyleGroup({
       </h3>
       {playbooks.length > 0 && (
         <ul aria-label={`${STYLE_LABELS[style]} playbooks`} className="space-y-3">
-          {playbooks.map((p) => (
+          {orderByOlderMonths(playbooks).map((p) => (
             <PlaybookCard
               key={p.id}
               p={p}
@@ -602,26 +608,20 @@ function PlaybookCard({
             <dd className="text-slate-400">Stand aside, always.</dd>
           </dl>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <button
-            type="button"
-            disabled={p.verdict === 'FAILED' || inUse || adopt.isPending}
-            onClick={() => adopt.mutate()}
-            title={
-              p.verdict === 'FAILED'
-                ? 'It lost money on the months it never saw, so it cannot be adopted.'
-                : 'Use this playbook for ' + STYLE_LABELS[p.style] + ' on ' + assetName(p.symbol)
-            }
-            className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
-          >
-            {inUse ? 'Adopted' : 'Adopt playbook'}
-          </button>
-          {adopt.error && (
-            <p role="alert" className="max-w-56 text-right text-xs text-rose-300">
-              {errorText(adopt.error, 'Could not adopt it.')}
-            </p>
-          )}
-        </div>
+        <AdoptReview
+          label="Adopt playbook"
+          blockedReason={
+            p.verdict === 'FAILED'
+              ? 'It lost money on the months it never saw, so it cannot be adopted.'
+              : null
+          }
+          inUse={inUse}
+          facts={adoptionFacts(p, window)}
+          target={STYLE_LABELS[p.style] + ' on ' + assetName(p.symbol)}
+          pending={adopt.isPending}
+          error={adopt.error ? errorText(adopt.error, 'Could not adopt it.') : null}
+          onConfirm={() => adopt.mutate()}
+        />
       </div>
       <details className="mt-3 rounded-lg border border-slate-800 p-3">
         <summary className="cursor-pointer text-sm text-slate-300">Details for learning</summary>
@@ -724,26 +724,20 @@ function CandidateCard({
           <p className="text-sm text-slate-300">{entryRule(c)}</p>
           <p className="text-sm text-slate-400">{exitRule(c)}</p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <button
-            type="button"
-            disabled={c.verdict === 'FAILED' || inUse || adopt.isPending}
-            onClick={() => adopt.mutate()}
-            title={
-              c.verdict === 'FAILED'
-                ? 'It lost money on the months it never saw, so it cannot be adopted.'
-                : 'Use this for ' + STYLE_LABELS[c.style] + ' on ' + assetName(c.symbol)
-            }
-            className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
-          >
-            {inUse ? 'Adopted' : 'Adopt'}
-          </button>
-          {adopt.error && (
-            <p role="alert" className="max-w-56 text-right text-xs text-rose-300">
-              {errorText(adopt.error, 'Could not adopt it.')}
-            </p>
-          )}
-        </div>
+        <AdoptReview
+          label="Adopt"
+          blockedReason={
+            c.verdict === 'FAILED'
+              ? 'It lost money on the months it never saw, so it cannot be adopted.'
+              : null
+          }
+          inUse={inUse}
+          facts={adoptionFacts(c, window)}
+          target={STYLE_LABELS[c.style] + ' on ' + assetName(c.symbol)}
+          pending={adopt.isPending}
+          error={adopt.error ? errorText(adopt.error, 'Could not adopt it.') : null}
+          onConfirm={() => adopt.mutate()}
+        />
       </div>
       <details className="mt-3 rounded-lg border border-slate-800 p-3">
         <summary className="cursor-pointer text-sm text-slate-300">Details for learning</summary>
