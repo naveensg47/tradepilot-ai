@@ -1,7 +1,11 @@
 package ai.tradepilot.execution.trade;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -67,4 +71,26 @@ public interface TradeRepository {
    * @return steps, oldest first
    */
   List<TradeEvent> events(long tradeId);
+
+  /**
+   * Which Delta account a trade was sent to (ADR-0109).
+   *
+   * @param tradeId trade id
+   * @return its account; the testnet for trades from before the choice existed
+   */
+  default ExchangeVenue venueOf(long tradeId) {
+    return ExchangeVenue.TESTNET;
+  }
+
+  /**
+   * Which Delta account each trade was sent to (ADR-0109).
+   *
+   * @param tradeIds trade ids
+   * @return account per id; ids not found are left out
+   */
+  default Map<Long, ExchangeVenue> venuesOf(Collection<Long> tradeIds) {
+    Map<Long, ExchangeVenue> out = new HashMap<>();
+    tradeIds.forEach(id -> out.put(id, ExchangeVenue.TESTNET));
+    return out;
+  }
 }

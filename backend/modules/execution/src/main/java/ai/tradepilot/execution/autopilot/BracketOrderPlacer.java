@@ -438,6 +438,13 @@ public class BracketOrderPlacer {
     if (!exchange.isTestnet() && !properties.liveEnabled()) {
       return Optional.of("Real-money trading is switched off, so no order was sent.");
     }
+    if (trade.id() != null
+        && exchange.venue() != null
+        && trades.venueOf(trade.id()) != exchange.venue()) {
+      return Optional.of(
+          "The Delta account was switched while this trade was being prepared, so no order was"
+              + " sent.");
+    }
     Optional<BigDecimal> price = prices.price(trade.symbol());
     if (price.isPresent()) {
       int sign = trade.direction().sign();
