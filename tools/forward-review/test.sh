@@ -28,3 +28,24 @@ diff -u - "$tmp/result" <<'EXPECTED'
 direct|PAPER|within_60s|1|1|-1|0||60|10|70
 plan|EXCHANGE|over_60s|1|0||1|5|240|120|360
 EXPECTED
+
+PGHOST="$tmp" PGDATABASE=postgres python3 -B - <<'PY'
+import json
+import subprocess
+from review import fetch, evaluate
+from test_selector import P, grid
+
+rows = grid()
+sql = """ALTER TABLE forward_evidence ADD snapshot jsonb, ADD outcome jsonb, ADD selection jsonb;
+COPY forward_evidence(symbol, entry_at, snapshot, outcome, selection) FROM STDIN;
+"""
+from datetime import datetime, timezone
+for s, o, pick in rows:
+    at = datetime.fromtimestamp(s['entry'], timezone.utc).isoformat()
+    sql += '\t'.join(['BTCUSD', at, *map(json.dumps, (s, o, pick))]) + '\n'
+subprocess.run(['psql', '-Xq', '-v', 'ON_ERROR_STOP=1'], input=sql+'\\.\n', text=True, check=True)
+samples = fetch('BTCUSD', P['start'], P['end'], True)
+assert samples == [list(r) for r in rows]
+assert evaluate(P, samples)['recommendation'] == 'OWNER_REVIEW'
+assert fetch('BTCUSD', P['start'], P['start']+300) == [samples[0][:2]]
+PY

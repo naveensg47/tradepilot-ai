@@ -10,6 +10,8 @@ ADR 0107 extends the forward report with role and regime drift, matched recovery
 
 ## I, J and L · HOLD
 
+The [sealed evaluator](../tools/forward-review/README.md) now supports technical versus selector on future, frozen V61 picks. Missing picks and unresolved selected outcomes block review. Eleven offline tests and the disposable PostgreSQL fixture passed, including 4,032 synthetic slots. No real seal, forward result or strategy promotion.
+
 [Prospective review](../tools/forward-review/README.md) pairs frozen roles, tests movement and recheck cohorts, and reports paper and exchange delay separately. No sealed forward win or approved switch. See ADR 0106.
 
 ## N7 · Reconciliation audit consistency
