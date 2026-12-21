@@ -146,7 +146,8 @@ public class ReEntryWatcher {
             s.conviction(),
             l.target1().doubleValue(),
             l.target2() == null ? 0 : l.target2().doubleValue(),
-            l.target3() == null ? 0 : l.target3().doubleValue()));
+            l.target3() == null ? 0 : l.target3().doubleValue(),
+            s.horizon() == null ? null : s.horizon().style()));
   }
 
   /** Stores the re-entry once and fires it. */

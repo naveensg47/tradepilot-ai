@@ -9,6 +9,7 @@ import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TradingStyle;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonSchemaLocalValidation;
@@ -411,8 +412,9 @@ public class ClaudeSetupJudge implements SetupJudge {
                 r.target1Price(),
                 r.target2Price(),
                 r.target3Price(),
-                Math.min(r.validMinutes(), 120),
-                clip(r.reason(), 300)));
+                Math.min(r.validMinutes(), maxValidMinutes(styleOf(r.tradeType()))),
+                clip(r.reason(), 300),
+                styleOf(r.tradeType())));
       } catch (IllegalArgumentException | NullPointerException e) {
         log.info("Dropped an inconsistent ready trade from Claude: {} ({})", e.getMessage(), r);
       }
@@ -432,7 +434,38 @@ public class ClaudeSetupJudge implements SetupJudge {
         verdict.stopPrice(),
         verdict.target1Price(),
         verdict.target2Price(),
-        verdict.target3Price());
+        verdict.target3Price(),
+        styleOf(verdict.tradeType()));
+  }
+
+  /**
+   * The trading style for Claude's trade type (ADR-0114), or {@code null} when it gave none, which
+   * means the instrument's own style.
+   *
+   * @param type the trade type from the answer, possibly {@code null}
+   * @return the style, or {@code null}
+   */
+  static TradingStyle styleOf(ClaudeVerdict.TradeType type) {
+    return type == null ? null : TradingStyle.valueOf(type.name());
+  }
+
+  /**
+   * How long a ready trade may wait at most, by trade type (ADR-0114): two hours for a scalp (and
+   * when no type was given), four for an intraday trade, eight for a swing, whose levels are hours
+   * apart.
+   *
+   * @param style the trade type, or {@code null}
+   * @return minutes
+   */
+  static int maxValidMinutes(TradingStyle style) {
+    if (style == null) {
+      return 120;
+    }
+    return switch (style) {
+      case SCALP -> 120;
+      case INTRADAY -> 240;
+      case SWING -> 480;
+    };
   }
 
   /** Classifies a rejected request without retaining provider text. */

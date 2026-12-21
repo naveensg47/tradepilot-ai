@@ -305,7 +305,23 @@ export interface Trade {
   setupGrade?: SetupGrade | null
   /** Delta account the order went to (ADR-0109); absent from older servers, which means TESTNET. */
   venue?: Venue
+  /**
+   * Scalp, intraday or swing (ADR-0114): the AI picks it per trade. Absent from older servers and
+   * when it cannot be told.
+   */
+  tradeType?: TradeType | null
+  /** True when the type was worked out from the candle size of a trade made before types. */
+  tradeTypeInferred?: boolean
+  /** The chart the type is read on, for example "1h". */
+  tradeTypeChart?: string | null
+  /** TP1, TP2 and TP3 as planned (moved with the entry); absent when unknown. */
+  target1?: string | null
+  target2?: string | null
+  target3?: string | null
 }
+
+/** The kind of trade (ADR-0114): a quick scalp, an intraday trade or a swing. */
+export type TradeType = 'SCALP' | 'INTRADAY' | 'SWING'
 
 /** POST /api/v1/autopilot/trades/{id}/close. */
 export interface CloseTradeResult {

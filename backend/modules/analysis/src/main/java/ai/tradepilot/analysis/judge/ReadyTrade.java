@@ -1,6 +1,7 @@
 package ai.tradepilot.analysis.judge;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TradingStyle;
 import java.util.Objects;
 
 /**
@@ -19,6 +20,8 @@ import java.util.Objects;
  * @param target3 final target, or {@code 0}
  * @param validMinutes how long the idea holds
  * @param reason why, in one sentence
+ * @param style the kind of trade (ADR-0114): scalp, intraday or swing; {@code null} means the
+ *     instrument's own trading style
  */
 public record ReadyTrade(
     Direction direction,
@@ -30,7 +33,8 @@ public record ReadyTrade(
     double target2,
     double target3,
     int validMinutes,
-    String reason) {
+    String reason,
+    TradingStyle style) {
 
   /** Rejects an inconsistent idea. */
   public ReadyTrade {
@@ -56,11 +60,50 @@ public record ReadyTrade(
   }
 
   /**
-   * The prices as the AI's own plan.
+   * A ready trade without a trade type: the instrument's own trading style applies.
+   *
+   * @param direction long or short
+   * @param setupType kind of setup
+   * @param conviction 1 to 5
+   * @param trigger price at which to enter
+   * @param stop stop-loss price
+   * @param target1 first target
+   * @param target2 second target, or {@code 0}
+   * @param target3 final target, or {@code 0}
+   * @param validMinutes how long the idea holds
+   * @param reason why, in one sentence
+   */
+  public ReadyTrade(
+      Direction direction,
+      SetupType setupType,
+      int conviction,
+      double trigger,
+      double stop,
+      double target1,
+      double target2,
+      double target3,
+      int validMinutes,
+      String reason) {
+    this(
+        direction,
+        setupType,
+        conviction,
+        trigger,
+        stop,
+        target1,
+        target2,
+        target3,
+        validMinutes,
+        reason,
+        null);
+  }
+
+  /**
+   * The prices as the AI's own plan, with its trade type.
    *
    * @return the plan
    */
   public AiTradePlan plan() {
-    return new AiTradePlan(stop, target1, target2, target3);
+    return new AiTradePlan(stop, target1, target2, target3, style);
   }
 }

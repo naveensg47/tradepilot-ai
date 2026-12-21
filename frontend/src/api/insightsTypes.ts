@@ -1,3 +1,5 @@
+import type { TradeType } from './autopilotTypes'
+
 /**
  * Shapes returned by /api/v1/insights. They mirror the Java records DecisionSummaryView and
  * DecisionDetailView in backend/modules/api/insights.
@@ -265,6 +267,8 @@ export interface ReadyTrade {
   target3: string
   /** The AI's reason in plain words. */
   reason: string
+  /** Scalp, intraday or swing as the AI planned it (ADR-0114); absent on older ideas. */
+  tradeType?: TradeType | null
   createdAt: string
   expiresAt: string
   sourceDecisionId: number

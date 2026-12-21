@@ -23,7 +23,18 @@ class SetupPromptBuilderTest {
         .contains("confirm or reject it")
         .contains("Name that reason")
         .contains("There is no fixed strategy")
-        .contains("give the stop price and the TP1, TP2 and TP3 prices");
+        .contains("give the stop price, the TP1, TP2 and TP3 prices and the trade type");
+  }
+
+  @Test
+  void systemPromptLetsTheAiPickScalpIntradayOrSwing() {
+    assertThat(builder.systemPrompt())
+        .contains("you are not only a scalper")
+        .contains("SCALP:")
+        .contains("INTRADAY:")
+        .contains("SWING:")
+        .contains("Never squeeze a swing idea into a scalp stop")
+        .doesNotContain("The trader's targets are small for Scalp");
   }
 
   @Test

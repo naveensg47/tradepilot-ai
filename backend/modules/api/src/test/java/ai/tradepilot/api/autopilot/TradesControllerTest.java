@@ -18,6 +18,7 @@ import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.StopKind;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingMode;
@@ -33,12 +34,14 @@ import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.execution.trade.TradeStatus;
 import ai.tradepilot.risk.quality.SetupGrade;
+import ai.tradepilot.signal.style.SignalTypes;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +64,7 @@ class TradesControllerTest {
   private final TradeManagementRepository plans = mock(TradeManagementRepository.class);
   private final TradeManager manager = mock(TradeManager.class);
   private final PreTradeCheckRepository checks = mock(PreTradeCheckRepository.class);
+  private final SignalTypes signalTypes = mock(SignalTypes.class);
   private MockMvc mvc;
 
   @BeforeEach
@@ -82,7 +86,8 @@ class TradesControllerTest {
                     Clock.fixed(NOW, ZoneOffset.UTC),
                     plans,
                     manager,
-                    checks))
+                    checks,
+                    signalTypes))
             .build();
   }
 
@@ -128,6 +133,44 @@ class TradesControllerTest {
         .andExpect(jsonPath("$[0].status").value("WAITING_FOR_ENTRY"))
         .andExpect(jsonPath("$[0].stopPrice").value("95000"))
         .andExpect(jsonPath("$[0].setupGrade").doesNotExist());
+  }
+
+  @Test
+  void showsTheTradeTypeAndTheTargetsMovedWithTheEntry() throws Exception {
+    ManagedTrade t = trade(USER);
+    when(trades.recent(USER, 50)).thenReturn(List.of(t));
+    // The signal planned the entry 100 points lower; testnet alignment moved the trade up by 100.
+    when(signalTypes.byDecision(List.of(t.decisionId())))
+        .thenReturn(
+            Map.of(
+                t.decisionId(),
+                new SignalTypes.SignalType(
+                    TradingStyle.SWING,
+                    false,
+                    Timeframe.H1,
+                    t.plannedEntry().subtract(new BigDecimal("100")),
+                    new BigDecimal("96900"),
+                    new BigDecimal("97900"),
+                    new BigDecimal("98900"))));
+
+    mvc.perform(get("/api/v1/autopilot/trades").principal(PRINCIPAL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].tradeType").value("SWING"))
+        .andExpect(jsonPath("$[0].tradeTypeInferred").value(false))
+        .andExpect(jsonPath("$[0].tradeTypeChart").value("1h"))
+        .andExpect(jsonPath("$[0].target1").value("97000"))
+        .andExpect(jsonPath("$[0].target2").value("98000"))
+        .andExpect(jsonPath("$[0].target3").value("99000"));
+  }
+
+  @Test
+  void aTradeWithoutAKnownTypeHasNoType() throws Exception {
+    when(trades.recent(USER, 50)).thenReturn(List.of(trade(USER)));
+
+    mvc.perform(get("/api/v1/autopilot/trades").principal(PRINCIPAL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].tradeType").doesNotExist())
+        .andExpect(jsonPath("$[0].target1").doesNotExist());
   }
 
   @Test

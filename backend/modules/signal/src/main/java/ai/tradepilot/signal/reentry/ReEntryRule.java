@@ -4,6 +4,7 @@ import ai.tradepilot.analysis.judge.ReadyTrade;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TradingStyle;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -36,6 +37,8 @@ public final class ReEntryRule {
    * @param target1 first target
    * @param target2 second target, or 0
    * @param target3 final target, or 0
+   * @param style the original's trade type (ADR-0114), kept by the re-entry; {@code null} when it
+   *     had none
    */
   public record Original(
       Direction direction,
@@ -43,7 +46,29 @@ public final class ReEntryRule {
       int conviction,
       double target1,
       double target2,
-      double target3) {}
+      double target3,
+      TradingStyle style) {
+
+    /**
+     * An original without a trade type.
+     *
+     * @param direction side
+     * @param setupType setup
+     * @param conviction conviction 1-5
+     * @param target1 first target
+     * @param target2 second target, or 0
+     * @param target3 final target, or 0
+     */
+    public Original(
+        Direction direction,
+        SetupType setupType,
+        int conviction,
+        double target1,
+        double target2,
+        double target3) {
+      this(direction, setupType, conviction, target1, target2, target3, null);
+    }
+  }
 
   /**
    * Checks one stop-out.
@@ -93,7 +118,8 @@ public final class ReEntryRule {
             original.target3(),
             settings.validMinutes(),
             "Re-entry: a wick to %s took the stop at %s and the price closed back at %s."
-                .formatted(fmt(wick), fmt(out.stop()), fmt(close))));
+                .formatted(fmt(wick), fmt(out.stop()), fmt(close)),
+            original.style()));
   }
 
   /**

@@ -18,6 +18,7 @@ import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -203,6 +204,7 @@ class ClaudeSetupJudgeTest {
                 0,
                 0,
                 0,
+                null,
                 List.of(),
                 List.of()));
 
@@ -232,6 +234,7 @@ class ClaudeSetupJudgeTest {
                 3768,
                 3755,
                 3734,
+                ClaudeVerdict.TradeType.INTRADAY,
                 List.of(
                     new ClaudeVerdict.Ready(
                         ClaudeVerdict.Side.LONG,
@@ -243,7 +246,8 @@ class ClaudeSetupJudgeTest {
                         3770,
                         0,
                         45,
-                        "Buy a retest of 3753 that holds."),
+                        "Buy a retest of 3753 that holds.",
+                        ClaudeVerdict.TradeType.SWING),
                     new ClaudeVerdict.Ready(
                         ClaudeVerdict.Side.SHORT,
                         ClaudeVerdict.Kind.BREAKOUT,
@@ -254,19 +258,30 @@ class ClaudeSetupJudgeTest {
                         0,
                         0,
                         30,
-                        "Wrong side: the stop is below a short's entry.")),
+                        "Wrong side: the stop is below a short's entry.",
+                        null)),
                 List.of()));
 
     assertThat(judgement.plan().stop()).isEqualTo(3786);
     assertThat(judgement.plan().target1()).isEqualTo(3768);
     assertThat(judgement.plan().target3()).isEqualTo(3734);
+    assertThat(judgement.plan().style()).isEqualTo(TradingStyle.INTRADAY);
     assertThat(judgement.readyTrades())
         .as("the inconsistent ready trade is dropped")
         .singleElement()
         .satisfies(r -> {
           assertThat(r.trigger()).isEqualTo(3753);
           assertThat(r.validMinutes()).isEqualTo(45);
+          assertThat(r.style()).isEqualTo(TradingStyle.SWING);
         });
+  }
+
+  @Test
+  void readyTradesMayWaitLongerForBiggerTradeTypes() {
+    assertThat(ClaudeSetupJudge.maxValidMinutes(null)).isEqualTo(120);
+    assertThat(ClaudeSetupJudge.maxValidMinutes(TradingStyle.SCALP)).isEqualTo(120);
+    assertThat(ClaudeSetupJudge.maxValidMinutes(TradingStyle.INTRADAY)).isEqualTo(240);
+    assertThat(ClaudeSetupJudge.maxValidMinutes(TradingStyle.SWING)).isEqualTo(480);
   }
 
   @Test
@@ -286,6 +301,7 @@ class ClaudeSetupJudgeTest {
                 0,
                 0,
                 0,
+                null,
                 List.of(),
                 List.of()));
 
@@ -313,6 +329,7 @@ class ClaudeSetupJudgeTest {
                     0,
                     0,
                     0,
+                    null,
                     List.of(),
                     List.of())))
         .isInstanceOf(IllegalArgumentException.class);

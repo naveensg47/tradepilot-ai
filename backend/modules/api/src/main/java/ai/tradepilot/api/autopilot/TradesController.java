@@ -14,6 +14,7 @@ import ai.tradepilot.execution.manager.TradeManager;
 import ai.tradepilot.execution.precheck.PreTradeCheckRepository;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeRepository;
+import ai.tradepilot.signal.style.SignalTypes;
 import java.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
@@ -58,6 +59,7 @@ public class TradesController {
   private final TradeManagementRepository plans;
   private final TradeManager manager;
   private final PreTradeCheckRepository checks;
+  private final SignalTypes signalTypes;
 
   /**
    * @param accounts trading modes
@@ -69,6 +71,7 @@ public class TradesController {
    * @param plans the trade manager's state per trade
    * @param manager closes a trade by hand
    * @param checks the setup grade each trade was sized by (ADR-0064)
+   * @param signalTypes each trade's type and planned targets (ADR-0114)
    */
   public TradesController(
       TradingAccountService accounts,
@@ -79,7 +82,8 @@ public class TradesController {
       Clock clock,
       TradeManagementRepository plans,
       TradeManager manager,
-      PreTradeCheckRepository checks) {
+      PreTradeCheckRepository checks,
+      SignalTypes signalTypes) {
     this.accounts = accounts;
     this.trades = trades;
     this.exchange = exchange;
@@ -89,6 +93,7 @@ public class TradesController {
     this.plans = plans;
     this.manager = manager;
     this.checks = checks;
+    this.signalTypes = signalTypes;
   }
 
   /**
@@ -144,7 +149,11 @@ public class TradesController {
     List<ManagedTrade> recent = trades.recent(Accounts.of(principal), limit);
     Map<Long, ExchangeVenue> venues =
         trades.venuesOf(recent.stream().map(ManagedTrade::id).toList());
-    return recent.stream().map(t -> view(t, venues.get(t.id()))).toList();
+    Map<Long, SignalTypes.SignalType> types =
+        signalTypes.byDecision(recent.stream().map(ManagedTrade::decisionId).distinct().toList());
+    return recent.stream()
+        .map(t -> view(t, venues.get(t.id()), types.get(t.decisionId())))
+        .toList();
   }
 
   /**
@@ -164,7 +173,10 @@ public class TradesController {
             .filter(x -> x.userId().equals(user))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such trade"));
     return new TradeDetailView(
-        view(t, trades.venueOf(id)),
+        view(
+            t,
+            trades.venueOf(id),
+            signalTypes.byDecision(List.of(t.decisionId())).get(t.decisionId())),
         trades.events(id).stream().map(TradeDetailView.Step::from).toList());
   }
 
@@ -233,13 +245,17 @@ public class TradesController {
     }
   }
 
-  /** A trade with the manager's state, the setup grade it was sized by and its Delta account. */
-  private TradeView view(ManagedTrade t, ExchangeVenue venue) {
+  /**
+   * A trade with the manager's state, the setup grade it was sized by, its Delta account and its
+   * trade type with the planned targets (ADR-0114).
+   */
+  private TradeView view(ManagedTrade t, ExchangeVenue venue, SignalTypes.SignalType type) {
     return TradeView.from(
         t,
         plans.find(t.id()).orElse(null),
         checks.gradeOf(t.preTradeCheckId()).orElse(null),
-        venue);
+        venue,
+        type);
   }
 
   /** Builds the mode view. */

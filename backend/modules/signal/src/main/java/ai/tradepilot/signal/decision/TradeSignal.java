@@ -25,6 +25,8 @@ import java.math.BigDecimal;
  *     before it existed
  * @param strategy the adopted strategy the signal came from and its exit rules (ADR-0031); {@code
  *     null} when the trading style's own rules made it
+ * @param horizon scalp, intraday or swing and the chart it was planned on (ADR-0114); {@code null}
+ *     on signals made before trade types, and for code setups, which follow the instrument's style
  */
 public record TradeSignal(
     Direction direction,
@@ -35,7 +37,44 @@ public record TradeSignal(
     BigDecimal referenceEquity,
     SignalTracking tracking,
     Checklist checklist,
-    StrategyPlan strategy) {
+    StrategyPlan strategy,
+    TradeHorizon horizon) {
+
+  /**
+   * A plan without a trade type (ADR-0114).
+   *
+   * @param direction long or short
+   * @param setupType kind of setup
+   * @param conviction AI conviction 1-5
+   * @param levels entry, stop and targets
+   * @param size position size
+   * @param referenceEquity equity the size was computed for
+   * @param tracking paper-trade tracking
+   * @param checklist checklist score, or {@code null}
+   * @param strategy adopted strategy, or {@code null}
+   */
+  public TradeSignal(
+      Direction direction,
+      SetupType setupType,
+      int conviction,
+      TradeLevels levels,
+      PositionSize size,
+      BigDecimal referenceEquity,
+      SignalTracking tracking,
+      Checklist checklist,
+      StrategyPlan strategy) {
+    this(
+        direction,
+        setupType,
+        conviction,
+        levels,
+        size,
+        referenceEquity,
+        tracking,
+        checklist,
+        strategy,
+        null);
+  }
 
   /**
    * A plan made by the trading style's own rules, not an adopted strategy.
@@ -78,7 +117,8 @@ public record TradeSignal(
         referenceEquity,
         tracking,
         scored,
-        strategy);
+        strategy,
+        horizon);
   }
 
   /**
@@ -97,7 +137,8 @@ public record TradeSignal(
         referenceEquity,
         tracking,
         checklist,
-        strategy);
+        strategy,
+        horizon);
   }
 
   /**
@@ -108,6 +149,35 @@ public record TradeSignal(
    */
   public TradeSignal withStrategy(StrategyPlan plan) {
     return new TradeSignal(
-        direction, setupType, conviction, levels, size, referenceEquity, tracking, checklist, plan);
+        direction,
+        setupType,
+        conviction,
+        levels,
+        size,
+        referenceEquity,
+        tracking,
+        checklist,
+        plan,
+        horizon);
+  }
+
+  /**
+   * Returns a copy that records the kind of trade and its chart (ADR-0114).
+   *
+   * @param chosen scalp, intraday or swing, with its chart
+   * @return the same plan with the trade type
+   */
+  public TradeSignal withHorizon(TradeHorizon chosen) {
+    return new TradeSignal(
+        direction,
+        setupType,
+        conviction,
+        levels,
+        size,
+        referenceEquity,
+        tracking,
+        checklist,
+        strategy,
+        chosen);
   }
 }

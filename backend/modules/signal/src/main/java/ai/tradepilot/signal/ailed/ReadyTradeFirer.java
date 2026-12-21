@@ -65,6 +65,9 @@ public class ReadyTradeFirer {
   /** The buyers vs sellers check (ADR-0079); off until Spring wires the real one. */
   private OrderFlowCheck flow = OrderFlowCheck.off();
 
+  /** The AI's choice of scalp, intraday or swing (ADR-0114); {@code null} until Spring wires it. */
+  private TypedPlanCheck typedPlans;
+
   /**
    * @param decisions decision store
    * @param readyTrades stored ready trades
@@ -109,6 +112,16 @@ public class ReadyTradeFirer {
   @Autowired(required = false)
   public void useOrderFlow(OrderFlowCheck flow) {
     this.flow = flow == null ? OrderFlowCheck.off() : flow;
+  }
+
+  /**
+   * Checks each fired trade against the limits of the trade type the AI gave it (ADR-0114).
+   *
+   * @param check the typed plan check
+   */
+  @Autowired(required = false)
+  public void useTradeTypes(TypedPlanCheck check) {
+    this.typedPlans = check;
   }
 
   /**
@@ -205,13 +218,16 @@ public class ReadyTradeFirer {
     Evaluation evaluation =
         flow.apply(
             trade.symbol(),
-            evaluator.evaluateAiPlan(
-                judgement,
-                entry,
-                trade.atr(),
-                instrument,
-                profile,
-                aiLed.minFirstTarget(trade.symbol(), profile)));
+            typedPlans == null
+                ? evaluator.evaluateAiPlan(
+                    judgement,
+                    entry,
+                    trade.atr(),
+                    instrument,
+                    profile,
+                    aiLed.minFirstTarget(trade.symbol(), profile))
+                : typedPlans.check(
+                    judgement, entry, instrument, now, source.timeframe(), trade.atr()));
     return switch (evaluation) {
       case Evaluation.Rejected r ->
           build(source, judgement, entry, now, null, r.reason(), r.detail());

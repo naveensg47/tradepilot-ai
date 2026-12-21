@@ -23,6 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
+| ADR | 0115 |
+| Flyway migration | V67 |
+
+_Checked against master acf6c4e on 2026-12-21. Latest ADR 0114 and migration V66 (claude/project-thread-af0pw8)._
 | ADR | 0116 |
 | Flyway migration | V67 |
 
@@ -33,12 +37,14 @@ migration fails on existing databases.
 
 ## In progress
 
+Claude · claude/project-thread-af0pw8 · AI picks scalp, intraday or swing per trade; Trades page and chart by type · ADR-0114, V66 · open (PR #251).
 ChatGPT · backend/provider-reliability · request rejection and validation · ADR 0115, no migration · open (PR #250).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-21 | Claude | Testnet trades judged on the real market, costs in the size (ADR-0113, V65) | #245 |
 | 2026-12-21 | ChatGPT | Selection attribution, sealed study, preparation and adaptive replay | #246–#249 |
 | 2026-12-21 | Claude | Real market trade review, sizing and exits (ADR 0113, V65) | #245 |
 | 2026-12-21 | Claude | Last R18 screens, plain-language Evidence/Forward/Shadow, small chart sizes and alert delivery health (ADR-0112) | #238–#244 |

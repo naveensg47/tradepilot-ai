@@ -1,5 +1,6 @@
 import type { KeyLevel, LevelKind, PriceActionSnapshot, ReadyTrade } from '../api/insightsTypes'
 import type { ChartLevel } from './candles'
+import { TRADE_TYPE_LABELS } from './tradeTypes'
 
 /**
  * Turns the AI's price-action read and its waiting trades into chart lines. Pure functions, so
@@ -83,7 +84,9 @@ export function readyTradeLines(
     .filter((t) => Number(t.triggerPrice) > 0)
     .map((t) => ({
       price: Number(t.triggerPrice),
-      title: `${t.direction === 'SHORT' ? 'Sell' : 'Buy'} trigger`,
+      title: `${t.direction === 'SHORT' ? 'Sell' : 'Buy'} trigger${
+        t.tradeType ? ` (${TRADE_TYPE_LABELS[t.tradeType].toLowerCase()})` : ''
+      }`,
       kind: t.direction === 'SHORT' ? 'readyShort' : 'readyLong',
       note: readyTradeNote(t, format),
     }))
@@ -101,7 +104,8 @@ export function readyTradeNote(
 ): string {
   const targets = readyTargets(t).map(format).join(' / ')
   const side = t.direction === 'SHORT' ? 'Sell' : 'Buy'
-  return `${side} at ${format(t.triggerPrice)} · stop ${format(t.stopPrice)} · targets ${targets}. ${t.reason}`
+  const type = t.tradeType ? `${TRADE_TYPE_LABELS[t.tradeType]}: ` : ''
+  return `${type}${side} at ${format(t.triggerPrice)} · stop ${format(t.stopPrice)} · targets ${targets}. ${t.reason}`
 }
 
 /**

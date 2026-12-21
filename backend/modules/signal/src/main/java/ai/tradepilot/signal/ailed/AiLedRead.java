@@ -7,6 +7,7 @@ import ai.tradepilot.signal.afternews.AfterNews;
 import ai.tradepilot.signal.filter.BusyHoursSettings.Session;
 import ai.tradepilot.signal.openingbell.OpeningBell;
 import ai.tradepilot.signal.style.StyleProfile;
+import ai.tradepilot.signal.style.TradeTypes;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -214,8 +215,9 @@ public class AiLedRead {
       ReadyTrade i = t.idea();
       text.append(
           f(
-              "- #%d %s %s, trigger %s, stop %s, TP1 %s, valid until %s UTC: %s%n",
+              "- #%d %s%s %s, trigger %s, stop %s, TP1 %s, valid until %s UTC: %s%n",
               t.id(),
+              i.style() == null ? "" : i.style().name() + " ",
               i.direction(),
               i.setupType(),
               points(i.trigger()),
@@ -385,36 +387,84 @@ public class AiLedRead {
    * @return the brief
    */
   public String brief(String symbol, double atr, StyleProfile profile, Instant closeTime) {
-    double closest = profile.minStopAtr().doubleValue() * atr;
-    double widest = profile.maxStopAtr().doubleValue() * atr;
-    BigDecimal first = minFirstTarget(symbol, profile);
-    BigDecimal floor = settings.firstTargetFloorOf(symbol);
-    if (floor != null && (first == null || floor.compareTo(first) > 0)) {
-      first = floor; // TP1 must clear the costs (ADR-0044)
-    }
-    BigDecimal cost = settings.costOf(symbol);
     StringBuilder text = new StringBuilder(256);
+    openers(text, symbol, closeTime);
+    text.append(
+        f(
+            "- stop between %s and %s points from the entry (the market's normal candle range now"
+                + " is about %s points)%n",
+            points(profile.minStopAtr().doubleValue() * atr),
+            points(profile.maxStopAtr().doubleValue() * atr),
+            points(atr)));
+    firstTarget(text, symbol, profile);
+    text.append(
+        f(
+            "- the final target must pay at least %sx the risk%n",
+            profile.minRewardToRisk().stripTrailingZeros().toPlainString()));
+    return rest(text, symbol);
+  }
+
+  /**
+   * The brief with a stop range per trade type (ADR-0114): the AI picks scalp, intraday or swing
+   * for each trade, and each type's stop range comes from its own chart's normal candle range, so a
+   * swing stop beyond an hourly level is inside the limits instead of rejected as too wide.
+   *
+   * @param symbol instrument symbol
+   * @param offered the trade types allowed now, with their limits
+   * @param closeTime close time of the candle read, or {@code null}
+   * @return the brief
+   */
+  public String brief(String symbol, List<TradeTypes.Limits> offered, Instant closeTime) {
+    StringBuilder text = new StringBuilder(512);
+    openers(text, symbol, closeTime);
+    text.append(
+        "- trade types you may plan (set tradeType on every trade); each stop range comes from"
+            + " that chart's normal candle range now:\n");
+    for (TradeTypes.Limits l : offered) {
+      StyleProfile p = l.profile();
+      text.append(
+          f(
+              "  - %s on %s candles (normal range about %s points): stop between %s and %s points"
+                  + " from the entry, final target at least %sx the risk%n",
+              l.style().name(),
+              l.timeframe().code(),
+              points(l.atr()),
+              points(p.minStopAtr().doubleValue() * l.atr()),
+              points(p.maxStopAtr().doubleValue() * l.atr()),
+              p.minRewardToRisk().stripTrailingZeros().toPlainString()));
+    }
+    firstTarget(text, symbol, offered.getFirst().profile());
+    return rest(text, symbol);
+  }
+
+  /** The opening-bell and after-the-news blocks, when this close made one. */
+  private void openers(StringBuilder text, String symbol, Instant closeTime) {
     if (openingBell != null && closeTime != null) {
       text.append(openingBell.describe(symbol, closeTime));
     }
     if (afterNews != null && closeTime != null) {
       text.append(afterNews.describe(symbol, closeTime));
     }
-    text.append(
-        f(
-            "- stop between %s and %s points from the entry (the market's normal candle range now"
-                + " is about %s points)%n",
-            points(closest), points(widest), points(atr)));
+  }
+
+  /** The smallest TP1 line: the configured minimum, raised to clear the costs (ADR-0044). */
+  private void firstTarget(StringBuilder text, String symbol, StyleProfile profile) {
+    BigDecimal first = minFirstTarget(symbol, profile);
+    BigDecimal floor = settings.firstTargetFloorOf(symbol);
+    if (floor != null && (first == null || floor.compareTo(first) > 0)) {
+      first = floor; // TP1 must clear the costs (ADR-0044)
+    }
     if (first != null) {
       text.append(
           f(
               "- TP1 at least %s points from the entry%n",
               first.stripTrailingZeros().toPlainString()));
     }
-    text.append(
-        f(
-            "- the final target must pay at least %sx the risk%n",
-            profile.minRewardToRisk().stripTrailingZeros().toPlainString()));
+  }
+
+  /** Costs, entry, the trade map and the AI's own recent calls: the end of every brief. */
+  private String rest(StringBuilder text, String symbol) {
+    BigDecimal cost = settings.costOf(symbol);
     if (cost != null) {
       text.append(
           f(

@@ -25,6 +25,9 @@ import java.time.Instant;
  * @param createdAt when armed
  * @param expiresAt when the idea runs out
  * @param sourceDecisionId the AI read that made it
+ * @param context plain-language plan context
+ * @param shadowWindow when the entry may come, estimated
+ * @param tradeType SCALP, INTRADAY or SWING as the AI planned it (ADR-0114); null on older ideas
  */
 public record ReadyTradeView(
     long id,
@@ -42,7 +45,8 @@ public record ReadyTradeView(
     Instant expiresAt,
     long sourceDecisionId,
     PlanContext context,
-    ShadowEntryWindow shadowWindow) {
+    ShadowEntryWindow shadowWindow,
+    String tradeType) {
 
   /**
    * Builds the view.
@@ -68,7 +72,8 @@ public record ReadyTradeView(
         t.expiresAt(),
         t.sourceDecisionId(),
         contextFor(t, settings),
-        ShadowEntryWindow.estimate(t, settings, profile));
+        ShadowEntryWindow.estimate(t, settings, profile),
+        r.style() == null ? null : r.style().name());
   }
 
   /** Price points at the planned trigger. Estimates never authorize a trade. */

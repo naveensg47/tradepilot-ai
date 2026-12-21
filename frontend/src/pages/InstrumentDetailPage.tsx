@@ -46,8 +46,8 @@ import { formatAge, formatPriceToTick } from '../lib/format'
 import { keyLevelLines, readyTradeLines } from '../lib/chartLevels'
 import { instrumentName } from '../lib/instruments'
 import { framesLine } from '../lib/bigPicture'
-import { liveTradeLevels, liveTradeNotes, liveTradeOn, liveTradeZone } from '../lib/liveTrade'
-import { planLine, tradeHeadline } from '../lib/trades'
+import { LiveTradesStrip } from '../components/LiveTradesStrip'
+import { liveTradeNotes, liveTradesLevels, liveTradesOn, liveTradeZone } from '../lib/liveTrade'
 
 /** How many candles before the analysed one the green and red plan boxes start. */
 const ZONE_LEAD_CANDLES = 12
@@ -144,10 +144,13 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
     (trades.isSuccess &&
       (tradeClock - trades.dataUpdatedAt > 2 * LIVE_TRADE_POLL_MS ||
         trades.dataUpdatedAt > tradeClock + 1000))
-  const liveTrade = useMemo(
-    () => (staleTrade ? undefined : liveTradeOn(trades.data ?? [], symbol)),
+  // Every waiting or open trade is drawn (a scalp and a swing can run together, ADR-0114); the
+  // newest one gets the shaded boxes and the step notes.
+  const liveTrades = useMemo(
+    () => (staleTrade ? [] : liveTradesOn(trades.data ?? [], symbol)),
     [trades.data, symbol, staleTrade],
   )
+  const liveTrade = liveTrades[0]
   const liveTradeSteps = useQuery({
     queryKey: ['autopilot', 'trade', liveTrade?.id],
     queryFn: () => fetchTrade(liveTrade!.id),
@@ -219,8 +222,8 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
     [plan, timeframe, liveTrade],
   )
   const tradeLevels = useMemo<ChartLevel[]>(() => {
-    if (liveTrade) {
-      return liveTradeLevels(liveTrade)
+    if (liveTrades.length > 0) {
+      return liveTradesLevels(liveTrades)
     }
     if (plan?.levels) {
       const l = plan.levels
@@ -235,7 +238,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
       ]
     }
     return !staleTrade && showLevels && latestSignal ? decisionLevels(latestSignal) : []
-  }, [plan, showLevels, latestSignal, liveTrade, staleTrade])
+  }, [plan, showLevels, latestSignal, liveTrades, staleTrade])
   const priceAction = latestDetail.data?.priceAction
   const myLevels = useMyLevels(symbol)
   const [picking, setPicking] = useState(false)
@@ -331,25 +334,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
           Position update unavailable · trade overlays hidden. Verify on Delta.
         </p>
       )}
-      {liveTrade && (
-        <p
-          className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-100"
-          data-testid="live-trade"
-        >
-          <span className="font-semibold">Live trade: {tradeHeadline(liveTrade)}.</span>{' '}
-          {planLine(liveTrade) ??
-            (liveTrade.status === 'WAITING_FOR_ENTRY'
-              ? 'Waiting for the entry price.'
-              : 'The chart shows its entry, stop and targets.')}{' '}
-          <Link to="/positions" className="underline">
-            Manage position
-          </Link>{' '}
-          ·{' '}
-          <Link to={`/insights/${liveTrade.decisionId}`} className="underline">
-            Source decision
-          </Link>
-        </p>
-      )}
+      <LiveTradesStrip trades={liveTrades} tickSize={tickSize} now={tradeClock} />
 
       <div className={'chart-layout ' + (expanded ? 'full-chart' : '')}>
         <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
