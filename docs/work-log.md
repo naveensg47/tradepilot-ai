@@ -33,7 +33,7 @@ migration fails on existing databases.
 
 ## In progress
 
-Claude · claude/project-thread-af0pw8 · No time stops, one-sided trade map, scalps read on 5m/15m/1h · ADR-0116, V67 · open.
+Claude · claude/project-thread-af0pw8 · No time stops, one-sided trade map, scalps read on 5m/15m/1h · ADR-0116, V67 · open (PR #254).
 
 ## Done (newest first)
 
