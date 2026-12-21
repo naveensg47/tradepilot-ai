@@ -14,12 +14,17 @@ import { WalkReview } from './WalkReview'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 
 const tabs = [
-  ['decisions', 'Decision observatory'],
+  ['decisions', 'AI calls and practice record'],
   ['missed', 'Missed opportunities'],
   ['journal', 'Trade journal'],
   ['risk', 'Risk center'],
   ['lab', 'Strategy lab'],
 ]
+/**
+ * Review desk (/review/:view): AI calls with the practice record next to them, missed
+ * opportunities, the trade journal, the risk center and the strategy lab. Wording is plain
+ * language for traders (R18): "AI calls and practice record" rather than decision observatory.
+ */
 export default function ReviewPage() {
   const { view } = useParams()
   const current = tabs.find((t) => t[0] === view) ?? tabs[0]
@@ -83,7 +88,7 @@ export default function ReviewPage() {
             <Link to="/replay">Open chronological replay →</Link>
           </div>
           <div className="desk">
-            <h2>Account funnel · all instruments · week</h2>
+            <h2>From idea to trade · all instruments · this week</h2>
             <OpportunityFunnelSection period="week" />
           </div>
         </div>
@@ -100,6 +105,7 @@ export default function ReviewPage() {
     </div>
   )
 }
+/** AI calls for one instrument, filterable by reason, beside its practice record. */
 function Observatory({ symbol }: { symbol: string }) {
   const q = useQuery({
     queryKey: ['insights', 'decisions', { symbol }],
@@ -117,24 +123,24 @@ function Observatory({ symbol }: { symbol: string }) {
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <section className="desk space-y-3">
-        <h2>Recorded decisions · {rows.length} loaded</h2>
+        <h2>AI calls · newest {rows.length}</h2>
         {q.isError ? (
-          <p role="alert">Decisions unavailable</p>
+          <p role="alert">The AI calls could not be loaded.</p>
         ) : !q.data ? (
-          <p>Loading decisions…</p>
+          <p>Loading…</p>
         ) : (
           <>
             <select
-              aria-label="Filter by decision gate"
+              aria-label="Filter by reason"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             >
-              <option>All</option>
+              <option value="All">All reasons</option>
               {[...reasons]
                 .sort((a, b) => b[1] - a[1])
                 .map(([k, n]) => (
                   <option key={k} value={k}>
-                    {k.replaceAll('_', ' ')} · {n}
+                    {k === 'SIGNAL' ? 'Trade ideas' : k.replaceAll('_', ' ').toLowerCase()} · {n}
                   </option>
                 ))}
             </select>

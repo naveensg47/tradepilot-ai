@@ -5,42 +5,57 @@ import { fetchProposals, propose } from '../api/learningApi'
 import type { ProposalDraft } from '../api/learningTypes'
 import { ProposalRow } from './LearningIdeasSection'
 
+/** A number with two decimals, or a dash when unknown. */
 const format = (n: number | null) => (n == null ? '—' : n.toFixed(2))
+/** Unix seconds as a local date and time. */
 const stamp = (n: number) => new Date(n * 1000).toLocaleString()
+/** A backend code in lower-case words. */
 const label = (s: string) => s.replaceAll('_', ' ').toLowerCase()
-const direction = (d: number) => (d === 1 ? 'long' : d === -1 ? 'short' : 'flat')
+/** A direction in plain words. */
+const direction = (d: number) => (d === 1 ? 'buy' : d === -1 ? 'sell' : 'stay out')
+/** What to do next, in plain words, for each state of the practice ranking. */
 const actions: Record<string, string> = {
   RESTORE_COVERAGE:
-    'Collect complete windows. Check missing captures and unresolved outcomes before interpreting the ranking.',
-  COLLECT: 'Keep observing until each period has enough paired observations and changed decisions.',
+    'Some moments or results are missing. Fill the gaps before reading anything into the ranking.',
+  COLLECT: 'Keep watching: each period needs more side-by-side checks before we can judge.',
   RETAIN_CHAMPION:
-    'Retain the sweep benchmark. Inspect losing changes and stressed results before testing another rule.',
-  CHECK_DRIFT: 'Investigate the decline in recent mean points by regime before further evaluation.',
-  COLLECT_PAPER: 'Collect more matching paper entries before requesting an independent study.',
+    'Keep the current rule: the new ranking did not beat it. Look at where it lost before trying another idea.',
+  CHECK_DRIFT:
+    'Results got worse recently. Look at which kind of market it happened in before going further.',
+  COLLECT_PAPER: 'Collect more matching paper trades before a fresh test.',
   REQUEST_SEALED_STUDY:
-    'Request a sealed study with new observations. Keep current trading rules unchanged.',
+    'Promising. Next step is a fresh test on new data it has never seen. Trading rules stay as they are.',
 }
 
+/** Plain names of the practice ranking's picks. */
+const CHOICE: Record<string, string> = {
+  TAKE: 'Take',
+  WATCH: 'Watch',
+  RECHECK: 'Second look',
+  PASS: 'Pass',
+}
+
+/** One practice pick: what, which way, when, and the ranked options behind it. */
 function Ranking({ pick: p }: { pick: Selection }) {
   return (
     <div className="space-y-1 border-l-2 border-cyan-800 pl-3">
       <p className="font-semibold text-cyan-200">
-        {p.choice} · {direction(p.side)} · {p.regime}
+        {CHOICE[p.choice] ?? p.choice} · {direction(p.side)} · {p.regime}
       </p>
       <p>
         Entry {stamp(p.entry)} · target {format(p.target)} pts
       </p>
       {p.choice === 'WATCH' && (
         <p>
-          Watch for a wick beyond {format(p.side === 1 ? p.low : p.high)} and a directional close
-          back inside. Observation only.
+          Watch for a wick past {format(p.side === 1 ? p.low : p.high)} and a candle closing back
+          inside. Watching only.
         </p>
       )}
       {p.choice === 'RECHECK' && (
         <p>
-          Review up to three later reads through {stamp(p.expires)}. Check the original wick at{' '}
-          {format(p.side === 1 ? p.low : p.high)} and remaining target. Invalidation is scored at
-          resolution.
+          Look again at up to three later AI reads until {stamp(p.expires)}, with the wick at{' '}
+          {format(p.side === 1 ? p.low : p.high)} and the target left. If the setup breaks, that
+          counts at the end.
         </p>
       )}
       {p.ranked.map((c, i) => (
@@ -50,8 +65,8 @@ function Ranking({ pick: p }: { pick: Selection }) {
           </b>{' '}
           · {label(c.reason)}
           <p>
-            Stressed mean {format(c.stressedMean)} pts · {c.samples} prior · spare room{' '}
-            {format(c.room)} pts
+            Average with 50% higher costs {format(c.stressedMean)} pts · from {c.samples} earlier
+            results · room left {format(c.room)} pts
           </p>
         </div>
       ))}
@@ -59,6 +74,7 @@ function Ranking({ pick: p }: { pick: Selection }) {
   )
 }
 
+/** Saves the suggestion as a private idea for the trader to accept or reject; nothing is applied. */
 function Learning({ draft }: { draft: ProposalDraft }) {
   const client = useQueryClient()
   const history = useQuery({ queryKey: ['learning-proposals'], queryFn: fetchProposals })
@@ -80,11 +96,11 @@ function Learning({ draft }: { draft: ProposalDraft }) {
         onClick={() => save.mutate(draft)}
         className="rounded border border-cyan-700 px-3 py-2 text-cyan-200 disabled:opacity-50"
       >
-        {existing || save.isSuccess ? 'Proposal recorded' : 'Save private proposal'}
+        {existing || save.isSuccess ? 'Idea saved' : 'Save as a private idea'}
       </button>
-      <p>Accepting records your decision only. Settings, prompts and orders stay unchanged.</p>
-      {history.isError && <p role="alert">Could not load private history.</p>}
-      {save.isError && <p role="alert">Could not save this proposal.</p>}
+      <p>Accepting only records your choice. Settings, AI instructions and orders do not change.</p>
+      {history.isError && <p role="alert">Could not load your saved ideas.</p>}
+      {save.isError && <p role="alert">Could not save this idea.</p>}
       <ul>
         {items.map((p) => (
           <ProposalRow key={p.key} proposal={p} />
@@ -94,6 +110,11 @@ function Learning({ draft }: { draft: ProposalDraft }) {
   )
 }
 
+/**
+ * Practice ranking (Shadow selection): a new way of choosing between setups, run on paper next to
+ * the current rule and never placing orders. Plain-language pass (R18): "current rule vs new
+ * ranking" instead of champion and challenger, "50% higher costs" instead of stressed.
+ */
 export function ShadowDesk({
   report: r,
   study: s,
@@ -145,49 +166,47 @@ export function ShadowDesk({
   }
   return (
     <section
-      aria-label="Shadow selection"
+      aria-label="Practice ranking"
       className="space-y-3 border-y border-slate-700 py-3 text-xs text-slate-300"
     >
       <div className="flex flex-wrap justify-between gap-2">
-        <h3 className="font-semibold text-slate-100">Opportunity selection · v{s.version}</h3>
-        <b className="text-amber-200">HOLD · shadow only</b>
+        <h3 className="font-semibold text-slate-100">Practice ranking · version {s.version}</h3>
+        <b className="text-amber-200">Practice only · places no orders</b>
       </div>
-      <p>{action ?? 'Unknown study state. Keep collecting evidence.'}</p>
+      <p>{action ?? 'State not known. Keep watching.'}</p>
       <p>
-        {s.pending} pending · {s.legacy} unranked · {s.missedSlots} missing comparison slots ·{' '}
-        {s.gaps} unresolved or gapped
+        {s.pending} still running · {s.legacy} older, not ranked · {s.missedSlots} moments missing ·{' '}
+        {s.gaps} without a result
       </p>
       {capacity != null && capacity < minimum && (
         <p className="text-amber-200">
-          At most {capacity} hourly pairs fit per period. The screen needs {minimum}.{' '}
-          {r.days < 30
-            ? 'Select a longer window.'
-            : 'This window cannot satisfy the configured minimum.'}
+          Only {capacity} hourly checks fit in each period, but {minimum} are needed.{' '}
+          {r.days < 30 ? 'Pick a longer period.' : 'Even this period is too short.'}
         </p>
       )}
       {s.queue.length === 0 ? (
-        <p>No planned window at this snapshot.</p>
+        <p>No pick planned right now.</p>
       ) : (
         s.queue.map((x) => <Ranking key={x.entry} pick={x} />)
       )}
       <details>
         <summary className="cursor-pointer text-cyan-200">
-          Champion and challenger · all regimes
+          Current rule vs new ranking · all market kinds
         </summary>
         <p className="py-2">
-          Sweep → ranked, in points. Each period needs {r.minPairs} pairs and {r.minChanges}{' '}
-          changes. Hourly rows use every twelfth slot. A passing screen only supports independent
-          study.
+          Current rule → new ranking, in points. Each period needs {r.minPairs} side-by-side checks
+          and {r.minChanges} times the ranking chose differently. One check per hour. Even a pass
+          only earns a fresh test, not a switch.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full whitespace-nowrap text-right tabular-nums">
             <thead>
               <tr>
                 <th className="text-left">Period</th>
-                <th>Pairs / changes / fills</th>
-                <th>Net</th>
-                <th>Stressed</th>
-                <th>Drawdown</th>
+                <th>Checks / changed / trades</th>
+                <th>After costs</th>
+                <th>Costs +50%</th>
+                <th>Worst dip</th>
               </tr>
             </thead>
             <tbody>
@@ -216,38 +235,37 @@ export function ShadowDesk({
           </table>
         </div>
         <p className="pt-2 font-semibold">
-          My paper filter · {p.matched}/{p.eligible} retained
+          Your paper trades with the new ranking · {p.matched} of {p.eligible} kept
         </p>
         <p>
-          Mean net R {format(p.baselineR)} → {format(p.filteredR)} · stressed filter{' '}
+          Average R {format(p.baselineR)} → {format(p.filteredR)} · with 50% higher costs{' '}
           {format(p.stressedFilteredR)}
         </p>
         <p>
-          Closed paper signals activated in the entry slot only. Keep immediate same-direction
-          selections. Other signals count as zero under the filter. No simulated fill for skipped
-          entries.
+          Only closed paper trades that started at the planned time. Trades the new ranking would
+          also have taken, the same way, are kept; the others count as zero. A skipped trade is
+          never given a made-up fill.
         </p>
       </details>
       <details>
-        <summary className="cursor-pointer text-cyan-200">
-          Recent decisions · {s.recent.length}
-        </summary>
+        <summary className="cursor-pointer text-cyan-200">Recent picks · {s.recent.length}</summary>
         {s.recent.map((t) => (
           <details className="py-1" key={t.selection.entry}>
             <summary className="cursor-pointer">
-              {stamp(t.selection.entry)} · {t.selection.choice} · {label(t.state)}
+              {stamp(t.selection.entry)} · {CHOICE[t.selection.choice] ?? t.selection.choice} ·{' '}
+              {label(t.state)}
             </summary>
             <Ranking pick={t.selection} />
             <p>
-              Sweep {format(t.baseline)} → ranked {format(t.net)} · stressed {format(t.stressed)}{' '}
-              pts
+              Current rule {format(t.baseline)} → new ranking {format(t.net)} · with 50% higher
+              costs {format(t.stressed)} pts
             </p>
           </details>
         ))}
       </details>
       {action && (
         <details onToggle={(e) => setLearning(e.currentTarget.open)}>
-          <summary className="cursor-pointer text-cyan-200">Private proposal and decisions</summary>
+          <summary className="cursor-pointer text-cyan-200">Save as an idea for later</summary>
           {learning && <Learning key={draft.title} draft={draft} />}
         </details>
       )}

@@ -15,7 +15,7 @@ export function ReplayEvidence({ rows }: { rows: (StudyRow | undefined)[] }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold text-sm">Costs and timing</h3>
         <div className="flex rounded-md bg-slate-900 p-1">
-          {['Reference', 'Challenger'].map((label, i) => (
+          {['Current rule', 'New rule'].map((label, i) => (
             <button
               key={label}
               type="button"
@@ -29,19 +29,21 @@ export function ReplayEvidence({ rows }: { rows: (StudyRow | undefined)[] }) {
         </div>
       </div>
       {!data ? (
-        <p className="py-3 text-slate-400">Matching replay details unavailable.</p>
+        <p className="py-3 text-slate-400">Replay details are not available.</p>
       ) : (
         <>
-          <p className="mt-2 text-slate-400">All closed trades · Mean per trade</p>
+          <p className="mt-2 text-slate-400">
+            All closed trades · average per trade, in R (the amount risked)
+          </p>
           <dl className="my-2 grid grid-cols-[1fr_auto] gap-y-1 font-mono">
             {(
               [
-                ['Gross', data.gross],
-                ['Fees incl. tax', data.fees],
+                ['Before costs', data.gross],
+                ['Fees and tax', data.fees],
                 ['Spread', data.spread],
-                ['Slippage incl. stops', data.slip],
-                ['Funding', data.funding],
-                ['Net', data.net],
+                ['Worse fills (incl. stops)', data.slip],
+                ['Funding (holding cost)', data.funding],
+                ['After costs', data.net],
               ] as const
             ).map(([label, value], i) => (
               <div className="contents" key={label}>
@@ -51,18 +53,18 @@ export function ReplayEvidence({ rows }: { rows: (StudyRow | undefined)[] }) {
             ))}
           </dl>
           <p className="text-slate-400">
-            {data.erased} of {data.positive} gross wins ended flat or negative after costs.
+            {data.erased} of {data.positive} winners before costs ended flat or losing after costs.
           </p>
           <div className="mt-3 border-t border-slate-800 pt-3">
             <div className="flex flex-wrap justify-between gap-2">
-              <strong>One bar later · 5 min</strong>
+              <strong>If it went in one candle later · 5 min</strong>
               <span className="font-mono">
                 {data.delta > 0 ? '+' : ''}
                 {r(data.delta)} change
               </span>
             </div>
             <p className="my-2 text-slate-300">
-              {data.matched} matched · {data.excluded} excluded · Mean {r(data.now)} →{' '}
+              {data.matched} matched · {data.excluded} excluded · average {r(data.now)} →{' '}
               {r(data.later)}
             </p>
             <div
@@ -83,8 +85,8 @@ export function ReplayEvidence({ rows }: { rows: (StudyRow | undefined)[] }) {
               <span className="text-orange-300">{data.worse} worse</span> · {data.ties} tied
             </p>
             <p className="mt-2 leading-5 text-slate-400">
-              Isolated entries may overlap. A better result can still be a loss. This simulation
-              does not measure AI latency.
+              Trades are checked one by one and may overlap. A better result can still be a loss.
+              This replay does not include how long the AI takes to answer.
             </p>
           </div>
         </>
