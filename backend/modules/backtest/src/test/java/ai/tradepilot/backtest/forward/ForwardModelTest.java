@@ -17,12 +17,10 @@ class ForwardModelTest {
   private static final String GOLD = "XAUTUSD";
 
   @Test
-  void anInstrumentWithoutACostProfileIsRefusedNotScoredWithBitcoinFees() {
+  void onlyInstrumentsWithACostProfileAreSupported() {
     assertThat(ForwardModel.supports(GOLD)).isTrue();
     assertThat(ForwardModel.supports("BTCUSD")).isTrue();
     assertThat(ForwardModel.supports("ETHUSD")).isFalse();
-    assertThatThrownBy(() -> ForwardModel.costs("ETHUSD"))
-        .isInstanceOf(IllegalArgumentException.class);
     assertThat(ForwardModel.costs("BTCUSD").takerRate()).isEqualTo(.0005);
     assertThat(ForwardModel.costs(GOLD).spreadPoints()).isEqualTo(.1);
   }

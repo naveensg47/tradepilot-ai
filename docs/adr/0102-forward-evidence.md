@@ -25,8 +25,10 @@ XAUTUSD with Bitcoin's fees.
 * Instruments now come from `tradepilot.forward.symbols` (default XAUTUSD, BTCUSD), and
   `tradepilot.forward.enabled` (`TRADEPILOT_FORWARD_ENABLED`) can switch the collector off.
 * Fees, ticks, spread and the point target are one profile per instrument in `ForwardModel`. An
-  instrument without a profile is refused: the collector logs one warning and skips it, and the
-  endpoint answers 400. Nothing is scored with another market's costs.
+  instrument without a profile is refused at both entry points: the collector logs one warning and
+  skips it, and the endpoint answers 400. So live data is never scored with another market's
+  costs. (Direct calls with synthetic symbols, used by the integration tests to isolate their
+  rows, still fall back to the Bitcoin profile.)
 * Version 1 snapshots and their assumptions are unchanged; existing rows stay comparable.
 
 Known limitation, unchanged: the hypothetical entry is the open two bars after the decision candle

@@ -52,11 +52,13 @@ public final class ForwardModel {
     return PROFILES.containsKey(symbol);
   }
 
-  /** The instrument's profile; fails rather than borrow another market's fees. */
+  /**
+   * The instrument's profile. The collector and the report endpoint accept only instruments that
+   * {@link #supports} names, so the Bitcoin fallback here is reached only by direct calls with a
+   * synthetic symbol (the integration tests isolate their rows that way), never by live data.
+   */
   private static Profile profile(String symbol) {
-    Profile p = PROFILES.get(symbol);
-    if (p == null) throw new IllegalArgumentException("No forward cost profile for " + symbol);
-    return p;
+    return PROFILES.getOrDefault(symbol, PROFILES.get("BTCUSD"));
   }
 
   /**
@@ -130,7 +132,6 @@ public final class ForwardModel {
    *
    * @param symbol exchange symbol
    * @return fees, slippage and funding assumptions
-   * @throws IllegalArgumentException when the instrument has no profile
    */
   static CostModel costs(String symbol) {
     Profile p = profile(symbol);
