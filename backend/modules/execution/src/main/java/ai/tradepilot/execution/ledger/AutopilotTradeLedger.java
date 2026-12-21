@@ -95,6 +95,12 @@ public class AutopilotTradeLedger implements TradeLedger {
     return current(userId).peakRealizedPnlSince(userId, since);
   }
 
+  /** {@inheritDoc} The current mode's trades only (IR-17), like the daily loss limit. */
+  @Override
+  public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
+    return current(userId).closedPnlsSince(userId, since);
+  }
+
   /** The ledger of the account's current mode. */
   private TradeLedger current(UUID userId) {
     return accounts.modeOf(userId) == TradingMode.EXCHANGE ? exchange : paper;
