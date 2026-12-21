@@ -58,6 +58,7 @@ import ai.tradepilot.signal.flow.OrderFlowCheck;
 import ai.tradepilot.signal.priceaction.PriceActionAnalyst;
 import ai.tradepilot.signal.priceaction.PriceActionSnapshot;
 import ai.tradepilot.signal.style.StyleProfile;
+import ai.tradepilot.signal.style.TradeTypes;
 import ai.tradepilot.signal.style.TradingStyleService;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -815,7 +816,8 @@ public class DecisionPipeline {
           j.judgement().readyTrades(),
           j.judgement().cancelReadyTrades(),
           atr,
-          draft.closed.close().doubleValue());
+          draft.closed.close().doubleValue(),
+          stored.signal() == null ? null : stored.signal().direction());
     }
     return stored;
   }
@@ -829,7 +831,12 @@ public class DecisionPipeline {
     if (typedPlans == null || !typedPlans.enabled()) {
       return aiLed.brief(symbol, atr, profile, closeTime);
     }
-    return aiLed.brief(symbol, typedPlans.offered(symbol, closeTime, readFrame, atr), closeTime);
+    List<TradeTypes.Limits> offered = typedPlans.offered(symbol, closeTime, readFrame, atr);
+    String scalpCharts =
+        offered.stream().anyMatch(l -> l.style() == TradingStyle.SCALP)
+            ? typedPlans.scalpCharts(symbol, closeTime)
+            : "";
+    return aiLed.brief(symbol, offered, closeTime) + scalpCharts;
   }
 
   /** The entry chart's read followed by the bigger charts' reads (ADR-0039). */

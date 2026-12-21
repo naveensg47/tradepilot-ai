@@ -6,12 +6,14 @@ import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.signal.decision.Evaluation;
 import ai.tradepilot.signal.decision.SetupEvaluator;
+import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.style.TradeTypes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,6 +31,18 @@ public class TypedPlanCheck {
   private final SetupEvaluator evaluator;
   private final AiLedRead aiLed;
   private final TradeTypes types;
+  private final FrameAgreement frames;
+
+  /**
+   * Creates the check without the top-down scalp check, for tests.
+   *
+   * @param evaluator the code checks of an AI plan (side, stop range, targets, size)
+   * @param aiLed the smallest first target per instrument
+   * @param types each trade type's limits now
+   */
+  public TypedPlanCheck(SetupEvaluator evaluator, AiLedRead aiLed, TradeTypes types) {
+    this(evaluator, aiLed, types, null);
+  }
 
   /**
    * Creates the check.
@@ -36,11 +50,15 @@ public class TypedPlanCheck {
    * @param evaluator the code checks of an AI plan (side, stop range, targets, size)
    * @param aiLed the smallest first target per instrument
    * @param types each trade type's limits now
+   * @param frames the 5m, 15m and 1h charts read together for a scalp (ADR-0116), or {@code null}
    */
-  public TypedPlanCheck(SetupEvaluator evaluator, AiLedRead aiLed, TradeTypes types) {
+  @Autowired
+  public TypedPlanCheck(
+      SetupEvaluator evaluator, AiLedRead aiLed, TradeTypes types, FrameAgreement frames) {
     this.evaluator = evaluator;
     this.aiLed = aiLed;
     this.types = types;
+    this.frames = frames;
   }
 
   /**
@@ -72,6 +90,14 @@ public class TypedPlanCheck {
             instrument,
             limits.profile(),
             aiLed.minFirstTarget(symbol, limits.profile()));
+    if (evaluation instanceof Evaluation.Accepted a
+        && limits.style() == TradingStyle.SCALP
+        && frames != null) {
+      var against = frames.scalpAgainst(symbol, at, a.signal().direction());
+      if (against.isPresent()) {
+        return new Evaluation.Rejected(SkipReason.COUNTER_TREND, against.get());
+      }
+    }
     if (evaluation instanceof Evaluation.Accepted a) {
       log.info(
           "{} AI plan accepted as {} on {} candles (normal range {} points)",
@@ -82,6 +108,18 @@ public class TypedPlanCheck {
       return new Evaluation.Accepted(a.signal().withHorizon(limits.horizon()));
     }
     return evaluation;
+  }
+
+  /**
+   * The 5m, 15m and hourly charts' direction as one line for the AI's brief (ADR-0116), so a scalp
+   * is read top-down and never from the last 5 minute candle alone.
+   *
+   * @param symbol instrument
+   * @param at the moment of the read
+   * @return the line, or an empty string without the check
+   */
+  public String scalpCharts(String symbol, Instant at) {
+    return frames == null || at == null ? "" : "- " + frames.describe(symbol, at);
   }
 
   /**
