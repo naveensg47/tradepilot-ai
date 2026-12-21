@@ -1,5 +1,5 @@
 import type { DecisionSummary } from '../api/insightsTypes'
-import { durationText, summarizeTiming } from '../lib/decisionTiming'
+import { durationText, summarizeTiming, readDelays } from '../lib/decisionTiming'
 
 export function DecisionTiming({
   rows,
@@ -11,6 +11,7 @@ export function DecisionTiming({
   onSort: (value: boolean) => void
 }) {
   const { count, median, p95, skipped } = summarizeTiming(rows)
+  const delays = readDelays(rows)
   if (!count && !slowest)
     return (
       <p className="text-xs text-slate-400">
@@ -60,6 +61,31 @@ export function DecisionTiming({
             recorded timing
           </p>
         </>
+      )}
+      {delays.timed > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-cyan-200">
+            Repeated skips and late decisions · 5m
+          </summary>
+          <p className="my-2">
+            {delays.nextBar} of {delays.timed} timed decisions arrived at least one candle after
+            close.
+          </p>
+          {delays.repeats.length === 0 ? (
+            <p>No adjacent timed repeats found.</p>
+          ) : (
+            delays.repeats.map(([label, r]) => (
+              <p key={label}>
+                {label} · {r.count} repeated · {durationText(r.ms)}
+              </p>
+            ))
+          )}
+          <p className="mt-2 text-slate-400">
+            Same skip reason and recorded regime on adjacent closes. Durations count follow-up calls
+            only. Market changes can justify another read. Includes all loaded rows before local
+            filters.
+          </p>
+        </details>
       )}
       <details className="mt-2 text-slate-400">
         <summary className="cursor-pointer">How to read this sample</summary>

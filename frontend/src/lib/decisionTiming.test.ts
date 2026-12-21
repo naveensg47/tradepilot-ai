@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { summarizeTiming, orderDecisions } from './decisionTiming'
+import { summarizeTiming, orderDecisions, readDelays } from './decisionTiming'
 const sample = (aiLatencyMillis?: number | null) => ({
   aiLatencyMillis,
   outcome: 'SKIPPED' as const,
@@ -28,4 +28,24 @@ it('preserves original order on ties and never mutates the query cache', () => {
   expect(sorted[1]).toBe(rows[1])
   expect(sorted.map((r) => r.aiLatencyMillis)).toEqual([80, 12, 12, undefined])
   expect(orderDecisions(rows, false)[0].aiLatencyMillis).toBeUndefined()
+})
+
+it('isolates adjacent repeats and distinguishes close delay from AI time', () => {
+  const bar = (i: number) => ({
+    ...sample(300),
+    symbol: 'BTCUSD',
+    id: i,
+    timeframe: '5m',
+    skipReason: 'WAIT',
+    regime: 'RANGING' as const,
+    candleOpenTime: new Date(i * 300000).toISOString(),
+    decidedAt: new Date((i + 2) * 300000).toISOString(),
+  })
+  expect(readDelays([bar(1), bar(0), bar(3), { ...bar(2), symbol: 'XAUTUSD' }])).toEqual({
+    timed: 4,
+    nextBar: 4,
+    repeats: [['BTCUSD · wait', { count: 1, ms: 300 }]],
+  })
+  expect(readDelays([bar(0), bar(1), bar(1), bar(2)]).repeats).toEqual([])
+  expect(readDelays([bar(0), { ...bar(1), aiLatencyMillis: 0 }, bar(2)]).repeats).toEqual([])
 })
