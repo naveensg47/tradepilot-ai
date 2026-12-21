@@ -625,6 +625,12 @@ tradepilot:
     # Longest range; candles older than tradepilot.marketdata.backfill-days are not stored.
     max-days: 365
     keep-runs: 50
+  # Forward evidence ledger (ADR-0102 amendment 1): a frozen five-minute prediction per instrument,
+  # scored an hour later. Research only; never places orders or calls the AI. An instrument listed
+  # here without a cost profile in ForwardModel is skipped with one warning.
+  forward:
+    enabled: ${TRADEPILOT_FORWARD_ENABLED:true}
+    symbols: [XAUTUSD, BTCUSD]
   # Replay any past day on the chart (ADR-0066): days run midnight to midnight in this zone; the
   # first replay of a day fetches its real-market 1-minute candles (as the map replay does).
   day-replay:

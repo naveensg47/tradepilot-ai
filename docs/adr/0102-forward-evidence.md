@@ -14,3 +14,20 @@ Report evidence only. Require a minimum number of changed decisions, complete ob
 * Use the instrument replay fee rates, spread, tick slippage, tax and flat funding proxy. Stress by 1.5. Paper results use the authenticated user's allowed PAPER checks recorded by activation and apply estimated two-market-fill costs to recorded R. Accepted and rejected count individual account checks in either mode. Missed counts linked unfilled expired orders. Plan expiries and invalidations are shared market counts. These rolling populations may predate the ledger.
 * GET /api/v1/reports/forward requires authentication and returns non-cacheable, per-symbol 7, 14 or 30 day results. Last 80 snapshots support drill-down. Session and regime rows each partition the same overall sample. Review defaults are 100 paired observations and 30 outcome or direction changes per comparison, configurable via tradepilot.forward.min-pairs and tradepilot.forward.min-changes. Gaps block review. Thresholds are diagnostic engineering defaults, not statistical significance. Review the underlying coverage and independent periods manually.
 * Deploy migration before the new collector. No trading configuration changes. No historical rows are synthesized. A roll back to older binaries leaves the additive table intact. Do not drop evidence or overwrite version 1 assumptions.
+
+## Amendment 1 (2026-12-21): instruments from configuration
+
+The collector and `GET /api/v1/reports/forward` had BTCUSD and XAUTUSD written into the code,
+while every other feature reads its instruments from configuration. A market added there would
+have been skipped silently here, and `ForwardModel.costs` would have scored any symbol other than
+XAUTUSD with Bitcoin's fees.
+
+* Instruments now come from `tradepilot.forward.symbols` (default XAUTUSD, BTCUSD), and
+  `tradepilot.forward.enabled` (`TRADEPILOT_FORWARD_ENABLED`) can switch the collector off.
+* Fees, ticks, spread and the point target are one profile per instrument in `ForwardModel`. An
+  instrument without a profile is refused: the collector logs one warning and skips it, and the
+  endpoint answers 400. Nothing is scored with another market's costs.
+* Version 1 snapshots and their assumptions are unchanged; existing rows stay comparable.
+
+Known limitation, unchanged: the hypothetical entry is the open two bars after the decision candle
+opened, so the ledger measures an entry up to five minutes later than the live autopilot can take.
