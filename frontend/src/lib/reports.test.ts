@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { PerformanceReport } from '../api/reportsTypes'
-import { equityPath, headline, profitFactorLabel, streakLabel } from './reports'
+import {
+  equityPath,
+  feeWaterfall,
+  headline,
+  profitFactorLabel,
+  provenanceLine,
+  sampleWarning,
+  streakLabel,
+} from './reports'
 
 describe('reports', () => {
   it('labels the profit factor in plain words', () => {
@@ -40,5 +48,29 @@ describe('reports', () => {
     )
     expect(path).toBe('M0.0,24.0 L50.0,4.0 L100.0,44.0')
     expect(zeroY).toBe(24)
+  })
+})
+
+describe('report provenance and fees (U08)', () => {
+  const base = {
+    trades: 12,
+    netPnl: 40,
+    fees: 10,
+    since: null,
+    feesUnknown: 0,
+  } as unknown as PerformanceReport
+
+  it('names the source and warns on a small sample', () => {
+    expect(provenanceLine(base)).toMatch(/^From 12 closed trades the autopilot sent to Delta/)
+    expect(sampleWarning(12)).toMatch(/Small sample: 12 trades/)
+    expect(sampleWarning(40)).toBeNull()
+    expect(sampleWarning(0)).toBeNull()
+  })
+
+  it('builds before fees, fees and after fees, and says when fees are unknown', () => {
+    expect(feeWaterfall(base)?.steps.map((s) => s.value)).toEqual([50, -10, 40])
+    expect(feeWaterfall(base)?.note).toBeNull()
+    expect(feeWaterfall({ ...base, feesUnknown: 2 })?.note).toMatch(/2 trades are not known/)
+    expect(feeWaterfall({ ...base, trades: 0 })).toBeNull()
   })
 })
