@@ -279,4 +279,4 @@ PRs #187–189 tested locally at 544bfdb5e660470c02acb82d2d0f05cd8bda68bc from m
 
 ## In progress · Forward diagnostics
 
-ChatGPT · chore/opportunity-validation · cost feasibility, AI effectiveness and evidence checks · no new ADR or migration · in progress.
+ChatGPT · chore/opportunity-validation · cost feasibility, AI effectiveness and evidence checks · no new ADR or migration · open (PR #252).
