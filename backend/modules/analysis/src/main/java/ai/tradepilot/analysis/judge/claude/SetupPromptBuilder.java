@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 public class SetupPromptBuilder {
 
   /** Version tag of the prompt below; stored with each decision. */
-  public static final String PROMPT_VERSION = "setup-judge-v11";
+  public static final String PROMPT_VERSION = "setup-judge-v12";
 
   private static final String SYSTEM_PROMPT =
       """
@@ -148,6 +148,9 @@ public class SetupPromptBuilder {
         raises conviction, a sharp move against it lowers it. A HIGH-IMPACT NEWS ALERT means a
         release is minutes away: prefer to wait unless the stop sits beyond the likely spike.
         Right after a release, trade the level that holds once the first spike settles.
+      - "Your level at X" lines are prices the trader drew on the chart by hand. Treat each as a
+        key level the trader is watching: say in your reason how price is behaving there, and use
+        it for entries, stops and targets when the chart agrees. It is never an order to trade.
       - Buyers vs sellers, when given: the share of the last few minutes' real-market volume where
         buyers or sellers crossed the spread (who is pushing). A trade with the side in control
         has the wind behind it; code skips a buy while sellers are in control and a sell while
@@ -296,7 +299,8 @@ public class SetupPromptBuilder {
     if (inputs == null || inputs.isBlank()) {
       return;
     }
-    text.append("Live market inputs (order book, dollar, yields, crude, news alerts):\n");
+    text.append(
+        "Live market inputs (order book, dollar, yields, crude, news alerts, your levels):\n");
     text.append(inputs.strip()).append("\n\n");
   }
 

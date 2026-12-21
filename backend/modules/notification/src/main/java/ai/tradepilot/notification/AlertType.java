@@ -26,6 +26,12 @@ public enum AlertType {
   /** A ready trade's trigger traded and the entry was sent. */
   READY_FIRED(
       "readyFired", "Ready trade fired", "When a waiting trade's trigger is reached.", true),
+  /** Price reached a level the trader drew on the chart (ADR-0111). */
+  LEVEL_REACHED(
+      "levelReached",
+      "Your chart level reached",
+      "When price reaches a level you drew on the chart. At most once every 30 minutes per level.",
+      true),
   /** The 06:30 morning report from the nightly review. */
   MORNING_REPORT("morningReport", "Morning report", "The 06:30 review of yesterday.", true),
   /** Before trading starts: the AI's game plan for the day (ADR-0080). */
