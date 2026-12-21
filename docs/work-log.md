@@ -21,7 +21,7 @@ your own PR.
 
 ## In progress · S and T
 
-ChatGPT · backend/adaptive-review · regime adaptation and readiness checks · no ADR or migration · in progress.
+ChatGPT · backend/adaptive-review · regime adaptation and readiness checks · no ADR or migration · open (PR #249).
 
 ## Next free numbers
 
