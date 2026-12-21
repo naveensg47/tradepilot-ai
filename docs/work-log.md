@@ -33,7 +33,7 @@ migration fails on existing databases.
 
 ## In progress
 
-ChatGPT · backend/provider-reliability · request rejection and validation · ADR 0114, no migration · in progress.
+ChatGPT · backend/provider-reliability · request rejection and validation · ADR 0114, no migration · open (PR #250).
 
 ## Done (newest first)
 
