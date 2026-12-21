@@ -1,6 +1,7 @@
 import { getJson } from './http'
 import type {
   CandleBar,
+  CandleSource,
   ChartTimeframe,
   FeedStatus,
   InstrumentInfo,
@@ -74,4 +75,12 @@ export function fetchMarketContext(symbol: string): Promise<MarketContext> {
  */
 export function fetchMarketNews(symbol: string): Promise<MarketNews> {
   return getJson<MarketNews>(`${MARKET_API}/news/${encodeURIComponent(symbol)}`)
+}
+
+/**
+ * Where chart candles come from (ADR-0112). Older servers answer 404; callers then say nothing
+ * about the candle source rather than guess.
+ */
+export function fetchCandleSource(): Promise<CandleSource> {
+  return getJson<CandleSource>(`${MARKET_API}/candle-source`)
 }
