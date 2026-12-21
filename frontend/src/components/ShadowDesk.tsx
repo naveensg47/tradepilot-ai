@@ -1,3 +1,4 @@
+import { SelectionDrivers } from './SelectionDrivers'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ForwardReport, Selection, ShadowReview } from '../api/forward'
@@ -189,6 +190,7 @@ export function ShadowDesk({
       ) : (
         s.queue.map((x) => <Ranking key={x.entry} pick={x} />)
       )}
+      <SelectionDrivers trials={s.trials} />
       <details>
         <summary className="cursor-pointer text-cyan-200">
           Current rule vs new ranking · all market kinds

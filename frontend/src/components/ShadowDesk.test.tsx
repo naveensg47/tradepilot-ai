@@ -94,3 +94,58 @@ it('requires an explicit save and keeps the private review history', async () =>
   expect(save.mock.calls[0][0].symbol).toBe('BTCUSD')
   expect(save.mock.calls[0][0].reason).toContain('30 missing slots')
 })
+
+it('compares frozen choices by period and excludes missing alternatives', () => {
+  const group = {
+    choice: 'RECHECK',
+    reference: 'SWEEP',
+    reason: 'ALIGNED',
+    slots: 2,
+    observations: 3,
+    unavailable: 0,
+    better: 1,
+    worse: 2,
+    skippedWins: 0,
+    avoidedLosses: 0,
+    netDelta: 2,
+    stressedDelta: -1,
+  }
+  const trials = [
+    {
+      ...study.trials[0],
+      attribution: {
+        routes: [group],
+        alternatives: [
+          {
+            ...group,
+            choice: 'PASS',
+            reference: 'RECHECK',
+            reason: 'SPARSE',
+            observations: 0,
+            unavailable: 1,
+            better: 0,
+            worse: 0,
+            netDelta: 0,
+            stressedDelta: 0,
+          },
+        ],
+      },
+    },
+    { ...study.trials[0], period: 'Prior', attribution: { routes: [], alternatives: [] } },
+  ]
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ShadowDesk report={report} study={{ ...study, trials }} />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(screen.getByText(/Selection drivers/))
+  expect(screen.getByText('aligned · 10 min')).toBeVisible()
+  expect(screen.getByText('+2.00')).toBeVisible()
+  expect(screen.getByText('-1.00')).toBeVisible()
+  fireEvent.click(screen.getByText('Rejected candidates'))
+  expect(screen.getByText('PASS vs RECHECK')).toBeVisible()
+  expect(screen.getByText('0 / 1')).toBeVisible()
+  expect(screen.queryByText('+0.00')).toBeNull()
+  fireEvent.change(screen.getByLabelText('Selection period'), { target: { value: 'Prior' } })
+  expect(screen.getByText(/No comparisons available/)).toBeVisible()
+})

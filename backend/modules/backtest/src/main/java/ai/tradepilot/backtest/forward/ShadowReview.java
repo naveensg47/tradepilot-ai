@@ -32,12 +32,14 @@ public record ShadowReview(
       double stressedChallenger,
       double baseDrawdown,
       double drawdown,
-      String status) {}
+      String status,
+      SelectionAttribution attribution) {}
 
   record Input(Observation row, ShadowSelection selection) {}
 
   private static class Pair {
     final Curve base = new Curve(), shadow = new Curve();
+    final SelectionAttribution.Builder attribution = new SelectionAttribution.Builder();
     int n;
 
     Trial finish(String name, int pairs, int changes) {
@@ -58,7 +60,8 @@ public record ShadowReview(
           shadow.stress,
           base.drawdown,
           shadow.drawdown,
-          state);
+          state,
+          attribution.finish());
     }
   }
 
@@ -116,7 +119,9 @@ public record ShadowReview(
         Pair pair = tests[k];
         pair.n++;
         pair.base.add(o.technical(), o.technical());
-        pair.shadow.add(pick.score(o), o.technical());
+        var selected = pick.score(o);
+        pair.shadow.add(selected, o.technical());
+        pair.attribution.add(pick, o, selected);
       }
     }
     Collections.reverse(queue);

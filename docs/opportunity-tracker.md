@@ -306,3 +306,9 @@ Count absent verdicts, explicit declines and directional calls on all captures. 
 ## UI-2 through UI-8 · Workspace review
 
 Home prioritizes plans needing a status check, then the nearest fresh gap. Decisions and waiting plans show counts from the loaded selection. These displays do not rank candidates for execution, change risk policy or add forward evidence. Existing holds remain in force. See the [review gallery](validation/workspace-suite/README.md).
+
+## Frozen selection attribution · HOLD
+
+Review desk → Opportunity selection → Selection drivers. Route deltas reconcile to ranked minus sweep totals for each existing trial. Rechecks split by resolution state and elapsed five-minute slots. Watch confirmations stay flat. Alternative rows compare the frozen choice to the recorded result of each unselected candidate, including eligible runners-up. A single entry can contribute multiple alternatives. Missing alternatives are counted without imputing a return. Skipped winners and avoided losses count directional alternatives against flat selections only. These are overlapping simulated observations, with no new promotion criterion or live effect.
+
+Synthetic regression coverage includes embargo boundaries, hourly sampling, stress reversals, missing rechecks and multiple rejection reasons. The backtest module passed 173 tests and Spotless after integrating master 52bfba7. Frontend check passed 377 tests, formatting, lint and production build.

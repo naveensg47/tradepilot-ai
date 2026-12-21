@@ -33,6 +33,8 @@ migration fails on existing databases.
 
 ## In progress
 
+ChatGPT · intelligence/selection-attribution · frozen opportunity and entry attribution · no ADR or migration · open (PR #246).
+
 Claude · claude/project-thread-pgzo8e · testnet trades judged on the real market, costs in the size, partial exit at final target (from the 2026-12-21 trade analysis) · ADR-0113, V65 · open (PR #245).
 
 ## Done (newest first)
