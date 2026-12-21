@@ -19,6 +19,22 @@ export interface SymbolLine {
   expectancy: number
 }
 
+/**
+ * One group's share of the result (ADR-0055 amendment 1): buys or sells, or one kind of market.
+ * Money is USD after fees, so BTC and gold trades can share a row.
+ */
+export interface GroupLine {
+  /** `LONG`/`SHORT`, or a market kind (`TRENDING_UP`, `TRENDING_DOWN`, `RANGING`, `CHAOTIC`, `UNKNOWN`). */
+  key: string
+  trades: number
+  wins: number
+  /** Null when the group had no trades. */
+  winRatePct: number | null
+  netPnl: number
+  /** Average per trade; null when the group had no trades. */
+  expectancy: number | null
+}
+
 /** The running result after one trade. */
 export interface EquityPoint {
   at: string
@@ -54,6 +70,10 @@ export interface PerformanceReport {
   mode?: 'PAPER' | 'EXCHANGE'
   /** Closed trades whose fees were not recorded; left out of `fees`, not counted as zero. */
   feesUnknown?: number
+  /** Buys and sells, always both rows (U08). Missing from an older server. */
+  bySide?: GroupLine[]
+  /** By the kind of market when each trade was decided (U08). Missing from an older server. */
+  byMarketKind?: GroupLine[]
 }
 
 /** Result of one go-live check. */

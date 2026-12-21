@@ -36,11 +36,14 @@ public class JdbcPerformanceSource implements PerformanceSource {
   @Override
   public List<ClosedTrade> closedTrades(UUID userId, Instant since) {
     return jdbc.sql(
-            "SELECT id, symbol, direction, opened_at, closed_at, pnl, fees, risk_amount,"
-                + " equity_at_entry FROM trade"
-                + " WHERE user_id = :user AND status = 'CLOSED' AND pnl IS NOT NULL"
-                + " AND opened_at IS NOT NULL AND closed_at >= :since"
-                + " ORDER BY closed_at, id")
+            // The market kind comes from the read that decided the trade (ADR-0055 am. 1). A
+            // LEFT JOIN, so a trade is never dropped from the report for lack of one.
+            "SELECT t.id, t.symbol, t.direction, t.opened_at, t.closed_at, t.pnl, t.fees,"
+                + " t.risk_amount, t.equity_at_entry, r.regime FROM trade t"
+                + " LEFT JOIN analysis_run r ON r.id = t.decision_id"
+                + " WHERE t.user_id = :user AND t.status = 'CLOSED' AND t.pnl IS NOT NULL"
+                + " AND t.opened_at IS NOT NULL AND t.closed_at >= :since"
+                + " ORDER BY t.closed_at, t.id")
         .param("user", userId)
         .param("since", from(since))
         .query(JdbcPerformanceSource::mapRow)
@@ -123,6 +126,7 @@ public class JdbcPerformanceSource implements PerformanceSource {
         rs.getBigDecimal("pnl"),
         fees,
         rs.getBigDecimal("risk_amount"),
-        rs.getBigDecimal("equity_at_entry"));
+        rs.getBigDecimal("equity_at_entry"),
+        rs.getString("regime"));
   }
 }

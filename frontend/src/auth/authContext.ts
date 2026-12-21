@@ -1,8 +1,11 @@
 import { createContext } from 'react'
 import type { CodeChallenge, CurrentUser } from '../api/authApi'
 
-/** Where the app is in signing the user in. */
-export type AuthStatus = 'checking' | 'signedIn' | 'signedOut'
+/**
+ * Where the app is in signing the user in. `unavailable`: a stored session exists but the server
+ * could not be reached to check it (an outage, not a refusal; U14).
+ */
+export type AuthStatus = 'checking' | 'signedIn' | 'signedOut' | 'unavailable'
 
 /** What {@link useAuth} gives components. */
 export interface AuthState {
@@ -17,6 +20,8 @@ export interface AuthState {
   completeSignIn: (challenge: string, code: string) => Promise<void>
   /** Signs out on the server and in the browser. */
   signOut: () => Promise<void>
+  /** Checks a stored session again after the server could not be reached. */
+  retry: () => void
 }
 
 /** React context holding the auth state; read it with useAuth(). */

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -36,17 +36,23 @@ const settings: DisciplineSettingsResponse = {
   nextReset: '2026-12-16T18:30:00Z',
 }
 
-/** Renders the page with a fresh query cache. */
-function renderPage() {
+/** Renders the page with a fresh query cache, and returns the cache so a test can refetch. */
+function renderPage(): QueryClient {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <MemoryRouter>
         <DisciplineSettingsPage />
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return client
+}
+
+/** The same limits after another screen made trades per day stricter (4 to 2). */
+const changedElsewhere: DisciplineSettingsResponse = {
+  ...settings,
+  settings: settings.settings.map((r) => (r.key === 'maxTradesPerDay' ? { ...r, value: '2' } : r)),
 }
 
 describe('DisciplineSettingsPage limits (R04)', () => {
@@ -94,5 +100,77 @@ describe('DisciplineSettingsPage limits (R04)', () => {
 
     expect(screen.getByText('Not allowed')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+  })
+
+  it('says how a change compares with the value in force', async () => {
+    vi.spyOn(api, 'fetchDisciplineSettings').mockResolvedValue(settings)
+    vi.spyOn(api, 'fetchCalendarEvents').mockResolvedValue([])
+    renderPage()
+
+    const trades = await screen.findByLabelText(/Trades per day/)
+    await userEvent.clear(trades)
+    await userEvent.type(trades, '6')
+    expect(screen.getByText('Looser than 4: applies at midnight')).toBeTruthy()
+    await userEvent.clear(trades)
+    await userEvent.type(trades, '3')
+    expect(screen.getByText('Stricter than 4: applies now')).toBeTruthy()
+  })
+})
+
+describe('DisciplineSettingsPage when limits change elsewhere (U10)', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('an untouched form quietly takes the new values', async () => {
+    const fetch = vi.spyOn(api, 'fetchDisciplineSettings').mockResolvedValue(settings)
+    vi.spyOn(api, 'fetchCalendarEvents').mockResolvedValue([])
+    const client = renderPage()
+    expect(await screen.findByLabelText(/Trades per day/)).toHaveProperty('value', '4')
+
+    fetch.mockResolvedValue(changedElsewhere)
+    await act(() => client.invalidateQueries({ queryKey: ['discipline', 'settings'] }))
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Trades per day/)).toHaveProperty('value', '2'),
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps typed edits, says the limits changed, and can start again', async () => {
+    const fetch = vi.spyOn(api, 'fetchDisciplineSettings').mockResolvedValue(settings)
+    vi.spyOn(api, 'fetchCalendarEvents').mockResolvedValue([])
+    const client = renderPage()
+    const trades = await screen.findByLabelText(/Trades per day/)
+    await userEvent.clear(trades)
+    await userEvent.type(trades, '3')
+
+    fetch.mockResolvedValue(changedElsewhere)
+    await act(() => client.invalidateQueries({ queryKey: ['discipline', 'settings'] }))
+
+    expect(await screen.findByText(/Your limits changed while this page was open/)).toBeTruthy()
+    expect(screen.getByLabelText(/Trades per day/)).toHaveProperty('value', '3')
+    // Checked against the new value in force (2), 3 is now looser.
+    expect(screen.getByText('Looser than 2: applies at midnight')).toBeTruthy()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start again from the new values' }))
+    expect(screen.getByLabelText(/Trades per day/)).toHaveProperty('value', '2')
+    expect(screen.queryByText(/Your limits changed/)).toBeNull()
+  })
+
+  it('does not call its own save a change from elsewhere', async () => {
+    vi.spyOn(api, 'fetchDisciplineSettings').mockResolvedValue(settings)
+    vi.spyOn(api, 'fetchCalendarEvents').mockResolvedValue([])
+    vi.spyOn(api, 'updateDisciplineSettings').mockResolvedValue({
+      ...changedElsewhere,
+      tightened: ['maxTradesPerDay'],
+    })
+    renderPage()
+    const trades = await screen.findByLabelText(/Trades per day/)
+    await userEvent.clear(trades)
+    await userEvent.type(trades, '2')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText(/^Stricter limits are in force now./)).toBeTruthy()
+    expect(screen.getByLabelText(/Trades per day/)).toHaveProperty('value', '2')
+    expect(screen.queryByText(/Your limits changed/)).toBeNull()
   })
 })
