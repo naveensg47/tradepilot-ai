@@ -1,4 +1,4 @@
-import type { EquityPoint, PerformanceReport } from '../api/reportsTypes'
+import type { EquityPoint, GroupLine, PerformanceReport } from '../api/reportsTypes'
 
 /**
  * Plain-language helpers for the Reports page (ADR-0055). Pure functions, so the wording and the
@@ -127,4 +127,45 @@ export function feeWaterfall(
         ? `Fees of ${unknown} trade${unknown === 1 ? ' are' : 's are'} not known yet, so only the known fees are taken off here.`
         : null,
   }
+}
+
+/** Plain names for the two sides of a trade. */
+const SIDE_LABELS: Record<string, string> = { LONG: 'Buys', SHORT: 'Sells' }
+
+/** Plain names for the kinds of market the code's classifier records on each read. */
+const MARKET_KIND_LABELS: Record<string, string> = {
+  TRENDING_UP: 'Trending up',
+  TRENDING_DOWN: 'Trending down',
+  RANGING: 'Sideways',
+  CHAOTIC: 'Choppy',
+  UNKNOWN: 'Not recorded',
+}
+
+/**
+ * The plain name of a side (U08).
+ *
+ * @param key `LONG` or `SHORT`
+ */
+export function sideLabel(key: string): string {
+  return SIDE_LABELS[key] ?? key
+}
+
+/**
+ * The plain name of a kind of market (U08); an unknown label is shown as it is.
+ *
+ * @param key the classifier's label, or `UNKNOWN`
+ */
+export function marketKindLabel(key: string): string {
+  return MARKET_KIND_LABELS[key] ?? key
+}
+
+/**
+ * Whether a group table's trade counts add up to the report's total. The server always builds them
+ * that way; a mismatch means the page shows a warning rather than numbers that do not reconcile.
+ *
+ * @param lines the group rows
+ * @param total the report's closed trades
+ */
+export function groupsReconcile(lines: readonly GroupLine[], total: number): boolean {
+  return lines.reduce((sum, line) => sum + line.trades, 0) === total
 }

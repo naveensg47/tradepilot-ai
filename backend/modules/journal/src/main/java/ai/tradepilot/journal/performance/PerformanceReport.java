@@ -35,6 +35,11 @@ import java.util.List;
  *     covers exchange trades only; paper results are in the scorecard
  * @param feesUnknown closed trades whose fees were not recorded; {@code fees} leaves them out
  *     instead of counting them as zero
+ * @param bySide the same numbers split into buys ({@code LONG}) and sells ({@code SHORT}), always
+ *     both rows, so the counts add up to {@code trades} (ADR-0055 amendment 1)
+ * @param byMarketKind the same numbers split by the kind of market when the trade was decided
+ *     ({@code TRENDING_UP}, {@code TRENDING_DOWN}, {@code RANGING}, {@code CHAOTIC}, or {@code
+ *     UNKNOWN} when the read did not record one), only kinds that had trades
  */
 public record PerformanceReport(
     Instant since,
@@ -60,7 +65,32 @@ public record PerformanceReport(
     List<EquityPoint> equityCurve,
     DisciplineRecord discipline,
     String mode,
-    int feesUnknown) {
+    int feesUnknown,
+    List<GroupLine> bySide,
+    List<GroupLine> byMarketKind) {
+
+  /** The market-kind key used when a trade's read did not record one. */
+  public static final String UNKNOWN_KIND = "UNKNOWN";
+
+  /**
+   * One group's share of the result: buys or sells, or one kind of market. Money is after fees and
+   * in the settlement asset, so BTC and gold trades can be added together here (raw price points
+   * never are).
+   *
+   * @param key the group: {@code LONG}/{@code SHORT}, or a market kind
+   * @param trades closed trades in the group
+   * @param wins trades that made money
+   * @param winRatePct wins as a percentage of trades, or null when the group had none
+   * @param netPnl total result
+   * @param expectancy average result per trade, or null when the group had none
+   */
+  public record GroupLine(
+      String key,
+      int trades,
+      int wins,
+      Double winRatePct,
+      BigDecimal netPnl,
+      BigDecimal expectancy) {}
 
   /**
    * One instrument's share of the result.

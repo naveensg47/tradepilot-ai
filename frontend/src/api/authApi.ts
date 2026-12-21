@@ -139,7 +139,24 @@ export async function loginWithCode(challenge: string, code: string): Promise<To
  */
 export async function refresh(refreshToken: string): Promise<TokenResponse | null> {
   const response = await post('/refresh', { refreshToken })
-  return response.ok ? ((await response.json()) as TokenResponse) : null
+  if (response.ok) {
+    return (await response.json()) as TokenResponse
+  }
+  if (isRefusal(response.status)) {
+    return null
+  }
+  // A server error or a proxy that cannot reach the backend: an outage, not a refusal (U14).
+  throw new Error(`Refresh failed with HTTP ${response.status}`)
+}
+
+/**
+ * Whether an HTTP status means the server looked at the token and said no (sign in again), as
+ * opposed to an outage or a server error, after which the same token may still work (U14).
+ *
+ * @param status the HTTP status
+ */
+export function isRefusal(status: number): boolean {
+  return status === 400 || status === 401 || status === 403
 }
 
 /**
@@ -159,10 +176,19 @@ export async function logout(refreshToken: string): Promise<void> {
  * Reads who the access token belongs to.
  *
  * @param accessToken a valid access token
+ * @returns the user, or null when the server refused the token
+ * @throws Error when the server could not be reached or failed, so a caller can tell an outage
+ *     from a refusal (U14)
  */
 export async function fetchMe(accessToken: string): Promise<CurrentUser | null> {
   const response = await fetch(`${AUTH_API}/me`, {
     headers: { Accept: 'application/json', Authorization: `Bearer ${accessToken}` },
   })
-  return response.ok ? ((await response.json()) as CurrentUser) : null
+  if (response.ok) {
+    return (await response.json()) as CurrentUser
+  }
+  if (isRefusal(response.status)) {
+    return null
+  }
+  throw new Error(`Reading the signed-in user failed with HTTP ${response.status}`)
 }

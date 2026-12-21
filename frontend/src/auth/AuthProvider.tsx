@@ -31,7 +31,12 @@ export function AuthProvider({ children, session = defaultSession }: AuthProvide
     session.hasSession() ? 'checking' : 'signedOut',
   )
 
-  // Resume a stored session once at start.
+  // Bumped by retry(), to check a stored session again after an outage.
+  const [attempt, setAttempt] = useState(0)
+
+  // Resume a stored session at start (and on retry). A refused token signs out; an outage keeps
+  // the stored session and says the server could not be reached (U14), so a backend restart does
+  // not make the trader type their password again.
   useEffect(() => {
     if (!session.hasSession()) {
       return
@@ -39,16 +44,21 @@ export function AuthProvider({ children, session = defaultSession }: AuthProvide
     const generation = session.generation
     let cancelled = false
     void (async () => {
-      const token = await session.accessToken()
-      const me = token ? await fetchMe(token).catch(() => null) : null
+      const outcome = await resume(session)
       if (!cancelled && generation === session.generation) {
-        setUser(me)
-        setStatus(me ? 'signedIn' : 'signedOut')
+        setUser(outcome.user)
+        setStatus(outcome.status)
       }
     })()
     return () => {
       cancelled = true
     }
+  }, [session, attempt])
+
+  /** Checks the stored session again, after the server could not be reached. */
+  const retry = useCallback(() => {
+    setStatus(session.hasSession() ? 'checking' : 'signedOut')
+    setAttempt((n) => n + 1)
   }, [session])
 
   // Follow sign-outs that happen anywhere (a refused refresh, another component).
@@ -113,8 +123,28 @@ export function AuthProvider({ children, session = defaultSession }: AuthProvide
   }, [session])
 
   const value = useMemo(
-    () => ({ status, user, signIn, completeSignIn, signOut }),
-    [status, user, signIn, completeSignIn, signOut],
+    () => ({ status, user, signIn, completeSignIn, signOut, retry }),
+    [status, user, signIn, completeSignIn, signOut, retry],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+/**
+ * Tries to resume a stored session: refresh the access token if needed, then read who it belongs
+ * to. Tells a refusal (signed out) apart from an outage (still signed in, server not reachable).
+ *
+ * @param session the browser session
+ */
+async function resume(session: Session): Promise<{ status: AuthStatus; user: CurrentUser | null }> {
+  const token = await session.accessToken()
+  if (!token) {
+    // A refused refresh clears the stored token; a failed one keeps it for a later try.
+    return { status: session.hasSession() ? 'unavailable' : 'signedOut', user: null }
+  }
+  try {
+    const me = await fetchMe(token)
+    return me ? { status: 'signedIn', user: me } : { status: 'signedOut', user: null }
+  } catch {
+    return { status: 'unavailable', user: null }
+  }
 }

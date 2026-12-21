@@ -106,6 +106,83 @@ class PerformanceCalculatorTest {
     assertThat(r.netPnl()).isEqualByComparingTo("9");
   }
 
+  /** Buys and sells, and each kind of market, each add up to the whole report (U08). */
+  @Test
+  void splitsBySideAndMarketKindAndTheCountsReconcile() {
+    List<ClosedTrade> trades =
+        List.of(
+            trade(1, "BTCUSD", "LONG", "30", "TRENDING_UP"),
+            trade(2, "XAUTUSD", "SHORT", "-10", "RANGING"),
+            trade(3, "XAUTUSD", "LONG", "20", "TRENDING_UP"),
+            trade(4, "BTCUSD", "SHORT", "-15", null),
+            trade(5, "BTCUSD", "LONG", "-5", "RANGING"));
+
+    PerformanceReport r = PerformanceCalculator.compute(null, trades, CLEAN);
+
+    assertThat(r.bySide())
+        .extracting(PerformanceReport.GroupLine::key)
+        .containsExactly("LONG", "SHORT");
+    PerformanceReport.GroupLine buys = r.bySide().get(0);
+    assertThat(buys.trades()).isEqualTo(3);
+    assertThat(buys.wins()).isEqualTo(2);
+    assertThat(buys.winRatePct()).isEqualTo(66.7);
+    assertThat(buys.netPnl()).isEqualByComparingTo("45");
+    assertThat(buys.expectancy()).isEqualByComparingTo("15");
+    PerformanceReport.GroupLine sells = r.bySide().get(1);
+    assertThat(sells.trades()).isEqualTo(2);
+    assertThat(sells.wins()).isZero();
+    assertThat(sells.netPnl()).isEqualByComparingTo("-25");
+
+    assertThat(r.byMarketKind())
+        .extracting(PerformanceReport.GroupLine::key)
+        .containsExactly("TRENDING_UP", "RANGING", PerformanceReport.UNKNOWN_KIND);
+    assertThat(r.byMarketKind().get(0).netPnl()).isEqualByComparingTo("50");
+    assertThat(r.byMarketKind().get(1).trades()).isEqualTo(2);
+    assertThat(r.byMarketKind().get(2).trades()).isEqualTo(1);
+
+    // Counts and money reconcile with the totals: nothing dropped, nothing counted twice.
+    assertThat(r.bySide().stream().mapToInt(PerformanceReport.GroupLine::trades).sum())
+        .isEqualTo(r.trades());
+    assertThat(r.byMarketKind().stream().mapToInt(PerformanceReport.GroupLine::trades).sum())
+        .isEqualTo(r.trades());
+    assertThat(
+            r.byMarketKind().stream()
+                .map(PerformanceReport.GroupLine::netPnl)
+                .reduce(BigDecimal.ZERO, BigDecimal::add))
+        .isEqualByComparingTo(r.netPnl());
+  }
+
+  /** With no trades both sides are still listed at zero, and no market kind is. */
+  @Test
+  void emptyPeriodKeepsBothSidesAndNoMarketKinds() {
+    PerformanceReport r = PerformanceCalculator.compute(null, List.of(), CLEAN);
+
+    assertThat(r.bySide())
+        .hasSize(2)
+        .allSatisfy(line -> {
+          assertThat(line.trades()).isZero();
+          assertThat(line.winRatePct()).isNull();
+          assertThat(line.expectancy()).isNull();
+        });
+    assertThat(r.byMarketKind()).isEmpty();
+  }
+
+  /** A closed trade with a side and a market kind, otherwise like {@link #trade}. */
+  static ClosedTrade trade(long id, String symbol, String side, String pnl, String regime) {
+    Instant closed = T0.plusSeconds(id * 3600);
+    return new ClosedTrade(
+        id,
+        symbol,
+        side,
+        closed.minusSeconds(600),
+        closed,
+        new BigDecimal(pnl),
+        new BigDecimal("0.5"),
+        BigDecimal.TEN,
+        new BigDecimal("1000"),
+        regime);
+  }
+
   static ClosedTrade trade(long id, String symbol, String pnl) {
     Instant closed = T0.plusSeconds(id * 3600);
     return new ClosedTrade(

@@ -43,3 +43,24 @@ measures are needed, and the go-live gate in the HLD must be checked by code, no
 ## Consequences
 - The Reports page can show exactly why the app is or is not ready for real money.
 - Paper-mode checks are not trades and do not count; only filled testnet trades do.
+
+## Amendment 1 (2026-12-21): buys vs sells and market kind tables (U08)
+
+The requirements ask Reports to split results per instrument, per side and per kind of market.
+Per instrument was already there. This amendment adds the other two to the same report.
+
+- **Per side:** `bySide` always has two rows, `LONG` (buys) and `SHORT` (sells), even when one has
+  no trades, so a side that never traded shows as zero instead of disappearing.
+- **Per market kind:** `byMarketKind` uses the label the code's classifier stored on the read that
+  decided the trade (`analysis_run.regime`: `TRENDING_UP`, `TRENDING_DOWN`, `RANGING`, `CHAOTIC`),
+  joined through `trade.decision_id`. It is the market *when the trade was decided*, never a label
+  computed afterwards, so nothing from later leaks in. A read that stored no label gives `UNKNOWN`
+  ("Not recorded" on the page), and the join is a `LEFT JOIN`, so no trade is dropped.
+- **Counts reconcile:** each table's trades and money add up to the report's totals; a unit test
+  checks this. Money is after fees in the settlement asset, so BTC and gold can share a row; raw
+  price points are never added together.
+- **No migration:** the label already exists on every read; the report only reads it.
+
+Alternatives considered: re-classifying the market at report time (would use data the autopilot
+did not have, and change past reports when the classifier changes); a stored per-trade column
+(needs a migration and a back-fill for a value the join already gives).
