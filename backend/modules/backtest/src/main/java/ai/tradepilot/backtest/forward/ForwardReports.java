@@ -19,6 +19,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * Builds the forward evidence report (ADR-0102, ADR-0105, ADR-0107, ADR-0108) for one trader and
+ * instrument: observation groups by session and regime, capture health, the trader's own checks,
+ * timing and paths, and the shadow ranking's paper filter. Read-only; account figures come only
+ * from the caller's own pre-trade checks.
+ */
 @Service
 public class ForwardReports {
   private final JdbcClient db;
@@ -26,6 +32,13 @@ public class ForwardReports {
   private final Clock clock;
   private final int minPairs, minChanges;
 
+  /**
+   * @param db database access
+   * @param json snapshot reading
+   * @param clock time source
+   * @param minPairs scored pairs needed before a comparison is reported as mature
+   * @param minChanges changed decisions needed before a comparison is reported as mature
+   */
   public ForwardReports(
       JdbcClient db,
       JsonMapper json,
@@ -39,6 +52,14 @@ public class ForwardReports {
     this.minChanges = Math.max(1, minChanges);
   }
 
+  /**
+   * The report over the last {@code days} days.
+   *
+   * @param user the signed-in trader
+   * @param symbol instrument
+   * @param days window length
+   * @return the report
+   */
   public ForwardReport report(UUID user, String symbol, int days) {
     Instant now = clock.instant();
     var since = Timestamp.from(now.minusSeconds(days * 86400L));
@@ -110,6 +131,7 @@ public class ForwardReports {
         review);
   }
 
+  /** The shadow pick as a filter on the trader's own closed paper signals in the window. */
   private ShadowReview.Paper paper(UUID user, String symbol, Timestamp since, Timestamp now) {
     record Match(Check check, boolean keep) {}
     var matches =
@@ -164,6 +186,7 @@ public class ForwardReports {
         ForwardReport.mean(stress, n));
   }
 
+  /** Seconds from decision to check to fill for the trader's own checks, as of now. */
   private List<ForwardReport.Timing> timing(
       UUID user, String symbol, Timestamp since, Timestamp now) {
     return db.sql(
@@ -224,6 +247,7 @@ FROM checks GROUP BY 1,2,3 ORDER BY 1,2,3;
         .list();
   }
 
+  /** How the trader's checks ended (blocked, allowed, opened, closed) by AI verdict and route. */
   private List<ForwardReport.Path> paths(UUID user, String symbol, Timestamp since, Instant now) {
     return db.sql(
             """
@@ -262,6 +286,7 @@ FROM checks GROUP BY 1,2,3 ORDER BY 1,2,3;
   private record Sample(
       Observation row, long captured, boolean linked, boolean closed, ShadowSelection selection) {}
 
+  /** Whether capture and resolution are keeping up, from the observations in the window. */
   private ForwardReport.Health health(List<Sample> samples, String symbol, Instant now) {
     Long lastBar =
         db.sql(
@@ -321,6 +346,7 @@ FROM checks GROUP BY 1,2,3 ORDER BY 1,2,3;
     }
   }
 
+  /** The trader's own accepted, blocked and closed checks linked to observations. */
   private Account account(UUID user, String symbol, Timestamp since) {
     var checks =
         db.sql(

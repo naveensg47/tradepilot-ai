@@ -5,15 +5,25 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Arrays;
 
-/** ADR 0101 features shared by replay and prospective observation. */
+/**
+ * ADR 0101 market features shared by historical replay and the forward evidence ledger: which
+ * trading session a time falls in, and how far price typically travels in an hour.
+ */
 public final class MarketFeatures {
   private MarketFeatures() {}
 
+  /** Whether a time is within two hours of {@code start} minutes after local midnight in zone. */
   private static boolean during(Instant time, String zone, int start) {
     int minute = time.atZone(ZoneId.of(zone)).toLocalTime().toSecondOfDay() / 60;
     return minute >= start && minute < start + 120;
   }
 
+  /**
+   * The busy session a time opens into.
+   *
+   * @param time the moment
+   * @return LONDON, NEW_YORK or TOKYO during each session's first two local hours, else OTHER
+   */
   public static String session(Instant time) {
     if (during(time, "Europe/London", 480)) return "LONDON";
     if (during(time, "America/New_York", 570)) return "NEW_YORK";
@@ -21,6 +31,14 @@ public final class MarketFeatures {
     return "OTHER";
   }
 
+  /**
+   * The median hourly excursion in one direction over the last 24 hours of five-minute bars.
+   *
+   * @param b the bars
+   * @param end index after the last bar to use; needs 288 bars before it
+   * @param d 1 for upward excursions, -1 for downward
+   * @return the median best move from each hour's open, or NaN with too little history
+   */
   public static double movement(Bars b, int end, int d) {
     if (end < 288) return Double.NaN;
     double[] moves = new double[24];

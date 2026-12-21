@@ -52,6 +52,9 @@ public class MarketRadar {
   private final Clock clock;
   private final Map<String, RadarReading> cache = new ConcurrentHashMap<>();
 
+  /** One lock per instrument, so two requests for the same instrument load its candles once. */
+  private final Map<String, Object> locks = new ConcurrentHashMap<>();
+
   /**
    * @param feed analysis candles (real market by default, ADR-0034)
    * @param reader the price action reader
@@ -90,16 +93,30 @@ public class MarketRadar {
    * @return the reading
    */
   public RadarReading reading(String symbol) {
-    return cache.compute(
-        symbol,
-        (key, cached) -> {
-          Instant now = clock.instant();
-          if (cached != null
-              && !cached.at().isAfter(now)
-              && cached.at().plus(settings.cacheFor()).isAfter(now)
-              && Timeframe.M1.floor(cached.at()).equals(Timeframe.M1.floor(now))) return cached;
-          return read(key, now);
-        });
+    RadarReading cached = cache.get(symbol);
+    if (fresh(cached, clock.instant())) {
+      return cached;
+    }
+    // One load per instrument at a time, without holding a map lock during the candle download:
+    // ConcurrentHashMap.compute would block other instruments sharing the bin while Delta answers.
+    synchronized (locks.computeIfAbsent(symbol, k -> new Object())) {
+      Instant now = clock.instant();
+      cached = cache.get(symbol);
+      if (fresh(cached, now)) {
+        return cached;
+      }
+      RadarReading reading = read(symbol, now);
+      cache.put(symbol, reading);
+      return reading;
+    }
+  }
+
+  /** Whether a cached reading may still be served: same minute and within the cache time. */
+  private boolean fresh(RadarReading cached, Instant now) {
+    return cached != null
+        && !cached.at().isAfter(now)
+        && cached.at().plus(settings.cacheFor()).isAfter(now)
+        && Timeframe.M1.floor(cached.at()).equals(Timeframe.M1.floor(now));
   }
 
   /**

@@ -4,70 +4,6 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
-## In progress · validation
-
-ChatGPT · docs/readiness-ijl · M integrated validation · no ADR or migration · merged (PR #225).
-
-## In progress · N7 audit durability
-
-ChatGPT · backend/atomic-reconciliation · atomic state and event persistence · no new ADR or migration · merged (PR #228).
-
-## Completed #192–194
-
-Read cost attribution, shadow paths (ADR 0097, V55 unused) and plan comparison merged on master 542f3fc.
-
-Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from c3a8bfe before this status update passed API, signal and backtest checks (453 tests), frontend check (323 tests and build) and five offline Python tests. Ten replay files including shadow paths matched byte for byte. No browser sign-off, orders or strategy promotion.
-
-## In progress · forward terminal
-
-ChatGPT · frontend/forward-monitor · evidence comparisons and check timing UI · no ADR or migration · merged (PR #227).
-
-## In progress · shadow terminal
-
-ChatGPT · frontend/shadow-selection · N1–N6 ranking, comparison and private learning workflow · no ADR or migration · merged (PR #231).
-
-## E1 completed
-
-ChatGPT · backend/sweep-timing · paired entry timing replay · no ADR or migration · merged (PR #212).
-
-## Completed analysis
-
-ChatGPT · backend/judgment-evidence · read-only decision comparison · no new ADR or migration · merged (PR #196).
-
-Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from master 542f3fc before this status update. Signal and backtest checks passed 389 tests, five Python tests passed, isolated PostgreSQL fixtures passed and eleven replay files matched. Local historical verdict comparison pending database access.
-
-## E2 completed
-
-ChatGPT · backend/decline-recovery · declined sweep shadow recovery · no ADR or migration · merged (PR #213).
-
-## Completed verdict analysis
-
-ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or migration · merged (PR #200).
-
-## Forward health
-
-ChatGPT · frontend/evidence-health · G5 forward API diagnostics and terminal · no ADR or migration · merged (PR #221).
-
-G1–G5 combined locally against cf79805 at 99123d2838cfbe0e211a1a6cf1e11a5be4e4bae2. Passed 339 frontend tests and build, 163 backtest tests, 67 API tests and four PostgreSQL integration tests. Gradle reused up-to-date outputs during combined checks. All 136 structural replay rows reproduced exactly and the independent selector check passed. Synthetic desktop and mobile preview. No deployment or live trading changes.
-
-## Completed terminal work
-
-ChatGPT · frontend/forward-terminal · instrument decision workspace and forward reports · no ADR or migration · merged (PR #209).
-
-Validation against master 29dc668. Backend f925cb8 passed offline Gradle build (1,126 tests, including three forward PostgreSQL cases). Frontend 780d188 passed npm run check (332 tests, typecheck and production build). Eight decision-study tests passed. Combined tree matches both tested code trees. Synthetic desktop and mobile preview only. No deployed end-to-end run. Deploy #208 before #209 and collect real prospective evidence before evaluating performance.
-
-## Terminal diagnostics
-
-ChatGPT · frontend/decision-attribution · evidence and AI comparison UI · no ADR or migration · merged (PR #211).
-
-Against dfac2ce, #210 passed 155 backtest, 67 API and 3 PostgreSQL integration tests. #211 passed npm run check including 333 tests and production build. No deployed data evaluated.
-
-## E5 completed
-
-ChatGPT · frontend/position-chart · chart position supervision · no ADR or migration · merged (PR #216).
-
-Combined E1–E5 locally on 186e565 at 255b7b533a70ad866a049705ffde8500609643de. Passed 335 frontend tests, lint, formatting, typecheck, production build, 12 Python tests and isolated PostgreSQL fixtures. Timing CSV reproduced byte for byte. Synthetic desktop and narrow layout checks. Private read-only historical analysis only. No deployment or strategy promotion.
-
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
@@ -83,41 +19,155 @@ Combined E1–E5 locally on 186e565 at 255b7b533a70ad866a049705ffde8500609643de.
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
-## E3 completed
+## Next free numbers
+
+| Item | Next free |
+| --- | --- |
+| ADR | 0110 |
+| Flyway migration | V63 |
+
+_Checked against master 2ff2f41 on 2026-12-21. Latest ADR 0109 and migration V62._
+**Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
+when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
+migration fails on existing databases.
+
+## In progress
+
+Claude · claude/project-thread-eusvyn · review of ChatGPT #166–233 and fixes · ADR-0102 amendment, no migration · open (PR #237).
+
+## Done (newest first)
+
+| Date | Who | What | PRs |
+| --- | --- | --- | --- |
+| 2026-12-21 | Claude | Review of ChatGPT #166–233; forward instruments from settings (ADR-0102 am. 1), radar lock, latency.sql as-of bounds, missing ADR index rows, Javadoc, this log tidied | #237 |
+| 2026-12-21 | Claude | Testnet or real Delta account switch in the app (ADR-0109, V62) | #234 |
+| 2026-12-20 | ChatGPT | Trading workspaces UI-2 to UI-8; terminal design refresh | #232, #233 |
+| 2026-12-20 | ChatGPT | N1–N6 shadow selection and paper filter (ADR-0108, V61) with terminal; N7 atomic reconciliation and restart drill | #228–#231 |
+| 2026-12-20 | ChatGPT | Forward monitor (ADR-0107), I/J/L readiness (HOLD for promotion), AI contribution (ADR-0105), structure walk (ADR-0104), entry feasibility (ADR-0103), price improvement, plan economics, evidence health | #217–#227 |
+| 2026-12-20 | ChatGPT | Forward evidence ledger (ADR-0102, V60), coverage, decision roles, opportunity quality (ADR-0101), sweep timing and recovery, call audit, position chart, watch lifecycle | #195–#216 |
+| 2026-12-19 | ChatGPT | Instrument playbooks (ADR-0096), decision timing, read cost, shadow paths (ADR-0097), plan terminal | #190–#194 |
+| 2026-12-20 | ChatGPT | Verified regime direction, Home queue and fallback reuse on master | #187–189 |
+| 2026-12-20 | ChatGPT | Verified excursions, stop study, comparison UI, matched controls, location and shadow review on master | #181–186 |
+| 2026-12-19 | ChatGPT | Verified retest, strategy comparison, diagnostics, plan limits, qualification, attribution and timing on master | #174–180 |
+| 2026-12-19 | ChatGPT | Verified on master – watchlist, replay evidence, reward study, entry window and paired strategy comparison | #168, #169, #171, #172, #173 |
+| 2026-12-17 | ChatGPT | Read-only radar and plan context | #166 |
+| 2026-12-17 | Claude | R17 replay as of, actual vs hypothetical, private learning proposals (ADR-0088, V46); R15 radar card | #152, #153 |
+| 2026-12-17 | Claude | R16 bounded AI listed and pinned, AI vs code baseline report (ADR-0087) | #151 |
+| 2026-12-17 | Claude | R15 multi-timeframe market radar, 1m/3m/5m, information only (ADR-0086) | #150 |
+| 2026-12-17 | Claude | R14 append-only strategy adoption record, research cannot reach the exchange (ADR-0085, V45) | #149 |
+| 2026-12-17 | Claude | IR-16 policy parity matrix (ADR-0083, docs); R13 stored alert receipts and alert-account scope (ADR-0084, V44) | #146, #147, #148 |
+| 2026-12-17 | Claude | Roadmap R08-R12: late candle closes (ADR-0081), paper precision and stated assumptions, research integrity (sealed cutoff, net daily loss), mode-aware reports, close trace (ADR-0082) | #136–#144 |
+| 2026-12-17 | Claude | Daily ideas: after-the-news setup (ADR-0078), buyers vs sellers meter (ADR-0079), morning game plan (ADR-0080); no migration | #134, #135 |
+| 2026-12-17 | Claude | Development requirements roadmap, safety and correctness first (tracker: `docs/development-tracker.md`): IR-08 truthful setup grade; IR-06/07 per-part Telegram delivery, safe captions; IR-17/18 discipline profit per mode, durable good day (ADR-0076); IR-14/05 final admission fence, RISK_TOO_SMALL (ADR-0077); IR-10 private re-entry; IR-13 panic keeps stops on unclosed positions; IR-12 one lock for key changes and exchange mode; IR-09 replay decimals as strings; IR-19 opening bell skips gapped windows; IR-02 review provenance (V43); R04 settings keep waiting changes; R05 partial entries recorded and protected; R06 fill accounting; R07 fired ready trades never lost | #115, #116, #118, #120–#133 |
+| 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, #119 |
+| 2026-12-16 | ChatGPT | Sprint 01.1 post-merge validation tests (857 backend, 222 frontend); evidence PR #114 closed unmerged (duplicate report, kept in project files) | #113 |
+| 2026-12-16 | Claude | Good-day protection, swing trail and opening bell (ADR-0072–0074, V41) | #111, #112 |
+| 2026-12-16 | ChatGPT, fixes by Claude | Sprint 01: designated exchange owner + start-up check (ADR-0068), verified panic closure + kill gate (ADR-0069), one identity per browser session (ADR-0070), owner-only private review inputs (ADR-0071). No migration. | #107, #108, #109, #110 |
+| 2026-12-15 | ChatGPT plan / Claude | Sprint 00 baseline validation (no code changes). Sprint 01 not started. | none |
+
+## Evidence notes
+
+Validation notes recorded with each merged PR, kept as written.
+
+### validation
+
+ChatGPT · docs/readiness-ijl · M integrated validation · no ADR or migration · merged (PR #225).
+
+### N7 audit durability
+
+ChatGPT · backend/atomic-reconciliation · atomic state and event persistence · no new ADR or migration · merged (PR #228).
+
+### Completed #192–194
+
+Read cost attribution, shadow paths (ADR 0097, V55 unused) and plan comparison merged on master 542f3fc.
+
+Local integration of #192–194 at 17d12df0622e897d87e2b51f35902275f63cb187 from c3a8bfe before this status update passed API, signal and backtest checks (453 tests), frontend check (323 tests and build) and five offline Python tests. Ten replay files including shadow paths matched byte for byte. No browser sign-off, orders or strategy promotion.
+
+### forward terminal
+
+ChatGPT · frontend/forward-monitor · evidence comparisons and check timing UI · no ADR or migration · merged (PR #227).
+
+### shadow terminal
+
+ChatGPT · frontend/shadow-selection · N1–N6 ranking, comparison and private learning workflow · no ADR or migration · merged (PR #231).
+
+### E1 completed
+
+ChatGPT · backend/sweep-timing · paired entry timing replay · no ADR or migration · merged (PR #212).
+
+### Completed analysis
+
+ChatGPT · backend/judgment-evidence · read-only decision comparison · no new ADR or migration · merged (PR #196).
+
+Combined #195 and #196 locally at 896379a8da5e635cdf400c26284cf75479dcb5b0 from master 542f3fc before this status update. Signal and backtest checks passed 389 tests, five Python tests passed, isolated PostgreSQL fixtures passed and eleven replay files matched. Local historical verdict comparison pending database access.
+
+### E2 completed
+
+ChatGPT · backend/decline-recovery · declined sweep shadow recovery · no ADR or migration · merged (PR #213).
+
+### Completed verdict analysis
+
+ChatGPT · backend/conviction-study · judgment SQL and fixtures · no ADR or migration · merged (PR #200).
+
+### Forward health
+
+ChatGPT · frontend/evidence-health · G5 forward API diagnostics and terminal · no ADR or migration · merged (PR #221).
+
+G1–G5 combined locally against cf79805 at 99123d2838cfbe0e211a1a6cf1e11a5be4e4bae2. Passed 339 frontend tests and build, 163 backtest tests, 67 API tests and four PostgreSQL integration tests. Gradle reused up-to-date outputs during combined checks. All 136 structural replay rows reproduced exactly and the independent selector check passed. Synthetic desktop and mobile preview. No deployment or live trading changes.
+
+### Completed terminal work
+
+ChatGPT · frontend/forward-terminal · instrument decision workspace and forward reports · no ADR or migration · merged (PR #209).
+
+Validation against master 29dc668. Backend f925cb8 passed offline Gradle build (1,126 tests, including three forward PostgreSQL cases). Frontend 780d188 passed npm run check (332 tests, typecheck and production build). Eight decision-study tests passed. Combined tree matches both tested code trees. Synthetic desktop and mobile preview only. No deployed end-to-end run. Deploy #208 before #209 and collect real prospective evidence before evaluating performance.
+
+### Terminal diagnostics
+
+ChatGPT · frontend/decision-attribution · evidence and AI comparison UI · no ADR or migration · merged (PR #211).
+
+Against dfac2ce, #210 passed 155 backtest, 67 API and 3 PostgreSQL integration tests. #211 passed npm run check including 333 tests and production build. No deployed data evaluated.
+
+### E5 completed
+
+ChatGPT · frontend/position-chart · chart position supervision · no ADR or migration · merged (PR #216).
+
+Combined E1–E5 locally on 186e565 at 255b7b533a70ad866a049705ffde8500609643de. Passed 335 frontend tests, lint, formatting, typecheck, production build, 12 Python tests and isolated PostgreSQL fixtures. Timing CSV reproduced byte for byte. Synthetic desktop and narrow layout checks. Private read-only historical analysis only. No deployment or strategy promotion.
+
+### E3 completed
 
 ChatGPT · frontend/watch-lifecycle · waiting plan reassessment · no ADR or migration · merged (PR #214).
 
-## Plan economics
+### Plan economics
 
 ChatGPT · frontend/plan-economics · cost-sensitive plan comparison · no ADR or migration · merged (PR #219).
 
 Local combined validation on b72b976 at e09b4cc56cd279126cf453727f395403307e5ba8 before this note. 338 frontend tests and production build, 158 backtest test results, 14 Python tests. ADR 0101 and 0103 data rows, E1 and price-improvement CSVs matched. No live execution changes.
 
-## Completed position work
+### Completed position work
 
 ChatGPT · frontend/position-workspace · positions UI · no ADR or migration · merged (PR #197).
 
-## Price improvement study
+### Price improvement study
 
 ChatGPT · backend/price-improvement · offline sweep entry pricing · no ADR or migration · merged (PR #218).
 
-## Completed intervention study
+### Completed intervention study
 
 ChatGPT · backend/ai-intervention · recorded decision SQL · no ADR or migration · merged (PR #204).
 
 Local read-only operator review completed for five-minute AI source judgments, 7–19 December UTC. Compared sweep, agreement and model under normal and stressed cost assumptions and inspected conviction coverage. Private evidence outside Git. No policy change.
 
-## AI contribution review
+### AI contribution review
 
 ChatGPT · backend/ai-contribution · H1–H5 prospective AI contribution, calibration and rechecks · ADR 0105, no migration · merged (PR #223).
 
 Validated K and H locally at 71dc92ef5158717a07a4821aaf42c327275e4720 on master 640fbf1. Frontend check passed with 344 tests and production build. Matching backend passed 166 backtest, 67 API and four PostgreSQL integration tests. Synthetic desktop and mobile K preview. No deployment, account execution or prospective performance claim.
 
-## E4 completed
+### E4 completed
 
 ChatGPT · backend/call-audit · model call counterfactual audit · no ADR or migration · merged (PR #215).
 
-## Completed opportunity research
+### Completed opportunity research
 
 ChatGPT · backend/opportunity-quality · test-only setup replay · ADR 0101, V59 unused · merged (PR #207).
 
@@ -231,26 +281,3 @@ Local integration of #199–202 at c85943e3574598d31ea8f2b6e29e0168d1ac04ee from
 ### Fallback preparation and combined verification
 
 PRs #187–189 tested locally at 544bfdb5e660470c02acb82d2d0f05cd8bda68bc from master 92295e3f60748f4bc14fa3368e0c5dfe181d212e before this documentation update. Offline Gradle build reran 113 tasks. JUnit XML recorded 1,100 tests with no errors, failures or skips. Frontend check passed 318 tests and production build. Two Python AI diagnostics tests passed. The paired replay reproduced metrics, costs, delays, halfway, excursions, matched controls, direction, reclaim and range-only rows byte for byte. Browser preview used synthetic quotes in a 360px panel. No live or testnet orders, performance claims or measured provider savings.
-
-## Done (recent)
-
-| Date | Who | What | PRs |
-| --- | --- | --- | --- |
-| 2026-12-20 | ChatGPT | Verified regime direction, Home queue and fallback reuse on master | #187–189 |
-| 2026-12-20 | ChatGPT | Verified excursions, stop study, comparison UI, matched controls, location and shadow review on master | #181–186 |
-| 2026-12-19 | ChatGPT | Verified retest, strategy comparison, diagnostics, plan limits, qualification, attribution and timing on master | #174–180 |
-| 2026-12-19 | ChatGPT | Verified on master – watchlist, replay evidence, reward study, entry window and paired strategy comparison | #168, #169, #171, #172, #173 |
-| 2026-12-17 | ChatGPT | Read-only radar and plan context | #166 |
-| 2026-12-17 | Claude | R17 replay as of, actual vs hypothetical, private learning proposals (ADR-0088, V46); R15 radar card | #152, #153 |
-| 2026-12-17 | Claude | R16 bounded AI listed and pinned, AI vs code baseline report (ADR-0087) | #151 |
-| 2026-12-17 | Claude | R15 multi-timeframe market radar, 1m/3m/5m, information only (ADR-0086) | #150 |
-| 2026-12-17 | Claude | R14 append-only strategy adoption record, research cannot reach the exchange (ADR-0085, V45) | #149 |
-| 2026-12-17 | Claude | IR-16 policy parity matrix (ADR-0083, docs); R13 stored alert receipts and alert-account scope (ADR-0084, V44) | #146, #147, #148 |
-| 2026-12-17 | Claude | Roadmap R08-R12: late candle closes (ADR-0081), paper precision and stated assumptions, research integrity (sealed cutoff, net daily loss), mode-aware reports, close trace (ADR-0082) | #136–#144 |
-| 2026-12-17 | Claude | Daily ideas: after-the-news setup (ADR-0078), buyers vs sellers meter (ADR-0079), morning game plan (ADR-0080); no migration | #134, #135 |
-| 2026-12-17 | Claude | Development requirements roadmap, safety and correctness first (tracker: `docs/development-tracker.md`): IR-08 truthful setup grade; IR-06/07 per-part Telegram delivery, safe captions; IR-17/18 discipline profit per mode, durable good day (ADR-0076); IR-14/05 final admission fence, RISK_TOO_SMALL (ADR-0077); IR-10 private re-entry; IR-13 panic keeps stops on unclosed positions; IR-12 one lock for key changes and exchange mode; IR-09 replay decimals as strings; IR-19 opening bell skips gapped windows; IR-02 review provenance (V43); R04 settings keep waiting changes; R05 partial entries recorded and protected; R06 fill accounting; R07 fired ready trades never lost | #115, #116, #118, #120–#133 |
-| 2026-12-16 | Claude | Sprint 01.1 fixes: one entry at a time per account, one live trade per market (ADR-0075, V42), future-dated signals refused, swing trail skips feed gaps; sign-out during response decode, honest opening-bell wording | #117, #119 |
-| 2026-12-16 | ChatGPT | Sprint 01.1 post-merge validation tests (857 backend, 222 frontend); evidence PR #114 closed unmerged (duplicate report, kept in project files) | #113 |
-| 2026-12-16 | Claude | Good-day protection, swing trail and opening bell (ADR-0072–0074, V41) | #111, #112 |
-| 2026-12-16 | ChatGPT, fixes by Claude | Sprint 01: designated exchange owner + start-up check (ADR-0068), verified panic closure + kill gate (ADR-0069), one identity per browser session (ADR-0070), owner-only private review inputs (ADR-0071). No migration. | #107, #108, #109, #110 |
-| 2026-12-15 | ChatGPT plan / Claude | Sprint 00 baseline validation (no code changes). Sprint 01 not started. | none |

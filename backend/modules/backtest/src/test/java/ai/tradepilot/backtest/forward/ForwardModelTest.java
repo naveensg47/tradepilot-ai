@@ -15,6 +15,25 @@ import org.junit.jupiter.api.Test;
 
 class ForwardModelTest {
   private static final String GOLD = "XAUTUSD";
+
+  @Test
+  void onlyInstrumentsWithACostProfileAreSupported() {
+    assertThat(ForwardModel.supports(GOLD)).isTrue();
+    assertThat(ForwardModel.supports("BTCUSD")).isTrue();
+    assertThat(ForwardModel.supports("ETHUSD")).isFalse();
+    assertThat(ForwardModel.costs("BTCUSD").takerRate()).isEqualTo(.0005);
+    assertThat(ForwardModel.costs(GOLD).spreadPoints()).isEqualTo(.1);
+  }
+
+  @Test
+  void settingsAcceptOnlyConfiguredInstrumentsThatCanBeScored() {
+    var settings = new ForwardSettings(true, List.of(GOLD, "ETHUSD"));
+    assertThat(settings.accepts(GOLD)).isTrue();
+    assertThat(settings.accepts("BTCUSD")).isFalse();
+    assertThat(settings.accepts("ETHUSD")).isFalse();
+    assertThat(settings.accepts(null)).isFalse();
+  }
+
   private static final Instant ENTRY = Instant.parse("2026-11-02T14:30:00Z");
 
   private Candle bar(int offset, int open, int hi, int low, int close) {

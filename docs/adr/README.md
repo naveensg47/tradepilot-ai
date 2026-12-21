@@ -88,6 +88,23 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0082](0082-close-trace.md) | Close trace: each candle close and every trade-map idea it armed end in one named stage (not read, passed, read failed, waiting, expired, replaced, not checked, paper, vetoed, send failed, sent, not filled, filled) with reason and seconds from the close; read-only from stored rows, per account | Accepted |
 | [0081](0081-late-candle-closes.md)                               | Late candle closes: a close seen more than 90 s after the candle ended (restart, outage, slow exchange) is stored as a LATE_CLOSE skip with no AI read, ready trade or re-entry; all sizes are stored before any close is announced (shortest first), history top-up after | Accepted |
 | [0109](0109-testnet-or-real-account.md) | Testnet or real Delta account chosen in the app (V62): one stored choice the adapter and price socket follow per call, a key per account, switch only with no open trade and, to real money, with the password and a key Delta accepts; trades stamped with their account, ledger per account; live-enabled now defaults to true | Accepted |
+| [0108](0108-shadow-selection.md) | Prospective shadow selection and paper filter (V61). Added by ChatGPT; research and evidence only, no trading rule changed | Proposed |
+| [0107](0107-rolling-monitor.md) | In-application rolling review. Added by ChatGPT; research and evidence only, no trading rule changed | Proposed |
+| [0106](0106-prospective-review.md) | Prospective comparison and review journal. Added by ChatGPT; research and evidence only, no trading rule changed | Proposed |
+| [0105](0105-ai-contribution.md) | Recorded AI contribution and reassessment. Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0104](0104-structure-walk.md) | Structural opportunities and chronological selection. Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0103](0103-entry-feasibility.md) | Is the original opportunity still available? Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0102](0102-forward-evidence.md) | Prospective observations independent of execution (V60). Amendment 1: instruments from tradepilot.forward.symbols. Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0101](0101-opportunity-quality.md) | Opportunity generation quality. Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0100](0100-context-paths.md) | Movement capacity, higher frames and loss of structure. Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0099](0099-sweep-watch.md) | Can a one-bar watch anticipate a sweep? Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0098](0098-candidate-quality.md) | Measure technical selection before portfolio limits. Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0097](0097-shadow-paths.md) | Separate preparation, simulated missed entries and time exits. Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0096](0096-instrument-playbooks.md) | Instrument-specific eligibility in offline replay. Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0095](0095-regime-direction.md) | Direction quality and trend reclaim. Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0094](0094-entry-excursions.md) | Bound price excursions and measure fixed target economics. Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0093](0093-regime-qualification.md) | Can prior evidence select a better playbook? Added by ChatGPT; research and evidence only, no trading rule changed | Research (no live change) |
+| [0092](0092-paired-replay.md) | Frozen strategy comparison in research. Added by ChatGPT; research and evidence only, no trading rule changed | Proposed |
 | [0091](0091-retest-study.md) | Decision attribution and regime-qualified offline challengers | Proposed |
 | [0090](0090-shadow-retest.md) | Day replay evidence after a recorded chase veto | Proposed |
 | [0089](0089-opportunity-context.md) | Trigger direction, estimated net R and closed five-minute range context | Proposed |
