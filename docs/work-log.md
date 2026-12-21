@@ -33,7 +33,7 @@ migration fails on existing databases.
 
 ## In progress
 
-Claude · claude/project-thread-xfbc9x · Last R18 items: Reports buys vs sells and market kind tables (U08), Discipline settings (U10) and sign-in (U14) re-check · ADR-0055 amendment 1, no new ADR, no migration · in progress.
+Claude · claude/project-thread-xfbc9x · Last R18 items: Reports buys vs sells and market kind tables (U08), Discipline settings (U10) and sign-in (U14) re-check · ADR-0055 am. 1 and ADR-0018 am. 1, no new ADR, no migration · in progress.
 
 ## Done (newest first)
 
