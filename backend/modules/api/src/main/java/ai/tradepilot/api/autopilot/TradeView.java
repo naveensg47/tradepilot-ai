@@ -5,6 +5,8 @@ import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.risk.quality.SetupGrade;
+import ai.tradepilot.signal.style.SignalTypes;
+import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
@@ -38,6 +40,13 @@ import java.time.Instant;
  *     ADR-0064); the size actually used is {@code riskPct}, never implied by the grade. Null when
  *     not graded (grading off, IR-08) and for trades made before setup grades
  * @param venue Delta account the order went to: TESTNET (demo money) or LIVE (real money, ADR-0109)
+ * @param tradeType SCALP, INTRADAY or SWING (ADR-0114); null when it cannot be told
+ * @param tradeTypeInferred true when the type was worked out from the candle size of a trade made
+ *     before the AI picked types
+ * @param tradeTypeChart the chart the type is read on, for example {@code 1h}
+ * @param target1 TP1 as planned, moved like the entry (testnet price alignment); null when unknown
+ * @param target2 TP2 as planned, or null
+ * @param target3 TP3 (the final target) as planned, or null
  */
 public record TradeView(
     long id,
@@ -64,7 +73,13 @@ public record TradeView(
     Instant closedAt,
     PlanView plan,
     String setupGrade,
-    String venue) {
+    String venue,
+    String tradeType,
+    boolean tradeTypeInferred,
+    String tradeTypeChart,
+    String target1,
+    String target2,
+    String target3) {
 
   /**
    * Converts a stored trade the manager has no state for.
@@ -73,7 +88,7 @@ public record TradeView(
    * @return the view without a plan
    */
   static TradeView from(ManagedTrade t) {
-    return from(t, null, null, ExchangeVenue.TESTNET);
+    return from(t, null, null, ExchangeVenue.TESTNET, null);
   }
 
   /**
@@ -83,9 +98,20 @@ public record TradeView(
    * @param m the manager's state, {@code null} when it has none
    * @param grade the setup grade the trade was sized by, {@code null} when unknown
    * @param venue the Delta account it went to
+   * @param type the trade type and planned targets of its signal, {@code null} when unknown
    * @return the view
    */
-  static TradeView from(ManagedTrade t, TradeManagement m, SetupGrade grade, ExchangeVenue venue) {
+  static TradeView from(
+      ManagedTrade t,
+      TradeManagement m,
+      SetupGrade grade,
+      ExchangeVenue venue,
+      SignalTypes.SignalType type) {
+    // Targets move with the entry when the plan was shifted to the testnet price (ADR-0034).
+    BigDecimal shift =
+        type == null || type.entry() == null || t.plannedEntry() == null
+            ? BigDecimal.ZERO
+            : t.plannedEntry().subtract(type.entry());
     return new TradeView(
         t.id(),
         t.decisionId(),
@@ -111,7 +137,18 @@ public record TradeView(
         t.closedAt(),
         m == null ? null : PlanView.from(m),
         grade == null ? null : grade.name(),
-        (venue == null ? ExchangeVenue.TESTNET : venue).name());
+        (venue == null ? ExchangeVenue.TESTNET : venue).name(),
+        type == null || type.style() == null ? null : type.style().name(),
+        type != null && type.inferred(),
+        type == null ? null : type.timeframe().code(),
+        type == null ? null : shifted(type.target1(), shift),
+        type == null ? null : shifted(type.target2(), shift),
+        type == null ? null : shifted(type.target3(), shift));
+  }
+
+  /** A planned price moved by the entry's shift, as text; {@code null} stays {@code null}. */
+  private static String shifted(BigDecimal price, BigDecimal shift) {
+    return price == null || price.signum() == 0 ? null : Decimals.text(price.add(shift));
   }
 
   /**
