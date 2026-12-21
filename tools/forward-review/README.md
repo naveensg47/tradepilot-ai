@@ -20,3 +20,15 @@ After independent review record the owner's actual decision with
 Latency uses the source decision time, including wait for a plan to fire. Each route counts checks, including repeats. The date filter selects original entry times, with outcomes current when queried. Paper uses signal activation and closed R. Exchange uses first recorded open and closed quote P&L. Neither measures venue-only latency. The 60 second split is descriptive. Avoid summing across overlapping routes or interpreting group differences as causal.
 
 Run `python3 -B -m unittest` and `sh test.sh` (disposable PostgreSQL, Unix socket only).
+
+## Independent selector study
+
+For new studies after the ADR 0108 rolling and account paper screens support independent review, use the existing journal and a fresh future period. Preserve the exact evaluator source used to seal any earlier study. Its digest is checked at scoring. For example, an existing seal made on master 52bfba7 requires that version of review.py. Never edit the journal or reseal an overlapping period to change evaluators.
+
+```sh
+python3 review.py "$LEDGER" seal BTCUSD "$START" 14 technical selector 200 "$REVISION"
+```
+
+Supply the target actually recorded by the collector. Only the technical sweep benchmark is supported for selector studies. Use the usual score command once all outcomes resolve. The evaluator reads the V61 selection alongside the original snapshot and outcome. It never recomputes a pick. SWEEP and BREAKOUT use immediate results. RECHECK uses its recorded delayed or flat outcome. PASS and WATCH stay flat including confirmed watches.
+
+A missing pick or unresolved selected result in a scored window prevents review even when the remaining observations look favorable. Inconsistent selection metadata rejects scoring. The same one-hour embargo, hourly repeat, drawdown, stress and drift checks apply. Route metrics describe selected outcomes within the paired data. They are descriptive and cannot replace the complete comparison. OWNER_REVIEW requires human review and cannot change a trading setting.

@@ -1,5 +1,56 @@
 import { getAuthJson } from './http'
 type Mean = number | null
+export interface AdaptiveTrial {
+  pairs: number
+  changed: number
+  original: number
+  filtered: number
+  stressedOriginal: number
+  stressedFiltered: number
+  originalDrawdown: number
+  filteredDrawdown: number
+  originalStressDrawdown: number
+  filteredStressDrawdown: number
+}
+export interface AdaptiveReview {
+  supply: {
+    picks: number
+    directional: number
+    watched: number
+    candidates: number
+    thin: number
+    floor: number
+    maximum: number
+    reasons: Record<string, number>
+  }
+  cutoff: number
+  prior: number
+  expectedPrior: number
+  expectedRecent: number
+  rules: {
+    regime: string
+    route: string
+    fills: number
+    net: number
+    stress: number
+    pause: boolean
+    laterFills: number
+    laterNet: number
+    laterStress: number
+  }[]
+  recent: AdaptiveTrial
+  hourly: AdaptiveTrial
+  paper: {
+    matched: number
+    retained: number
+    originalR: Mean
+    filteredR: Mean
+    originalStressR: Mean
+    filteredStressR: Mean
+  }
+  blockers: string[]
+}
+
 export interface Forecast {
   conviction?: number | null
   entry: number
@@ -51,6 +102,7 @@ export interface ReviewPeriod {
   stressed: Mean
 }
 export interface ForwardReport {
+  adaptive?: AdaptiveReview
   shadow?: ShadowReview
   rolling?: {
     start: number
@@ -208,6 +260,7 @@ export interface ShadowReview {
   gaps: number
   missedSlots: number
   trials: {
+    attribution?: { routes: SelectionGroup[]; alternatives: SelectionGroup[] }
     period: string
     pairs: number
     changes: number
@@ -228,4 +281,19 @@ export interface ShadowReview {
     stressedFilteredR: Mean
   }
   recommendation: string
+}
+
+export interface SelectionGroup {
+  choice: string
+  reference: string
+  reason: string
+  slots: number
+  observations: number
+  unavailable: number
+  better: number
+  worse: number
+  skippedWins: number
+  avoidedLosses: number
+  netDelta: number
+  stressedDelta: number
 }

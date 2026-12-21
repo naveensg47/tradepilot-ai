@@ -35,6 +35,8 @@ public record ShadowSelection(
     List<Candidate> ranked,
     String choice,
     int side) {
+  static final int MIN_HISTORY = 30;
+
   /**
    * One ranked option: role, side, past examples, their mean stressed points, room left after costs
    * and target, and ELIGIBLE or why not.
@@ -130,13 +132,19 @@ public record ShadowSelection(
                     ? "UNRATED"
                     : room < 0
                         ? "COST_SHORTFALL"
-                        : h.n() < 30 ? "SPARSE" : h.mean() <= 0 ? "WEAK_STRESS" : "ELIGIBLE";
+                        : h.n() < MIN_HISTORY
+                            ? "SPARSE"
+                            : h.mean() <= 0 ? "WEAK_STRESS" : "ELIGIBLE";
     return new Candidate(role, side, h.n(), h.n() == 0 ? null : h.mean(), room, reason);
   }
 
   /** The pick's result from the scored outcome (flat for a watch or pass). */
   Result score(Outcome o) {
-    return switch (choice) {
+    return result(choice, o);
+  }
+
+  static Result result(String role, Outcome o) {
+    return switch (role) {
       case "SWEEP" -> o.technical();
       case "BREAKOUT" -> o.breakout();
       case "RECHECK" -> o.recheck() == null ? null : o.recheck().result();

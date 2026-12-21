@@ -220,6 +220,13 @@ public class ClaudeSetupJudge implements SetupJudge {
     } catch (UnauthorizedException e) {
       return failure("AI_AUTH_FAILED", "Claude API key rejected", started, e);
     } catch (AnthropicServiceException e) {
+      if (e.statusCode() == 400) {
+        String detail = rejectDetail(e.getMessage());
+        long latency = clock.millis() - started;
+        log.error("Claude request rejected after {} ms ({})", latency, detail);
+        return new JudgeResult.Unavailable(
+            "AI_ERROR", detail, new AiCallInfo(settings.model(), 0, 0, latency));
+      }
       return failure("AI_ERROR", "Claude API error " + e.statusCode(), started, e);
     } catch (AnthropicIoException e) {
       return failure("AI_UNREACHABLE", "Claude API unreachable: " + e.getMessage(), started, e);
@@ -447,7 +454,26 @@ public class ClaudeSetupJudge implements SetupJudge {
     };
   }
 
-  /** Builds an unavailable result and logs it at the right level. */
+  /** Classifies a rejected request without retaining provider text. */
+  static String rejectDetail(String message) {
+    // Only fixed labels leave this boundary. Never persist an echoed prompt or account detail.
+    String text = message == null ? "" : message.toLowerCase(java.util.Locale.ROOT);
+    String prefix = "Claude API error 400";
+    if (text.contains("credit balance")
+        || text.contains("insufficient credits")
+        || text.contains("billing")) return prefix + " (billing)";
+    if (text.contains("prompt is too long")
+        || text.contains("context length")
+        || text.contains("too many input tokens")) return prefix + " (input length)";
+    if (text.contains("output_config")
+        || text.contains("json_schema")
+        || text.contains("output_format")) return prefix + " (output schema)";
+    if (text.contains("max_tokens")) return prefix + " (token limit)";
+    if (text.contains("invalid model") || text.contains("model is not supported"))
+      return prefix + " (model)";
+    return prefix;
+  }
+
   private JudgeResult failure(String code, String detail, long started, Exception e) {
     long latency = clock.millis() - started;
     log.error("Claude call failed after {} ms ({}): {}", latency, code, e.getMessage());

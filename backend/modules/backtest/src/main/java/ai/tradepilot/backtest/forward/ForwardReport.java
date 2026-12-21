@@ -19,7 +19,8 @@ public record ForwardReport(
     List<Path> paths,
     RollingReview rolling,
     List<Timing> timing,
-    ShadowReview shadow) {
+    ShadowReview shadow,
+    AdaptiveReview adaptive) {
   public record Timing(
       String route,
       String mode,

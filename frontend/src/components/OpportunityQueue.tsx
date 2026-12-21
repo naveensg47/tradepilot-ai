@@ -1,3 +1,4 @@
+import { prepareEntry } from '../lib/entryPreparation'
 import { MixBar } from './Workspace'
 import { planEconomics } from '../lib/planEconomics'
 import { useState } from 'react'
@@ -31,10 +32,21 @@ export function OpportunityQueue({
     return <p className="text-amber-300">Waiting plans out of date</p>
   const rows = plans.map((trade) => {
     const observation = observePlan(trade, live, now)
-    return { trade, observation, math: planEconomics(trade, observation) }
+    return {
+      trade,
+      observation,
+      preparation: order === 'prepare' ? prepareEntry(trade, live, now) : null,
+      math: planEconomics(trade, observation),
+    }
   })
   if (order !== 'original') {
-    const rank = ({ trade, observation, math }: (typeof rows)[number]) => {
+    const rank = ({ trade, observation, math, preparation }: (typeof rows)[number]) => {
+      if (order === 'prepare')
+        return observation.warning || observation.expired
+          ? -Infinity
+          : preparation?.score != null
+            ? -preparation.score
+            : Infinity
       if (order === 'economics')
         return math && !math.belowFloor && math.stressed > 0 ? -math.stressed : Infinity
       if (order === 'nearest') return observation.distancePct ?? Infinity
@@ -64,6 +76,7 @@ export function OpportunityQueue({
           onChange={(e) => setOrder(e.target.value)}
         >
           <option value="economics">Net R at 1.5× cost</option>
+          <option value="prepare">Prepare entries</option>
           <option value="original">Original order</option>
           <option value="nearest">Nearest trigger</option>
           <option value="expiry">Expires first</option>
@@ -75,6 +88,13 @@ export function OpportunityQueue({
           round-trip cost. Only fresh, unreached plans with positive stressed reward meeting the
           supplied target floor rank. Others follow in original order. This does not estimate win
           probability or change execution.
+        </p>
+      )}
+      {order === 'prepare' && (
+        <p className="mt-2 text-xs text-slate-400">
+          Status alerts first, then positive net R after one current spread of adverse fill and 1.5×
+          configured costs. Fixed stop and TP1. Checks chase and target floor. Pace since arming
+          uses the latest sampled price. This scenario is not a fill forecast or approval.
         </p>
       )}
       {order === 'nearest' && (
@@ -94,7 +114,7 @@ export function OpportunityQueue({
         />
       )}
       <ul aria-label="Waiting plans" className="@container mt-3 divide-y divide-slate-800">
-        {rows.map(({ trade: r, observation, math }) => (
+        {rows.map(({ trade: r, observation, math, preparation }) => (
           <li key={r.id} className="py-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <SideBadge sell={r.direction === 'SHORT'} />
@@ -103,6 +123,29 @@ export function OpportunityQueue({
               </Link>
               <span className="ml-auto font-mono text-xs text-slate-300">AI {r.conviction}/5</span>
             </div>
+            {order === 'prepare' && (
+              <div className="my-2 rounded-lg bg-slate-950 p-3 text-xs tabular-nums">
+                {preparation ? (
+                  <>
+                    <p>
+                      To reach by expiry · {Number(preparation.pace.toPrecision(3))} pts/min needed
+                    </p>
+                    <p>
+                      Since arming ·{' '}
+                      {preparation.observed == null
+                        ? 'unavailable'
+                        : Number(preparation.observed.toPrecision(3)) + ' pts/min toward trigger'}
+                    </p>
+                    <p className={preparation.reason ? 'text-amber-200' : 'text-cyan-200'}>
+                      {preparation.reason ??
+                        'Stress scenario · ' + preparation.score?.toFixed(2) + ' R'}
+                    </p>
+                  </>
+                ) : (
+                  <p>Preparation unavailable · {observation.message}</p>
+                )}
+              </div>
+            )}
             {order === 'economics' && (
               <div className="mt-2 border-l-2 border-slate-700 pl-2 text-xs tabular-nums">
                 {math ? (

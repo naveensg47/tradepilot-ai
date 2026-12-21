@@ -75,6 +75,7 @@ public class LiveAnalysisService {
   private final PriceActionAnalyst priceAction;
   private final SignalSettings settings;
   private final Clock clock;
+  private final InFlightAnalysis pending = new InFlightAnalysis();
   private final Map<String, LiveAnalysis> recent = new ConcurrentHashMap<>();
 
   /**
@@ -133,6 +134,10 @@ public class LiveAnalysisService {
    * @throws IllegalStateException when too few candles are stored
    */
   public LiveAnalysis analyse(String symbol) {
+    return pending.run(symbol, () -> cachedOrCompute(symbol));
+  }
+
+  private LiveAnalysis cachedOrCompute(String symbol) {
     Instant now = clock.instant();
     LiveAnalysis cached = recent.get(symbol);
     if (cached != null && Duration.between(cached.analysedAt(), now).compareTo(REUSE_FOR) < 0) {

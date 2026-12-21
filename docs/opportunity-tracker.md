@@ -4,13 +4,25 @@
 
 ADR 0108 and V61 freeze a role choice before entry, compare against sweep on identical windows and isolate account paper outcomes. No retrospective scoring of unranked observations. Hold until covered windows, sufficient changes, paper validation and independent study.
 
+## P–R · Read efficiency and entry preparation
+
+Concurrent manual reads share one in-flight analysis per symbol and service instance. AI Insights counts adjacent five-minute timed skips with matching reason and regime, plus decisions arriving a full bar late. Repeats cannot establish waste or causation. Scheduled trading decisions are unchanged.
+
+Waiting plans → Prepare entries compares required approach pace with the sampled average since arming. Status alerts come first. The remaining ranking uses an extra adverse spread at entry plus 1.5× configured round-trip cost with unchanged stop and TP1, target floor and chase boundary. This conservative sensitivity can overlap spread already included in costs. Missing inputs do not rank. No order or settings changes. AI unavailability is counted separately from repeat judgments. HTTP 400 failures retain only a fixed diagnostic category when recognized. This does not repair provider failures. Signal (257), analysis (60) and frontend (380 tests and build) checks passed.
+
 ## Rolling review · observation only
 
 ADR 0107 extends the forward report with role and regime drift, matched recovery and account-scoped timing. Keep promotion on HOLD pending prospective evidence.
 
 ## I, J and L · HOLD
 
+The [sealed evaluator](../tools/forward-review/README.md) now supports technical versus selector on future, frozen V61 picks. Missing picks and unresolved selected outcomes block review. Eleven offline tests and the disposable PostgreSQL fixture passed, including 4,032 synthetic slots. No real seal, forward result or strategy promotion.
+
 [Prospective review](../tools/forward-review/README.md) pairs frozen roles, tests movement and recheck cohorts, and reports paper and exchange delay separately. No sealed forward win or approved switch. See ADR 0106.
+
+## S–T · Regime replay and operational review · HOLD
+
+[Validation guide](validation/adaptive-review/README.md) covers the chronological abstention comparison, coverage checks, private paper review and rollback. Candidate counts include pending observations and expose overlapping sample shortfalls. No live selection or automatic promotion.
 
 ## N7 · Reconciliation audit consistency
 
@@ -306,3 +318,9 @@ Count absent verdicts, explicit declines and directional calls on all captures. 
 ## UI-2 through UI-8 · Workspace review
 
 Home prioritizes plans needing a status check, then the nearest fresh gap. Decisions and waiting plans show counts from the loaded selection. These displays do not rank candidates for execution, change risk policy or add forward evidence. Existing holds remain in force. See the [review gallery](validation/workspace-suite/README.md).
+
+## Frozen selection attribution · HOLD
+
+Review desk → Opportunity selection → Selection drivers. Route deltas reconcile to ranked minus sweep totals for each existing trial. Rechecks split by resolution state and elapsed five-minute slots. Watch confirmations stay flat. Alternative rows compare the frozen choice to the recorded result of each unselected candidate, including eligible runners-up. A single entry can contribute multiple alternatives. Missing alternatives are counted without imputing a return. Skipped winners and avoided losses count directional alternatives against flat selections only. These are overlapping simulated observations, with no new promotion criterion or live effect.
+
+Synthetic regression coverage includes embargo boundaries, hourly sampling, stress reversals, missing rechecks and multiple rejection reasons. The backtest module passed 173 tests and Spotless after integrating master 52bfba7. Frontend check passed 377 tests, formatting, lint and production build.
