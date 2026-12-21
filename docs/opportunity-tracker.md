@@ -10,6 +10,9 @@ Concurrent manual reads share one in-flight analysis per symbol and service inst
 
 Waiting plans → Prepare entries compares required approach pace with the sampled average since arming. Status alerts come first. The remaining ranking uses an extra adverse spread at entry plus 1.5× configured round-trip cost with unchanged stop and TP1, target floor and chase boundary. This conservative sensitivity can overlap spread already included in costs. Missing inputs do not rank. No order or settings changes. AI unavailability is counted separately from repeat judgments. HTTP 400 failures retain only a fixed diagnostic category when recognized. This does not repair provider failures. Signal (257), analysis (60) and frontend (380 tests and build) checks passed.
 
+## Availability and judgment quality · HOLD
+
+[Read-only diagnostics](../tools/forward-review/README.md) separate provider errors and subsequent verdicts, movement before and after costs, directional opportunities and paired AI versus sweep outcomes. The independent hourly grid and explicit coverage deficits prevent available slots from masquerading as full history. Fifteen Python tests and disposable PostgreSQL fixtures passed. No seal or policy changes.
 ## Rolling review · observation only
 
 ADR 0107 extends the forward report with role and regime drift, matched recovery and account-scoped timing. Keep promotion on HOLD pending prospective evidence.

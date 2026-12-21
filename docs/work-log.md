@@ -272,3 +272,7 @@ Local integration of #199–202 at c85943e3574598d31ea8f2b6e29e0168d1ac04ee from
 ### Fallback preparation and combined verification
 
 PRs #187–189 tested locally at 544bfdb5e660470c02acb82d2d0f05cd8bda68bc from master 92295e3f60748f4bc14fa3368e0c5dfe181d212e before this documentation update. Offline Gradle build reran 113 tasks. JUnit XML recorded 1,100 tests with no errors, failures or skips. Frontend check passed 318 tests and production build. Two Python AI diagnostics tests passed. The paired replay reproduced metrics, costs, delays, halfway, excursions, matched controls, direction, reclaim and range-only rows byte for byte. Browser preview used synthetic quotes in a 360px panel. No live or testnet orders, performance claims or measured provider savings.
+
+## In progress · Forward diagnostics
+
+ChatGPT · chore/opportunity-validation · cost feasibility, AI effectiveness and evidence checks · no new ADR or migration · open (PR #252).
