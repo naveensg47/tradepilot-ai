@@ -23,27 +23,24 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0115 |
-| Flyway migration | V67 |
+| ADR | 0117 |
+| Flyway migration | V68 |
 
-_Checked against master acf6c4e on 2026-12-21. Latest ADR 0114 and migration V66 (claude/project-thread-af0pw8)._
-| ADR | 0116 |
-| Flyway migration | V67 |
-
-_Master e6396e2 has ADR 0113 and V65. PR #251 reserves ADR 0114 and V66. PR #250 reserves ADR 0115._
+_Master 04cfb2b has ADR 0115 and V66. claude/project-thread-af0pw8 reserves ADR 0116 and V67._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
 when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
 ## In progress
 
-Claude · claude/project-thread-af0pw8 · AI picks scalp, intraday or swing per trade; Trades page and chart by type · ADR-0114, V66 · open (PR #251).
-ChatGPT · backend/provider-reliability · request rejection and validation · ADR 0115, no migration · open (PR #250).
+Claude · claude/project-thread-af0pw8 · No time stops, one-sided trade map, scalps read on 5m/15m/1h · ADR-0116, V67 · open.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-21 | Claude | AI picks scalp, intraday or swing per trade; Trades page and chart by type (ADR-0114, V66) | #251 |
+| 2026-12-21 | ChatGPT | Provider request guard (ADR-0115) | #250 |
 | 2026-12-21 | Claude | Testnet trades judged on the real market, costs in the size (ADR-0113, V65) | #245 |
 | 2026-12-21 | ChatGPT | Selection attribution, sealed study, preparation and adaptive replay | #246–#249 |
 | 2026-12-21 | Claude | Real market trade review, sizing and exits (ADR 0113, V65) | #245 |
