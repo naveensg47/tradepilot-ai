@@ -127,14 +127,18 @@ Local integration #206–207 at 8239f90019290da8324b696b346df39c7509dacc on 128b
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0109 |
-| Flyway migration | V62 |
+| ADR | 0112 |
+| Flyway migration | V65 |
 
-_Checked against master 640fbf1. Latest ADR 0104 and migration V60. V47–V59 reserved unused._
+_Checked against master a4f8556 and open PRs on 2026-12-21. ADR 0109 and V62 are claimed by PR #234
+(real or testnet account), ADR 0110/0111 and V63/V64 by the drawdown brake and chart levels PRs.
+V47–V59 reserved unused._
 **Burned, never reuse:** V37, V38, V39, V40 (reserved by Sprint 01, no migration shipped). Flyway
 runs with `outOfOrder` off, so a later V37-V40 file would fail on databases that already have V41.
 
 ## In progress
+
+Claude · backend/drawdown-brake-chart-levels + frontend/drawdown-brake-chart-levels · drawdown brake / Recovery mode (ADR-0110, V63) and the trader's own chart levels with Telegram ping and AI read (ADR-0111, V64) · open.
 
 ChatGPT · frontend/workspace-suite · UI-2 to UI-8 terminal workflows and responsive refinement · no ADR or migration · open (PR #233).
 
