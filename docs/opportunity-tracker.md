@@ -325,6 +325,6 @@ Review desk → Opportunity selection → Selection drivers. Route deltas reconc
 
 Synthetic regression coverage includes embargo boundaries, hourly sampling, stress reversals, missing rechecks and multiple rejection reasons. The backtest module passed 173 tests and Spotless after integrating master 52bfba7. Frontend check passed 377 tests, formatting, lint and production build.
 
-## Provider reliability · ADR 0114
+## Provider reliability · ADR 0115
 
 Local validation and scoped rejection pauses are separate from market declines. Missing historical provider details cannot be reconstructed. The SDK loopback fixture used a dummy key. Analysis passed 64 tests and frontend check passed 383 tests and the production build. No provider generation, trading decision relaxation or exchange use.

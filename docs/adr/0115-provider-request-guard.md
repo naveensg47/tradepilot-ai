@@ -1,4 +1,4 @@
-# 0114 · Claude request validation and rejection handling
+# 0115 · Claude request validation and rejection handling
 
 Proposed. Provider HTTP 400 alone does not identify the rejected parameter or account condition. Do not infer a billing problem or change model, risk or cost settings from that status. Keep the existing strong-to-standard fallback and budgets.
 

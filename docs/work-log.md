@@ -23,17 +23,17 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0115 |
-| Flyway migration | V66 |
+| ADR | 0116 |
+| Flyway migration | V67 |
 
-_Checked against master acf6c4e on 2026-12-21. Latest ADR 0113 and migration V65 (this PR)._
+_Master e6396e2 has ADR 0113 and V65. PR #251 reserves ADR 0114 and V66. PR #250 reserves ADR 0115._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
 when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
 ## In progress
 
-ChatGPT · backend/provider-reliability · request rejection and validation · ADR 0114, no migration · open (PR #250).
+ChatGPT · backend/provider-reliability · request rejection and validation · ADR 0115, no migration · open (PR #250).
 
 ## Done (newest first)
 
