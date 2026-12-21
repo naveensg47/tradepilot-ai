@@ -3,14 +3,31 @@ import type { PerformanceReport } from '../api/reportsTypes'
 import {
   equityPath,
   feeWaterfall,
+  groupsReconcile,
   headline,
+  marketKindLabel,
   profitFactorLabel,
   provenanceLine,
   sampleWarning,
+  sideLabel,
   streakLabel,
 } from './reports'
 
 describe('reports', () => {
+  it('names sides and kinds of market in plain words (U08)', () => {
+    expect(sideLabel('LONG')).toBe('Buys')
+    expect(sideLabel('SHORT')).toBe('Sells')
+    expect(marketKindLabel('CHAOTIC')).toBe('Choppy')
+    expect(marketKindLabel('UNKNOWN')).toBe('Not recorded')
+    expect(marketKindLabel('SOMETHING_NEW')).toBe('SOMETHING_NEW')
+  })
+
+  it('checks that a split adds up to the total', () => {
+    const line = { key: 'LONG', trades: 3, wins: 1, winRatePct: 33.3, netPnl: 1, expectancy: 0.33 }
+    expect(groupsReconcile([line, { ...line, key: 'SHORT', trades: 2 }], 5)).toBe(true)
+    expect(groupsReconcile([line], 5)).toBe(false)
+  })
+
   it('labels the profit factor in plain words', () => {
     expect(profitFactorLabel(null, 0)).toBe('No trades yet')
     expect(profitFactorLabel(null, 3)).toBe('No losing trades yet')
