@@ -25,6 +25,7 @@ A variable set in the real environment (or in IntelliJ's run configuration) over
 | Phase 4 | Telegram bot token and your chat id (push alerts) | No: without them no alerts are sent, the rest runs | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
 | Phase 4 | Encryption key for stored secrets (you generate it, no sign-up) | No: without it two-step sign-in and saving the Delta key in Settings are off, the rest runs | `TRADEPILOT_ENCRYPTION_KEY` (old name `TRADEPILOT_2FA_KEY` still works) |
 | Sprint 01 | Exchange owner: your own app account id (no sign-up) | Yes, to send exchange orders or close them with the panic button. Without it everything stays paper | `TRADEPILOT_TRADING_EXCHANGE_OWNER_ID` |
+| ADR-0109 | Delta India **real account** API key (real money) | Only to trade your real account. Saved in Settings › Exchange › Real account, or in `.env` | `DELTA_LIVE_API_KEY`, `DELTA_LIVE_API_SECRET` (optional `TRADEPILOT_TRADING_LIVE_ENABLED=false` to forbid real money on a server) |
 
 ## 1. Local database (Phase 0)
 Nothing to sign up for. `docker compose up -d` creates database `tradepilot` with user and password
@@ -178,9 +179,9 @@ and your IP whitelisted). Without a key it still locks the autopilot, and its su
 "no exchange key" as a failure for the exchange steps.
 
 **Real orders on the testnet (Phase 2c).** The autopilot sends bracket orders with the same demo key
-once you choose **Delta testnet** on the Autopilot page. No new key is needed. It refuses to send
-orders when `DELTA_BASE_URL` is not a testnet host (`tradepilot.trading.live-enabled` stays `false`
-until the Phase 5 go-live gate). Test steps: [testnet-trading.md](testnet-trading.md).
+once you choose **Real orders on Delta** on the Autopilot page with the **Delta account** card on
+the testnet. No new key is needed. Keep `DELTA_BASE_URL` on the testnet host; your real account
+has its own settings (section 10). Test steps: [testnet-trading.md](testnet-trading.md).
 
 ## 6. Economic calendar key (Phase 3b, automatic event blackout)
 
@@ -298,6 +299,43 @@ The app refuses to start, with this section in the message, when an account in e
 account with live trades is not the owner (otherwise those trades would be left unmanaged and the
 panic button could not close them). Keep the `.env` Delta key (if any) on the same Delta account as
 the key saved in Settings. Do not change the owner while trades are open.
+
+## 10. Your real Delta account (ADR-0109)
+The app can trade your real Delta India account instead of the testnet. You choose which one on the
+**Autopilot** page, in the **Delta account** card. Your real account needs its own key: a demo key
+does not work there.
+
+### a. Create the key on Delta (real account)
+1. Sign in at <https://www.delta.exchange/app> (Delta Exchange **India**), then open your profile
+   menu › **API Keys** › **Create New API Key**.
+2. Name it `TradePilot`. Permissions: **Read Data** and **Trading** only. **Never** tick
+   withdrawals.
+3. Whitelist the public IP of the machine that runs the backend (same as section 2b). Delta refuses
+   trading calls from any other IP.
+4. Copy the **API key** and **API secret**. The secret is shown once.
+
+### b. Put it in the app
+- **Settings › Exchange › Real Delta account key**: paste both, press **Save and check**. Delta is
+  asked for your balance at once; a refused key is not kept. Stored encrypted (needs section 8).
+- Or in the root `.env`: `DELTA_LIVE_API_KEY=…` and `DELTA_LIVE_API_SECRET=…`, then restart. A key
+  saved in Settings wins over `.env`.
+
+### c. Switch to it
+1. Wait until no autopilot trade is open (the card tells you if one is).
+2. On **Autopilot › Delta account**, pick **My real Delta account**, read the confirmation, tick
+   the box and type your TradePilot password. The app reads your real balance first and shows it.
+3. "Where trades go" still decides practice or real orders. With **Real orders on Delta** chosen,
+   the next trade the autopilot takes is real money. The top bar then says **REAL MONEY**.
+
+Before you switch:
+- Check **Settings › Discipline**: risk per trade and daily loss apply to real money as set.
+- Use this Delta account only for the autopilot (or a Delta sub-account). Positions you open by
+  hand pause new autopilot orders, and the panic button closes them too.
+- Back to the testnet is one click on the same card (again only with no trade open).
+
+To forbid real money on a server whatever is chosen, set `TRADEPILOT_TRADING_LIVE_ENABLED=false`.
+Defaults for the real hosts: `DELTA_LIVE_BASE_URL=https://api.india.delta.exchange`,
+`DELTA_LIVE_WS_URL=wss://socket.india.delta.exchange`. Keep `DELTA_BASE_URL` on the testnet host.
 
 ## Coming in later phases (details added when needed)
 - **AWS** credentials, KMS key and Secrets Manager (deployment and user key encryption).
