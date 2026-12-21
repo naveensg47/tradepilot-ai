@@ -26,8 +26,11 @@ price", and no ping when price got there.
    nearest first, as `- Your level at 2650.5 ("last week's high"): 10.5 above the price (drawn by
    the trader)`. Prompt `setup-judge-v12` tells the AI to treat them as key levels the trader is
    watching, to say how price behaves there, and that a level is never an order.
-6. **Chart**: levels are drawn as dashed lines on the instrument chart; click "Add level" then the
-   chart, drag to move, × to remove.
+6. **Chart**: levels are amber dashed lines on the instrument chart ("Your levels" layer). "Add
+   level on chart" then a click adds one at that price (snapped to the tick); a price can also be
+   typed. The "Your levels" list under the chart edits a price or label in place and removes with ×.
+   Dragging a line was left out: Lightweight Charts has no draggable price lines, and a custom drag
+   layer is a lot of code for little gain over editing the number.
 
 ## Alternatives considered
 - **Levels as ready trades.** Rejected: a level is information, not a trade plan; the AI decides
