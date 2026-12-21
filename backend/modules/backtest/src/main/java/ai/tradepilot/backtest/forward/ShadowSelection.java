@@ -101,7 +101,11 @@ public record ShadowSelection(
   }
 
   Result score(Outcome o) {
-    return switch (choice) {
+    return result(choice, o);
+  }
+
+  static Result result(String role, Outcome o) {
+    return switch (role) {
       case "SWEEP" -> o.technical();
       case "BREAKOUT" -> o.breakout();
       case "RECHECK" -> o.recheck() == null ? null : o.recheck().result();

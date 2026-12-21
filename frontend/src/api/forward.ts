@@ -208,6 +208,7 @@ export interface ShadowReview {
   gaps: number
   missedSlots: number
   trials: {
+    attribution?: { routes: SelectionGroup[]; alternatives: SelectionGroup[] }
     period: string
     pairs: number
     changes: number
@@ -228,4 +229,19 @@ export interface ShadowReview {
     stressedFilteredR: Mean
   }
   recommendation: string
+}
+
+export interface SelectionGroup {
+  choice: string
+  reference: string
+  reason: string
+  slots: number
+  observations: number
+  unavailable: number
+  better: number
+  worse: number
+  skippedWins: number
+  avoidedLosses: number
+  netDelta: number
+  stressedDelta: number
 }
