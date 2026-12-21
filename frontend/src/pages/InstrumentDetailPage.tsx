@@ -11,7 +11,9 @@ import { Link, useParams } from 'react-router'
 import { fetchTrade, fetchTrades } from '../api/autopilotApi'
 import { fetchDecision, fetchDecisions, fetchReadyTrades } from '../api/insightsApi'
 import { ApiError } from '../api/http'
-import { fetchMarketContext, fetchMarketNews } from '../api/marketApi'
+import { fetchCandleSource, fetchMarketContext, fetchMarketNews } from '../api/marketApi'
+import type { ChartTimeframe } from '../api/types'
+import { QuoteStrip } from '../components/QuoteStrip'
 import { analyseNow } from '../api/signalsApi'
 import { AnalyseNowPanel } from '../components/AnalyseNowPanel'
 import { BigPictureBadge } from '../components/BigPictureBadge'
@@ -69,6 +71,10 @@ const CHART_CANDLES = 500
  * Since ADR-0040 the chart also draws the newest key levels (yesterday's high and low, support,
  * resistance, round numbers) and the AI's waiting trades as dashed lines, explained on hover and
  * listed under the chart; the timeframe is remembered and opens on 15m.
+ *
+ * R18 (U03, ADR-0112) adds 1m and 3m entry sizes next to the 15m, 1h, 4h and 1D context, and a
+ * quote strip with bid, ask, mark, spread, quote age, price and candle source, and a note while
+ * the last candle is still forming.
  */
 export function InstrumentDetailPage() {
   const symbol = (useParams().symbol ?? '').toUpperCase()
@@ -86,7 +92,10 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
   const tickSize = useInstruments()[symbol]?.tickSize
   const ticker = book[symbol]?.ticker
   const quoteTime = Date.parse(ticker?.timestamp ?? '')
-  const [timeframe, setTimeframe] = useChartTimeframe()
+  const [savedTimeframe, setTimeframe] = useChartTimeframe()
+  const [unavailable, setUnavailable] = useState<Partial<Record<ChartTimeframe, string>>>({})
+  // A size this server refused is shown disabled and the chart falls back to 5m (U03).
+  const timeframe: ChartTimeframe = unavailable[savedTimeframe] ? '5m' : savedTimeframe
   const [emas, setEmas] = useState<number[]>([20, 50])
   const [showVolume, setShowVolume] = useState(true)
   const [showSkipped, setShowSkipped] = useState(false)
@@ -96,6 +105,18 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
   const [showMine, setShowMine] = useState(true)
 
   const { bars, loading, error } = useChartBars(symbol, timeframe, ticker, CHART_CANDLES)
+  // An older server refuses 1m and 3m with 400: remember that size as unavailable, with the reason
+  // on its button (U03: "unavailable 3m disabled with reason"). Adjusted during render, not in an
+  // effect, like useChartBars.
+  if (error instanceof ApiError && error.status === 400 && !unavailable[timeframe]) {
+    setUnavailable({ ...unavailable, [timeframe]: 'This server does not offer this size yet' })
+  }
+  const candleSource = useQuery({
+    queryKey: ['market', 'candle-source'],
+    queryFn: fetchCandleSource,
+    staleTime: Infinity,
+    retry: false,
+  })
   const context = useQuery({
     queryKey: ['market', 'context', symbol],
     queryFn: () => fetchMarketContext(symbol),
@@ -333,7 +354,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
       <div className={'chart-layout ' + (expanded ? 'full-chart' : '')}>
         <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-3 py-2">
-            <TimeframeTabs value={timeframe} onChange={setTimeframe} />
+            <TimeframeTabs value={timeframe} onChange={setTimeframe} unavailable={unavailable} />
             <button
               type="button"
               className="desk-link"
@@ -343,6 +364,15 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
               {expanded ? 'Restore split view' : 'Expand chart'}
             </button>
           </div>
+          <QuoteStrip
+            ticker={ticker}
+            feedUp={live.connection === 'open' && live.status?.state === 'CONNECTED'}
+            tickSize={tickSize}
+            bars={bars}
+            timeframe={timeframe}
+            candleSource={candleSource.data}
+            now={tradeClock}
+          />
           <div className="chart-tools">
             <div
               role="group"
