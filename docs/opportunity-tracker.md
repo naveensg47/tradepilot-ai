@@ -324,3 +324,7 @@ Home prioritizes plans needing a status check, then the nearest fresh gap. Decis
 Review desk → Opportunity selection → Selection drivers. Route deltas reconcile to ranked minus sweep totals for each existing trial. Rechecks split by resolution state and elapsed five-minute slots. Watch confirmations stay flat. Alternative rows compare the frozen choice to the recorded result of each unselected candidate, including eligible runners-up. A single entry can contribute multiple alternatives. Missing alternatives are counted without imputing a return. Skipped winners and avoided losses count directional alternatives against flat selections only. These are overlapping simulated observations, with no new promotion criterion or live effect.
 
 Synthetic regression coverage includes embargo boundaries, hourly sampling, stress reversals, missing rechecks and multiple rejection reasons. The backtest module passed 173 tests and Spotless after integrating master 52bfba7. Frontend check passed 377 tests, formatting, lint and production build.
+
+## Provider reliability · ADR 0114
+
+Local validation and scoped rejection pauses are separate from market declines. Missing historical provider details cannot be reconstructed. The SDK loopback fixture used a dummy key. Analysis passed 64 tests and frontend check passed 383 tests and the production build. No provider generation, trading decision relaxation or exchange use.

@@ -165,3 +165,10 @@ it('distinguishes rejected requests from market declines without reflecting prov
   expect(label(' (billing)')).toContain('Check billing')
   expect(label(' (private text)')).not.toContain('private')
 })
+
+it('separates local validation and paused requests from actual rejections', () => {
+  const label = (reason: string) =>
+    skipLabel({ skipReason: 'AI_UNAVAILABLE', headline: 'AI_REQUEST_BLOCKED: ' + reason })
+  expect(label('Invalid AI model setting')).toContain('blocked locally')
+  expect(label('Repeated request rejection')).toContain('five minutes')
+})

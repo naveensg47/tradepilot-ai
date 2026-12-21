@@ -35,6 +35,15 @@ public record ClaudeSettings(
     @DefaultValue("20") BigDecimal outputDollarsPerMillion,
     @DefaultValue("0.04") BigDecimal estimatedDollarsPerCall) {
 
+  public ClaudeSettings {
+    model = model == null ? "" : model.strip();
+    effort = effort == null ? "" : effort.strip();
+  }
+
+  RequestGuard guard() {
+    return new RequestGuard(model, effort, maxTokens);
+  }
+
   /** Returns {@code true} when a key is configured. */
   public boolean enabled() {
     return apiKey != null && !apiKey.isBlank();
