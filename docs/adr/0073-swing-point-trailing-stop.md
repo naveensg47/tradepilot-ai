@@ -39,3 +39,8 @@ instead: each new higher low in an uptrend is where buyers last defended.
 - Adopted strategies (ADR-0031) keep their tested fixed exits; only standard AI trades change.
 - The backtest replays the old ATR trail (it uses the pre-ADR settings constructor); its numbers are
   slightly conservative for trending days. A follow-up can replay swing trails on 5m history.
+
+## Amendment 1 (2026-12-21, ADR-0114)
+A trade planned on a bigger chart than the swing trail's (an intraday trade on 15m, a swing on 1h)
+trails under the swings of its own chart; 5 minute swings would take it out on its first pullback.
+Scalps and trades on 5 minute candles are unchanged.

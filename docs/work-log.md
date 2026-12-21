@@ -23,22 +23,23 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0114 |
-| Flyway migration | V66 |
+| ADR | 0115 |
+| Flyway migration | V67 |
 
-_Checked against master acf6c4e on 2026-12-21. Latest ADR 0113 and migration V65 (this PR)._
+_Checked against master acf6c4e on 2026-12-21. Latest ADR 0114 and migration V66 (claude/project-thread-af0pw8)._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
 when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
 ## In progress
 
-Claude · claude/project-thread-pgzo8e · testnet trades judged on the real market, costs in the size, partial exit at final target (from the 2026-12-21 trade analysis) · ADR-0113, V65 · open (PR #245).
+Claude · claude/project-thread-af0pw8 · AI picks scalp, intraday or swing per trade; Trades page and chart by type · ADR-0114, V66 · open.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-21 | Claude | Testnet trades judged on the real market, costs in the size (ADR-0113, V65) | #245 |
 | 2026-12-21 | Claude | Last R18 screens, plain-language Evidence/Forward/Shadow, small chart sizes and alert delivery health (ADR-0112) | #238–#244 |
 | 2026-12-21 | Claude | Drawdown brake (ADR-0110, V63) and trader-drawn chart levels (ADR-0111, V64) | #235, #236 |
 | 2026-12-21 | Claude | Review of ChatGPT #166–233; forward instruments from settings (ADR-0102 am. 1), radar lock, latency.sql as-of bounds, missing ADR index rows, Javadoc, this log tidied | #237 |
