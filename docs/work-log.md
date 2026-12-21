@@ -4,6 +4,10 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
+## In progress · P through R
+
+ChatGPT · backend/decision-preparation · P–R concurrent analysis, decision timing and entry preparation · no ADR or migration · open (PR #248).
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
@@ -34,10 +38,6 @@ migration fails on existing databases.
 ## In progress
 
 Claude · claude/project-thread-pgzo8e · testnet trades judged on the real market, costs in the size, partial exit at final target (from the 2026-12-21 trade analysis) · ADR-0113, V65 · open (PR #245).
-
-## In progress · P through R
-
-ChatGPT · backend/decision-preparation · P–R concurrent analysis, decision timing and entry preparation · no ADR or migration · open (PR #248).
 
 ## Done (newest first)
 
