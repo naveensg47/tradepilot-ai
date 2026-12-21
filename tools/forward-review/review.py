@@ -19,7 +19,8 @@ def digest(value):
 
 def plan(symbol, start, days, champion, challenger, target, revision):
     if (start % 300 or days < 7 or champion == challenger or
-            champion not in ROLES or challenger not in ROLES or
+            champion not in ROLES or
+            (challenger not in ROLES and (champion, challenger) != ('technical', 'selector')) or
             not math.isfinite(target) or target <= 0 or not revision.strip()):
         raise ValueError('Invalid study definition')
     return dict(symbol=symbol, start=start, split=start + days * DAY,
@@ -40,12 +41,61 @@ def metrics(pairs):
                 wins=sum(x > 0 for x, y in pairs), drawdown=drawdown)
 
 
+def frozen_result(p, s, o, pick):
+    """Use the historical pick only. Never substitute a current ranking or missing fill."""
+    if not pick:
+        return None
+    if (pick.get('version') != 1 or pick.get('entry') != s['entry']
+            or pick.get('regime') != s['regime']
+            or pick.get('target') != p['target'] or s.get('target') != p['target']):
+        raise ValueError('Selection does not match sealed sample')
+    choice, side = pick['choice'], pick['side']
+    ranked = pick['ranked']
+    top = ranked[0] if ranked and ranked[0]['reason'] == 'ELIGIBLE' else None
+    if not top and any(c['reason'] == 'ELIGIBLE' for c in ranked):
+        raise ValueError('Inconsistent frozen order')
+    expected = top['role'] if top else ('WATCH' if s['watch'] else 'PASS')
+    if (choice != expected or side != (top['side'] if top else s['watch'])
+            or pick['expires'] != s['entry'] + (900 if choice == 'RECHECK' else 0)):
+        raise ValueError('Inconsistent frozen choice')
+    if choice in ('WATCH', 'PASS'):
+        if top or side not in (-1, 0, 1):
+            raise ValueError('Invalid abstention')
+        return dict(side=0, net=0, stressed=0)
+    if side not in (-1, 1):
+        raise ValueError('Missing selected direction')
+    if choice == 'RECHECK':
+        if s['ai'] != 0 or s['sweep'] != side:
+            raise ValueError('Invalid recheck')
+        follow = o.get('recheck')
+        if not follow or follow['state'] == 'GAP' or not follow.get('result'):
+            return None
+        result = follow['result']
+        if follow['state'] == 'ALIGNED':
+            if follow['slots'] not in (1, 2, 3) or result['side'] != side:
+                raise ValueError('Invalid delayed entry')
+        elif (follow['state'] not in ('INVALIDATED', 'OPPOSED', 'SPENT', 'DECLINED',
+                                      'UNREAD', 'PARTIAL')
+              or result != dict(side=0, net=0, stressed=0)):
+            raise ValueError('Invalid flat recheck')
+        return result
+    if (choice not in ('SWEEP', 'BREAKOUT') or s[choice.lower()] != side
+            or s['ai'] not in (None, side)):
+        raise ValueError('Invalid immediate choice')
+    result = o.get('technical' if choice == 'SWEEP' else 'breakout')
+    if result and result['side'] != side:
+        raise ValueError('Inconsistent outcome direction')
+    return result
+
+
 def window(p, rows):
     groups = defaultdict(list)
     missing = defaultdict(int)
     changed = 0
     a, b = p['champion'], p['challenger']
-    for s, o in rows:
+    selector = b == 'selector'
+    for row in rows:
+        s, o = row[:2]
         if s['version'] != p['model']:
             raise ValueError('Model changed')
         if not o or o['gap']:
@@ -54,6 +104,17 @@ def window(p, rows):
 
         def add(key, r):
             groups[key].append((r['net'], r['stressed']))
+
+        if selector:
+            pick = row[2]
+            result = frozen_result(p, s, o, pick)
+            if not result or not o.get(a):
+                missing['unranked' if not pick else 'unresolvedSelection'] += 1
+                continue
+            if o[a]['side'] != s['sweep']:
+                raise ValueError('Inconsistent benchmark direction')
+            o = dict(o, selector=result)
+            add('route/' + pick['choice'], result)
 
         if o[a] is None or o[b] is None:
             missing['unpaired'] += 1
@@ -78,7 +139,7 @@ def window(p, rows):
         elif s['ai'] == 0:
             add('declined', t)
             r = o.get('recheck')
-            if r:
+            if r and r.get('result'):
                 add('recheck/' + r['state'], r['result'])
                 if r['state'] == 'ALIGNED':
                     add('immediateMatched', t)
@@ -91,6 +152,7 @@ def window(p, rows):
     stats = {k: metrics(v) for k, v in groups.items()}
     x, y = (stats.get(role, metrics([])) for role in (a, b))
     eligible = (not missing['gap'] and not missing['pending']
+                and (not selector or x['n'] == len(rows))
                 and x['n'] >= 100
                 and changed >= 30 and y['points'] > max(0, x['points'])
                 and y['stress'] > max(0, x['stress']) and y['drawdown'] <= x['drawdown'])
@@ -99,7 +161,7 @@ def window(p, rows):
 
 
 def evaluate(p, data):
-    entries = [s['entry'] for s, o in data]
+    entries = [row[0]['entry'] for row in data]
     if entries != list(range(p['start'], p['end'], 300)):
         raise ValueError('Incomplete, duplicate or unordered capture grid')
     first, last = (window(p, subset) for subset in (data[:len(data)//2-12], data[len(data)//2:]))
@@ -158,8 +220,9 @@ def record(db, key, action, payload, now):
     return payload
 
 
-def fetch(symbol, start, end):
-    sql = """SELECT json_build_array(snapshot,outcome) FROM forward_evidence
+def fetch(symbol, start, end, selector=False):
+    columns = 'snapshot,outcome,selection' if selector else 'snapshot,outcome'
+    sql = f"""SELECT json_build_array({columns}) FROM forward_evidence
         WHERE symbol=:'symbol' AND entry_at>=to_timestamp(:start)
         AND entry_at<to_timestamp(:end) AND extract(epoch FROM entry_at)=(snapshot->>'entry')::bigint
         ORDER BY entry_at;"""
@@ -209,7 +272,7 @@ def main():
                                           (key,)).fetchone()[0])
                 if time.time() < p['end'] + 3600:
                     parser.error('Wait until holdout resolves')
-                value = fetch(p['symbol'], p['start'], p['end'])
+                value = fetch(p['symbol'], p['start'], p['end'], p['challenger'] == 'selector')
         print(key, json.dumps(record(db, key, action, value, int(time.time())), indent=2))
 
 

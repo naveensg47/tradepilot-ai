@@ -37,6 +37,8 @@ ChatGPT · intelligence/selection-attribution · frozen opportunity and entry at
 
 Claude · claude/project-thread-pgzo8e · testnet trades judged on the real market, costs in the size, partial exit at final target (from the 2026-12-21 trade analysis) · ADR-0113, V65 · open (PR #245).
 
+ChatGPT · chore/sealed-selector · ADR 0106 independent comparison for frozen ADR 0108 picks · no new ADR or migration · open (PR #247).
+
 ## Done (newest first)
 
 | Date | Who | What | PRs |
