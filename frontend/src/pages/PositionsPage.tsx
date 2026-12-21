@@ -35,6 +35,15 @@ import {
 import { positionQuote, positionDistances } from '../lib/positionQuote'
 import { isRealMoney } from '../lib/venue'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
+import { TradeTypeBadge } from '../components/TradeTypeBadge'
+import {
+  resultsByType,
+  TRADE_TYPE_HINTS,
+  TRADE_TYPE_LABELS,
+  TRADE_TYPES,
+  tradesOfType,
+  type TradeTypeFilter,
+} from '../lib/tradeTypes'
 
 /** Colour of a trade's status pill; finished trades are grey. */
 const STATUS_CLASS = {
@@ -80,12 +89,15 @@ const RUNNING: ReadonlySet<Trade['status']> = new Set([
  */
 function TradesSection() {
   const now = useNow(30_000)
+  const [type, setType] = useState<TradeTypeFilter>('ALL')
   const trades = useQuery({
     queryKey: ['autopilot', 'trades'],
     queryFn: () => fetchTrades(50),
     refetchInterval: 10_000,
   })
-  const all = trades.data ?? []
+  const every = trades.data ?? []
+  // Scalp, intraday and swing trades apart (ADR-0114); "All" keeps the old view.
+  const all = tradesOfType(every, type)
   const running = all.filter((t) => RUNNING.has(t.status))
   const finished = all.filter((t) => !RUNNING.has(t.status))
   return (
@@ -98,6 +110,14 @@ function TradesSection() {
             Review trading mode
           </Link>{' '}
           on the Autopilot page.
+        </p>
+      )}
+      {every.length > 0 && <TradeTypeTabs trades={every} value={type} onChange={setType} />}
+      {every.length > 0 && type === 'ALL' && <ByTradeType trades={every} onPick={setType} />}
+      {every.length > 0 && type !== 'ALL' && all.length === 0 && (
+        <p className="text-sm text-slate-400">
+          No {TRADE_TYPE_LABELS[type].toLowerCase()} trades in the last 50 yet.{' '}
+          {TRADE_TYPE_HINTS[type]}
         </p>
       )}
       {all.length > 0 && <Totals trades={all} running={running.length} />}
@@ -117,6 +137,87 @@ function TradesSection() {
         </div>
       )}
       {finished.length > 0 && <FinishedTable trades={finished} now={now} />}
+    </section>
+  )
+}
+
+/** Tabs above the trades: All, Scalp, Intraday, Swing, each with how many trades it holds. */
+function TradeTypeTabs({
+  trades,
+  value,
+  onChange,
+}: {
+  trades: readonly Trade[]
+  value: TradeTypeFilter
+  onChange: (next: TradeTypeFilter) => void
+}) {
+  const tabs: { key: TradeTypeFilter; label: string; hint: string }[] = [
+    { key: 'ALL', label: 'All', hint: 'Every trade' },
+    ...TRADE_TYPES.map((t) => ({ key: t, label: TRADE_TYPE_LABELS[t], hint: TRADE_TYPE_HINTS[t] })),
+  ]
+  return (
+    <div role="tablist" aria-label="Trade type" className="flex flex-wrap gap-2">
+      {tabs.map((tab) => {
+        const count = tradesOfType(trades, tab.key).length
+        const selected = value === tab.key
+        return (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            title={tab.hint}
+            onClick={() => onChange(tab.key)}
+            className={`rounded-full border px-3 py-1 text-sm ${
+              selected
+                ? 'border-sky-400 bg-sky-500/20 text-sky-100'
+                : 'border-slate-700 text-slate-300 hover:border-slate-500'
+            }`}
+          >
+            {tab.label} <span className="tabular-nums text-slate-400">{count}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** One small card per trade type: closed result after fees, won and lost, how many running. */
+function ByTradeType({
+  trades,
+  onPick,
+}: {
+  trades: readonly Trade[]
+  onPick: (type: TradeTypeFilter) => void
+}) {
+  return (
+    <section aria-label="Results by trade type" className="grid gap-2 sm:grid-cols-3">
+      {resultsByType(trades).map(({ type, total, summary }) => (
+        <button
+          key={type}
+          type="button"
+          onClick={() => onPick(type)}
+          title={TRADE_TYPE_HINTS[type]}
+          className="surface rounded-xl border border-slate-800 p-3 text-left hover:border-slate-600"
+        >
+          <span className="flex items-center justify-between gap-2">
+            <TradeTypeBadge type={type} />
+            <span className="text-xs text-slate-500">
+              {total} trade{total === 1 ? '' : 's'}
+            </span>
+          </span>
+          <span
+            className={`mt-2 block text-xl font-semibold tabular-nums ${moneyTone(summary.net)}`}
+          >
+            {summary.count > 0 ? formatSignedUsd(summary.net) : '–'}
+          </span>
+          <span className="block text-xs text-slate-400">
+            {summary.count > 0
+              ? `${summary.wins} won / ${summary.losses} lost · ${Math.round((summary.wins / summary.count) * 100)}% won`
+              : 'no closed trades yet'}
+          </span>
+        </button>
+      ))}
     </section>
   )
 }
@@ -160,7 +261,14 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
   const [filter, setFilter] = useState('')
   const query = filter.trim().toLowerCase()
   const visible = trades.filter((t) =>
-    [t.symbol, assetName(t.symbol), '#' + t.id, t.direction, TRADE_STATUS_LABELS[t.status]]
+    [
+      t.symbol,
+      assetName(t.symbol),
+      '#' + t.id,
+      t.direction,
+      TRADE_STATUS_LABELS[t.status],
+      t.tradeType ? TRADE_TYPE_LABELS[t.tradeType] : '',
+    ]
       .join(' ')
       .toLowerCase()
       .includes(query),
@@ -221,6 +329,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
                         <Link to={`/insights/${t.decisionId}`} className="hover:underline">
                           {assetName(t.symbol)}
                         </Link>
+                        <TradeTypeBadge type={t.tradeType} inferred={t.tradeTypeInferred} />
                         {noteFor(t.id) && (
                           <span title={noteFor(t.id)?.note} aria-label="Has a note">
                             📝
@@ -296,11 +405,19 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
         )
       : null
   const pnl = livePnl(trade, recent ? price : null, instruments[trade.symbol]?.contractValue)
+  // TP1 and TP2 from the trade manager once filled, from the plan before (ADR-0114); TP3 is the
+  // take-profit order on Delta.
+  const target1 = trade.plan?.target1 ?? trade.target1
+  const target2 = trade.plan ? trade.plan.target2 : trade.target2
   const levels = [
     [trade.entryPrice ? 'Filled entry' : 'Planned entry', trade.entryPrice ?? trade.plannedEntry],
     ['Last', price == null ? null : String(price)],
-    [currentStop(trade) !== trade.stopPrice ? 'Stop now' : 'Stop', currentStop(trade)],
-    ['Take-profit', trade.takeProfitPrice],
+    [currentStop(trade) !== trade.stopPrice ? 'SL now' : 'SL', currentStop(trade)],
+    ...(target1 && target1 !== trade.takeProfitPrice ? [['TP1', target1]] : []),
+    ...(target2 && target2 !== trade.takeProfitPrice && target2 !== target1
+      ? [['TP2', target2]]
+      : []),
+    ['TP3 (take-profit)', trade.takeProfitPrice],
   ]
   const result = tradeResult(trade)
   const plan = planLine(trade, now)
@@ -322,6 +439,7 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
         >
           {TRADE_STATUS_LABELS[trade.status]}
         </span>
+        <TradeTypeBadge type={trade.tradeType} inferred={trade.tradeTypeInferred} />
         <SetupGradeBadge grade={trade.setupGrade} riskPct={trade.riskPct} />
         {isRealMoney(trade.venue) && (
           <span className="rounded-full border border-rose-500/60 bg-rose-500/20 px-2 py-0.5 text-xs font-semibold text-rose-100">
@@ -344,7 +462,7 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
           <span className="text-xs text-slate-500">{formatAge(trade.createdAt, now)}</span>
         </span>
       </div>
-      <dl className="my-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-slate-800 sm:grid-cols-4">
+      <dl className="my-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-slate-800 sm:grid-cols-3 lg:grid-cols-6">
         {levels.map(([label, value]) => (
           <div key={label} className="bg-slate-950 px-3 py-2">
             <dt className="text-xs text-slate-400">{label}</dt>

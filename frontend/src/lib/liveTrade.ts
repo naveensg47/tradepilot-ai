@@ -2,6 +2,7 @@ import type { ChartTimeframe } from '../api/types'
 import type { Trade, TradeStep } from '../api/autopilotTypes'
 import { bucketStart, type ChartLevel, type ChartMarker, type PlanZone } from './candles'
 import { currentStop } from './trades'
+import { TRADE_TYPE_HINTS, TRADE_TYPE_LABELS } from './tradeTypes'
 
 /**
  * The open trade drawn live on the Instrument chart (ADR-0033): its entry, the stop-loss on Delta
@@ -19,22 +20,33 @@ const LIVE: ReadonlySet<Trade['status']> = new Set(['WAITING_FOR_ENTRY', 'OPEN']
  * @param symbol instrument symbol
  */
 export function liveTradeOn(trades: readonly Trade[], symbol: string): Trade | undefined {
+  return liveTradesOn(trades, symbol)[0]
+}
+
+/**
+ * Every trade on this instrument that is waiting or open, newest first: a scalp and a swing can run
+ * at the same time, and each belongs on the chart (ADR-0114).
+ *
+ * @param trades recent trades, any order
+ * @param symbol instrument symbol
+ */
+export function liveTradesOn(trades: readonly Trade[], symbol: string): Trade[] {
   return trades
     .filter((t) => t.symbol === symbol && LIVE.has(t.status))
-    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0]
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 }
 
 /** The stop line's title for where the trade manager has the trade. */
 function stopTitle(trade: Trade): string {
   switch (trade.status === 'OPEN' ? trade.plan?.stage : undefined) {
     case 'BREAK_EVEN':
-      return 'Stop (break-even)'
+      return 'SL (break-even)'
     case 'SECURED':
-      return 'Stop (profit locked)'
+      return 'SL (profit locked)'
     case 'TRAILING':
-      return 'Stop (trailing)'
+      return 'SL (trailing)'
     default:
-      return 'Stop-loss'
+      return 'SL'
   }
 }
 
@@ -43,41 +55,77 @@ function entryOf(trade: Trade): number {
   return Number(trade.entryPrice ?? trade.plannedEntry)
 }
 
+/** A positive price, or NaN for missing, zero or unreadable ones. */
+function priceOf(value: string | null | undefined): number {
+  const n = Number(value ?? NaN)
+  return Number.isFinite(n) && n > 0 ? n : NaN
+}
+
 /**
- * Lines for the trade: entry, current stop, target 1 while it is still ahead, and the take-profit.
+ * How the trade's lines are labelled: its type and, when several trades share the chart, its
+ * number, so "Swing #12 TP1" and "Scalp #13 TP1" can be told apart.
+ */
+export interface LiveTradeLabel {
+  /** Add the trade's number; set when more than one trade is drawn. */
+  withId?: boolean
+}
+
+/** "Swing #12 " or "Swing " or "" in front of every line of a trade. */
+function prefixOf(trade: Trade, label: LiveTradeLabel): string {
+  const type = trade.tradeType ? TRADE_TYPE_LABELS[trade.tradeType] : ''
+  const id = label.withId ? `#${trade.id}` : ''
+  const head = [type, id].filter(Boolean).join(' ')
+  return head ? `${head} ` : ''
+}
+
+/**
+ * Lines for the trade: entry, the stop-loss now (SL), and TP1, TP2 and TP3 while each is still
+ * ahead. TP3 is the take-profit order on Delta. TP1 and TP2 come from the trade manager once the
+ * entry fills, and from the plan before that, so a waiting trade shows its targets too.
  *
  * @param trade a waiting or open trade
+ * @param label whether to number the lines (several trades on one chart)
  */
-export function liveTradeLevels(trade: Trade): ChartLevel[] {
+export function liveTradeLevels(trade: Trade, label: LiveTradeLabel = {}): ChartLevel[] {
   const waiting = trade.status === 'WAITING_FOR_ENTRY'
+  const prefix = prefixOf(trade, label)
+  const note = trade.tradeType ? TRADE_TYPE_HINTS[trade.tradeType] : undefined
+  const line = (price: number, title: string, kind: ChartLevel['kind']): ChartLevel =>
+    note
+      ? { price, title: `${prefix}${title}`, kind, note }
+      : { price, title: `${prefix}${title}`, kind }
   const levels: ChartLevel[] = [
-    { price: entryOf(trade), title: waiting ? 'Entry (waiting)' : 'Your entry', kind: 'entry' },
-    { price: Number(currentStop(trade)), title: stopTitle(trade), kind: 'stop' },
+    line(entryOf(trade), waiting ? 'Entry (waiting)' : 'Entry', 'entry'),
+    line(Number(currentStop(trade)), stopTitle(trade), 'stop'),
   ]
   const plan = trade.plan
-  const target1 = plan ? Number(plan.target1) : NaN
-  if (
-    plan &&
-    plan.exitPlan === 'STANDARD' &&
-    plan.stage === 'INITIAL' &&
-    !plan.target1HitAt &&
-    target1 !== Number(trade.takeProfitPrice)
-  ) {
-    levels.push({ price: target1, title: 'Target 1', kind: 'target' })
+  const takeProfit = Number(trade.takeProfitPrice)
+  // Target 1 while it is still ahead: the manager's (moved with fills) or the plan's.
+  const target1 = plan ? priceOf(plan.target1) : priceOf(trade.target1)
+  const target1Ahead = plan
+    ? plan.exitPlan === 'STANDARD' && plan.stage === 'INITIAL' && !plan.target1HitAt
+    : true
+  if (target1Ahead && Number.isFinite(target1) && target1 !== takeProfit) {
+    levels.push(line(target1, 'TP1', 'target'))
   }
   // Target 2 (smarter exits, ADR-0041) while it is still ahead.
-  const target2 = plan?.target2 ? Number(plan.target2) : NaN
-  if (
-    plan &&
-    Number.isFinite(target2) &&
-    target2 > 0 &&
-    !plan.target2HitAt &&
-    target2 !== Number(trade.takeProfitPrice)
-  ) {
-    levels.push({ price: target2, title: 'Target 2', kind: 'target' })
+  const target2 = priceOf(plan ? plan.target2 : trade.target2)
+  const target2Ahead = plan ? !plan.target2HitAt : true
+  if (target2Ahead && Number.isFinite(target2) && target2 !== takeProfit && target2 !== target1) {
+    levels.push(line(target2, 'TP2', 'target'))
   }
-  levels.push({ price: Number(trade.takeProfitPrice), title: 'Take-profit', kind: 'target' })
+  levels.push(line(takeProfit, 'TP3', 'target'))
   return levels
+}
+
+/**
+ * Lines for every live trade on the chart; numbered when there is more than one.
+ *
+ * @param trades the instrument's waiting and open trades
+ */
+export function liveTradesLevels(trades: readonly Trade[]): ChartLevel[] {
+  const withId = trades.length > 1
+  return trades.flatMap((t) => liveTradeLevels(t, { withId }))
 }
 
 /**
@@ -93,7 +141,8 @@ export function liveTradeZone(trade: Trade, timeframe: ChartTimeframe): PlanZone
   const long = trade.direction === 'LONG'
   const riskLeft = long ? stop < entry : stop > entry
   const takeProfit = Number(trade.takeProfitPrice)
-  const target1 = trade.plan ? Number(trade.plan.target1) : takeProfit
+  const planned = trade.plan ? priceOf(trade.plan.target1) : priceOf(trade.target1)
+  const target1 = Number.isFinite(planned) ? planned : takeProfit
   return {
     from: bucketStart(Date.parse(trade.openedAt ?? trade.createdAt) / 1000, timeframe),
     entry,

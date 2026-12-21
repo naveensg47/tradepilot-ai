@@ -240,6 +240,7 @@ const TRADES: Trade[] = [
     symbol: 'BTCUSD',
     direction: 'LONG',
     status: 'CLOSED',
+    tradeType: 'SCALP',
     contracts: 25,
     filledContracts: 25,
     plannedEntry: '96000',
@@ -265,6 +266,8 @@ const TRADES: Trade[] = [
     symbol: 'BTCUSD',
     direction: 'LONG',
     status: 'OPEN',
+    tradeType: 'SWING',
+    tradeTypeChart: '1h',
     contracts: 4,
     filledContracts: 4,
     plannedEntry: '96000',
@@ -1060,13 +1063,36 @@ describe('App', () => {
     expect(screen.getByText('Bitcoin · 4 contracts')).toBeVisible()
   })
 
+  it('splits the trades into scalp, intraday and swing (ADR-0114)', async () => {
+    renderAt('/positions', true)
+    const user = userEvent.setup()
+    const tabs = await screen.findByRole('tablist', { name: 'Trade type' })
+    expect(within(tabs).getByRole('tab', { name: 'All 2' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(within(tabs).getByRole('tab', { name: 'Scalp 1' })).toBeInTheDocument()
+    expect(within(tabs).getByRole('tab', { name: 'Intraday 0' })).toBeInTheDocument()
+    const byType = screen.getByRole('region', { name: 'Results by trade type' })
+    expect(within(byType).getByText('−$25.75')).toBeInTheDocument()
+
+    await user.click(within(tabs).getByRole('tab', { name: 'Swing 1' }))
+
+    expect(screen.queryByLabelText('Search finished trades')).toBeNull()
+    expect(screen.getByText('Bitcoin · 4 contracts')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Results by trade type' })).toBeNull()
+
+    await user.click(within(tabs).getByRole('tab', { name: 'Intraday 0' }))
+    expect(screen.getByText(/No intraday trades in the last 50 yet/)).toBeInTheDocument()
+  })
+
   it('shows the trade manager plan and closes a trade after one confirming click', async () => {
     renderAt('/positions', true)
     const user = userEvent.setup()
     expect(await screen.findByText('Bitcoin · 4 contracts')).toBeInTheDocument()
     expect(screen.getByText('Stop at break-even')).toBeInTheDocument()
     expect(screen.getByText(/2 contracts taken off at target 1/)).toBeInTheDocument()
-    expect(screen.getByText('Stop now').nextElementSibling).toHaveTextContent('96,096')
+    expect(screen.getByText('SL now').nextElementSibling).toHaveTextContent('96,096')
     expect(screen.getByRole('link', { name: 'Review decision' })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/insights\/\d+$/),

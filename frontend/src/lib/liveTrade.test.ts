@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Trade, TradePlan } from '../api/autopilotTypes'
-import { liveTradeLevels, liveTradeNotes, liveTradeOn, liveTradeZone, noteText } from './liveTrade'
+import {
+  liveTradeLevels,
+  liveTradeNotes,
+  liveTradeOn,
+  liveTradesLevels,
+  liveTradesOn,
+  liveTradeZone,
+  noteText,
+} from './liveTrade'
 
 /** An open long BTC trade, overridable per test. */
 function trade(overrides: Partial<Trade> = {}): Trade {
@@ -61,12 +69,12 @@ describe('liveTradeOn', () => {
 })
 
 describe('liveTradeLevels', () => {
-  it('draws entry, stop, target 1 and take-profit before target 1', () => {
+  it('draws entry, SL, TP1 and TP3 before target 1', () => {
     expect(liveTradeLevels(trade())).toEqual([
-      { price: 96010, title: 'Your entry', kind: 'entry' },
-      { price: 95800, title: 'Stop-loss', kind: 'stop' },
-      { price: 96200, title: 'Target 1', kind: 'target' },
-      { price: 96400, title: 'Take-profit', kind: 'target' },
+      { price: 96010, title: 'Entry', kind: 'entry' },
+      { price: 95800, title: 'SL', kind: 'stop' },
+      { price: 96200, title: 'TP1', kind: 'target' },
+      { price: 96400, title: 'TP3', kind: 'target' },
     ])
   })
 
@@ -76,20 +84,20 @@ describe('liveTradeLevels', () => {
     })
 
     expect(liveTradeLevels(t)).toEqual([
-      { price: 96010, title: 'Your entry', kind: 'entry' },
-      { price: 96020, title: 'Stop (break-even)', kind: 'stop' },
-      { price: 96400, title: 'Take-profit', kind: 'target' },
+      { price: 96010, title: 'Entry', kind: 'entry' },
+      { price: 96020, title: 'SL (break-even)', kind: 'stop' },
+      { price: 96400, title: 'TP3', kind: 'target' },
     ])
   })
 
   it('draws target 2 until it is hit, then shows the stop locked in profit', () => {
     const before = trade({ plan: plan({ target2: '96300' }) })
     expect(liveTradeLevels(before).map((l) => l.title)).toEqual([
-      'Your entry',
-      'Stop-loss',
-      'Target 1',
-      'Target 2',
-      'Take-profit',
+      'Entry',
+      'SL',
+      'TP1',
+      'TP2',
+      'TP3',
     ])
     const secured = trade({
       plan: plan({
@@ -101,9 +109,9 @@ describe('liveTradeLevels', () => {
       }),
     })
     expect(liveTradeLevels(secured)).toEqual([
-      { price: 96010, title: 'Your entry', kind: 'entry' },
-      { price: 96150, title: 'Stop (profit locked)', kind: 'stop' },
-      { price: 96400, title: 'Take-profit', kind: 'target' },
+      { price: 96010, title: 'Entry', kind: 'entry' },
+      { price: 96150, title: 'SL (profit locked)', kind: 'stop' },
+      { price: 96400, title: 'TP3', kind: 'target' },
     ])
   })
 
@@ -112,8 +120,59 @@ describe('liveTradeLevels', () => {
 
     expect(liveTradeLevels(t).slice(0, 2)).toEqual([
       { price: 96000, title: 'Entry (waiting)', kind: 'entry' },
-      { price: 95800, title: 'Stop-loss', kind: 'stop' },
+      { price: 95800, title: 'SL', kind: 'stop' },
     ])
+  })
+})
+
+describe('trade types on the chart (ADR-0114)', () => {
+  it('names every line with the trade type and explains the type on hover', () => {
+    const swing = trade({ tradeType: 'SWING', plan: plan({ target2: '96300' }) })
+
+    const levels = liveTradeLevels(swing)
+
+    expect(levels.map((l) => l.title)).toEqual([
+      'Swing Entry',
+      'Swing SL',
+      'Swing TP1',
+      'Swing TP2',
+      'Swing TP3',
+    ])
+    expect(levels[0].note).toContain('1-hour chart')
+  })
+
+  it('shows the planned TP1, TP2 and TP3 while the entry still waits', () => {
+    const waiting = trade({
+      status: 'WAITING_FOR_ENTRY',
+      entryPrice: null,
+      plan: null,
+      tradeType: 'INTRADAY',
+      target1: '96200',
+      target2: '96300',
+      target3: '96400',
+    })
+
+    expect(liveTradeLevels(waiting)).toEqual([
+      expect.objectContaining({ price: 96000, title: 'Intraday Entry (waiting)' }),
+      expect.objectContaining({ price: 95800, title: 'Intraday SL' }),
+      expect.objectContaining({ price: 96200, title: 'Intraday TP1' }),
+      expect.objectContaining({ price: 96300, title: 'Intraday TP2' }),
+      expect.objectContaining({ price: 96400, title: 'Intraday TP3' }),
+    ])
+  })
+
+  it('draws every live trade of the instrument, numbered when there are several', () => {
+    const scalp = trade({ id: 12, tradeType: 'SCALP', createdAt: '2026-12-11T10:00:00Z' })
+    const swing = trade({ id: 13, tradeType: 'SWING', createdAt: '2026-12-11T11:00:00Z' })
+    const gold = trade({ id: 14, symbol: 'XAUTUSD' })
+
+    const live = liveTradesOn([scalp, swing, gold], 'BTCUSD')
+    expect(live.map((t) => t.id)).toEqual([13, 12])
+
+    const titles = liveTradesLevels(live).map((l) => l.title)
+    expect(titles).toContain('Swing #13 SL')
+    expect(titles).toContain('Scalp #12 TP1')
+    expect(liveTradesLevels([scalp]).map((l) => l.title)).toContain('Scalp SL')
   })
 })
 

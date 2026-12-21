@@ -70,6 +70,12 @@ describe('ready trades', () => {
     expect(readyTradeLines([{ ...buy, direction: 'SHORT' }])[0].kind).toBe('readyShort')
   })
 
+  it('names the trade type the AI gave the waiting trade (ADR-0114)', () => {
+    const [line] = readyTradeLines([{ ...buy, tradeType: 'SWING' }])
+    expect(line.title).toBe('Buy trigger (swing)')
+    expect(line.note).toMatch(/^Swing: Buy at 3711.0/)
+  })
+
   it('leaves out targets the AI did not give and measures points to TP1', () => {
     expect(readyTargets(buy)).toEqual(['3721.0', '3729.0'])
     expect(readyPoints(buy)).toBe(10)
