@@ -24,3 +24,9 @@ Compare the original and filtered results on identical later observations, assig
 ## Regression
 
 Run frontend `npm run check`, the signal, backtest and API Gradle tests, and `:app:test --tests '*ForwardEvidenceIT'` with disposable TimescaleDB. Verify integration tests actually ran because the fixture skips without Docker. Test declined rechecks, embargo boundaries, sparse histories, private account isolation and no-data display. Never point this fixture at an operator database.
+
+## Executed checks on master 52bfba7 plus the proposed changes
+
+The standalone S–T branch passed 174 backtest, 71 API and four ForwardEvidenceIT tests with Spotless. One frontend run timed out on two navigation checks under concurrent load. An unchanged rerun passed 377 tests, lint, formatting and build.
+
+A separate temporary tree combined the selection attribution, sealed evaluator, decision preparation and adaptive review changes. It passed 257 signal, 176 backtest, 71 API and four TimescaleDB integration tests with zero skipped. The frontend passed 381 tests and a production build. The study passed eleven Python tests and the disposable PostgreSQL fixture. These are software checks. They do not establish profitable performance.
