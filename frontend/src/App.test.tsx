@@ -917,7 +917,7 @@ describe('App', () => {
     fireEvent.change(await screen.findByLabelText('Search decisions'), {
       target: { value: 'unmatched-query' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }))
     expect(screen.getByLabelText('Search decisions')).toHaveValue('')
     // in the list card and in the panel
     expect(
@@ -935,7 +935,9 @@ describe('App', () => {
     // stop in the plain plan, the Details table and the stop step
     expect(await screen.findAllByText('66,500.5')).toHaveLength(3)
     expect(screen.getByText('10 contracts')).toBeInTheDocument()
-    expect(screen.getByText('Paper trade: Stopped · -1R')).toBeInTheDocument()
+    expect(
+      screen.getByText('If followed exactly (practice tracker): Stopped · -1R'),
+    ).toBeInTheDocument()
     expect(screen.getByText('Target 1 reached')).toBeInTheDocument()
     expect(screen.getByText('rebuilt from candles')).toBeInTheDocument()
   })

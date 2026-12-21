@@ -13,6 +13,18 @@ import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
 import { assetName, plainHeadline, plainResult, RESULT_TONE_CLASS } from '../lib/decisions'
 import { formatAge, formatPriceToTick } from '../lib/format'
+import {
+  distinct,
+  filterDecisions,
+  NO_FILTERS,
+  NO_TRADE_KIND_LABEL,
+  noTradeKind,
+  type InsightFilters,
+  type NoTradeKind,
+} from '../lib/decisionFilters'
+
+/** Classes shared by the filter drop-downs. */
+const SELECT_CLASS = 'rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-sm'
 
 /** List filter tabs. Whether the autopilot took or blocked a signal is on the Autopilot page. */
 const TABS: { label: string; outcome?: DecisionOutcome }[] = [
@@ -28,6 +40,9 @@ const TABS: { label: string; outcome?: DecisionOutcome }[] = [
  * technical detail lives behind "Details" in the panel (ADR-0020). Read only; approve and reject arrive with the
  * optional approval mode in Phase 4. The list refreshes every minute until decision events are
  * pushed over SSE.
+ *
+ * R18 (U06) adds filters for side, candle size, the kind of no-trade (technical problem, AI chose
+ * not to trade, stopped by a rule) and the exact reason, built from the reads that are loaded.
  */
 export function InsightsPage() {
   const [tab, setTab] = useState(0)
@@ -45,9 +60,10 @@ export function InsightsPage() {
   const [slowest, setSlowest] = useState(false)
   const list = decisions.data ?? []
   const [search, setSearch] = useState('')
+  const [filters, setFilters] = useState<InsightFilters>(NO_FILTERS)
   const term = search.trim().toLowerCase()
   const ordered = orderDecisions(
-    list.filter((d) =>
+    filterDecisions(list, filters).filter((d) =>
       [
         d.symbol,
         assetName(d.symbol),
@@ -95,8 +111,14 @@ export function InsightsPage() {
       {list.length > 0 && ordered.length === 0 && (
         <p role="status">
           No matching reads.{' '}
-          <button className="desk-link" onClick={() => setSearch('')}>
-            Clear search
+          <button
+            className="desk-link"
+            onClick={() => {
+              setSearch('')
+              setFilters(NO_FILTERS)
+            }}
+          >
+            Clear search and filters
           </button>
         </p>
       )}
@@ -132,6 +154,69 @@ export function InsightsPage() {
                 </option>
               ))}
             </select>
+          </div>
+
+          <div role="group" aria-label="More filters" className="flex flex-wrap gap-2">
+            <select
+              aria-label="Side"
+              value={filters.side}
+              onChange={(e) =>
+                setFilters({ ...filters, side: e.target.value as InsightFilters['side'] })
+              }
+              className={SELECT_CLASS}
+            >
+              <option value="">Buy or sell</option>
+              <option value="LONG">Buy only</option>
+              <option value="SHORT">Sell only</option>
+            </select>
+            <select
+              aria-label="Candle size"
+              value={filters.timeframe}
+              onChange={(e) => setFilters({ ...filters, timeframe: e.target.value })}
+              className={SELECT_CLASS}
+            >
+              <option value="">Any candle size</option>
+              {distinct(list, (d) => d.timeframe).map((tf) => (
+                <option key={tf} value={tf}>
+                  {tf}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Why no trade"
+              value={filters.kind}
+              onChange={(e) =>
+                setFilters({ ...filters, kind: e.target.value as '' | NoTradeKind, reason: '' })
+              }
+              className={SELECT_CLASS}
+            >
+              <option value="">Any reason</option>
+              {(Object.keys(NO_TRADE_KIND_LABEL) as NoTradeKind[]).map((k) => (
+                <option key={k} value={k}>
+                  {NO_TRADE_KIND_LABEL[k]}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Exact reason"
+              value={filters.reason}
+              onChange={(e) => setFilters({ ...filters, reason: e.target.value })}
+              className={SELECT_CLASS}
+            >
+              <option value="">Any exact reason</option>
+              {distinct(list, (d) => d.skipReason)
+                .filter((r) => !filters.kind || noTradeKind(r) === filters.kind)
+                .map((r) => (
+                  <option key={r} value={r}>
+                    {r.replaceAll('_', ' ').toLowerCase()}
+                  </option>
+                ))}
+            </select>
+            {filters !== NO_FILTERS && (
+              <button type="button" className="desk-link" onClick={() => setFilters(NO_FILTERS)}>
+                Clear filters
+              </button>
+            )}
           </div>
 
           {decisions.isSuccess && list.length > 0 && (
@@ -173,6 +258,11 @@ export function InsightsPage() {
                       <span className="text-xs text-slate-500">{formatAge(d.decidedAt, now)}</span>
                     </div>
                     <p className="mt-1 text-sm text-slate-200">{plainHeadline(d, price)}</p>
+                    {noTradeKind(d.skipReason) === 'TECHNICAL' && (
+                      <p className="mt-1 text-xs text-amber-300">
+                        Technical problem, not the AI saying no
+                      </p>
+                    )}
                     {duration != null && (
                       <p className="mt-1 text-xs text-cyan-300 tabular-nums">
                         AI call · {durationText(duration)}
