@@ -4,6 +4,9 @@ import {
   changeEffect,
   recoveryLine,
   configuredValue,
+  configuredValues,
+  hasEdits,
+  settingsVersion,
   formatClock,
   goodDayLine,
   lossToday,
@@ -164,5 +167,20 @@ describe('recoveryLine (ADR-0110)', () => {
     expect(line?.recovering).toBe(true)
     expect(line?.text).toContain('7.69% below its best ($10400.00)')
     expect(line?.text).toContain('risk half (1.5% each) until it is back to $10000.00')
+  })
+})
+
+describe('form start and changes elsewhere (U10)', () => {
+  it('fingerprints values in force and waiting changes', () => {
+    const waiting = { ...TRADES, pendingValue: '6', pendingAppliesAt: '2026-12-22T18:30:00Z' }
+    expect(settingsVersion([TRADES])).not.toBe(settingsVersion([waiting]))
+    expect(settingsVersion([TRADES])).toBe(settingsVersion([{ ...TRADES }]))
+    expect(configuredValues([waiting])).toEqual({ maxTradesPerDay: '6' })
+  })
+
+  it('counts only real edits, comparing numbers as numbers', () => {
+    expect(hasEdits({ a: '3.0' }, { a: '3' })).toBe(false)
+    expect(hasEdits({ a: '2' }, { a: '3' })).toBe(true)
+    expect(hasEdits({ a: '' }, { a: '3' })).toBe(true)
   })
 })
