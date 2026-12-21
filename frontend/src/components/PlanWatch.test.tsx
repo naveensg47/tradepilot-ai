@@ -1,3 +1,4 @@
+import { prepareEntry } from '../lib/entryPreparation'
 import { planEconomics } from '../lib/planEconomics'
 import { planPath } from '../lib/planPath'
 import { MemoryRouter } from 'react-router'
@@ -312,4 +313,66 @@ it('keeps decimal floor equality and distinguishes zero stressed room', () => {
   const observation = { message: 'watch', distancePct: 1 }
   expect(planEconomics(plan, observation)).toMatchObject({ belowFloor: false, stressed: 0 })
   expect(planEconomics({ ...plan, target1: '100.01' }, observation)?.belowFloor).toBe(true)
+})
+
+it('prepares a short retest without confusing approach and execution direction', () => {
+  const prices = live()
+  const quote = prices.book.XAUTUSD.ticker
+  const now = Date.parse(time)
+  Object.assign(quote, { bestBid: '4032', bestAsk: '4033' })
+  const armed = {
+    ...trade,
+    createdAt: new Date(now - 120000).toISOString(),
+    expiresAt: new Date(now + 600000).toISOString(),
+  }
+  const p = prepareEntry(armed, prices, now)
+  expect(p?.observed).toBeCloseTo(1.5)
+  expect(p?.pace).toBeCloseTo(0.2)
+  expect(p?.score).toBeCloseTo(2.5 / 11.5)
+  render(
+    <MemoryRouter>
+      <OpportunityQueue plans={[armed]} live={prices} instruments={{}} updatedAt={Date.now()} />
+    </MemoryRouter>,
+  )
+  fireEvent.change(screen.getByLabelText('Sort waiting plans'), { target: { value: 'prepare' } })
+  expect(screen.getByText(/Stress scenario · 0.22 R/)).toBeVisible()
+  expect(prepareEntry(armed, prices, now + 16000)).toBeNull()
+  Object.assign(quote, { bestAsk: '4035' })
+  expect(prepareEntry(armed, prices, now)?.reason).toBe('Beyond chase limit')
+  Object.assign(quote, { bestAsk: '4031' })
+  expect(prepareEntry(armed, prices, now)?.score).toBeNull()
+})
+it('uses the configured BTC floor and cost rather than a fixed target', () => {
+  const prices = live('99990')
+  prices.book = {
+    BTCUSD: {
+      ...prices.book.XAUTUSD,
+      ticker: {
+        ...prices.book.XAUTUSD.ticker,
+        symbol: 'BTCUSD',
+        bestAsk: '99995',
+        bestBid: '99985',
+      },
+    },
+  }
+  const plan = {
+    ...trade,
+    symbol: 'BTCUSD',
+    direction: 'LONG' as const,
+    triggerPrice: '100000',
+    target1: '100205',
+    stopPrice: '99900',
+    context: {
+      ...trade.context!,
+      chaseBoundary: '100060',
+      priceAtArming: '99950',
+      targetFloor: '200',
+      costPoints: '20',
+    },
+  }
+  expect(prepareEntry(plan, prices, Date.parse(time))?.reason).toBe('Below target floor')
+  plan.context.targetFloor = '195'
+  expect(prepareEntry(plan, prices, Date.parse(time))?.score).toBeCloseTo(165 / 140)
+  plan.context.costPoints = '130'
+  expect(prepareEntry(plan, prices, Date.parse(time))?.reason).toBe('Costs consume reward')
 })

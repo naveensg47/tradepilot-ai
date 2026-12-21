@@ -4,6 +4,10 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
+## In progress · P through R
+
+ChatGPT · backend/decision-preparation · P–R concurrent analysis, provider rejection diagnostics, decision timing and entry preparation · no ADR or migration · open (PR #248).
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and

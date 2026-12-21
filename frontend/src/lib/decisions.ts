@@ -103,6 +103,15 @@ export function plainHeadline(d: DecisionSummary, price: (value: string | null) 
  */
 export function skipLabel(d: Pick<DecisionSummary, 'skipReason' | 'headline'>): string {
   if (d.skipReason === 'AI_UNAVAILABLE') {
+    if (d.headline?.startsWith('AI_ERROR: Claude API error 400')) {
+      const hint = d.headline.match(
+        /^AI_ERROR: Claude API error 400 [(](billing|output schema|input length|model|token limit)[)]$/,
+      )?.[1]
+      return (
+        'The provider rejected the AI request (HTTP 400). ' +
+        (hint ? 'Check ' + hint + '.' : 'No market verdict was returned.')
+      )
+    }
     if (d.headline?.startsWith('AI_BUDGET_EXHAUSTED')) {
       return 'The daily AI budget was used up, so no trade was considered.'
     }
