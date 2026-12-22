@@ -34,8 +34,8 @@ class PerformanceByGroupIT {
   @Test
   void readsTheMarketKindOfTheDecidingReadAndKeepsTradesWithout() {
     UUID user = user();
-    decision(9881, "TRENDING_UP", 90);
-    decision(9882, null, 75);
+    decision(9881, "TRENDING_UP");
+    decision(9882, null);
     trade(check(9881, user), 9881, user, "LONG", "12.5");
     trade(check(9882, user), 9882, user, "SHORT", "-4");
 
@@ -60,16 +60,18 @@ class PerformanceByGroupIT {
     return id;
   }
 
-  /** A stored 15m read an hour ago, with the market kind the classifier gave it (or none). */
-  private void decision(long id, String regime, int minutesAgo) {
+  /**
+   * A stored 15m read over an hour ago, with the market kind the classifier gave it (or none). Each
+   * id gets its own candle: a market has one read per candle.
+   */
+  private void decision(long id, String regime) {
     jdbc.sql(
             "INSERT INTO analysis_run (id, symbol, timeframe, candle_open_time, decided_at,"
                 + " close_price, outcome, regime) VALUES (:id, :symbol, '15m',"
-                + " now() - make_interval(mins => :age),"
-                + " now() - make_interval(mins => :age - 15), 100, 'SIGNAL', :regime)")
+                + " date_trunc('second', now()) - make_interval(mins => 75 + 15 * CAST(:id % 10 AS int)),"
+                + " date_trunc('second', now()) - make_interval(mins => 60 + 15 * CAST(:id % 10 AS int)), 100, 'SIGNAL', :regime)")
         .param("id", id)
         .param("symbol", SYMBOL)
-        .param("age", minutesAgo)
         .param("regime", regime)
         .update();
   }
@@ -94,7 +96,7 @@ class PerformanceByGroupIT {
                 + " stop_price, take_profit_price, risk_pct, entry_expires_at, created_at,"
                 + " updated_at, opened_at, closed_at, exit_reason, pnl, fees) VALUES (:c, :d, :u,"
                 + " :symbol, :side, 'CLOSED', :coid, 1, 1, 100, :stop, :tp, 1, now(), now(),"
-                + " now(), now() - interval '30 min', now() - (9890 - :d) * interval '1 minute',"
+                + " now(), now() - interval '30 min', now() - make_interval(mins => 9890 - CAST(:d AS int)),"
                 + " 'MANUAL', CAST(:pnl AS numeric), 0.1)")
         .param("c", check)
         .param("d", decision)
