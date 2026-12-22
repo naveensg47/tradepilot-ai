@@ -150,6 +150,10 @@ class ForwardEvidenceIT {
     assertThat(report.timing().getFirst().decisionFill()).isZero();
     assertThat(report.timing().getFirst().paperClosed()).isOne();
     assertThat(reports.report(UUID.randomUUID(), "FWIT", 7).timing()).isEmpty();
+    db.sql("UPDATE signal SET closed_at=activated_at-interval '1 second' WHERE analysis_run_id=?")
+        .param(id)
+        .update();
+    assertThat(reports.report(owner, "FWIT", 7).timing().getFirst().paperClosed()).isZero();
     assertThat(report.shadow().legacy()).isOne();
     assertThat(report.shadow().paper().eligible()).isZero();
     db.sql(

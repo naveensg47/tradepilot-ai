@@ -9,6 +9,7 @@ import java.time.Instant;
  * The parts of a stored AI signal that the target check replays.
  *
  * @param timeframe candle size the signal was made on
+ * @param holdFrame chart for the holding limit, independent of the entry window
  * @param candleOpenTime open time of the candle whose close produced it
  * @param direction long or short
  * @param entry limit entry price
@@ -17,6 +18,7 @@ import java.time.Instant;
  */
 public record PastSignal(
     Timeframe timeframe,
+    Timeframe holdFrame,
     Instant candleOpenTime,
     Direction direction,
     BigDecimal entry,

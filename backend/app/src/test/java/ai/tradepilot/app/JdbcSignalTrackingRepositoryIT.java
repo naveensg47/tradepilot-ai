@@ -76,8 +76,52 @@ class JdbcSignalTrackingRepositoryIT {
     assertThat(tracking.findOpen()).noneMatch(s -> s.decisionId() == stored.id());
   }
 
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void typedEntriesKeepTheirReadClockAndUseTheStoredHoldClockAfterRestart() {
+    for (var style : ai.tradepilot.common.domain.TradingStyle.values()) {
+      var frame =
+          switch (style) {
+            case SCALP -> Timeframe.M5;
+            case INTRADAY -> Timeframe.M15;
+            case SWING -> Timeframe.H1;
+          };
+      var stored = decisions.save(signal(style, frame));
+      var settings = new TrackerSettings(1, 12);
+      var fresh = TrackedSignal.of(stored);
+      var reloaded =
+          tracking.findOpen().stream()
+              .filter(s -> s.decisionId() == stored.id())
+              .findFirst()
+              .orElseThrow();
+      for (var s : java.util.List.of(fresh, reloaded)) {
+        assertThat(s.entryDeadline(settings)).isEqualTo(stored.candleOpenTime().plusSeconds(600));
+        var active =
+            PaperTradeRules.onPrice(
+                    s, bd("96000"), s.signalTime().plusSeconds(60), PriceSource.LIVE, settings)
+                .signal();
+        assertThat(active.timeStop(settings))
+            .isEqualTo(s.signalTime().plus(frame.duration().multipliedBy(12)));
+        var after =
+            PaperTradeRules.onPrice(
+                    active,
+                    bd("96001"),
+                    s.signalTime().plusSeconds(3601),
+                    PriceSource.LIVE,
+                    settings)
+                .signal();
+        assertThat(after.tracking().status())
+            .isEqualTo(frame == Timeframe.M5 ? SignalStatus.TIMED_OUT : SignalStatus.ACTIVE);
+      }
+    }
+  }
+
   /** A long signal: entry 96000, stop 95400, targets 96600/97200/97800. */
   private static Decision signal() {
+    return signal(null, null);
+  }
+
+  private static Decision signal(ai.tradepilot.common.domain.TradingStyle style, Timeframe frame) {
     TradeSignal plan =
         new TradeSignal(
             Direction.LONG,
@@ -96,12 +140,16 @@ class JdbcSignalTrackingRepositoryIT {
             bd("10000"),
             SignalTracking.created(),
             null);
+    if (style != null)
+      plan =
+          plan.withHorizon(new ai.tradepilot.signal.decision.TradeHorizon(style, frame, bd("15")));
+    Instant at = style == null ? OPEN : OPEN.plusSeconds((style.ordinal() + 1) * 300L);
     return new Decision(
         null,
         "BTCUSD",
-        Timeframe.H1,
-        OPEN,
-        OPEN.plusSeconds(3605),
+        style == null ? Timeframe.H1 : Timeframe.M5,
+        at,
+        at.plusSeconds(style == null ? 3605 : 305),
         bd("96010"),
         null,
         null,

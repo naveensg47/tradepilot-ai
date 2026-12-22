@@ -1084,6 +1084,8 @@ describe('App', () => {
 
     await user.click(within(tabs).getByRole('tab', { name: 'Intraday 0' }))
     expect(screen.getByText(/No intraday trades in the last 50 yet/)).toBeInTheDocument()
+    expect(screen.getByText('Bitcoin · 4 contracts')).toBeVisible()
+    expect(screen.queryByText(/No exchange trades recorded/)).toBeNull()
   })
 
   it('shows the trade manager plan and closes a trade after one confirming click', async () => {

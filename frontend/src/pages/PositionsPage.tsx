@@ -98,12 +98,12 @@ function TradesSection() {
   const every = trades.data ?? []
   // Scalp, intraday and swing trades apart (ADR-0114); "All" keeps the old view.
   const all = tradesOfType(every, type)
-  const running = all.filter((t) => RUNNING.has(t.status))
+  const running = every.filter((t) => RUNNING.has(t.status))
   const finished = all.filter((t) => !RUNNING.has(t.status))
   return (
     <section aria-label="Trades by the autopilot" className="space-y-4">
       {trades.error && <p className="text-rose-300">Could not load the trades.</p>}
-      {trades.isSuccess && all.length === 0 && (
+      {trades.isSuccess && every.length === 0 && (
         <p className="text-sm text-slate-400">
           No exchange trades recorded.{' '}
           <Link to="/autopilot" className="text-sky-300 hover:underline">
@@ -121,6 +121,12 @@ function TradesSection() {
         </p>
       )}
       {all.length > 0 && <Totals trades={all} running={running.length} />}
+      {type !== 'ALL' && running.length > 0 && (
+        <p className="text-xs text-amber-200">
+          Running orders and positions remain visible across all trade types. The filter applies to
+          results and history.
+        </p>
+      )}
       {running.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">Running now</h2>
@@ -239,7 +245,12 @@ function Totals({ trades, running }: { trades: readonly Trade[]; running: number
       hint: s.count > 0 ? `${Math.round((s.wins / s.count) * 100)}% won` : 'no closed trades yet',
     },
     { label: 'Fees paid', value: formatUsd(s.fees), tone: '', hint: 'to Delta' },
-    { label: 'Running now', value: String(running), tone: '', hint: 'open or waiting for entry' },
+    {
+      label: 'Running now',
+      value: String(running),
+      tone: '',
+      hint: 'all types, including pending orders',
+    },
   ]
   return (
     <dl className="surface metric-strip grid grid-cols-2 lg:grid-cols-4">

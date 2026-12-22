@@ -113,7 +113,11 @@ public final class PaperTradeRules {
       TrackerSettings settings,
       List<SignalEvent> events) {
     SignalTracking t = signal.tracking();
-    if (!t.status().isOpen() || at.isBefore(signal.signalTime())) {
+    // Restart catch-up can include the candle containing the last recorded event.
+    if (!t.status().isOpen()
+        || at.isBefore(signal.signalTime())
+        || at.isBefore(signal.checkedUntil())
+        || (t.activatedAt() != null && at.isBefore(t.activatedAt()))) {
       return signal;
     }
     if (t.status() == SignalStatus.NEW) {

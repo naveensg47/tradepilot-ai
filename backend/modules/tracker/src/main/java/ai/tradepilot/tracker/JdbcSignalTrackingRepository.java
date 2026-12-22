@@ -29,7 +29,7 @@ public class JdbcSignalTrackingRepository implements SignalTrackingRepository {
 
   private static final String SELECT_OPEN =
       """
-      SELECT s.analysis_run_id, s.symbol, s.timeframe, r.candle_open_time, s.direction,
+      SELECT s.analysis_run_id, s.symbol, s.timeframe, COALESCE(s.style_timeframe,s.timeframe) AS hold_frame, r.candle_open_time, s.direction,
         s.entry_price, s.stop_price, s.target1_price, s.target2_price, s.target3_price,
         s.risk_per_unit, s.reward_to_risk, s.opposing_level, s.status, s.best_target,
         s.activated_at, s.max_favourable_r, s.max_adverse_r,
@@ -148,6 +148,7 @@ public class JdbcSignalTrackingRepository implements SignalTrackingRepository {
         rs.getLong("analysis_run_id"),
         rs.getString("symbol"),
         Timeframe.fromCode(rs.getString("timeframe")),
+        Timeframe.fromCode(rs.getString("hold_frame")),
         instant(rs, "candle_open_time"),
         Direction.valueOf(rs.getString("direction")),
         levels,

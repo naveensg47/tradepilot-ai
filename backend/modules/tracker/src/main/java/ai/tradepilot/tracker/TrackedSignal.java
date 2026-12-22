@@ -16,6 +16,7 @@ import java.util.Objects;
  * @param decisionId id of the decision ({@code analysis_run.id}) that created the signal
  * @param symbol instrument
  * @param timeframe candle size of the decision
+ * @param holdFrame chart for the holding limit, independent of the entry window
  * @param candleOpenTime open time of the candle the decision was about
  * @param direction long or short
  * @param levels entry, stop, targets and risk per unit
@@ -26,6 +27,7 @@ public record TrackedSignal(
     long decisionId,
     String symbol,
     Timeframe timeframe,
+    Timeframe holdFrame,
     Instant candleOpenTime,
     Direction direction,
     TradeLevels levels,
@@ -36,6 +38,7 @@ public record TrackedSignal(
   public TrackedSignal {
     Objects.requireNonNull(symbol, "symbol");
     Objects.requireNonNull(timeframe, "timeframe");
+    Objects.requireNonNull(holdFrame, "holdFrame");
     Objects.requireNonNull(candleOpenTime, "candleOpenTime");
     Objects.requireNonNull(direction, "direction");
     Objects.requireNonNull(levels, "levels");
@@ -54,6 +57,7 @@ public record TrackedSignal(
         Objects.requireNonNull(decision.id(), "decision is not stored"),
         decision.symbol(),
         decision.timeframe(),
+        signal.horizon() == null ? decision.timeframe() : signal.horizon().timeframe(),
         decision.candleOpenTime(),
         signal.direction(),
         signal.levels(),
@@ -81,7 +85,7 @@ public record TrackedSignal(
    * @return when an active paper trade is closed at the last price
    */
   public Instant timeStop(TrackerSettings settings) {
-    return signalTime().plus(timeframe.duration().multipliedBy(settings.maxHoldBars()));
+    return signalTime().plus(holdFrame.duration().multipliedBy(settings.maxHoldBars()));
   }
 
   /**
@@ -94,6 +98,7 @@ public record TrackedSignal(
         decisionId,
         symbol,
         timeframe,
+        holdFrame,
         candleOpenTime,
         direction,
         levels,

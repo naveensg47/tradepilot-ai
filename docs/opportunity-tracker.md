@@ -331,3 +331,7 @@ Synthetic regression coverage includes embargo boundaries, hourly sampling, stre
 ## Provider reliability · ADR 0115
 
 Local validation and scoped rejection pauses are separate from market declines. Missing historical provider details cannot be reconstructed. The SDK loopback fixture used a dummy key. Analysis passed 64 tests and frontend check passed 383 tests and the production build. No provider generation, trading decision relaxation or exchange use.
+
+## Integrated check of #250–252
+
+Paper tracking and target maturity now respect the selected holding chart. Entry deadlines stay on the decision chart. Running orders remain visible across history filters. Keep selection on HOLD pending fresh typed outcomes and account paper evidence. No changes to order placement, risk or routing.

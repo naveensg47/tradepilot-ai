@@ -233,7 +233,7 @@ WITH sources AS (
  SELECT l.route,c.trading_mode,c.id,c.allowed,l.decided_at,c.checked_at,
  CASE WHEN c.allowed THEN min(coalesce(t.opened_at,s.activated_at)) END AS filled,
  bool_or(coalesce(t.status,s.status)='EXPIRED') expired,
- max(s.result_r) FILTER(WHERE c.allowed AND s.activated_at>=c.checked_at AND s.closed_at IS NOT NULL
+ max(s.result_r) FILTER(WHERE c.allowed AND s.activated_at>=c.checked_at AND s.closed_at BETWEEN s.activated_at AND ?
  AND s.status IN ('STOPPED','TARGET_HIT','TIMED_OUT')) paper_r,
  sum(t.pnl) FILTER(WHERE t.status='CLOSED') pnl
  FROM links l JOIN pre_trade_check c ON c.decision_id=l.decision_id
@@ -257,7 +257,7 @@ SELECT route,trading_mode,CASE WHEN NOT allowed THEN 'blocked' WHEN filled IS NU
  FILTER(WHERE filled>=checked_at AND checked_at>=decided_at) decision_fill_s
 FROM checks GROUP BY 1,2,3 ORDER BY 1,2,3;
 """)
-        .params(symbol, since, now, now, now, user, now)
+        .params(symbol, since, now, now, now, now, user, now)
         .query((r, i) ->
             new ForwardReport.Timing(
                 r.getString(1),

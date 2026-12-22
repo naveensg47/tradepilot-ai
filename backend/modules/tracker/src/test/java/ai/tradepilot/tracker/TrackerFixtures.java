@@ -29,6 +29,7 @@ final class TrackerFixtures {
         41,
         "BTCUSD",
         Timeframe.H1,
+        Timeframe.H1,
         CANDLE,
         Direction.LONG,
         new TradeLevels(
@@ -42,6 +43,7 @@ final class TrackerFixtures {
     return new TrackedSignal(
         42,
         "BTCUSD",
+        Timeframe.H1,
         Timeframe.H1,
         CANDLE,
         Direction.SHORT,

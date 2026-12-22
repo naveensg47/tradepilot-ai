@@ -83,6 +83,23 @@ class TargetCheckTest {
   }
 
   @Test
+  void fiveMinuteSwingIsStillImmatureAfterThreeHours() {
+    when(signals.find(eq("BTCUSD"), any(), any()))
+        .thenReturn(
+            List.of(
+                new PastSignal(
+                    Timeframe.M5,
+                    Timeframe.H1,
+                    NOW.minus(Duration.ofHours(3)),
+                    Direction.LONG,
+                    new BigDecimal("96000"),
+                    new BigDecimal("95000"),
+                    new BigDecimal("97000"))));
+
+    assertThat(check.run("BTCUSD", new BigDecimal("200")).signals().setups()).isZero();
+  }
+
+  @Test
   void realSignalsUseTheirOwnEntryAndStop() {
     Candle anchor = rising(Timeframe.H1, 24 * 40).get(24 * 30);
     BigDecimal entry = anchor.close();
@@ -90,6 +107,7 @@ class TargetCheckTest {
         .thenReturn(
             List.of(
                 new PastSignal(
+                    Timeframe.H1,
                     Timeframe.H1,
                     anchor.openTime(),
                     Direction.LONG,
