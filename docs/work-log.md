@@ -44,7 +44,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-yp6eez · The AI's plan drawn on the chart · ADR-0124, no migration · frontend only · open.
+Claude · claude/project-thread-yp6eez · The AI's plan drawn on the chart · ADR-0124, no migration · frontend only · open (PR #262).
 
 ## Done (newest first)
 
