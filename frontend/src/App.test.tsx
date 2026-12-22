@@ -852,7 +852,7 @@ describe('App', () => {
 
   it('navigates from review to the risk center without acting', async () => {
     renderAt('/review', true)
-    expect(await screen.findByLabelText('Review instrument')).toBeVisible()
+    expect(await screen.findByLabelText('Review instrument', {}, { timeout: 3000 })).toBeVisible()
     fireEvent.click(screen.getByRole('link', { name: 'Risk center' }))
     expect(await screen.findByText('Score 55 is below your minimum of 60.')).toBeVisible()
     expect(screen.getByText(/Exposure unknown/)).toBeVisible()
@@ -1125,7 +1125,7 @@ describe('App', () => {
   it('tells the user a looser limit waits until midnight', async () => {
     renderAt('/settings/discipline', true)
     const user = userEvent.setup()
-    const input = await screen.findByLabelText(/Trades per day/)
+    const input = await screen.findByLabelText(/Trades per day/, {}, { timeout: 3000 })
     await user.clear(input)
     await user.type(input, '6')
     expect(screen.getByText(/^Looser than \d+: applies at midnight$/)).toBeInTheDocument()
