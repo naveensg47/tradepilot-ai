@@ -278,6 +278,15 @@ tradepilot:
     pullback-room:
       timeframe: 15m
       atr-multiple: ${TRADEPILOT_PULLBACK_ROOM:1.25}
+    # Level judgement (ADR-0122): every AI read lists the next support and resistance with their
+    # history, state and room, plus how this market really behaved at levels over habit-days of 15m
+    # candles (counted again every habits-every). The AI answers with a call per level (turn back,
+    # break or fake break); calls are scored over score-days and shown to it. Facts only, no veto.
+    level-outlook:
+      enabled: ${TRADEPILOT_LEVEL_OUTLOOK:true}
+      habit-days: 60
+      habits-every: 6h
+      score-days: 7
     # Stop-hunt-proof stops (ADR-0060): the AI's stop moves past a recent swing low/high or a round
     # number it sits right at, by the larger of half the average wick and 0.1 average ranges, at most
     # one average range further. Used only when the trade still passes every price check.

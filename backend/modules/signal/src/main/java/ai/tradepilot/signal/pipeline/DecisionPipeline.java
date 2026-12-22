@@ -55,6 +55,7 @@ import ai.tradepilot.signal.decision.TradeSignal;
 import ai.tradepilot.signal.filter.BigPicture;
 import ai.tradepilot.signal.filter.EntryFilters;
 import ai.tradepilot.signal.flow.OrderFlowCheck;
+import ai.tradepilot.signal.levelcalls.LevelOutlookBrief;
 import ai.tradepilot.signal.priceaction.PriceActionAnalyst;
 import ai.tradepilot.signal.priceaction.PriceActionSnapshot;
 import ai.tradepilot.signal.style.StyleProfile;
@@ -158,6 +159,9 @@ public class DecisionPipeline {
 
   /** The AI's choice of scalp, intraday or swing (ADR-0114); {@code null} until Spring wires it. */
   private TypedPlanCheck typedPlans;
+
+  /** The level facts (ADR-0122); {@code null} until Spring wires them. */
+  private LevelOutlookBrief levelOutlook;
 
   /**
    * Without the entry filters (ADR-0033): for tests written before them.
@@ -428,6 +432,26 @@ public class DecisionPipeline {
   }
 
   /**
+   * Adds the level facts to every AI read (ADR-0122). A setter, because they are optional.
+   *
+   * @param outlook writes the levels ahead, this market's habits and the AI's own record
+   */
+  @Autowired(required = false)
+  public void useLevelOutlook(LevelOutlookBrief outlook) {
+    this.levelOutlook = outlook;
+  }
+
+  /** A chart read followed by the level facts for that close (ADR-0122), when there are any. */
+  private String withLevels(String chart, Candle closed) {
+    String levels =
+        levelOutlook == null
+            ? ""
+            : levelOutlook.describe(
+                closed.symbol(), closed.closeTime(), closed.close().doubleValue());
+    return levels.isBlank() ? chart : (chart == null ? "" : chart.strip() + "\n") + levels.strip();
+  }
+
+  /**
    * The live market inputs for the AI (ADR-0047) followed by the buyers vs sellers line (ADR-0079).
    *
    * @param symbol instrument
@@ -672,10 +696,12 @@ public class DecisionPipeline {
                 plan.levels().stop(),
                 plan.levels().target1(),
                 plan.levels().rewardToRisk()),
-            ownPlan
-                ? withBiggerCharts(
-                    chartRead == null ? "" : chartRead, aiLed.biggerCharts(symbol, closeTime))
-                : chartRead,
+            withLevels(
+                ownPlan
+                    ? withBiggerCharts(
+                        chartRead == null ? "" : chartRead, aiLed.biggerCharts(symbol, closeTime))
+                    : chartRead,
+                closed),
             ownPlan
                 ? brief(symbol, closed.close(), atr, profile, closeTime, closed.timeframe())
                 : null);
@@ -852,9 +878,11 @@ public class DecisionPipeline {
             recent,
             news,
             null,
-            withBiggerCharts(
-                draft.priceAction == null ? "" : draft.priceAction.describe(),
-                aiLed.biggerCharts(symbol, closeTime)),
+            withLevels(
+                withBiggerCharts(
+                    draft.priceAction == null ? "" : draft.priceAction.describe(),
+                    aiLed.biggerCharts(symbol, closeTime)),
+                draft.closed),
             brief(symbol, draft.closed.close(), atr, profile, closeTime, draft.closed.timeframe())
                 + (scan.isBlank() ? "" : "- code's own scan of this candle: " + scan + "\n"));
     request = request.withMarketInputs(marketInputs(symbol));
