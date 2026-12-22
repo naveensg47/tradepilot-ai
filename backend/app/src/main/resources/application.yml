@@ -253,6 +253,16 @@ tradepilot:
         close-time: "17:00"
         open-day: SUNDAY
         open-time: "18:00"
+    # Weekend gap prep (ADR-0120), only for markets listed under market-hours (gold). In the last
+    # hour before the real market's close (earlier on holiday weekends) no new trade opens on it, a
+    # losing or flat trade is closed and a winner's stop is tightened. Switch: Settings, Quiet
+    # markets. The holiday guard (ADR-0119) has no numbers: its dates are worked out by rule.
+    weekend-prep:
+      lead: 60m
+      # A winner is at least this share of its first risk (and its fees) in profit.
+      winner-from-r: 0.25
+      # Share of the open profit the winner's tighter stop keeps.
+      keep-share: 0.5
     # Gold weekend pause (ADR-0029): Delta's gold perpetual trades all weekend, real gold does not.
     market-hours:
       weekly:
@@ -539,6 +549,10 @@ tradepilot:
     # One entry at a time per account (ADR-0075): a new entry waits this long for the previous
     # entry's check and order to finish, then is skipped (its signal would be stale by then).
     entry-lock-wait: 30s
+    # Scalp to swing (ADR-0121): the final target of a scalp's last part once it runs on as a swing,
+    # in 1 hour ATRs beyond the price at target 2. Switch: Settings, Quiet markets.
+    swing-runner:
+      target-atr: 6
     # Trade manager (ADR-0026): runs each open trade to its exit. Stops only ever tighten.
     manager:
       enabled: true

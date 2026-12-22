@@ -39,6 +39,10 @@ import java.util.Objects;
  * @param exitReason why the manager is closing the trade, {@code null} when it is not
  * @param exitAttempts closing orders sent so far
  * @param updatedAt last change
+ * @param runnerSince when the last part of a scalp became a swing (ADR-0121), {@code null} when it
+ *     did not
+ * @param runnerTarget that swing's final target, replacing the trade's take-profit; {@code null}
+ *     when it is not a runner
  */
 public record TradeManagement(
     long tradeId,
@@ -60,7 +64,9 @@ public record TradeManagement(
     Instant pendingSince,
     ExitReason exitReason,
     int exitAttempts,
-    Instant updatedAt) {
+    Instant updatedAt,
+    Instant runnerSince,
+    BigDecimal runnerTarget) {
 
   /** Requires the plan. */
   public TradeManagement {
@@ -72,6 +78,118 @@ public record TradeManagement(
     Objects.requireNonNull(stopNow, "stopNow");
     Objects.requireNonNull(bestPrice, "bestPrice");
     Objects.requireNonNull(updatedAt, "updatedAt");
+  }
+
+  /**
+   * A trade that is not a runner, as every trade starts.
+   *
+   * @param tradeId the trade
+   * @param timeframe candle size of the signal
+   * @param target1 first target
+   * @param target2 second target, or {@code null}
+   * @param atr average true range of the signal candle
+   * @param plan which exit rules apply
+   * @param stage where the trade stands
+   * @param stopNow stop-loss now
+   * @param openContracts contracts still open
+   * @param bestPrice most favourable price seen since entry
+   * @param partialContracts contracts taken off so far
+   * @param target1HitAt when target 1 was reached, or {@code null}
+   * @param target2HitAt when target 2 was reached, or {@code null}
+   * @param timeStopAt time limit, or {@code null}
+   * @param pendingClientId order whose answer was lost, or {@code null}
+   * @param pendingKind what that order was for
+   * @param pendingSince when it was sent
+   * @param exitReason why the manager is closing the trade, or {@code null}
+   * @param exitAttempts closing orders sent so far
+   * @param updatedAt last change
+   */
+  public TradeManagement(
+      long tradeId,
+      Timeframe timeframe,
+      BigDecimal target1,
+      BigDecimal target2,
+      BigDecimal atr,
+      ExitPlan plan,
+      ManagementStage stage,
+      BigDecimal stopNow,
+      long openContracts,
+      BigDecimal bestPrice,
+      long partialContracts,
+      Instant target1HitAt,
+      Instant target2HitAt,
+      Instant timeStopAt,
+      String pendingClientId,
+      PendingKind pendingKind,
+      Instant pendingSince,
+      ExitReason exitReason,
+      int exitAttempts,
+      Instant updatedAt) {
+    this(
+        tradeId,
+        timeframe,
+        target1,
+        target2,
+        atr,
+        plan,
+        stage,
+        stopNow,
+        openContracts,
+        bestPrice,
+        partialContracts,
+        target1HitAt,
+        target2HitAt,
+        timeStopAt,
+        pendingClientId,
+        pendingKind,
+        pendingSince,
+        exitReason,
+        exitAttempts,
+        updatedAt,
+        null,
+        null);
+  }
+
+  /** Returns {@code true} when the last part of a scalp runs on as a swing (ADR-0121). */
+  public boolean runner() {
+    return runnerSince != null;
+  }
+
+  /**
+   * Returns a copy that runs on as a swing (ADR-0121): managed on a bigger chart, with a further
+   * final target. The stop stays where it is.
+   *
+   * @param frame the swing's chart
+   * @param frameAtr that chart's average true range
+   * @param target the new final target
+   * @param now when
+   * @return the copy, in stage {@code SECURED}
+   */
+  public TradeManagement asRunner(
+      Timeframe frame, BigDecimal frameAtr, BigDecimal target, Instant now) {
+    return new TradeManagement(
+        tradeId,
+        frame,
+        target1,
+        target2,
+        frameAtr,
+        plan,
+        ManagementStage.SECURED,
+        stopNow,
+        openContracts,
+        bestPrice,
+        partialContracts,
+        target1HitAt,
+        target2HitAt,
+        timeStopAt,
+        pendingClientId,
+        pendingKind,
+        pendingSince,
+        exitReason,
+        exitAttempts,
+        now,
+        now,
+        target);
   }
 
   /** Returns {@code true} while a manager order's answer is still unknown. */
@@ -121,7 +239,9 @@ public record TradeManagement(
         pendingSince,
         exitReason,
         exitAttempts,
-        at);
+        at,
+        runnerSince,
+        runnerTarget);
   }
 
   /**
@@ -152,7 +272,9 @@ public record TradeManagement(
         pendingSince,
         exitReason,
         exitAttempts,
-        now);
+        now,
+        runnerSince,
+        runnerTarget);
   }
 
   /**
@@ -184,7 +306,9 @@ public record TradeManagement(
         pendingSince,
         exitReason,
         exitAttempts,
-        now);
+        now,
+        runnerSince,
+        runnerTarget);
   }
 
   /**
@@ -215,7 +339,9 @@ public record TradeManagement(
         pendingSince,
         exitReason,
         exitAttempts,
-        now);
+        now,
+        runnerSince,
+        runnerTarget);
   }
 
   /**
@@ -245,7 +371,9 @@ public record TradeManagement(
         pendingSince,
         exitReason,
         exitAttempts,
-        at);
+        at,
+        runnerSince,
+        runnerTarget);
   }
 
   /**
@@ -276,7 +404,9 @@ public record TradeManagement(
         null,
         exitReason,
         exitAttempts,
-        now);
+        now,
+        runnerSince,
+        runnerTarget);
   }
 
   /**
@@ -308,7 +438,9 @@ public record TradeManagement(
         now,
         exitReason,
         exitAttempts,
-        now);
+        now,
+        runnerSince,
+        runnerTarget);
   }
 
   /**
@@ -338,7 +470,9 @@ public record TradeManagement(
         null,
         exitReason,
         exitAttempts,
-        now);
+        now,
+        runnerSince,
+        runnerTarget);
   }
 
   /**
@@ -369,7 +503,9 @@ public record TradeManagement(
         pendingSince,
         reason,
         exitAttempts + 1,
-        now);
+        now,
+        runnerSince,
+        runnerTarget);
   }
 
   /**
@@ -403,7 +539,9 @@ public record TradeManagement(
         null,
         null,
         exitAttempts,
-        now);
+        now,
+        runnerSince,
+        runnerTarget);
   }
 
   /**
@@ -433,6 +571,8 @@ public record TradeManagement(
         pendingSince,
         exitReason,
         0,
-        now);
+        now,
+        runnerSince,
+        runnerTarget);
   }
 }

@@ -6,7 +6,9 @@ import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
+import ai.tradepilot.common.domain.StopKind;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.common.exchange.ExchangeOwner;
 import ai.tradepilot.common.exchange.ExchangeRejectedException;
@@ -22,6 +24,8 @@ import ai.tradepilot.execution.trade.TradeStatus;
 import ai.tradepilot.marketdata.CandleClosedEvent;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
+import ai.tradepilot.signal.pipeline.WeekendPrep;
+import ai.tradepilot.signal.pipeline.WeekendPrepSettings;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -57,6 +61,11 @@ import org.springframework.stereotype.Service;
  *   <li><b>Target 2</b> (ADR-0041): bank a second part of what is left (half by default, always
  *       leaving at least one contract), lock the stop at target 1 or better, and from then on trail
  *       closer (1 ATR by default) toward target 3, the take-profit waiting on the exchange.
+ *   <li><b>Scalp to swing</b> (ADR-0121): when the 1 hour and 4 hour charts strongly agree at
+ *       target 2, the last part of a scalp is not locked in tightly but runs on as a swing, with
+ *       its stop trailing on the 1 hour chart and a further final target.
+ *   <li><b>Weekend gap</b> (ADR-0120): in the last hour before a market closes for the weekend
+ *       (gold only), a losing or flat trade is closed and a winner's stop is tightened.
  *   <li><b>Time stop</b>: close at market when target 1 has not come within a number of candles.
  *   <li><b>Early exit</b>: close at market when the AI's next signal on the instrument points the
  *       other way.
@@ -105,6 +114,15 @@ public class TradeManager {
   private final RealMarketFrame realMarket;
   private final TradingCosts costs;
 
+  /** When a market closes for the weekend, or {@code null} for no weekend prep (ADR-0120). */
+  private final WeekendPrep weekendPrep;
+
+  /** Decides whether a scalp runs on as a swing, or {@code null} for never (ADR-0121). */
+  private final SwingRunnerCheck runners;
+
+  /** The weekend each trade was already made ready for, by its market's last close. */
+  private final Map<Long, Instant> weekendReady = new ConcurrentHashMap<>();
+
   /** Newest closed candle per instrument and candle size, applied by the loop (trailing stop). */
   private final Map<String, Candle> closedCandles = new ConcurrentHashMap<>();
 
@@ -149,6 +167,8 @@ public class TradeManager {
   }
 
   /**
+   * A manager without weekend prep and scalp to swing, as before ADR-0120. For tests.
+   *
    * @param exchange the trading venue
    * @param trades trade store and audit log
    * @param plans the manager's state per trade
@@ -158,6 +178,32 @@ public class TradeManager {
    * @param owner the account allowed to act on the exchange key (ADR-0068)
    * @param realMarket the real market's price and each testnet trade's shift (ADR-0113)
    * @param costs fees, for the break-even stop (ADR-0113)
+   */
+  public TradeManager(
+      ExchangeGateway exchange,
+      TradeRepository trades,
+      TradeManagementRepository plans,
+      TradeLock lock,
+      TradeManagerSettings settings,
+      Clock clock,
+      ExchangeOwner owner,
+      RealMarketFrame realMarket,
+      TradingCosts costs) {
+    this(exchange, trades, plans, lock, settings, clock, owner, realMarket, costs, null, null);
+  }
+
+  /**
+   * @param exchange the trading venue
+   * @param trades trade store and audit log
+   * @param plans the manager's state per trade
+   * @param lock lock shared with reconciliation
+   * @param settings the rules' numbers
+   * @param clock time source
+   * @param owner the account allowed to act on the exchange key (ADR-0068)
+   * @param realMarket the real market's price and each testnet trade's shift (ADR-0113)
+   * @param costs fees, for the break-even stop (ADR-0113)
+   * @param weekendPrep when a market closes for the weekend (ADR-0120), or {@code null}
+   * @param runners decides whether a scalp runs on as a swing (ADR-0121), or {@code null}
    */
   @Autowired
   public TradeManager(
@@ -169,7 +215,11 @@ public class TradeManager {
       Clock clock,
       ExchangeOwner owner,
       RealMarketFrame realMarket,
-      TradingCosts costs) {
+      TradingCosts costs,
+      WeekendPrep weekendPrep,
+      SwingRunnerCheck runners) {
+    this.weekendPrep = weekendPrep;
+    this.runners = runners;
     this.realMarket = realMarket;
     this.costs = costs;
     this.owner = owner;
@@ -217,7 +267,12 @@ public class TradeManager {
   public void onSignalCreated(SignalCreatedEvent event) {
     Decision d = event.decision();
     if (d.signal() != null) {
-      newSignals.put(d.symbol(), new NewSignal(d.signal().direction(), d.decidedAt()));
+      newSignals.put(
+          d.symbol(),
+          new NewSignal(
+              d.signal().direction(),
+              d.decidedAt(),
+              d.signal().horizon() != null && d.signal().horizon().style() == TradingStyle.SCALP));
     }
   }
 
@@ -259,7 +314,9 @@ public class TradeManager {
     newSignals
         .entrySet()
         .removeIf(e -> open.stream().noneMatch(t -> t.symbol().equals(e.getKey())));
-    realMarket.retain(open.stream().map(ManagedTrade::id).toList());
+    List<Long> openIds = open.stream().map(ManagedTrade::id).toList();
+    realMarket.retain(openIds);
+    weekendReady.keySet().retainAll(openIds);
   }
 
   /**
@@ -329,6 +386,9 @@ public class TradeManager {
     if (realMarket.judgedOnRealMarket(t) && exitOnRealMarket(t, m, price)) {
       return;
     }
+    if (weekendPrep != null && prepareForWeekend(t, m, price, now)) {
+      return;
+    }
     if (m.plan().fixed()) {
       manageFixed(t, m, price, now);
       return;
@@ -337,7 +397,8 @@ public class TradeManager {
     if (signal != null
         && signal.direction() != dir
         && t.openedAt() != null
-        && signal.at().isAfter(t.openedAt())) {
+        && signal.at().isAfter(t.openedAt())
+        && !(m.runner() && signal.scalp())) {
       newSignals.remove(t.symbol());
       exit(t, m, ExitReason.EARLY_EXIT, "The AI now sees a setup in the other direction.");
       return;
@@ -396,16 +457,78 @@ public class TradeManager {
               .formatted(m.stopNow().toPlainString(), price.toPlainString()));
       return true;
     }
-    if (StopRules.reached(dir, price, t.takeProfitPrice())) {
+    BigDecimal finalTarget = m.runner() ? m.runnerTarget() : t.takeProfitPrice();
+    if (StopRules.reached(dir, price, finalTarget)) {
       exit(
           t,
           m,
           ExitReason.TAKE_PROFIT,
           "The real market reached the final target %s (at %s)."
-              .formatted(t.takeProfitPrice().toPlainString(), price.toPlainString()));
+              .formatted(finalTarget.toPlainString(), price.toPlainString()));
       return true;
     }
     return false;
+  }
+
+  /**
+   * Gets a trade ready for the weekend gap (ADR-0120), once per weekend, in the last hour before
+   * its market closes. The real gold market shuts from Friday to Sunday evening and can open far
+   * away, past any stop. A trade that is losing or flat then is closed; a winner stays open with a
+   * stop that keeps part of its profit. This is the only rule that closes a trade because of the
+   * clock (ADR-0116), and it never touches a market that trades through the weekend.
+   *
+   * @return {@code true} when a close or a new stop was sent and this pass is done
+   */
+  private boolean prepareForWeekend(
+      ManagedTrade t, TradeManagement m, BigDecimal price, Instant now) {
+    Optional<WeekendPrep.Weekend> weekend = weekendPrep.preparing(t.symbol(), now);
+    if (weekend.isEmpty() || weekend.get().close().equals(weekendReady.get(t.id()))) {
+      return false;
+    }
+    Direction dir = t.direction();
+    BigDecimal sign = BigDecimal.valueOf(dir.sign());
+    BigDecimal entry = t.entryPrice() != null ? t.entryPrice() : t.plannedEntry();
+    BigDecimal profit = price.subtract(entry).multiply(sign);
+    BigDecimal fees = costs.feePoints(t.symbol(), entry);
+    BigDecimal risk = entry.subtract(t.stopPrice()).abs();
+    WeekendPrepSettings numbers = weekendPrep.settings();
+    if (profit.compareTo(fees.max(risk.multiply(numbers.winnerFromR()))) < 0) {
+      weekendReady.put(t.id(), weekend.get().close());
+      exit(
+          t,
+          m,
+          ExitReason.WEEKEND_CLOSE,
+          "The market closes for the weekend soon and this trade is %s; it could open far away."
+              .formatted(profit.signum() < 0 ? "losing" : "flat"));
+      return true;
+    }
+    BigDecimal tick = tick(t.symbol());
+    BigDecimal stop =
+        StopRules.better(
+            dir,
+            StopRules.breakEven(dir, entry, BigDecimal.ZERO, fees, tick),
+            StopRules.toTick(
+                entry.add(profit.multiply(numbers.keepShare()).multiply(sign)),
+                tick,
+                dir == Direction.LONG ? RoundingMode.FLOOR : RoundingMode.CEILING));
+    if (!StopRules.tightens(dir, m.stopNow(), stop, tick)) {
+      weekendReady.put(t.id(), weekend.get().close());
+      log.info(
+          "Trade {} {}: stop {} is tight enough for the weekend", t.id(), t.symbol(), m.stopNow());
+      return false;
+    }
+    if (!StopRules.safeDistance(dir, price, stop, minGap(m))) {
+      log.debug("Trade {}: price {} too close to weekend stop {}; waiting", t.id(), price, stop);
+      return false;
+    }
+    // From here on the stop sits in profit, so a fill is a trailing stop, not a stop-loss.
+    ManagementStage stage =
+        m.stage() == ManagementStage.SECURED ? ManagementStage.SECURED : ManagementStage.TRAILING;
+    if (!moveStop(t, m, stop, stage, "Stop tightened for the weekend")) {
+      return false;
+    }
+    weekendReady.put(t.id(), weekend.get().close());
+    return true;
   }
 
   /**
@@ -522,6 +645,9 @@ public class TradeManager {
    * price, so the rest of the trade can no longer give back the first target's points.
    */
   private void lockProfit(ManagedTrade t, TradeManagement m, BigDecimal price) {
+    if (runAsSwing(t, m, price)) {
+      return;
+    }
     Direction dir = t.direction();
     BigDecimal tick = tick(t.symbol());
     BigDecimal lock =
@@ -542,6 +668,96 @@ public class TradeManager {
       return;
     }
     moveStop(t, m, stop, ManagementStage.SECURED, "Target 2: stop locked in profit");
+  }
+
+  /**
+   * Lets the last part of a scalp run on as a swing (ADR-0121) when the 1 hour and 4 hour charts
+   * strongly agree: the take-profit on the exchange moves further out, the trade is managed on the
+   * 1 hour chart from now on, and the stop stays where it is (at break-even or better) instead of
+   * being pulled up to target 1. Only when parts were already banked, so what runs on is the rest
+   * of a trade that has paid. When the exchange will not move the take-profit, nothing changes and
+   * the scalp keeps its own plan.
+   *
+   * @return {@code true} when the trade is a swing now
+   */
+  private boolean runAsSwing(ManagedTrade t, TradeManagement m, BigDecimal price) {
+    Direction dir = t.direction();
+    if (runners == null
+        || m.partialContracts() <= 0
+        || m.timeframe().duration().compareTo(Timeframe.M5.duration()) > 0
+        || m.stopNow().subtract(t.entryPrice()).signum() * dir.sign() <= 0) {
+      return false;
+    }
+    Instant now = clock.instant();
+    Optional<SwingRunnerCheck.Runner> found = runners.check(t.symbol(), dir, now);
+    if (found.isEmpty()) {
+      return false;
+    }
+    SwingRunnerCheck.Runner runner = found.get();
+    BigDecimal tick = tick(t.symbol());
+    BigDecimal target =
+        StopRules.better(
+            dir,
+            t.takeProfitPrice(),
+            StopRules.toTick(
+                price.add(runner.targetDistance().multiply(BigDecimal.valueOf(dir.sign()))),
+                tick,
+                dir == Direction.LONG ? RoundingMode.FLOOR : RoundingMode.CEILING));
+    if (!moveTakeProfit(t, target, tick)) {
+      return false;
+    }
+    plans.save(m.asRunner(SwingRunnerCheck.FRAME, runner.atr(), target, now));
+    trailedCandle.remove(t.id());
+    trades.appendEvent(
+        t.id(),
+        TradeEventType.SWING_RUNNER,
+        "The bigger charts agree (%s), so the last %d contracts run on as a swing: stop stays at %s and trails on the 1h chart, final target %s."
+            .formatted(
+                runner.why(),
+                m.openContracts(),
+                m.stopNow().toPlainString(),
+                target.toPlainString()),
+        now);
+    log.info(
+        "Trade {} {}: scalp runs on as a swing ({}), final target {} -> {}",
+        t.id(),
+        t.symbol(),
+        runner.why(),
+        t.takeProfitPrice(),
+        target);
+    return true;
+  }
+
+  /**
+   * Moves the take-profit on the exchange further out.
+   *
+   * @return {@code false} when there is none to move or the exchange refused
+   */
+  private boolean moveTakeProfit(ManagedTrade t, BigDecimal target, BigDecimal tick) {
+    Optional<ExchangeOrder> order =
+        exchange.getOpenOrders().stream()
+            .filter(o -> t.symbol().equals(o.symbol()) && o.stopKind() == StopKind.TAKE_PROFIT)
+            .findFirst();
+    if (order.isEmpty()) {
+      log.warn("Trade {} {}: no take-profit order on Delta to move", t.id(), t.symbol());
+      return false;
+    }
+    BigDecimal onExchange =
+        realMarket.judgedOnRealMarket(t)
+            ? realMarket.newOrderTarget(t.direction(), target, tick)
+            : target;
+    try {
+      exchange.editStopPrice(t.symbol(), order.get().exchangeOrderId(), onExchange);
+      return true;
+    } catch (ExchangeRejectedException e) {
+      log.warn(
+          "Trade {}: Delta refused to move the take-profit to {}: {} ({}); it stays a scalp",
+          t.id(),
+          target,
+          e.getMessage(),
+          e.errorCode());
+      return false;
+    }
   }
 
   /** Sends a partial exit at market; returns the state after the answer. */
@@ -631,7 +847,10 @@ public class TradeManager {
     Candle candle = closedCandles.get(key(t.symbol(), frame.code()));
     if (candle == null
         || t.openedAt() == null
-        || candle.openTime().plus(frame.duration()).isBefore(t.openedAt())
+        || candle
+            .openTime()
+            .plus(frame.duration())
+            .isBefore(m.runner() ? m.runnerSince() : t.openedAt())
         || candle.openTime().equals(trailedCandle.get(t.id()))) {
       return;
     }
@@ -646,7 +865,9 @@ public class TradeManager {
       plans.save(m);
     }
     BigDecimal tick = tick(t.symbol());
-    boolean secured = m.target2Reached();
+    // After target 2 the stop trails close, except for a scalp that runs on as a swing: that one
+    // keeps the wide trail of its 1 hour chart (ADR-0121).
+    boolean secured = m.target2Reached() && !m.runner();
     BigDecimal multiple =
         secured ? settings.securedTrailAtrMultiple() : settings.trailAtrMultiple();
     BigDecimal atrStop = StopRules.trailing(dir, best, m.atr(), multiple, tick);
@@ -686,7 +907,8 @@ public class TradeManager {
       log.debug("Trade {}: trailing stop {} too close to price {}", t.id(), stop, price);
       return;
     }
-    moveStop(t, m, stop, secured ? ManagementStage.SECURED : ManagementStage.TRAILING, what);
+    moveStop(
+        t, m, stop, m.target2Reached() ? ManagementStage.SECURED : ManagementStage.TRAILING, what);
   }
 
   /** The longer of two candle sizes. */
@@ -695,7 +917,7 @@ public class TradeManager {
   }
 
   /** Moves the stop-loss order on the exchange and records it. */
-  private void moveStop(
+  private boolean moveStop(
       ManagedTrade t, TradeManagement m, BigDecimal stop, ManagementStage stage, String what) {
     Optional<ExchangeOrder> stopOrder =
         exchange.getOpenOrders().stream()
@@ -703,7 +925,7 @@ public class TradeManager {
             .findFirst();
     if (stopOrder.isEmpty()) {
       log.warn("Trade {} {}: no stop-loss order on Delta to move", t.id(), t.symbol());
-      return;
+      return false;
     }
     // A trade judged on the real market keeps Delta's stop a little further out (ADR-0113); the
     // stop the loop watches is the one recorded below.
@@ -717,7 +939,7 @@ public class TradeManager {
           stop,
           e.getMessage(),
           e.errorCode());
-      return;
+      return false;
     }
     Instant now = clock.instant();
     plans.save(m.withStop(stop, stage, now));
@@ -727,6 +949,7 @@ public class TradeManager {
         "%s: %s to %s.".formatted(what, m.stopNow().toPlainString(), stop.toPlainString()),
         now);
     log.info("Trade {} {}: {} {} -> {}", t.id(), t.symbol(), what, m.stopNow(), stop);
+    return true;
   }
 
   /** Closes the remaining position at market. Saved first, so a lost answer is looked up. */
@@ -945,6 +1168,7 @@ public class TradeManager {
    *
    * @param direction its direction
    * @param at when it was decided
+   * @param scalp {@code true} when it is a scalp, too small to end a swing (ADR-0121)
    */
-  private record NewSignal(Direction direction, Instant at) {}
+  private record NewSignal(Direction direction, Instant at, boolean scalp) {}
 }

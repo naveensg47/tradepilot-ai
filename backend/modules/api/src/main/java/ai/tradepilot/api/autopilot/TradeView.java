@@ -170,6 +170,9 @@ public record TradeView(
    * @param timeStopAt closed at market then if target 1 has not been reached; null when time stops
    *     are off (ADR-0116)
    * @param exitReason why the manager is closing it, null when it is not
+   * @param runnerSince when the last part of a scalp became a swing (ADR-0121), null when it did
+   *     not
+   * @param runnerTarget that swing's final target, null when it is not one
    */
   public record PlanView(
       String exitPlan,
@@ -182,7 +185,9 @@ public record TradeView(
       Instant target1HitAt,
       Instant target2HitAt,
       Instant timeStopAt,
-      String exitReason) {
+      String exitReason,
+      Instant runnerSince,
+      String runnerTarget) {
 
     /** Builds the view from the manager's state. */
     static PlanView from(TradeManagement m) {
@@ -197,7 +202,9 @@ public record TradeView(
           m.target1HitAt(),
           m.target2HitAt(),
           m.timeStopAt(),
-          m.exitReason() == null ? null : m.exitReason().name());
+          m.exitReason() == null ? null : m.exitReason().name(),
+          m.runnerSince(),
+          m.runnerTarget() == null ? null : Decimals.text(m.runnerTarget()));
     }
   }
 }
