@@ -8,13 +8,17 @@ import { DeltaAccountCard } from '../components/DeltaAccountCard'
 import { TradingModeCard } from '../components/TradingModeCard'
 import { MorningReportCard } from '../components/MorningReportCard'
 import { OpeningBellCard } from '../components/OpeningBellCard'
+import { DateFilterBar } from '../components/DateFilterBar'
 import { ScorecardCard } from '../components/ScorecardCard'
 import { WhyNoTradesCard } from '../components/WhyNoTradesCard'
+import { holidayLine } from '../lib/quietMarkets'
 import { blockLabel } from '../lib/vetoes'
 import { ApiError } from '../api/http'
 import { ScoreBadge } from '../components/ScoreBadge'
 import { SectionHeader } from '../components/SectionHeader'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
+import { useDateFilter } from '../hooks/useDateFilter'
+import { whenText } from '../lib/dateFilter'
 import { useNow } from '../hooks/useNow'
 import { assetName, formatUsd } from '../lib/decisions'
 import {
@@ -123,6 +127,7 @@ function StatusHero({ status }: { status: AutopilotStatus }) {
           </ul>
         )}
         <GoodDayNote status={status} />
+        <HolidayNote status={status} />
         <RecoveryNote status={status} />
         {status.until && status.state !== 'KILLED' && (
           <p className="text-sm opacity-80">Until {formatClock(status.until, now)}</p>
@@ -201,6 +206,12 @@ function RecoveryNote({ status }: { status: AutopilotStatus }) {
       {line.text}
     </p>
   )
+}
+
+/** The holiday guard (ADR-0119): what changes today. Hidden on a normal day. */
+function HolidayNote({ status }: { status: AutopilotStatus }) {
+  const line = holidayLine(status.holiday)
+  return line && <p className="rounded bg-amber-500/10 p-2 text-sm text-amber-200">{line}</p>
 }
 
 /** Today's limits as ring gauges. */
@@ -312,9 +323,11 @@ function PricesChip({ status }: { status: AutopilotStatus }) {
 /** Every signal and whether the rules let it through. */
 function DecisionFeed() {
   const now = useNow(30_000)
+  const dates = useDateFilter('signals')
+  const limit = dates.active ? 200 : 50
   const checks = useQuery({
-    queryKey: ['autopilot', 'checks'],
-    queryFn: () => fetchPreTradeChecks(50),
+    queryKey: ['autopilot', 'checks', { limit, ...dates.range }],
+    queryFn: () => fetchPreTradeChecks(limit, dates.range),
     refetchInterval: 30_000,
   })
   return (
@@ -324,7 +337,19 @@ function DecisionFeed() {
         title="Signals and what the rules said"
         subtitle="Each trade idea, and whether your limits let it through"
       />
-      {checks.isSuccess && checks.data.length === 0 && (
+      <DateFilterBar label="Signal dates" state={dates} />
+      {checks.isPending && <p className="text-sm text-slate-400">Loading…</p>}
+      {checks.error && <p className="text-sm text-rose-300">Could not load the signals.</p>}
+      {dates.active && checks.isSuccess && (
+        <p className="text-xs text-slate-400">
+          {checks.data.length === 0
+            ? `No signals ${dates.phrase}.`
+            : checks.data.length >= limit
+              ? `The newest ${limit} signals ${dates.phrase}. Pick fewer days to see the rest.`
+              : `${checks.data.length} signal${checks.data.length === 1 ? '' : 's'} ${dates.phrase}.`}
+        </p>
+      )}
+      {!dates.active && checks.isSuccess && checks.data.length === 0 && (
         <p className="text-sm text-slate-400">
           No signals yet. When the AI finds a trade, you will see here whether your rules allowed
           it.
@@ -369,7 +394,7 @@ function CheckRow({ check, now }: { check: PreTradeCheck; now: number }) {
             : blockLabel(check.vetoes.map((v) => v.code))}
         </span>
         {check.taken && <SetupGradeBadge grade={check.setupGrade} riskPct={check.riskPct} />}
-        <span className="ml-auto text-xs text-slate-500">{formatAge(check.checkedAt, now)}</span>
+        <span className="ml-auto text-xs text-slate-500">{whenText(check.checkedAt, now)}</span>
       </div>
       {!check.taken && (
         <ul className="mt-1 list-disc pl-5 text-slate-400">

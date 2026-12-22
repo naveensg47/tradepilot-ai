@@ -1,23 +1,34 @@
 package ai.tradepilot.signal.pipeline;
 
+import ai.tradepilot.risk.quiet.HolidayCalendar;
+import ai.tradepilot.risk.quiet.HolidayStatus;
+import ai.tradepilot.risk.quiet.QuietMarkets;
 import ai.tradepilot.signal.pipeline.MarketHoursSettings.WeeklyClosure;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
  * Tells whether an instrument's underlying market is closed at a moment (ADR-0029, "gold weekend
- * pause"), and whether the trader's weekend pause for every instrument is running (ADR-0048).
+ * pause"), and whether the trader's weekend pause for every instrument is running (ADR-0048), a
+ * holiday pauses new trades (ADR-0119) or a market is about to close for the weekend (ADR-0120).
  */
 @Component
 public class MarketHours {
 
   private static final int MINUTES_PER_WEEK = 7 * 24 * 60;
+  private static final DateTimeFormatter CLOCK =
+      DateTimeFormatter.ofPattern("EEE d MMM HH:mm", Locale.ENGLISH);
 
   private final MarketHoursSettings settings;
   private final WeekendPause weekendPause;
+  private final WeekendPrep weekendPrep;
+  private final QuietMarkets quiet;
 
   /**
    * Weekly closures only, without the weekend pause (tests).
@@ -29,13 +40,31 @@ public class MarketHours {
   }
 
   /**
+   * Weekly closures and the weekend pause, without holidays or the weekend prep (tests).
+   *
    * @param settings weekly closures
    * @param weekendPause the trader's weekend pause for every instrument, or {@code null}
    */
-  @Autowired
   public MarketHours(MarketHoursSettings settings, WeekendPause weekendPause) {
+    this(settings, weekendPause, null, null);
+  }
+
+  /**
+   * @param settings weekly closures
+   * @param weekendPause the trader's weekend pause for every instrument, or {@code null}
+   * @param weekendPrep when a market's weekend starts, holidays included, or {@code null}
+   * @param quiet the holiday guard, or {@code null}
+   */
+  @Autowired
+  public MarketHours(
+      MarketHoursSettings settings,
+      WeekendPause weekendPause,
+      WeekendPrep weekendPrep,
+      QuietMarkets quiet) {
     this.settings = settings;
     this.weekendPause = weekendPause;
+    this.weekendPrep = weekendPrep;
+    this.quiet = quiet;
   }
 
   /**
@@ -52,13 +81,55 @@ public class MarketHours {
           "The real %s market is closed until %s %s (%s); no weekend trades"
               .formatted(symbol, c.openDay(), c.openTime(), c.zone()));
     }
+    Optional<String> longWeekend = longWeekend(symbol, at);
+    if (longWeekend.isPresent()) {
+      return longWeekend;
+    }
     if (weekendPause != null && inside(weekendPause.window(), at) && weekendPause.isOn()) {
       WeeklyClosure w = weekendPause.window();
       return Optional.of(
           "Weekend pause: no new trades until %s %s (%s); switch it off in Settings"
               .formatted(w.openDay(), w.openTime(), w.zone()));
     }
+    if (quiet != null) {
+      return quiet
+          .holidayAt(at)
+          .filter(HolidayStatus::pauses)
+          .map(h ->
+              "Holiday guard: no new trades on %s, until %s; change it in Settings"
+                  .formatted(h.name(), clock(h.endsAt(), HolidayCalendar.ZONE)));
+    }
     return Optional.empty();
+  }
+
+  /**
+   * A closure the weekly times do not know: the market shut early for a holiday weekend, or it is
+   * about to close and open trades are being made ready (ADR-0120), so a new one makes no sense.
+   */
+  private Optional<String> longWeekend(String symbol, Instant at) {
+    if (weekendPrep == null) {
+      return Optional.empty();
+    }
+    WeekendPrep.Weekend w = weekendPrep.weekend(symbol, at).orElse(null);
+    if (w == null) {
+      return Optional.empty();
+    }
+    ZoneId zone = settings.weekly().get(symbol).zone();
+    if (!at.isBefore(w.close())) {
+      return Optional.of(
+          "The real %s market is closed for a long weekend until %s; no new trades"
+              .formatted(symbol, clock(w.reopen(), zone)));
+    }
+    return weekendPrep
+        .preparing(symbol, at)
+        .map(x ->
+            "Getting ready for the weekend: the real %s market closes at %s; no new trades"
+                .formatted(symbol, clock(x.close(), zone)));
+  }
+
+  /** A moment in a market's own time, for example {@code Sun 27 Dec 18:00 (America/New_York)}. */
+  private static String clock(Instant at, ZoneId zone) {
+    return CLOCK.format(at.atZone(zone)) + " (" + zone + ")";
   }
 
   /** Whether a moment falls inside a weekly closure. */

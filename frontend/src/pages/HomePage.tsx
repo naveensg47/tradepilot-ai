@@ -34,7 +34,8 @@ import {
   winRateText,
 } from '../lib/scorecard'
 import { balanceView, openResult, pointsByMarket } from '../lib/home'
-import { tradeResult } from '../lib/trades'
+import { holidayLine } from '../lib/quietMarkets'
+import { finalTarget, tradeResult } from '../lib/trades'
 
 /** Statuses that count as "on now": waiting for the entry, or open. */
 const ACTIVE: ReadonlySet<Trade['status']> = new Set(['WAITING_FOR_ENTRY', 'OPEN'])
@@ -425,7 +426,7 @@ function OpenTradeRow({
       </span>
       <span className="font-mono text-xs text-slate-400 tabular-nums">
         Entry {fmt(t.entryPrice ?? t.plannedEntry)} · Now {fmt(price)} · Stop {fmt(stop)} · TP{' '}
-        {fmt(t.takeProfitPrice)}
+        {fmt(finalTarget(t))}
       </span>
       <span />
     </li>
@@ -472,6 +473,7 @@ function LimitsCard({ status }: { status: AutopilotStatus }) {
           {status.mode === 'EXCHANGE' ? 'Exchange' : 'Practice'}
         </span>
       </p>
+      <HolidayBanner status={status} />
       <RecoveryBanner status={status} />
       <ul className="mt-3 space-y-2.5 text-sm">
         {rows.map((r) => {
@@ -491,6 +493,23 @@ function LimitsCard({ status }: { status: AutopilotStatus }) {
         })}
       </ul>
     </Card>
+  )
+}
+
+/** The holiday guard (ADR-0119): why trades are smaller or paused today. Hidden otherwise. */
+function HolidayBanner({ status }: { status: AutopilotStatus }) {
+  const line = holidayLine(status.holiday)
+  if (!line) {
+    return null
+  }
+  return (
+    <p
+      role="status"
+      aria-label="Holiday"
+      className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-100"
+    >
+      {line}
+    </p>
   )
 }
 

@@ -1,5 +1,5 @@
 import type { Trade } from '../api/autopilotTypes'
-import { currentStop } from '../lib/trades'
+import { currentStop, finalTarget } from '../lib/trades'
 import { formatPriceToTick } from '../lib/format'
 import { positionDistances } from '../lib/positionQuote'
 
@@ -16,7 +16,7 @@ export function ExecutionStrip({
   const stop = currentStop(trade)
   const distances =
     open && trade.plan?.stage !== 'EXITING'
-      ? positionDistances(trade.direction, Number(stop), Number(trade.takeProfitPrice), last)
+      ? positionDistances(trade.direction, Number(stop), Number(finalTarget(trade)), last)
       : null
   const levels = [
     ['Filled contracts', trade.filledContracts + ' / ' + trade.contracts],
@@ -25,7 +25,7 @@ export function ExecutionStrip({
       formatPriceToTick(open ? trade.entryPrice : trade.plannedEntry, tick),
     ],
     ['Current stop', formatPriceToTick(stop, tick)],
-    ['Take-profit', formatPriceToTick(trade.takeProfitPrice, tick)],
+    ['Take-profit', formatPriceToTick(finalTarget(trade), tick)],
   ]
   return (
     <section

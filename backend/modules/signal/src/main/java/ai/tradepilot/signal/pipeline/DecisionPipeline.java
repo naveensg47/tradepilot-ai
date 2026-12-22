@@ -55,6 +55,7 @@ import ai.tradepilot.signal.decision.TradeSignal;
 import ai.tradepilot.signal.filter.BigPicture;
 import ai.tradepilot.signal.filter.EntryFilters;
 import ai.tradepilot.signal.flow.OrderFlowCheck;
+import ai.tradepilot.signal.levelcalls.LevelOutlookBrief;
 import ai.tradepilot.signal.priceaction.PriceActionAnalyst;
 import ai.tradepilot.signal.priceaction.PriceActionSnapshot;
 import ai.tradepilot.signal.style.StyleProfile;
@@ -158,6 +159,9 @@ public class DecisionPipeline {
 
   /** The AI's choice of scalp, intraday or swing (ADR-0114); {@code null} until Spring wires it. */
   private TypedPlanCheck typedPlans;
+
+  /** The level facts (ADR-0122); {@code null} until Spring wires them. */
+  private LevelOutlookBrief levelOutlook;
 
   /**
    * Without the entry filters (ADR-0033): for tests written before them.
@@ -428,6 +432,26 @@ public class DecisionPipeline {
   }
 
   /**
+   * Adds the level facts to every AI read (ADR-0122). A setter, because they are optional.
+   *
+   * @param outlook writes the levels ahead, this market's habits and the AI's own record
+   */
+  @Autowired(required = false)
+  public void useLevelOutlook(LevelOutlookBrief outlook) {
+    this.levelOutlook = outlook;
+  }
+
+  /** A chart read followed by the level facts for that close (ADR-0122), when there are any. */
+  private String withLevels(String chart, Candle closed) {
+    String levels =
+        levelOutlook == null
+            ? ""
+            : levelOutlook.describe(
+                closed.symbol(), closed.closeTime(), closed.close().doubleValue());
+    return levels.isBlank() ? chart : (chart == null ? "" : chart.strip() + "\n") + levels.strip();
+  }
+
+  /**
    * The live market inputs for the AI (ADR-0047) followed by the buyers vs sellers line (ADR-0079).
    *
    * @param symbol instrument
@@ -648,6 +672,11 @@ public class DecisionPipeline {
     MarketNews news = context.news(symbol);
     List<Candle> recent =
         history.subList(Math.max(0, history.size() - settings.recentCandles()), history.size());
+    // The AI may answer a code candidate with its own plan and trade type (ADR-0118), so it gets
+    // the same limits and bigger charts as on its own read.
+    boolean ownPlan = adopted.isEmpty() && plansCandidates(symbol);
+    double atr = draft.indicators.atr14();
+    String chartRead = draft.priceAction == null ? null : draft.priceAction.describe();
     SetupRequest request =
         new SetupRequest(
             symbol,
@@ -667,7 +696,15 @@ public class DecisionPipeline {
                 plan.levels().stop(),
                 plan.levels().target1(),
                 plan.levels().rewardToRisk()),
-            draft.priceAction == null ? null : draft.priceAction.describe());
+            withLevels(
+                ownPlan
+                    ? withBiggerCharts(
+                        chartRead == null ? "" : chartRead, aiLed.biggerCharts(symbol, closeTime))
+                    : chartRead,
+                closed),
+            ownPlan
+                ? brief(symbol, closed.close(), atr, profile, closeTime, closed.timeframe())
+                : null);
     request = request.withMarketInputs(marketInputs(symbol));
 
     JudgeResult result = judge.judge(request);
@@ -676,7 +713,70 @@ public class DecisionPipeline {
         history.size() > OI_PRICE_LOOKBACK
             ? history.get(history.size() - 1 - OI_PRICE_LOOKBACK).close()
             : null;
-    return Optional.of(record(evaluate(draft, result, candidate.rules()), news));
+    if (!ownPlan) {
+      return Optional.of(record(evaluate(draft, result, candidate.rules()), news));
+    }
+    Decision stored =
+        record(
+            evaluate(
+                draft,
+                result,
+                judgement ->
+                    confirmed(
+                        judgement,
+                        plan.direction(),
+                        candidate,
+                        closed,
+                        instrument,
+                        closeTime,
+                        atr)),
+            news);
+    armMap(stored, result, draft, atr);
+    return Optional.of(stored);
+  }
+
+  /** Whether the AI may plan the trade itself when it confirms a code candidate (ADR-0118). */
+  private boolean plansCandidates(String symbol) {
+    return aiLed != null
+        && aiLed.settings().covers(symbol)
+        && typedPlans != null
+        && typedPlans.enabled();
+  }
+
+  /**
+   * Checks a code candidate the AI answered (ADR-0118). When the AI agrees and gives its own stop,
+   * targets and trade type, that plan is traded, checked like any of its own reads. Before, it was
+   * thrown away and code's 5 minute scalp was traded instead. Without a plan of its own, code's
+   * plan is used and still meets the top-down scalp check.
+   */
+  private Evaluation confirmed(
+      SetupJudgement judgement,
+      Direction expected,
+      Candidate candidate,
+      Candle closed,
+      Instrument instrument,
+      Instant closeTime,
+      double atr) {
+    if (judgement.trade() && judgement.plan() != null && judgement.direction() == expected) {
+      return typedPlans.check(
+          judgement, closed.close(), instrument, closeTime, closed.timeframe(), atr);
+    }
+    return typedPlans.finishCodePlan(
+        candidate.rules().apply(judgement), closed.symbol(), closeTime, closed.timeframe(), atr);
+  }
+
+  /** Every answer updates the trade map: new ideas, cancels; the rest stay armed (ADR-0061). */
+  private void armMap(Decision stored, JudgeResult result, Draft draft, double atr) {
+    if (result instanceof JudgeResult.Judged j) {
+      aiLed.arm(
+          draft.closed.symbol(),
+          stored.id(),
+          j.judgement().readyTrades(),
+          j.judgement().cancelReadyTrades(),
+          atr,
+          draft.closed.close().doubleValue(),
+          stored.signal() == null ? null : stored.signal().direction());
+    }
   }
 
   /**
@@ -778,10 +878,12 @@ public class DecisionPipeline {
             recent,
             news,
             null,
-            withBiggerCharts(
-                draft.priceAction == null ? "" : draft.priceAction.describe(),
-                aiLed.biggerCharts(symbol, closeTime)),
-            brief(symbol, atr, profile, closeTime, draft.closed.timeframe())
+            withLevels(
+                withBiggerCharts(
+                    draft.priceAction == null ? "" : draft.priceAction.describe(),
+                    aiLed.biggerCharts(symbol, closeTime)),
+                draft.closed),
+            brief(symbol, draft.closed.close(), atr, profile, closeTime, draft.closed.timeframe())
                 + (scan.isBlank() ? "" : "- code's own scan of this candle: " + scan + "\n"));
     request = request.withMarketInputs(marketInputs(symbol));
     JudgeResult result = judge.judge(request);
@@ -808,17 +910,7 @@ public class DecisionPipeline {
                             draft.closed.timeframe(),
                             atr)),
             news);
-    if (result instanceof JudgeResult.Judged j) {
-      // Every answer updates the trade map: new ideas, cancels; the rest stay armed (ADR-0061).
-      aiLed.arm(
-          symbol,
-          stored.id(),
-          j.judgement().readyTrades(),
-          j.judgement().cancelReadyTrades(),
-          atr,
-          draft.closed.close().doubleValue(),
-          stored.signal() == null ? null : stored.signal().direction());
-    }
+    armMap(stored, result, draft, atr);
     return stored;
   }
 
@@ -827,7 +919,12 @@ public class DecisionPipeline {
    * (ADR-0114), else the instrument's style alone.
    */
   private String brief(
-      String symbol, double atr, StyleProfile profile, Instant closeTime, Timeframe readFrame) {
+      String symbol,
+      BigDecimal entry,
+      double atr,
+      StyleProfile profile,
+      Instant closeTime,
+      Timeframe readFrame) {
     if (typedPlans == null || !typedPlans.enabled()) {
       return aiLed.brief(symbol, atr, profile, closeTime);
     }
@@ -836,7 +933,7 @@ public class DecisionPipeline {
         offered.stream().anyMatch(l -> l.style() == TradingStyle.SCALP)
             ? typedPlans.scalpCharts(symbol, closeTime)
             : "";
-    return aiLed.brief(symbol, offered, closeTime) + scalpCharts;
+    return aiLed.brief(symbol, offered, closeTime, entry) + scalpCharts;
   }
 
   /** The entry chart's read followed by the bigger charts' reads (ADR-0039). */

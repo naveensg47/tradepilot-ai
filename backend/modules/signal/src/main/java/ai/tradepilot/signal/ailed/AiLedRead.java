@@ -5,6 +5,7 @@ import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
 import ai.tradepilot.analysis.judge.claude.DailyAiBudget;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.signal.afternews.AfterNews;
+import ai.tradepilot.signal.decision.StopFloor;
 import ai.tradepilot.signal.filter.BusyHoursSettings.Session;
 import ai.tradepilot.signal.openingbell.OpeningBell;
 import ai.tradepilot.signal.style.StyleProfile;
@@ -49,6 +50,7 @@ public class AiLedRead {
   private final MultiFrameView frames;
   private final ReadyTradeBook book;
   private final OpeningBell openingBell;
+  private StopFloor stopFloor = StopFloor.NONE;
   private final AfterNews afterNews;
 
   /**
@@ -419,6 +421,23 @@ public class AiLedRead {
    * @return the brief
    */
   public String brief(String symbol, List<TradeTypes.Limits> offered, Instant closeTime) {
+    return brief(symbol, offered, closeTime, null);
+  }
+
+  /**
+   * The brief with a stop range per trade type, where no stop is closer than a normal pullback and
+   * the trading costs allow (ADR-0118). A type whose usual widest stop is inside that floor gets
+   * the floor as its stop.
+   *
+   * @param symbol instrument symbol
+   * @param offered the trade types allowed now, with their limits
+   * @param closeTime close time of the candle read, or {@code null}
+   * @param entry the entry price, or {@code null} for no stop floor
+   * @return the brief
+   */
+  public String brief(
+      String symbol, List<TradeTypes.Limits> offered, Instant closeTime, BigDecimal entry) {
+    double room = entry == null ? 0 : stopFloor.minStopPoints(symbol, entry).doubleValue();
     StringBuilder text = new StringBuilder(512);
     openers(text, symbol, closeTime);
     text.append(
@@ -426,6 +445,19 @@ public class AiLedRead {
             + " that chart's normal candle range now:\n");
     for (TradeTypes.Limits l : offered) {
       StyleProfile p = l.profile();
+      double widest = p.maxStopAtr().doubleValue() * l.atr();
+      if (room >= widest) {
+        text.append(
+            f(
+                "  - %s on %s candles: stop %s points from the entry (a normal pullback now needs"
+                    + " that much), final target at least %sx the risk; a bigger trade type may fit"
+                    + " better%n",
+                l.style().name(),
+                l.timeframe().code(),
+                points(room),
+                p.minRewardToRisk().stripTrailingZeros().toPlainString()));
+        continue;
+      }
       text.append(
           f(
               "  - %s on %s candles (normal range about %s points): stop between %s and %s points"
@@ -433,12 +465,22 @@ public class AiLedRead {
               l.style().name(),
               l.timeframe().code(),
               points(l.atr()),
-              points(p.minStopAtr().doubleValue() * l.atr()),
-              points(p.maxStopAtr().doubleValue() * l.atr()),
+              points(Math.max(room, p.minStopAtr().doubleValue() * l.atr())),
+              points(widest),
               p.minRewardToRisk().stripTrailingZeros().toPlainString()));
     }
     firstTarget(text, symbol, offered.getFirst().profile());
     return rest(text, symbol);
+  }
+
+  /**
+   * Tells the AI the closest stop allowed (ADR-0118), the same floor the plan check uses.
+   *
+   * @param floor the closest stop allowed per instrument
+   */
+  @Autowired(required = false)
+  public void useStopFloor(StopFloor floor) {
+    this.stopFloor = floor == null ? StopFloor.NONE : floor;
   }
 
   /** The opening-bell and after-the-news blocks, when this close made one. */

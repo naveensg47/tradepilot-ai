@@ -1,6 +1,7 @@
 package ai.tradepilot.execution.trade;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.common.exchange.ExchangeVenueSource;
 import java.math.BigDecimal;
@@ -9,6 +10,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -199,12 +201,26 @@ public class JdbcTradeRepository implements TradeRepository {
 
   /** {@inheritDoc} */
   @Override
-  public List<ManagedTrade> recent(UUID userId, int limit) {
+  public List<ManagedTrade> recent(UUID userId, TimeRange range, int limit) {
+    List<String> finished = new ArrayList<>();
+    Map<String, Object> params = new HashMap<>(Map.of("user", userId, "limit", limit));
+    if (range.from() != null) {
+      finished.add("COALESCE(closed_at, created_at) >= :from");
+      params.put("from", utc(range.from()));
+    }
+    if (range.to() != null) {
+      finished.add("COALESCE(closed_at, created_at) < :to");
+      params.put("to", utc(range.to()));
+    }
+    String inRange =
+        finished.isEmpty()
+            ? ""
+            : " AND (status IN (" + LIVE + ") OR (" + String.join(" AND ", finished) + "))";
     return jdbc.sql(
-            "SELECT * FROM trade WHERE user_id = :user ORDER BY created_at DESC, id DESC"
-                + " LIMIT :limit")
-        .param("user", userId)
-        .param("limit", limit)
+            "SELECT * FROM trade WHERE user_id = :user"
+                + inRange
+                + " ORDER BY created_at DESC, id DESC LIMIT :limit")
+        .params(params)
         .query(JdbcTradeRepository::map)
         .list();
   }

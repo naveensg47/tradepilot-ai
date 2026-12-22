@@ -12,6 +12,8 @@ import ai.tradepilot.analysis.judge.JudgeResult;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.analysis.levels.LevelBehaviour;
+import ai.tradepilot.analysis.levels.LevelCall;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.analysis.regime.RegimeAssessment;
 import ai.tradepilot.common.domain.Candle;
@@ -206,6 +208,7 @@ class ClaudeSetupJudgeTest {
                 0,
                 null,
                 List.of(),
+                List.of(),
                 List.of()));
 
     assertThat(judgement.trade()).isTrue();
@@ -260,6 +263,7 @@ class ClaudeSetupJudgeTest {
                         30,
                         "Wrong side: the stop is below a short's entry.",
                         null)),
+                List.of(),
                 List.of()));
 
     assertThat(judgement.plan().stop()).isEqualTo(3786);
@@ -285,6 +289,41 @@ class ClaudeSetupJudgeTest {
   }
 
   @Test
+  void levelCallsAreKeptWithoutATradeOnePerSide() {
+    SetupJudgement judgement =
+        ClaudeSetupJudge.toJudgement(
+            new ClaudeVerdict(
+                ClaudeVerdict.Decision.NO_TRADE,
+                ClaudeVerdict.Side.NONE,
+                ClaudeVerdict.Kind.NONE,
+                1,
+                "x",
+                "Waiting for the level.",
+                List.of(),
+                "Staying out: price is between two levels.",
+                0,
+                0,
+                0,
+                0,
+                null,
+                List.of(),
+                List.of(),
+                List.of(
+                    new ClaudeVerdict.Level(
+                        3640, ClaudeVerdict.Expect.FAKE_BREAK, 3622, "Weak volume into the high."),
+                    new ClaudeVerdict.Level(3655, ClaudeVerdict.Expect.TURN_BACK, 3640, "Second"),
+                    new ClaudeVerdict.Level(3622, ClaudeVerdict.Expect.BREAK, 0, "No target"),
+                    new ClaudeVerdict.Level(
+                        3622, ClaudeVerdict.Expect.TURN_BACK, 3635, "Held twice."))));
+
+    assertThat(judgement.levelCalls())
+        .extracting(LevelCall::level, LevelCall::expect, LevelCall::points)
+        .containsExactly(
+            org.assertj.core.groups.Tuple.tuple(3640.0, LevelBehaviour.FAKE_BREAK, 18.0),
+            org.assertj.core.groups.Tuple.tuple(3622.0, LevelBehaviour.TURN_BACK, 13.0));
+  }
+
+  @Test
   void noTradeVerdictDropsDirectionAndType() {
     SetupJudgement judgement =
         ClaudeSetupJudge.toJudgement(
@@ -302,6 +341,7 @@ class ClaudeSetupJudgeTest {
                 0,
                 0,
                 null,
+                List.of(),
                 List.of(),
                 List.of()));
 
@@ -330,6 +370,7 @@ class ClaudeSetupJudgeTest {
                     0,
                     0,
                     null,
+                    List.of(),
                     List.of(),
                     List.of())))
         .isInstanceOf(IllegalArgumentException.class);

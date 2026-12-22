@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.trade;
 
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -53,7 +54,21 @@ public interface TradeRepository {
    * @param limit maximum rows
    * @return trades, newest first
    */
-  List<ManagedTrade> recent(UUID userId, int limit);
+  default List<ManagedTrade> recent(UUID userId, int limit) {
+    return recent(userId, TimeRange.ANY, limit);
+  }
+
+  /**
+   * One account's trades of a range (ADR-0117). A finished trade belongs to the moment it ended (or
+   * was created, when it never opened), as in the reports. Trades still running are always
+   * included, so a date filter can never hide an open position.
+   *
+   * @param userId account
+   * @param range when the trade finished
+   * @param limit maximum rows
+   * @return trades, newest first
+   */
+  List<ManagedTrade> recent(UUID userId, TimeRange range, int limit);
 
   /**
    * Appends a step to a trade's audit log.

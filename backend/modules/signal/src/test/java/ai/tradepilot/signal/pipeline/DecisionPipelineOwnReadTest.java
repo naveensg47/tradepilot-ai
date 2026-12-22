@@ -2,11 +2,13 @@ package ai.tradepilot.signal.pipeline;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -43,6 +45,8 @@ import ai.tradepilot.signal.ailed.ArmedTrade;
 import ai.tradepilot.signal.ailed.ReadyTradeBook;
 import ai.tradepilot.signal.ailed.ReadyTradeFirer;
 import ai.tradepilot.signal.ailed.ReadyTradeRepository;
+import ai.tradepilot.signal.ailed.TypedPlanCheck;
+import ai.tradepilot.signal.candidate.DetectedSetup;
 import ai.tradepilot.signal.candidate.SetupDetector;
 import ai.tradepilot.signal.checklist.ChecklistScorer;
 import ai.tradepilot.signal.decision.Decision;
@@ -52,7 +56,9 @@ import ai.tradepilot.signal.decision.SetupEvaluator;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.filter.EntryFilters;
+import ai.tradepilot.signal.levelcalls.LevelOutlookBrief;
 import ai.tradepilot.signal.levels.LevelCalculator;
+import ai.tradepilot.signal.style.TradeTypes;
 import ai.tradepilot.signal.style.TradingStyleService;
 import ai.tradepilot.signal.style.TradingStyleSettings;
 import java.math.BigDecimal;
@@ -133,6 +139,103 @@ class DecisionPipelineOwnReadTest {
                     && request.candidate() == null
                     && request.brief().contains("stop between")
                     && request.brief().contains("code's own scan")));
+  }
+
+  @Test
+  void aConfirmedCodeSetupTradesTheAisOwnPlanAndUpdatesTheMap() {
+    codeSetup();
+    AiTradePlan plan =
+        new AiTradePlan(
+            close - 1.8 * atr,
+            close + 1.5 * atr,
+            close + 2.5 * atr,
+            close + 3.5 * atr,
+            TradingStyle.SWING);
+    when(judge.judge(any())).thenReturn(trade(plan));
+    AiLedRead read = spy(aiLed(List.of("BTCUSD"), Duration.ofHours(1), null));
+
+    Decision decision = typed(read).decide(history.getLast()).orElseThrow();
+
+    assertThat(decision.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
+    assertThat(decision.signal().levels().stop().doubleValue())
+        .isCloseTo(close - 1.8 * atr, org.assertj.core.data.Offset.offset(1.0));
+    assertThat(decision.signal().horizon().style()).isEqualTo(TradingStyle.SWING);
+    verify(judge)
+        .judge(
+            argThat(request ->
+                request.candidate() != null
+                    && request.brief().contains("trade types you may plan")));
+    verify(read).arm(eq("BTCUSD"), eq(9L), any(), any(), anyDouble(), anyDouble(), any());
+  }
+
+  @Test
+  void aConfirmedCodeSetupWithoutAPlanKeepsCodesPlanWithItsType() {
+    codeSetup();
+    when(judge.judge(any())).thenReturn(trade(null));
+
+    Decision decision =
+        typed(aiLed(List.of("BTCUSD"), Duration.ofHours(1), null))
+            .decide(history.getLast())
+            .orElseThrow();
+
+    assertThat(decision.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
+    assertThat(decision.signal().horizon().style()).isEqualTo(TradingStyle.SWING);
+  }
+
+  /** Code finds a buy in an uptrend, so the AI is asked to confirm it. */
+  private void codeSetup() {
+    // A steady rise, so no earlier swing high stands in the way of code's first target.
+    history = history(400, 0);
+    IndicatorSeries series =
+        new IndicatorCalculator(IndicatorSettings.defaults()).calculate(history);
+    close = history.getLast().close().doubleValue();
+    atr = series.snapshotAt(series.lastIndex()).atr14();
+    when(candles.findLatest(eq("BTCUSD"), eq(Timeframe.H1), any(), anyInt())).thenReturn(history);
+    when(regimes.classify(any()))
+        .thenReturn(new RegimeAssessment(MarketRegime.TRENDING_UP, "test", 5));
+    when(detector.detect(any(), any(), any(), any()))
+        .thenReturn(
+            Optional.of(new DetectedSetup(Direction.LONG, SetupType.BREAKOUT, "test breakout")));
+  }
+
+  /** The pipeline with trade types on, every type measured on the hourly chart. */
+  private DecisionPipeline typed(AiLedRead read) {
+    TradeTypes.Limits swing =
+        new TradeTypes.Limits(
+            TradingStyle.SWING,
+            TradingStyleSettings.defaultSettings().profile(TradingStyle.SWING),
+            Timeframe.H1,
+            atr);
+    TradeTypes types = mock(TradeTypes.class);
+    when(types.enabled()).thenReturn(true);
+    when(types.offered(any(), any(), any(), anyDouble())).thenReturn(List.of(swing));
+    when(types.forChoice(any(), any(), any(), any(), anyDouble())).thenReturn(swing);
+    DecisionPipeline pipeline = pipeline(read);
+    pipeline.useTradeTypes(
+        new TypedPlanCheck(
+            new SetupEvaluator(settings, new LevelCalculator(settings), new PositionSizer()),
+            read,
+            types));
+    return pipeline;
+  }
+
+  @Test
+  void everyReadGetsTheLevelFactsForThatClose() {
+    LevelOutlookBrief levels = org.mockito.Mockito.mock(LevelOutlookBrief.class);
+    when(levels.describe(any(), any(), org.mockito.ArgumentMatchers.anyDouble()))
+        .thenReturn("Levels ahead:\n- resistance 3640\n");
+    when(judge.judge(any())).thenReturn(trade(null));
+    DecisionPipeline pipeline = pipeline(List.of("BTCUSD"), Duration.ofHours(1));
+    pipeline.useLevelOutlook(levels);
+
+    pipeline.decide(history.getLast());
+
+    org.mockito.Mockito.verify(levels)
+        .describe("BTCUSD", history.getLast().closeTime(), history.getLast().close().doubleValue());
+    org.mockito.Mockito.verify(judge)
+        .judge(
+            org.mockito.ArgumentMatchers.argThat(
+                r -> r.priceAction().endsWith("Levels ahead:\n- resistance 3640")));
   }
 
   @Test
@@ -315,9 +418,14 @@ class DecisionPipelineOwnReadTest {
 
   /** An hourly Bitcoin market around 90,000 that drifts up and swings. */
   private static List<Candle> history(int count) {
+    return history(count, 300);
+  }
+
+  /** The same market with swings of the given size. */
+  private static List<Candle> history(int count, double swing) {
     List<Candle> list = new ArrayList<>();
     for (int i = 0; i < count; i++) {
-      double c = 90_000 + 20 * i + 300 * Math.sin(i / 6.0);
+      double c = 90_000 + 20 * i + swing * Math.sin(i / 6.0);
       double open = i == 0 ? c : list.get(i - 1).close().doubleValue();
       list.add(
           new Candle(

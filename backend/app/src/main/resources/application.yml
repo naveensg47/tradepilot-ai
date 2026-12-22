@@ -253,6 +253,16 @@ tradepilot:
         close-time: "17:00"
         open-day: SUNDAY
         open-time: "18:00"
+    # Weekend gap prep (ADR-0120), only for markets listed under market-hours (gold). In the last
+    # hour before the real market's close (earlier on holiday weekends) no new trade opens on it, a
+    # losing or flat trade is closed and a winner's stop is tightened. Switch: Settings, Quiet
+    # markets. The holiday guard (ADR-0119) has no numbers: its dates are worked out by rule.
+    weekend-prep:
+      lead: 60m
+      # A winner is at least this share of its first risk (and its fees) in profit.
+      winner-from-r: 0.25
+      # Share of the open profit the winner's tighter stop keeps.
+      keep-share: 0.5
     # Gold weekend pause (ADR-0029): Delta's gold perpetual trades all weekend, real gold does not.
     market-hours:
       weekly:
@@ -272,6 +282,21 @@ tradepilot:
       higher-timeframe: 1h
       higher-candles: 200
       trade-choppy-markets: true
+    # Room for a normal pullback (ADR-0118): no stop is closer than this many average 15m candle
+    # ranges. In 3 months of candles, about half to 60% of the moves that reached the scalp target
+    # first pulled back less than this. 0 turns it off.
+    pullback-room:
+      timeframe: 15m
+      atr-multiple: ${TRADEPILOT_PULLBACK_ROOM:1.25}
+    # Level judgement (ADR-0122): every AI read lists the next support and resistance with their
+    # history, state and room, plus how this market really behaved at levels over habit-days of 15m
+    # candles (counted again every habits-every). The AI answers with a call per level (turn back,
+    # break or fake break); calls are scored over score-days and shown to it. Facts only, no veto.
+    level-outlook:
+      enabled: ${TRADEPILOT_LEVEL_OUTLOOK:true}
+      habit-days: 60
+      habits-every: 6h
+      score-days: 7
     # Stop-hunt-proof stops (ADR-0060): the AI's stop moves past a recent swing low/high or a round
     # number it sits right at, by the larger of half the average wick and 0.1 average ranges, at most
     # one average range further. Used only when the trade still passes every price check.
@@ -536,9 +561,18 @@ tradepilot:
       symbols:
         BTCUSD: { taker-fee-pct: 0.05, stop-slip-points: 10 }
         XAUTUSD: { taker-fee-pct: 0.01, stop-slip-points: 0.3 }
+    # Closest stop (ADR-0118): at least this many times the costs above, so costs are at most a
+    # third of the stop distance. A closer stop is widened (the size shrinks, the risk stays the
+    # same); a trade whose targets do not pay the wider stop is skipped. 0 turns it off.
+    stop-floor:
+      cost-multiple: ${TRADEPILOT_STOP_COST_MULTIPLE:3}
     # One entry at a time per account (ADR-0075): a new entry waits this long for the previous
     # entry's check and order to finish, then is skipped (its signal would be stale by then).
     entry-lock-wait: 30s
+    # Scalp to swing (ADR-0121): the final target of a scalp's last part once it runs on as a swing,
+    # in 1 hour ATRs beyond the price at target 2. Switch: Settings, Quiet markets.
+    swing-runner:
+      target-atr: 6
     # Trade manager (ADR-0026): runs each open trade to its exit. Stops only ever tighten.
     manager:
       enabled: true

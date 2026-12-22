@@ -958,6 +958,32 @@
             },
             "description": "What the AI sees at each read besides the chart (ADR-0047): order book liquidity and walls, dollar index, US 10-year yield, crude, and high-impact news alerts with forecasts."
           }
+        },
+        {
+          "name": "Level calls",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/level-calls?symbol=XAUTUSD",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "level-calls"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "XAUTUSD"
+                }
+              ]
+            },
+            "description": "What the AI expects at the next support and resistance (ADR-0122): turn back, break or fake break, the price it should reach and why, plus how the calls of the last 7 days went."
+          }
         }
       ]
     },
@@ -2565,6 +2591,61 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"until\": \"2026-12-15T01:30:00Z\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Quiet markets",
+      "description": "Holiday guard (ADR-0119), weekend gap prep (ADR-0120) and scalp to swing (ADR-0121). Signed in.",
+      "item": [
+        {
+          "name": "Quiet markets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/quiet-markets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "quiet-markets"
+              ]
+            },
+            "description": "The three switches, the holiday running now, the next holidays and gold's next weekend."
+          }
+        },
+        {
+          "name": "Change quiet markets",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/quiet-markets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "quiet-markets"
+              ]
+            },
+            "description": "Changes one or more switches at once; a missing field keeps its value. holidayMode is AUTO, HALF_SIZE, PAUSE or OFF.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"holidayMode\": \"AUTO\",\n  \"weekendPrep\": true,\n  \"scalpToSwing\": true\n}"
             }
           }
         }

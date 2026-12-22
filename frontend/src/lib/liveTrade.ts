@@ -1,7 +1,7 @@
 import type { ChartTimeframe } from '../api/types'
 import type { Trade, TradeStep } from '../api/autopilotTypes'
 import { bucketStart, type ChartLevel, type ChartMarker, type PlanZone } from './candles'
-import { currentStop } from './trades'
+import { currentStop, finalTarget } from './trades'
 import { TRADE_TYPE_HINTS, TRADE_TYPE_LABELS } from './tradeTypes'
 
 /**
@@ -99,7 +99,7 @@ export function liveTradeLevels(trade: Trade, label: LiveTradeLabel = {}): Chart
     line(Number(currentStop(trade)), stopTitle(trade), 'stop'),
   ]
   const plan = trade.plan
-  const takeProfit = Number(trade.takeProfitPrice)
+  const takeProfit = Number(finalTarget(trade))
   // Target 1 while it is still ahead: the manager's (moved with fills) or the plan's.
   const target1 = plan ? priceOf(plan.target1) : priceOf(trade.target1)
   const target1Ahead = plan
@@ -140,7 +140,7 @@ export function liveTradeZone(trade: Trade, timeframe: ChartTimeframe): PlanZone
   const stop = Number(currentStop(trade))
   const long = trade.direction === 'LONG'
   const riskLeft = long ? stop < entry : stop > entry
-  const takeProfit = Number(trade.takeProfitPrice)
+  const takeProfit = Number(finalTarget(trade))
   const planned = trade.plan ? priceOf(trade.plan.target1) : priceOf(trade.target1)
   const target1 = Number.isFinite(planned) ? planned : takeProfit
   return {
@@ -169,6 +169,8 @@ export function noteText(step: TradeStep): string | null {
       if (step.detail.startsWith('Trailing stop moved')) return 'Stop trailed'
       if (step.detail.startsWith('Strategy moved the stop to the entry')) return 'Stop to entry'
       return 'Stop moved'
+    case 'SWING_RUNNER':
+      return 'Runs on as a swing'
     case 'EXIT_SENT':
       return 'Closing at market'
     default:

@@ -5,6 +5,7 @@ import ai.tradepilot.marketdata.health.FeedHealth;
 import ai.tradepilot.risk.discipline.DisciplineEvent;
 import ai.tradepilot.risk.discipline.DisciplineStatus;
 import ai.tradepilot.risk.discipline.DrawdownBrake;
+import ai.tradepilot.risk.quiet.HolidayStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -27,6 +28,7 @@ import java.util.Map;
  * @param sleep whether sleep mode's safer limits apply now, and until when (ADR-0052)
  * @param goodDay today against the good-day level (ADR-0072)
  * @param recovery the balance against its best, and whether Recovery mode halves size (ADR-0110)
+ * @param holiday the market holiday running now (ADR-0119), or null on a normal day
  */
 public record AutopilotStatusView(
     String mode,
@@ -41,7 +43,8 @@ public record AutopilotStatusView(
     List<EventView> recentEvents,
     SleepView sleep,
     GoodDayView goodDay,
-    RecoveryView recovery) {
+    RecoveryView recovery,
+    HolidayView holiday) {
 
   /** Converts a status, the newest events and the trading mode. */
   static AutopilotStatusView from(
@@ -61,7 +64,26 @@ public record AutopilotStatusView(
             ? new SleepView(false, null)
             : new SleepView(s.sleep().asleep(), s.sleep().until()),
         GoodDayView.from(s),
-        RecoveryView.from(s));
+        RecoveryView.from(s),
+        HolidayView.from(s.holiday()));
+  }
+
+  /**
+   * A market holiday and what the autopilot does on it (ADR-0119).
+   *
+   * @param name the holiday, for example {@code Christmas Eve}
+   * @param action {@code HALF_SIZE} or {@code PAUSE}
+   * @param startsAt when its trading day starts
+   * @param endsAt when its trading day ends
+   */
+  public record HolidayView(String name, String action, Instant startsAt, Instant endsAt) {
+
+    /** Converts a holiday; {@code null} stays {@code null}. */
+    static HolidayView from(HolidayStatus h) {
+      return h == null
+          ? null
+          : new HolidayView(h.name(), h.action().name(), h.startsAt(), h.endsAt());
+    }
   }
 
   /**

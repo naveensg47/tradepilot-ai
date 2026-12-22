@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.precheck;
 
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.risk.discipline.DisciplineState;
 import ai.tradepilot.risk.discipline.Veto;
@@ -9,6 +10,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,13 +68,24 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
 
   /** {@inheritDoc} */
   @Override
-  public List<PreTradeCheck> recent(UUID userId, int limit) {
+  public List<PreTradeCheck> recent(UUID userId, TimeRange range, int limit) {
+    Map<String, Object> params = new HashMap<>(Map.of("user", userId, "limit", limit));
+    String inRange = "";
+    if (range.from() != null) {
+      inRange += " AND c.checked_at >= :from";
+      params.put("from", range.from().atOffset(ZoneOffset.UTC));
+    }
+    if (range.to() != null) {
+      inRange += " AND c.checked_at < :to";
+      params.put("to", range.to().atOffset(ZoneOffset.UTC));
+    }
     return jdbc.sql(
             "SELECT c.*, s.symbol, s.direction, s.checklist_score FROM pre_trade_check c"
                 + " JOIN signal s ON s.analysis_run_id = c.decision_id"
-                + " WHERE c.user_id = :user ORDER BY c.checked_at DESC, c.id DESC LIMIT :limit")
-        .param("user", userId)
-        .param("limit", limit)
+                + " WHERE c.user_id = :user"
+                + inRange
+                + " ORDER BY c.checked_at DESC, c.id DESC LIMIT :limit")
+        .params(params)
         .query(this::map)
         .list();
   }

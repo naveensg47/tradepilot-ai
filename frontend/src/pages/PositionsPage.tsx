@@ -10,6 +10,8 @@ import { TRADE_NOTES_KEY } from '../lib/tradeNotes'
 import type { ExchangeAccount, Trade } from '../api/autopilotTypes'
 import { ApiError } from '../api/http'
 import { SideBadge } from '../components/SideBadge'
+import { DateFilterBar } from '../components/DateFilterBar'
+import { useDateFilter } from '../hooks/useDateFilter'
 import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
@@ -23,6 +25,7 @@ import {
   contractsLine,
   currentStop,
   EXIT_REASON_LABELS,
+  finalTarget,
   finishedMoney,
   ORDER_KIND_LABELS,
   planLine,
@@ -32,6 +35,7 @@ import {
   tradeResult,
   tradeTone,
 } from '../lib/trades'
+import { whenText } from '../lib/dateFilter'
 import { positionQuote, positionDistances } from '../lib/positionQuote'
 import { isRealMoney } from '../lib/venue'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
@@ -75,6 +79,10 @@ export function PositionsPage() {
   )
 }
 
+/** Most finished trades listed: the newest ones, or with a date filter all the backend allows. */
+const LATEST_TRADES = 50
+const MOST_TRADES = 200
+
 /** Statuses that are still running: waiting for the entry, or open. */
 const RUNNING: ReadonlySet<Trade['status']> = new Set([
   'WAITING_FOR_ENTRY',
@@ -85,14 +93,18 @@ const RUNNING: ReadonlySet<Trade['status']> = new Set([
 
 /**
  * The autopilot's real trades (ADR-0042 layout): totals of the finished ones, then the trades
- * running now with their live result, then the finished ones as a table, newest first.
+ * running now with their live result, then the finished ones as a table, newest first. The date
+ * filter (ADR-0117) picks finished trades by the day they ended; running trades always show, so a
+ * filter can never hide an open position.
  */
 function TradesSection() {
   const now = useNow(30_000)
   const [type, setType] = useState<TradeTypeFilter>('ALL')
+  const dates = useDateFilter()
+  const limit = dates.active ? MOST_TRADES : LATEST_TRADES
   const trades = useQuery({
-    queryKey: ['autopilot', 'trades'],
-    queryFn: () => fetchTrades(50),
+    queryKey: ['autopilot', 'trades', { limit, ...dates.range }],
+    queryFn: () => fetchTrades(limit, dates.range),
     refetchInterval: 10_000,
   })
   const every = trades.data ?? []
@@ -102,8 +114,20 @@ function TradesSection() {
   const finished = all.filter((t) => !RUNNING.has(t.status))
   return (
     <section aria-label="Trades by the autopilot" className="space-y-4">
+      <DateFilterBar label="Trade dates" state={dates} />
+      {trades.isPending && <p className="text-sm text-slate-400">Loading…</p>}
       {trades.error && <p className="text-rose-300">Could not load the trades.</p>}
-      {trades.isSuccess && every.length === 0 && (
+      {dates.active && trades.isSuccess && (
+        <p className="text-xs text-slate-400">
+          {finished.length === 0
+            ? `No trades finished ${dates.phrase}.`
+            : `Trades that finished ${dates.phrase}, India time.`}
+          {running.length > 0 && ' Trades still running are always shown.'}
+          {every.length >= MOST_TRADES &&
+            ` Only the newest ${MOST_TRADES} are listed, so the totals are partial: pick fewer days.`}
+        </p>
+      )}
+      {!dates.active && trades.isSuccess && every.length === 0 && (
         <p className="text-sm text-slate-400">
           No exchange trades recorded.{' '}
           <Link to="/autopilot" className="text-sky-300 hover:underline">
@@ -114,9 +138,9 @@ function TradesSection() {
       )}
       {every.length > 0 && <TradeTypeTabs trades={every} value={type} onChange={setType} />}
       {every.length > 0 && type === 'ALL' && <ByTradeType trades={every} onPick={setType} />}
-      {every.length > 0 && type !== 'ALL' && all.length === 0 && (
+      {!dates.active && every.length > 0 && type !== 'ALL' && all.length === 0 && (
         <p className="text-sm text-slate-400">
-          No {TRADE_TYPE_LABELS[type].toLowerCase()} trades in the last 50 yet.{' '}
+          No {TRADE_TYPE_LABELS[type].toLowerCase()} trades in the last {LATEST_TRADES} yet.{' '}
           {TRADE_TYPE_HINTS[type]}
         </p>
       )}
@@ -332,7 +356,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
                 <Fragment key={t.id}>
                   <tr className="border-b border-slate-800/70">
                     <td className="px-3 py-2 text-slate-400">
-                      {formatAge(t.closedAt ?? t.createdAt, now)}
+                      {whenText(t.closedAt ?? t.createdAt, now)}
                     </td>
                     <td className="px-3 py-2">
                       <span className="flex items-center gap-2">
@@ -411,7 +435,7 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
       ? positionDistances(
           trade.direction,
           Number(currentStop(trade)),
-          Number(trade.takeProfitPrice),
+          Number(finalTarget(trade)),
           price,
         )
       : null
@@ -420,15 +444,14 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
   // take-profit order on Delta.
   const target1 = trade.plan?.target1 ?? trade.target1
   const target2 = trade.plan ? trade.plan.target2 : trade.target2
+  const target3 = finalTarget(trade)
   const levels = [
     [trade.entryPrice ? 'Filled entry' : 'Planned entry', trade.entryPrice ?? trade.plannedEntry],
     ['Last', price == null ? null : String(price)],
     [currentStop(trade) !== trade.stopPrice ? 'SL now' : 'SL', currentStop(trade)],
-    ...(target1 && target1 !== trade.takeProfitPrice ? [['TP1', target1]] : []),
-    ...(target2 && target2 !== trade.takeProfitPrice && target2 !== target1
-      ? [['TP2', target2]]
-      : []),
-    ['TP3 (take-profit)', trade.takeProfitPrice],
+    ...(target1 && target1 !== target3 ? [['TP1', target1]] : []),
+    ...(target2 && target2 !== target3 && target2 !== target1 ? [['TP2', target2]] : []),
+    ['TP3 (take-profit)', target3],
   ]
   const result = tradeResult(trade)
   const plan = planLine(trade, now)

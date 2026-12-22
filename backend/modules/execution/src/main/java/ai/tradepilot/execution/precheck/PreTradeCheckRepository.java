@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.precheck;
 
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.risk.quality.SetupGrade;
 import java.time.Instant;
 import java.util.List;
@@ -25,7 +26,19 @@ public interface PreTradeCheckRepository {
    * @param limit maximum rows
    * @return checks, newest first
    */
-  List<PreTradeCheck> recent(UUID userId, int limit);
+  default List<PreTradeCheck> recent(UUID userId, int limit) {
+    return recent(userId, TimeRange.ANY, limit);
+  }
+
+  /**
+   * One account's newest checks made inside a range (ADR-0117).
+   *
+   * @param userId account
+   * @param range when the check was made
+   * @param limit maximum rows
+   * @return checks, newest first
+   */
+  List<PreTradeCheck> recent(UUID userId, TimeRange range, int limit);
 
   /**
    * Counts one account's checks since a moment, for the "Why no trades?" report: {@code ALLOWED}

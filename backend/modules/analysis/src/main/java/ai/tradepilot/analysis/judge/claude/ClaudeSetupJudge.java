@@ -8,6 +8,8 @@ import ai.tradepilot.analysis.judge.SetupJudge;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.analysis.levels.LevelBehaviour;
+import ai.tradepilot.analysis.levels.LevelCall;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.TradingStyle;
 import com.anthropic.client.AnthropicClient;
@@ -380,7 +382,35 @@ public class ClaudeSetupJudge implements SetupJudge {
                 .filter(java.util.Objects::nonNull)
                 .distinct()
                 .limit(MAX_READY_TRADES * 2L)
-                .toList());
+                .toList(),
+        levelCallsOf(verdict));
+  }
+
+  /**
+   * The AI's calls on the nearest levels (prompt v16, ADR-0122). A call without usable prices, or a
+   * second one for the same side, is dropped with a log line instead of failing the verdict.
+   */
+  private static List<LevelCall> levelCallsOf(ClaudeVerdict verdict) {
+    if (verdict.levelCalls() == null) {
+      return List.of();
+    }
+    List<LevelCall> calls = new java.util.ArrayList<>(2);
+    for (ClaudeVerdict.Level l : verdict.levelCalls()) {
+      try {
+        LevelCall call =
+            new LevelCall(
+                l.levelPrice(),
+                LevelBehaviour.valueOf(l.expect().name()),
+                l.targetPrice(),
+                clip(l.reason(), 300));
+        if (calls.stream().noneMatch(c -> c.fromBelow() == call.fromBelow())) {
+          calls.add(call);
+        }
+      } catch (IllegalArgumentException | NullPointerException e) {
+        log.info("Dropped an unusable level call from Claude: {} ({})", e.getMessage(), l);
+      }
+    }
+    return List.copyOf(calls);
   }
 
   /**

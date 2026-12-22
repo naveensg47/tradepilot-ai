@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Link, NavLink, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { fetchDecisions } from '../api/insightsApi'
+import { DateFilterBar } from '../components/DateFilterBar'
+import { useDateFilter } from '../hooks/useDateFilter'
 import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
 import { OpportunityHistory } from '../components/OpportunityHistory'
@@ -107,9 +109,11 @@ export default function ReviewPage() {
 }
 /** AI calls for one instrument, filterable by reason, beside its practice record. */
 function Observatory({ symbol }: { symbol: string }) {
+  const dates = useDateFilter()
+  const limit = dates.active ? 500 : 200
   const q = useQuery({
-    queryKey: ['insights', 'decisions', { symbol }],
-    queryFn: () => fetchDecisions({ symbol, limit: 200 }),
+    queryKey: ['insights', 'decisions', { symbol, limit, ...dates.range }],
+    queryFn: () => fetchDecisions({ symbol, limit, ...dates.range }),
     refetchInterval: 60000,
   })
   const [filter, setFilter] = useState('All')
@@ -123,7 +127,13 @@ function Observatory({ symbol }: { symbol: string }) {
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <section className="desk space-y-3">
-        <h2>AI calls · newest {rows.length}</h2>
+        <h2>
+          AI calls ·{' '}
+          {dates.active && rows.length < limit
+            ? `${rows.length} ${dates.phrase}`
+            : `newest ${rows.length}`}
+        </h2>
+        <DateFilterBar label="Call dates" state={dates} />
         {q.isError ? (
           <p role="alert">The AI calls could not be loaded.</p>
         ) : !q.data ? (
@@ -144,7 +154,11 @@ function Observatory({ symbol }: { symbol: string }) {
                   </option>
                 ))}
             </select>
-            <DecisionReview key={filter + String(!!list.length)} list={list} matching={[]} />
+            <DecisionReview
+              key={filter + String(!!list.length) + dates.phrase}
+              list={list}
+              matching={[]}
+            />
             <Link to="/insights">All decisions and call timing →</Link>
           </>
         )}
