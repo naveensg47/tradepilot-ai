@@ -4,10 +4,6 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
-## In progress · Integrated corrections
-
-ChatGPT · chore/integrated-effectiveness · #250–252 simulation timing, #253 fixture and Trades visibility · no ADR or migration · open (PR #260).
-
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
@@ -23,35 +19,28 @@ ChatGPT · chore/integrated-effectiveness · #250–252 simulation timing, #253 
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
-## In progress · Consolidated effectiveness report
-
-ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and offline scoring only · no ADR or migration · open (PR #259).
-
 ## Next free numbers
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0124 |
+| ADR | 0125 |
 | Flyway migration | V70 |
 
-_Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
+_Checked against 4b8295bf through ADR 0123 and V69. ADR 0124 reserved below._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
-_0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
-0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work._
-
 ## In progress
 
-Claude · claude/project-thread-j34xrk · Calmer, more consistent look; Home, Trades, chart and top bar · ADR-0123, no migration · frontend only · open (PR #261).
-Claude · claude/project-thread-gm6vti · Holiday guard, weekend gap prep, scalp to swing · ADR-0119, ADR-0120, ADR-0121, V69 · open (PR #258); contains #257, merge after it.
-Claude · claude/project-thread-kdufgl · AI judges support, resistance and fake breakouts; level calls scored · ADR-0122, prompt v16, no migration · open (PR #257).
+ChatGPT · backend/decision-audit · P0–P2 shadow recovery, coverage, execution review · ADR 0124, no migration · in progress.
+ChatGPT · frontend/decision-audit · P2 Insights terminal and replay charts · same ADR, no migration · in progress.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-22 | Claude and ChatGPT | Dates, costs, level calls, calendar, runners, review fixes and design | #255–261 |
 | 2026-12-22 | Claude | Stops with room for a pullback and the costs, AI plan on code setups (ADR-0118, prompt v15) | #256 |
 | 2026-12-22 | Claude | Date filters on Trades, AI Insights, Autopilot and the Review desk (ADR-0117) | #255 |
 | 2026-12-21 | Claude | No time stops, one-sided trade map, scalps read on 5m/15m/1h (ADR-0116, V67) | #254 |
