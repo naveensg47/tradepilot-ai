@@ -16,27 +16,50 @@ import { TradeNoteEditor } from '../components/TradeNoteEditor'
 import { Thesis } from '../components/DecisionReview'
 import { CandleChart } from '../components/CandleChart'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
+import { DateFilterBar } from '../components/DateFilterBar'
+import { useDateFilter } from '../hooks/useDateFilter'
 import { useNow } from '../hooks/useNow'
 import { yesterday } from '../lib/dayReplay'
 
+/** Every closed trade in full, one at a time; the date filter picks them by the day they ended. */
 export function Journal() {
+  const dates = useDateFilter()
+  const limit = dates.active ? 200 : 100
   const q = useQuery({
-    queryKey: ['autopilot', 'trades', 'journal'],
-    queryFn: () => fetchTrades(100),
+    queryKey: ['autopilot', 'trades', 'journal', { limit, ...dates.range }],
+    queryFn: () => fetchTrades(limit, dates.range),
     refetchInterval: 30000,
   })
   const [id, setId] = useState<number>()
+  const bar = <DateFilterBar label="Trade dates" state={dates} />
   if (q.error || !q.data)
-    return <p>{q.error ? 'Trade history unavailable' : 'Loading trade history…'}</p>
+    return (
+      <div className="space-y-3">
+        {bar}
+        <p>{q.error ? 'Trade history unavailable' : 'Loading trade history…'}</p>
+      </div>
+    )
   const closed = q.data.filter((t) => t.status === 'CLOSED')
   const trade = closed.find((t) => t.id === id) ?? closed[0]
   const index = closed.indexOf(trade)
-  if (!trade) return <p>No closed trades in the last 100 records.</p>
+  if (!trade)
+    return (
+      <div className="space-y-3">
+        {bar}
+        <p>
+          {dates.active
+            ? `No trades closed ${dates.phrase}.`
+            : `No closed trades in the last ${limit} records.`}
+        </p>
+      </div>
+    )
   return (
     <div className="space-y-3">
+      {bar}
       <div className="desk journal-picker">
         <label>
-          Closed trade · last 100 records{' '}
+          Closed trade ·{' '}
+          {dates.active && q.data.length < limit ? dates.phrase : `last ${limit} records`}{' '}
           <select value={trade.id} onChange={(e) => setId(Number(e.target.value))}>
             {closed.map((t) => (
               <option key={t.id} value={t.id}>
@@ -187,6 +210,7 @@ function ReviewTrade({ trade: t }: { trade: Trade }) {
     </div>
   )
 }
+/** Limits, exposure and settings now, and the trade ideas the rules did not let through. */
 export function Risk() {
   const now = useNow(5000)
   const status = useAutopilotStatus()
@@ -195,9 +219,11 @@ export function Risk() {
     queryFn: fetchDisciplineSettings,
     refetchInterval: 30000,
   })
+  const dates = useDateFilter()
+  const limit = dates.active ? 200 : 50
   const checks = useQuery({
-    queryKey: ['autopilot', 'review-checks'],
-    queryFn: () => fetchPreTradeChecks(50),
+    queryKey: ['autopilot', 'review-checks', { limit, ...dates.range }],
+    queryFn: () => fetchPreTradeChecks(limit, dates.range),
     refetchInterval: 30000,
   })
   const account = useQuery({
@@ -309,8 +335,16 @@ export function Risk() {
         <Link to="/settings/discipline">Discipline settings →</Link>
       </section>
       <section className="desk">
-        <h2>Not taken · latest 50 checks</h2>
-        {checks.error || !rejected || now - checks.dataUpdatedAt > 60000 ? (
+        <h2>
+          Not taken ·{' '}
+          {dates.active && (checks.data?.length ?? 0) < limit
+            ? dates.phrase
+            : `latest ${limit} checks`}
+        </h2>
+        <DateFilterBar label="Check dates" state={dates} />
+        {checks.isPending ? (
+          <p>Loading…</p>
+        ) : checks.error || !rejected || now - checks.dataUpdatedAt > 60000 ? (
           <p>Checks unavailable</p>
         ) : !rejected.length ? (
           <p>No rejected checks recorded</p>

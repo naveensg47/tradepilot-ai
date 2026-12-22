@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.trade;
 
+import ai.tradepilot.common.domain.TimeRange;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -59,9 +60,12 @@ public class InMemoryTradeRepository implements TradeRepository {
 
   /** {@inheritDoc} */
   @Override
-  public List<ManagedTrade> recent(UUID userId, int limit) {
+  public List<ManagedTrade> recent(UUID userId, TimeRange range, int limit) {
     return trades.values().stream()
         .filter(t -> t.userId().equals(userId))
+        .filter(t ->
+            t.status().isLive()
+                || range.contains(t.closedAt() != null ? t.closedAt() : t.createdAt()))
         .sorted(Comparator.comparing(ManagedTrade::createdAt).reversed())
         .limit(limit)
         .toList();

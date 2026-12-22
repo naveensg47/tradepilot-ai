@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.signal.decision.Decision;
@@ -32,6 +33,20 @@ class ScorecardServiceTest {
   private final DecisionRepository decisions = mock(DecisionRepository.class);
   private final ScorecardService service =
       new ScorecardService(decisions, Clock.fixed(NOW, ZoneOffset.UTC));
+
+  @Test
+  void addsUpOnlyTheCallsOfARange() {
+    TimeRange day = new TimeRange(NOW.minus(Duration.ofDays(1)), NOW);
+    when(decisions.findRecent(null, DecisionOutcome.SIGNAL, day, ScorecardService.MAX_CALLS + 1))
+        .thenReturn(List.of(call(1, "BTCUSD", 1, closed(SignalStatus.TARGET_HIT, 3, "3"))));
+
+    Scorecard card = service.between(day);
+
+    assertThat(card.since()).isEqualTo(day.from());
+    assertThat(card.lines().getFirst().wins()).isEqualTo(1);
+    assertThatThrownBy(() -> service.between(TimeRange.ANY))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 
   @Test
   void countsWinsLossesTargetsAndPoints() {

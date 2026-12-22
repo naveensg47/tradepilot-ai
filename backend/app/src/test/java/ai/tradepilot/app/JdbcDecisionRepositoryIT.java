@@ -10,6 +10,7 @@ import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
@@ -118,6 +119,22 @@ class JdbcDecisionRepositoryIT {
             repository.findSince(DecisionOutcome.SKIPPED, since, 100).stream()
                 .filter(d -> d.decidedAt().isBefore(base)))
         .isEmpty();
+  }
+
+  @Test
+  void findRecentKeepsToTheRange() {
+    // Another quiet corner of time (ADR-0117).
+    Instant day = Instant.parse("2025-05-10T18:30:00Z");
+    Instant next = day.plus(java.time.Duration.ofDays(1));
+    Decision inside = repository.save(signal("BTCUSD", day.plusSeconds(3600)));
+    repository.save(signal("BTCUSD", day.minusSeconds(7200)));
+    repository.save(signal("BTCUSD", next.plusSeconds(3600)));
+
+    assertThat(repository.findRecent(null, null, new TimeRange(day, next), 100))
+        .extracting(Decision::id)
+        .containsExactly(inside.id());
+    assertThat(repository.findRecent("BTCUSD", DecisionOutcome.SIGNAL, new TimeRange(day, null), 1))
+        .hasSize(1);
   }
 
   @Test
