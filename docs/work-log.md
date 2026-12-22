@@ -21,7 +21,7 @@ your own PR.
 
 ## In progress · Consolidated effectiveness report
 
-ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and offline scoring only · no ADR or migration · in progress.
+ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and offline scoring only · no ADR or migration · open (PR #259).
 
 ## Next free numbers
 
