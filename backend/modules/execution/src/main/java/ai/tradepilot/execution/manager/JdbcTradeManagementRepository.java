@@ -43,10 +43,15 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
             "INSERT INTO trade_management (trade_id, timeframe, target1_price, atr, exit_plan, stage,"
                 + " stop_now, open_contracts, best_price, partial_contracts, target1_hit_at,"
                 + " time_stop_at, pending_client_id, pending_kind, pending_since, exit_reason,"
-                + " exit_attempts, updated_at, target2_price, target2_hit_at)"
+                + " exit_attempts, updated_at, target2_price, target2_hit_at,"
+                + " runner_since, runner_target)"
                 + " VALUES (:id, :tf, :t1, :atr, :plan, :stage, :stop, :open, :best, :partial, :hit,"
-                + " :timeStop, :pending, :kind, :since, :reason, :attempts, :updated, :t2, :hit2)"
+                + " :timeStop, :pending, :kind, :since, :reason, :attempts, :updated, :t2, :hit2,"
+                + " :runnerSince, :runnerTarget)"
                 + " ON CONFLICT (trade_id) DO UPDATE SET stage = EXCLUDED.stage,"
+                + " timeframe = EXCLUDED.timeframe, atr = EXCLUDED.atr,"
+                + " runner_since = EXCLUDED.runner_since,"
+                + " runner_target = EXCLUDED.runner_target,"
                 + " stop_now = EXCLUDED.stop_now, open_contracts = EXCLUDED.open_contracts,"
                 + " best_price = EXCLUDED.best_price,"
                 + " partial_contracts = EXCLUDED.partial_contracts,"
@@ -76,6 +81,8 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
         .param("updated", utc(m.updatedAt()))
         .param("t2", m.target2())
         .param("hit2", utc(m.target2HitAt()))
+        .param("runnerSince", utc(m.runnerSince()))
+        .param("runnerTarget", m.runnerTarget())
         .update();
   }
 
@@ -130,7 +137,9 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
         instant(rs, "pending_since"),
         reason == null ? null : ExitReason.valueOf(reason),
         rs.getInt("exit_attempts"),
-        instant(rs, "updated_at"));
+        instant(rs, "updated_at"),
+        instant(rs, "runner_since"),
+        rs.getBigDecimal("runner_target"));
   }
 
   /** Reads a nullable TIMESTAMPTZ column. */

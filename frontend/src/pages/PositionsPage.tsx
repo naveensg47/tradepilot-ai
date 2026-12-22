@@ -25,6 +25,7 @@ import {
   contractsLine,
   currentStop,
   EXIT_REASON_LABELS,
+  finalTarget,
   finishedMoney,
   ORDER_KIND_LABELS,
   planLine,
@@ -423,7 +424,7 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
       ? positionDistances(
           trade.direction,
           Number(currentStop(trade)),
-          Number(trade.takeProfitPrice),
+          Number(finalTarget(trade)),
           price,
         )
       : null
@@ -432,15 +433,14 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
   // take-profit order on Delta.
   const target1 = trade.plan?.target1 ?? trade.target1
   const target2 = trade.plan ? trade.plan.target2 : trade.target2
+  const target3 = finalTarget(trade)
   const levels = [
     [trade.entryPrice ? 'Filled entry' : 'Planned entry', trade.entryPrice ?? trade.plannedEntry],
     ['Last', price == null ? null : String(price)],
     [currentStop(trade) !== trade.stopPrice ? 'SL now' : 'SL', currentStop(trade)],
-    ...(target1 && target1 !== trade.takeProfitPrice ? [['TP1', target1]] : []),
-    ...(target2 && target2 !== trade.takeProfitPrice && target2 !== target1
-      ? [['TP2', target2]]
-      : []),
-    ['TP3 (take-profit)', trade.takeProfitPrice],
+    ...(target1 && target1 !== target3 ? [['TP1', target1]] : []),
+    ...(target2 && target2 !== target3 && target2 !== target1 ? [['TP2', target2]] : []),
+    ['TP3 (take-profit)', target3],
   ]
   const result = tradeResult(trade)
   const plan = planLine(trade, now)

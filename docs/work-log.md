@@ -27,8 +27,8 @@ your own PR.
 | Flyway migration | V70 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
-**Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
-when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
+**Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
+when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
 _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
@@ -36,6 +36,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
+Claude · claude/project-thread-gm6vti · Holiday guard, weekend gap prep, scalp to swing · ADR-0119, ADR-0120, ADR-0121, V69 · open (PR #258); contains #257, merge after it.
 Claude · claude/project-thread-kdufgl · AI judges support, resistance and fake breakouts; level calls scored · ADR-0122, prompt v16, no migration · open (PR #257).
 
 ## Done (newest first)

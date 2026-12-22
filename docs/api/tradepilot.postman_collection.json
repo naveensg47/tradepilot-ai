@@ -2597,6 +2597,61 @@
       ]
     },
     {
+      "name": "Quiet markets",
+      "description": "Holiday guard (ADR-0119), weekend gap prep (ADR-0120) and scalp to swing (ADR-0121). Signed in.",
+      "item": [
+        {
+          "name": "Quiet markets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/quiet-markets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "quiet-markets"
+              ]
+            },
+            "description": "The three switches, the holiday running now, the next holidays and gold's next weekend."
+          }
+        },
+        {
+          "name": "Change quiet markets",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/quiet-markets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "quiet-markets"
+              ]
+            },
+            "description": "Changes one or more switches at once; a missing field keeps its value. holidayMode is AUTO, HALF_SIZE, PAUSE or OFF.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"holidayMode\": \"AUTO\",\n  \"weekendPrep\": true,\n  \"scalpToSwing\": true\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Two-step sign-in",
       "item": [
         {

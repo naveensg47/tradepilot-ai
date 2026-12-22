@@ -278,6 +278,7 @@ public class AlertComposer {
       case "TRAILING_STOP" -> "closed by the trailing stop";
       case "TIME_STOP" -> "closed: Target 1 did not come in time";
       case "EARLY_EXIT" -> "closed early: the AI saw a setup the other way";
+      case "WEEKEND_CLOSE" -> "closed before the weekend gap: it was losing or flat";
       case "MANUAL" -> "closed by hand";
       default -> "closed";
     };

@@ -4,6 +4,8 @@ import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
 import ai.tradepilot.marketdata.health.FeedHealth;
 import ai.tradepilot.marketdata.health.LatencyWatchdog;
+import ai.tradepilot.risk.quiet.HolidayStatus;
+import ai.tradepilot.risk.quiet.QuietMarkets;
 import ai.tradepilot.risk.sleep.SleepMode;
 import ai.tradepilot.risk.sleep.SleepSettings;
 import ai.tradepilot.risk.sleep.SleepStatus;
@@ -21,6 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -44,7 +47,8 @@ import org.springframework.stereotype.Service;
  * <p>A good day the trader chose to keep trading after (ADR-0072) is not a state: the rest of the
  * day's trades risk half as much, shown in {@link DisciplineStatus#goodDay()}. Recovery mode after
  * a fall from the best balance (ADR-0110) is not a state either: new trades risk half as much until
- * half of the fall is won back, shown in {@link DisciplineStatus#drawdown()}.
+ * half of the fall is won back, shown in {@link DisciplineStatus#drawdown()}. A thin market holiday
+ * halves the risk too (ADR-0119), shown in {@link DisciplineStatus#holiday()}.
  *
  * <p>Each change of state is written once to {@code discipline_event} (compare-and-set on the
  * profile's last state). A scheduled pass evaluates every account every 15 s, so trips and resets
@@ -63,14 +67,17 @@ public class DisciplineEngine {
   private final SleepMode sleep;
   private final DisciplineProperties properties;
   private final Clock clock;
+  private final QuietMarkets quiet;
 
   /**
+   * An engine without the holiday guard, as before ADR-0119. For tests.
+   *
    * @param repository profiles, pending changes and events
    * @param ledger trades taken
    * @param calendar high-impact events
    * @param watchdog feed latency
-   * @param sync whether the account matches the exchange (Phase 2c reconciliation)
-   * @param sleep whether the trader is asleep or away (safer limits, ADR-0052)
+   * @param sync whether the account matches the exchange
+   * @param sleep whether the trader is asleep or away
    * @param properties reset zone and freshness rules
    * @param clock time source
    */
@@ -83,6 +90,32 @@ public class DisciplineEngine {
       SleepMode sleep,
       DisciplineProperties properties,
       Clock clock) {
+    this(repository, ledger, calendar, watchdog, sync, sleep, properties, clock, null);
+  }
+
+  /**
+   * @param repository profiles, pending changes and events
+   * @param ledger trades taken
+   * @param calendar high-impact events
+   * @param watchdog feed latency
+   * @param sync whether the account matches the exchange (Phase 2c reconciliation)
+   * @param sleep whether the trader is asleep or away (safer limits, ADR-0052)
+   * @param properties reset zone and freshness rules
+   * @param clock time source
+   * @param quiet the holiday guard (ADR-0119), or {@code null}
+   */
+  @Autowired
+  public DisciplineEngine(
+      DisciplineRepository repository,
+      TradeLedger ledger,
+      EventCalendar calendar,
+      LatencyWatchdog watchdog,
+      ExchangeSyncStatus sync,
+      SleepMode sleep,
+      DisciplineProperties properties,
+      Clock clock,
+      QuietMarkets quiet) {
+    this.quiet = quiet;
     this.repository = repository;
     this.ledger = ledger;
     this.calendar = calendar;
@@ -282,6 +315,8 @@ public class DisciplineEngine {
     // after the sleep overlay, so the safer limits stack rather than replace each other.
     DisciplineSettings inForce = drawdown.recovering() ? DisciplineRules.halfSize(s) : s;
     inForce = goodDay && !goodDayStop ? DisciplineRules.halfSize(inForce) : inForce;
+    HolidayStatus holiday = quiet == null ? null : quiet.holidayAt(now).orElse(null);
+    inForce = holiday != null && holiday.halfSize() ? DisciplineRules.halfSize(inForce) : inForce;
     DisciplineState state =
         reasons.isEmpty() ? DisciplineState.ACTIVE : reasons.keySet().iterator().next();
     List<String> texts = new ArrayList<>();
@@ -313,7 +348,8 @@ public class DisciplineEngine {
         inForce,
         asleep,
         new DisciplineStatus.GoodDay(goodDayTarget, goodDay, s.goodDayStops()),
-        drawdown);
+        drawdown,
+        holiday);
   }
 
   /**

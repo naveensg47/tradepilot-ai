@@ -16,6 +16,11 @@ public enum ExitReason {
   TIME_STOP,
   /** The trade manager closed it: the AI saw a setup in the other direction. */
   EARLY_EXIT,
+  /**
+   * The trade manager closed it: it was losing or flat when gold was about to close for the weekend
+   * (ADR-0120).
+   */
+  WEEKEND_CLOSE,
   /** Closed by hand from the app. */
   MANUAL,
   /** Something else closed it, for example by hand on the exchange. */

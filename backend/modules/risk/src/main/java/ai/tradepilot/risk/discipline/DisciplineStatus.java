@@ -1,6 +1,7 @@
 package ai.tradepilot.risk.discipline;
 
 import ai.tradepilot.marketdata.health.FeedHealth;
+import ai.tradepilot.risk.quiet.HolidayStatus;
 import ai.tradepilot.risk.sleep.SleepStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -25,6 +26,7 @@ import java.util.List;
  * @param goodDay where today stands against the good-day level (ADR-0072)
  * @param drawdown where the balance stands against its best, and whether Recovery mode halves the
  *     risk (ADR-0110)
+ * @param holiday the market holiday running now and what it changes (ADR-0119), or {@code null}
  */
 public record DisciplineStatus(
     DisciplineState state,
@@ -39,7 +41,8 @@ public record DisciplineStatus(
     DisciplineSettings settings,
     SleepStatus sleep,
     GoodDay goodDay,
-    DrawdownBrake.Drawdown drawdown) {
+    DrawdownBrake.Drawdown drawdown,
+    HolidayStatus holiday) {
 
   /** Copies the reasons; an absent good-day or drawdown view means the rule is off. */
   public DisciplineStatus {
@@ -90,7 +93,8 @@ public record DisciplineStatus(
         settings,
         sleep,
         goodDay,
-        DrawdownBrake.Drawdown.OFF);
+        DrawdownBrake.Drawdown.OFF,
+        null);
   }
 
   /**
@@ -133,7 +137,8 @@ public record DisciplineStatus(
         settings,
         sleep,
         GoodDay.OFF,
-        DrawdownBrake.Drawdown.OFF);
+        DrawdownBrake.Drawdown.OFF,
+        null);
   }
 
   /** Returns {@code true} if new trades may open. */
