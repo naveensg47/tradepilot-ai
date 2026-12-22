@@ -26,11 +26,7 @@ your own PR.
 | ADR | 0123 |
 | Flyway migration | V70 |
 
-_Master 04cfb2b has ADR 0115 and V66. claude/project-thread-af0pw8 reserves ADR 0116 and V67._
-| ADR | 0116 |
-| Flyway migration | V67 |
-
-_Checked against master 04cfb2b on 2026-12-21: latest ADR 0115 (#250) and migration V66 (#251)._
+_Checked on 2026-12-22: master has ADR 0116 and migration V67 (#254)._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
 when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
@@ -40,14 +36,15 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/autopilot-stop-costs · Stops with room for a pullback and the costs, AI plan on code setups · ADR-0118, prompt v15, no migration · ready for review.
-Claude · claude/project-thread-af0pw8 · No time stops, one-sided trade map, scalps read on 5m/15m/1h · ADR-0116, V67 · open (PR #254).
-Claude · claude/project-thread-xfbc9x · Last R18 items: Reports buys vs sells and market kind tables (U08), Discipline settings (U10) and sign-in (U14) re-check · ADR-0055 am. 1 and ADR-0018 am. 1, no new ADR, no migration · open (PR #253).
+Claude · claude/project-thread-kdufgl · AI judges support, resistance and fake breakouts; level calls scored · ADR-0122, prompt v16, no migration · builds on PR #256.
+Claude · claude/autopilot-stop-costs · Stops with room for a pullback and the costs, AI plan on code setups · ADR-0118, prompt v15, no migration · open (PR #256).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-21 | Claude | No time stops, one-sided trade map, scalps read on 5m/15m/1h (ADR-0116, V67) | #254 |
+| 2026-12-21 | Claude | Reports buys vs sells and market kind tables, settings and sign-in re-check (ADR-0055 am. 1, ADR-0018 am. 1) | #253 |
 | 2026-12-21 | Claude | AI picks scalp, intraday or swing per trade; Trades page and chart by type (ADR-0114, V66) | #251 |
 | 2026-12-21 | ChatGPT | Provider request guard (ADR-0115) | #250 |
 | 2026-12-21 | Claude | Testnet trades judged on the real market, costs in the size (ADR-0113, V65) | #245 |
