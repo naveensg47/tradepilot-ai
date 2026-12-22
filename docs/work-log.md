@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 ## In progress
 
-Claude · claude/project-thread-gm6vti · Holiday guard, weekend gap prep, scalp to swing · ADR-0119, ADR-0120, ADR-0121, V69 · in progress.
+Claude · claude/project-thread-gm6vti · Holiday guard, weekend gap prep, scalp to swing · ADR-0119, ADR-0120, ADR-0121, V69 · open (PR #258)
 
 ## Done (newest first)
 
