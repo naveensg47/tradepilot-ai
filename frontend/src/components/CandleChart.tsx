@@ -30,6 +30,7 @@ import {
 } from '../lib/candles'
 import { formatWhen, formatNumber, tickDecimals } from '../lib/format'
 import type { ChartPlan } from '../lib/aiPlan'
+import type { ChartSync, SyncedChart } from '../lib/chartSync'
 import { PLAN_BARS, PlanPathsPrimitive } from './planPaths'
 import { PlanZonesPrimitive } from './planZones'
 
@@ -61,6 +62,8 @@ export interface CandleChartProps {
    * candle, for drawing your own level (ADR-0111).
    */
   onPickPrice?: (price: number) => void
+  /** Charts given the same group scroll, zoom and point at candles together (ADR-0126). */
+  sync?: ChartSync
 }
 
 const UP = '#10b981'
@@ -136,6 +139,7 @@ export function CandleChart({
   title,
   visibleBars = 120,
   onPickPrice,
+  sync,
 }: CandleChartProps) {
   const inspect = useRef(onInspect)
   useEffect(() => {
@@ -244,8 +248,9 @@ export function CandleChart({
       }
       const bar = param.seriesData.get(series) as CandlestickData<Time> | undefined
       const y = param.point.y
+      // A crosshair moved by another chart (ADR-0126) has no pointer behind it, so no line note.
       const line = levelsRef.current.find((level) => {
-        const ly = level.note ? series.priceToCoordinate(level.price) : null
+        const ly = level.note && param.sourceEvent ? series.priceToCoordinate(level.price) : null
         return ly != null && Math.abs(ly - y) <= HOVER_PX
       })
       setHover({
@@ -294,6 +299,16 @@ export function CandleChart({
       drawnRef.current = []
     }
   }, [])
+
+  // Move together with the other charts of the group. The chart is made once, before this runs.
+  useEffect(() => {
+    const chart = chartRef.current
+    const candles = candlesRef.current
+    const container = containerRef.current
+    return chart && candles && container && sync
+      ? followGroup(sync, chart, candles, container, drawnRef, () => setHover(null))
+      : undefined
+  }, [sync])
 
   // Where names are drawn on the price lines, keep them beside the candles, not on top of them.
   useEffect(() => {
@@ -475,6 +490,57 @@ export function CandleChart({
       </div>
     </>
   )
+}
+
+/**
+ * Joins a chart to a group. The chart the pointer is on (or that was touched last) leads.
+ *
+ * @param drawn the candles on the chart, newest last
+ * @param onUnpoint called when the group takes the crosshair away
+ * @returns a function that leaves the group; the chart itself may already be gone by then
+ */
+function followGroup(
+  sync: ChartSync,
+  chart: IChartApi,
+  candles: ISeriesApi<'Candlestick'>,
+  container: HTMLElement,
+  drawn: { readonly current: readonly Bar[] },
+  onUnpoint: () => void,
+): () => void {
+  const member: SyncedChart = {
+    count: () => candles.data().length,
+    range: () => chart.timeScale().getVisibleLogicalRange(),
+    setRange: (range) => chart.timeScale().setVisibleLogicalRange(range),
+    pointAt: (time) => {
+      const bar = time === null ? undefined : drawn.current.find((b) => b.time === time)
+      if (bar) {
+        chart.setCrosshairPosition(bar.close, t(bar.time), candles)
+      } else {
+        // The library sends no event for this, so the legend is put back by hand.
+        chart.clearCrosshairPosition()
+        onUnpoint()
+      }
+    },
+  }
+  const leaveGroup = sync.join(member)
+  const lead = () => sync.lead(member)
+  // A drag may leave the chart with the button held; it still leads until the button is released.
+  const release = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.buttons === 0) sync.release(member)
+  }
+  container.addEventListener('pointerenter', lead)
+  container.addEventListener('pointerdown', lead)
+  container.addEventListener('pointerleave', release)
+  chart.timeScale().subscribeVisibleLogicalRangeChange(() => sync.moved(member))
+  chart.subscribeCrosshairMove((p) =>
+    sync.point(member, p.point && typeof p.time === 'number' ? p.time : null),
+  )
+  return () => {
+    leaveGroup()
+    container.removeEventListener('pointerenter', lead)
+    container.removeEventListener('pointerdown', lead)
+    container.removeEventListener('pointerleave', release)
+  }
 }
 
 /** Whether the chart is wide enough to write the names of the price lines next to the candles. */
