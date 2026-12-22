@@ -44,7 +44,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-1has31 · Bitcoin and gold charts side by side · ADR-0126, no migration · frontend only · open (PR #NNN).
+Claude · claude/project-thread-1has31 · Bitcoin and gold charts side by side · ADR-0126, no migration · frontend only · open (PR #263).
 
 ## Done (newest first)
 
