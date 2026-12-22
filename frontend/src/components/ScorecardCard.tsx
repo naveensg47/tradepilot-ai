@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { fetchScorecard } from '../api/insightsApi'
 import type { Prediction, ScoreLine } from '../api/insightsTypes'
 import { useNow } from '../hooks/useNow'
+import { useDateFilter } from '../hooks/useDateFilter'
 import { CallFeedbackButtons } from './CallFeedbackButtons'
-import { formatAge } from '../lib/format'
+import { whenText } from '../lib/dateFilter'
+import { DateFilterBar } from './DateFilterBar'
 import { SectionHeader } from './SectionHeader'
 import {
   RESULT_LABELS,
@@ -19,10 +21,10 @@ import {
   winRateText,
 } from '../lib/scorecard'
 
-/** Periods the trader can pick, in days. */
-const PERIODS = [1, 7, 30] as const
+/** Ready-made periods; the totals always need a period, so there is no "Latest". */
+const PERIODS = ['today', 'yesterday', '7d', '30d'] as const
 
-/** Calls listed under the totals. */
+/** Calls listed under the totals until the trader asks for all of them. */
 const SHOWN = 15
 
 /**
@@ -33,11 +35,12 @@ const SHOWN = 15
  * or not, before fees.
  */
 export function ScorecardCard() {
-  const [days, setDays] = useState<number>(7)
+  const dates = useDateFilter('calls', '7d')
+  const [showAll, setShowAll] = useState(false)
   const now = useNow(30_000)
   const card = useQuery({
-    queryKey: ['insights', 'scorecard', days],
-    queryFn: () => fetchScorecard(days),
+    queryKey: ['insights', 'scorecard', dates.range],
+    queryFn: () => fetchScorecard(dates.range),
     refetchInterval: 60_000,
   })
   const data = card.data
@@ -49,23 +52,7 @@ export function ScorecardCard() {
         title="Calls and results"
         subtitle="Every buy or sell call the AI made and how it ended"
       >
-        <div
-          role="group"
-          aria-label="Period"
-          className="flex gap-1 rounded-lg bg-slate-950/60 p-1 text-sm ring-1 ring-slate-800"
-        >
-          {PERIODS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              aria-pressed={days === p}
-              onClick={() => setDays(p)}
-              className={`rounded-md px-3 py-1 ${days === p ? 'bg-sky-500/20 text-sky-100 shadow-sm' : 'text-slate-400 hover:text-slate-200'}`}
-            >
-              {p === 1 ? 'Today' : `${p} days`}
-            </button>
-          ))}
-        </div>
+        <DateFilterBar label="Period" state={dates} presets={PERIODS} />
       </SectionHeader>
       {card.isPending && <p className="text-sm text-slate-400">Loading…</p>}
       {card.error && <p className="text-sm text-rose-300">Could not load the calls.</p>}
@@ -84,10 +71,19 @@ export function ScorecardCard() {
             <p className="text-sm text-slate-400">No calls in this period yet.</p>
           ) : (
             <ul className="divide-y divide-slate-800/80">
-              {data.predictions.slice(0, SHOWN).map((p) => (
+              {data.predictions.slice(0, showAll ? undefined : SHOWN).map((p) => (
                 <CallRow key={p.decisionId} call={p} now={now} />
               ))}
             </ul>
+          )}
+          {!showAll && data.predictions.length > SHOWN && (
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              className="text-sm text-sky-300 hover:underline"
+            >
+              Show all {data.predictions.length} calls
+            </button>
           )}
           <p className="text-xs text-slate-500">
             Measured on live prices for every call, filled on the exchange or not; before fees.
@@ -218,7 +214,7 @@ function CallRow({ call: p, now }: { call: Prediction; now: number }) {
         className="text-right text-xs text-slate-500"
         title={new Date(p.madeAt).toLocaleString()}
       >
-        {formatAge(p.madeAt, now)}
+        {whenText(p.madeAt, now)}
       </span>
       <span className="col-start-2 col-end-4 text-xs text-slate-400">{outcomeLine(p)}</span>
       <span className="col-start-2 col-end-4 pt-1">

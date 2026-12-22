@@ -1,6 +1,7 @@
 package ai.tradepilot.signal.decision;
 
 import ai.tradepilot.common.domain.MarketNews;
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
 import java.time.Instant;
 import java.util.List;
@@ -44,7 +45,21 @@ public interface DecisionRepository {
    * @param limit maximum rows
    * @return decisions, newest first
    */
-  List<Decision> findRecent(String symbol, DecisionOutcome outcome, int limit);
+  default List<Decision> findRecent(String symbol, DecisionOutcome outcome, int limit) {
+    return findRecent(symbol, outcome, TimeRange.ANY, limit);
+  }
+
+  /**
+   * Loads the newest decisions made inside a range, newest first (ADR-0117). The range is part of
+   * the query, so an old day is found however many decisions came after it.
+   *
+   * @param symbol only this instrument, or {@code null} for all
+   * @param outcome only this outcome, or {@code null} for both
+   * @param range when the decision was made
+   * @param limit maximum rows
+   * @return decisions, newest first
+   */
+  List<Decision> findRecent(String symbol, DecisionOutcome outcome, TimeRange range, int limit);
 
   /**
    * Loads every decision of one outcome made since a moment, newest first (R09). The period is

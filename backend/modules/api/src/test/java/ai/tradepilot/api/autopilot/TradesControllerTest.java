@@ -17,6 +17,7 @@ import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.StopKind;
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.exchange.ExchangeGateway;
@@ -91,6 +92,26 @@ class TradesControllerTest {
             .build();
   }
 
+  private static final Instant FROM = Instant.parse("2026-12-20T18:30:00Z");
+  private static final Instant TO = Instant.parse("2026-12-21T18:30:00Z");
+
+  @Test
+  void listsTheTradesOfADay() throws Exception {
+    when(trades.recent(USER, new TimeRange(FROM, TO), 200)).thenReturn(List.of(trade(USER)));
+
+    mvc.perform(
+            get("/api/v1/autopilot/trades?limit=200&from=2026-12-20T18:30:00Z&to=2026-12-21T18:30:00Z")
+                .principal(PRINCIPAL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1));
+    mvc.perform(
+            get("/api/v1/autopilot/trades?from=2026-12-21T18:30:00Z&to=2026-12-20T18:30:00Z")
+                .principal(PRINCIPAL))
+        .andExpect(status().isBadRequest());
+    mvc.perform(get("/api/v1/autopilot/trades?from=yesterday").principal(PRINCIPAL))
+        .andExpect(status().isBadRequest());
+  }
+
   @Test
   void showsTheModeAndWhetherExchangeOrdersArePossible() throws Exception {
     mvc.perform(get("/api/v1/autopilot/mode").principal(PRINCIPAL))
@@ -126,7 +147,7 @@ class TradesControllerTest {
 
   @Test
   void listsTradesWithPricesAsText() throws Exception {
-    when(trades.recent(USER, 50)).thenReturn(List.of(trade(USER)));
+    when(trades.recent(USER, TimeRange.ANY, 50)).thenReturn(List.of(trade(USER)));
 
     mvc.perform(get("/api/v1/autopilot/trades").principal(PRINCIPAL))
         .andExpect(status().isOk())
@@ -138,7 +159,7 @@ class TradesControllerTest {
   @Test
   void showsTheTradeTypeAndTheTargetsMovedWithTheEntry() throws Exception {
     ManagedTrade t = trade(USER);
-    when(trades.recent(USER, 50)).thenReturn(List.of(t));
+    when(trades.recent(USER, TimeRange.ANY, 50)).thenReturn(List.of(t));
     // The signal planned the entry 100 points lower; testnet alignment moved the trade up by 100.
     when(signalTypes.byDecision(List.of(t.decisionId())))
         .thenReturn(
@@ -165,7 +186,7 @@ class TradesControllerTest {
 
   @Test
   void aTradeWithoutAKnownTypeHasNoType() throws Exception {
-    when(trades.recent(USER, 50)).thenReturn(List.of(trade(USER)));
+    when(trades.recent(USER, TimeRange.ANY, 50)).thenReturn(List.of(trade(USER)));
 
     mvc.perform(get("/api/v1/autopilot/trades").principal(PRINCIPAL))
         .andExpect(status().isOk())
@@ -176,7 +197,7 @@ class TradesControllerTest {
   @Test
   void showsTheSetupGradeTheTradeWasSizedBy() throws Exception {
     ManagedTrade t = trade(USER);
-    when(trades.recent(USER, 50)).thenReturn(List.of(t));
+    when(trades.recent(USER, TimeRange.ANY, 50)).thenReturn(List.of(t));
     when(checks.gradeOf(t.preTradeCheckId())).thenReturn(Optional.of(SetupGrade.STANDARD));
 
     mvc.perform(get("/api/v1/autopilot/trades").principal(PRINCIPAL))
@@ -187,7 +208,7 @@ class TradesControllerTest {
   @Test
   void showsWhereTheTradeManagerHasTheTrade() throws Exception {
     ManagedTrade t = trade(USER);
-    when(trades.recent(USER, 50)).thenReturn(List.of(t));
+    when(trades.recent(USER, TimeRange.ANY, 50)).thenReturn(List.of(t));
     when(plans.find(t.id()))
         .thenReturn(
             Optional.of(
