@@ -36,7 +36,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-kdufgl · AI judges support, resistance and fake breakouts; level calls scored · ADR-0122, prompt v16, no migration · builds on PR #256.
+Claude · claude/project-thread-kdufgl · AI judges support, resistance and fake breakouts; level calls scored · ADR-0122, prompt v16, no migration · open (PR #257), merge after #256.
 Claude · claude/autopilot-stop-costs · Stops with room for a pullback and the costs, AI plan on code setups · ADR-0118, prompt v15, no migration · open (PR #256).
 
 ## Done (newest first)
