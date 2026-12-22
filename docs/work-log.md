@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-Claude · claude/project-thread-kwcaky · Date filters on Trades, AI Insights, Autopilot and the Review desk · ADR-0117, no migration · in progress.
+Claude · claude/project-thread-kwcaky · Date filters on Trades, AI Insights, Autopilot and the Review desk · ADR-0117, no migration · open (PR #255).
 
 ## Done (newest first)
 
