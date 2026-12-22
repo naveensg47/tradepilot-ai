@@ -31,7 +31,7 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0125 |
+| ADR | 0127 |
 | Flyway migration | V70 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
@@ -40,16 +40,17 @@ when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` 
 migration fails on existing databases.
 
 _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
-0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work._
+0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work, 0125 (and V70 if it needs a table) by "Ask the AI"._
 
 ## In progress
 
-Claude · claude/project-thread-yp6eez · The AI's plan drawn on the chart · ADR-0124, no migration · frontend only · open (PR #262).
+Claude · claude/project-thread-1has31 · Bitcoin and gold charts side by side · ADR-0126, no migration · frontend only · open (PR #NNN).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-22 | Claude | The AI's plan drawn on the chart (ADR-0124) | #262 |
 | 2026-12-22 | Claude | Calmer, more consistent look; numbers first (ADR-0123) | #261 |
 | 2026-12-22 | Claude | Holiday guard, weekend gap prep, scalp to swing (ADR-0119 to 0121, V69) | #258 |
 | 2026-12-22 | Claude | AI judges support, resistance and fake breakouts (ADR-0122, prompt v16) | #257 |
