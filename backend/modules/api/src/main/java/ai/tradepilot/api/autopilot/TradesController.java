@@ -1,6 +1,7 @@
 package ai.tradepilot.api.autopilot;
 
 import ai.tradepilot.api.market.Decimals;
+import ai.tradepilot.api.market.TimeRanges;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
@@ -25,6 +26,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -134,19 +136,29 @@ public class TradesController {
   }
 
   /**
-   * The account's real trades.
+   * The account's real trades. With a range, the trades that finished in it, plus every trade still
+   * running.
    *
    * @param principal signed-in user
+   * @param from only from this moment on, inclusive (optional, ADR-0117)
+   * @param to only before this moment (optional)
    * @param limit maximum rows, 1 to 200
    * @return trades, newest first
    */
   @GetMapping("/trades")
-  public List<TradeView> trades(Principal principal, @RequestParam(defaultValue = "50") int limit) {
+  public List<TradeView> trades(
+      Principal principal,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant from,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant to,
+      @RequestParam(defaultValue = "50") int limit) {
     if (limit < 1 || limit > MAX_TRADES) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "limit must be between 1 and " + MAX_TRADES);
     }
-    List<ManagedTrade> recent = trades.recent(Accounts.of(principal), limit);
+    List<ManagedTrade> recent =
+        trades.recent(Accounts.of(principal), TimeRanges.of(from, to), limit);
     Map<Long, ExchangeVenue> venues =
         trades.venuesOf(recent.stream().map(ManagedTrade::id).toList());
     Map<Long, SignalTypes.SignalType> types =

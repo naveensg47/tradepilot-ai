@@ -8,6 +8,7 @@ import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.MarketNews;
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.risk.sizing.PositionSize;
@@ -140,7 +141,8 @@ public class JdbcDecisionRepository implements DecisionRepository {
 
   /** {@inheritDoc} */
   @Override
-  public List<Decision> findRecent(String symbol, DecisionOutcome outcome, int limit) {
+  public List<Decision> findRecent(
+      String symbol, DecisionOutcome outcome, TimeRange range, int limit) {
     List<String> where = new ArrayList<>();
     var params = new MapSqlParameterSource("limit", limit);
     if (symbol != null) {
@@ -150,6 +152,14 @@ public class JdbcDecisionRepository implements DecisionRepository {
     if (outcome != null) {
       where.add("r.outcome = :outcome");
       params.addValue("outcome", outcome.name());
+    }
+    if (range.from() != null) {
+      where.add("r.decided_at >= :from");
+      params.addValue("from", utc(range.from()));
+    }
+    if (range.to() != null) {
+      where.add("r.decided_at < :to");
+      params.addValue("to", utc(range.to()));
     }
     String sql =
         SELECT

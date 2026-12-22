@@ -10,6 +10,7 @@ import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
@@ -33,9 +34,24 @@ class InsightsControllerTest {
   private final MockMvc mvc =
       MockMvcBuilders.standaloneSetup(new InsightsController(repository, tracking)).build();
 
+  private static final Instant FROM = Instant.parse("2026-12-20T18:30:00Z");
+  private static final Instant TO = Instant.parse("2026-12-21T18:30:00Z");
+
+  @Test
+  void listsTheDecisionsOfADay() throws Exception {
+    when(repository.findRecent(null, null, new TimeRange(FROM, TO), 100))
+        .thenReturn(List.of(noSetup()));
+
+    mvc.perform(get("/api/v1/insights/decisions?from=2026-12-20T18:30:00Z&to=2026-12-21T18:30:00Z"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value(5));
+    mvc.perform(get("/api/v1/insights/decisions?from=2026-12-21T18:30:00Z&to=2026-12-20T18:30:00Z"))
+        .andExpect(status().isBadRequest());
+  }
+
   @Test
   void listsSkippedDecisionsWithTheirReason() throws Exception {
-    when(repository.findRecent("BTCUSD", DecisionOutcome.SKIPPED, 20))
+    when(repository.findRecent("BTCUSD", DecisionOutcome.SKIPPED, TimeRange.ANY, 20))
         .thenReturn(List.of(noSetup()));
 
     mvc.perform(get("/api/v1/insights/decisions?symbol=btcusd&outcome=skipped&limit=20"))
@@ -73,7 +89,7 @@ class InsightsControllerTest {
 
   @Test
   void onlyReportedDurationsAppearOnTheList() throws Exception {
-    when(repository.findRecent("BTCUSD", DecisionOutcome.SKIPPED, 20))
+    when(repository.findRecent("BTCUSD", DecisionOutcome.SKIPPED, TimeRange.ANY, 20))
         .thenReturn(
             List.of(
                 noSetup(new AiCallInfo("model", 1, 2, 9100)),
