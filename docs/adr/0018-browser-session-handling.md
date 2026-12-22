@@ -35,3 +35,20 @@ decide where to keep the tokens and how to renew them without the user noticing.
   no HTML from the API.
 - Phase 4 moves the refresh token to an httpOnly cookie behind the same `session` module, so pages
   do not change.
+
+## Amendment 1 (2026-12-21): an outage is not a sign-out (R02, U14)
+
+Before this, any refresh answer that was not 200 counted as a refusal, so a backend restart (the
+dev proxy answers 5xx while the backend is down) signed the trader out and deleted the stored
+refresh token, and a page reload during the restart sent them to the sign-in page.
+
+- Only **400, 401 and 403** from `/auth/refresh` or `/auth/me` mean "the server said no": the
+  session is cleared and the user signs in again.
+- Anything else (no answer, 5xx, a proxy error) is an **outage**: the refresh token is kept, and a
+  reload shows "Can't reach the TradePilot server right now. You are still signed in and nothing
+  was changed" with **Try again**, instead of the sign-in page.
+- The resume stays fenced by the session generation, so a late answer for an old session cannot
+  sign anyone in after a sign-out or an account switch (tested).
+
+Alternative considered: retrying automatically in the background. Rejected for now: a visible
+Try again is simpler, tells the trader what is happening, and never hides a long outage.

@@ -1128,10 +1128,10 @@ describe('App', () => {
     const input = await screen.findByLabelText(/Trades per day/)
     await user.clear(input)
     await user.type(input, '6')
-    expect(screen.getByText('Looser: applies at midnight')).toBeInTheDocument()
+    expect(screen.getByText(/^Looser than \d+: applies at midnight$/)).toBeInTheDocument()
     await user.clear(input)
     await user.type(input, '3')
-    expect(screen.getByText('Stricter: applies now')).toBeInTheDocument()
+    expect(screen.getByText(/^Stricter than \d+: applies now$/)).toBeInTheDocument()
   })
 
   it('shows the trade checklist with its score on a signal', async () => {

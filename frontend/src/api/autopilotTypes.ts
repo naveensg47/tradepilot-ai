@@ -267,8 +267,8 @@ export interface TradePlan {
   openContracts: number
   partialContracts: number
   target1HitAt: string | null
-  /** Closed at market then if target 1 has not been reached. */
-  timeStopAt: string
+  /** Closed at market then if target 1 has not been reached; null when time stops are off. */
+  timeStopAt: string | null
   /** Why the manager is closing it, while it does. */
   exitReason: ExitReason | null
 }

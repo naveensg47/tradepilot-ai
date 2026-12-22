@@ -167,7 +167,8 @@ public record TradeView(
    * @param partialContracts contracts taken off at targets 1 and 2
    * @param target1HitAt when target 1 was reached, null before
    * @param target2HitAt when target 2 was reached, null before
-   * @param timeStopAt closed at market then if target 1 has not been reached
+   * @param timeStopAt closed at market then if target 1 has not been reached; null when time stops
+   *     are off (ADR-0116)
    * @param exitReason why the manager is closing it, null when it is not
    */
   public record PlanView(

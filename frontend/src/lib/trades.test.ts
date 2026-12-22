@@ -100,6 +100,17 @@ describe('trades', () => {
     expect(stepText('SENT', '')).toBe('Sent to Delta')
   })
 
+  it('names no closing time when the trade has no time limit', () => {
+    const now = Date.parse('2026-12-09T11:00:00Z')
+    const open = (p: Partial<TradePlan>) => trade({ status: 'OPEN', plan: plan(p) })
+    expect(planLine(open({ timeStopAt: null }), now)).toMatch(
+      /^Next: at 97,000(\.00)? the app takes 2 of 4 contracts off and moves the stop to break-even\.$/,
+    )
+    expect(planLine(open({ timeStopAt: null, exitPlan: 'FIXED' }), now)).toBe(
+      'Stop and take-profit stay as placed. No time limit: only the stop or take-profit closes it.',
+    )
+  })
+
   it('says what the trade manager does next', () => {
     const now = Date.parse('2026-12-09T11:00:00Z')
     const open = (p: Partial<TradePlan>) => trade({ status: 'OPEN', plan: plan(p) })

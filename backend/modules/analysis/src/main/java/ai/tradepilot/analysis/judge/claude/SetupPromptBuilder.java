@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 public class SetupPromptBuilder {
 
   /** Version tag of the prompt below; stored with each decision. */
-  public static final String PROMPT_VERSION = "setup-judge-v13";
+  public static final String PROMPT_VERSION = "setup-judge-v14";
 
   private static final String SYSTEM_PROMPT =
       """
@@ -56,6 +56,14 @@ public class SetupPromptBuilder {
         hour chart offers a clean setup with room to the next big level, prefer INTRADAY or
         SWING with the stop where that chart proves the idea wrong; use SCALP for fast moves at a
         level when the bigger charts are unclear. Never squeeze a swing idea into a scalp stop.
+      - A scalp is never read from the last 5 minute candle alone. Read the 1 hour chart, then
+        the 15 minute chart, then the 5 minute candles, and take a scalp only where the 15 minute
+        and 1 hour charts leave it room (the line "Scalp charts together" sums them up, and the
+        last candles of each bigger chart are listed). Say in the reasoning what each of the three
+        charts shows. Code refuses a scalp that both the 15 minute and the 1 hour chart work
+        against.
+      - Trades are never closed because time passed: only the stop, the targets and the trailing
+        stop close a trade, so plan the stop where the idea is wrong, not for a time limit.
       - Your prices are checked by code: the stop must be on the right side and within the stop
         range of the trade type you chose, the targets on the right side in order, TP1 at least the smallest first target, and
         the final target must pay more than the risk. A plan that fails is not traded, so respect
@@ -78,8 +86,10 @@ public class SetupPromptBuilder {
         at the level, not after the move. Earlier map trades stay armed until they fire or
         expire; they are listed under "Your trade map" with their numbers. Do not repeat them
         (a new trade on the same side near the same trigger replaces the old one), and cancel one
-        by its number only when the market has proved it wrong. Plan both sides when the market
-        could go either way. Code skips a trade whose price has already run a third of the way
+        by its number only when the market has proved it wrong. The map holds one side only:
+        all your map trades are buys or all are sells, on the side of your read (and of any trade
+        you take now). Code keeps your strongest side, drops ideas on the other side, and clears
+        waiting ideas on the other side when your read changes side. Code skips a trade whose price has already run a third of the way
         to TP1 past the trigger, so it never chases. Give map trades only at real levels; an empty
         map is fine when nothing is near.
       - Code rejects conviction below 3, and a separate discipline layer can veto any trade (daily

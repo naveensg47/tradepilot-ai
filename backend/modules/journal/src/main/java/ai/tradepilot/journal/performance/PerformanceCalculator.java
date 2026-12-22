@@ -30,6 +30,10 @@ public final class PerformanceCalculator {
 
   private static final int MONEY_SCALE = 4;
 
+  /** Display order of market kinds; anything else (a future label) is appended after these. */
+  private static final List<String> MARKET_KIND_ORDER =
+      List.of("TRENDING_UP", "TRENDING_DOWN", "RANGING", "CHAOTIC", PerformanceReport.UNKNOWN_KIND);
+
   private PerformanceCalculator() {}
 
   /**
@@ -145,7 +149,58 @@ public final class PerformanceCalculator {
         curve,
         discipline,
         mode,
-        feesUnknown);
+        feesUnknown,
+        bySide(trades),
+        byMarketKind(trades));
+  }
+
+  /**
+   * Splits the result into buys and sells. Both rows are always there, so a side with no trades
+   * shows as zero trades rather than going missing (ADR-0055 amendment 1).
+   */
+  private static List<PerformanceReport.GroupLine> bySide(List<ClosedTrade> trades) {
+    Map<String, List<ClosedTrade>> groups = new LinkedHashMap<>();
+    groups.put("LONG", new ArrayList<>());
+    groups.put("SHORT", new ArrayList<>());
+    trades.forEach(t -> groups.computeIfAbsent(t.direction(), k -> new ArrayList<>()).add(t));
+    return lines(groups);
+  }
+
+  /**
+   * Splits the result by the kind of market the trade was decided in, in a fixed order (trending
+   * up, trending down, ranging, choppy, not recorded); only kinds that had trades are listed.
+   */
+  private static List<PerformanceReport.GroupLine> byMarketKind(List<ClosedTrade> trades) {
+    Map<String, List<ClosedTrade>> groups = new LinkedHashMap<>();
+    for (String kind : MARKET_KIND_ORDER) {
+      groups.put(kind, new ArrayList<>());
+    }
+    trades.forEach(t -> {
+      String kind = t.regime() == null ? PerformanceReport.UNKNOWN_KIND : t.regime();
+      groups.computeIfAbsent(kind, k -> new ArrayList<>()).add(t);
+    });
+    groups.values().removeIf(List::isEmpty);
+    return lines(groups);
+  }
+
+  /** Builds one line per group, keeping the map's order. */
+  private static List<PerformanceReport.GroupLine> lines(Map<String, List<ClosedTrade>> groups) {
+    return groups.entrySet().stream()
+        .map(e -> {
+          List<ClosedTrade> list = e.getValue();
+          int count = list.size();
+          int wins = (int) list.stream().filter(ClosedTrade::win).count();
+          BigDecimal net =
+              list.stream().map(ClosedTrade::pnl).reduce(BigDecimal.ZERO, BigDecimal::add);
+          return new PerformanceReport.GroupLine(
+              e.getKey(),
+              count,
+              wins,
+              count == 0 ? null : round1(wins * 100.0 / count),
+              net,
+              count == 0 ? null : divide(net, count));
+        })
+        .toList();
   }
 
   /** Splits the result per instrument, in order of first appearance. */

@@ -345,7 +345,7 @@ public class TradeManager {
     if (!m.target1Reached()) {
       if (StopRules.reached(dir, price, m.target1())) {
         onTarget1(t, m, price, now);
-      } else if (!now.isBefore(m.timeStopAt())) {
+      } else if (timeStopReached(m, now)) {
         exit(
             t,
             m,
@@ -414,7 +414,7 @@ public class TradeManager {
    * strategy search's replay.
    */
   private void manageFixed(ManagedTrade t, TradeManagement m, BigDecimal price, Instant now) {
-    if (!now.isBefore(m.timeStopAt())) {
+    if (timeStopReached(m, now)) {
       exit(t, m, ExitReason.TIME_STOP, "The strategy's time limit was reached.");
       return;
     }
@@ -837,7 +837,9 @@ public class TradeManager {
     BigDecimal target2 = beyond(t.direction(), seed.target2For(t.plannedEntry()), target1);
     int timeStopBars = settings.timeStopBars();
     if (seed.fromStrategy()) {
-      timeStopBars = seed.timeStopBars();
+      if (settings.timeStopsOn()) {
+        timeStopBars = seed.timeStopBars();
+      }
       BigDecimal breakEvenAtR = seed.breakEvenAtR() == null ? BigDecimal.ZERO : seed.breakEvenAtR();
       if (breakEvenAtR.signum() > 0) {
         plan = ExitPlan.FIXED_BREAK_EVEN;
@@ -864,7 +866,9 @@ public class TradeManager {
             0,
             null,
             null,
-            opened.plus(seed.timeframe().duration().multipliedBy(timeStopBars)),
+            settings.timeStopsOn()
+                ? opened.plus(seed.timeframe().duration().multipliedBy(timeStopBars))
+                : null,
             null,
             null,
             null,
@@ -884,6 +888,15 @@ public class TradeManager {
         m.stopNow(),
         m.timeStopAt());
     return m;
+  }
+
+  /**
+   * Whether a trade's time limit has passed. Off by default (ADR-0116): a trade is never closed
+   * only because time went by; its stop and targets decide. A trade opened while time stops were on
+   * keeps its stored time but is not closed by it while they are off.
+   */
+  private boolean timeStopReached(TradeManagement m, Instant now) {
+    return settings.timeStopsOn() && m.timeStopAt() != null && !now.isBefore(m.timeStopAt());
   }
 
   /** A reduce-only market order that takes contracts off the trade's position. */

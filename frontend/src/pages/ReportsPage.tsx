@@ -4,6 +4,7 @@ import { fetchGoLive, fetchPerformance } from '../api/reportsApi'
 import type {
   GoLiveCheck,
   GoLiveReadiness,
+  GroupLine,
   PerformanceReport,
   ReportPeriod,
 } from '../api/reportsTypes'
@@ -16,7 +17,10 @@ import { WhatIfSection } from '../components/WhatIfSection'
 import { formatSignedUsd, moneyTone } from '../lib/money'
 import {
   feeWaterfall,
+  groupsReconcile,
+  marketKindLabel,
   provenanceLine,
+  sideLabel,
   sampleWarning,
   periodDrawdown,
   equityPath,
@@ -171,6 +175,25 @@ function Performance({ report }: { report: PerformanceReport }) {
       <FeeWaterfall report={report} />
       {report.equityCurve.length > 1 && <EquityCurve report={report} />}
       {report.bySymbol.length > 0 && <BySymbol report={report} />}
+      {report.trades > 0 && report.bySide && (
+        <GroupTable
+          title="Buys vs sells"
+          column="Side"
+          lines={report.bySide}
+          total={report.trades}
+          label={sideLabel}
+        />
+      )}
+      {report.trades > 0 && report.byMarketKind && (
+        <GroupTable
+          title="By kind of market"
+          column="Market when the trade was taken"
+          lines={report.byMarketKind}
+          total={report.trades}
+          label={marketKindLabel}
+          note="The kind of market the app saw when it decided each trade."
+        />
+      )}
       <Discipline report={report} />
     </>
   )
@@ -340,6 +363,68 @@ function BySymbol({ report }: { report: PerformanceReport }) {
               </td>
               <td className={`py-1.5 text-right ${moneyTone(s.netPnl)}`}>
                 {formatSignedUsd(s.netPnl)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+/**
+ * The same numbers split into groups (U08): buys vs sells, or the kind of market. Every row shows
+ * its own trade count so a small group is easy to spot, and a table whose counts do not add up to
+ * the total says so instead of showing numbers that disagree.
+ */
+function GroupTable({
+  title,
+  column,
+  lines,
+  total,
+  label,
+  note,
+}: {
+  title: string
+  column: string
+  lines: GroupLine[]
+  total: number
+  label: (key: string) => string
+  note?: string
+}) {
+  return (
+    <section aria-label={title} className="rounded-lg border border-slate-800 bg-slate-900 p-4">
+      <h2 className="mb-1 text-sm font-semibold text-slate-300">{title}</h2>
+      {note && <p className="mb-2 text-xs text-slate-400">{note}</p>}
+      {!groupsReconcile(lines, total) && (
+        <p className="mb-2 text-xs text-amber-300">
+          These rows do not add up to the {total} trades above. Reload the page; if it stays, the
+          numbers here are not reliable.
+        </p>
+      )}
+      <table className="w-full text-sm">
+        <thead className="text-left text-xs text-slate-500">
+          <tr>
+            <th className="py-1 font-normal">{column}</th>
+            <th className="py-1 text-right font-normal">Trades</th>
+            <th className="py-1 text-right font-normal">Win rate</th>
+            <th className="py-1 text-right font-normal">Average</th>
+            <th className="py-1 text-right font-normal">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((line) => (
+            <tr key={line.key} className="border-t border-slate-800">
+              <td className="py-1.5">{label(line.key)}</td>
+              <td className="py-1.5 text-right">{line.trades}</td>
+              <td className="py-1.5 text-right">
+                {line.winRatePct == null ? '–' : `${line.winRatePct.toFixed(1)}%`}
+              </td>
+              <td className={`py-1.5 text-right ${moneyTone(line.expectancy)}`}>
+                {line.expectancy == null ? '–' : formatSignedUsd(line.expectancy)}
+              </td>
+              <td className={`py-1.5 text-right ${moneyTone(line.netPnl)}`}>
+                {line.trades === 0 ? '–' : formatSignedUsd(line.netPnl)}
               </td>
             </tr>
           ))}

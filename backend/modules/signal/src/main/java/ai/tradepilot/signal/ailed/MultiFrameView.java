@@ -27,6 +27,9 @@ public class MultiFrameView {
   /** Fewer candles than this give no useful read. */
   static final int MIN_CANDLES = 40;
 
+  /** Newest candles of each bigger chart listed as numbers for the AI (ADR-0116). */
+  static final int LAST_CANDLES = 6;
+
   private final CandleRepository candles;
   private final PriceActionReader reader;
   private final AiLedSettings settings;
@@ -62,10 +65,38 @@ public class MultiFrameView {
           continue;
         }
         text.append(tf.code()).append(" chart:\n").append(reader.read(closed).describe());
+        text.append(lastCandles(closed));
       } catch (RuntimeException e) {
         log.warn("{} {} chart unavailable for the AI: {}", symbol, tf.code(), e.getMessage());
       }
     }
     return text.toString();
+  }
+
+  /**
+   * The newest closed candles of a bigger chart as numbers (ADR-0116), so the AI reads the 15m and
+   * hourly bars themselves, not only their summary.
+   *
+   * @param closed closed candles, oldest first
+   * @return one line starting with "- "
+   */
+  static String lastCandles(List<Candle> closed) {
+    List<Candle> last = closed.subList(Math.max(0, closed.size() - LAST_CANDLES), closed.size());
+    StringBuilder text =
+        new StringBuilder("- last ")
+            .append(last.size())
+            .append(" candles, oldest first (O/H/L/C): ");
+    for (int i = 0; i < last.size(); i++) {
+      Candle c = last.get(i);
+      text.append(i == 0 ? "" : "; ")
+          .append(c.open().stripTrailingZeros().toPlainString())
+          .append('/')
+          .append(c.high().stripTrailingZeros().toPlainString())
+          .append('/')
+          .append(c.low().stripTrailingZeros().toPlainString())
+          .append('/')
+          .append(c.close().stripTrailingZeros().toPlainString());
+    }
+    return text.append('\n').toString();
   }
 }

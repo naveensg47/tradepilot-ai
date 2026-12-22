@@ -36,6 +36,15 @@ const report: PerformanceReport = {
   longestLossStreak: 2,
   currentStreak: -2,
   bySymbol: [{ symbol: 'BTCUSD', trades: 3, winRatePct: 33.3, netPnl: 15, expectancy: 5 }],
+  bySide: [
+    { key: 'LONG', trades: 3, wins: 2, winRatePct: 66.7, netPnl: 45, expectancy: 15 },
+    { key: 'SHORT', trades: 2, wins: 0, winRatePct: 0, netPnl: -25, expectancy: -12.5 },
+  ],
+  byMarketKind: [
+    { key: 'TRENDING_UP', trades: 2, wins: 2, winRatePct: 100, netPnl: 50, expectancy: 25 },
+    { key: 'RANGING', trades: 2, wins: 0, winRatePct: 0, netPnl: -15, expectancy: -7.5 },
+    { key: 'UNKNOWN', trades: 1, wins: 0, winRatePct: 0, netPnl: -15, expectancy: -15 },
+  ],
   equityCurve: [
     { at: '2026-12-01T01:00:00Z', tradeId: 1, cumulativePnl: 30 },
     { at: '2026-12-01T02:00:00Z', tradeId: 2, cumulativePnl: 20 },
@@ -297,6 +306,38 @@ describe('ReportsPage', () => {
     expect(screen.getByText('✓ No trade skipped its safety check')).toBeTruthy()
     expect(await screen.findByText('Not ready for real money yet')).toBeTruthy()
     expect(screen.getByText('4 of 28 days on the testnet')).toBeTruthy()
+  })
+
+  it('splits results into buys vs sells and by kind of market (U08)', async () => {
+    vi.spyOn(api, 'fetchPerformance').mockResolvedValue(report)
+    vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
+    vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
+    renderPage()
+
+    const sides = await screen.findByRole('region', { name: 'Buys vs sells' })
+    expect(within(sides).getByText('Buys')).toBeTruthy()
+    expect(within(sides).getByText('Sells')).toBeTruthy()
+    expect(within(sides).getByText('66.7%')).toBeTruthy()
+    const kinds = screen.getByRole('region', { name: 'By kind of market' })
+    expect(within(kinds).getByText('Trending up')).toBeTruthy()
+    expect(within(kinds).getByText('Sideways')).toBeTruthy()
+    expect(within(kinds).getByText('Not recorded')).toBeTruthy()
+    expect(within(kinds).queryByText(/do not add up/)).toBeNull()
+  })
+
+  it('warns when a split does not add up to the total, and hides splits an old server lacks', async () => {
+    vi.spyOn(api, 'fetchPerformance').mockResolvedValue({
+      ...report,
+      bySide: [{ key: 'LONG', trades: 1, wins: 1, winRatePct: 100, netPnl: 5, expectancy: 5 }],
+      byMarketKind: undefined,
+    })
+    vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
+    vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
+    renderPage()
+
+    const sides = await screen.findByRole('region', { name: 'Buys vs sells' })
+    expect(within(sides).getByText(/do not add up to the 5 trades/)).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'By kind of market' })).toBeNull()
   })
 
   it('switches the period', async () => {

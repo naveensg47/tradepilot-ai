@@ -105,10 +105,53 @@ class ReadyTradeBookTest {
   @Test
   void theTradeMapKeepsEarlierIdeasThroughANewRead() {
     book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), List.of(), 8, 4005);
-    book.arm("XAUTUSD", 2, List.of(shortAt(3990, 3998, 3980)), List.of(), 8, 4005);
+    book.arm("XAUTUSD", 2, List.of(longAt(3990, 3982, 4000)), List.of(), 8, 4005);
 
     assertThat(book.waiting("XAUTUSD")).hasSize(2);
     assertThat(repository.status).isEmpty();
+  }
+
+  @Test
+  void aReadOnTheOtherSideClearsTheOldSide() {
+    book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020)), List.of(), 8, 4005);
+    book.arm("XAUTUSD", 2, List.of(shortAt(3990, 3998, 3980)), List.of(), 8, 4005);
+
+    assertThat(book.waiting("XAUTUSD"))
+        .singleElement()
+        .satisfies(t -> assertThat(t.idea().direction()).isEqualTo(Direction.SHORT));
+    assertThat(repository.status.values()).containsExactly(ReadyTradeStatus.REPLACED);
+  }
+
+  @Test
+  void oneReadArmsOnlyItsStrongestSide() {
+    ReadyTrade strongShort =
+        new ReadyTrade(Direction.SHORT, SetupType.BREAKOUT, 4, 3990, 3998, 3980, 0, 0, 30, "test");
+
+    List<ArmedTrade> armed =
+        book.arm("XAUTUSD", 1, List.of(longAt(4012, 4004, 4020), strongShort), List.of(), 8, 4005);
+
+    assertThat(armed)
+        .singleElement()
+        .satisfies(t -> assertThat(t.idea().conviction()).isEqualTo(4));
+    assertThat(book.waiting("XAUTUSD")).hasSize(1);
+  }
+
+  @Test
+  void aTradeTakenNowDecidesTheSide() {
+    book.arm("XAUTUSD", 1, List.of(shortAt(3990, 3998, 3980)), List.of(), 8, 4005);
+
+    book.arm("XAUTUSD", 2, List.of(shortAt(3985, 3993, 3975)), List.of(), 8, 4005, Direction.LONG);
+
+    assertThat(book.waiting("XAUTUSD")).isEmpty();
+  }
+
+  @Test
+  void aReadWithNoIdeasLeavesTheMapAlone() {
+    book.arm("XAUTUSD", 1, List.of(shortAt(3990, 3998, 3980)), List.of(), 8, 4005);
+
+    book.arm("XAUTUSD", 2, List.of(), List.of(), 8, 4005, null);
+
+    assertThat(book.waiting("XAUTUSD")).hasSize(1);
   }
 
   @Test

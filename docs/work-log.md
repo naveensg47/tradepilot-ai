@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0116 |
-| Flyway migration | V67 |
+| ADR | 0117 |
+| Flyway migration | V68 |
 
-_Checked against master 04cfb2b, through ADR 0115 and V66._
+_Checked against master 983f0f5, through ADR 0116 and V67._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
 when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
@@ -39,6 +39,7 @@ ChatGPT · chore/integrated-effectiveness · combined #250–252 validation and 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-21 | Claude | Reports, session checks, one-sided map and top-down scalps (ADR 0116, V67) | #253–254 |
 | 2026-12-21 | Claude and ChatGPT | Provider guards, per-trade styles and forward diagnostics (ADR 0114–0115, V66) | #250–252 |
 | 2026-12-21 | ChatGPT | Selection attribution, sealed study, preparation and adaptive replay | #246–#249 |
 | 2026-12-21 | Claude | Real market trade review, sizing and exits (ADR 0113, V65) | #245 |

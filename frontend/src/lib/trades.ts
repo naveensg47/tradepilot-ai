@@ -129,7 +129,10 @@ export function planLine(trade: Trade, nowMillis = Date.now()): string | null {
         half >= 1
           ? `takes ${half} of ${plan.openContracts} contracts off and moves the stop to break-even`
           : 'moves the stop to break-even'
-      return `Next: at ${target} the app ${action}. If ${target} is not reached by ${formatClock(plan.timeStopAt, nowMillis)}, it closes the trade.`
+      const timeLimit = plan.timeStopAt
+        ? ` If ${target} is not reached by ${formatClock(plan.timeStopAt, nowMillis)}, it closes the trade.`
+        : ''
+      return `Next: at ${target} the app ${action}.${timeLimit}`
     }
     case 'BREAK_EVEN': {
       const taken =
@@ -159,7 +162,9 @@ function strategyPlanLine(
   stop: string,
   nowMillis: number,
 ): string {
-  const closes = `The strategy closes the trade at ${formatClock(plan.timeStopAt, nowMillis)} if the stop or take-profit has not been hit by then.`
+  const closes = plan.timeStopAt
+    ? `The strategy closes the trade at ${formatClock(plan.timeStopAt, nowMillis)} if the stop or take-profit has not been hit by then.`
+    : 'No time limit: only the stop or take-profit closes it.'
   if (plan.exitPlan === 'FIXED_BREAK_EVEN' && plan.stage === 'INITIAL') {
     return `Next: at ${target} the stop moves to the entry price. ${closes}`
   }

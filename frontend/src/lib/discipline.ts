@@ -164,6 +164,48 @@ export function rowChange(row: DisciplineSettingRow, input: string): RowChange {
   return effect
 }
 
+/**
+ * A fingerprint of the limits as the server last sent them: the value in force and any waiting
+ * change for every limit. When it changes while the form is open, the limits were changed somewhere
+ * else (another screen, or a waiting change took effect at midnight) (U10).
+ *
+ * @param rows the limits as the server sent them
+ */
+export function settingsVersion(rows: readonly DisciplineSettingRow[]): string {
+  return rows
+    .map((r) => `${r.key}=${r.value}/${r.pendingValue ?? ''}@${r.pendingAppliesAt ?? ''}`)
+    .join(',')
+}
+
+/**
+ * The form's starting inputs: every limit at the value the user has asked for (see
+ * {@link configuredValue}).
+ *
+ * @param rows the limits as the server sent them
+ */
+export function configuredValues(rows: readonly DisciplineSettingRow[]): Record<string, string> {
+  return Object.fromEntries(rows.map((r) => [r.key, configuredValue(r)]))
+}
+
+/**
+ * Whether the user has typed anything different from the values the form started from. Numbers
+ * are compared as numbers, so "3" and "3.0" are the same.
+ *
+ * @param inputs what the form holds now
+ * @param start what it started from
+ */
+export function hasEdits(
+  inputs: Readonly<Record<string, string>>,
+  start: Readonly<Record<string, string>>,
+): boolean {
+  return Object.keys(inputs).some((key) => {
+    const typed = inputs[key]
+    const original = start[key]
+    if (original === undefined) return false
+    return typed.trim() === '' || Number(typed) !== Number(original)
+  })
+}
+
 /** Friendly names for discipline log entries (DisciplineEventType in the backend). */
 export const EVENT_LABELS: Readonly<Record<string, string>> = {
   STATE_CHANGED: 'Status changed',

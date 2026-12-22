@@ -110,7 +110,7 @@ class TradeManagerTest {
     assertThat(m.target1()).isEqualByComparingTo("97000");
     assertThat(m.openContracts()).isEqualTo(4);
     assertThat(m.stopNow()).isEqualByComparingTo("95000");
-    assertThat(m.timeStopAt()).isEqualTo(OPENED.plus(Duration.ofHours(24)));
+    assertThat(m.timeStopAt()).isNull();
     assertThat(m.bestPrice()).isEqualByComparingTo("96200");
     verify(exchange, never()).placeOrder(any());
   }
@@ -196,7 +196,38 @@ class TradeManagerTest {
   }
 
   @Test
+  void noTradeIsClosedBecauseTimePassed() {
+    ManagedTrade t = save(4);
+    price("96100");
+    manager.manageAll();
+    clock.set(OPENED.plus(Duration.ofDays(3)));
+
+    manager.manageAll();
+
+    verify(exchange, never()).placeOrder(any());
+    assertThat(plans.rows.get(t.id()).stage()).isEqualTo(ManagementStage.INITIAL);
+  }
+
+  @Test
+  void anAdoptedStrategysTimeLimitIsIgnoredWhileTimeStopsAreOff() {
+    plans.seeds.put(
+        9L,
+        new PlanSeed(
+            Timeframe.H1, new BigDecimal("97500"), new BigDecimal("400"), BigDecimal.ZERO, 12));
+    ManagedTrade t = save(4);
+    price("97400");
+    manager.manageAll();
+    clock.set(OPENED.plus(Duration.ofHours(30)));
+
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).timeStopAt()).isNull();
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  @Test
   void theTimeStopClosesATradeThatNeverReachedTarget1() {
+    useTimeStops(24);
     ManagedTrade t = save(4);
     price("96100");
     manager.manageAll();
@@ -367,11 +398,12 @@ class TradeManagerTest {
     manager.manageAll();
 
     verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("95904"));
-    assertThat(plans.rows.get(t.id()).timeStopAt()).isEqualTo(OPENED.plus(Duration.ofHours(6)));
+    assertThat(plans.rows.get(t.id()).timeStopAt()).isNull();
   }
 
   @Test
   void anAdoptedStrategyWithoutBreakEvenKeepsItsStopAndTargetUntilItsTimeLimit() {
+    useTimeStops(24);
     // Strategy: 1,000-point stop, no break-even, closed after 12 one-hour candles (ADR-0031).
     plans.seeds.put(
         9L,
@@ -763,6 +795,36 @@ class TradeManagerTest {
                 null,
                 null,
                 clock.instant())));
+  }
+
+  /** Switches time stops on with this many candles, as before ADR-0116. */
+  private void useTimeStops(int bars) {
+    TradeManagerSettings d = TradeManagerSettings.defaults();
+    manager =
+        new TradeManager(
+            exchange,
+            trades,
+            plans,
+            prices,
+            new TradeLock(),
+            new TradeManagerSettings(
+                d.enabled(),
+                d.partialFraction(),
+                d.breakEvenBufferPct(),
+                d.trailAtrMultiple(),
+                d.minStopGapAtr(),
+                bars,
+                d.maxExitAttempts(),
+                d.pendingGiveUpAfter(),
+                d.target2Fraction(),
+                d.securedTrailAtrMultiple(),
+                d.swingTrail(),
+                d.swingTimeframe(),
+                d.swingStrength(),
+                d.swingBufferAtr(),
+                d.swingLookback()),
+            clock,
+            ExchangeOwner.of(USER));
   }
 
   /** Switches the manager to the ATR trail only, as before ADR-0073. */

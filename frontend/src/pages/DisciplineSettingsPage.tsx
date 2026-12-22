@@ -12,7 +12,14 @@ import { ApiError } from '../api/http'
 import { SettingsTabs } from '../components/SettingsTabs'
 import { useNow } from '../hooks/useNow'
 import { CALENDAR_ATTRIBUTION, eventSourceLabel } from '../lib/news'
-import { configuredValue, formatClock, rowChange } from '../lib/discipline'
+import {
+  configuredValue,
+  configuredValues,
+  formatClock,
+  hasEdits,
+  rowChange,
+  settingsVersion,
+} from '../lib/discipline'
 
 const SETTINGS_KEY = ['discipline', 'settings'] as const
 
@@ -38,6 +45,17 @@ const HINTS: Readonly<Record<string, string>> = {
   drawdownBrakePct: '0 to 50; 0 turns it off. Trades risk half until half of the fall is won back.',
 }
 const EVENTS_KEY = ['discipline', 'events'] as const
+
+/**
+ * A limit's value as the trader reads it: the choice's words for a pick-list limit, else the number.
+ *
+ * @param key the limit
+ * @param value its value as the server sent it
+ */
+function shown(key: string, value: string): string {
+  const choice = CHOICES[key]?.find((c) => c.value === String(Number(value)))
+  return choice ? `“${choice.label}”` : value
+}
 
 /**
  * Settings › Discipline (/settings/discipline, Phase 2b): the limits that protect the account, and
@@ -69,22 +87,52 @@ function LimitsForm() {
   if (settings.error) {
     return <p className="text-rose-300">Could not load your limits.</p>
   }
-  // Re-mount the form when the server values change, so the inputs start from them.
-  const version = settings.data.settings.map((r) => `${r.value}/${r.pendingValue}`).join(',')
-  return <LimitsFormBody key={version} data={settings.data} />
+  return <LimitsFormBody data={settings.data} />
 }
 
-/** The loaded form; inputs start at the values in force. */
+/**
+ * The loaded form; inputs start at the values the user has asked for. When the server's values
+ * change while it is open (another screen, or a waiting change took effect at midnight), an
+ * untouched form quietly takes the new values, but typed edits are never thrown away: the form
+ * keeps them, checks them against the new values and says what changed (U10: no silent reset).
+ */
 function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
   const queryClient = useQueryClient()
   const now = useNow(60_000)
-  const [inputs, setInputs] = useState<Record<string, string>>(() =>
-    Object.fromEntries(data.settings.map((r) => [r.key, configuredValue(r)])),
-  )
+  const version = settingsVersion(data.settings)
+  const [start, setStart] = useState(() => ({ version, values: configuredValues(data.settings) }))
+  const [inputs, setInputs] = useState<Record<string, string>>(start.values)
+  const [changedElsewhere, setChangedElsewhere] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  if (start.version !== version) {
+    // The server's values moved under the form. Adjusting state while rendering is React's way
+    // to follow a prop change without an extra render pass.
+    const fresh = configuredValues(data.settings)
+    const edited = hasEdits(inputs, start.values)
+    setStart({ version, values: fresh })
+    if (edited) {
+      setChangedElsewhere(true)
+      setInputs({ ...fresh, ...inputs })
+    } else {
+      setInputs(fresh)
+    }
+  }
+
+  /** Throws away the typed edits and starts again from the server's values. */
+  const startAgain = () => {
+    setInputs(start.values)
+    setChangedElsewhere(false)
+  }
+
   const save = useMutation({
     mutationFn: updateDisciplineSettings,
     onSuccess: (result) => {
+      // Our own save is not a change "elsewhere": restart the form from what the server now holds
+      // before the cache update re-renders it.
+      const saved = configuredValues(result.settings)
+      setStart({ version: settingsVersion(result.settings), values: saved })
+      setInputs(saved)
+      setChangedElsewhere(false)
       queryClient.setQueryData(SETTINGS_KEY, result)
       void queryClient.invalidateQueries({ queryKey: ['autopilot'] })
       const waiting = result.settings.filter((r) => r.pendingValue != null).length
@@ -99,7 +147,10 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
     },
   })
 
-  const effects = data.settings.map((r) => ({ row: r, effect: rowChange(r, inputs[r.key]) }))
+  const effects = data.settings.map((r) => ({
+    row: r,
+    effect: rowChange(r, inputs[r.key] ?? configuredValue(r)),
+  }))
   const invalid = effects.some((e) => e.effect === 'invalid')
   const changed = effects.filter((e) => e.effect !== 'none' && e.effect !== 'invalid')
 
@@ -116,6 +167,16 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
         Making a limit <b>stricter</b> works right away. Making it <b>looser</b> waits until
         midnight, so a bad moment can never undo your plan.
       </p>
+      {changedElsewhere && (
+        <div role="alert" className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-200">
+          Your limits changed while this page was open (on another screen, or a waiting change
+          started at midnight). Your unsaved edits are kept and checked against the new values
+          below.{' '}
+          <button type="button" onClick={startAgain} className="underline hover:text-amber-100">
+            Start again from the new values
+          </button>
+        </div>
+      )}
       {(changed.length > 0 || invalid) && (
         <div className="surface edit-summary" role="status">
           Unsaved · {changed.filter((e) => e.effect === 'now').length} immediate ·{' '}
@@ -136,7 +197,7 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
             {CHOICES[row.key] ? (
               <select
                 id={row.key}
-                value={String(Number(inputs[row.key]))}
+                value={String(Number(inputs[row.key] ?? configuredValue(row)))}
                 onChange={(e) => setInputs({ ...inputs, [row.key]: e.target.value })}
                 className="w-40 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-sm"
               >
@@ -150,15 +211,21 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
               <input
                 id={row.key}
                 inputMode="decimal"
-                value={inputs[row.key]}
+                value={inputs[row.key] ?? configuredValue(row)}
                 onChange={(e) => setInputs({ ...inputs, [row.key]: e.target.value })}
                 className="w-24 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-right text-sm"
               />
             )}
             <span className="w-56 text-xs">
-              {effect === 'now' && <span className="text-emerald-300">Stricter: applies now</span>}
+              {effect === 'now' && (
+                <span className="text-emerald-300">
+                  Stricter than {shown(row.key, row.value)}: applies now
+                </span>
+              )}
               {effect === 'at-reset' && (
-                <span className="text-amber-200">Looser: applies at midnight</span>
+                <span className="text-amber-200">
+                  Looser than {shown(row.key, row.value)}: applies at midnight
+                </span>
               )}
               {effect === 'invalid' && <span className="text-rose-300">Not allowed</span>}
               {effect === 'none' && row.pendingValue != null && (
