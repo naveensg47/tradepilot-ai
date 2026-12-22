@@ -25,6 +25,8 @@ import java.util.List;
  * @param readyTrades up to four trades that may set up soon, entered by code when the price reaches
  *     the trigger (prompt v7, ADR-0039; four since the trade map, v9, ADR-0061)
  * @param cancelReadyTrades numbers of earlier waiting ready trades to cancel (prompt v9)
+ * @param levelCalls what price is expected to do at the nearest resistance and support (prompt v16,
+ *     ADR-0122)
  */
 record ClaudeVerdict(
     @JsonPropertyDescription(
@@ -75,7 +77,41 @@ record ClaudeVerdict(
     @JsonPropertyDescription(
             "Numbers (#) of earlier waiting trades from your map to cancel because the market"
                 + " proved them wrong; empty to keep them all")
-        List<Long> cancelReadyTrades) {
+        List<Long> cancelReadyTrades,
+    @JsonPropertyDescription(
+            "Your call on the nearest resistance above and the nearest support below: at most one"
+                + " each. Give them on every answer, trade or not, when the levels are listed.")
+        List<Level> levelCalls) {
+
+  /**
+   * A call on one level.
+   *
+   * @param levelPrice the level
+   * @param expect what price does there
+   * @param targetPrice where price goes next
+   * @param reason why, in one plain sentence
+   */
+  record Level(
+      @JsonPropertyDescription("The support or resistance price") double levelPrice,
+      @JsonPropertyDescription(
+              "TURN_BACK: price turns at the level. BREAK: price goes through and carries on."
+                  + " FAKE_BREAK: price pokes through, takes the stops and comes back.")
+          Expect expect,
+      @JsonPropertyDescription(
+              "The price it should reach next: beyond the level for BREAK, back on the side it"
+                  + " came from for TURN_BACK and FAKE_BREAK")
+          double targetPrice,
+      @JsonPropertyDescription(
+              "Why, in one plain sentence of at most 30 words a beginner understands: name the"
+                  + " facts (volume, trend, earlier tests, who is pushing, news)")
+          String reason) {}
+
+  /** What price does at a level, mirroring {@link ai.tradepilot.analysis.levels.LevelBehaviour}. */
+  enum Expect {
+    TURN_BACK,
+    BREAK,
+    FAKE_BREAK
+  }
 
   /**
    * A trade that may set up soon.
@@ -97,8 +133,8 @@ record ClaudeVerdict(
       @JsonPropertyDescription("Kind of setup") Kind setupType,
       @JsonPropertyDescription("Conviction 1 to 5 if the trigger trades") int conviction,
       @JsonPropertyDescription(
-              "Enter the moment the price reaches this: just beyond a level for a breakout, at the"
-                  + " level for a retest or rejection")
+              "Enter the moment the price reaches this: at the level for a retest or a turn back,"
+                  + " beyond it for a breakout you expect to hold")
           double triggerPrice,
       @JsonPropertyDescription("Stop-loss price, beyond the level that proves the idea wrong")
           double stopPrice,

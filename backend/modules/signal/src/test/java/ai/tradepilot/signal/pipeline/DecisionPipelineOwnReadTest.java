@@ -56,6 +56,7 @@ import ai.tradepilot.signal.decision.SetupEvaluator;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.SkipReason;
 import ai.tradepilot.signal.filter.EntryFilters;
+import ai.tradepilot.signal.levelcalls.LevelOutlookBrief;
 import ai.tradepilot.signal.levels.LevelCalculator;
 import ai.tradepilot.signal.style.TradeTypes;
 import ai.tradepilot.signal.style.TradingStyleService;
@@ -216,6 +217,25 @@ class DecisionPipelineOwnReadTest {
             read,
             types));
     return pipeline;
+  }
+
+  @Test
+  void everyReadGetsTheLevelFactsForThatClose() {
+    LevelOutlookBrief levels = org.mockito.Mockito.mock(LevelOutlookBrief.class);
+    when(levels.describe(any(), any(), org.mockito.ArgumentMatchers.anyDouble()))
+        .thenReturn("Levels ahead:\n- resistance 3640\n");
+    when(judge.judge(any())).thenReturn(trade(null));
+    DecisionPipeline pipeline = pipeline(List.of("BTCUSD"), Duration.ofHours(1));
+    pipeline.useLevelOutlook(levels);
+
+    pipeline.decide(history.getLast());
+
+    org.mockito.Mockito.verify(levels)
+        .describe("BTCUSD", history.getLast().closeTime(), history.getLast().close().doubleValue());
+    org.mockito.Mockito.verify(judge)
+        .judge(
+            org.mockito.ArgumentMatchers.argThat(
+                r -> r.priceAction().endsWith("Levels ahead:\n- resistance 3640")));
   }
 
   @Test
