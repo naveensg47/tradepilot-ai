@@ -308,7 +308,7 @@ All endpoints are under `/api/v1` and return RFC 7807 problem details on error (
 | GET | `/api/v1/market/candles/{symbol}?timeframe=1h&limit=300` | Public | Chart candles (time in Unix seconds, prices as strings); timeframes 5m, 15m, 1h, 4h, 1d |
 | GET | `/api/v1/market/context/{symbol}` | Public | Funding rate and open interest |
 | GET | `/api/v1/market/news/{symbol}` | Public | Headlines, Fear and Greed (with attribution) and upcoming high-impact events: what the AI gets now (Phase 3b) |
-| GET | `/api/v1/insights/decisions?symbol=&outcome=&limit=` | Signed in | Recent decisions, newest first (limit at most 500) |
+| GET | `/api/v1/insights/decisions?symbol=&outcome=&from=&to=&limit=` | Signed in | Recent decisions, newest first (limit at most 500), optionally only those made from `from` until just before `to` (ADR-0117) |
 | GET | `/api/v1/insights/decisions/{id}` | Signed in | One decision with indicators, AI reasons, cost, the trade plan with its paper-trade state, the tracker steps and (from 3b) the news the AI was shown |
 
 ## Signal settings endpoints (Phase 2c, ADR-0025)
@@ -342,9 +342,9 @@ All need a signed-in user.
 | GET | `/api/v1/autopilot/status` | Mode (`PAPER` or `EXCHANGE`), state, reasons, meters (trades, loss, open positions, cooldown), `latency`, next high-impact event, next reset |
 | POST | `/api/v1/autopilot/kill` | Kill summary: closed positions, cancelled orders, failures. Safe to press twice |
 | POST | `/api/v1/autopilot/resume` | `202` with the time the kill ends (next reset); `409` when not killed |
-| GET | `/api/v1/autopilot/checks?limit=` | Recent pre-trade checks with their vetoes and the mode they were made in |
+| GET | `/api/v1/autopilot/checks?from=&to=&limit=` | Recent pre-trade checks with their vetoes and the mode they were made in |
 | GET / PUT | `/api/v1/autopilot/mode` | Trading mode and whether exchange orders are possible (with the reason when not); PUT `{"mode":"PAPER"\|"EXCHANGE"}`, `409` with the reason when exchange orders are not possible |
-| GET | `/api/v1/autopilot/trades?limit=` | Real trades, newest first (status, plan, fills, fees, result after fees) |
+| GET | `/api/v1/autopilot/trades?from=&to=&limit=` | Real trades, newest first; with a range, those that finished in it plus every running one (status, plan, fills, fees, result after fees) |
 | GET | `/api/v1/autopilot/trades/{id}` | One trade with its audit log; `404` for another account's trade. Open trades carry `plan` (stage, stop now, target 1, contracts open and taken off, time-stop deadline) |
 | POST | `/api/v1/autopilot/trades/{id}/close` | Close by hand: market close of an open trade, or cancel of a waiting entry; `202` with a plain message, `404`, `409` when already finished, `502` when Delta is unreachable |
 | GET | `/api/v1/autopilot/exchange` | Live from Delta: wallet balance, positions, open orders including bracket legs; `error` in plain words when unreadable |

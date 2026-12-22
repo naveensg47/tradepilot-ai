@@ -1,5 +1,6 @@
 package ai.tradepilot.signal.scorecard;
 
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
@@ -62,13 +63,35 @@ public class ScorecardService {
       throw new IllegalArgumentException("days must be between 1 and 90");
     }
     Instant since = clock.instant().minus(Duration.ofDays(days));
-    List<Decision> found = decisions.findSince(DecisionOutcome.SIGNAL, since, MAX_CALLS + 1);
+    return card(
+        since, decisions.findSince(DecisionOutcome.SIGNAL, since, MAX_CALLS + 1), days + "d");
+  }
+
+  /**
+   * The scorecard of the calls made inside a range, for example one calendar day (ADR-0117).
+   *
+   * @param range when the call was made; needs a start
+   * @return the scorecard
+   * @throws IllegalArgumentException for a range without a start
+   */
+  public Scorecard between(TimeRange range) {
+    if (range.from() == null) {
+      throw new IllegalArgumentException("from is required");
+    }
+    return card(
+        range.from(),
+        decisions.findRecent(null, DecisionOutcome.SIGNAL, range, MAX_CALLS + 1),
+        range.from() + " to " + (range.to() == null ? "now" : range.to()));
+  }
+
+  /** Adds up the calls of one period; {@code label} names the period in the log. */
+  private static Scorecard card(Instant since, List<Decision> found, String label) {
     boolean truncated = found.size() > MAX_CALLS;
     if (truncated) {
       log.warn(
-          "Scorecard {}d: more than {} calls since {}; the oldest are left out and totals are"
+          "Scorecard {}: more than {} calls since {}; the oldest are left out and totals are"
               + " partial",
-          days,
+          label,
           MAX_CALLS,
           since);
     }
@@ -87,8 +110,8 @@ public class ScorecardService {
     bySymbol.forEach((symbol, list) -> lines.add(ScoreLine.of(symbol, list)));
     ScoreLine all = lines.getFirst();
     log.info(
-        "Scorecard {}d: {} call(s), {} win(s), {} loss(es), net {} points",
-        days,
+        "Scorecard {}: {} call(s), {} win(s), {} loss(es), net {} points",
+        label,
         all.calls(),
         all.wins(),
         all.losses(),

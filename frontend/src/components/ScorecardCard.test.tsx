@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api/insightsApi'
 import type { Scorecard } from '../api/insightsTypes'
+import { dayOf, filterRange } from '../lib/dateFilter'
 import { ScorecardCard } from './ScorecardCard'
 
 const card: Scorecard = {
@@ -71,7 +73,9 @@ describe('ScorecardCard', () => {
     const spy = vi.spyOn(api, 'fetchScorecard').mockResolvedValue(card)
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <ScorecardCard />
+        <MemoryRouter>
+          <ScorecardCard />
+        </MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -81,10 +85,10 @@ describe('ScorecardCard', () => {
     expect(screen.getByText('Stop 3,694 · TP 3,710 / 3,715 / 3,720')).toBeInTheDocument()
     expect(screen.getAllByText('50%').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Won').some((el) => el.tagName === 'SPAN')).toBe(true)
-    expect(spy).toHaveBeenCalledWith(7)
+    expect(spy).toHaveBeenCalledWith(filterRange({ preset: '7d' }, dayOf(Date.now())))
 
     await userEvent.click(screen.getByRole('button', { name: 'Today' }))
-    expect(spy).toHaveBeenCalledWith(1)
+    expect(spy).toHaveBeenCalledWith(filterRange({ preset: 'today' }, dayOf(Date.now())))
   })
 
   it('says when the period was cut and lists the paper rules (R09)', async () => {
@@ -96,7 +100,9 @@ describe('ScorecardCard', () => {
     })
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <ScorecardCard />
+        <MemoryRouter>
+          <ScorecardCard />
+        </MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -112,7 +118,9 @@ describe('ScorecardCard', () => {
     vi.spyOn(api, 'fetchScorecard').mockResolvedValue({ ...card, truncated: false })
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <ScorecardCard />
+        <MemoryRouter>
+          <ScorecardCard />
+        </MemoryRouter>
       </QueryClientProvider>,
     )
 

@@ -67,13 +67,16 @@ class PerformanceByGroupIT {
     return id;
   }
 
-  /** A stored 15m read an hour ago, with the market kind the classifier gave it (or none). */
+  /**
+   * A stored 15m read over an hour ago, with the market kind the classifier gave it (or none). Each
+   * id gets its own candle: a market has one read per candle.
+   */
   private void decision(long id, String regime) {
     jdbc.sql(
             "INSERT INTO analysis_run (id, symbol, timeframe, candle_open_time, decided_at,"
                 + " close_price, outcome, regime) VALUES (:id, :symbol, '15m',"
-                + " date_trunc('second', now()) - interval '75 min',"
-                + " date_trunc('second', now()) - interval '60 min', 100, 'SIGNAL', :regime)")
+                + " date_trunc('second', now()) - make_interval(mins => 75 + 15 * CAST(:id % 10 AS int)),"
+                + " date_trunc('second', now()) - make_interval(mins => 60 + 15 * CAST(:id % 10 AS int)), 100, 'SIGNAL', :regime)")
         .param("id", id)
         .param("symbol", SYMBOL)
         .param("regime", regime)
@@ -100,7 +103,7 @@ class PerformanceByGroupIT {
                 + " stop_price, take_profit_price, risk_pct, entry_expires_at, created_at,"
                 + " updated_at, opened_at, closed_at, exit_reason, pnl, fees) VALUES (:c, :d, :u,"
                 + " :symbol, :side, 'CLOSED', :coid, 1, 1, 100, :stop, :tp, 1, now(), now(),"
-                + " now(), now() - interval '30 min', now() - make_interval(mins => 9890 - :d),"
+                + " now(), now() - interval '30 min', now() - make_interval(mins => 9890 - CAST(:d AS int)),"
                 + " 'MANUAL', CAST(:pnl AS numeric), 0.1)")
         .param("c", check)
         .param("d", decision)

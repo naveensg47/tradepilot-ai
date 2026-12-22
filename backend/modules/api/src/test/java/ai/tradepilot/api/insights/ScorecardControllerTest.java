@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.signal.scorecard.ScoreLine;
 import ai.tradepilot.signal.scorecard.Scorecard;
 import ai.tradepilot.signal.scorecard.ScorecardService;
@@ -21,6 +22,22 @@ class ScorecardControllerTest {
   private final ScorecardService service = mock(ScorecardService.class);
   private final MockMvc mvc =
       MockMvcBuilders.standaloneSetup(new ScorecardController(service)).build();
+
+  private static final Instant FROM = Instant.parse("2026-12-20T18:30:00Z");
+  private static final Instant TO = Instant.parse("2026-12-21T18:30:00Z");
+
+  @Test
+  void anExactRangeWinsOverDays() throws Exception {
+    when(service.between(new TimeRange(FROM, TO)))
+        .thenReturn(
+            new Scorecard(FROM, List.of(ScoreLine.of(ScorecardService.ALL, List.of())), List.of()));
+
+    mvc.perform(
+            get(
+                "/api/v1/insights/scorecard?days=7&from=2026-12-20T18:30:00Z&to=2026-12-21T18:30:00Z"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.since").value("2026-12-20T18:30:00Z"));
+  }
 
   @Test
   void returnsTheTotalsForTheAskedDays() throws Exception {
