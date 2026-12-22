@@ -6,12 +6,12 @@ import ai.tradepilot.journal.performance.ClosedTrade;
 import ai.tradepilot.journal.performance.JdbcPerformanceSource;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
@@ -21,6 +21,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest
+@Transactional
 @Import(PostgresTestContainer.class)
 class PerformanceByGroupIT {
 
@@ -30,19 +31,11 @@ class PerformanceByGroupIT {
   @Autowired private JdbcClient jdbc;
   @Autowired private JdbcPerformanceSource source;
 
-  /** Removes this test's rows so other tests that read every trade never see them. */
-  @AfterEach
-  void removeRows() {
-    jdbc.sql("DELETE FROM trade WHERE symbol = :s").param("s", SYMBOL).update();
-    jdbc.sql("DELETE FROM pre_trade_check WHERE decision_id BETWEEN 9881 AND 9882").update();
-    jdbc.sql("DELETE FROM analysis_run WHERE symbol = :s").param("s", SYMBOL).update();
-  }
-
   @Test
   void readsTheMarketKindOfTheDecidingReadAndKeepsTradesWithout() {
     UUID user = user();
-    decision(9881, "TRENDING_UP");
-    decision(9882, null);
+    decision(9881, "TRENDING_UP", 90);
+    decision(9882, null, 75);
     trade(check(9881, user), 9881, user, "LONG", "12.5");
     trade(check(9882, user), 9882, user, "SHORT", "-4");
 
@@ -68,14 +61,15 @@ class PerformanceByGroupIT {
   }
 
   /** A stored 15m read an hour ago, with the market kind the classifier gave it (or none). */
-  private void decision(long id, String regime) {
+  private void decision(long id, String regime, int minutesAgo) {
     jdbc.sql(
             "INSERT INTO analysis_run (id, symbol, timeframe, candle_open_time, decided_at,"
                 + " close_price, outcome, regime) VALUES (:id, :symbol, '15m',"
-                + " date_trunc('second', now()) - interval '75 min',"
-                + " date_trunc('second', now()) - interval '60 min', 100, 'SIGNAL', :regime)")
+                + " now() - make_interval(mins => :age),"
+                + " now() - make_interval(mins => :age - 15), 100, 'SIGNAL', :regime)")
         .param("id", id)
         .param("symbol", SYMBOL)
+        .param("age", minutesAgo)
         .param("regime", regime)
         .update();
   }
@@ -100,7 +94,7 @@ class PerformanceByGroupIT {
                 + " stop_price, take_profit_price, risk_pct, entry_expires_at, created_at,"
                 + " updated_at, opened_at, closed_at, exit_reason, pnl, fees) VALUES (:c, :d, :u,"
                 + " :symbol, :side, 'CLOSED', :coid, 1, 1, 100, :stop, :tp, 1, now(), now(),"
-                + " now(), now() - interval '30 min', now() - make_interval(mins => 9890 - :d),"
+                + " now(), now() - interval '30 min', now() - (9890 - :d) * interval '1 minute',"
                 + " 'MANUAL', CAST(:pnl AS numeric), 0.1)")
         .param("c", check)
         .param("d", decision)
