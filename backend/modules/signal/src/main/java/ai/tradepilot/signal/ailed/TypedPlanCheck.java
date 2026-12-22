@@ -90,24 +90,45 @@ public class TypedPlanCheck {
             instrument,
             limits.profile(),
             aiLed.minFirstTarget(symbol, limits.profile()));
-    if (evaluation instanceof Evaluation.Accepted a
-        && limits.style() == TradingStyle.SCALP
-        && frames != null) {
+    return typed(evaluation, symbol, limits, at);
+  }
+
+  /**
+   * Finishes a code candidate the AI agreed with but gave no plan of its own for (ADR-0118): it
+   * follows the instrument's style, so it gets that type's chart and the same top-down scalp check
+   * as the AI's own plans.
+   *
+   * @param evaluation the candidate after its code rules
+   * @param symbol instrument
+   * @param at the moment of the entry
+   * @param readFrame the candle size read
+   * @param readAtr that size's average candle range
+   * @return the plan with its trade type, or why it was rejected
+   */
+  public Evaluation finishCodePlan(
+      Evaluation evaluation, String symbol, Instant at, Timeframe readFrame, double readAtr) {
+    return typed(evaluation, symbol, types.forChoice(symbol, null, at, readFrame, readAtr), at);
+  }
+
+  /** Applies the scalp check and stores the trade type on an accepted plan. */
+  private Evaluation typed(
+      Evaluation evaluation, String symbol, TradeTypes.Limits limits, Instant at) {
+    if (!(evaluation instanceof Evaluation.Accepted a)) {
+      return evaluation;
+    }
+    if (limits.style() == TradingStyle.SCALP && frames != null) {
       var against = frames.scalpAgainst(symbol, at, a.signal().direction());
       if (against.isPresent()) {
         return new Evaluation.Rejected(SkipReason.COUNTER_TREND, against.get());
       }
     }
-    if (evaluation instanceof Evaluation.Accepted a) {
-      log.info(
-          "{} AI plan accepted as {} on {} candles (normal range {} points)",
-          symbol,
-          limits.style(),
-          limits.timeframe().code(),
-          limits.horizon().atr().stripTrailingZeros().toPlainString());
-      return new Evaluation.Accepted(a.signal().withHorizon(limits.horizon()));
-    }
-    return evaluation;
+    log.info(
+        "{} plan accepted as {} on {} candles (normal range {} points)",
+        symbol,
+        limits.style(),
+        limits.timeframe().code(),
+        limits.horizon().atr().stripTrailingZeros().toPlainString());
+    return new Evaluation.Accepted(a.signal().withHorizon(limits.horizon()));
   }
 
   /**

@@ -79,6 +79,28 @@ public class LevelCalculator {
       IndicatorSnapshot indicators,
       BigDecimal tickSize,
       BigDecimal targetPoints) {
+    return calculate(direction, entry, indicators, tickSize, targetPoints, 0);
+  }
+
+  /**
+   * Computes the levels of one trade idea with a stop at least a given distance away (ADR-0118).
+   *
+   * @param direction trade direction
+   * @param entry entry price
+   * @param indicators indicators at the entry candle (ATR and structure)
+   * @param tickSize the instrument's minimum price step
+   * @param targetPoints the trader's target in price points (Scalp), or {@code null} for R targets
+   * @param minStop the closest stop allowed, in price points; 0 for none
+   * @return the levels
+   * @throws IllegalArgumentException when ATR is not positive
+   */
+  public TradeLevels calculate(
+      Direction direction,
+      BigDecimal entry,
+      IndicatorSnapshot indicators,
+      BigDecimal tickSize,
+      BigDecimal targetPoints,
+      double minStop) {
     BigDecimal atr = BigDecimal.valueOf(indicators.atr14());
     if (atr.signum() <= 0) {
       throw new IllegalArgumentException("ATR must be positive to place a stop");
@@ -94,6 +116,7 @@ public class LevelCalculator {
     if (!points) {
       distance = distance.min(atr.multiply(settings.maxStopAtr()));
     }
+    distance = distance.max(BigDecimal.valueOf(minStop));
     BigDecimal stop =
         roundToTick(
             isLong ? entry.subtract(distance) : entry.add(distance),

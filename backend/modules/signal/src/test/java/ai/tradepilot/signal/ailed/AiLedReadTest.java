@@ -216,4 +216,28 @@ class AiLedReadTest {
     var read = new AiLedRead(AiLedSettings.defaults(), () -> spent("5"), s -> "", null, null, bell);
     assertThat(read.notNow("XAUTUSD", close)).isPresent();
   }
+
+  @Test
+  void theBriefRaisesTightStopsToTheFloor() {
+    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("1"));
+    read.useStopFloor((symbol, entry) -> new BigDecimal("190"));
+    var styles = ai.tradepilot.signal.style.TradingStyleSettings.defaultSettings();
+    var scalp = ai.tradepilot.common.domain.TradingStyle.SCALP;
+    var intraday = ai.tradepilot.common.domain.TradingStyle.INTRADAY;
+    var limits =
+        java.util.List.of(
+            new ai.tradepilot.signal.style.TradeTypes.Limits(
+                scalp, styles.profile(scalp), ai.tradepilot.common.domain.Timeframe.M5, 60),
+            new ai.tradepilot.signal.style.TradeTypes.Limits(
+                intraday,
+                styles.profile(intraday),
+                ai.tradepilot.common.domain.Timeframe.M15,
+                150));
+
+    String brief = read.brief("BTCUSD", limits, null, new BigDecimal("44600"));
+
+    assertThat(brief)
+        .contains("SCALP on 5m candles: stop 190 points")
+        .contains("stop between 190 and 375 points");
+  }
 }
