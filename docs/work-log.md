@@ -27,6 +27,11 @@ ChatGPT · chore/integrated-effectiveness · #250–252 simulation timing, #253 
 
 ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and offline scoring only · no ADR or migration · open (PR #259).
 
+## In progress · Insights terminal
+
+ChatGPT · frontend/decision-audit · P2 terminal and paired replay · ADR 0124 reserved by backend/decision-audit, no migration · in progress.
+
+
 ## Next free numbers
 
 | Item | Next free |
