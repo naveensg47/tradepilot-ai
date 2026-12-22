@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatWhen,
   formatAge,
   formatTimeLeft,
   formatCompact,
@@ -79,5 +80,14 @@ describe('formatTimeLeft', () => {
     expect(formatTimeLeft('2026-12-11T10:25:00Z', now)).toBe('in 25 min')
     expect(formatTimeLeft('2026-12-11T11:30:00Z', now)).toBe('in 1 h 30 min')
     expect(formatTimeLeft('2026-12-11T09:59:00Z', now)).toBe('now')
+  })
+})
+
+describe('formatWhen', () => {
+  it('is short, and names the year only when it is another one', () => {
+    const now = new Date(2026, 11, 22, 12).getTime()
+    expect(formatWhen(new Date(2026, 11, 22, 13, 1).getTime(), now)).toBe('22 Dec, 13:01')
+    expect(formatWhen(new Date(2025, 0, 3, 9, 5).getTime(), now)).toBe('3 Jan 2025, 09:05')
+    expect(formatWhen('not a date', now)).toBe('—')
   })
 })

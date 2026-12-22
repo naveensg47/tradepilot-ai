@@ -27,13 +27,8 @@ export function LevelCallsCard({ symbol, tickSize }: LevelCallsCardProps) {
   const calls = query.data
   const current = calls ? currentCalls(calls) : []
   return (
-    <section
-      aria-label="What the AI expects at the next levels"
-      className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-    >
-      <h2 className="text-sm font-semibold text-slate-200">
-        What the AI expects at the next levels
-      </h2>
+    <section aria-label="What the AI expects at the next levels" className="surface p-4">
+      <h2 className="card-title">What the AI expects at the next levels</h2>
       {query.isPending && <p className="mt-2 text-sm text-slate-400">Loading…</p>}
       {query.error && (
         <p role="alert" className="mt-2 text-sm text-rose-300">

@@ -1,3 +1,4 @@
+import { WorkspaceTitle } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/http'
@@ -42,7 +43,7 @@ export function SignalSettingsPage() {
   const styles = useQuery({ queryKey: STYLES_KEY, queryFn: fetchTradingStyles })
   return (
     <div className="settings-layout">
-      <h1 className="text-2xl font-bold">Settings · Signals</h1>
+      <WorkspaceTitle area="Settings" title="Signals" />
       <SettingsTabs />
       {styles.isPending && <p className="text-slate-400">Loading…</p>}
       {styles.error && <p className="text-rose-300">Could not load the signal settings.</p>}
@@ -115,7 +116,7 @@ function InstrumentStyle({ row, view }: { row: StyleRow; view: TradingStyles }) 
   })
   const name = assetName(row.symbol)
   return (
-    <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+    <div className="space-y-2 surface p-4">
       <h3 className="text-sm font-semibold text-slate-200">{name}</h3>
       <div
         role="radiogroup"
@@ -229,7 +230,7 @@ function TargetCheckResult({ result }: { result: TargetCheck }) {
   const best = bestRow(result.trendSetups)
   const real = result.signals
   return (
-    <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-sm">
+    <div className="space-y-3 surface p-4 text-sm">
       <p className="text-slate-100">
         {best?.timeframe
           ? `For ${assetName(result.symbol)} at +${points(result.points)} points, ${TIMEFRAME_ADJECTIVES[best.timeframe]} candles did best: ${signedPoints(best.averageResultPoints)} per setup on average.`

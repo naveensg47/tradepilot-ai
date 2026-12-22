@@ -34,11 +34,8 @@ export function ReadyTradesPanel({ trades, tickSize }: ReadyTradesPanelProps) {
   }
   const price = (p: string) => formatPriceToTick(p, tickSize)
   return (
-    <section
-      aria-label="Waiting trades"
-      className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-    >
-      <h2 className="text-sm font-semibold text-slate-200">
+    <section aria-label="Waiting trades" className="surface p-4">
+      <h2 className="card-title">
         Waiting trades{' '}
         <span className="font-normal text-slate-400">
           · candle touches do not confirm fills or cancellations

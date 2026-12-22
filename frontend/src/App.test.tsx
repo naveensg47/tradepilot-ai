@@ -897,6 +897,7 @@ describe('App', () => {
     expect(
       screen.getByText('The market is too jumpy right now, so it stayed out.'),
     ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Account' }))
     expect(screen.getByText('naveen@example.com')).toBeInTheDocument()
   })
 
@@ -949,6 +950,9 @@ describe('App', () => {
     renderAt('/', true)
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
     expect(await screen.findByText('−$310.00')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Needs a look' })).toHaveTextContent(
+      'Done for today' + "Today's loss reached your limit of $300.00.",
+    )
     expect(screen.getByRole('region', { name: 'Open trades' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Details →' })).toHaveAttribute('href', '/autopilot')
     expect(screen.getByRole('link', { name: /Home/ })).toHaveAttribute('aria-current', 'page')

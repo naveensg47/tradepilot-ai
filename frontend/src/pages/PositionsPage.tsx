@@ -39,6 +39,7 @@ import { whenText } from '../lib/dateFilter'
 import { positionQuote, positionDistances } from '../lib/positionQuote'
 import { isRealMoney } from '../lib/venue'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
+import { TradeLadder } from '../components/TradeLadder'
 import { TradeTypeBadge } from '../components/TradeTypeBadge'
 import {
   resultsByType,
@@ -114,7 +115,10 @@ function TradesSection() {
   const finished = all.filter((t) => !RUNNING.has(t.status))
   return (
     <section aria-label="Trades by the autopilot" className="space-y-4">
-      <DateFilterBar label="Trade dates" state={dates} />
+      <div className="flex flex-wrap items-center gap-3">
+        <DateFilterBar label="Trade dates" state={dates} />
+        {every.length > 0 && <TradeTypeTabs trades={every} value={type} onChange={setType} />}
+      </div>
       {trades.isPending && <p className="text-sm text-slate-400">Loading…</p>}
       {trades.error && <p className="text-rose-300">Could not load the trades.</p>}
       {dates.active && trades.isSuccess && (
@@ -136,8 +140,6 @@ function TradesSection() {
           on the Autopilot page.
         </p>
       )}
-      {every.length > 0 && <TradeTypeTabs trades={every} value={type} onChange={setType} />}
-      {every.length > 0 && type === 'ALL' && <ByTradeType trades={every} onPick={setType} />}
       {!dates.active && every.length > 0 && type !== 'ALL' && all.length === 0 && (
         <p className="text-sm text-slate-400">
           No {TRADE_TYPE_LABELS[type].toLowerCase()} trades in the last {LATEST_TRADES} yet.{' '}
@@ -145,6 +147,7 @@ function TradesSection() {
         </p>
       )}
       {all.length > 0 && <Totals trades={all} running={running.length} />}
+      {every.length > 0 && type === 'ALL' && <ByTradeType trades={every} onPick={setType} />}
       {type !== 'ALL' && running.length > 0 && (
         <p className="text-xs text-amber-200">
           Running orders and positions remain visible across all trade types. The filter applies to
@@ -186,7 +189,11 @@ function TradeTypeTabs({
     ...TRADE_TYPES.map((t) => ({ key: t, label: TRADE_TYPE_LABELS[t], hint: TRADE_TYPE_HINTS[t] })),
   ]
   return (
-    <div role="tablist" aria-label="Trade type" className="flex flex-wrap gap-2">
+    <div
+      role="tablist"
+      aria-label="Trade type"
+      className="flex flex-wrap gap-1 rounded-lg bg-slate-950/60 p-1 text-sm ring-1 ring-slate-800"
+    >
       {tabs.map((tab) => {
         const count = tradesOfType(trades, tab.key).length
         const selected = value === tab.key
@@ -198,13 +205,11 @@ function TradeTypeTabs({
             aria-selected={selected}
             title={tab.hint}
             onClick={() => onChange(tab.key)}
-            className={`rounded-full border px-3 py-1 text-sm ${
-              selected
-                ? 'border-sky-400 bg-sky-500/20 text-sky-100'
-                : 'border-slate-700 text-slate-300 hover:border-slate-500'
+            className={`rounded-md px-3 py-1 ${
+              selected ? 'bg-sky-500/20 text-sky-100' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            {tab.label} <span className="tabular-nums text-slate-400">{count}</span>
+            {tab.label} <span className="tabular-nums opacity-70">{count}</span>
           </button>
         )
       })}
@@ -228,7 +233,7 @@ function ByTradeType({
           type="button"
           onClick={() => onPick(type)}
           title={TRADE_TYPE_HINTS[type]}
-          className="surface rounded-xl border border-slate-800 p-3 text-left hover:border-slate-600"
+          className="surface p-3 text-left hover:border-slate-600"
         >
           <span className="flex items-center justify-between gap-2">
             <TradeTypeBadge type={type} />
@@ -332,7 +337,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
           {visible.length} of {trades.length} finished trades
         </p>
       )}
-      <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
+      <div className="overflow-x-auto surface">
         <table className="w-full text-sm whitespace-nowrap tabular-nums">
           <thead className="text-left text-xs text-slate-400">
             <tr className="border-b border-slate-800">
@@ -386,7 +391,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
                         formatSignedUsd(pnl)
                       )}
                     </td>
-                    <td className="px-3 py-2 text-slate-300">
+                    <td className="px-3 py-2 text-slate-300 normal-nums">
                       {t.exitReason
                         ? EXIT_REASON_LABELS[t.exitReason]
                         : TRADE_STATUS_LABELS[t.status]}
@@ -496,7 +501,7 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
           <span className="text-xs text-slate-500">{formatAge(trade.createdAt, now)}</span>
         </span>
       </div>
-      <dl className="my-2 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-slate-800 sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="my-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-slate-800 sm:grid-cols-3 lg:grid-cols-6">
         {levels.map(([label, value]) => (
           <div key={label} className="bg-slate-950 px-3 py-2">
             <dt className="text-xs text-slate-400">{label}</dt>
@@ -518,27 +523,19 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
             status on Delta
           </p>
         ) : (
-          <div className="my-3 text-xs tabular-nums">
-            <div className="flex flex-wrap justify-between gap-2">
+          <div className="mt-3 text-xs tabular-nums">
+            <TradeLadder trade={trade} last={price} labels />
+            <div
+              className="flex flex-wrap justify-between gap-2"
+              title="Measured from the last price to the recorded levels; Delta may trigger slightly apart"
+            >
               <span className="text-rose-200">
                 Stop · {Number(distance.toStop.toPrecision(6))} pts away
               </span>
               <span className="text-emerald-200">
-                Take-profit · {Number(distance.toTarget.toPrecision(6))} pts away
+                Last target · {Number(distance.toTarget.toPrecision(6))} pts away
               </span>
             </div>
-            <div
-              aria-hidden
-              className="relative mx-1 my-2 h-1 rounded bg-linear-to-r from-rose-500/60 via-slate-600 to-emerald-400/60"
-            >
-              <span
-                className="absolute -top-1 h-3 w-1 -translate-x-1/2 rounded bg-white"
-                style={{ left: distance.percent + '%' }}
-              />
-            </div>
-            <p className="text-slate-400">
-              Last price relative to recorded levels · exchange triggers may differ
-            </p>
           </div>
         ))}
 
@@ -547,7 +544,12 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
           Fresh last price unavailable · estimated P&amp;L hidden
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
+      {plan ? (
+        <p className="mt-3 text-slate-200 normal-nums">{plan}</p>
+      ) : (
+        <p className={`mt-3 ${RESULT_CLASS[result.tone]}`}>{result.text}</p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-800 pt-3 text-xs text-slate-400">
         {trade.riskAmount && (
           <span>Initial risk before fees {formatUsd(Number(trade.riskAmount))}</span>
         )}
@@ -560,21 +562,20 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
         <Link className="text-sky-300 hover:underline" to={`/insights/${trade.decisionId}`}>
           Review decision
         </Link>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="text-sky-300 hover:underline"
+        >
+          {open ? 'Hide what happened' : 'What happened'}
+        </button>
+        {canClose(trade) && (
+          <div className="sm:ml-auto">
+            <CloseButton trade={trade} />
+          </div>
+        )}
       </div>
-      {plan ? (
-        <p className="mt-1 text-slate-300">{plan}</p>
-      ) : (
-        <p className={`mt-1 ${RESULT_CLASS[result.tone]}`}>{result.text}</p>
-      )}
-      {canClose(trade) && <CloseButton trade={trade} />}
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="mt-1 text-xs text-sky-300 hover:underline"
-      >
-        {open ? 'Hide what happened' : 'What happened'}
-      </button>
       {open && <TradeSteps id={trade.id} now={now} />}
     </li>
   )
@@ -605,12 +606,12 @@ function CloseButton({ trade }: { trade: Trade }) {
         ? 'Could not close the trade. The stop-loss on Delta still protects it.'
         : null
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+    <div className="flex flex-wrap items-center gap-2 text-xs">
       {!confirming ? (
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className="rounded border border-rose-500/50 px-2 py-1 text-rose-200 hover:bg-rose-500/10"
+          className="rounded-lg border border-rose-500/40 px-3 py-1.5 font-medium text-rose-200 hover:bg-rose-500/10"
         >
           {waiting ? 'Cancel entry' : 'Close trade'}
         </button>
@@ -688,7 +689,7 @@ function DeltaView({ account }: { account: ExchangeAccount }) {
     return <p className="text-sm text-amber-200">{account.error}</p>
   }
   return (
-    <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-sm">
+    <div className="space-y-3 surface p-4 text-sm">
       <p className="text-slate-300">
         Balance:{' '}
         <span className="font-medium text-slate-100">
@@ -696,12 +697,12 @@ function DeltaView({ account }: { account: ExchangeAccount }) {
         </span>{' '}
         {account.testnet && <span className="text-xs text-sky-300">(test money)</span>}
       </p>
-      <div>
+      <div className="overflow-x-auto">
         <h3 className="mb-1 font-medium text-slate-200">Positions</h3>
         {account.positions.length === 0 ? (
           <p className="text-slate-400">No open positions.</p>
         ) : (
-          <table className="w-full text-left">
+          <table className="w-full text-left whitespace-nowrap [&_td]:pr-4 [&_th]:pr-4">
             <thead className="text-xs text-slate-500">
               <tr>
                 <th className="py-1">Asset</th>
@@ -725,12 +726,12 @@ function DeltaView({ account }: { account: ExchangeAccount }) {
           </table>
         )}
       </div>
-      <div>
+      <div className="overflow-x-auto">
         <h3 className="mb-1 font-medium text-slate-200">Orders waiting</h3>
         {account.orders.length === 0 ? (
           <p className="text-slate-400">No open orders.</p>
         ) : (
-          <table className="w-full text-left">
+          <table className="w-full text-left whitespace-nowrap [&_td]:pr-4 [&_th]:pr-4">
             <thead className="text-xs text-slate-500">
               <tr>
                 <th className="py-1">Asset</th>

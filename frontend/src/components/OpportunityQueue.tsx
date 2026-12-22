@@ -75,10 +75,10 @@ export function OpportunityQueue({
           value={order}
           onChange={(e) => setOrder(e.target.value)}
         >
-          <option value="economics">Net R at 1.5× cost</option>
-          <option value="prepare">Prepare entries</option>
-          <option value="original">Original order</option>
-          <option value="nearest">Nearest trigger</option>
+          <option value="economics">Best reward after costs</option>
+          <option value="prepare">Easiest to enter</option>
+          <option value="original">Default order</option>
+          <option value="nearest">Closest to trigger</option>
           <option value="expiry">Expires first</option>
         </select>
       </div>
@@ -103,12 +103,12 @@ export function OpportunityQueue({
           follow.
         </p>
       )}
-      {rows.length > 0 && (
+      {alerts > 0 && (
         <MixBar
           label="Plan observations"
           items={[
-            { title: 'Fresh gap', count: fresh, color: '#aabaff' },
-            { title: 'Check status', count: alerts, color: '#ffcb78' },
+            { title: 'On track', count: fresh, color: '#aabaff' },
+            { title: 'Needs a look', count: alerts, color: '#ffcb78' },
             { title: 'Other', count: rows.length - alerts - fresh, color: '#8694ae' },
           ]}
         />
@@ -121,7 +121,9 @@ export function OpportunityQueue({
               <Link className="font-semibold hover:underline" to={`/markets/${r.symbol}`}>
                 {assetName(r.symbol)}
               </Link>
-              <span className="ml-auto font-mono text-xs text-slate-300">AI {r.conviction}/5</span>
+              <span className="ml-auto font-mono text-xs text-slate-300">
+                Confidence {r.conviction}/5
+              </span>
             </div>
             {order === 'prepare' && (
               <div className="my-2 rounded-lg bg-slate-950 p-3 text-xs tabular-nums">

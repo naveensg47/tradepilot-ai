@@ -64,7 +64,7 @@ export function LearningIdeasSection({ day, clock }: { day: DayReplay; clock: nu
       className="rounded-lg border border-slate-800 bg-slate-900 p-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-slate-200">Your improvement ideas</h2>
+        <h2 className="card-title">Your improvement ideas</h2>
         {!open && (
           <button
             type="button"

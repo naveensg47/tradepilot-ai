@@ -182,7 +182,7 @@ function SearchForm({
         e.preventDefault()
         start.mutate()
       }}
-      className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
+      className="space-y-4 surface p-4"
     >
       <div className="flex flex-wrap items-center gap-6">
         <fieldset className="flex items-center gap-2">
@@ -697,7 +697,7 @@ function CandidateCard({
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ADOPTED_KEY }),
   })
   return (
-    <li className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+    <li className="surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">

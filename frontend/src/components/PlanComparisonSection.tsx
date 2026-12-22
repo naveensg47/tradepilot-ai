@@ -29,7 +29,7 @@ export function PlanComparisonSection({ symbol, date }: { symbol: string; date: 
       aria-label="Actual vs if left to run"
       className="rounded-lg border border-slate-800 bg-slate-900 p-3"
     >
-      <h2 className="text-sm font-semibold text-slate-200">What happened vs if left to run</h2>
+      <h2 className="card-title">What happened vs if left to run</h2>
       <p className="mb-2 text-xs text-slate-400">
         1 R = the plan's risk, before fees. "Difference" is the real trade minus leaving the plan
         alone.

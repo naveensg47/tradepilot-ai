@@ -38,7 +38,7 @@ export function OpportunityHistory({
   return (
     <section
       aria-label="Recorded opportunities"
-      className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-xs text-slate-300"
+      className="space-y-3 surface p-3 text-xs text-slate-300"
     >
       <div className="flex flex-wrap gap-2">
         <input

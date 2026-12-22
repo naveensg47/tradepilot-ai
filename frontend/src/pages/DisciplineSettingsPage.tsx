@@ -1,3 +1,5 @@
+import { formatWhen } from '../lib/format'
+import { WorkspaceTitle } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import {
@@ -65,7 +67,7 @@ function shown(key: string, value: string): string {
 export function DisciplineSettingsPage() {
   return (
     <div className="settings-layout">
-      <h1 className="text-2xl font-bold">Settings · Discipline</h1>
+      <WorkspaceTitle area="Settings" title="Discipline" />
       <SettingsTabs />
       <LimitsForm />
       <NewsCalendar />
@@ -349,7 +351,7 @@ function NewsCalendar() {
             key={e.id}
             className="flex items-center gap-3 rounded-md border border-slate-800 px-3 py-2 text-sm"
           >
-            <span className="w-40 text-slate-400">{new Date(e.eventTime).toLocaleString()}</span>
+            <span className="w-40 text-slate-400">{formatWhen(e.eventTime)}</span>
             <span className="flex-1 text-slate-200">{e.title}</span>
             <span className="text-xs text-slate-500">{eventSourceLabel(e.source)}</span>
             <span className={`text-xs ${e.impact === 'HIGH' ? 'text-rose-300' : 'text-slate-400'}`}>

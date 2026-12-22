@@ -338,7 +338,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
       <LiveTradesStrip trades={liveTrades} tickSize={tickSize} now={tradeClock} />
 
       <div className={'chart-layout ' + (expanded ? 'full-chart' : '')}>
-        <section className="min-w-0 overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
+        <section className="min-w-0 overflow-hidden surface">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-3 py-2">
             <TimeframeTabs value={timeframe} onChange={setTimeframe} unavailable={unavailable} />
             <button
@@ -464,7 +464,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
             <>
               {liveTrade && (
                 <div className="space-y-2">
-                  <h3 className="text-sm font-semibold">Position thesis · original plan</h3>
+                  <h3 className="text-sm font-semibold">Why this trade was taken</h3>
                   <Thesis
                     id={liveTrade.decisionId}
                     current={decisions.error ? undefined : latest}
@@ -478,7 +478,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
                   to={`/insights/${latest.id}`}
                 >
                   <span className="flex flex-wrap justify-between gap-2 text-xs text-sky-300">
-                    Latest decision · {latest.outcome}
+                    Latest AI decision · {latest.outcome === 'SIGNAL' ? 'trade idea' : 'no trade'}
                     <span>{formatAge(latest.decidedAt, planClock)}</span>
                   </span>
                   <span className="mt-1 line-clamp-3 text-slate-200">
@@ -492,7 +492,9 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
                 </p>
               )}
               {showReady && !plansUnavailable && readyTrades.isSuccess && (
-                <p className="text-xs text-slate-400">Armed plans · {waiting.length}</p>
+                <p className="text-xs text-slate-400">
+                  Trades waiting for their price · {waiting.length}
+                </p>
               )}
               {!showReady && (
                 <p className="text-xs text-slate-400">Waiting plans hidden by chart settings</p>
@@ -518,8 +520,8 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
           <MarketContextPanel context={context.data} />
           <NewsPanel news={news.data} loading={news.isPending} />
         </div>
-        <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <h2 className="mb-3 text-sm font-medium text-slate-400">Recent AI decisions</h2>
+        <section className="surface p-4">
+          <h2 className="mb-3 card-title">Recent AI decisions</h2>
           {decisions.error && <p className="text-sm text-rose-300">Could not load decisions.</p>}
           {!decisions.error && list.length === 0 && (
             <p className="text-sm text-slate-400">

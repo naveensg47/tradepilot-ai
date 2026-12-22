@@ -2,6 +2,7 @@ import type { Trade } from '../api/autopilotTypes'
 import { currentStop, finalTarget } from '../lib/trades'
 import { formatPriceToTick } from '../lib/format'
 import { positionDistances } from '../lib/positionQuote'
+import { TradeLadder } from './TradeLadder'
 
 export function ExecutionStrip({
   trade,
@@ -51,12 +52,7 @@ export function ExecutionStrip({
               TP · {formatPriceToTick(String(distances.toTarget), tick)} pts
             </span>
           </div>
-          <div className="relative my-2 h-1 bg-gradient-to-r from-rose-500 via-slate-600 to-emerald-400">
-            <div
-              className="absolute -top-1 h-3 w-1 -translate-x-1/2 bg-white"
-              style={{ left: distances.percent + '%' }}
-            />
-          </div>
+          <TradeLadder trade={trade} last={last} />
           {(distances.toStop <= 0 || distances.toTarget <= 0) && (
             <p className="text-amber-200">
               Last price at or beyond a level · verify execution in Positions

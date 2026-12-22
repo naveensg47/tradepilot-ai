@@ -7,6 +7,7 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
+  type AutoscaleInfo,
   type CandlestickData,
   type IChartApi,
   type MouseEventParams,
@@ -27,7 +28,7 @@ import {
   type ChartMarker,
   type PlanZone,
 } from '../lib/candles'
-import { formatNumber, tickDecimals } from '../lib/format'
+import { formatWhen, formatNumber, tickDecimals } from '../lib/format'
 import { PlanZonesPrimitive } from './planZones'
 
 /** Props of {@link CandleChart}. */
@@ -72,6 +73,16 @@ const LEVEL_STYLE = {
   readyShort: { color: DOWN, lineWidth: 1, lineStyle: LineStyle.LargeDashed },
   mine: { color: '#f59e0b', lineWidth: 2, lineStyle: LineStyle.Dashed },
 } as const
+/** Empty candles kept at the right edge, and more of them when price lines bring labels. */
+const RIGHT_GAP = 6
+const RIGHT_GAP_WITH_LABELS = 26
+/** A chart narrower than this (a phone) shows prices without names, and fewer, wider candles. */
+const NAMES_MIN_WIDTH = 560
+const PHONE_BARS = 60
+/** The scale stretches to show the trade's own levels, but never past this many times the candles' range. */
+const MAX_STRETCH = 1.8
+/** Lines that belong to a trade, so they should be in view. */
+const TRADE_LINES: ReadonlySet<ChartLevel['kind']> = new Set(['entry', 'stop', 'target'])
 /** A line counts as hovered when the pointer is this many pixels from it. */
 const HOVER_PX = 6
 /** Width of the hover note in pixels (Tailwind w-72). */
@@ -138,6 +149,8 @@ export function CandleChart({
   const markersByTimeRef = useRef(new Map<number, string>())
   const [hover, setHover] = useState<Hover | null>(null)
 
+  const labelled = levels.length > 0
+
   // Create the chart once: candles in pane 0, volume in pane 1, one line per EMA period.
   useEffect(() => {
     if (!containerRef.current) {
@@ -162,7 +175,7 @@ export function CandleChart({
         timeVisible: true,
         secondsVisible: false,
         borderColor: AXIS,
-        rightOffset: 6,
+        rightOffset: RIGHT_GAP,
       },
       rightPriceScale: { borderColor: AXIS, scaleMargins: { top: 0.08, bottom: 0.08 } },
     })
@@ -172,6 +185,12 @@ export function CandleChart({
       borderVisible: false,
       wickUpColor: UP,
       wickDownColor: DOWN,
+      autoscaleInfoProvider: (candleRange: () => AutoscaleInfo | null) => {
+        const info = candleRange()
+        return info?.priceRange
+          ? { ...info, priceRange: rangeWithTrade(info.priceRange, levelsRef.current) }
+          : info
+      },
     })
     volumeRef.current = chart.addSeries(
       HistogramSeries,
@@ -256,6 +275,14 @@ export function CandleChart({
     }
   }, [])
 
+  // Where names are drawn on the price lines, keep them beside the candles, not on top of them.
+  useEffect(() => {
+    chartRef.current?.timeScale().applyOptions({
+      rightOffset:
+        labelled && roomForNames(containerRef.current) ? RIGHT_GAP_WITH_LABELS : RIGHT_GAP,
+    })
+  }, [labelled])
+
   // Price precision follows the instrument's tick size, so the axis shows 46,460.5, not 46460.57.
   useEffect(() => {
     if (tickSize && Number(tickSize) > 0) {
@@ -293,10 +320,12 @@ export function CandleChart({
       if (pendingFitRef.current && bars.length > 0) {
         // Open zoomed in on the newest candles, as TradingView does; older ones are a scroll away.
         const timeScale = chartRef.current?.timeScale()
-        if (bars.length > visibleBars) {
+        const names = roomForNames(containerRef.current)
+        const shown = names ? visibleBars : Math.min(visibleBars, PHONE_BARS)
+        if (bars.length > shown) {
           timeScale?.setVisibleLogicalRange({
-            from: bars.length - visibleBars,
-            to: bars.length + 4,
+            from: bars.length - shown,
+            to: bars.length + (labelled && names ? RIGHT_GAP_WITH_LABELS : RIGHT_GAP),
           })
         } else {
           timeScale?.fitContent()
@@ -305,7 +334,7 @@ export function CandleChart({
       }
     }
     drawnRef.current = bars
-  }, [bars, visibleBars])
+  }, [bars, visibleBars, labelled])
 
   // Volume pane on or off.
   useEffect(() => {
@@ -355,12 +384,13 @@ export function CandleChart({
       return
     }
     levelRefs.current.forEach((line) => candles.removePriceLine(line))
+    const names = roomForNames(containerRef.current)
     levelRefs.current = levels.map((level) =>
       candles.createPriceLine({
         price: level.price,
         ...LEVEL_STYLE[level.kind],
         axisLabelVisible: true,
-        title: level.title,
+        title: names ? level.title : '',
       }),
     )
   }, [levels])
@@ -400,7 +430,7 @@ export function CandleChart({
                   chartRef.current?.timeScale().setVisibleLogicalRange({ from, to: from + 40 })
                 }
               >
-                {m.text} · {new Date(m.time * 1000).toLocaleString()}
+                {m.text} · {formatWhen(m.time * 1000)}
                 {i < 0 ? ' · outside chart' : ''}
               </button>
             )
@@ -418,6 +448,28 @@ export function CandleChart({
       </div>
     </>
   )
+}
+
+/** Whether the chart is wide enough to write the names of the price lines next to the candles. */
+function roomForNames(container: HTMLElement | null): boolean {
+  return (container?.clientWidth ?? 0) >= NAMES_MIN_WIDTH
+}
+
+/**
+ * The price range to show: the candles in view plus the trade's entry, stop and targets, so an open
+ * trade is never cut off. A target far away does not squash the candles: the range stops growing at
+ * {@link MAX_STRETCH} times theirs.
+ */
+function rangeWithTrade(
+  candles: { minValue: number; maxValue: number },
+  levels: readonly ChartLevel[],
+): { minValue: number; maxValue: number } {
+  const room = ((MAX_STRETCH - 1) * (candles.maxValue - candles.minValue)) / 2
+  const prices = levels.filter((l) => TRADE_LINES.has(l.kind)).map((l) => l.price)
+  return {
+    minValue: Math.max(candles.minValue - room, Math.min(candles.minValue, ...prices)),
+    maxValue: Math.min(candles.maxValue + room, Math.max(candles.maxValue, ...prices)),
+  }
 }
 
 /** What the pointer is over: a candle, a decision marker on it, and maybe a price line. */

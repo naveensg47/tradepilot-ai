@@ -1,3 +1,4 @@
+import { WorkspaceTitle } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ApiError } from '../api/http'
@@ -24,7 +25,7 @@ export function SleepSettingsPage() {
   const sleep = useQuery({ queryKey: SLEEP_KEY, queryFn: fetchSleepMode, refetchInterval: 30_000 })
   return (
     <div className="settings-layout">
-      <h1 className="text-2xl font-bold">Settings · Sleep mode</h1>
+      <WorkspaceTitle area="Settings" title="Sleep mode" />
       <SettingsTabs />
       {sleep.isPending && <p className="text-slate-400">Loading…</p>}
       {sleep.error && <p className="text-rose-300">Could not load sleep mode.</p>}

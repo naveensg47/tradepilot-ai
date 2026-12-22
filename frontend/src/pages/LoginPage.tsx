@@ -97,7 +97,7 @@ export function LoginPage() {
               maxLength={16}
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-center font-mono text-2xl tracking-[0.4em]"
+              className="mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-center font-code text-2xl tracking-[0.4em]"
             />
           </label>
           <p className="text-xs text-slate-500">

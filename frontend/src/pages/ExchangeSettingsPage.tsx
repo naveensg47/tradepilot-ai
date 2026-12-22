@@ -1,3 +1,5 @@
+import { formatWhen } from '../lib/format'
+import { WorkspaceTitle } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import {
@@ -30,7 +32,7 @@ const VENUE_COPY: Readonly<Record<Venue, { title: string; help: string }>> = {
 }
 
 /** Shared input look. */
-const INPUT = 'mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 font-mono'
+const INPUT = 'mt-1 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 font-code'
 
 /** One line on where the key in use comes from. */
 const SOURCE_TEXT: Record<KeySource, string> = {
@@ -48,7 +50,7 @@ const SOURCE_TEXT: Record<KeySource, string> = {
 export function ExchangeSettingsPage() {
   return (
     <div className="settings-layout">
-      <h1 className="text-2xl font-bold">Settings · Exchange</h1>
+      <WorkspaceTitle area="Settings" title="Exchange" />
       <SettingsTabs />
       <VenueKey venue="TESTNET" />
       <VenueKey venue="LIVE" />
@@ -86,12 +88,9 @@ function KeyCard({ status, venue }: { status: ExchangeKeyStatus; venue: Venue })
         <p className="text-sm text-slate-400">{VENUE_COPY[venue].help}</p>
         {status.saved ? (
           <p className="text-sm text-emerald-300">
-            🔑 Saved key ending <span className="font-mono">…{status.keyHint}</span>
+            🔑 Saved key ending <span className="font-code">…{status.keyHint}</span>
             {status.savedAt && (
-              <span className="text-slate-400">
-                {' '}
-                · saved {new Date(status.savedAt).toLocaleString()}
-              </span>
+              <span className="text-slate-400"> · saved {formatWhen(status.savedAt)}</span>
             )}
           </p>
         ) : null}

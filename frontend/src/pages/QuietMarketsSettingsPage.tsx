@@ -1,3 +1,4 @@
+import { WorkspaceTitle } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { ApiError } from '../api/http'
@@ -34,7 +35,7 @@ export function QuietMarketsSettingsPage() {
   })
   return (
     <div className="settings-layout">
-      <h1 className="text-2xl font-bold">Settings · Quiet markets</h1>
+      <WorkspaceTitle area="Settings" title="Quiet markets" />
       <SettingsTabs />
       {quiet.isPending && <p className="text-slate-400">Loading…</p>}
       {quiet.error && <p className="text-rose-300">Could not load these settings.</p>}
