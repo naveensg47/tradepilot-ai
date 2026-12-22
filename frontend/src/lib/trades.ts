@@ -72,6 +72,7 @@ export const EXIT_REASON_LABELS: Readonly<Record<ExitReason, string>> = {
   TRAILING_STOP: 'Trailing stop hit',
   TIME_STOP: 'Closed: target 1 did not come in time',
   EARLY_EXIT: 'Closed early: the AI turned the other way',
+  WEEKEND_CLOSE: 'Closed before the weekend',
   MANUAL: 'Closed by you',
   OTHER: 'Closed on Delta',
 }
@@ -80,6 +81,7 @@ export const EXIT_REASON_LABELS: Readonly<Record<ExitReason, string>> = {
 const CLOSING_BECAUSE: Partial<Record<ExitReason, string>> = {
   TIME_STOP: 'target 1 did not come in time',
   EARLY_EXIT: 'the AI now sees a setup the other way',
+  WEEKEND_CLOSE: 'gold closes for the weekend soon and this trade was not in profit',
   MANUAL: 'you asked to close it',
 }
 
@@ -103,6 +105,16 @@ export function currentStop(trade: Trade): string {
 }
 
 /**
+ * The final target now: the swing's when a scalp runs on as one (ADR-0121), else the one the trade
+ * started with.
+ *
+ * @param trade the trade
+ */
+export function finalTarget(trade: Trade): string {
+  return trade.plan?.runnerTarget ?? trade.takeProfitPrice
+}
+
+/**
  * What the trade manager will do next with an open trade, in one or two plain sentences, or null
  * when the trade is not being managed (not open yet, or finished).
  *
@@ -118,6 +130,10 @@ export function planLine(trade: Trade, nowMillis = Date.now()): string | null {
   const stop = formatPrice(plan.stopNow)
   if (plan.exitPlan !== 'STANDARD' && plan.stage !== 'EXITING') {
     return strategyPlanLine(plan, target, stop, nowMillis)
+  }
+  if (plan.runnerSince && plan.stage !== 'EXITING') {
+    const goal = plan.runnerTarget ? ` Final target: ${formatPrice(plan.runnerTarget)}.` : ''
+    return `Running on as a swing, because the 1 hour and 4 hour charts agree. The stop is at ${stop} and follows the 1 hour chart.${goal}`
   }
   switch (plan.stage) {
     case 'INITIAL': {
@@ -249,6 +265,7 @@ export const TRADE_STEP_LABELS: Readonly<Record<string, string>> = {
   CLOSED: 'Closed',
   PARTIAL_EXIT: 'Target 1',
   STOP_MOVED: 'Stop moved',
+  SWING_RUNNER: 'Runs on as a swing',
   EXIT_SENT: 'Closing',
   MISMATCH: 'Delta and the app disagree',
 }

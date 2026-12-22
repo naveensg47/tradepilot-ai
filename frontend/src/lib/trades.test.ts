@@ -5,6 +5,7 @@ import {
   finishedMoney,
   canClose,
   currentStop,
+  finalTarget,
   planLine,
   runningCount,
   stepText,
@@ -193,5 +194,34 @@ describe('fills and finished money (U04)', () => {
       'Unknown',
     )
     expect(finishedMoney(trade({ status: 'CLOSED', pnl: '-12.5' })).value).toBe(-12.5)
+  })
+})
+
+describe('a scalp that runs on as a swing', () => {
+  /** An open trade whose last part became a swing. */
+  const runner = trade({
+    status: 'OPEN',
+    plan: {
+      exitPlan: 'STANDARD',
+      stage: 'SECURED',
+      stopNow: '96100',
+      target1: '96500',
+      openContracts: 6,
+      partialContracts: 19,
+      target1HitAt: '2026-12-09T10:20:00Z',
+      timeStopAt: null,
+      exitReason: null,
+      runnerSince: '2026-12-09T10:40:00Z',
+      runnerTarget: '101500',
+    },
+  })
+
+  it('says why it stays open, where the stop is and the new target', () => {
+    expect(planLine(runner)).toMatch(/Running on as a swing.*96,100.*Final target: 101,500/)
+  })
+
+  it('shows the swing target instead of the one it started with', () => {
+    expect(finalTarget(runner)).toBe('101500')
+    expect(finalTarget(trade())).toBe('99000')
   })
 })

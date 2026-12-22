@@ -6,7 +6,7 @@ import { assetName } from './decisions'
 export const RESULT_LABELS: Readonly<Record<string, string>> = {
   SIGNAL: 'Trade idea passed every chart rule',
   NO_CODE_SETUP: 'No setup on the chart (AI not asked)',
-  MARKET_CLOSED: 'Real market closed (weekend)',
+  MARKET_CLOSED: 'Real market closed (weekend or holiday)',
   REGIME_CHAOTIC: 'Market too jumpy',
   MARKET_QUIET: 'Market is quiet right now (outside London/New York hours)',
   BIG_PICTURE_DISAGREES: 'Against the big picture (1h and 4h trend)',

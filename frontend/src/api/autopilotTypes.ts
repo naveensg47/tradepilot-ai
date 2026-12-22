@@ -66,6 +66,17 @@ export interface AutopilotStatus {
   goodDay?: GoodDayStatus
   /** The drawdown brake (ADR-0110); absent on older servers. */
   recovery?: RecoveryStatus
+  /** The market holiday running now (ADR-0119); null on a normal day, absent on older servers. */
+  holiday?: HolidayStatus | null
+}
+
+/** A market holiday and what the autopilot does on it (ADR-0119). */
+export interface HolidayStatus {
+  name: string
+  /** PAUSE: no new trades. HALF_SIZE: new trades at half size. */
+  action: 'PAUSE' | 'HALF_SIZE'
+  startsAt: string
+  endsAt: string
 }
 
 /** The drawdown brake right now (ADR-0110). */
@@ -238,6 +249,7 @@ export type ExitReason =
   | 'TRAILING_STOP'
   | 'TIME_STOP'
   | 'EARLY_EXIT'
+  | 'WEEKEND_CLOSE'
   | 'MANUAL'
   | 'OTHER'
 
@@ -271,6 +283,10 @@ export interface TradePlan {
   timeStopAt: string | null
   /** Why the manager is closing it, while it does. */
   exitReason: ExitReason | null
+  /** When the last part of a scalp became a swing (ADR-0121); null or absent when it did not. */
+  runnerSince?: string | null
+  /** That swing's final target; null or absent when it is not one. */
+  runnerTarget?: string | null
 }
 
 /** One real trade (GET /api/v1/autopilot/trades). Prices and money are decimal strings. */

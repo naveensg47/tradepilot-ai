@@ -10,6 +10,7 @@ import { MorningReportCard } from '../components/MorningReportCard'
 import { OpeningBellCard } from '../components/OpeningBellCard'
 import { ScorecardCard } from '../components/ScorecardCard'
 import { WhyNoTradesCard } from '../components/WhyNoTradesCard'
+import { holidayLine } from '../lib/quietMarkets'
 import { blockLabel } from '../lib/vetoes'
 import { ApiError } from '../api/http'
 import { ScoreBadge } from '../components/ScoreBadge'
@@ -123,6 +124,7 @@ function StatusHero({ status }: { status: AutopilotStatus }) {
           </ul>
         )}
         <GoodDayNote status={status} />
+        <HolidayNote status={status} />
         <RecoveryNote status={status} />
         {status.until && status.state !== 'KILLED' && (
           <p className="text-sm opacity-80">Until {formatClock(status.until, now)}</p>
@@ -201,6 +203,12 @@ function RecoveryNote({ status }: { status: AutopilotStatus }) {
       {line.text}
     </p>
   )
+}
+
+/** The holiday guard (ADR-0119): what changes today. Hidden on a normal day. */
+function HolidayNote({ status }: { status: AutopilotStatus }) {
+  const line = holidayLine(status.holiday)
+  return line && <p className="rounded bg-amber-500/10 p-2 text-sm text-amber-200">{line}</p>
 }
 
 /** Today's limits as ring gauges. */
