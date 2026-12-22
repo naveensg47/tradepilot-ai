@@ -6,6 +6,7 @@ import type {
   DecisionDetail,
   DecisionOutcome,
   DecisionSummary,
+  LevelCalls,
   ReadyTrade,
   Scorecard,
 } from './insightsTypes'
@@ -148,4 +149,14 @@ export function deleteCallFeedback(decisionId: number): Promise<void> {
     method: 'DELETE',
     auth: true,
   })
+}
+
+/**
+ * Fetches what the AI expects at the next support and resistance, with how its finished calls
+ * turned out (ADR-0122).
+ *
+ * @param symbol instrument
+ */
+export function fetchLevelCalls(symbol: string): Promise<LevelCalls> {
+  return getAuthJson<LevelCalls>(`${INSIGHTS_API}/level-calls?symbol=${encodeURIComponent(symbol)}`)
 }

@@ -18,6 +18,7 @@ import { analyseNow } from '../api/signalsApi'
 import { AnalyseNowPanel } from '../components/AnalyseNowPanel'
 import { BigPictureBadge } from '../components/BigPictureBadge'
 import { BuyersSellersMeter } from '../components/BuyersSellersMeter'
+import { LevelCallsCard } from '../components/LevelCallsCard'
 import { MarketRadarCard } from '../components/MarketRadarCard'
 import { CandleChart } from '../components/CandleChart'
 import { MyLevelsPanel } from '../components/MyLevelsPanel'
@@ -502,6 +503,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
           )}
         </aside>
       </div>
+      <LevelCallsCard symbol={symbol} tickSize={tickSize} />
       <BuyersSellersMeter symbol={symbol} />
       <AnalyseNowPanel
         analysis={analysis.data}

@@ -377,3 +377,36 @@ export interface CallFeedback {
   note: string | null
   updatedAt: string
 }
+
+/** What the AI expects price to do at a level (backend LevelBehaviour, ADR-0122). */
+export type LevelBehaviour = 'TURN_BACK' | 'BREAK' | 'FAKE_BREAK'
+
+/** One of the AI's level calls with how it turned out (LevelCallsView.CallView). */
+export interface LevelCall {
+  /** The read that made it. */
+  decisionId: number
+  madeAt: string
+  level: string
+  side: 'RESISTANCE' | 'SUPPORT'
+  expect: LevelBehaviour
+  /** The price expected next. */
+  target: string
+  /** Distance from the level to the target. */
+  points: string
+  /** Why, in one plain sentence. */
+  reason: string
+  result: 'WAITING' | 'AT_LEVEL' | 'RIGHT' | 'WRONG'
+  settledAt: string | null
+}
+
+/** The AI's level calls on one instrument (LevelCallsView, ADR-0122). */
+export interface LevelCalls {
+  symbol: string
+  days: number
+  right: number
+  decided: number
+  /** Newest first. */
+  open: LevelCall[]
+  /** Finished calls, newest first. */
+  past: LevelCall[]
+}
