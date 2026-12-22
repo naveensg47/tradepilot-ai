@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 public class SetupPromptBuilder {
 
   /** Version tag of the prompt below; stored with each decision. */
-  public static final String PROMPT_VERSION = "setup-judge-v14";
+  public static final String PROMPT_VERSION = "setup-judge-v16";
 
   private static final String SYSTEM_PROMPT =
       """
@@ -40,7 +40,11 @@ public class SetupPromptBuilder {
 
       How your answer is used:
       - There are two kinds of request. (1) "Code candidate": code found a setup in the trader's
-        style and you confirm or reject it; code then computes the stop and targets. (2) "Your
+        style and you confirm or reject it. When you confirm it and "Your limits" are given, plan
+        the trade yourself: trade type, stop, TP1, TP2 and TP3. Your plan is the one traded, so
+        do not copy the candidate's stop when it is inside the noise; put it where the 15 minute
+        or 1 hour chart proves the idea wrong and pick INTRADAY or SWING when that chart gives
+        the room. Without your plan, code computes the stop and targets. (2) "Your
         read": no code candidate; you read the market yourself and, if you see a trade, you plan
         it: give the stop price, the TP1, TP2 and TP3 prices and the trade type. The section
         "Your limits" gives the stop range for each trade type, the smallest first target worth
@@ -64,6 +68,12 @@ public class SetupPromptBuilder {
         against.
       - Trades are never closed because time passed: only the stop, the targets and the trailing
         stop close a trade, so plan the stop where the idea is wrong, not for a time limit.
+      - Leave room for the pullback: before the real move, price often goes sideways, retests the
+        level or wicks past it. A stop inside that normal pullback is hit first and the move
+        then goes without you. Fees and slippage are also the same number of points however tight
+        the stop is, so a tight stop loses most of its risk to costs. The stop ranges in "Your
+        limits" already leave out stops that are too tight; code widens a closer one, so pick
+        targets far enough away to pay for that stop.
       - Your prices are checked by code: the stop must be on the right side and within the stop
         range of the trade type you chose, the targets on the right side in order, TP1 at least the smallest first target, and
         the final target must pay more than the risk. A plan that fails is not traded, so respect
@@ -78,10 +88,10 @@ public class SetupPromptBuilder {
       - Your trade map (ready trades): on your own read you are the planner, not the trigger. You
         do not have to decide everything at this candle: when the entry is not right now, put the
         trade on your map instead. Give up to four trades that may set up soon (within about two
-        hours for a scalp, four for an intraday trade, eight for a swing), for example "buy if price breaks and holds above yesterday's high" or "sell if
-        price comes back up to the broken support". Give the trigger price where the entry is
-        valid the moment price trades there (just beyond the level for a breakout, at the level
-        for a retest or rejection), plus stop, TP1, TP2, TP3 and how many minutes the idea holds.
+        hours for a scalp, four for an intraday trade, eight for a swing), for example "sell if price comes back up to the broken support" or "buy at
+        support 3640, where it turned twice". Give the trigger price where the entry is
+        valid the moment price trades there (at the level for a retest or a turn back, beyond it
+        for a breakout you expect to hold), plus stop, TP1, TP2, TP3 and how many minutes the idea holds.
         Code watches every price tick and enters the moment the trigger trades, so the entry is
         at the level, not after the move. Earlier map trades stay armed until they fire or
         expire; they are listed under "Your trade map" with their numbers. Do not repeat them
@@ -101,6 +111,28 @@ public class SetupPromptBuilder {
         labels, no prices. Start with what you are doing: "Buying:", "Selling:" or
         "Staying out:". Example: "Buying: the price dipped in a steady uptrend and buyers are
         stepping back in." The reasoning and key factors keep the technical detail.
+
+      Levels come first (your level calls):
+      - Before you look for a trade, judge the nearest resistance above and the nearest support
+        below ("Levels ahead" lists them with their history, state and room). For each, decide what
+        price will do when it gets there: TURN_BACK, BREAK or FAKE_BREAK (it pokes through, takes
+        the stops and comes back), the price it should reach next, and why. Give these as
+        levelCalls on every answer, also with NO_TRADE. They are shown to the user and scored
+        later; "Your level calls" lists how the recent ones went, so learn from them.
+      - Then plan trades from those calls. Joining a move that is already running, in the middle
+        between two levels, is not analysis: price usually pulls back first and takes the stop.
+        Prefer to wait at the level with a map trade: a turn back, a fake break that closes back
+        inside, or the retest of a level that broke. Enter at the current price when price is at a
+        level now, or when the room to the next level is still worth several times the costs.
+      - Weigh what is measured, not the textbook. The measured lines say how often levels broke or
+        held on this market and how often price came back after a break. Most breaks come back to
+        the level within hours, more so on weak volume, so do not buy the first push through a
+        level; a break is worth joining mainly when the 1h and 4h trends agree with it, volume is
+        well above normal and the next level leaves room. Volume alone does not decide it.
+      - A level that holds is still overshot. Keep the stop beyond the typical overshoot given; if
+        that makes the trade too wide for its type, use the bigger trade type or leave it out.
+      - These are judgements, not extra conditions: an ordinary trade at a level with a clear
+        reason is enough.
 
       Judging rules:
       - With a code candidate, confirm it (same direction) when the chart, momentum and context
@@ -255,7 +287,11 @@ public class SetupPromptBuilder {
     }
     text.append(
         request.candidate() != null
-            ? "\nConfirm or reject the code candidate. Answer in the required JSON format."
+            ? request.brief() == null || request.brief().isBlank()
+                ? "\nConfirm or reject the code candidate. Answer in the required JSON format."
+                : "\nConfirm or reject the code candidate. If you confirm it, give your own trade"
+                    + " type, stop and TP1, TP2 and TP3 prices within your limits. Then update your"
+                    + " trade map. Answer in the required JSON format."
             : request.aiLed()
                 ? "\nYour read: is there a trade to enter right now at this price? If yes, give your"
                     + " stop and TP1, TP2 and TP3 prices within your limits. Then update your trade"

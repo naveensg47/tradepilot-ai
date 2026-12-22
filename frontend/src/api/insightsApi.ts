@@ -1,4 +1,5 @@
 import { ApiError, getAuthJson, requestJson } from './http'
+import { withRange, type TimeRange } from './timeRange'
 import type {
   CallFeedback,
   CallVerdict,
@@ -6,6 +7,7 @@ import type {
   DecisionDetail,
   DecisionOutcome,
   DecisionSummary,
+  LevelCalls,
   ReadyTrade,
   Scorecard,
 } from './insightsTypes'
@@ -13,7 +15,7 @@ import type {
 const INSIGHTS_API = '/api/v1/insights'
 
 /** Filters of {@link fetchDecisions}. */
-export interface DecisionFilter {
+export interface DecisionFilter extends TimeRange {
   symbol?: string
   outcome?: DecisionOutcome
   /** Newest first; the backend allows at most 500. */
@@ -23,14 +25,14 @@ export interface DecisionFilter {
 /**
  * Fetches recent decisions, newest first. Needs a signed-in user.
  *
- * @param filter optional symbol, outcome and limit
+ * @param filter optional symbol, outcome, range and limit
  */
 export function fetchDecisions(filter: DecisionFilter = {}): Promise<DecisionSummary[]> {
   const query = new URLSearchParams()
   if (filter.symbol) query.set('symbol', filter.symbol)
   if (filter.outcome) query.set('outcome', filter.outcome)
   query.set('limit', String(filter.limit ?? 100))
-  return getAuthJson<DecisionSummary[]>(`${INSIGHTS_API}/decisions?${query}`)
+  return getAuthJson<DecisionSummary[]>(`${INSIGHTS_API}/decisions?${withRange(query, filter)}`)
 }
 
 /**
@@ -43,12 +45,16 @@ export function fetchDecision(id: number): Promise<DecisionDetail> {
 }
 
 /**
- * Fetches the prediction scorecard: every call of the last days and how it turned out.
+ * Fetches the prediction scorecard: every call of a period and how it turned out.
  *
- * @param days 1 to 90
+ * @param period the last 1 to 90 days, or an exact range with a start
  */
-export function fetchScorecard(days: number): Promise<Scorecard> {
-  return getAuthJson<Scorecard>(`${INSIGHTS_API}/scorecard?days=${days}`)
+export function fetchScorecard(period: number | TimeRange): Promise<Scorecard> {
+  const query =
+    typeof period === 'number'
+      ? new URLSearchParams({ days: String(period) })
+      : withRange(new URLSearchParams(), period)
+  return getAuthJson<Scorecard>(`${INSIGHTS_API}/scorecard?${query}`)
 }
 
 /**
@@ -148,4 +154,14 @@ export function deleteCallFeedback(decisionId: number): Promise<void> {
     method: 'DELETE',
     auth: true,
   })
+}
+
+/**
+ * Fetches what the AI expects at the next support and resistance, with how its finished calls
+ * turned out (ADR-0122).
+ *
+ * @param symbol instrument
+ */
+export function fetchLevelCalls(symbol: string): Promise<LevelCalls> {
+  return getAuthJson<LevelCalls>(`${INSIGHTS_API}/level-calls?symbol=${encodeURIComponent(symbol)}`)
 }

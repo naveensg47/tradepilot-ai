@@ -70,6 +70,7 @@ public class SetupEvaluator {
   private final PositionSizer sizer;
   private final TargetFloor floor;
   private final StopPlacement stops;
+  private StopFloor stopFloor = StopFloor.NONE;
 
   /**
    * Without a cost floor on the first target; used by backtests and tests.
@@ -114,6 +115,17 @@ public class SetupEvaluator {
     this.sizer = sizer;
     this.floor = floor == null ? TargetFloor.NONE : floor;
     this.stops = stops == null ? StopPlacement.NONE : stops;
+  }
+
+  /**
+   * Keeps every stop far enough away to survive a normal pullback and to pay its costs (ADR-0118).
+   * A setter, because backtests and older tests run without it.
+   *
+   * @param floor the closest stop allowed per instrument
+   */
+  @Autowired(required = false)
+  public void useStopFloor(StopFloor floor) {
+    this.stopFloor = floor == null ? StopFloor.NONE : floor;
   }
 
   /**
@@ -367,8 +379,9 @@ public class SetupEvaluator {
     double close = entry.doubleValue();
     double risk = Math.abs(close - setup.stop());
     double floor = s.minStopAtr().doubleValue() * atr;
-    double widest = s.maxStopAtr().doubleValue() * atr;
-    risk = Math.max(risk, floor);
+    double minStop = stopRoom(instrument, entry);
+    double widest = Math.max(s.maxStopAtr().doubleValue() * atr, minStop);
+    risk = Math.max(risk, Math.max(floor, minStop));
     if (risk > widest) {
       return new Evaluation.Rejected(
           SkipReason.LOW_REWARD_TO_RISK,
@@ -452,9 +465,9 @@ public class SetupEvaluator {
    *   <li>the AI must want a trade ({@code NO_SETUP}) and give a stop and a first target ({@code
    *       NO_SETUP});
    *   <li>its conviction must reach the style's minimum ({@code LOW_CONVICTION});
-   *   <li>the stop must be on the losing side; closer than the style's noise floor it is widened to
-   *       the floor, further than the style's widest stop is too much risk ({@code
-   *       LOW_REWARD_TO_RISK});
+   *   <li>the stop must be on the losing side; closer than the style's noise floor or the stop
+   *       floor (ADR-0118) it is widened to it, further than the style's widest stop is too much
+   *       risk ({@code LOW_REWARD_TO_RISK});
    *   <li>the targets must be on the winning side; TP1 must reach {@code minFirstTarget} points
    *       ({@code LOW_REWARD_TO_RISK}); a missing or out-of-order TP2 or TP3 is filled in from the
    *       others;
@@ -509,8 +522,9 @@ public class SetupEvaluator {
               .formatted(points(own.stop()), points(close), direction));
     }
     double floor = s.minStopAtr().doubleValue() * atr;
-    double widest = s.maxStopAtr().doubleValue() * atr;
-    risk = Math.max(risk, floor);
+    double minStop = stopRoom(instrument, entry);
+    double widest = Math.max(s.maxStopAtr().doubleValue() * atr, minStop);
+    risk = Math.max(risk, Math.max(floor, minStop));
     if (risk > widest) {
       return new Evaluation.Rejected(
           SkipReason.LOW_REWARD_TO_RISK,
@@ -636,6 +650,12 @@ public class SetupEvaluator {
       return risk;
     }
     return Math.max(risk, moved);
+  }
+
+  /** The closest stop pullbacks and costs allow (ADR-0118), in points; zero without a floor. */
+  private double stopRoom(Instrument instrument, BigDecimal entry) {
+    BigDecimal floor = stopFloor.minStopPoints(instrument.symbol(), entry);
+    return floor == null ? 0 : floor.doubleValue();
   }
 
   /** A price a distance from the entry in the trade's direction, rounded to the tick. */
@@ -817,7 +837,13 @@ public class SetupEvaluator {
           SkipReason.COUNTER_TREND, "%s against a %s market".formatted(direction, regime));
     }
     TradeLevels plan =
-        levels.calculate(direction, entry, indicators, instrument.tickSize(), targetPoints);
+        levels.calculate(
+            direction,
+            entry,
+            indicators,
+            instrument.tickSize(),
+            targetPoints,
+            stopRoom(instrument, entry));
     boolean withTrend =
         (regime == MarketRegime.TRENDING_UP && direction == Direction.LONG)
             || (regime == MarketRegime.TRENDING_DOWN && direction == Direction.SHORT);

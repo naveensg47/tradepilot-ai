@@ -1,3 +1,4 @@
+import { withRange, type TimeRange } from './timeRange'
 import type { AfterNewsResponse } from './afterNewsTypes'
 import { getAuthJson, requestJson } from './http'
 import type {
@@ -39,9 +40,11 @@ export function requestResume(): Promise<AutopilotStatus> {
  * The decision feed: each signal and whether the discipline layer let it through.
  *
  * @param limit newest rows, at most 200
+ * @param range only checks made in this range
  */
-export function fetchPreTradeChecks(limit = 50): Promise<PreTradeCheck[]> {
-  return getAuthJson<PreTradeCheck[]>(`${AUTOPILOT_API}/checks?limit=${limit}`)
+export function fetchPreTradeChecks(limit = 50, range: TimeRange = {}): Promise<PreTradeCheck[]> {
+  const query = withRange(new URLSearchParams({ limit: String(limit) }), range)
+  return getAuthJson<PreTradeCheck[]>(`${AUTOPILOT_API}/checks?${query}`)
 }
 
 /** The discipline limits in force and any waiting changes. */
@@ -118,9 +121,11 @@ export function setTradingMode(mode: TradingMode): Promise<TradingModeInfo> {
  * Real trades the autopilot sent to Delta, newest first.
  *
  * @param limit newest rows, at most 200
+ * @param range only trades that finished in this range, plus every trade still running
  */
-export function fetchTrades(limit = 50): Promise<Trade[]> {
-  return getAuthJson<Trade[]>(`${AUTOPILOT_API}/trades?limit=${limit}`)
+export function fetchTrades(limit = 50, range: TimeRange = {}): Promise<Trade[]> {
+  const query = withRange(new URLSearchParams({ limit: String(limit) }), range)
+  return getAuthJson<Trade[]>(`${AUTOPILOT_API}/trades?${query}`)
 }
 
 /**

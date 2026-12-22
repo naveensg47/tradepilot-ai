@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.execution.ledger.ExchangeTradeLedger;
 import ai.tradepilot.execution.trade.ExitReason;
 import ai.tradepilot.execution.trade.ManagedTrade;
@@ -133,6 +134,24 @@ class TradeFlowIT {
     mvc.perform(get("/api/v1/autopilot/trades/" + saved.id()).header("Authorization", bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.events[0].type").value("FILLED"));
+
+    // ADR-0117: a finished trade is found by the moment it ended (now + 60 s), not when it started.
+    Instant ended = now.plusSeconds(60);
+    assertThat(trades.recent(user, new TimeRange(ended, ended.plusSeconds(1)), 50)).hasSize(1);
+    assertThat(trades.recent(user, new TimeRange(null, ended), 50)).isEmpty();
+    mvc.perform(
+            get("/api/v1/autopilot/checks")
+                .param("from", now.minusSeconds(60).toString())
+                .param("to", now.plusSeconds(60).toString())
+                .header("Authorization", bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isArray());
+    // A trade still running is listed whatever the range.
+    jdbc.update("UPDATE trade SET status = 'OPEN', closed_at = NULL WHERE id = ?", saved.id());
+    TimeRange longAgo = new TimeRange(now.minusSeconds(7200), now.minusSeconds(3600));
+    assertThat(trades.recent(user, longAgo, 50)).hasSize(1);
+    jdbc.update("UPDATE trade SET status = 'CLOSED', closed_at = now() WHERE id = ?", saved.id());
+    assertThat(trades.recent(user, longAgo, 50)).isEmpty();
 
     // ADR-0053: an entry that expired unfilled uses up none of the day's trades; a part fill does.
     insertEndedEntry(user, 9002, "EXPIRED", 0);

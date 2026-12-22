@@ -1,10 +1,13 @@
 package ai.tradepilot.api.insights;
 
+import ai.tradepilot.api.market.TimeRanges;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.tracker.SignalTrackingRepository;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,6 +43,8 @@ public class InsightsController {
    *
    * @param symbol only this instrument (optional)
    * @param outcome only SIGNAL or SKIPPED (optional)
+   * @param from only from this moment on, inclusive (optional, ADR-0117)
+   * @param to only before this moment (optional)
    * @param limit maximum rows, 1 to 500
    * @return decisions, newest first
    */
@@ -47,6 +52,10 @@ public class InsightsController {
   public List<DecisionSummaryView> decisions(
       @RequestParam(required = false) String symbol,
       @RequestParam(required = false) String outcome,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant from,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant to,
       @RequestParam(defaultValue = "100") int limit) {
     if (limit < 1 || limit > MAX_LIMIT) {
       throw new ResponseStatusException(
@@ -62,7 +71,7 @@ public class InsightsController {
       }
     }
     String normalised = symbol == null || symbol.isBlank() ? null : symbol.toUpperCase(Locale.ROOT);
-    return decisions.findRecent(normalised, filter, limit).stream()
+    return decisions.findRecent(normalised, filter, TimeRanges.of(from, to), limit).stream()
         .map(DecisionSummaryView::from)
         .toList();
   }

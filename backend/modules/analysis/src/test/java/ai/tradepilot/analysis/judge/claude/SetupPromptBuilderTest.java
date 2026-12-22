@@ -134,6 +134,14 @@ class SetupPromptBuilderTest {
   }
 
   @Test
+  void levelsAreJudgedBeforeAnyTrade() {
+    assertThat(SetupPromptBuilder.PROMPT_VERSION).isEqualTo("setup-judge-v16");
+    String prompt = builder.systemPrompt();
+    assertThat(prompt).contains("TURN_BACK, BREAK or FAKE_BREAK", "levelCalls on every answer");
+    assertThat(prompt.indexOf("Levels come first")).isLessThan(prompt.indexOf("Judging rules:"));
+  }
+
+  @Test
   void userMessageIsDeterministic() {
     var request = ClaudeSetupJudgeTest.request();
     assertThat(builder.userMessage(request)).isEqualTo(builder.userMessage(request));

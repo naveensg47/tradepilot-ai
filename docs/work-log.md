@@ -26,24 +26,27 @@ your own PR.
 | ADR | 0123 |
 | Flyway migration | V70 |
 
-_Checked against master 983f0f5 on 2026-12-22: latest ADR 0116 (#254) and migration V67 (#254).
-Reserved since: ADR 0117 (#255), ADR 0118 and V68 (review of the latest trades), ADR 0119-0121 and
-V69 (this branch), ADR 0122 (support, resistance and fake breakouts)._
-
-**Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
-when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
+_Checked on 2026-12-22: master has ADR 0116 and migration V67 (#254)._
+**Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
+when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
+
+_0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
+0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work._
 
 ## In progress
 
-Claude · claude/project-thread-gm6vti · Holiday guard, weekend gap prep, scalp to swing · ADR-0119, ADR-0120, ADR-0121, V69 · open (PR #258)
+Claude · claude/project-thread-gm6vti · Holiday guard, weekend gap prep, scalp to swing · ADR-0119, ADR-0120, ADR-0121, V69 · open (PR #258); contains #255, #256 and #257, merge last.
+Claude · claude/project-thread-kdufgl · AI judges support, resistance and fake breakouts; level calls scored · ADR-0122, prompt v16, no migration · open (PR #257); contains #255 and #256.
+Claude · claude/autopilot-stop-costs · Stops with room for a pullback and the costs, AI plan on code setups · ADR-0118, prompt v15, no migration · open (PR #256).
+Claude · claude/project-thread-kwcaky · Date filters on Trades, AI Insights, Autopilot and the Review desk · ADR-0117, no migration · open (PR #255).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
 | 2026-12-21 | Claude | No time stops, one-sided trade map, scalps read on 5m/15m/1h (ADR-0116, V67) | #254 |
-| 2026-12-21 | Claude | Last R18 items: Reports tables, Discipline and sign-in re-check (ADR-0055 am. 1, ADR-0018 am. 1) | #253 |
+| 2026-12-21 | Claude | Reports buys vs sells and market kind tables, settings and sign-in re-check (ADR-0055 am. 1, ADR-0018 am. 1) | #253 |
 | 2026-12-21 | Claude | AI picks scalp, intraday or swing per trade; Trades page and chart by type (ADR-0114, V66) | #251 |
 | 2026-12-21 | ChatGPT | Provider request guard (ADR-0115) | #250 |
 | 2026-12-21 | Claude | Testnet trades judged on the real market, costs in the size (ADR-0113, V65) | #245 |

@@ -958,6 +958,32 @@
             },
             "description": "What the AI sees at each read besides the chart (ADR-0047): order book liquidity and walls, dollar index, US 10-year yield, crude, and high-impact news alerts with forecasts."
           }
+        },
+        {
+          "name": "Level calls",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/level-calls?symbol=XAUTUSD",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "level-calls"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "XAUTUSD"
+                }
+              ]
+            },
+            "description": "What the AI expects at the next support and resistance (ADR-0122): turn back, break or fake break, the price it should reach and why, plus how the calls of the last 7 days went."
+          }
         }
       ]
     },

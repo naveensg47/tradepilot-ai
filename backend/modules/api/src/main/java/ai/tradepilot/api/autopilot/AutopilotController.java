@@ -1,5 +1,6 @@
 package ai.tradepilot.api.autopilot;
 
+import ai.tradepilot.api.market.TimeRanges;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.precheck.PreTradeCheckRepository;
 import ai.tradepilot.risk.discipline.DisciplineEngine;
@@ -7,8 +8,10 @@ import ai.tradepilot.risk.discipline.DisciplineRepository;
 import ai.tradepilot.risk.discipline.KillSummary;
 import ai.tradepilot.risk.discipline.KillSwitch;
 import java.security.Principal;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -106,17 +109,24 @@ public class AutopilotController {
    * The decision feed: each signal and whether the discipline layer let it through.
    *
    * @param principal signed-in user
+   * @param from only from this moment on, inclusive (optional, ADR-0117)
+   * @param to only before this moment (optional)
    * @param limit maximum rows, 1 to 200
    * @return checks, newest first
    */
   @GetMapping("/checks")
   public List<PreTradeCheckView> checks(
-      Principal principal, @RequestParam(defaultValue = "50") int limit) {
+      Principal principal,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant from,
+      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+          Instant to,
+      @RequestParam(defaultValue = "50") int limit) {
     if (limit < 1 || limit > MAX_CHECKS) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "limit must be between 1 and " + MAX_CHECKS);
     }
-    return checks.recent(Accounts.of(principal), limit).stream()
+    return checks.recent(Accounts.of(principal), TimeRanges.of(from, to), limit).stream()
         .map(PreTradeCheckView::from)
         .toList();
   }
