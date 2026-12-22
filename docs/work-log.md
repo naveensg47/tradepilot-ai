@@ -19,6 +19,10 @@ your own PR.
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
+## In progress · Consolidated effectiveness report
+
+ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and offline scoring only · no ADR or migration · in progress.
+
 ## Next free numbers
 
 | Item | Next free |
