@@ -6,7 +6,7 @@ your own PR.
 
 ## In progress · Integrated corrections
 
-ChatGPT · chore/integrated-effectiveness · #250–252 simulation timing, #253 fixture and Trades visibility · no ADR or migration · in progress.
+ChatGPT · chore/integrated-effectiveness · #250–252 simulation timing, #253 fixture and Trades visibility · no ADR or migration · open (PR #260).
 
 ## Rules
 
