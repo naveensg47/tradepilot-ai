@@ -297,6 +297,15 @@ tradepilot:
       habit-days: 60
       habits-every: 6h
       score-days: 7
+    # "Ask the AI" on the chart (ADR-0125). Questions may cost at most this much per UTC day, inside
+    # the $5 daily AI cap, so the market reads keep the rest. Earlier questions of the last hour are
+    # sent along, so a follow-up makes sense.
+    ask:
+      enabled: ${TRADEPILOT_ASK_AI:true}
+      max-dollars-per-day: ${TRADEPILOT_ASK_AI_DOLLARS:0.50}
+      estimated-dollars-per-question: 0.03
+      follow-up-for: 1h
+      follow-ups: 3
     # Stop-hunt-proof stops (ADR-0060): the AI's stop moves past a recent swing low/high or a round
     # number it sits right at, by the larger of half the average wick and 0.1 average ranges, at most
     # one average range further. Used only when the trade still passes every price check.

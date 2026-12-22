@@ -984,6 +984,61 @@
             },
             "description": "What the AI expects at the next support and resistance (ADR-0122): turn back, break or fake break, the price it should reach and why, plus how the calls of the last 7 days went."
           }
+        },
+        {
+          "name": "Chart questions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/questions?symbol=XAUTUSD",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "questions"
+              ],
+              "query": [
+                {
+                  "key": "symbol",
+                  "value": "XAUTUSD"
+                }
+              ]
+            },
+            "description": "\"Ask the AI\" (ADR-0125): the last day's questions on one chart and about how many more fit today. Exchange owner only."
+          }
+        },
+        {
+          "name": "Ask the AI",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symbol\": \"XAUTUSD\",\n  \"question\": \"What would prove you wrong?\",\n  \"timeZone\": \"Asia/Kolkata\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "questions"
+              ]
+            },
+            "description": "Asks one question about the chart's plan (ADR-0125). Costs one AI call, about $0.03. 409 while another question runs, 429 when today's $0.50 for questions is used up, 503 when the AI cannot answer."
+          }
         }
       ]
     },

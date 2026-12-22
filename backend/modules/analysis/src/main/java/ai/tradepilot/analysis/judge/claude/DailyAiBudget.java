@@ -179,6 +179,18 @@ public class DailyAiBudget {
   }
 
   /**
+   * What a call cost, priced by the model that answered, for callers that store it.
+   *
+   * @param call the call's model and tokens
+   * @return dollars; zero for no call
+   */
+  public BigDecimal priceOf(AiCallInfo call) {
+    return call == null
+        ? BigDecimal.ZERO
+        : cost(call.inputTokens(), call.outputTokens(), strong.isStrong(call.model()));
+  }
+
+  /**
    * Returns today's spending.
    *
    * @return the status

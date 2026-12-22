@@ -19,6 +19,7 @@ import { AnalyseNowPanel } from '../components/AnalyseNowPanel'
 import { BigPictureBadge } from '../components/BigPictureBadge'
 import { BuyersSellersMeter } from '../components/BuyersSellersMeter'
 import { AiPlanLegend } from '../components/AiPlanLegend'
+import { AskAiBox } from '../components/AskAiBox'
 import { LayerChip } from '../components/LayerChip'
 import { LevelCallsCard } from '../components/LevelCallsCard'
 import { MarketRadarCard } from '../components/MarketRadarCard'
@@ -40,6 +41,7 @@ import { useChartTimeframe } from '../hooks/useChartTimeframe'
 import { useInstruments } from '../hooks/useInstruments'
 import { LEVEL_CALLS_POLL_MS, useLevelCalls } from '../hooks/useLevelCalls'
 import { chartPlan, nextTrade } from '../lib/aiPlan'
+import { suggestedQuestions } from '../lib/askAi'
 import { currentCalls } from '../lib/levelCalls'
 import {
   bucketStart,
@@ -81,6 +83,8 @@ const CHART_CANDLES = 500
  *
  * ADR-0124 draws the AI's plan right of the newest candle: the way it expects price to go from the
  * next support and resistance and the waiting trade nearest to the price, in words below the chart.
+ *
+ * ADR-0125 adds "Ask the AI" under that plan.
  *
  * R18 (U03, ADR-0112) adds 1m and 3m entry sizes next to the 15m, 1h, 4h and 1D context, and a
  * quote strip with bid, ask, mark, spread, quote age, price and candle source, and a note while
@@ -463,7 +467,14 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
               loading={levelCalls.isPending || readyTrades.isPending}
             />
           )}
-          <p className="px-3 pb-2 text-xs text-slate-400">
+          <AskAiBox
+            symbol={symbol}
+            tickSize={tickSize}
+            suggestions={suggestedQuestions(liveTrade?.status === 'OPEN', upNext, openCalls, (p) =>
+              formatPriceToTick(p, tickSize),
+            )}
+          />
+          <p className="border-t border-slate-800 px-3 py-2 text-xs text-slate-400">
             Select a candle to compare decisions by opening time, or use Compare.
           </p>
           <MyLevelsPanel symbol={symbol} picking={picking} onPickingChange={setPicking} />
