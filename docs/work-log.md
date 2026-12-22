@@ -23,27 +23,27 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0117 |
-| Flyway migration | V68 |
+| ADR | 0123 |
+| Flyway migration | V70 |
 
-_Master 04cfb2b has ADR 0115 and V66. claude/project-thread-af0pw8 reserves ADR 0116 and V67._
-| ADR | 0116 |
-| Flyway migration | V67 |
+_Checked against master 983f0f5 on 2026-12-22: latest ADR 0116 (#254) and migration V67 (#254).
+Reserved since: ADR 0117 (#255), ADR 0118 and V68 (review of the latest trades), ADR 0119-0121 and
+V69 (this branch), ADR 0122 (support, resistance and fake breakouts)._
 
-_Checked against master 04cfb2b on 2026-12-21: latest ADR 0115 (#250) and migration V66 (#251)._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped) and V47–V59 (reserved, skipped
 when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
 ## In progress
 
-Claude · claude/project-thread-af0pw8 · No time stops, one-sided trade map, scalps read on 5m/15m/1h · ADR-0116, V67 · open (PR #254).
-Claude · claude/project-thread-xfbc9x · Last R18 items: Reports buys vs sells and market kind tables (U08), Discipline settings (U10) and sign-in (U14) re-check · ADR-0055 am. 1 and ADR-0018 am. 1, no new ADR, no migration · open (PR #253).
+Claude · claude/project-thread-gm6vti · Holiday guard, weekend gap prep, scalp to swing · ADR-0119, ADR-0120, ADR-0121, V69 · in progress.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-21 | Claude | No time stops, one-sided trade map, scalps read on 5m/15m/1h (ADR-0116, V67) | #254 |
+| 2026-12-21 | Claude | Last R18 items: Reports tables, Discipline and sign-in re-check (ADR-0055 am. 1, ADR-0018 am. 1) | #253 |
 | 2026-12-21 | Claude | AI picks scalp, intraday or swing per trade; Trades page and chart by type (ADR-0114, V66) | #251 |
 | 2026-12-21 | ChatGPT | Provider request guard (ADR-0115) | #250 |
 | 2026-12-21 | Claude | Testnet trades judged on the real market, costs in the size (ADR-0113, V65) | #245 |
