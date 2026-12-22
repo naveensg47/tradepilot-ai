@@ -238,7 +238,7 @@ public class TargetCheck {
     List<ReplayResult> results = new ArrayList<>();
     for (PastSignal s : signals.find(symbol, from, now)) {
       Instant end =
-          s.signalTime().plus(s.timeframe().duration().multipliedBy(settings.maxHoldBars()));
+          s.signalTime().plus(s.holdFrame().duration().multipliedBy(settings.maxHoldBars()));
       if (end.isAfter(now)) {
         continue;
       }

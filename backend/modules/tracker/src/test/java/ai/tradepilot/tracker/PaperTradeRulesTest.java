@@ -16,6 +16,17 @@ import org.junit.jupiter.api.Test;
 /** Unit tests of the paper-trade rules: entry, stop, targets, expiry, time stop and replay. */
 class PaperTradeRulesTest {
 
+  @Test
+  void staleReplayCannotStopAnEntryBeforeItActivated() {
+    var active = live(longSignal(), "100", at(10)).signal();
+    var older =
+        PaperTradeRules.onPrice(active, bd("89"), at(5), PriceSource.CANDLE_REPLAY, SETTINGS);
+    assertThat(older.signal()).isSameAs(active);
+    assertThat(older.events()).isEmpty();
+    assertThat(live(active, "89", at(11)).signal().tracking().status())
+        .isEqualTo(SignalStatus.STOPPED);
+  }
+
   /** Applies a live price. */
   private static PaperTradeRules.Progress live(TrackedSignal s, String price, Instant at) {
     return PaperTradeRules.onPrice(s, bd(price), at, PriceSource.LIVE, SETTINGS);

@@ -33,7 +33,7 @@ public class PastSignalReader {
   public List<PastSignal> find(String symbol, Instant from, Instant to) {
     return jdbc.sql(
             """
-            SELECT s.timeframe, r.candle_open_time, s.direction, s.entry_price, s.stop_price,
+            SELECT s.timeframe, COALESCE(s.style_timeframe,s.timeframe) AS hold_frame, r.candle_open_time, s.direction, s.entry_price, s.stop_price,
                    s.target1_price
               FROM signal s JOIN analysis_run r ON r.id = s.analysis_run_id
              WHERE s.symbol = :symbol AND r.candle_open_time >= :from
@@ -46,6 +46,7 @@ public class PastSignalReader {
         .query((rs, row) ->
             new PastSignal(
                 Timeframe.fromCode(rs.getString("timeframe")),
+                Timeframe.fromCode(rs.getString("hold_frame")),
                 rs.getObject("candle_open_time", OffsetDateTime.class).toInstant(),
                 Direction.valueOf(rs.getString("direction")),
                 rs.getBigDecimal("entry_price"),

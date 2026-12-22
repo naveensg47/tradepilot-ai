@@ -6,12 +6,12 @@ import ai.tradepilot.journal.performance.ClosedTrade;
 import ai.tradepilot.journal.performance.JdbcPerformanceSource;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
@@ -21,6 +21,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest
+@Transactional
 @Import(PostgresTestContainer.class)
 class PerformanceByGroupIT {
 
@@ -29,14 +30,6 @@ class PerformanceByGroupIT {
 
   @Autowired private JdbcClient jdbc;
   @Autowired private JdbcPerformanceSource source;
-
-  /** Removes this test's rows so other tests that read every trade never see them. */
-  @AfterEach
-  void removeRows() {
-    jdbc.sql("DELETE FROM trade WHERE symbol = :s").param("s", SYMBOL).update();
-    jdbc.sql("DELETE FROM pre_trade_check WHERE decision_id BETWEEN 9881 AND 9882").update();
-    jdbc.sql("DELETE FROM analysis_run WHERE symbol = :s").param("s", SYMBOL).update();
-  }
 
   @Test
   void readsTheMarketKindOfTheDecidingReadAndKeepsTradesWithout() {

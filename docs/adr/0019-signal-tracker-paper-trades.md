@@ -65,3 +65,7 @@ ties by id, as the exchange ledger now does, so equal close times always come ba
 order.
 
 Evidence: `PaperTradeRulesTest.keepsRToSixDecimalsSoPaperMoneyAndPointsDoNotDrift`.
+
+## Typed signal timing after ADR 0114
+
+The decision candle still sets when a signal is known, its entry deadline and replay resolution. Count the configured holding bars on the stored style timeframe, including on reload and when checking target maturity. Fall back to the decision timeframe on legacy rows. This affects open simulations on restart. No previously closed outcomes are rewritten.

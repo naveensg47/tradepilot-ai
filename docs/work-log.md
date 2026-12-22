@@ -4,6 +4,10 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
+## In progress · Integrated corrections
+
+ChatGPT · chore/integrated-effectiveness · #250–252 simulation timing, #253 fixture and Trades visibility · no ADR or migration · open (PR #260).
+
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
