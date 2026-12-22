@@ -53,6 +53,8 @@ The review of trades 45 to 53 (2026-12-21) and Naveen's own read found three pro
   trend is a normal scalp, and Naveen does not want rules that block trades for little reason.
 
 ## Consequences
+- One narrow exception since ADR-0120: in the last hour before gold's weekend close, a losing or flat
+  gold trade is closed because of the gap risk. It has its own switch.
 - Trades stay open until their stop or targets; a stale trade costs funding instead of a forced
   close. The map replay report (`tradepilot.backtest.map-replay.time-stop`) still models the old
   120 minute limit; updating it is a follow-up.
