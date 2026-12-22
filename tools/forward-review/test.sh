@@ -90,5 +90,37 @@ data=recovery('BTCUSD',600)
 assert data==dict(last400Epoch=320,http400=2,locallyBlocked=1,subsequentUnavailable=1,
                   subsequentTradeVerdicts=0,subsequentDeclines=1,totalVerdicts=2)
 assert recovery('XAUTUSD',600)['last400Epoch'] is None
+from availability import query
+subprocess.run(['psql','-Xq','-v','ON_ERROR_STOP=1'], input="""
+ALTER TABLE analysis_run ADD prompt_version text;
+INSERT INTO ready_trade VALUES(2,3,'BTCUSD',NULL);
+""",text=True,check=True)
+g=query('gates.sql',start=300,cutoff=600)
+assert sum(row['decisions'] for row in g)==5
+assert sum(row['positives'] for row in g if row['triggered'])==1
+assert sum(row['repeated_direct'] for row in g)==1
 PY
-python3 -B -m unittest;git diff --check
+python3 -B -m unittest
+git diff --check
+
+createdb -h "$tmp" effectiveness
+PGHOST="$tmp" PGDATABASE=effectiveness python3 -B - <<'PY'
+from availability import query
+import subprocess
+sql="""
+CREATE TABLE analysis_run(id int,decided_at timestamptz);
+CREATE TABLE signal(id int,analysis_run_id int,symbol text,trading_style text,setup_type text,
+ created_at timestamptz,activated_at timestamptz,closed_at timestamptz,result_r numeric,
+ risk_per_unit numeric,entry_price numeric,exit_price numeric);
+INSERT INTO analysis_run SELECT i,to_timestamp(28790) FROM generate_series(1,6) i;
+INSERT INTO signal SELECT i,i,'BTCUSD',case when i=6 then null else 'SWING' end,'BREAKOUT',
+ to_timestamp(28790),to_timestamp(28795),to_timestamp(t),r,10,1000,1000
+ FROM (VALUES(1,28799,-1),(2,28801,2),(3,28802,-1),(4,28803,5),(5,28794,1),(6,28801,1)) v(i,t,r);
+"""
+subprocess.run(['psql','-Xq','-v','ON_ERROR_STOP=1'],input=sql,text=True,check=True)
+s,legacy=query('effectiveness.sql',start=28790,cutoff=28803)
+assert legacy['style']=='UNASSIGNED' and legacy['scored']==1
+assert s['issued']==5 and s['running']==1 and s['unpriced']==1 and s['median_seconds']==5
+assert s['scored']==3 and s['wins']==1 and s['gross_r']==0
+assert s['net_r']==-.974 and s['stressed_r']==-1.461 and s['max_drawdown_r']==1.328
+PY
