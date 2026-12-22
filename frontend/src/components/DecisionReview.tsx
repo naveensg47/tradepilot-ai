@@ -1,8 +1,28 @@
+import { formatWhen } from '../lib/format'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useState } from 'react'
 import { fetchDecision } from '../api/insightsApi'
-import type { DecisionSummary } from '../api/insightsTypes'
+import type { DecisionSummary, MarketRegime } from '../api/insightsTypes'
+
+/** Plain words for each kind of market. */
+const REGIME_WORDS: Readonly<Record<MarketRegime, string>> = {
+  TRENDING_UP: 'rising market',
+  TRENDING_DOWN: 'falling market',
+  RANGING: 'sideways market',
+  CHAOTIC: 'wild market',
+}
+
+/** What the AI did, in plain words: "Buy", "Sell" or why it passed. */
+function actionText(d: DecisionSummary): string {
+  if (d.direction) return d.direction === 'LONG' ? 'Buy' : 'Sell'
+  return d.skipReason ? `No trade (${d.skipReason.replaceAll('_', ' ').toLowerCase()})` : 'No trade'
+}
+
+/** The kind of market at the time, in plain words. */
+function marketText(d: DecisionSummary): string {
+  return d.regime ? REGIME_WORDS[d.regime] : 'market not classified'
+}
 
 export function Thesis({ id, current }: { id: number; current?: DecisionSummary }) {
   const { data, error } = useQuery({
@@ -16,15 +36,15 @@ export function Thesis({ id, current }: { id: number; current?: DecisionSummary 
   return (
     <article className="min-w-0 space-y-1 text-xs leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
       <Link to={'/insights/' + id} className="text-sky-300 underline">
-        #{id} · {new Date(d.decidedAt).toLocaleString()} · {d.timeframe}
+        #{id} · {formatWhen(d.decidedAt)} · {d.timeframe}
       </Link>
       <p>
-        {d.direction ?? d.skipReason ?? d.outcome} · {d.regime ?? 'Unclassified'} · Conviction{' '}
-        {d.conviction ?? '—'}
+        {actionText(d)} · {marketText(d)} · Confidence {d.conviction ?? '—'} of 5
       </p>
       {d.entry != null && (
         <p>
-          Original entry {d.entry} · Stop {d.stop} · T1 {d.target1} · R:R {d.rewardToRisk ?? '—'}
+          Planned entry {d.entry} · Stop {d.stop} · TP1 {d.target1} · Reward to risk{' '}
+          {d.rewardToRisk ?? '—'}
         </p>
       )}
       <p>
@@ -34,13 +54,11 @@ export function Thesis({ id, current }: { id: number; current?: DecisionSummary 
           data.regimeReason ||
           'No explanation recorded.'}
       </p>
-      <p className="text-amber-200">
-        Invalidation · {data.judgement?.invalidation || 'Not recorded'}
-      </p>
+      <p className="text-amber-200">Wrong if · {data.judgement?.invalidation || 'not recorded'}</p>
       {current ? (
         <p>
-          Latest #{current.id} · {current.direction ?? current.skipReason ?? current.outcome} ·{' '}
-          {current.regime ?? 'Unclassified'} · {new Date(current.decidedAt).toLocaleString()}
+          Newest read #{current.id} · {actionText(current)} · {marketText(current)} ·{' '}
+          {formatWhen(current.decidedAt)}
         </p>
       ) : (
         <p>
@@ -66,7 +84,7 @@ export function DecisionReview({
     <div className="space-y-3 text-xs text-slate-300">
       {time != null && (
         <p>
-          {new Date(time * 1000).toLocaleString()} ·{' '}
+          {formatWhen(time * 1000)} ·{' '}
           {matching.length
             ? matching.length + ' reads in candle'
             : 'No loaded read in candle. Showing recent reads.'}
@@ -86,8 +104,8 @@ export function DecisionReview({
                 {!list.some((d) => d.id === id) && <option value={id}>#{id}</option>}
                 {list.map((d) => (
                   <option key={d.id} value={d.id} disabled={d.id === (i ? left : right)}>
-                    {matching.includes(d) ? '● ' : ''}#{d.id} ·{' '}
-                    {new Date(d.decidedAt).toLocaleString()} · {d.direction ?? d.outcome}
+                    {matching.includes(d) ? '● ' : ''}#{d.id} · {formatWhen(d.decidedAt)} ·{' '}
+                    {d.direction ?? d.outcome}
                   </option>
                 ))}
               </select>

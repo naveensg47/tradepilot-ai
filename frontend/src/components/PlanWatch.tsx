@@ -88,7 +88,7 @@ export function PlanSnapshot({
       {o.distancePct != null && (
         <div className="mb-2">
           <div className="flex justify-between gap-2 text-xs text-slate-400">
-            <span>{o.progress != null ? 'Arming → trigger' : 'Distance to trigger'}</span>
+            <span>{o.progress != null ? 'On the way to the trigger' : 'Distance to trigger'}</span>
             <span className="font-mono text-cyan-200">
               {o.distancePct < 0.001 ? '<0.001' : o.distancePct.toFixed(3)}% away
             </span>
@@ -134,7 +134,7 @@ export function PlanDetails({ trade: t }: { trade: ReadyTrade }) {
   return (
     <details className="mt-2 text-xs leading-5 text-slate-400">
       <summary className="cursor-pointer text-cyan-300">
-        Plan math · {t.setupType.replaceAll('_', ' ')}
+        Plan math · {t.setupType.replaceAll('_', ' ').toLowerCase()}
       </summary>
       <p>
         Armed at {c.priceAtArming} · Trigger {sense(t)} {t.triggerPrice} · Chase cutoff ≈{' '}

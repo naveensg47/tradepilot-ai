@@ -1,3 +1,4 @@
+import { WorkspaceTitle } from '../components/Workspace'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BuyersSellersMeter } from '../components/BuyersSellersMeter'
@@ -25,7 +26,7 @@ export function MarketsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Markets</h1>
+      <WorkspaceTitle area="Prices and charts" title="Markets" />
 
       {loadError && symbols.length === 0 && (
         <p className="rounded-lg border border-rose-800 bg-rose-950/40 p-4 text-rose-200">
@@ -61,9 +62,9 @@ function MiniChart({ symbol, tickSize }: { symbol: string; tickSize?: string }) 
   const { book } = useSharedLivePrices()
   const { bars, error } = useChartBars(symbol, '5m', book[symbol]?.ticker, 288)
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+    <section className="surface p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-medium text-slate-400">
+        <h2 className="card-title">
           {symbol} {instrumentName(symbol) ? `(${instrumentName(symbol)})` : ''} · 5m candles, last
           24 h + live
         </h2>

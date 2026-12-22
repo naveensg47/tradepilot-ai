@@ -30,8 +30,8 @@ function signedUsd(value: string | null): string {
  */
 export function MarketContextPanel({ context }: MarketContextPanelProps) {
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-      <h2 className="mb-3 text-sm font-medium text-slate-400">Funding and open interest</h2>
+    <section className="surface p-4">
+      <h2 className="mb-3 card-title">Funding and open interest</h2>
       {context && !context.available ? (
         <p className="text-sm text-slate-400">Not available from the exchange right now.</p>
       ) : (

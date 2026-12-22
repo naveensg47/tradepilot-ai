@@ -38,7 +38,7 @@ export default function ReviewPage() {
     <div className="space-y-4 text-sm">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs tracking-widest text-cyan-300 uppercase">Review desk</p>
+          <p className="eyebrow">Review desk</p>
           <h1 className="text-2xl font-bold">{current[1]}</h1>
         </div>
         <span className="rounded border border-slate-700 px-3 py-1 text-xs">

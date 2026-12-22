@@ -27,7 +27,7 @@ import {
 } from '../lib/decisionFilters'
 
 /** Classes shared by the filter drop-downs. */
-const SELECT_CLASS = 'rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-sm'
+const SELECT_CLASS = 'min-w-0 rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm'
 
 /** Reads listed: the newest ones, or with a date filter all the backend allows. */
 const LATEST_READS = 200
@@ -175,7 +175,7 @@ export function InsightsPage() {
             </select>
           </div>
 
-          <div role="group" aria-label="More filters" className="flex flex-wrap gap-2">
+          <div role="group" aria-label="More filters" className="grid grid-cols-2 gap-2">
             <select
               aria-label="Side"
               value={filters.side}
@@ -238,9 +238,6 @@ export function InsightsPage() {
             )}
           </div>
 
-          {decisions.isSuccess && list.length > 0 && (
-            <DecisionTiming rows={list} slowest={slowest} onSort={setSlowest} />
-          )}
           {decisions.isPending && <p className="text-sm text-slate-400">Loading decisions…</p>}
           {decisions.error && (
             <p className="text-sm text-rose-300">
@@ -285,7 +282,7 @@ export function InsightsPage() {
                       </p>
                     )}
                     {duration != null && (
-                      <p className="mt-1 text-xs text-cyan-300 tabular-nums">
+                      <p className="mt-1 text-xs text-slate-500 tabular-nums">
                         AI call · {durationText(duration)}
                       </p>
                     )}
@@ -302,6 +299,9 @@ export function InsightsPage() {
               )
             })}
           </ul>
+          {decisions.isSuccess && list.length > 0 && (
+            <DecisionTiming rows={list} slowest={slowest} onSort={setSlowest} />
+          )}
         </section>
         <Suspense fallback={null}>
           <Outlet />

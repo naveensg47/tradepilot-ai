@@ -100,6 +100,27 @@ export function formatSpread(bid: string | null, ask: string | null): string {
 }
 
 /**
+ * A date and time in the short form used across the app, for example "22 Dec, 13:01", in the
+ * viewer's time zone. Another year is written out, so an old date is never mistaken for a new one.
+ *
+ * @param value ISO-8601 time or milliseconds
+ * @param nowMillis current time, injectable for tests
+ */
+export function formatWhen(value: string | number, nowMillis = Date.now()): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return PLACEHOLDER
+  }
+  return date.toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: date.getFullYear() === new Date(nowMillis).getFullYear() ? undefined : 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+/**
  * Describes how long ago an instant was, for example "4 s ago".
  *
  * @param iso ISO-8601 time, or null

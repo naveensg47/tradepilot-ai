@@ -26,7 +26,7 @@ export function AsOfSnapshot({ day, clock }: { day: DayReplay; clock: number }) 
       className="rounded-lg border border-slate-800 bg-slate-900 p-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-slate-200">Only what was known then</h2>
+        <h2 className="card-title">Only what was known then</h2>
         <div className="flex gap-2">
           <button
             type="button"

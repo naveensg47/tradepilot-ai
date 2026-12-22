@@ -1,3 +1,5 @@
+import { formatWhen } from '../lib/format'
+import { WorkspaceTitle } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import {
@@ -29,7 +31,7 @@ export function AlertSettingsPage() {
   const settings = useQuery({ queryKey: ALERTS_KEY, queryFn: fetchAlertSettings })
   return (
     <div className="settings-layout">
-      <h1 className="text-2xl font-bold">Settings · Alerts</h1>
+      <WorkspaceTitle area="Settings" title="Alerts" />
       <SettingsTabs />
       {settings.isPending && <p className="text-slate-400">Loading…</p>}
       {settings.error && <p className="text-rose-300">Could not load the alert settings.</p>}
@@ -160,7 +162,7 @@ function Delivery() {
     refetchInterval: DELIVERY_POLL_MS,
     retry: false,
   })
-  const when = (iso: string) => new Date(iso).toLocaleString()
+  const when = (iso: string) => formatWhen(iso)
   const state = health.data ? deliveryState(health.data) : null
   return (
     <section
@@ -279,11 +281,11 @@ function PhoneControls() {
       <h2 className="text-lg font-semibold">Act from your phone</h2>
       <ul className="space-y-2 text-sm text-slate-300">
         <li>
-          <span className="font-mono text-slate-100">/status</span> in your Telegram chat with the
+          <span className="font-code text-slate-100">/status</span> in your Telegram chat with the
           bot: is the autopilot on, today&apos;s result and what is open.
         </li>
         <li>
-          <span className="font-mono text-slate-100">/panic</span>: shows what is open and a{' '}
+          <span className="font-code text-slate-100">/panic</span>: shows what is open and a{' '}
           <span className="font-medium">Yes, close everything</span> button that works once, for 60
           seconds.
         </li>

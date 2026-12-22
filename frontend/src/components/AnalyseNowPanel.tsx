@@ -30,13 +30,10 @@ export function AnalyseNowPanel({
   onAnalyse: () => void
 }) {
   return (
-    <section
-      aria-label="Analyse now"
-      className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-    >
+    <section aria-label="Analyse now" className="space-y-3 surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-slate-200">Live analysis</h2>
+          <h2 className="card-title">Live analysis</h2>
           <p className="text-xs text-slate-400">
             Chart, structure, news and mood, checked now with the autopilot&apos;s own rules. Shows
             the plan on the chart; it does not place a trade.

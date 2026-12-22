@@ -34,16 +34,13 @@
   animation: flash-down 0.35s ease-out;
 }
 
-/*
- * One card look for every section (ADR-0049): soft rounded corners, a faint top-to-bottom
- * gradient and a shadow, so sections read as raised panels on the dark page.
- */
+/* One card look for every section (ADR-0049, flat since ADR-0123): one fill, one hairline border. */
 @utility surface {
-  @apply rounded-2xl border border-slate-800 bg-gradient-to-b from-[#171d2b] to-slate-900 shadow-sm shadow-black/15;
+  @apply rounded-xl border border-slate-800 bg-slate-900;
 }
 
 @utility desk {
-  @apply min-w-0 rounded-2xl border border-slate-800 bg-slate-900 p-5 text-slate-300 tabular-nums;
+  @apply min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-5 text-slate-300 tabular-nums;
 }
 .desk a {
   @apply text-sky-300 underline-offset-4 hover:underline;
@@ -70,10 +67,14 @@
 
 @theme {
   --font-sans: 'Inter Variable', system-ui, sans-serif;
-  --color-slate-950: #0b0e16;
-  --color-slate-900: #131823;
-  --color-slate-800: #262e3f;
-  --color-slate-700: #39435a;
+  /* Prices use the page font with equal-width digits, not a typewriter font (ADR-0123). */
+  --font-mono: 'Inter Variable', system-ui, sans-serif;
+  /* Only for text that is typed or copied exactly: codes, keys and commands. */
+  --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --color-slate-950: #0a0c11;
+  --color-slate-900: #11141b;
+  --color-slate-800: #222733;
+  --color-slate-700: #353c4b;
   --color-slate-600: #555f79;
   --color-slate-500: #8895af;
   --color-slate-400: #9ca9c1;
@@ -86,8 +87,26 @@
   --color-sky-500: #7285fc;
   --color-sky-600: #505ece;
   --color-sky-700: #444cb0;
+  /* Older screens say cyan; it is the same accent, so the app has one (ADR-0123). */
+  --color-cyan-200: var(--color-sky-200);
+  --color-cyan-300: var(--color-sky-300);
+  --color-cyan-400: var(--color-sky-400);
+  --color-cyan-500: var(--color-sky-500);
+  --color-cyan-600: var(--color-sky-600);
   --color-emerald-400: #41dbb0;
   --color-rose-400: #ff7895;
+}
+
+/* Shared surfaces and lines (ADR-0123); use these instead of new hex values. */
+:root {
+  --chrome: #0d1016;
+  --inset: #0c0f15;
+  --line: var(--color-slate-800);
+  --selected: #232a40;
+  --selected-text: #e2e7ff;
+}
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 @layer base {
@@ -113,6 +132,10 @@
     background: #464e98;
     color: white;
   }
+  /* Equal-width digits also widen hyphens, which looks wrong in words. */
+  dt {
+    font-variant-numeric: normal;
+  }
   * {
     scrollbar-color: #3b445b transparent;
     scrollbar-width: thin;
@@ -121,12 +144,12 @@
 .terminal {
   --bar: 64px;
   --rail: 216px;
-  background: radial-gradient(ellipse 64% 450px at 40% 0%, #161c31, transparent);
+  background: var(--color-slate-950);
 }
 .terminal-bar {
   height: var(--bar);
   padding: 0 22px 0 0;
-  background: #10141f;
+  background: var(--chrome);
 }
 .brand {
   display: flex;
@@ -171,7 +194,7 @@
 }
 .rail {
   width: var(--rail);
-  background: #10141f;
+  background: var(--chrome);
   padding: 0 12px;
 }
 .nav-list {
@@ -202,8 +225,8 @@
 }
 .rail a[aria-current='page'] {
   color: #d6ddff;
-  background: linear-gradient(105deg, #353d77, #232b50);
-  box-shadow: inset 0 0 0 1px #6878eb44;
+  background: var(--selected);
+  box-shadow: none;
 }
 .rail a[aria-current='page'] svg {
   color: #b2bdff;
@@ -243,13 +266,13 @@
 }
 :where(#workspace) .rounded-xl.border-slate-800.bg-slate-900\/60 {
   border-color: var(--color-slate-800);
-  background-color: #131823;
+  background-color: var(--color-slate-900);
 }
 .review-tabs,
 .segments {
-  background: #10141f;
-  border: 1px solid #2a3145;
-  border-radius: 11px;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  border-radius: 9px;
   padding: 4px;
   display: flex;
   gap: 3px;
@@ -262,8 +285,8 @@
 .review-tabs a[aria-current='page'],
 .segments [aria-pressed='true'] {
   color: #e2e6ff;
-  background: #30395e;
-  box-shadow: inset 0 0 0 1px #8492ff3d;
+  background: var(--selected);
+  box-shadow: none;
 }
 .segments button {
   color: var(--color-slate-400);
@@ -279,7 +302,7 @@
   gap: 18px;
 }
 .metric-strip {
-  background: linear-gradient(106deg, #1b2237, #131925 68%);
+  background: var(--color-slate-900);
   padding: 18px 0;
 }
 .metric {
@@ -288,7 +311,7 @@
   padding: 0 clamp(14px, 1.55vw, 28px);
 }
 .metric + .metric {
-  border-left: 1px solid #30384c;
+  border-left: 1px solid var(--line);
 }
 .metric dt {
   font-weight: 540;
@@ -331,7 +354,7 @@
   background: #343f69;
   height: 34px;
   width: 34px;
-  border-radius: 11px;
+  border-radius: 9px;
   flex-shrink: 0;
   font-size: 21px;
   font-weight: 650;
@@ -383,7 +406,7 @@
   color: var(--color-rose-400);
 }
 .login-screen {
-  background: radial-gradient(ellipse 620px 430px at 50% 35%, #222c55, transparent);
+  background: var(--color-slate-950);
 }
 @media (max-width: 1023px) {
   .terminal-bar {
@@ -458,7 +481,7 @@
   container-type: inline-size;
 }
 .price-tile[aria-pressed='true'] {
-  background: linear-gradient(110deg, #1c2541, #151c2b);
+  background: #161b28;
 }
 .quote-stats {
   display: grid;
@@ -466,7 +489,7 @@
   gap: 14px 8px;
   padding-top: 14px;
   margin-top: 14px;
-  border-top: 1px solid #323b53;
+  border-top: 1px solid var(--line);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -500,8 +523,8 @@
 }
 #workspace [role='tablist'] [role='tab'][aria-selected='true'] {
   color: #dce3ff;
-  background: #30395e;
-  box-shadow: inset 0 0 0 1px #98aaff40;
+  background: var(--selected);
+  box-shadow: none;
 }
 #workspace [role='tablist'] button {
   min-height: 34px;

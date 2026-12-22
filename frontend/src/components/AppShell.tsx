@@ -2,9 +2,11 @@ import { Suspense, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
+import { AccountMenu } from './AccountMenu'
 import { AutopilotStatusPill } from './AutopilotStatusPill'
 import { FeedStatusBadge } from './FeedStatusBadge'
 import { KillSwitchButton } from './KillSwitchButton'
+import { MarketTicker } from './MarketTicker'
 import { TradingModeBadge } from './TradingModeBadge'
 
 /**
@@ -46,8 +48,8 @@ const NAV_ITEMS = [
 
 /**
  * Layout of every signed-in page (ADR-0011): a top bar with the product name, where trades go
- * (practice, testnet or real money, read from the backend: U01), the signed-in account,
- * the live feed status and the user menu; a left sidebar with the pages; and the page itself.
+ * (practice, testnet or real money, read from the backend: U01), live prices, the live feed
+ * status and the account menu (ADR-0123); a left sidebar with the pages; and the page itself.
  * The top bar also shows the autopilot's state and the kill switch (Phase 2b), reachable from
  * every page. The top bar and the page list stay in place while a long page scrolls (ADR-0040).
  */
@@ -104,24 +106,13 @@ export function AppShell() {
         <span className="pilot-state hidden sm:inline-flex">
           <AutopilotStatusPill />
         </span>
+        <MarketTicker />
         <div className="ml-auto flex min-w-0 items-center gap-2 xl:gap-4">
           <span className="hidden md:inline-flex">
             <FeedStatusBadge status={status} connection={connection} />
           </span>
           <KillSwitchButton />
-          <span
-            className="hidden max-w-40 truncate border-l border-slate-700 pl-4 text-xs text-slate-300 xl:inline"
-            title={`Signed in as ${user?.email ?? ''}`}
-          >
-            {user?.email}
-          </span>
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            className="hidden rounded-md border border-slate-700 px-3 py-1 text-sm whitespace-nowrap hover:border-slate-500 sm:inline-block"
-          >
-            Sign out
-          </button>
+          <AccountMenu email={user?.email ?? ''} onSignOut={() => void signOut()} />
         </div>
       </header>
       <div className="flex flex-1">

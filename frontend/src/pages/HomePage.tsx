@@ -1,4 +1,4 @@
-import { WorkspaceTitle, DeskLink } from '../components/Workspace'
+import { WorkspaceTitle } from '../components/Workspace'
 import { observePlan } from '../lib/planObservation'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -9,6 +9,7 @@ import { fetchReadyTrades, fetchScorecard } from '../api/insightsApi'
 import { MarketPulse } from '../components/MarketPulse'
 import { GamePlanCard } from '../components/GamePlanCard'
 import { SideBadge } from '../components/SideBadge'
+import { TradeLadder } from '../components/TradeLadder'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
@@ -35,7 +36,8 @@ import {
 } from '../lib/scorecard'
 import { balanceView, openResult, pointsByMarket } from '../lib/home'
 import { holidayLine } from '../lib/quietMarkets'
-import { finalTarget, tradeResult } from '../lib/trades'
+import { positionQuote } from '../lib/positionQuote'
+import { EXIT_REASON_LABELS, finalTarget } from '../lib/trades'
 
 /** Statuses that count as "on now": waiting for the entry, or open. */
 const ACTIVE: ReadonlySet<Trade['status']> = new Set(['WAITING_FOR_ENTRY', 'OPEN'])
@@ -45,7 +47,8 @@ const RECENT_CLOSED = 5
 const RECENT_CALLS = 5
 
 /**
- * Home (/, ADR-0042): "how am I doing right now?" on one screen. Four big numbers (today's
+ * Home (/, ADR-0042, reordered in ADR-0123): "how am I doing right now?" on one screen. Anything
+ * that needs a look comes first and is left out when all is well; then four big numbers (today's
  * result, open trades' live result, balance, the AI's win rate this week), live prices, the open
  * trades with their profit or loss at the live price, today's limits, the AI's waiting trades and
  * latest calls, and recently closed trades. Every block links to the page with the full detail.
@@ -104,10 +107,41 @@ export function HomePage() {
   const plans = planUnknown ? [] : (ready.data ?? [])
   const observations = plans.map((t) => ({ trade: t, watch: observePlan(t, live, now) }))
   const attention = observations.find((x) => x.watch.warning || x.watch.expired)
-  const nearest = observations
-    .filter((x) => x.watch.distancePct != null)
-    .sort((a, b) => Number(a.watch.distancePct) - Number(b.watch.distancePct))[0]
-  const next = attention ?? nearest
+  // Only what needs a look is listed; a page that is still loading is not a problem yet.
+  const alerts: { title: string; text: string; to: string }[] = []
+  if (riskUnknown && !status.isPending) {
+    alerts.push({
+      title: 'Autopilot status not confirmed',
+      text: 'Its limits could not be read just now.',
+      to: '/review/risk',
+    })
+  } else if (status.data && status.data.state !== 'ACTIVE') {
+    alerts.push({
+      title: STATE_LABELS[status.data.state],
+      text: status.data.reasons[0] ?? 'No new trades for now.',
+      to: '/autopilot',
+    })
+  }
+  if (exposureUnknown && !trades.isPending) {
+    alerts.push({
+      title: 'Trades not confirmed',
+      text: 'The list may be out of date. Check your positions on Delta.',
+      to: '/positions',
+    })
+  } else if (pending) {
+    alerts.push({
+      title: 'An order is not confirmed yet',
+      text: 'Check it on the Trades page.',
+      to: '/positions',
+    })
+  }
+  if (attention) {
+    alerts.push({
+      title: `${assetName(attention.trade.symbol)} trade idea`,
+      text: attention.watch.message,
+      to: `/markets/${attention.trade.symbol}`,
+    })
+  }
   return (
     <div className="home-grid">
       <WorkspaceTitle area="Trading workspace" title="Home">
@@ -121,52 +155,16 @@ export function HomePage() {
         </time>
       </WorkspaceTitle>
 
-      <nav aria-label="Command center" className="command-lane">
-        <Link
-          className={riskUnknown || status.data?.state !== 'ACTIVE' ? 'attention' : ''}
-          to="/review/risk"
-        >
-          <span>Risk controls</span>
-          <b>
-            {riskUnknown
-              ? 'Check risk status'
-              : status.data?.mode + ' · ' + status.data?.state.replaceAll('_', ' ')}
-          </b>
-        </Link>
-        <Link className={exposureUnknown || pending ? 'attention' : ''} to="/positions">
-          <span>Execution</span>
-          <b>
-            {exposureUnknown
-              ? 'Verify positions'
-              : pending
-                ? 'Check pending execution'
-                : active.length + ' running'}
-          </b>
-        </Link>
-        <Link
-          className={planUnknown || attention ? 'attention' : ''}
-          to={next ? '/markets/' + next.trade.symbol : '/markets'}
-        >
-          <span>{attention ? 'Check plan' : nearest ? 'Nearest trigger' : 'Waiting plans'}</span>
-          <b>
-            {planUnknown
-              ? 'Verify plan feed'
-              : attention
-                ? assetName(attention.trade.symbol) + ' · ' + attention.watch.message
-                : nearest
-                  ? assetName(nearest.trade.symbol) +
-                    ' · ' +
-                    nearest.watch.distancePct?.toFixed(2) +
-                    '% away'
-                  : plans.length + ' recorded'}
-          </b>
-        </Link>
-        <div className="workspace-actions">
-          <DeskLink to="/review/decisions">Decision review</DeskLink>
-          <DeskLink to="/review/missed">Investigate misses</DeskLink>
-          <DeskLink to="/review/journal">Journal</DeskLink>
-        </div>
-      </nav>
+      {alerts.length > 0 && (
+        <nav aria-label="Needs a look" className="attention-list">
+          {alerts.map((alert) => (
+            <Link key={alert.title} to={alert.to}>
+              <b className="font-semibold">{alert.title}</b>
+              <span>{alert.text}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       <dl className="surface metric-strip grid grid-cols-2 lg:grid-cols-4">
         <Kpi
           label="Today"
@@ -253,6 +251,9 @@ export function HomePage() {
                     trade={t}
                     pnl={pnls[i]}
                     price={priceOf(t.symbol)}
+                    fresh={
+                      t.status === 'OPEN' ? positionQuote(live, t.symbol, now, t.openedAt) : null
+                    }
                     tickSize={instruments[t.symbol]?.tickSize}
                   />
                 ))}
@@ -280,63 +281,72 @@ export function HomePage() {
             )}
           </Card>
         </div>
-        {status.data && <LimitsCard status={status.data} />}
+        <div className="grid min-w-0 grid-cols-1 gap-4">
+          {status.data && <LimitsCard status={status.data} />}
+          <Card title="Latest AI calls" link={{ to: '/autopilot', label: 'All calls' }}>
+            {(scorecard.data?.predictions ?? []).length === 0 ? (
+              <p className="text-sm text-slate-400">No calls in the last 7 days yet.</p>
+            ) : (
+              <ul className="divide-y divide-slate-800/80 text-sm">
+                {scorecard.data!.predictions.slice(0, RECENT_CALLS).map((p) => (
+                  <li
+                    key={p.decisionId}
+                    className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2"
+                  >
+                    <SideBadge sell={p.direction === 'SHORT'} />
+                    <span className="font-medium whitespace-nowrap">
+                      {shortName(p.symbol)} at {p.entry.toLocaleString('en-US')}
+                    </span>
+                    <span className="ml-auto flex items-center gap-2">
+                      <span
+                        className={`font-semibold whitespace-nowrap tabular-nums ${pointsTone(p.points)}`}
+                      >
+                        {p.points === null ? '' : signedPoints(p.points)}
+                      </span>
+                      <span className={`rounded px-1.5 py-0.5 text-xs ${RESULT_TONES[p.result]}`}>
+                        {RESULT_LABELS[p.result]}
+                      </span>
+                      <span className="w-13 text-right text-xs whitespace-nowrap text-slate-500">
+                        {formatAge(p.madeAt, now)}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card title="Recently closed" link={{ to: '/positions', label: 'All trades' }}>
+            {closed.length === 0 ? (
+              <p className="text-sm text-slate-400">No closed trades yet.</p>
+            ) : (
+              <ul className="divide-y divide-slate-800/80 text-sm">
+                {closed.map((t) => (
+                  <li key={t.id} className="flex items-center gap-3 py-2">
+                    <SideBadge sell={t.direction === 'SHORT'} />
+                    <span className="font-medium">{assetName(t.symbol)}</span>
+                    {t.exitReason && (
+                      <span className="hidden truncate text-xs text-slate-400 sm:inline">
+                        {EXIT_REASON_LABELS[t.exitReason]}
+                      </span>
+                    )}
+                    <span className="ml-auto flex items-center gap-3">
+                      <span
+                        className={`font-semibold whitespace-nowrap tabular-nums ${moneyTone(Number(t.pnl))}`}
+                      >
+                        {t.pnl == null ? '' : formatSignedUsd(Number(t.pnl))}
+                      </span>
+                      <span className="w-13 text-right text-xs whitespace-nowrap text-slate-500">
+                        {formatAge(t.closedAt, now)}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
       </div>
       <GamePlanCard />
-      <div className="grid items-start gap-4 xl:grid-cols-2">
-        <Card title="Latest AI calls" link={{ to: '/autopilot', label: 'All calls' }}>
-          {(scorecard.data?.predictions ?? []).length === 0 ? (
-            <p className="text-sm text-slate-400">No calls in the last 7 days yet.</p>
-          ) : (
-            <ul className="divide-y divide-slate-800/80 text-sm">
-              {scorecard.data!.predictions.slice(0, RECENT_CALLS).map((p) => (
-                <li key={p.decisionId} className="flex items-center gap-3 py-2">
-                  <SideBadge sell={p.direction === 'SHORT'} />
-                  <span className="font-medium whitespace-nowrap">
-                    {shortName(p.symbol)} at {p.entry.toLocaleString('en-US')}
-                  </span>
-                  <span className="ml-auto flex items-center gap-2">
-                    <span
-                      className={`font-semibold whitespace-nowrap tabular-nums ${pointsTone(p.points)}`}
-                    >
-                      {p.points === null ? '' : signedPoints(p.points)}
-                    </span>
-                    <span className={`rounded px-1.5 py-0.5 text-xs ${RESULT_TONES[p.result]}`}>
-                      {RESULT_LABELS[p.result]}
-                    </span>
-                    <span className="w-16 text-right text-xs text-slate-500">
-                      {formatAge(p.madeAt, now)}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card title="Recently closed" link={{ to: '/positions', label: 'All trades' }}>
-          {closed.length === 0 ? (
-            <p className="text-sm text-slate-400">No closed trades yet.</p>
-          ) : (
-            <ul className="divide-y divide-slate-800/80 text-sm">
-              {closed.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 py-2">
-                  <SideBadge sell={t.direction === 'SHORT'} />
-                  <span className="font-medium">{assetName(t.symbol)}</span>
-                  <span className="hidden text-slate-400 sm:inline">{tradeResult(t).text}</span>
-                  <span className="ml-auto flex items-center gap-3">
-                    <span className={`font-semibold tabular-nums ${moneyTone(Number(t.pnl))}`}>
-                      {t.pnl == null ? '' : formatSignedUsd(Number(t.pnl))}
-                    </span>
-                    <span className="w-16 text-right text-xs text-slate-500">
-                      {formatAge(t.closedAt, now)}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
     </div>
   )
 }
@@ -380,7 +390,7 @@ function Card({
   return (
     <section aria-label={title} className={`surface home-panel p-4 ${className}`}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="card-title">{title}</h2>
         {link && (
           <Link to={link.to} className="text-sm text-sky-300 hover:underline">
             {link.label} →
@@ -397,19 +407,22 @@ function OpenTradeRow({
   trade: t,
   pnl,
   price,
+  fresh,
   tickSize,
 }: {
   trade: Trade
   pnl: ReturnType<typeof livePnl>
   price: number | null
+  /** The price when it is new enough to place on the trade's line, else null. */
+  fresh: number | null
   tickSize?: string
 }) {
   const fmt = (v: string | number | null) =>
     formatPriceToTick(v == null ? null : String(v), tickSize)
   const stop = t.plan?.stopNow ?? t.stopPrice
   return (
-    <li className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-0.5 py-2.5 text-sm">
-      <span className="row-span-2">
+    <li className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 py-3 text-sm">
+      <span className="col-start-1 self-start pt-px">
         <SideBadge sell={t.direction === 'SHORT'} />
       </span>
       <Link to={`/markets/${t.symbol}`} className="font-medium hover:underline">
@@ -424,11 +437,13 @@ function OpenTradeRow({
           <span className="text-xs text-slate-400">Waiting for entry</span>
         )}
       </span>
-      <span className="font-mono text-xs text-slate-400 tabular-nums">
+      <span className="col-span-2 col-start-2 text-xs text-slate-400 tabular-nums">
         Entry {fmt(t.entryPrice ?? t.plannedEntry)} · Now {fmt(price)} · Stop {fmt(stop)} · TP{' '}
         {fmt(finalTarget(t))}
       </span>
-      <span />
+      <div className="col-span-2 col-start-2">
+        <TradeLadder trade={t} last={fresh} />
+      </div>
     </li>
   )
 }
@@ -470,7 +485,7 @@ function LimitsCard({ status }: { status: AutopilotStatus }) {
       >
         {STATE_LABELS[status.state]}
         <span className="ml-2 font-normal opacity-80">
-          {status.mode === 'EXCHANGE' ? 'Exchange' : 'Practice'}
+          {status.mode === 'EXCHANGE' ? 'Orders go to Delta' : 'Practice only'}
         </span>
       </p>
       <HolidayBanner status={status} />

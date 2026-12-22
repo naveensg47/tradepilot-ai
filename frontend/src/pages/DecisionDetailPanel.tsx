@@ -44,7 +44,7 @@ import {
   type ResultTone,
   formatR,
 } from '../lib/decisions'
-import { formatNumber, formatPriceToTick } from '../lib/format'
+import { formatWhen, formatNumber, formatPriceToTick } from '../lib/format'
 import { bucketStart } from '../lib/candles'
 import { callEndTime, callWindow, stepMarkers } from '../lib/callReplay'
 
@@ -81,11 +81,7 @@ export function DecisionDetailPanel() {
 
 /** Bordered panel with padding. */
 function Panel({ children }: { children: ReactNode }) {
-  return (
-    <section className="space-y-5 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
-      {children}
-    </section>
-  )
+  return <section className="space-y-5 surface p-5">{children}</section>
 }
 
 /** The loaded decision: the plain story first, every technical number under Details. */
@@ -96,7 +92,7 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
     (value: string | null | undefined) => formatPriceToTick(value, tickSize),
     [tickSize],
   )
-  const decidedAt = new Date(Date.parse(summary.decidedAt)).toLocaleString()
+  const decidedAt = formatWhen(Date.parse(summary.decidedAt))
   const result = plainResult(summary.signalStatus, summary.resultUsd)
   const confidence = confidenceLabel(judgement?.conviction ?? null)
 
@@ -308,7 +304,7 @@ function TechnicalDetails({
   price: (value: string | null | undefined) => string
 }) {
   const { summary, judgement, plan, indicators, ai } = detail
-  const closedAt = new Date(Date.parse(summary.candleOpenTime)).toLocaleString()
+  const closedAt = formatWhen(Date.parse(summary.candleOpenTime))
   return (
     <>
       <section className="space-y-1 text-sm text-slate-400">
@@ -450,7 +446,7 @@ function PaperTrade({
         <ol className="space-y-1 text-sm">
           {events.map((e) => (
             <li key={`${e.type}-${e.at}`} className="flex gap-3">
-              <span className="w-40 text-slate-400">{new Date(e.at).toLocaleString()}</span>
+              <span className="w-40 text-slate-400">{formatWhen(e.at)}</span>
               <span>{TRACKER_EVENT_LABELS[e.type]}</span>
               <span className="font-mono">{price(e.price)}</span>
               {e.source === 'CANDLE_REPLAY' && (
@@ -544,7 +540,7 @@ function IndicatorTable({ snapshot: s }: { snapshot: IndicatorSnapshot }) {
     ['Swing high / low', `${formatNumber(s.swingHigh)} / ${formatNumber(s.swingLow)}`],
   ]
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+    <section className="surface p-4">
       <h3 className="mb-3 text-sm font-medium text-slate-400">Indicators at the close</h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {rows.map(([label, value]) => (

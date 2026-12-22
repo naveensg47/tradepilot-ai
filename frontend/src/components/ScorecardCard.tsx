@@ -25,7 +25,7 @@ import {
 const PERIODS = ['today', 'yesterday', '7d', '30d'] as const
 
 /** Calls listed under the totals until the trader asks for all of them. */
-const SHOWN = 15
+const SHOWN = 8
 
 /**
  * "Calls and results" (ADR-0036, laid out for scanning in ADR-0040): every prediction the autopilot
@@ -216,8 +216,8 @@ function CallRow({ call: p, now }: { call: Prediction; now: number }) {
       >
         {whenText(p.madeAt, now)}
       </span>
-      <span className="col-start-2 col-end-4 text-xs text-slate-400">{outcomeLine(p)}</span>
-      <span className="col-start-2 col-end-4 pt-1">
+      <span className="col-start-2 col-end-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-400">
+        {outcomeLine(p)}
         <CallFeedbackButtons decisionId={p.decisionId} />
       </span>
     </li>

@@ -16,14 +16,9 @@ export function BuyersSellersMeter({ symbol }: { symbol: string }) {
   })
   const flow = flows.data?.find((f) => f.symbol === symbol)
   return (
-    <section
-      aria-label={`Buyers vs sellers, ${assetName(symbol)}`}
-      className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-    >
+    <section aria-label={`Buyers vs sellers, ${assetName(symbol)}`} className="surface p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium text-slate-400">
-          Buyers vs sellers · {assetName(symbol)}
-        </h2>
+        <h2 className="card-title">Buyers vs sellers · {assetName(symbol)}</h2>
         {flow && (
           <span className={`text-sm font-semibold ${controlTone(flow)}`}>{controlLabel(flow)}</span>
         )}

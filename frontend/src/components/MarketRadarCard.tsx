@@ -18,14 +18,9 @@ export function MarketRadarCard({ symbol }: { symbol: string }) {
   })
   const radar = radars.data?.find((r) => r.symbol === symbol)
   return (
-    <section
-      aria-label={`Market radar, ${assetName(symbol)}`}
-      className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-    >
+    <section aria-label={`Market radar, ${assetName(symbol)}`} className="surface p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-medium text-slate-400">
-          Fast-chart radar · {assetName(symbol)}
-        </h2>
+        <h2 className="card-title">Fast-chart radar · {assetName(symbol)}</h2>
         <span className="text-xs text-slate-500">
           Developing setups · the autopilot does not trade it
         </span>

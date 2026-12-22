@@ -282,11 +282,7 @@ function RunForm({
   const select = 'mt-1 block rounded-md border border-slate-700 bg-slate-900 px-2 py-1'
 
   return (
-    <form
-      onSubmit={submit}
-      aria-label="Run a backtest"
-      className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-    >
+    <form onSubmit={submit} aria-label="Run a backtest" className="space-y-4 surface p-4">
       <div className="flex flex-wrap items-end gap-4">
         <label className="text-sm text-slate-300">
           Instrument
@@ -408,7 +404,7 @@ function Tile({
   tone?: string
 }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+    <div className="surface p-4">
       <div className="text-xs text-slate-400">{label}</div>
       <div className={`mt-1 text-2xl font-bold ${tone ?? 'text-slate-100'}`}>{value}</div>
       <div className="mt-1 text-xs text-slate-500">{hint}</div>
@@ -469,7 +465,7 @@ function Results({ detail }: { detail: BacktestDetail }) {
         />
       </div>
       {result.equityCurve.length > 1 && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+        <div className="surface p-4">
           <div className="mb-2 text-xs text-slate-400">
             Balance after each trade: {dollarsPlain(m.startingEquity)} →{' '}
             {dollarsPlain(m.endingEquity)}
@@ -553,7 +549,7 @@ function CountList({
   empty: string
 }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+    <div className="surface p-4">
       <h3 className="mb-2 text-sm font-semibold text-slate-200">{title}</h3>
       {rows.length === 0 ? (
         <p className="text-sm text-slate-400">{empty}</p>

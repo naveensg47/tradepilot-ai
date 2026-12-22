@@ -1,5 +1,5 @@
 import type { MarketNews } from '../api/types'
-import { formatAge } from '../lib/format'
+import { formatWhen, formatAge } from '../lib/format'
 import { MOOD_BAR_CLASS, MOOD_TONE_CLASS, NO_NEWS_TEXT, moodOf, timeUntil } from '../lib/news'
 
 /** Props of {@link NewsPanel}. */
@@ -25,11 +25,8 @@ export function NewsPanel({ news, title = 'News and mood', live = true, loading 
   const empty = !loading && events.length === 0 && headlines.length === 0 && !fearGreed
 
   return (
-    <section
-      aria-label={title}
-      className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
-    >
-      <h2 className="text-sm font-medium text-slate-400">{title}</h2>
+    <section aria-label={title} className="space-y-3 surface p-4">
+      <h2 className="card-title">{title}</h2>
 
       {events.length > 0 && (
         <ul aria-label="Big news coming up" className="space-y-1">
@@ -41,8 +38,7 @@ export function NewsPanel({ news, title = 'News and mood', live = true, loading 
               <span className="font-medium text-amber-200">
                 Big news {live ? timeUntil(e.eventTime) : 'coming'}:
               </span>{' '}
-              {e.title}{' '}
-              <span className="text-slate-400">({new Date(e.eventTime).toLocaleString()})</span>
+              {e.title} <span className="text-slate-400">({formatWhen(e.eventTime)})</span>
               <p className="text-xs text-slate-400">
                 Prices can jump. The autopilot opens no new trades around it (30 minutes before and
                 after, unless you changed that).
@@ -71,8 +67,7 @@ export function NewsPanel({ news, title = 'News and mood', live = true, loading 
                 <span className="text-slate-200">{h.title}</span>
               )}
               <p className="text-xs text-slate-500">
-                {h.source} ·{' '}
-                {live ? formatAge(h.publishedAt) : new Date(h.publishedAt).toLocaleString()}
+                {h.source} · {live ? formatAge(h.publishedAt) : formatWhen(h.publishedAt)}
               </p>
             </li>
           ))}

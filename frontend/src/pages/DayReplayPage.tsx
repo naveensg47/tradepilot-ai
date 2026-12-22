@@ -51,7 +51,8 @@ export function DayReplayPage() {
     <div className="max-w-7xl space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Replay a day</h1>
+          <p className="eyebrow">Look back</p>
+          <h1>Replay a day</h1>
           <p className="text-sm text-slate-400">
             Watch a past day again: the AI's plans, the triggers, the entries and the exits, minute
             by minute.
@@ -234,7 +235,7 @@ function Timeline({
       aria-label="What happened"
       className="max-h-[40rem] overflow-y-auto rounded-lg border border-slate-800 bg-slate-900 p-3"
     >
-      <h2 className="mb-2 text-sm font-semibold text-slate-200">What happened</h2>
+      <h2 className="mb-2 card-title">What happened</h2>
       {day.events.length === 0 ? (
         <p className="text-sm text-slate-400">No plans or trades on this day.</p>
       ) : (
@@ -344,7 +345,7 @@ function Plans({
       className="rounded-lg border border-slate-800 bg-slate-900 p-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-slate-200">
+        <h2 className="card-title">
           {shadowMode
             ? 'Shadow review · ' + observed.length + ' observed'
             : `Plan review · ${visible.length}/${plans.length}`}

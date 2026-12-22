@@ -58,7 +58,8 @@ export function ReportsPage() {
     <div className="max-w-5xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Reports</h1>
+          <p className="eyebrow">Results</p>
+          <h1>Reports</h1>
           <p className="text-sm text-slate-400">The autopilot's closed trades, after fees.</p>
         </div>
         <div

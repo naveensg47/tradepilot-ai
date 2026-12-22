@@ -1,3 +1,4 @@
+import { WorkspaceTitle } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import QRCode from 'qrcode'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -33,7 +34,7 @@ export function SecuritySettingsPage() {
   const state = useQuery({ queryKey: TWO_FACTOR_KEY, queryFn: fetchTwoFactor })
   return (
     <div className="settings-layout">
-      <h1 className="text-2xl font-bold">Settings · Security</h1>
+      <WorkspaceTitle area="Settings" title="Security" />
       <SettingsTabs />
       {state.isPending && <p className="text-slate-400">Loading…</p>}
       {state.error && <p className="text-rose-300">Could not load security settings.</p>}
@@ -146,7 +147,7 @@ function SetUp({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
             maxLength={7}
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className={`${INPUT} block max-w-40 text-center font-mono text-xl tracking-[0.3em]`}
+            className={`${INPUT} block max-w-40 text-center font-code text-xl tracking-[0.3em]`}
           />
         </label>
         {enable.error && <p className="text-sm text-rose-300">{errorText(enable.error)}</p>}
@@ -188,7 +189,7 @@ function ScanStep({ setup }: { setup: TwoFactorSetup }) {
       )}
       <details className="text-sm text-slate-400">
         <summary className="cursor-pointer">Can't scan? Type this key instead</summary>
-        <code className="mt-1 block break-all rounded bg-slate-800 px-2 py-1 font-mono text-slate-200">
+        <code className="mt-1 block break-all rounded bg-slate-800 px-2 py-1 font-code text-slate-200">
           {setup.secret.replace(/(.{4})/g, '$1 ').trim()}
         </code>
       </details>
@@ -210,7 +211,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       </p>
       <ul
         aria-label="Recovery codes"
-        className="grid grid-cols-2 gap-2 rounded-md bg-slate-950 p-3 font-mono text-slate-100 sm:grid-cols-5"
+        className="grid grid-cols-2 gap-2 rounded-md bg-slate-950 p-3 font-code text-slate-100 sm:grid-cols-5"
       >
         {codes.map((c) => (
           <li key={c}>{c}</li>
