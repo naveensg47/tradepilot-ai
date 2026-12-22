@@ -1,7 +1,7 @@
 import { WorkspaceTitle, DeskLink, MixBar } from '../components/Workspace'
 import { useQuery } from '@tanstack/react-query'
 import { Suspense, useState } from 'react'
-import { NavLink, Outlet, useParams } from 'react-router'
+import { NavLink, Outlet, useLocation, useParams } from 'react-router'
 import { fetchDecisions } from '../api/insightsApi'
 import type { DecisionOutcome } from '../api/insightsTypes'
 import { DecisionTiming } from '../components/DecisionTiming'
@@ -9,10 +9,13 @@ import { callTime, durationText, orderDecisions } from '../lib/decisionTiming'
 import { FeedbackMark } from '../components/CallFeedbackButtons'
 import { DecisionPill } from '../components/DecisionPill'
 import { ScoreBadge } from '../components/ScoreBadge'
+import { DateFilterBar } from '../components/DateFilterBar'
+import { useDateFilter } from '../hooks/useDateFilter'
 import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
 import { assetName, plainHeadline, plainResult, RESULT_TONE_CLASS } from '../lib/decisions'
-import { formatAge, formatPriceToTick } from '../lib/format'
+import { whenText } from '../lib/dateFilter'
+import { formatPriceToTick } from '../lib/format'
 import {
   distinct,
   filterDecisions,
@@ -25,6 +28,10 @@ import {
 
 /** Classes shared by the filter drop-downs. */
 const SELECT_CLASS = 'rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-sm'
+
+/** Reads listed: the newest ones, or with a date filter all the backend allows. */
+const LATEST_READS = 200
+const MOST_READS = 500
 
 /** List filter tabs. Whether the autopilot took or blocked a signal is on the Autopilot page. */
 const TABS: { label: string; outcome?: DecisionOutcome }[] = [
@@ -43,6 +50,7 @@ const TABS: { label: string; outcome?: DecisionOutcome }[] = [
  *
  * R18 (U06) adds filters for side, candle size, the kind of no-trade (technical problem, AI chose
  * not to trade, stopped by a rule) and the exact reason, built from the reads that are loaded.
+ * The date filter (ADR-0117) asks the backend for the reads of those days.
  */
 export function InsightsPage() {
   const [tab, setTab] = useState(0)
@@ -52,9 +60,13 @@ export function InsightsPage() {
   const instruments = useInstruments()
   const symbols = Object.keys(instruments)
   const selectedId = Number(useParams().decisionId)
+  const dates = useDateFilter()
+  // Opening a read must keep the chosen dates, which live in the address.
+  const { search: address } = useLocation()
+  const limit = dates.active ? MOST_READS : LATEST_READS
   const decisions = useQuery({
-    queryKey: ['insights', 'decisions', { symbol, outcome }],
-    queryFn: () => fetchDecisions({ symbol: symbol || undefined, outcome, limit: 200 }),
+    queryKey: ['insights', 'decisions', { symbol, outcome, limit, ...dates.range }],
+    queryFn: () => fetchDecisions({ symbol: symbol || undefined, outcome, limit, ...dates.range }),
     refetchInterval: 60_000,
   })
   const [slowest, setSlowest] = useState(false)
@@ -83,6 +95,13 @@ export function InsightsPage() {
         <DeskLink to="/review/missed">Missed opportunities</DeskLink>
         <DeskLink to="/review/decisions">Evidence</DeskLink>
       </WorkspaceTitle>
+      <DateFilterBar label="Read dates" state={dates} />
+      {dates.active && list.length >= MOST_READS && (
+        <p className="text-xs text-amber-300">
+          Only the newest {MOST_READS} reads {dates.phrase} are listed. Pick fewer days to see the
+          rest.
+        </p>
+      )}
       {decisions.isSuccess && list.length > 0 && (
         <section className="surface decision-mix">
           <div>
@@ -229,7 +248,9 @@ export function InsightsPage() {
             </p>
           )}
           {decisions.isSuccess && list.length === 0 && (
-            <p className="text-sm text-slate-400">No recorded decisions match these filters.</p>
+            <p className="text-sm text-slate-400">
+              No recorded decisions{dates.active && ` ${dates.phrase}`} match these filters.
+            </p>
           )}
 
           <ul className="max-h-[46vh] lg:max-h-[70vh] space-y-2 overflow-y-auto pr-1">
@@ -241,7 +262,7 @@ export function InsightsPage() {
               return (
                 <li key={d.id}>
                   <NavLink
-                    to={`/insights/${d.id}`}
+                    to={{ pathname: `/insights/${d.id}`, search: address }}
                     className={`block rounded-lg border p-3 ${
                       d.id === selectedId
                         ? 'border-sky-500 bg-slate-900'
@@ -255,7 +276,7 @@ export function InsightsPage() {
                         <ScoreBadge score={d.checklistScore} />
                         <FeedbackMark decisionId={d.id} />
                       </span>
-                      <span className="text-xs text-slate-500">{formatAge(d.decidedAt, now)}</span>
+                      <span className="text-xs text-slate-500">{whenText(d.decidedAt, now)}</span>
                     </div>
                     <p className="mt-1 text-sm text-slate-200">{plainHeadline(d, price)}</p>
                     {noTradeKind(d.skipReason) === 'TECHNICAL' && (
