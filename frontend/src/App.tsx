@@ -15,6 +15,9 @@ const MarketsPage = lazy(() =>
 const InstrumentDetailPage = lazy(() =>
   import('./pages/InstrumentDetailPage').then((m) => ({ default: m.InstrumentDetailPage })),
 )
+const SideBySidePage = lazy(() =>
+  import('./pages/SideBySidePage').then((m) => ({ default: m.SideBySidePage })),
+)
 const InsightsPage = lazy(() =>
   import('./pages/InsightsPage').then((m) => ({ default: m.InsightsPage })),
 )
@@ -99,6 +102,7 @@ export default function App() {
         <Route path="autopilot" element={<AutopilotPage />} />
         <Route path="positions" element={<PositionsPage />} />
         <Route path="markets" element={<MarketsPage />} />
+        <Route path="markets/side-by-side" element={<SideBySidePage />} />
         <Route path="markets/:symbol" element={<InstrumentDetailPage />} />
         <Route path="insights" element={<InsightsPage />}>
           <Route index element={<NoDecisionSelected />} />
