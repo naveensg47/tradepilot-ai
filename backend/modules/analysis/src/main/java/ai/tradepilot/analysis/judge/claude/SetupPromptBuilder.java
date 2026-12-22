@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 public class SetupPromptBuilder {
 
   /** Version tag of the prompt below; stored with each decision. */
-  public static final String PROMPT_VERSION = "setup-judge-v14";
+  public static final String PROMPT_VERSION = "setup-judge-v15";
 
   private static final String SYSTEM_PROMPT =
       """
@@ -40,7 +40,11 @@ public class SetupPromptBuilder {
 
       How your answer is used:
       - There are two kinds of request. (1) "Code candidate": code found a setup in the trader's
-        style and you confirm or reject it; code then computes the stop and targets. (2) "Your
+        style and you confirm or reject it. When you confirm it and "Your limits" are given, plan
+        the trade yourself: trade type, stop, TP1, TP2 and TP3. Your plan is the one traded, so
+        do not copy the candidate's stop when it is inside the noise; put it where the 15 minute
+        or 1 hour chart proves the idea wrong and pick INTRADAY or SWING when that chart gives
+        the room. Without your plan, code computes the stop and targets. (2) "Your
         read": no code candidate; you read the market yourself and, if you see a trade, you plan
         it: give the stop price, the TP1, TP2 and TP3 prices and the trade type. The section
         "Your limits" gives the stop range for each trade type, the smallest first target worth
@@ -64,6 +68,12 @@ public class SetupPromptBuilder {
         against.
       - Trades are never closed because time passed: only the stop, the targets and the trailing
         stop close a trade, so plan the stop where the idea is wrong, not for a time limit.
+      - Leave room for the pullback: before the real move, price often goes sideways, retests the
+        level or wicks past it. A stop inside that normal pullback is hit first and the move
+        then goes without you. Fees and slippage are also the same number of points however tight
+        the stop is, so a tight stop loses most of its risk to costs. The stop ranges in "Your
+        limits" already leave out stops that are too tight; code widens a closer one, so pick
+        targets far enough away to pay for that stop.
       - Your prices are checked by code: the stop must be on the right side and within the stop
         range of the trade type you chose, the targets on the right side in order, TP1 at least the smallest first target, and
         the final target must pay more than the risk. A plan that fails is not traded, so respect
@@ -255,7 +265,11 @@ public class SetupPromptBuilder {
     }
     text.append(
         request.candidate() != null
-            ? "\nConfirm or reject the code candidate. Answer in the required JSON format."
+            ? request.brief() == null || request.brief().isBlank()
+                ? "\nConfirm or reject the code candidate. Answer in the required JSON format."
+                : "\nConfirm or reject the code candidate. If you confirm it, give your own trade"
+                    + " type, stop and TP1, TP2 and TP3 prices within your limits. Then update your"
+                    + " trade map. Answer in the required JSON format."
             : request.aiLed()
                 ? "\nYour read: is there a trade to enter right now at this price? If yes, give your"
                     + " stop and TP1, TP2 and TP3 prices within your limits. Then update your trade"

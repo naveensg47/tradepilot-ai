@@ -272,6 +272,12 @@ tradepilot:
       higher-timeframe: 1h
       higher-candles: 200
       trade-choppy-markets: true
+    # Room for a normal pullback (ADR-0118): no stop is closer than this many average 15m candle
+    # ranges. In 3 months of candles, about half to 60% of the moves that reached the scalp target
+    # first pulled back less than this. 0 turns it off.
+    pullback-room:
+      timeframe: 15m
+      atr-multiple: ${TRADEPILOT_PULLBACK_ROOM:1.25}
     # Stop-hunt-proof stops (ADR-0060): the AI's stop moves past a recent swing low/high or a round
     # number it sits right at, by the larger of half the average wick and 0.1 average ranges, at most
     # one average range further. Used only when the trade still passes every price check.
@@ -536,6 +542,11 @@ tradepilot:
       symbols:
         BTCUSD: { taker-fee-pct: 0.05, stop-slip-points: 10 }
         XAUTUSD: { taker-fee-pct: 0.01, stop-slip-points: 0.3 }
+    # Closest stop (ADR-0118): at least this many times the costs above, so costs are at most a
+    # third of the stop distance. A closer stop is widened (the size shrinks, the risk stays the
+    # same); a trade whose targets do not pay the wider stop is skipped. 0 turns it off.
+    stop-floor:
+      cost-multiple: ${TRADEPILOT_STOP_COST_MULTIPLE:3}
     # One entry at a time per account (ADR-0075): a new entry waits this long for the previous
     # entry's check and order to finish, then is skipped (its signal would be stale by then).
     entry-lock-wait: 30s

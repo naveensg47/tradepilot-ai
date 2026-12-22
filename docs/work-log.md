@@ -23,6 +23,8 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
+| ADR | 0123 |
+| Flyway migration | V70 |
 | ADR | 0118 |
 | Flyway migration | V68 |
 
@@ -32,8 +34,14 @@ _Checked against master 983f0f51 on 2026-12-22: latest ADR 0116 and migration V6
 when V60 shipped). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
+_0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
+0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work._
+
 ## In progress
 
+Claude · claude/autopilot-stop-costs · Stops with room for a pullback and the costs, AI plan on code setups · ADR-0118, prompt v15, no migration · ready for review.
+Claude · claude/project-thread-af0pw8 · No time stops, one-sided trade map, scalps read on 5m/15m/1h · ADR-0116, V67 · open (PR #254).
+Claude · claude/project-thread-xfbc9x · Last R18 items: Reports buys vs sells and market kind tables (U08), Discipline settings (U10) and sign-in (U14) re-check · ADR-0055 am. 1 and ADR-0018 am. 1, no new ADR, no migration · open (PR #253).
 Claude · claude/project-thread-kwcaky · Date filters on Trades, AI Insights, Autopilot and the Review desk · ADR-0117, no migration · open (PR #255).
 
 ## Done (newest first)
