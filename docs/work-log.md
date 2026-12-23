@@ -23,23 +23,27 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0125 |
-| Flyway migration | V70 |
+| ADR | 0128 |
+| Flyway migration | V71 |
 
-_Checked against 4b8295bf through ADR 0123 and V69. ADR 0124 reserved below._
+_Checked against 03dafb01 through ADR 0126 and V70. ADR 0127 reserved below._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
 ## In progress
 
-ChatGPT · backend/decision-audit · P0–P2 shadow recovery, coverage, execution review · ADR 0124, no migration · in progress.
+ChatGPT · backend/decision-audit · P0–P2 shadow recovery, coverage, execution review · ADR 0127, no migration · in progress.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
-| 2026-12-22 | Claude and ChatGPT | Dates, costs, level calls, calendar, runners, review fixes and design | #255–261 |
+| 2026-12-23 | Claude and ChatGPT | Reviews, chart plan, comparison and questions | #259–260, #263–264 |
+| 2026-12-22 | Claude | The AI's plan drawn on the chart (ADR-0124) | #262 |
+| 2026-12-22 | Claude | Calmer, more consistent look; numbers first (ADR-0123) | #261 |
+| 2026-12-22 | Claude | Holiday guard, weekend gap prep, scalp to swing (ADR-0119 to 0121, V69) | #258 |
+| 2026-12-22 | Claude | AI judges support, resistance and fake breakouts (ADR-0122, prompt v16) | #257 |
 | 2026-12-22 | Claude | Stops with room for a pullback and the costs, AI plan on code setups (ADR-0118, prompt v15) | #256 |
 | 2026-12-22 | Claude | Date filters on Trades, AI Insights, Autopilot and the Review desk (ADR-0117) | #255 |
 | 2026-12-21 | Claude | No time stops, one-sided trade map, scalps read on 5m/15m/1h (ADR-0116, V67) | #254 |

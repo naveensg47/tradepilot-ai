@@ -7,9 +7,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Reads AI usage from the token counts stored on each decision (table {@code analysis_run}) and
- * each nightly review (table {@code daily_review}, ADR-0043), so the daily AI spending cap survives
- * a restart (ADR-0025).
+ * Reads AI usage from the token counts stored on each decision (table {@code analysis_run}), each
+ * nightly review (table {@code daily_review}, ADR-0043) and each question about a chart (table
+ * {@code chart_question}, ADR-0125), so the daily AI spending cap survives a restart (ADR-0025).
  */
 @Repository
 public class JdbcAiSpendHistory implements AiSpendHistory {
@@ -38,7 +38,11 @@ public class JdbcAiSpendHistory implements AiSpendHistory {
                     SELECT ai_input_tokens, ai_output_tokens
                       FROM daily_review
                      WHERE created_at >= :since
-                       AND ai_input_tokens + ai_output_tokens > 0) AS calls
+                       AND ai_input_tokens + ai_output_tokens > 0
+                    UNION ALL
+                    SELECT ai_input_tokens, ai_output_tokens
+                      FROM chart_question
+                     WHERE asked_at >= :since) AS calls
             """)
         .param("since", since.atOffset(ZoneOffset.UTC))
         .query((rs, row) ->
@@ -61,7 +65,11 @@ public class JdbcAiSpendHistory implements AiSpendHistory {
                     SELECT ai_input_tokens, ai_output_tokens
                       FROM daily_review
                      WHERE created_at >= :since AND ai_model LIKE :model
-                       AND ai_input_tokens + ai_output_tokens > 0) AS calls
+                       AND ai_input_tokens + ai_output_tokens > 0
+                    UNION ALL
+                    SELECT ai_input_tokens, ai_output_tokens
+                      FROM chart_question
+                     WHERE asked_at >= :since AND ai_model LIKE :model) AS calls
             """)
         .param("since", since.atOffset(ZoneOffset.UTC))
         .param("model", modelPrefix.replace("%", "") + "%")

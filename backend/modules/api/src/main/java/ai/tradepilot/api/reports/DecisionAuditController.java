@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * The signed-in trader's decision audit (ADR-0124): read-only, never cached, scoped to the caller's
+ * The signed-in trader's decision audit (ADR-0127): read-only, never cached, scoped to the caller's
  * own checks. Accepts only configured instruments and 1 or 7 days.
  */
 @RestController

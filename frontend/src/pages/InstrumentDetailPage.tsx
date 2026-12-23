@@ -18,6 +18,9 @@ import { analyseNow } from '../api/signalsApi'
 import { AnalyseNowPanel } from '../components/AnalyseNowPanel'
 import { BigPictureBadge } from '../components/BigPictureBadge'
 import { BuyersSellersMeter } from '../components/BuyersSellersMeter'
+import { AiPlanLegend } from '../components/AiPlanLegend'
+import { AskAiBox } from '../components/AskAiBox'
+import { LayerChip } from '../components/LayerChip'
 import { LevelCallsCard } from '../components/LevelCallsCard'
 import { MarketRadarCard } from '../components/MarketRadarCard'
 import { CandleChart } from '../components/CandleChart'
@@ -31,10 +34,15 @@ import { RegimeBadge } from '../components/RegimeBadge'
 import { DecisionPill } from '../components/DecisionPill'
 import { ReadyTradesPanel } from '../components/ReadyTradesPanel'
 import { TimeframeTabs } from '../components/TimeframeTabs'
+import { DeskLink } from '../components/Workspace'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { useChartBars } from '../hooks/useChartBars'
 import { useChartTimeframe } from '../hooks/useChartTimeframe'
 import { useInstruments } from '../hooks/useInstruments'
+import { LEVEL_CALLS_POLL_MS, useLevelCalls } from '../hooks/useLevelCalls'
+import { chartPlan, nextTrade } from '../lib/aiPlan'
+import { suggestedQuestions } from '../lib/askAi'
+import { currentCalls } from '../lib/levelCalls'
 import {
   bucketStart,
   EMA_LINES,
@@ -73,6 +81,11 @@ const CHART_CANDLES = 500
  * resistance, round numbers) and the AI's waiting trades as dashed lines, explained on hover and
  * listed under the chart; the timeframe is remembered and opens on 15m.
  *
+ * ADR-0124 draws the AI's plan right of the newest candle: the way it expects price to go from the
+ * next support and resistance and the waiting trade nearest to the price, in words below the chart.
+ *
+ * ADR-0125 adds "Ask the AI" under that plan.
+ *
  * R18 (U03, ADR-0112) adds 1m and 3m entry sizes next to the 15m, 1h, 4h and 1D context, and a
  * quote strip with bid, ask, mark, spread, quote age, price and candle source, and a note while
  * the last candle is still forming.
@@ -104,6 +117,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
   const [showKeyLevels, setShowKeyLevels] = useState(true)
   const [showReady, setShowReady] = useState(true)
   const [showMine, setShowMine] = useState(true)
+  const [showPlan, setShowPlan] = useState(true)
 
   const { bars, loading, error } = useChartBars(symbol, timeframe, ticker, CHART_CANDLES)
   // An older server refuses 1m and 3m with 400: remember that size as unavailable, with the reason
@@ -268,6 +282,25 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
       tickSize,
     ],
   )
+  // The AI's plan (ADR-0124): old calls are hidden like old waiting trades, never drawn as current.
+  const levelCalls = useLevelCalls(symbol)
+  const callsUnavailable =
+    levelCalls.isError ||
+    (levelCalls.isSuccess && planClock - levelCalls.dataUpdatedAt > 2 * LEVEL_CALLS_POLL_MS)
+  const openCalls = useMemo(
+    () => (levelCalls.data && !callsUnavailable ? currentCalls(levelCalls.data) : []),
+    [levelCalls.data, callsUnavailable],
+  )
+  const priceNow = bars.at(-1)?.close
+  const upNext = useMemo(
+    () => (showReady && priceNow !== undefined ? nextTrade(waiting, priceNow) : undefined),
+    [showReady, waiting, priceNow],
+  )
+  // An open trade or an "Analyse now" plan already shades the chart; a second box would mix them up.
+  const aiPlan = useMemo(
+    () => (showPlan ? chartPlan(openCalls, zone ? undefined : upNext, priceNow) : null),
+    [showPlan, openCalls, upNext, zone, priceNow],
+  )
   const analysisError = analysis.error
     ? analysis.error instanceof ApiError && analysis.error.detail
       ? analysis.error.detail
@@ -341,14 +374,17 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
         <section className="min-w-0 overflow-hidden surface">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-3 py-2">
             <TimeframeTabs value={timeframe} onChange={setTimeframe} unavailable={unavailable} />
-            <button
-              type="button"
-              className="desk-link"
-              aria-pressed={expanded}
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded ? 'Restore split view' : 'Expand chart'}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <DeskLink to="/markets/side-by-side">Side by side</DeskLink>
+              <button
+                type="button"
+                className="desk-link"
+                aria-pressed={expanded}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? 'Restore split view' : 'Expand chart'}
+              </button>
+            </div>
           </div>
           <QuoteStrip
             ticker={ticker}
@@ -366,7 +402,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
               className="flex flex-wrap items-center gap-1.5 text-xs"
             >
               {EMA_LINES.map((line) => (
-                <Chip
+                <LayerChip
                   key={line.period}
                   label={`EMA ${line.period}`}
                   colour={line.color}
@@ -374,12 +410,13 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
                   onChange={() => toggleEma(line.period)}
                 />
               ))}
-              <Chip label="Your levels" checked={showMine} onChange={setShowMine} />
-              <Chip label="Key levels" checked={showKeyLevels} onChange={setShowKeyLevels} />
-              <Chip label="Waiting trades" checked={showReady} onChange={setShowReady} />
-              <Chip label="Latest signal" checked={showLevels} onChange={setShowLevels} />
-              <Chip label="Skipped candles" checked={showSkipped} onChange={setShowSkipped} />
-              <Chip label="Volume" checked={showVolume} onChange={setShowVolume} />
+              <LayerChip label="AI plan" checked={showPlan} onChange={setShowPlan} />
+              <LayerChip label="Your levels" checked={showMine} onChange={setShowMine} />
+              <LayerChip label="Key levels" checked={showKeyLevels} onChange={setShowKeyLevels} />
+              <LayerChip label="Waiting trades" checked={showReady} onChange={setShowReady} />
+              <LayerChip label="Latest signal" checked={showLevels} onChange={setShowLevels} />
+              <LayerChip label="Skipped candles" checked={showSkipped} onChange={setShowSkipped} />
+              <LayerChip label="Volume" checked={showVolume} onChange={setShowVolume} />
             </div>
           </div>
           {error && (
@@ -412,12 +449,32 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
               markers={markers}
               levels={levels}
               zone={zone}
+              plan={aiPlan}
               title={`${instrumentName(symbol) ?? symbol} · ${timeframe === '1d' ? '1D' : timeframe}`}
               resetKey={`${symbol}:${timeframe}`}
               onPickPrice={picking ? (price) => pickLevel.mutate(price) : undefined}
             />
           </div>
-          <p className="px-3 pb-2 text-xs text-slate-400">
+          {showPlan && (
+            <AiPlanLegend
+              calls={openCalls}
+              record={levelCalls.data}
+              trade={upNext}
+              moreTrades={waiting.length - 1}
+              price={priceNow}
+              tickSize={tickSize}
+              unavailable={callsUnavailable || (showReady && plansUnavailable)}
+              loading={levelCalls.isPending || readyTrades.isPending}
+            />
+          )}
+          <AskAiBox
+            symbol={symbol}
+            tickSize={tickSize}
+            suggestions={suggestedQuestions(liveTrade?.status === 'OPEN', upNext, openCalls, (p) =>
+              formatPriceToTick(p, tickSize),
+            )}
+          />
+          <p className="border-t border-slate-800 px-3 py-2 text-xs text-slate-400">
             Select a candle to compare decisions by opening time, or use Compare.
           </p>
           <MyLevelsPanel symbol={symbol} picking={picking} onPickingChange={setPicking} />
@@ -558,46 +615,4 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
 function lastClose(bars: readonly { close: number }[]): string | undefined {
   const last = bars.at(-1)
   return last ? String(last.close) : undefined
-}
-
-/**
- * A chart layer switch drawn as a pill, like the indicator chips on TradingView. It is a checkbox
- * underneath, so keyboards and screen readers treat it as one.
- */
-function Chip({
-  label,
-  checked,
-  onChange,
-  colour,
-}: {
-  label: string
-  checked: boolean
-  onChange: (value: boolean) => void
-  /** Colour of the dot, for lines such as EMAs. */
-  colour?: string
-}) {
-  return (
-    <label
-      className={`layer-switch flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 select-none ${
-        checked
-          ? 'border-slate-600 bg-slate-800 text-slate-100'
-          : 'border-slate-800 text-slate-500 hover:text-slate-300'
-      }`}
-    >
-      <input
-        type="checkbox"
-        className="sr-only"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      {colour && (
-        <span
-          aria-hidden
-          className="h-2 w-2 rounded-full"
-          style={{ backgroundColor: checked ? colour : '#475569' }}
-        />
-      )}
-      {label}
-    </label>
-  )
 }

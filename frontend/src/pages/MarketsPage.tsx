@@ -1,4 +1,4 @@
-import { WorkspaceTitle } from '../components/Workspace'
+import { DeskLink, WorkspaceTitle } from '../components/Workspace'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BuyersSellersMeter } from '../components/BuyersSellersMeter'
@@ -26,7 +26,9 @@ export function MarketsPage() {
 
   return (
     <div className="space-y-6">
-      <WorkspaceTitle area="Prices and charts" title="Markets" />
+      <WorkspaceTitle area="Prices and charts" title="Markets">
+        <DeskLink to="/markets/side-by-side">Charts side by side</DeskLink>
+      </WorkspaceTitle>
 
       {loadError && symbols.length === 0 && (
         <p className="rounded-lg border border-rose-800 bg-rose-950/40 p-4 text-rose-200">
