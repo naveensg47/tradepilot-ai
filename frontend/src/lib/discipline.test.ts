@@ -166,7 +166,9 @@ describe('recoveryLine (ADR-0110)', () => {
     )
     expect(line?.recovering).toBe(true)
     expect(line?.text).toContain('7.69% below its best ($10400.00)')
-    expect(line?.text).toContain('use a smaller size (up to 1.5% risk each) until it is back to $10000.00')
+    expect(line?.text).toContain(
+      'use a smaller size (up to 1.5% risk each) until it is back to $10000.00',
+    )
   })
 })
 
