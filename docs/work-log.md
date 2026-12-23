@@ -45,7 +45,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-wpep1y · The AI's reads last all day; daily AI cap $10 · ADR-0128, no migration · backend only · open (PR #TBD).
+Claude · claude/project-thread-wpep1y · The AI's reads last all day; daily AI cap $10 · ADR-0128, no migration · backend only · open (PR #266).
 
 ## Done (newest first)
 
