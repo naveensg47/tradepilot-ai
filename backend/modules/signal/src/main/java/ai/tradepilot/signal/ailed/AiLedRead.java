@@ -5,22 +5,20 @@ import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
 import ai.tradepilot.analysis.judge.claude.DailyAiBudget;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.signal.afternews.AfterNews;
+import ai.tradepilot.signal.ailed.ReadPace.Pace;
 import ai.tradepilot.signal.decision.StopFloor;
-import ai.tradepilot.signal.filter.BusyHoursSettings.Session;
 import ai.tradepilot.signal.openingbell.OpeningBell;
 import ai.tradepilot.signal.style.StyleProfile;
 import ai.tradepilot.signal.style.TradeTypes;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -34,8 +32,9 @@ import org.springframework.stereotype.Component;
  * levels, candles and news and may plan a trade, which code then checks.
  *
  * <p>The pace is aligned to the clock ({@link AiLedSettings#every()}), so a 5 minute style still
- * asks every 15 minutes by default, and stops at {@link AiLedSettings#budgetShare()} of the day's
- * AI budget, leaving the rest for code candidates.
+ * asks every 15 minutes by default; it slows down when money runs short ({@link ReadPace}) and
+ * stops at {@link AiLedSettings#budgetShare()} of the day's AI budget, leaving the rest for code
+ * candidates.
  */
 @Component
 public class AiLedRead {
@@ -45,6 +44,8 @@ public class AiLedRead {
       DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).withZone(ZoneOffset.UTC);
 
   private final AiLedSettings settings;
+  private final ReadPace schedule;
+  private final AtomicReference<Pace> lastPace = new AtomicReference<>(Pace.FULL);
   private final Supplier<AiBudgetStatus> budget;
   private final Function<String, String> recentCalls;
   private final MultiFrameView frames;
@@ -158,6 +159,7 @@ public class AiLedRead {
       OpeningBell openingBell,
       AfterNews afterNews) {
     this.settings = settings;
+    this.schedule = new ReadPace(settings);
     this.budget = budget;
     this.recentCalls = recentCalls;
     this.frames = frames;
@@ -250,7 +252,8 @@ public class AiLedRead {
    * AiLedSettings#every()} otherwise, and at once after a candle at least {@link
    * AiLedSettings#bigCandleAtr()} average ranges tall, an opening-bell breakout or fake-out
    * (ADR-0074) or an after-the-news follow-through or reversal (ADR-0078); always within the budget
-   * share.
+   * share. When the money left cannot keep that pace up until the budget day ends, the reads come
+   * further apart instead of stopping (ADR-0128, {@link ReadPace}).
    *
    * @param symbol instrument symbol
    * @param closeTime close time of the candle that just closed
@@ -266,41 +269,15 @@ public class AiLedRead {
         (openingBell != null && openingBell.at(symbol, closeTime).isPresent())
             || (afterNews != null && afterNews.at(symbol, closeTime).isPresent());
     boolean bigCandle = bell || (atr > 0 && candleRange >= settings.bigCandleAtr() * atr);
-    Optional<Duration> own = settings.everyOf(symbol);
-    boolean fast = own.isEmpty() && inFastWindow(closeTime);
-    long step = own.orElse(fast ? settings.fastEvery() : settings.every()).toSeconds();
-    if (!bigCandle && closeTime.getEpochSecond() % step != 0) {
-      return Optional.of(
-          "the AI reads the market itself every %d minutes%s"
-              .formatted(step / 60, fast ? " in the market opens" : ""));
-    }
-    if (bigCandle && !bell) {
-      log.info(
-          "{} candle range {} is {} average ranges: the AI reads the market now",
-          symbol,
-          points(candleRange),
-          points(candleRange / atr));
-    }
     AiBudgetStatus status = budget.get();
-    if (status != null && status.limitDollars() != null && status.limitDollars().signum() > 0) {
-      BigDecimal allowed = status.limitDollars().multiply(settings.budgetShare());
-      int ahead = fast ? 0 : windowsAheadToday(closeTime);
-      BigDecimal reserve = settings.openReserveDollars().multiply(BigDecimal.valueOf(ahead));
-      if (ahead > 0
-          && !bigCandle
-          && status.spentDollars() != null
-          && status.spentDollars().compareTo(allowed.subtract(reserve)) >= 0
-          && status.spentDollars().compareTo(allowed) < 0) {
-        log.info(
-            "AI's own read of {} waits: ${} spent, ${} kept for the {} market open(s) still ahead",
-            symbol,
-            status.spentDollars().toPlainString(),
-            reserve.toPlainString(),
-            ahead);
-        return Optional.of(
-            "the rest of today's AI budget is kept for the market opens still ahead");
-      }
-      if (status.spentDollars() != null && status.spentDollars().compareTo(allowed) >= 0) {
+    Pace pace = Pace.FULL;
+    if (status != null
+        && status.limitDollars() != null
+        && status.limitDollars().signum() > 0
+        && status.spentDollars() != null) {
+      BigDecimal left =
+          status.limitDollars().multiply(settings.budgetShare()).subtract(status.spentDollars());
+      if (left.signum() <= 0) {
         log.info(
             "AI's own read paused for {}: ${} of ${} spent today (share {})",
             symbol,
@@ -311,8 +288,47 @@ public class AiLedRead {
             "the AI's own reads used their share of today's AI budget; code setups are still"
                 + " judged");
       }
+      List<String> scheduled = settings.symbols().isEmpty() ? List.of(symbol) : settings.symbols();
+      pace = schedule.affordable(scheduled, closeTime, left, status.readCost());
+      logChange(pace, status);
+      if (bigCandle
+          && !schedule.due(symbol, closeTime, pace)
+          && schedule
+                  .costOfRest(scheduled, closeTime, Pace.SLOWEST, status.readCost())
+                  .add(status.readCost())
+                  .compareTo(left)
+              > 0) {
+        return Optional.of("the rest of today's AI budget is kept for the regular reads");
+      }
+    }
+    if (!bigCandle && !schedule.due(symbol, closeTime, pace)) {
+      return Optional.of(
+          "the AI reads the market itself every %d minutes%s%s"
+              .formatted(
+                  schedule.step(symbol, closeTime, pace).toMinutes(),
+                  inFastWindow(closeTime) ? " in the market opens" : "",
+                  pace == Pace.FULL ? "" : " for now, so today's AI budget lasts"));
+    }
+    if (bigCandle && !bell) {
+      log.info(
+          "{} candle range {} is {} average ranges: the AI reads the market now",
+          symbol,
+          points(candleRange),
+          points(candleRange / atr));
     }
     return Optional.empty();
+  }
+
+  /** Logs once each time the reads slow down or speed up again. */
+  private void logChange(Pace pace, AiBudgetStatus status) {
+    if (lastPace.getAndSet(pace) != pace) {
+      log.info(
+          "AI's own reads now at pace {}: ${} of ${} spent today, about ${} a read",
+          pace,
+          status.spentDollars().toPlainString(),
+          status.limitDollars().toPlainString(),
+          status.readCost().toPlainString());
+    }
   }
 
   /**
@@ -332,40 +348,8 @@ public class AiLedRead {
    * @param at the moment
    * @return whether a window is open
    */
-  /**
-   * Fast windows that open later on the same UTC day as {@code at}, the day the AI budget counts
-   * (ADR-0053). Reads outside the windows keep a reserve for each of these.
-   *
-   * @param at the time of the read
-   * @return how many windows are still ahead today
-   */
-  public int windowsAheadToday(Instant at) {
-    LocalDate day = at.atZone(ZoneOffset.UTC).toLocalDate();
-    int ahead = 0;
-    for (Session s : settings.fastWindows()) {
-      for (int shift = -1; shift <= 1; shift++) {
-        ZonedDateTime open = day.plusDays(shift).atTime(s.open()).atZone(s.zone());
-        Instant opensAt = open.toInstant();
-        if (s.days().contains(open.getDayOfWeek())
-            && opensAt.isAfter(at)
-            && opensAt.atZone(ZoneOffset.UTC).toLocalDate().equals(day)) {
-          ahead++;
-        }
-      }
-    }
-    return ahead;
-  }
-
   public boolean inFastWindow(Instant at) {
-    for (Session s : settings.fastWindows()) {
-      ZonedDateTime local = at.atZone(s.zone());
-      if (s.days().contains(local.getDayOfWeek())
-          && !local.toLocalTime().isBefore(s.open())
-          && local.toLocalTime().isBefore(s.close())) {
-        return true;
-      }
-    }
-    return false;
+    return schedule.inFastWindow(at);
   }
 
   /**

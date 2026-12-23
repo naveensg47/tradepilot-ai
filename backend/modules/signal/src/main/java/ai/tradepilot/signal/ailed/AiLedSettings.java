@@ -38,8 +38,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     (ADR-0044); 0 turns the floor off
  * @param everyBySymbol instruments read at their own fixed interval, without the fast windows
  *     (ADR-0053: Bitcoin hourly, so gold keeps its 5-minute reads in the market opens)
- * @param openReserveDollars dollars of the daily AI budget kept back for each fast window still
- *     ahead today (UTC day): reads outside the windows stop before eating into it (ADR-0053)
  */
 @ConfigurationProperties("tradepilot.signal.ai-led")
 public record AiLedSettings(
@@ -55,8 +53,7 @@ public record AiLedSettings(
     Map<String, BigDecimal> minFirstTargetPoints,
     Map<String, BigDecimal> costPoints,
     @DefaultValue("2") BigDecimal tp1CostMultiple,
-    Map<String, Duration> everyBySymbol,
-    @DefaultValue("1") BigDecimal openReserveDollars) {
+    Map<String, Duration> everyBySymbol) {
 
   /** Validates the settings and copies the collections. */
   public AiLedSettings {
@@ -71,10 +68,6 @@ public record AiLedSettings(
         minFirstTargetPoints == null ? Map.of() : Map.copyOf(minFirstTargetPoints);
     costPoints = costPoints == null ? Map.of() : Map.copyOf(costPoints);
     everyBySymbol = everyBySymbol == null ? Map.of() : Map.copyOf(everyBySymbol);
-    openReserveDollars = openReserveDollars == null ? BigDecimal.ZERO : openReserveDollars;
-    if (openReserveDollars.signum() < 0) {
-      throw new IllegalArgumentException("ai-led.open-reserve-dollars must not be negative");
-    }
     everyBySymbol.forEach((symbol, step) -> {
       if (step.compareTo(Duration.ofMinutes(1)) < 0) {
         throw new IllegalArgumentException(
@@ -119,8 +112,7 @@ public record AiLedSettings(
         Map.of("XAUTUSD", BigDecimal.valueOf(5), "BTCUSD", BigDecimal.valueOf(100)),
         Map.of("XAUTUSD", BigDecimal.valueOf(3), "BTCUSD", BigDecimal.valueOf(60)),
         BigDecimal.TWO,
-        Map.of(),
-        BigDecimal.ONE);
+        Map.of());
   }
 
   /**
@@ -142,8 +134,7 @@ public record AiLedSettings(
         Map.of(),
         Map.of(),
         BigDecimal.ZERO,
-        Map.of(),
-        BigDecimal.ZERO);
+        Map.of());
   }
 
   /**
