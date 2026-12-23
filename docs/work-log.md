@@ -34,7 +34,6 @@ migration fails on existing databases.
 ## In progress
 
 ChatGPT · backend/decision-audit · P0–P2 shadow recovery, coverage, execution review · ADR 0124, no migration · in progress.
-ChatGPT · frontend/decision-audit · P2 Insights terminal and replay charts · same ADR, no migration · in progress.
 
 ## Done (newest first)
 

@@ -25,6 +25,68 @@ class ForwardEvidenceIT {
   @Autowired ForwardCollector collector;
   @Autowired ForwardReports reports;
 
+  @Autowired private ai.tradepilot.backtest.forward.DecisionAudit audit;
+
+  @Test
+  void priceBreakRequiresAFrozenDirectSkipAndCompletePath() {
+    Instant close = Timeframe.M5.floor(Instant.now()).minusSeconds(7200);
+    db.sql(
+            """
+            INSERT INTO candle(symbol,timeframe,open_time,open,high,low,close,volume)
+            SELECT 'XAUTUSD','5m',?::timestamptz+i*interval '5 minutes',
+            CASE WHEN i<0 THEN 2999 ELSE 3002 END,CASE WHEN i<0 THEN 3000 ELSE 3004 END,
+            CASE WHEN i<0 THEN 2998 ELSE 3001 END,CASE WHEN i<0 THEN 2999 ELSE 3003 END,1
+            FROM generate_series(-3,13) i
+            """)
+        .param(Timestamp.from(close))
+        .update();
+    db.sql(
+            """
+            WITH a AS (INSERT INTO analysis_run(symbol,timeframe,candle_open_time,decided_at,close_price,outcome,skip_reason)
+            VALUES('XAUTUSD','5m',?::timestamptz-interval '5 minutes',?,2999,'SKIPPED','NO_SETUP') RETURNING id,decided_at)
+            INSERT INTO forward_evidence(symbol,entry_at,captured_at,decision_id,snapshot)
+            SELECT 'XAUTUSD',decided_at+interval '5 minutes',decided_at,id,
+            jsonb_build_object('version',1,'decision','SKIPPED','entry',?::bigint,'target',10,'atr',4,'friction',1,'regime','RANGING','ai',0) FROM a
+            """)
+        .params(Timestamp.from(close), Timestamp.from(close), close.getEpochSecond() + 300)
+        .update();
+    var report = audit.report(UUID.randomUUID(), "XAUTUSD", 1);
+    assertThat(report.eligible()).isOne();
+    assertThat(report.trials()).hasSize(1);
+    var json = new tools.jackson.databind.json.JsonMapper().valueToTree(report);
+    assertThat(json.at("/trials/0/state").asString()).isEqualTo("SCORED");
+    assertThat(json.at("/trials/0/entry").asLong()).isEqualTo(close.getEpochSecond() + 600);
+    db.sql(
+            """
+            WITH veto AS (
+              INSERT INTO analysis_run(symbol,timeframe,candle_open_time,decided_at,close_price,outcome,skip_reason)
+              VALUES('XAUTUSD','5m',?::timestamptz-interval '7 minutes',?::timestamptz-interval '2 minutes',2999,'SKIPPED','ORDER_FLOW_AGAINST')
+              RETURNING id,decided_at)
+            INSERT INTO ready_trade(symbol,source_decision_id,direction,setup_type,conviction,trigger_price,
+              stop_price,target1_price,atr,price_at_arming,reason,created_at,expires_at,status,closed_at,fired_decision_id)
+            SELECT 'XAUTUSD',id,'SHORT','BREAKOUT',3,3000,3004,2990,4,3001,'fixture',decided_at-interval '10 minutes',
+              decided_at+interval '1 hour','FIRED',decided_at,id FROM veto
+            """)
+        .params(Timestamp.from(close), Timestamp.from(close))
+        .update();
+    var withPlan = audit.report(UUID.randomUUID(), "XAUTUSD", 1);
+    assertThat(withPlan.slots()).filteredOn(slot -> slot.id() != null).hasSize(1);
+    assertThat(withPlan.trials()).hasSize(2);
+    var plan = new tools.jackson.databind.json.JsonMapper().valueToTree(withPlan).at("/trials/1");
+    assertThat(plan.at("/watch/gate").asString()).isEqualTo("PLAN_ORDER_FLOW_AGAINST");
+    assertThat(plan.at("/watch/prior").asInt()).isEqualTo(-1);
+    assertThat(plan.at("/side").asInt()).isOne();
+    db.sql("DELETE FROM candle WHERE symbol='XAUTUSD' AND open_time=?")
+        .param(Timestamp.from(close.plusSeconds(3000)))
+        .update();
+    assertThat(
+            new tools.jackson.databind.json.JsonMapper()
+                .valueToTree(audit.report(UUID.randomUUID(), "XAUTUSD", 1))
+                .at("/trials/0/state")
+                .asString())
+        .isEqualTo("GAP");
+  }
+
   @Test
   void captureIsUniqueAndNeverBackfills() {
     Instant closed = Timeframe.M5.floor(Instant.now());
