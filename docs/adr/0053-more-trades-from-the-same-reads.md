@@ -34,7 +34,7 @@ No trading rule is loosened; each fix removes a way a trade the AI already chose
 5. **Trades per day** count only entries that may fill or did fill (EXPIRED/CANCELLED with nothing
    filled are left out; paper signals that never reached their entry too).
 6. **Bitcoin** gets the AI's own read hourly (`ai-led.every-by-symbol`), outside the fast windows.
-7. **Budget pacing**: reads outside the fast windows keep `ai-led.open-reserve-dollars` ($1) back
+7. **Budget pacing** (replaced by ADR-0128): reads outside the fast windows keep `ai-led.open-reserve-dollars` ($1) back
    for each window still ahead on the UTC budget day. Big candles are still read at once.
 
 ## Alternatives considered

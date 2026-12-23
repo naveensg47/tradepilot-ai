@@ -31,7 +31,7 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0127 |
+| ADR | 0129 |
 | Flyway migration | V71 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
@@ -41,18 +41,18 @@ migration fails on existing databases.
 
 _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work,
-0125 and V70 by Ask the AI, 0126 by the side-by-side charts._
+0125 and V70 by Ask the AI, 0126 by the side-by-side charts, 0127 by the safety modes and trade size, 0128 by the AI reads lasting all day._
 
 ## In progress
 
-Claude · claude/project-thread-o5nc47 · Ask the AI about the plan on the chart · ADR-0125, V70 · open (PR #264).
-
-Claude · claude/project-thread-1has31 · Bitcoin and gold charts side by side · ADR-0126, no migration · frontend only · open (PR #263).
+Claude · claude/project-thread-wpep1y · The AI's reads last all day; daily AI cap $10 · ADR-0128, no migration · backend only · open (PR #TBD).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-22 | Claude | Ask the AI about the plan on the chart (ADR-0125, V70) | #264 |
+| 2026-12-22 | Claude | Bitcoin and gold charts side by side (ADR-0126) | #263 |
 | 2026-12-22 | Claude | The AI's plan drawn on the chart (ADR-0124) | #262 |
 | 2026-12-22 | Claude | Calmer, more consistent look; numbers first (ADR-0123) | #261 |
 | 2026-12-22 | Claude | Holiday guard, weekend gap prep, scalp to swing (ADR-0119 to 0121, V69) | #258 |
