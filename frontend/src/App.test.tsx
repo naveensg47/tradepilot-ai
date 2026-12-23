@@ -974,6 +974,28 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: '15m' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('opens the charts side by side with one candle size for all of them', async () => {
+    renderAt('/markets', true)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('link', { name: /Charts side by side/ }))
+    expect(await screen.findByRole('heading', { name: 'Side by side' })).toBeInTheDocument()
+    const bitcoin = await screen.findByRole('region', { name: 'Bitcoin' })
+    expect(within(bitcoin).getByTestId('candle-chart')).toBeInTheDocument()
+    // the quote in this test is days old, and the open trade is listed under the chart
+    expect(within(bitcoin).getByText(/check the feed/)).toBeInTheDocument()
+    expect(await within(bitcoin).findByLabelText('Live trade')).toBeInTheDocument()
+    expect(within(bitcoin).getByRole('link', { name: /Full chart/ })).toHaveAttribute(
+      'href',
+      '/markets/BTCUSD',
+    )
+    await user.click(screen.getByRole('button', { name: '1h' }))
+    expect(screen.getByRole('button', { name: '1h' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(bitcoin).getByRole('region', { name: /AI's plan/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'AI plan' }))
+    expect(within(bitcoin).queryByRole('region', { name: /AI's plan/ })).toBeNull()
+    localStorage.removeItem('tradepilot.chart.timeframe')
+  })
+
   it('shows why the autopilot is not trading and what each signal met', async () => {
     renderAt('/autopilot', true)
     expect(await screen.findByRole('heading', { name: 'Autopilot' })).toBeInTheDocument()

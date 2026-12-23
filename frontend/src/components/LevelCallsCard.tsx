@@ -1,11 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
-import { fetchLevelCalls } from '../api/insightsApi'
 import type { LevelCall } from '../api/insightsTypes'
+import { useLevelCalls } from '../hooks/useLevelCalls'
 import { currentCalls, expectLine, recordLine, resultLabel } from '../lib/levelCalls'
 import { formatAge, formatPriceToTick } from '../lib/format'
-
-/** New calls come with the AI's reads, minutes apart. */
-const POLL_MS = 30_000
 
 /** Props of {@link LevelCallsCard}. */
 interface LevelCallsCardProps {
@@ -19,11 +15,7 @@ interface LevelCallsCardProps {
  * go and why; with how the AI's finished calls turned out.
  */
 export function LevelCallsCard({ symbol, tickSize }: LevelCallsCardProps) {
-  const query = useQuery({
-    queryKey: ['insights', 'level-calls', symbol],
-    queryFn: () => fetchLevelCalls(symbol),
-    refetchInterval: POLL_MS,
-  })
+  const query = useLevelCalls(symbol)
   const calls = query.data
   const current = calls ? currentCalls(calls) : []
   return (

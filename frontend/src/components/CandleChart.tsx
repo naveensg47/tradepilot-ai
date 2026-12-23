@@ -29,6 +29,9 @@ import {
   type PlanZone,
 } from '../lib/candles'
 import { formatWhen, formatNumber, tickDecimals } from '../lib/format'
+import type { ChartPlan } from '../lib/aiPlan'
+import type { ChartSync, SyncedChart } from '../lib/chartSync'
+import { PLAN_BARS, PlanPathsPrimitive } from './planPaths'
 import { PlanZonesPrimitive } from './planZones'
 
 /** Props of {@link CandleChart}. */
@@ -44,6 +47,8 @@ export interface CandleChartProps {
   levels?: readonly ChartLevel[]
   /** A trade plan to shade: red stop zone, green target zone (ADR-0029). */
   zone?: PlanZone | null
+  /** The AI's plan, drawn right of the newest candle (ADR-0124). */
+  plan?: ChartPlan | null
   /** Changing this (for example symbol + timeframe) re-fits the view to the data. */
   resetKey: string
   /** CSS height class of the chart area. */
@@ -57,6 +62,8 @@ export interface CandleChartProps {
    * candle, for drawing your own level (ADR-0111).
    */
   onPickPrice?: (price: number) => void
+  /** Charts given the same group scroll, zoom and point at candles together (ADR-0126). */
+  sync?: ChartSync
 }
 
 const UP = '#10b981'
@@ -76,6 +83,11 @@ const LEVEL_STYLE = {
 /** Empty candles kept at the right edge, and more of them when price lines bring labels. */
 const RIGHT_GAP = 6
 const RIGHT_GAP_WITH_LABELS = 26
+/** The plan is drawn left of the names, so it needs its own room on top of theirs. */
+const RIGHT_GAP_WITH_PLAN = PLAN_BARS + 30
+const RIGHT_GAP_WITH_PLAN_ON_PHONE = PLAN_BARS + 2
+/** With the plan drawn the chart opens on fewer candles, so they stay as wide as without it. */
+const BARS_WITH_PLAN = 90
 /** A chart narrower than this (a phone) shows prices without names, and fewer, wider candles. */
 const NAMES_MIN_WIDTH = 560
 const PHONE_BARS = 60
@@ -121,11 +133,13 @@ export function CandleChart({
   markers = [],
   levels = [],
   zone = null,
+  plan = null,
   resetKey,
   heightClass = 'h-[clamp(26rem,62vh,44rem)]',
   title,
   visibleBars = 120,
   onPickPrice,
+  sync,
 }: CandleChartProps) {
   const inspect = useRef(onInspect)
   useEffect(() => {
@@ -143,6 +157,8 @@ export function CandleChart({
   const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
   const levelRefs = useRef<IPriceLine[]>([])
   const zonesRef = useRef<PlanZonesPrimitive | null>(null)
+  const pathsRef = useRef<PlanPathsPrimitive | null>(null)
+  const planRef = useRef<ChartPlan | null>(plan)
   const drawnRef = useRef<readonly Bar[]>([])
   const pendingFitRef = useRef(true)
   const levelsRef = useRef<readonly ChartLevel[]>(levels)
@@ -150,6 +166,7 @@ export function CandleChart({
   const [hover, setHover] = useState<Hover | null>(null)
 
   const labelled = levels.length > 0
+  const planned = plan !== null
 
   // Create the chart once: candles in pane 0, volume in pane 1, one line per EMA period.
   useEffect(() => {
@@ -188,7 +205,10 @@ export function CandleChart({
       autoscaleInfoProvider: (candleRange: () => AutoscaleInfo | null) => {
         const info = candleRange()
         return info?.priceRange
-          ? { ...info, priceRange: rangeWithTrade(info.priceRange, levelsRef.current) }
+          ? {
+              ...info,
+              priceRange: rangeWithTrade(info.priceRange, levelsRef.current, planRef.current),
+            }
           : info
       },
     })
@@ -214,6 +234,9 @@ export function CandleChart({
     const zones = new PlanZonesPrimitive()
     candlesRef.current.attachPrimitive(zones)
     zonesRef.current = zones
+    const paths = new PlanPathsPrimitive()
+    candlesRef.current.attachPrimitive(paths)
+    pathsRef.current = paths
     chartRef.current = chart
 
     // Hover: the candle under the pointer for the legend, and a line near the pointer for its note.
@@ -225,8 +248,9 @@ export function CandleChart({
       }
       const bar = param.seriesData.get(series) as CandlestickData<Time> | undefined
       const y = param.point.y
+      // A crosshair moved by another chart (ADR-0126) has no pointer behind it, so no line note.
       const line = levelsRef.current.find((level) => {
-        const ly = level.note ? series.priceToCoordinate(level.price) : null
+        const ly = level.note && param.sourceEvent ? series.priceToCoordinate(level.price) : null
         return ly != null && Math.abs(ly - y) <= HOVER_PX
       })
       setHover({
@@ -269,19 +293,29 @@ export function CandleChart({
       volumeRef.current = null
       markersRef.current = null
       zonesRef.current = null
+      pathsRef.current = null
       emaSeries.clear()
       levelRefs.current = []
       drawnRef.current = []
     }
   }, [])
 
+  // Move together with the other charts of the group. The chart is made once, before this runs.
+  useEffect(() => {
+    const chart = chartRef.current
+    const candles = candlesRef.current
+    const container = containerRef.current
+    return chart && candles && container && sync
+      ? followGroup(sync, chart, candles, container, drawnRef, () => setHover(null))
+      : undefined
+  }, [sync])
+
   // Where names are drawn on the price lines, keep them beside the candles, not on top of them.
   useEffect(() => {
     chartRef.current?.timeScale().applyOptions({
-      rightOffset:
-        labelled && roomForNames(containerRef.current) ? RIGHT_GAP_WITH_LABELS : RIGHT_GAP,
+      rightOffset: rightGap(containerRef.current, labelled, planned),
     })
-  }, [labelled])
+  }, [labelled, planned])
 
   // Price precision follows the instrument's tick size, so the axis shows 46,460.5, not 46460.57.
   useEffect(() => {
@@ -321,11 +355,12 @@ export function CandleChart({
         // Open zoomed in on the newest candles, as TradingView does; older ones are a scroll away.
         const timeScale = chartRef.current?.timeScale()
         const names = roomForNames(containerRef.current)
-        const shown = names ? visibleBars : Math.min(visibleBars, PHONE_BARS)
+        const most = names ? (planned ? BARS_WITH_PLAN : visibleBars) : PHONE_BARS
+        const shown = Math.min(visibleBars, most)
         if (bars.length > shown) {
           timeScale?.setVisibleLogicalRange({
             from: bars.length - shown,
-            to: bars.length + (labelled && names ? RIGHT_GAP_WITH_LABELS : RIGHT_GAP),
+            to: bars.length + rightGap(containerRef.current, labelled, planned),
           })
         } else {
           timeScale?.fitContent()
@@ -334,7 +369,7 @@ export function CandleChart({
       }
     }
     drawnRef.current = bars
-  }, [bars, visibleBars, labelled])
+  }, [bars, visibleBars, labelled, planned])
 
   // Volume pane on or off.
   useEffect(() => {
@@ -400,6 +435,13 @@ export function CandleChart({
     zonesRef.current?.setZone(zone)
   }, [zone])
 
+  // The AI's plan starts at the newest candle, so it moves on when a new one opens.
+  const lastIndex = bars.length - 1
+  useEffect(() => {
+    planRef.current = plan
+    pathsRef.current?.setPlan(plan, lastIndex, roomForNames(containerRef.current))
+  }, [plan, lastIndex])
+
   const notes = markers.filter((m) => m.kind === 'note')
   const shown = hover?.bar ?? lastOhlc(bars)
   const decimals = tickSize && Number(tickSize) > 0 ? tickDecimals(tickSize) : 2
@@ -450,22 +492,88 @@ export function CandleChart({
   )
 }
 
+/**
+ * Joins a chart to a group. The chart the pointer is on (or that was touched last) leads.
+ *
+ * @param drawn the candles on the chart, newest last
+ * @param onUnpoint called when the group takes the crosshair away
+ * @returns a function that leaves the group; the chart itself may already be gone by then
+ */
+function followGroup(
+  sync: ChartSync,
+  chart: IChartApi,
+  candles: ISeriesApi<'Candlestick'>,
+  container: HTMLElement,
+  drawn: { readonly current: readonly Bar[] },
+  onUnpoint: () => void,
+): () => void {
+  const member: SyncedChart = {
+    count: () => candles.data().length,
+    range: () => chart.timeScale().getVisibleLogicalRange(),
+    setRange: (range) => chart.timeScale().setVisibleLogicalRange(range),
+    pointAt: (time) => {
+      const bar = time === null ? undefined : drawn.current.find((b) => b.time === time)
+      if (bar) {
+        chart.setCrosshairPosition(bar.close, t(bar.time), candles)
+      } else {
+        // The library sends no event for this, so the legend is put back by hand.
+        chart.clearCrosshairPosition()
+        onUnpoint()
+      }
+    },
+  }
+  const leaveGroup = sync.join(member)
+  const lead = () => sync.lead(member)
+  // A drag may leave the chart with the button held; it still leads until the button is released.
+  const release = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.buttons === 0) sync.release(member)
+  }
+  container.addEventListener('pointerenter', lead)
+  container.addEventListener('pointerdown', lead)
+  container.addEventListener('pointerleave', release)
+  chart.timeScale().subscribeVisibleLogicalRangeChange(() => sync.moved(member))
+  chart.subscribeCrosshairMove((p) =>
+    sync.point(member, p.point && typeof p.time === 'number' ? p.time : null),
+  )
+  return () => {
+    leaveGroup()
+    container.removeEventListener('pointerenter', lead)
+    container.removeEventListener('pointerdown', lead)
+    container.removeEventListener('pointerleave', release)
+  }
+}
+
 /** Whether the chart is wide enough to write the names of the price lines next to the candles. */
 function roomForNames(container: HTMLElement | null): boolean {
   return (container?.clientWidth ?? 0) >= NAMES_MIN_WIDTH
 }
 
+/** Empty candles to keep at the right edge for the names of the lines and the AI's plan. */
+function rightGap(container: HTMLElement | null, labelled: boolean, planned: boolean): number {
+  const names = roomForNames(container)
+  if (planned) {
+    return names ? RIGHT_GAP_WITH_PLAN : RIGHT_GAP_WITH_PLAN_ON_PHONE
+  }
+  return labelled && names ? RIGHT_GAP_WITH_LABELS : RIGHT_GAP
+}
+
 /**
  * The price range to show: the candles in view plus the trade's entry, stop and targets, so an open
  * trade is never cut off. A target far away does not squash the candles: the range stops growing at
- * {@link MAX_STRETCH} times theirs.
+ * {@link MAX_STRETCH} times theirs. Prices of the AI's plan count only when they fit inside that
+ * limit, because stretching towards one that stays out of view would gain nothing.
  */
 function rangeWithTrade(
   candles: { minValue: number; maxValue: number },
   levels: readonly ChartLevel[],
+  plan: ChartPlan | null,
 ): { minValue: number; maxValue: number } {
   const room = ((MAX_STRETCH - 1) * (candles.maxValue - candles.minValue)) / 2
-  const prices = levels.filter((l) => TRADE_LINES.has(l.kind)).map((l) => l.price)
+  const planned = [
+    ...(plan?.paths.flatMap((p) => p.points.map((point) => point.price)) ?? []),
+    ...(plan?.trade ? [plan.trade.trigger, plan.trade.stop, plan.trade.target] : []),
+  ].filter((p) => p >= candles.minValue - room && p <= candles.maxValue + room)
+  const prices = [...levels.filter((l) => TRADE_LINES.has(l.kind)).map((l) => l.price), ...planned]
   return {
     minValue: Math.max(candles.minValue - room, Math.min(candles.minValue, ...prices)),
     maxValue: Math.min(candles.maxValue + room, Math.max(candles.maxValue, ...prices)),

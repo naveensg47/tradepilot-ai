@@ -31,8 +31,8 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0124 |
-| Flyway migration | V70 |
+| ADR | 0127 |
+| Flyway migration | V71 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
@@ -40,18 +40,23 @@ when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` 
 migration fails on existing databases.
 
 _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
-0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work._
+0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work,
+0125 and V70 by Ask the AI, 0126 by the side-by-side charts._
 
 ## In progress
 
-Claude · claude/project-thread-j34xrk · Calmer, more consistent look; Home, Trades, chart and top bar · ADR-0123, no migration · frontend only · open (PR #261).
-Claude · claude/project-thread-gm6vti · Holiday guard, weekend gap prep, scalp to swing · ADR-0119, ADR-0120, ADR-0121, V69 · open (PR #258); contains #257, merge after it.
-Claude · claude/project-thread-kdufgl · AI judges support, resistance and fake breakouts; level calls scored · ADR-0122, prompt v16, no migration · open (PR #257).
+Claude · claude/project-thread-o5nc47 · Ask the AI about the plan on the chart · ADR-0125, V70 · open (PR #264).
+
+Claude · claude/project-thread-1has31 · Bitcoin and gold charts side by side · ADR-0126, no migration · frontend only · open (PR #263).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-22 | Claude | The AI's plan drawn on the chart (ADR-0124) | #262 |
+| 2026-12-22 | Claude | Calmer, more consistent look; numbers first (ADR-0123) | #261 |
+| 2026-12-22 | Claude | Holiday guard, weekend gap prep, scalp to swing (ADR-0119 to 0121, V69) | #258 |
+| 2026-12-22 | Claude | AI judges support, resistance and fake breakouts (ADR-0122, prompt v16) | #257 |
 | 2026-12-22 | Claude | Stops with room for a pullback and the costs, AI plan on code setups (ADR-0118, prompt v15) | #256 |
 | 2026-12-22 | Claude | Date filters on Trades, AI Insights, Autopilot and the Review desk (ADR-0117) | #255 |
 | 2026-12-21 | Claude | No time stops, one-sided trade map, scalps read on 5m/15m/1h (ADR-0116, V67) | #254 |
