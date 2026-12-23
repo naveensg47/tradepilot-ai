@@ -31,7 +31,8 @@ import org.springframework.stereotype.Service;
  *
  * <p>It also caps the risk: the account's risk per trade, a share of it for a weaker setup
  * (ADR-0064), and after a losing trade never more than that trade risked ("no size increase after a
- * loss"). There is no override parameter, on purpose.
+ * loss"). Safety modes take their share from the risk the signal asks for too, so they always
+ * shrink the trade (ADR-0127). There is no override parameter, on purpose.
  */
 @Service
 public class PreTradeGate {
@@ -159,7 +160,7 @@ public class PreTradeGate {
         DisciplineRules.allowedRisk(
             s,
             last.isEmpty() ? null : last.getFirst(),
-            request.requestedRiskPct(),
+            status.sizeCut().of(request.requestedRiskPct()),
             request.quality().riskShare());
     if (shared != null && !open.isEmpty()) {
       SharedRiskRule.Result capped =
@@ -183,7 +184,13 @@ public class PreTradeGate {
       risk = s.riskPct();
     }
 
-    PreTradeVerdict verdict = new PreTradeVerdict(vetoes.isEmpty(), status.state(), vetoes, risk);
+    PreTradeVerdict verdict =
+        new PreTradeVerdict(
+            vetoes.isEmpty(),
+            status.state(),
+            vetoes,
+            risk,
+            status.sizeCut().active() ? usualRisk(userId, status, request, open) : risk);
     if (verdict.allowed()) {
       log.info(
           "Pre-trade check PASSED for user {} {} {} (score {}, {}, risk {}%)",
@@ -202,6 +209,28 @@ public class PreTradeGate {
           vetoes.stream().map(v -> v.code().name()).toList());
     }
     return verdict;
+  }
+
+  /**
+   * The risk the trade would take with no safety mode on (ADR-0127), so the order can be sized as a
+   * share of its usual size. The after-loss cap is left out: the last trade may itself have been
+   * cut.
+   */
+  private BigDecimal usualRisk(
+      UUID userId, DisciplineStatus status, PreTradeRequest request, List<String> open) {
+    BigDecimal setting = status.sizeCut().usualRiskPct();
+    BigDecimal usual =
+        DisciplineRules.allowedRisk(
+            status.settings().with(DisciplineSetting.RISK_PCT, setting),
+            null,
+            request.requestedRiskPct(),
+            request.quality().riskShare());
+    if (shared == null || open.isEmpty()) {
+      return usual;
+    }
+    return shared
+        .cap(request.symbol(), request.direction(), usual, setting, ledger.openTrades(userId))
+        .riskPct();
   }
 
   /**
@@ -238,7 +267,7 @@ public class PreTradeGate {
         DisciplineRules.allowedRisk(
             s,
             last.isEmpty() ? null : last.getFirst(),
-            request.requestedRiskPct(),
+            status.sizeCut().of(request.requestedRiskPct()),
             request.quality().riskShare());
     if (shared != null) {
       // The trade's own row is already open on this market (one per market, V42): leave it out.

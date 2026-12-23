@@ -7,6 +7,7 @@ import ai.tradepilot.risk.discipline.DisciplineEngine;
 import ai.tradepilot.risk.discipline.DisciplineRepository;
 import ai.tradepilot.risk.discipline.KillSummary;
 import ai.tradepilot.risk.discipline.KillSwitch;
+import ai.tradepilot.signal.SignalSettings;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
@@ -38,6 +39,7 @@ public class AutopilotController {
   private final KillSwitch killSwitch;
   private final PreTradeCheckRepository checks;
   private final TradingAccountService accounts;
+  private final SignalSettings signals;
 
   /**
    * @param engine discipline state
@@ -45,18 +47,21 @@ public class AutopilotController {
    * @param killSwitch the panic button
    * @param checks pre-trade verdicts
    * @param accounts trading modes
+   * @param signals the risk each signal asks for
    */
   public AutopilotController(
       DisciplineEngine engine,
       DisciplineRepository discipline,
       KillSwitch killSwitch,
       PreTradeCheckRepository checks,
-      TradingAccountService accounts) {
+      TradingAccountService accounts,
+      SignalSettings signals) {
     this.engine = engine;
     this.discipline = discipline;
     this.killSwitch = killSwitch;
     this.checks = checks;
     this.accounts = accounts;
+    this.signals = signals;
   }
 
   /**
@@ -69,7 +74,10 @@ public class AutopilotController {
   public AutopilotStatusView status(Principal principal) {
     UUID user = Accounts.of(principal);
     return AutopilotStatusView.from(
-        engine.evaluate(user), discipline.recentEvents(user, EVENTS_SHOWN), accounts.modeOf(user));
+        engine.evaluate(user),
+        discipline.recentEvents(user, EVENTS_SHOWN),
+        accounts.modeOf(user),
+        signals.riskPct());
   }
 
   /**
@@ -99,7 +107,8 @@ public class AutopilotController {
       return AutopilotStatusView.from(
           killSwitch.requestResume(user),
           discipline.recentEvents(user, EVENTS_SHOWN),
-          accounts.modeOf(user));
+          accounts.modeOf(user),
+          signals.riskPct());
     } catch (IllegalStateException e) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
     }

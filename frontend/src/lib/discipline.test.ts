@@ -125,7 +125,7 @@ describe('goodDayLine', () => {
   it('says what changed once the day is protected', () => {
     const line = goodDayLine({ ...base, protectedNow: true, riskPct: 1.5 }, usd)
     expect(line?.protectedNow).toBe(true)
-    expect(line?.text).toMatch(/risk half \(1\.5% each\) until midnight/)
+    expect(line?.text).toMatch(/use a smaller size \(up to 1\.5% risk each\) until midnight/)
   })
 
   it('is hidden when off or on an older server', () => {
@@ -166,7 +166,9 @@ describe('recoveryLine (ADR-0110)', () => {
     )
     expect(line?.recovering).toBe(true)
     expect(line?.text).toContain('7.69% below its best ($10400.00)')
-    expect(line?.text).toContain('risk half (1.5% each) until it is back to $10000.00')
+    expect(line?.text).toContain(
+      'use a smaller size (up to 1.5% risk each) until it is back to $10000.00',
+    )
   })
 })
 
