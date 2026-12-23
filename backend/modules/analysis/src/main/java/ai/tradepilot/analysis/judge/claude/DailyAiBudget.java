@@ -36,6 +36,9 @@ public class DailyAiBudget {
   private static final Logger log = LoggerFactory.getLogger(DailyAiBudget.class);
   private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
 
+  /** How many calls the configured estimate counts as in the expected cost of a read. */
+  private static final int ESTIMATE_WEIGHT = 10;
+
   private final ClaudeSettings settings;
   private final StrongModelSettings strong;
   private final AiSpendHistory history;
@@ -205,7 +208,22 @@ public class DailyAiBudget {
         settings.maxDollarsPerDay(),
         spent.setScale(2, RoundingMode.HALF_UP),
         calls,
-        average.setScale(4, RoundingMode.HALF_UP));
+        average.setScale(4, RoundingMode.HALF_UP),
+        steadyReadCost().setScale(4, RoundingMode.HALF_UP));
+  }
+
+  /**
+   * Expected cost of an ordinary read: the usual model's average today, blended with the configured
+   * estimate as if {@value #ESTIMATE_WEIGHT} calls had cost that, so one dear first call (it writes
+   * the prompt cache) does not slow the whole day down (ADR-0128).
+   */
+  private BigDecimal steadyReadCost() {
+    BigDecimal weight = BigDecimal.valueOf(ESTIMATE_WEIGHT);
+    return settings
+        .estimatedDollarsPerCall()
+        .multiply(weight)
+        .add(spent.subtract(strongSpent))
+        .divide(weight.add(BigDecimal.valueOf(calls - strongCalls)), MathContext.DECIMAL64);
   }
 
   /** Why a call of the given expected cost may not go ahead, if it may not. */

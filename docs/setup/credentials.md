@@ -133,8 +133,9 @@ paid API key from the **Claude Console**, which is separate from a claude.ai sub
    email as claude.ai, but billing is separate).
 2. **Add credits:** Settings › Billing › add a small prepaid amount (for example 10 USD). Calls
    fail with a billing error until there is credit.
-3. **Cap the spend:** Settings › Limits › set a monthly spend limit (for example 20 USD). This is
-   a second guard next to the app's own `max-calls-per-day: 60`.
+3. **Cap the spend:** Settings › Limits › set a monthly spend limit. The app may use up to
+   10 USD a day, so about 220 USD a month with 22 trading days; a lower limit here stops the AI when
+   it is reached. This is a second guard next to the app's own daily cap.
 4. **Create the key:** Settings › API Keys › Create Key, name it `tradepilot-local`. Copy it now:
    it is shown only once. It starts with `sk-ant-`.
 5. Put it in the root `.env`:
@@ -147,9 +148,11 @@ paid API key from the **Claude Console**, which is separate from a claude.ai sub
    instead of the `ANTHROPIC_API_KEY is not set` warning. After the next hourly candle close,
    `GET /api/v1/insights/decisions` shows decisions with `judgement` filled in.
 
-**What it costs (default settings):** about 2,000 input and up to 1,000 output tokens per call,
-roughly 2 cents with Claude Opus 5.5. Two instruments on 1h candles make at most 48 calls a day
-(chaotic hours make none), so at most about 1 USD a day. Check usage under Console › Usage.
+**What it costs (default settings):** about 5 cents for an ordinary market read with Claude Opus 5.5
+and more for one by the stronger model at key moments. A full day with the computer awake costs
+about 9 to 11 USD without a cap; the app stops at 10 USD a day and spaces its reads out to last
+until 00:00 UTC (ADR-0128). For another limit put `TRADEPILOT_AI_DOLLARS_PER_DAY=8` (or any number)
+in the root `.env` and restart. Check usage under Console › Usage.
 
 **Troubleshooting:** `AI_AUTH_FAILED` = wrong or revoked key; `AI_ERROR ... 400` with a billing
 message = no credit; `AI_RATE_LIMITED` = new accounts have low rate limits, it recovers by

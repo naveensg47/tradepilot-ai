@@ -168,10 +168,11 @@ tradepilot:
       timeout: 90s
       # Cost guard (ADR-0025): at most this many US dollars of Claude per UTC day, priced from the
       # tokens on each answer. Prices are claude-opus-5-5's; change them with the model.
-      max-dollars-per-day: 5
+      # $10 since ADR-0128 (Naveen, 2026-12-23: raise it if needed): a full day costs $9-11.
+      max-dollars-per-day: ${TRADEPILOT_AI_DOLLARS_PER_DAY:10}
       input-dollars-per-million: 4
       output-dollars-per-million: 20
-      estimated-dollars-per-call: 0.04
+      estimated-dollars-per-call: 0.05
       # Backstop against a runaway loop; the dollar cap is the real limit.
       max-calls-per-day: 300
       # Prompt caching (ADR-0059): the fixed instructions are cached for an hour on the model above,
@@ -182,9 +183,11 @@ tradepilot:
         enabled: true
         one-hour: true
         read-multiple: 0.05
+        # The stronger model's cache-read share (claude-fable-5-2: $0.20 of $8). 0 = not cached.
+        strong-read-multiple: 0.025
       # Stronger model for key moments (ADR-0045): a read within 30 minutes of a high-impact news
       # event, on a breakout setup or after a candle 1.5 average ranges tall goes to this model.
-      # It may use at most 40% of the daily dollar cap; routine reads stay on the model above.
+      # It may use at most 20% ($2) of the daily dollar cap; routine reads stay on the model above.
       # Prices are claude-fable-5-2's; change them with the model.
       strong:
         enabled: true
@@ -195,7 +198,7 @@ tradepilot:
         input-dollars-per-million: 8
         output-dollars-per-million: 40
         estimated-dollars-per-call: 0.15
-        max-share: 0.4
+        max-share: 0.2
         news-window: 30m
         big-candle-atr: 1.5
     regime:
@@ -213,7 +216,7 @@ tradepilot:
     max-leverage: 5
     # Trading styles (ADR-0029), chosen per instrument in Settings > Signals. Each style sets the
     # candle size and the stop/target rules; risk limits are the same for all. Code looks for a
-    # setup first and only then asks the AI, so 5-minute candles still fit the $5 daily AI budget.
+    # setup first and only then asks the AI, so 5-minute candles still fit the daily AI budget.
     styles:
       default-style: SCALP
       profiles:
@@ -298,7 +301,7 @@ tradepilot:
       habits-every: 6h
       score-days: 7
     # "Ask the AI" on the chart (ADR-0125). Questions may cost at most this much per UTC day, inside
-    # the $5 daily AI cap, so the market reads keep the rest. Earlier questions of the last hour are
+    # the daily AI cap, so the market reads keep the rest. Earlier questions of the last hour are
     # sent along, so a follow-up makes sense.
     ask:
       enabled: ${TRADEPILOT_ASK_AI:true}
@@ -334,11 +337,11 @@ tradepilot:
     # to four ready trades that code enters the moment the live price reaches their trigger
     # (ADR-0061: they persist across reads; the AI cancels by number). Reads run every 10 min in the
     # London and New York opens (fast-windows), every 15 min otherwise, and at once after a candle
-    # big-candle-atr average ranges tall; within budget-share of the $5 daily AI budget.
+    # big-candle-atr average ranges tall; within budget-share of the daily AI budget.
     # Bitcoin too (ADR-0053): its code setups failed reward-to-risk 43 times in three days, so the
     # AI reads it itself, but hourly (every-by-symbol) and outside the fast windows, so gold keeps
-    # its 5-minute reads in the opens. Reads outside the opens keep open-reserve-dollars back for
-    # each open still ahead today, so the $5 budget is not gone before New York opens.
+    # its faster reads in the opens. When the money left cannot keep this pace up until 00:00 UTC,
+    # the reads come further apart (quiet hours first) instead of stopping (ADR-0128).
     # Trade types (ADR-0114): on its own read the AI picks scalp (5m), intraday (15m) or swing (1h)
     # for every trade; each is checked against its own chart's candle range (the style profiles
     # above) and managed on that chart. Off: every trade follows the instrument's style.
@@ -350,7 +353,6 @@ tradepilot:
       symbols: [XAUTUSD, BTCUSD]
       every-by-symbol:
         BTCUSD: 1h
-      open-reserve-dollars: 1
       every: 15m
       fast-every: 10m
       fast-windows:

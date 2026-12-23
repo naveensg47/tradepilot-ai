@@ -129,6 +129,20 @@ class DailyAiBudgetTest {
     assertThat(budget.tryReserve()).isEmpty();
   }
 
+  @Test
+  void theExpectedReadCostIgnoresTheStrongerModelAndOneDearFirstCall() {
+    DailyAiBudget budget = strongBudget(since -> AiUsage.NONE);
+    BigDecimal before = budget.status().readCost();
+    assertThat(budget.tryReserveStrong()).isTrue();
+    budget.settle(new AiCallInfo("claude-fable-5-2", 14_000, 3_000, 9000), true);
+    assertThat(budget.status().readCost()).isEqualByComparingTo(before);
+
+    // One usual call at $0.12 (it wrote the cache) moves the estimate by an eleventh of the gap.
+    assertThat(budget.tryReserve()).isEmpty();
+    budget.settle(new AiCallInfo("claude-opus-5-5", 25_000, 1_000, 9000));
+    assertThat(budget.status().readCost()).isLessThan(before.add(new BigDecimal("0.01")));
+  }
+
   private DailyAiBudget strongBudget(AiSpendHistory history) {
     ClaudeSettings settings =
         new ClaudeSettings(

@@ -17,12 +17,37 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param oneHour {@code true} for the 1-hour cache life, {@code false} for 5 minutes
  * @param readMultiple price of a cached token as a share of the input price (0.05 on {@code
  *     claude-opus-5-5}; change it with the model)
+ * @param strongReadMultiple the same share for the stronger model (0.025 on {@code
+ *     claude-fable-5-2}); 0 leaves that model uncached
  */
 @ConfigurationProperties("tradepilot.analysis.ai.cache")
 public record PromptCacheSettings(
     @DefaultValue("true") boolean enabled,
     @DefaultValue("true") boolean oneHour,
-    @DefaultValue("0.05") BigDecimal readMultiple) {
+    @DefaultValue("0.05") BigDecimal readMultiple,
+    @DefaultValue("0.025") BigDecimal strongReadMultiple) {
+
+  /** Rejects a price share outside 0 to 1. */
+  public PromptCacheSettings {
+    if (strongReadMultiple == null
+        || strongReadMultiple.signum() < 0
+        || strongReadMultiple.compareTo(BigDecimal.ONE) > 0) {
+      throw new IllegalArgumentException("ai.cache.strong-read-multiple must be between 0 and 1");
+    }
+  }
+
+  /**
+   * The same cache at the stronger model's prices (ADR-0128).
+   *
+   * @return the settings; off when {@link #strongReadMultiple()} is 0
+   */
+  public PromptCacheSettings forStrongModel() {
+    return new PromptCacheSettings(
+        enabled && strongReadMultiple.signum() > 0,
+        oneHour,
+        strongReadMultiple,
+        strongReadMultiple);
+  }
 
   /**
    * Price of writing a token to the cache as a share of the input price: 2 for 1 hour, 1.25 for 5
@@ -32,9 +57,9 @@ public record PromptCacheSettings(
     return oneHour ? new BigDecimal("2") : new BigDecimal("1.25");
   }
 
-  /** Caching off; for tests and the stronger model. */
+  /** Caching off, for tests. */
   public static PromptCacheSettings off() {
-    return new PromptCacheSettings(false, true, new BigDecimal("0.05"));
+    return new PromptCacheSettings(false, true, new BigDecimal("0.05"), BigDecimal.ZERO);
   }
 
   /**
