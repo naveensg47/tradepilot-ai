@@ -45,7 +45,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-fhm8kb · Safety modes cut the trade itself · ADR-0127, no migration · open.
+Claude · claude/project-thread-fhm8kb · Safety modes cut the trade itself · ADR-0127, no migration · open (PR #265).
 
 ## Done (newest first)
 
