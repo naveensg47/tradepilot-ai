@@ -311,12 +311,21 @@ public class DisciplineEngine {
     }
 
     // Recovery mode (ADR-0110) and a good day kept trading (ADR-0072) each halve the risk; both
-    // come
-    // after the sleep overlay, so the safer limits stack rather than replace each other.
+    // come after the sleep overlay, so the safer limits stack rather than replace each other.
     DisciplineSettings inForce = drawdown.recovering() ? DisciplineRules.halfSize(s) : s;
-    inForce = goodDay && !goodDayStop ? DisciplineRules.halfSize(inForce) : inForce;
+    boolean goodDayHalf = goodDay && !goodDayStop;
+    inForce = goodDayHalf ? DisciplineRules.halfSize(inForce) : inForce;
     HolidayStatus holiday = quiet == null ? null : quiet.holidayAt(now).orElse(null);
-    inForce = holiday != null && holiday.halfSize() ? DisciplineRules.halfSize(inForce) : inForce;
+    boolean holidayHalf = holiday != null && holiday.halfSize();
+    inForce = holidayHalf ? DisciplineRules.halfSize(inForce) : inForce;
+    // The same halves as a share, so they also shrink trades that risk less than the setting
+    // (ADR-0127).
+    int halvings =
+        (asleep.asleep() ? 1 : 0)
+            + (drawdown.recovering() ? 1 : 0)
+            + (goodDayHalf ? 1 : 0)
+            + (holidayHalf ? 1 : 0);
+    SizeCut sizeCut = SizeCut.halvedBy(halvings, profile.settings().riskPct());
     DisciplineState state =
         reasons.isEmpty() ? DisciplineState.ACTIVE : reasons.keySet().iterator().next();
     List<String> texts = new ArrayList<>();
@@ -349,7 +358,8 @@ public class DisciplineEngine {
         asleep,
         new DisciplineStatus.GoodDay(goodDayTarget, goodDay, s.goodDayStops()),
         drawdown,
-        holiday);
+        holiday,
+        sizeCut);
   }
 
   /**
@@ -433,10 +443,8 @@ public class DisciplineEngine {
     }
     Instant now = clock.instant();
     String detail =
-        "Today's gain passed %s: the rest of the day's trades risk half as much (%s%% each)."
-            .formatted(
-                money(status.goodDay().target()),
-                status.settings().riskPct().stripTrailingZeros().toPlainString());
+        "Today's gain passed %s: the rest of the day's trades risk half as much."
+            .formatted(money(status.goodDay().target()));
     if (!repository.appendOnceSince(
         event(user, DisciplineEventType.GOOD_DAY_PROTECTED, "GOOD_DAY", detail, now),
         status.lastReset())) {

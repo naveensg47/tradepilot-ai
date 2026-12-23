@@ -180,6 +180,44 @@ class PreTradeGateTest extends DisciplineFixture {
     assertThat(repository.find(USER).orElseThrow().settings().riskPct()).isEqualByComparingTo("3");
   }
 
+  /** ADR-0127: with a 30% setting, half of it (15%) is still far above what a signal asks for. */
+  @Test
+  void safetyModesShrinkTheTradeWhateverTheRiskSetting() {
+    repository.loadOrCreate(USER, DisciplineSettings.defaults(), NOW);
+    repository.updateSetting(USER, DisciplineSetting.RISK_PCT, new BigDecimal("30"), NOW);
+    PreTradeVerdict usual = gate.check(USER, sharedRequest("0.5"));
+    assertThat(usual.allowedRiskPct()).isEqualByComparingTo("1.5");
+    assertThat(usual.usualRiskPct()).isEqualByComparingTo("1.5");
+
+    ledger.close("200", NOW.minusSeconds(5)); // a good day: half size
+    PreTradeVerdict goodDay = gate.check(USER, sharedRequest("0.5"));
+    assertThat(goodDay.allowed()).isTrue();
+    assertThat(goodDay.allowedRiskPct()).isEqualByComparingTo("0.75");
+    assertThat(goodDay.usualRiskPct()).isEqualByComparingTo("1.5");
+    assertThat(gate.fence(USER, sharedRequest("0.5"), goodDay.allowedRiskPct())).isEmpty();
+    // An approval made just before the mode came on is stale.
+    assertThat(gate.fence(USER, sharedRequest("0.5"), usual.allowedRiskPct())).isPresent();
+    assertThat(repository.find(USER).orElseThrow().settings().riskPct()).isEqualByComparingTo("30");
+  }
+
+  /** ADR-0127: Recovery mode and a good day together make a quarter of the usual size. */
+  @Test
+  void recoveryModeAndAGoodDayTogetherAreAQuarter() {
+    repository.loadOrCreate(USER, DisciplineSettings.defaults(), NOW);
+    repository.updateSetting(USER, DisciplineSetting.RISK_PCT, new BigDecimal("30"), NOW);
+    ledger.close("400", NOW.minus(Duration.ofDays(3)));
+    ledger.close("-1200", NOW.minus(Duration.ofDays(2)));
+    assertThat(gate.check(USER, sharedRequest("1")).usualRiskPct()).isEqualByComparingTo("3");
+    ledger.close("200", NOW.minus(Duration.ofHours(1)));
+
+    PreTradeVerdict v = gate.check(USER, sharedRequest("1"));
+
+    assertThat(v.allowedRiskPct()).isEqualByComparingTo("0.75");
+    assertThat(v.usualRiskPct()).isEqualByComparingTo("3");
+    assertThat(engine.evaluate(USER).tradeRiskPct(new BigDecimal("3")))
+        .isEqualByComparingTo("0.75");
+  }
+
   @Test
   void bankedGainDoesNotOverrideSharedCapOrDailyLoss() {
     var capped =

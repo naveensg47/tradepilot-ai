@@ -255,6 +255,7 @@ public class PreTradeCheckRunner {
           stored.get(),
           account.userId(),
           risk,
+          v.usualRiskPct(),
           account.settings().maxLeverage(),
           () -> gate.fence(account.userId(), request, risk));
     }

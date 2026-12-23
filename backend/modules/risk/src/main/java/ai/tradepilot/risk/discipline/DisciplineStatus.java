@@ -27,6 +27,7 @@ import java.util.List;
  * @param drawdown where the balance stands against its best, and whether Recovery mode halves the
  *     risk (ADR-0110)
  * @param holiday the market holiday running now and what it changes (ADR-0119), or {@code null}
+ * @param sizeCut how much the safety modes shrink new trades now (ADR-0127)
  */
 public record DisciplineStatus(
     DisciplineState state,
@@ -42,13 +43,28 @@ public record DisciplineStatus(
     SleepStatus sleep,
     GoodDay goodDay,
     DrawdownBrake.Drawdown drawdown,
-    HolidayStatus holiday) {
+    HolidayStatus holiday,
+    SizeCut sizeCut) {
 
-  /** Copies the reasons; an absent good-day or drawdown view means the rule is off. */
+  /** Copies the reasons; an absent good-day, drawdown or size-cut view means the rule is off. */
   public DisciplineStatus {
     reasons = List.copyOf(reasons);
     goodDay = goodDay == null ? GoodDay.OFF : goodDay;
     drawdown = drawdown == null ? DrawdownBrake.Drawdown.OFF : drawdown;
+    if (sizeCut == null && settings != null) {
+      sizeCut = new SizeCut(BigDecimal.ONE, settings.riskPct());
+    }
+  }
+
+  /**
+   * The most a new trade can really risk now: the lower of the limit in force and what signals ask
+   * for, after the safety modes' cut (ADR-0127).
+   *
+   * @param requested risk signals ask for, percent of equity
+   * @return percent of equity, or {@code null} without settings
+   */
+  public BigDecimal tradeRiskPct(BigDecimal requested) {
+    return settings == null ? null : settings.riskPct().min(sizeCut.of(requested));
   }
 
   /**
@@ -94,6 +110,7 @@ public record DisciplineStatus(
         sleep,
         goodDay,
         DrawdownBrake.Drawdown.OFF,
+        null,
         null);
   }
 
@@ -138,6 +155,7 @@ public record DisciplineStatus(
         sleep,
         GoodDay.OFF,
         DrawdownBrake.Drawdown.OFF,
+        null,
         null);
   }
 

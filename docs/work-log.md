@@ -32,6 +32,7 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 | Item | Next free |
 | --- | --- |
 | ADR | 0129 |
+| ADR | 0128 |
 | Flyway migration | V71 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
@@ -46,6 +47,11 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 ## In progress
 
 Claude · claude/project-thread-wpep1y · The AI's reads last all day; daily AI cap $10 · ADR-0128, no migration · backend only · open (PR #266).
+0125 and V70 by Ask the AI, 0126 by the side-by-side charts, 0127 by the safety-mode size cut._
+
+## In progress
+
+Claude · claude/project-thread-fhm8kb · Safety modes cut the trade itself · ADR-0127, no migration · open (PR #265).
 
 ## Done (newest first)
 

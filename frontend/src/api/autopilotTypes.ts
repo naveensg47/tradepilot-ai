@@ -95,7 +95,7 @@ export interface RecoveryStatus {
   fallPct: number | null
   /** Balance at which Recovery mode ends; null when not recovering. */
   recoverAt: number | null
-  /** Risk per trade in force now, percent of balance. */
+  /** The most a new trade risks now, percent of balance. */
   riskPct: number | null
 }
 
@@ -109,7 +109,7 @@ export interface GoodDayStatus {
   protectedNow: boolean
   /** What protection does. */
   action: 'HALF_SIZE' | 'STOP'
-  /** Risk per trade in force now, percent of balance. */
+  /** The most a new trade risks now, percent of balance. */
   riskPct: number | null
 }
 
