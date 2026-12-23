@@ -1011,6 +1011,7 @@ class TradeManagerTest {
     when(state.active()).thenReturn(true);
     when(state.state()).thenReturn(DisciplineState.ACTIVE);
     when(state.settings()).thenReturn(DisciplineSettings.defaults());
+    when(state.sizeCut()).thenReturn(new SizeCut(BigDecimal.ONE, new BigDecimal("3")));
     var watchdog = mock(LatencyWatchdog.class);
     when(watchdog.lastTickAge("BTCUSD")).thenReturn(Duration.ZERO);
     var gate =

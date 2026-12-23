@@ -35,6 +35,41 @@ class PositionSizerTest {
     assertThat(size.leverage()).isLessThanOrEqualTo(bd("5"));
   }
 
+  /** ADR-0127: the cut also reaches a trade whose usual size is set by the leverage cap. */
+  @Test
+  void aSafetyCutHalvesTheContractsEvenWhenLeverageSetTheSize() {
+    PositionSizer.CutSize halved = cut("95990", "10000", "0.25");
+
+    assertThat(halved.usual().contracts()).isEqualTo(520);
+    assertThat(halved.traded().contracts()).isEqualTo(260);
+    assertThat(halved.traded().riskAmount()).isEqualByComparingTo("2.60");
+  }
+
+  /** ADR-0127: on a small account the cut stops at one contract instead of blocking the trade. */
+  @Test
+  void aSafetyCutNeverGoesBelowOneContractOrAddsOne() {
+    // 175 x 0.5% = 0.875; 0.5 risk per contract: usually one contract, and the cut keeps it.
+    assertThat(cut("95500", "175", "0.125").traded().contracts()).isEqualTo(1);
+    // Usually too small to trade: still not traded.
+    assertThat(cut("95500", "50", "0.25").traded().contracts()).isZero();
+    // No cut: the usual size.
+    assertThat(cut("95500", "10000", "0.5").traded().contracts()).isEqualTo(100);
+  }
+
+  /** Sizes an entry at 96,000 whose usual risk is 0.5%, cut to the given risk. */
+  private PositionSizer.CutSize cut(String stop, String equity, String riskPct) {
+    return sizer.sizeWithCut(
+        bd("96000"),
+        bd(stop),
+        bd("0.001"),
+        bd(equity),
+        bd(riskPct),
+        bd("0.5"),
+        bd("5"),
+        bd(equity),
+        null);
+  }
+
   @Test
   void tooWideAStopGivesZeroContracts() {
     PositionSize size =
