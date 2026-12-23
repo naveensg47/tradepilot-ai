@@ -243,7 +243,7 @@ export function goodDayLine(
           protectedNow: true,
         }
       : {
-          text: `Good day protected: up ${target}+ today, so trades risk half (${g.riskPct ?? '?'}% each) until midnight.`,
+          text: `Good day protected: up ${target}+ today, so trades use a smaller size (up to ${g.riskPct ?? '?'}% risk each) until midnight.`,
           protectedNow: true,
         }
   }
@@ -273,7 +273,7 @@ export function recoveryLine(
   }
   if (r.recovering && r.recoverAt != null && r.peak != null) {
     return {
-      text: `Recovery mode: the balance is ${r.fallPct ?? '?'}% below its best (${formatUsd(r.peak)}), so trades risk half (${r.riskPct ?? '?'}% each) until it is back to ${formatUsd(r.recoverAt)}.`,
+      text: `Recovery mode: the balance is ${r.fallPct ?? '?'}% below its best (${formatUsd(r.peak)}), so trades use a smaller size (up to ${r.riskPct ?? '?'}% risk each) until it is back to ${formatUsd(r.recoverAt)}.`,
       recovering: true,
     }
   }
