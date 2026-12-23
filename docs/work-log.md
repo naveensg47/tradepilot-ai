@@ -293,4 +293,4 @@ ChatGPT · chore/opportunity-validation · cost feasibility, AI effectiveness an
 
 ## In progress · Insights terminal
 
-ChatGPT · frontend/decision-audit · P2 terminal and paired replay · ADR 0124 reserved by backend/decision-audit, no migration · in progress.
+ChatGPT · frontend/decision-audit · P2 terminal and paired replay · ADR 0127 reserved by backend/decision-audit, no migration · in progress.

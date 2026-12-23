@@ -1,3 +1,4 @@
+import { DecisionAudit } from '../components/DecisionAudit'
 import { WorkspaceTitle, DeskLink, MixBar } from '../components/Workspace'
 import { useQuery } from '@tanstack/react-query'
 import { Suspense, useState } from 'react'
@@ -95,6 +96,7 @@ export function InsightsPage() {
         <DeskLink to="/review/missed">Missed opportunities</DeskLink>
         <DeskLink to="/review/decisions">Evidence</DeskLink>
       </WorkspaceTitle>
+      <DecisionAudit />
       <DateFilterBar label="Read dates" state={dates} />
       {dates.active && list.length >= MOST_READS && (
         <p className="text-xs text-amber-300">
