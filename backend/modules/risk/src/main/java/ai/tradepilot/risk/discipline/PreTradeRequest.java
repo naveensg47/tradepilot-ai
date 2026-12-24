@@ -17,6 +17,8 @@ import java.util.Objects;
  * @param requestedRiskPct risk the plan was sized for, in percent of equity
  * @param quality the setup's grade and its share of the per-trade risk (ADR-0064); {@link
  *     SetupQuality#UNGRADED} (usual size, grade UNGRADED) when not graded
+ * @param fixedRule whether a fixed rule made the trade, not the AI (ADR-0130): it has no signal
+ *     score, so the minimum score does not apply; every other check does
  */
 public record PreTradeRequest(
     String symbol,
@@ -24,7 +26,8 @@ public record PreTradeRequest(
     Integer checklistScore,
     Instant candleCloseTime,
     BigDecimal requestedRiskPct,
-    SetupQuality quality) {
+    SetupQuality quality,
+    boolean fixedRule) {
 
   /** Requires every field but the score; an absent quality means full size. */
   public PreTradeRequest {
@@ -33,6 +36,26 @@ public record PreTradeRequest(
     Objects.requireNonNull(candleCloseTime, "candleCloseTime");
     Objects.requireNonNull(requestedRiskPct, "requestedRiskPct");
     quality = quality == null ? SetupQuality.UNGRADED : quality;
+  }
+
+  /**
+   * A request for a trade the AI made or agreed to.
+   *
+   * @param symbol instrument
+   * @param direction long or short
+   * @param checklistScore the signal's checklist score, or {@code null}
+   * @param candleCloseTime close of the candle the decision was made on
+   * @param requestedRiskPct risk the plan was sized for, in percent of equity
+   * @param quality the setup's grade, or {@code null}
+   */
+  public PreTradeRequest(
+      String symbol,
+      Direction direction,
+      Integer checklistScore,
+      Instant candleCloseTime,
+      BigDecimal requestedRiskPct,
+      SetupQuality quality) {
+    this(symbol, direction, checklistScore, candleCloseTime, requestedRiskPct, quality, false);
   }
 
   /**

@@ -1,0 +1,131 @@
+package ai.tradepilot.signal.multiday;
+
+import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.signal.levels.TradeLevels;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * The multi-day rule itself, without any I/O (ADR-0130): join an hourly close beyond the last days'
+ * high or low, with a stop a few day ranges away and a target at a share of that distance.
+ *
+ * <p>It must stay the same as the rule tested on past prices, or its results cannot be compared.
+ */
+final class MultiDayRule {
+
+  /** Decimals kept in the average day range. */
+  private static final int RANGE_SCALE = 4;
+
+  private MultiDayRule() {}
+
+  /**
+   * The prices that would start a trade.
+   *
+   * @param high highest high of the hours before the newest candle; a close above it buys
+   * @param low lowest low of the same hours; a close below it sells
+   */
+  record Range(BigDecimal high, BigDecimal low) {}
+
+  /**
+   * The range of the last {@code lookbackHours} candles.
+   *
+   * @param candles 1 hour candles, oldest first
+   * @param settings the rule's numbers
+   * @return the range, or empty with too few candles
+   */
+  static Optional<Range> range(List<Candle> candles, MultiDaySettings settings) {
+    int size = candles.size();
+    if (size < settings.lookbackHours()) {
+      return Optional.empty();
+    }
+    List<Candle> last = candles.subList(size - settings.lookbackHours(), size);
+    return Optional.of(new Range(highest(last), lowest(last)));
+  }
+
+  /**
+   * Which way the newest candle breaks out: it must close beyond the range of the candles before
+   * it. Touching the edge is not enough.
+   *
+   * @param candles 1 hour candles, oldest first; the last one just closed
+   * @param settings the rule's numbers
+   * @return the direction to trade, or empty when there is no breakout or too little history
+   */
+  static Optional<Direction> breakout(List<Candle> candles, MultiDaySettings settings) {
+    if (candles.size() < settings.candlesNeeded()) {
+      return Optional.empty();
+    }
+    BigDecimal close = candles.getLast().close();
+    return range(candles.subList(0, candles.size() - 1), settings)
+        .map(r ->
+            close.compareTo(r.high()) > 0
+                ? Direction.LONG
+                : close.compareTo(r.low()) < 0 ? Direction.SHORT : null);
+  }
+
+  /**
+   * How far the price usually travels in a day: high minus low of every 24 hour window ending in
+   * the last {@code rangeDays} days, averaged.
+   *
+   * @param candles at least {@link MultiDaySettings#candlesNeeded()} 1 hour candles, oldest first
+   * @param settings the rule's numbers
+   * @return the average day range in points
+   */
+  static BigDecimal dayRange(List<Candle> candles, MultiDaySettings settings) {
+    int windows = settings.rangeDays() * MultiDaySettings.DAY;
+    BigDecimal sum = BigDecimal.ZERO;
+    for (int end = candles.size() - windows; end < candles.size(); end++) {
+      List<Candle> day = candles.subList(end - MultiDaySettings.DAY + 1, end + 1);
+      sum = sum.add(highest(day)).subtract(lowest(day));
+    }
+    return sum.divide(BigDecimal.valueOf(windows), RANGE_SCALE, RoundingMode.HALF_UP);
+  }
+
+  /**
+   * Entry, stop and target of a trade. The rule has one target, so all three are the same.
+   *
+   * @param direction the way it broke out
+   * @param entry the breakout candle's close
+   * @param dayRange the average day range
+   * @param tick the instrument's tick size
+   * @param settings the rule's numbers
+   * @return the levels, rounded to the tick
+   */
+  static TradeLevels levels(
+      Direction direction,
+      BigDecimal entry,
+      BigDecimal dayRange,
+      BigDecimal tick,
+      MultiDaySettings settings) {
+    BigDecimal sign = BigDecimal.valueOf(direction.sign());
+    BigDecimal risk = toTick(dayRange.multiply(settings.stopRanges()), tick);
+    BigDecimal reward = toTick(risk.multiply(settings.targetShare()), tick);
+    BigDecimal target = entry.add(reward.multiply(sign));
+    return new TradeLevels(
+        entry,
+        entry.subtract(risk.multiply(sign)),
+        target,
+        target,
+        target,
+        risk,
+        reward.divide(risk, 2, RoundingMode.HALF_UP),
+        null);
+  }
+
+  /** Rounds a distance to whole ticks. */
+  private static BigDecimal toTick(BigDecimal value, BigDecimal tick) {
+    return value.divide(tick, 0, RoundingMode.HALF_UP).multiply(tick);
+  }
+
+  /** Highest high of the candles. */
+  private static BigDecimal highest(List<Candle> candles) {
+    return candles.stream().map(Candle::high).reduce(BigDecimal::max).orElseThrow();
+  }
+
+  /** Lowest low of the candles. */
+  private static BigDecimal lowest(List<Candle> candles) {
+    return candles.stream().map(Candle::low).reduce(BigDecimal::min).orElseThrow();
+  }
+}

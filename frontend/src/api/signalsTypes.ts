@@ -1,4 +1,5 @@
 import type { BigPictureTrend } from './insightsTypes'
+import type { StrategyBasis } from './strategyTypes'
 
 /** Candle sizes signals and the target check can use (ADR-0025, ADR-0029). */
 export type SignalTimeframe = '5m' | '15m' | '1h' | '4h'
@@ -81,6 +82,8 @@ export interface LiveAnalysis {
   aiUnavailable: string | null
   /** The 1 hour and 4 hour trends (ADR-0033); null when they could not be read. */
   bigPicture?: BigPictureReading | null
+  /** The strategy behind the plan (ADR-0129); null when there is no plan. */
+  strategy?: Pick<StrategyBasis, 'name' | 'meaning'> | null
 }
 
 /** One bigger candle size's trend, read from EMA 20 and EMA 50 (ADR-0033). */

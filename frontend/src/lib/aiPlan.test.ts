@@ -91,5 +91,19 @@ describe('sentences', () => {
       'Price has reached 3640: turns back, then down 20 points to 3620.',
     )
     expect(tradeSentence(trade())).toBe('Waiting to sell at 3640. Target 3630, stop 3646.')
+    expect(
+      tradeSentence(
+        trade({
+          strategy: {
+            code: 'BREAK_RETEST',
+            name: 'Break and retest',
+            meaning: '',
+            origin: 'AI_PLAN',
+            originText: '',
+            reason: null,
+          },
+        }),
+      ),
+    ).toBe('Waiting to sell at 3640. Target 3630, stop 3646. Strategy: Break and retest.')
   })
 })

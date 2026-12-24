@@ -74,6 +74,12 @@ function AnalysisCard({
       <p className={`rounded-lg border px-3 py-2 font-medium ${VERDICT_STYLE[a.verdict]}`}>
         {analysisHeadline(a)}
       </p>
+      {a.strategy && (
+        <p className="text-slate-400">
+          Strategy: <span className="font-medium text-slate-100">{a.strategy.name}</span>.{' '}
+          {a.strategy.meaning}
+        </p>
+      )}
       <p className="text-slate-200">{a.reason}</p>
       {a.bigPicture && (
         <p className="flex flex-wrap items-center gap-2 text-xs text-slate-400">

@@ -6,6 +6,7 @@
 
 import type { SetupGrade } from '../lib/setupGrade'
 import type { Venue } from './venueApi'
+import type { StrategyBasis } from './strategyTypes'
 
 /** Discipline state of the account (HLD "Discipline states"). Only ACTIVE opens new trades. */
 export type DisciplineState =
@@ -178,6 +179,8 @@ export interface PreTradeCheck {
   mode: TradingMode
   /** A_PLUS or STANDARD (ADR-0064); the size used is riskPct. Absent on older checks and when grading was off. */
   setupGrade?: SetupGrade | null
+  /** The strategy it is based on and why (ADR-0129); absent from older servers and when unknown. */
+  strategy?: StrategyBasis | null
 }
 
 /** One discipline limit (GET /api/v1/discipline). Numbers are decimal strings. */
@@ -260,9 +263,9 @@ export type ManagementStage = 'INITIAL' | 'BREAK_EVEN' | 'SECURED' | 'TRAILING' 
  * Which exits the trade manager follows (ADR-0031): STANDARD for the trading style's own trades;
  * FIXED or FIXED_BREAK_EVEN for an adopted strategy's trade, whose stop and target stay as placed
  * and which closes at its time limit (FIXED_BREAK_EVEN also moves the stop to the entry once, at
- * target1).
+ * target1); MULTI_DAY for a multi-day breakout, which only its stop or target ends (ADR-0130).
  */
-export type ExitPlan = 'STANDARD' | 'FIXED' | 'FIXED_BREAK_EVEN'
+export type ExitPlan = 'STANDARD' | 'FIXED' | 'FIXED_BREAK_EVEN' | 'MULTI_DAY'
 
 /** The trade manager's plan for an open trade. Prices are decimal strings. */
 export interface TradePlan {
@@ -334,6 +337,8 @@ export interface Trade {
   target1?: string | null
   target2?: string | null
   target3?: string | null
+  /** The strategy it is based on and why (ADR-0129); absent from older servers and when unknown. */
+  strategy?: StrategyBasis | null
 }
 
 /** The kind of trade (ADR-0114): a quick scalp, an intraday trade or a swing. */

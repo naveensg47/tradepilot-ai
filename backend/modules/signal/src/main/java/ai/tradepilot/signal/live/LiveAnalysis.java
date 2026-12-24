@@ -1,6 +1,7 @@
 package ai.tradepilot.signal.live;
 
 import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.signal.basis.StrategyName;
 import ai.tradepilot.signal.filter.BigPicture;
 import ai.tradepilot.signal.levels.TradeLevels;
 import ai.tradepilot.signal.priceaction.PriceActionSnapshot;
@@ -29,6 +30,8 @@ import java.time.Instant;
  *     null}
  * @param priceAction the price action read (ADR-0035): structure, last candle, key levels and the
  *     setup, or {@code null} when switched off
+ * @param strategy the strategy behind the plan in plain words (ADR-0129), or {@code null} when
+ *     there is no plan
  */
 public record LiveAnalysis(
     String symbol,
@@ -47,4 +50,5 @@ public record LiveAnalysis(
     SetupJudgement ai,
     String aiUnavailable,
     BigPicture bigPicture,
-    PriceActionSnapshot priceAction) {}
+    PriceActionSnapshot priceAction,
+    StrategyName strategy) {}

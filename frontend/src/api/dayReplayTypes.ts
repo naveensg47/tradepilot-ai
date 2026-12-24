@@ -18,6 +18,8 @@ export interface ReplayPlan {
   symbol: string
   direction: 'LONG' | 'SHORT'
   setupType: string
+  /** Plain name of the strategy (ADR-0129); absent from older servers. */
+  strategy?: string | null
   conviction: number
   trigger: number
   stop: number

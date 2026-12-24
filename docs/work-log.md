@@ -33,6 +33,8 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 | --- | --- |
 | ADR | 0133 |
 | Flyway migration | V71 |
+| ADR | 0131 |
+| Flyway migration | V72 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
@@ -41,11 +43,15 @@ migration fails on existing databases.
 
 _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work,
-0125 and V70 by Ask the AI, 0126 by the side-by-side charts, 0127 by the safety modes and trade size, 0128 by the AI reads lasting all day._
+0125 and V70 by Ask the AI, 0126 by the side-by-side charts, 0127 by the safety modes and trade size, 0128 by the AI reads lasting all day,
+0129 by the strategy behind every trade._
 
 ## In progress
 
 Claude · claude/project-thread-mwwlqx · Trading moods: Calm, Balanced, Bold · ADR-0132, no migration (0129 is PR #267, 0130 and V71 are PR #268, 0131 and V72 are left for the dollar move trigger) · open (PR #269).
+Claude · claude/project-thread-2jv6pu · The strategy behind every trade, on every screen and in Telegram · ADR-0129, no migration · open (PR #267).
+
+Claude · claude/project-thread-4c1dw2 · Multi-day breakouts on testnet · ADR-0130, V71 · builds on PR #267, merge that first · open (PR #268).
 
 ## Done (newest first)
 

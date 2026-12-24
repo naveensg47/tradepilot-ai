@@ -2,15 +2,19 @@ package ai.tradepilot.api.autopilot;
 
 import ai.tradepilot.api.market.TimeRanges;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
+import ai.tradepilot.execution.precheck.PreTradeCheck;
 import ai.tradepilot.execution.precheck.PreTradeCheckRepository;
 import ai.tradepilot.risk.discipline.DisciplineEngine;
 import ai.tradepilot.risk.discipline.DisciplineRepository;
 import ai.tradepilot.risk.discipline.KillSummary;
 import ai.tradepilot.risk.discipline.KillSwitch;
 import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.basis.StrategyBasis;
+import ai.tradepilot.signal.basis.StrategyBasisReader;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -40,6 +44,7 @@ public class AutopilotController {
   private final PreTradeCheckRepository checks;
   private final TradingAccountService accounts;
   private final SignalSettings signals;
+  private final StrategyBasisReader strategies;
 
   /**
    * @param engine discipline state
@@ -48,6 +53,7 @@ public class AutopilotController {
    * @param checks pre-trade verdicts
    * @param accounts trading modes
    * @param signals the risk each signal asks for
+   * @param strategies the strategy each signal is based on (ADR-0129)
    */
   public AutopilotController(
       DisciplineEngine engine,
@@ -55,13 +61,15 @@ public class AutopilotController {
       KillSwitch killSwitch,
       PreTradeCheckRepository checks,
       TradingAccountService accounts,
-      SignalSettings signals) {
+      SignalSettings signals,
+      StrategyBasisReader strategies) {
     this.engine = engine;
     this.discipline = discipline;
     this.killSwitch = killSwitch;
     this.checks = checks;
     this.accounts = accounts;
     this.signals = signals;
+    this.strategies = strategies;
   }
 
   /**
@@ -135,8 +143,10 @@ public class AutopilotController {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "limit must be between 1 and " + MAX_CHECKS);
     }
-    return checks.recent(Accounts.of(principal), TimeRanges.of(from, to), limit).stream()
-        .map(PreTradeCheckView::from)
-        .toList();
+    List<PreTradeCheck> recent =
+        checks.recent(Accounts.of(principal), TimeRanges.of(from, to), limit);
+    Map<Long, StrategyBasis> bases =
+        strategies.byDecision(recent.stream().map(PreTradeCheck::decisionId).distinct().toList());
+    return recent.stream().map(c -> PreTradeCheckView.from(c, bases.get(c.decisionId()))).toList();
   }
 }

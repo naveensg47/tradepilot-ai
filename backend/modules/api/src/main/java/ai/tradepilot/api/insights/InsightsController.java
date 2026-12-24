@@ -1,12 +1,16 @@
 package ai.tradepilot.api.insights;
 
 import ai.tradepilot.api.market.TimeRanges;
+import ai.tradepilot.signal.basis.StrategyBasis;
+import ai.tradepilot.signal.basis.StrategyBasisReader;
+import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.tracker.SignalTrackingRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,14 +32,20 @@ public class InsightsController {
 
   private final DecisionRepository decisions;
   private final SignalTrackingRepository tracking;
+  private final StrategyBasisReader strategies;
 
   /**
    * @param decisions decision store
    * @param tracking tracker steps of each signal
+   * @param strategies the strategy each signal is based on (ADR-0129)
    */
-  public InsightsController(DecisionRepository decisions, SignalTrackingRepository tracking) {
+  public InsightsController(
+      DecisionRepository decisions,
+      SignalTrackingRepository tracking,
+      StrategyBasisReader strategies) {
     this.decisions = decisions;
     this.tracking = tracking;
+    this.strategies = strategies;
   }
 
   /**
@@ -71,9 +81,11 @@ public class InsightsController {
       }
     }
     String normalised = symbol == null || symbol.isBlank() ? null : symbol.toUpperCase(Locale.ROOT);
-    return decisions.findRecent(normalised, filter, TimeRanges.of(from, to), limit).stream()
-        .map(DecisionSummaryView::from)
-        .toList();
+    List<Decision> found = decisions.findRecent(normalised, filter, TimeRanges.of(from, to), limit);
+    Map<Long, StrategyBasis> bases =
+        strategies.byDecision(
+            found.stream().filter(d -> d.signal() != null).map(Decision::id).toList());
+    return found.stream().map(d -> DecisionSummaryView.from(d, bases.get(d.id()))).toList();
   }
 
   /**
@@ -90,6 +102,7 @@ public class InsightsController {
         .map(d ->
             DecisionDetailView.from(
                 d,
+                d.signal() == null ? null : strategies.byDecision(List.of(id)).get(id),
                 d.signal() == null ? List.of() : tracking.findEvents(id),
                 decisions.findNews(id).orElse(null)))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No decision " + id));

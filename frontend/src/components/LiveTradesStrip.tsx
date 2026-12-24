@@ -40,6 +40,11 @@ export function LiveTradesStrip({
               .map((l) => `${shortTitle(l.title)} ${formatPriceToTick(String(l.price), tickSize)}`)
               .join(' · ')}
           </span>
+          {t.strategy && (
+            <span title={t.strategy.meaning} className="text-sky-100/80">
+              Strategy: {t.strategy.name}
+            </span>
+          )}
           <span className="text-sky-100/80">
             {planLine(t, now) ??
               (t.status === 'WAITING_FOR_ENTRY' ? 'Waiting for the entry price.' : '')}

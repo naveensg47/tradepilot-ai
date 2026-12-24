@@ -15,6 +15,8 @@ import java.time.Instant;
  * @param target3 final target
  * @param expiresAt it is dropped if the trigger has not traded by then
  * @param closedAt when it fired (or ended), the "fired" cursor; {@code null} while waiting
+ * @param strategy the strategy behind it in plain words (ADR-0129), or {@code null}
+ * @param reason the AI's reason, or {@code null}
  */
 public record ReadyTradeRow(
     long id,
@@ -25,4 +27,6 @@ public record ReadyTradeRow(
     BigDecimal target1,
     BigDecimal target3,
     Instant expiresAt,
-    Instant closedAt) {}
+    Instant closedAt,
+    String strategy,
+    String reason) {}
