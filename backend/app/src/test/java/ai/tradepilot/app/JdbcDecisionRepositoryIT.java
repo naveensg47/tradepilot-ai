@@ -15,6 +15,8 @@ import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
 import ai.tradepilot.risk.sizing.PositionSize;
+import ai.tradepilot.signal.basis.StrategyBasis;
+import ai.tradepilot.signal.basis.StrategyBasisReader;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
@@ -51,6 +53,7 @@ class JdbcDecisionRepositoryIT {
   @Autowired private DecisionRepository repository;
   @Autowired private JdbcClient jdbc;
   @Autowired private SignalTypes signalTypes;
+  @Autowired private StrategyBasisReader strategies;
   @Autowired private TradeManagementRepository managementPlans;
 
   @Test
@@ -208,6 +211,58 @@ class JdbcDecisionRepositoryIT {
         });
     assertThat(managementPlans.seed(plain.id()))
         .hasValueSatisfying(seed -> assertThat(seed.timeframe()).isEqualTo(Timeframe.H1));
+  }
+
+  /**
+   * The strategy behind a trade (ADR-0129) is worked out from what was stored: the setup, a waiting
+   * plan that fired, or the adopted strategy's own kind.
+   */
+  @Test
+  void namesTheStrategyBehindEachSignal() {
+    UUID user = UUID.randomUUID();
+    jdbc.sql(
+            "INSERT INTO app_user (id, email, password_hash, role, status, created_at)"
+                + " VALUES (:id, :email, 'x', 'USER', 'ACTIVE', now())")
+        .param("id", user)
+        .param("email", user + "@example.com")
+        .update();
+    long adoptedId =
+        jdbc.sql(
+                "INSERT INTO adopted_strategy (user_id, symbol, style, candidate_id, strategy,"
+                    + " adopted_at) VALUES (:user, 'BTCUSD', 'INTRADAY', 'c2',"
+                    + " '{\"family\":\"EMA_CROSS\"}'::jsonb, now()) RETURNING id")
+            .param("user", user)
+            .query(Long.class)
+            .single();
+    Decision read = repository.save(signal("BTCUSD", OPEN.plusSeconds(20 * 3600), null));
+    Decision fired = repository.save(signal("BTCUSD", OPEN.plusSeconds(21 * 3600), null));
+    Decision adopted =
+        repository.save(
+            signal(
+                "BTCUSD",
+                OPEN.plusSeconds(22 * 3600),
+                new StrategyPlan(adoptedId, "c2", BigDecimal.ZERO, 24)));
+    jdbc.sql(
+            """
+            INSERT INTO ready_trade (symbol, source_decision_id, direction, setup_type, conviction,
+              trigger_price, stop_price, target1_price, target2_price, target3_price, atr,
+              price_at_arming, reason, created_at, expires_at, status, closed_at,
+              fired_decision_id)
+            VALUES ('BTCUSD', :source, 'LONG', 'TREND_PULLBACK', 4, 100, 90, 110, 0, 0, 5, 101,
+              'Buy the dip.', now(), now() + interval '1 hour', 'FIRED', now(), :fired)
+            """)
+        .param("source", read.id())
+        .param("fired", fired.id())
+        .update();
+
+    var bases = strategies.byDecision(List.of(read.id(), fired.id(), adopted.id(), -1L));
+
+    assertThat(bases).containsOnlyKeys(read.id(), fired.id(), adopted.id());
+    assertThat(bases.get(read.id()).origin()).isEqualTo(StrategyBasis.Origin.AI_READ);
+    assertThat(bases.get(read.id()).code()).isEqualTo(read.signal().setupType().name());
+    assertThat(bases.get(read.id()).reason()).isNotBlank();
+    assertThat(bases.get(fired.id()).origin()).isEqualTo(StrategyBasis.Origin.AI_PLAN);
+    assertThat(bases.get(adopted.id()).line()).isEqualTo("Trend turn (Your adopted strategy)");
   }
 
   /** The same decision with another signal. */

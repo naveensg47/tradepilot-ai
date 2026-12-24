@@ -133,9 +133,7 @@ export function PlanDetails({ trade: t }: { trade: ReadyTrade }) {
   if (!c) return null
   return (
     <details className="mt-2 text-xs leading-5 text-slate-400">
-      <summary className="cursor-pointer text-cyan-300">
-        Plan math · {t.setupType.replaceAll('_', ' ').toLowerCase()}
-      </summary>
+      <summary className="cursor-pointer text-cyan-300">Plan math</summary>
       <p>
         Armed at {c.priceAtArming} · Trigger {sense(t)} {t.triggerPrice} · Chase cutoff ≈{' '}
         {c.chaseBoundary ?? '—'}

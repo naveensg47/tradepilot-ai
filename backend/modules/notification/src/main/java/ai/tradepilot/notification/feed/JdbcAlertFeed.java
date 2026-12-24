@@ -1,6 +1,10 @@
 package ai.tradepilot.notification.feed;
 
+import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.exchange.ExchangeOwner;
+import ai.tradepilot.signal.basis.StrategyBasis;
+import ai.tradepilot.signal.basis.StrategyBasisReader;
+import ai.tradepilot.signal.basis.StrategyName;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -8,6 +12,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -32,14 +37,17 @@ public class JdbcAlertFeed implements AlertFeed {
 
   private final JdbcClient jdbc;
   private final ExchangeOwner owner;
+  private final StrategyBasisReader strategies;
 
   /**
    * @param jdbc client bound to the application data source
    * @param owner the exchange owner; reviews taught by another account are not sent (IR-02)
+   * @param strategies the strategy each trade is based on (ADR-0129)
    */
-  public JdbcAlertFeed(JdbcClient jdbc, ExchangeOwner owner) {
+  public JdbcAlertFeed(JdbcClient jdbc, ExchangeOwner owner, StrategyBasisReader strategies) {
     this.jdbc = jdbc;
     this.owner = owner;
+    this.strategies = strategies;
   }
 
   /** {@inheritDoc} */
@@ -66,53 +74,64 @@ public class JdbcAlertFeed implements AlertFeed {
   /** {@inheritDoc} Only the first fill of a trade counts as "opened". */
   @Override
   public List<TradeStep> tradeSteps(Cursor after, int limit) {
-    return jdbc.sql(
-            """
-            SELECT e.id AS event_id, e.event_type, e.detail, e.at, t.id AS trade_id, t.symbol,
-                   t.direction, t.entry_price, t.stop_price, t.take_profit_price,
-                   t.filled_contracts, t.risk_amount, t.exit_price, t.pnl, t.exit_reason,
-                   t.opened_at, t.closed_at, s.target1_price, s.target2_price, s.target3_price,
-                   COALESCE(a.ai_judgement->>'summary', a.ai_judgement->>'reasoning') AS reason
-            FROM trade_event e JOIN trade t ON t.id = e.trade_id
-            LEFT JOIN signal s ON s.analysis_run_id = t.decision_id
-            LEFT JOIN analysis_run a ON a.id = t.decision_id
-            WHERE e.id > :after
-              AND (e.event_type IN ('PARTIAL_EXIT', 'CLOSED')
-                   OR (e.event_type = 'FILLED' AND NOT EXISTS (
-                         SELECT 1 FROM trade_event f
-                         WHERE f.trade_id = e.trade_id AND f.event_type = 'FILLED'
-                           AND f.id < e.id)))
-            ORDER BY e.id
-            LIMIT :limit
-            """)
-        .param("after", after.lastId())
-        .param("limit", limit)
-        .query((rs, n) ->
-            new TradeStep(
-                rs.getLong("event_id"),
-                rs.getString("event_type"),
-                rs.getString("detail"),
-                instant(rs, "at"),
-                rs.getLong("trade_id"),
-                rs.getString("symbol"),
-                rs.getString("direction"),
-                rs.getBigDecimal("entry_price"),
-                rs.getBigDecimal("stop_price"),
-                rs.getBigDecimal("take_profit_price"),
-                rs.getLong("filled_contracts"),
-                rs.getBigDecimal("risk_amount"),
-                rs.getBigDecimal("exit_price"),
-                rs.getBigDecimal("pnl"),
-                rs.getString("exit_reason"),
-                new TradeStep.TradePlan(
-                    rs.getBigDecimal("target1_price"),
-                    rs.getBigDecimal("target2_price"),
-                    rs.getBigDecimal("target3_price"),
-                    rs.getString("reason"),
-                    instant(rs, "opened_at"),
-                    instant(rs, "closed_at"))))
-        .list();
+    List<StepRow> rows =
+        jdbc.sql(
+                """
+                SELECT e.id AS event_id, e.event_type, e.detail, e.at, t.id AS trade_id, t.decision_id, t.symbol,
+                       t.direction, t.entry_price, t.stop_price, t.take_profit_price,
+                       t.filled_contracts, t.risk_amount, t.exit_price, t.pnl, t.exit_reason,
+                       t.opened_at, t.closed_at, s.target1_price, s.target2_price, s.target3_price,
+                       COALESCE(a.ai_judgement->>'summary', a.ai_judgement->>'reasoning') AS reason
+                FROM trade_event e JOIN trade t ON t.id = e.trade_id
+                LEFT JOIN signal s ON s.analysis_run_id = t.decision_id
+                LEFT JOIN analysis_run a ON a.id = t.decision_id
+                WHERE e.id > :after
+                  AND (e.event_type IN ('PARTIAL_EXIT', 'CLOSED')
+                       OR (e.event_type = 'FILLED' AND NOT EXISTS (
+                             SELECT 1 FROM trade_event f
+                             WHERE f.trade_id = e.trade_id AND f.event_type = 'FILLED'
+                               AND f.id < e.id)))
+                ORDER BY e.id
+                LIMIT :limit
+                """)
+            .param("after", after.lastId())
+            .param("limit", limit)
+            .query((rs, n) ->
+                new StepRow(
+                    rs.getLong("decision_id"),
+                    new TradeStep(
+                        rs.getLong("event_id"),
+                        rs.getString("event_type"),
+                        rs.getString("detail"),
+                        instant(rs, "at"),
+                        rs.getLong("trade_id"),
+                        rs.getString("symbol"),
+                        rs.getString("direction"),
+                        rs.getBigDecimal("entry_price"),
+                        rs.getBigDecimal("stop_price"),
+                        rs.getBigDecimal("take_profit_price"),
+                        rs.getLong("filled_contracts"),
+                        rs.getBigDecimal("risk_amount"),
+                        rs.getBigDecimal("exit_price"),
+                        rs.getBigDecimal("pnl"),
+                        rs.getString("exit_reason"),
+                        new TradeStep.TradePlan(
+                            rs.getBigDecimal("target1_price"),
+                            rs.getBigDecimal("target2_price"),
+                            rs.getBigDecimal("target3_price"),
+                            rs.getString("reason"),
+                            instant(rs, "opened_at"),
+                            instant(rs, "closed_at"),
+                            null))))
+            .list();
+    // The strategies come in one second query, so the words stay in one place (ADR-0129).
+    Map<Long, StrategyBasis> bases =
+        strategies.byDecision(rows.stream().map(StepRow::decisionId).distinct().toList());
+    return rows.stream().map(r -> r.step().withStrategy(bases.get(r.decisionId()))).toList();
   }
+
+  /** A trade step with the decision it came from, to look up its strategy. */
+  private record StepRow(long decisionId, TradeStep step) {}
 
   /** {@inheritDoc} */
   @Override
@@ -262,7 +281,15 @@ public class JdbcAlertFeed implements AlertFeed {
         rs.getBigDecimal("target1_price"),
         rs.getBigDecimal("target3_price"),
         instant(rs, "expires_at"),
-        instant(rs, "closed_at"));
+        instant(rs, "closed_at"),
+        strategyName(rs.getString("setup_type")),
+        rs.getString("reason"));
+  }
+
+  /** The plain name of a waiting trade's setup. */
+  private static String strategyName(String setupType) {
+    StrategyName words = StrategyName.of(SetupType.valueOf(setupType));
+    return words == null ? null : words.name();
   }
 
   /** Reads a nullable TIMESTAMPTZ column. */

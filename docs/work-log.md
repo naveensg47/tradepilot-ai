@@ -31,8 +31,7 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0129 |
-| ADR | 0128 |
+| ADR | 0130 |
 | Flyway migration | V71 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
@@ -42,21 +41,19 @@ migration fails on existing databases.
 
 _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work,
-0125 and V70 by Ask the AI, 0126 by the side-by-side charts, 0127 by the safety modes and trade size, 0128 by the AI reads lasting all day._
+0125 and V70 by Ask the AI, 0126 by the side-by-side charts, 0127 by the safety modes and trade size, 0128 by the AI reads lasting all day,
+0129 by the strategy behind every trade._
 
 ## In progress
 
-Claude · claude/project-thread-wpep1y · The AI's reads last all day; daily AI cap $10 · ADR-0128, no migration · backend only · open (PR #266).
-0125 and V70 by Ask the AI, 0126 by the side-by-side charts, 0127 by the safety-mode size cut._
-
-## In progress
-
-Claude · claude/project-thread-fhm8kb · Safety modes cut the trade itself · ADR-0127, no migration · open (PR #265).
+Claude · claude/project-thread-2jv6pu · The strategy behind every trade, on every screen and in Telegram · ADR-0129, no migration · open (PR #267).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-23 | Claude | The AI's reads last all day; daily AI cap $10 (ADR-0128) | #266 |
+| 2026-12-23 | Claude | Safety modes cut the trade itself (ADR-0127) | #265 |
 | 2026-12-22 | Claude | Ask the AI about the plan on the chart (ADR-0125, V70) | #264 |
 | 2026-12-22 | Claude | Bitcoin and gold charts side by side (ADR-0126) | #263 |
 | 2026-12-22 | Claude | The AI's plan drawn on the chart (ADR-0124) | #262 |

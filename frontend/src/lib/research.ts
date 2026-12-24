@@ -27,7 +27,7 @@ export const STYLE_HINTS: Readonly<Record<TradingStyle, string>> = {
 
 /** Setup families in everyday words. */
 export const FAMILY_LABELS: Readonly<Record<SetupFamily, string>> = {
-  TREND_PULLBACK: 'Buy the dip in a trend',
+  TREND_PULLBACK: 'Pullback in a trend',
   BREAKOUT: 'Breakout',
   EMA_CROSS: 'Trend turn',
   MEAN_REVERSION: 'Bounce from an extreme',

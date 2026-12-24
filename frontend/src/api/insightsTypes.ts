@@ -5,6 +5,7 @@ import type { TradeType } from './autopilotTypes'
  * DecisionDetailView in backend/modules/api/insights.
  */
 import type { MarketContext, MarketNews } from './types'
+import type { StrategyBasis } from './strategyTypes'
 
 /** Whether a candle close produced a signal or was skipped. */
 export type DecisionOutcome = 'SIGNAL' | 'SKIPPED'
@@ -19,6 +20,8 @@ export type TradeDirection = 'LONG' | 'SHORT'
 export interface DecisionSummary {
   /** Duration of the recorded AI call only. Absent on older responses. */
   aiLatencyMillis?: number | null
+  /** The strategy it is based on and why (ADR-0129); absent from older servers and when unknown. */
+  strategy?: StrategyBasis | null
   id: number
   symbol: string
   timeframe: string
@@ -269,6 +272,8 @@ export interface ReadyTrade {
   reason: string
   /** Scalp, intraday or swing as the AI planned it (ADR-0114); absent on older ideas. */
   tradeType?: TradeType | null
+  /** The strategy it is based on and why (ADR-0129); absent from older servers and when unknown. */
+  strategy?: StrategyBasis | null
   createdAt: string
   expiresAt: string
   sourceDecisionId: number

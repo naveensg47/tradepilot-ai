@@ -166,12 +166,15 @@ export function pathSentence(
 }
 
 /**
- * The next waiting trade as a sentence: "Waiting to buy at 3,705. Target 3,715, stop 3,697."
+ * The next waiting trade as a sentence: "Waiting to buy at 3,705. Target 3,715, stop 3,697.
+ * Strategy: Break and retest."
  *
  * @param t the waiting trade
  * @param format formats a price
  */
 export function tradeSentence(t: ReadyTrade, format: (price: string) => string = (p) => p): string {
   const side = t.direction === 'SHORT' ? 'sell' : 'buy'
-  return `Waiting to ${side} at ${format(t.triggerPrice)}. Target ${format(t.target1)}, stop ${format(t.stopPrice)}.`
+  return `Waiting to ${side} at ${format(t.triggerPrice)}. Target ${format(t.target1)}, stop ${format(t.stopPrice)}.${
+    t.strategy ? ` Strategy: ${t.strategy.name}.` : ''
+  }`
 }

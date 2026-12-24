@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.OrderSide;
@@ -35,6 +36,8 @@ import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.execution.trade.TradeStatus;
 import ai.tradepilot.risk.quality.SetupGrade;
+import ai.tradepilot.signal.basis.StrategyBasis;
+import ai.tradepilot.signal.basis.StrategyBasisReader;
 import ai.tradepilot.signal.style.SignalTypes;
 import java.math.BigDecimal;
 import java.security.Principal;
@@ -66,6 +69,7 @@ class TradesControllerTest {
   private final TradeManager manager = mock(TradeManager.class);
   private final PreTradeCheckRepository checks = mock(PreTradeCheckRepository.class);
   private final SignalTypes signalTypes = mock(SignalTypes.class);
+  private final StrategyBasisReader strategies = mock(StrategyBasisReader.class);
   private MockMvc mvc;
 
   @BeforeEach
@@ -88,7 +92,8 @@ class TradesControllerTest {
                     plans,
                     manager,
                     checks,
-                    signalTypes))
+                    signalTypes,
+                    strategies))
             .build();
   }
 
@@ -182,6 +187,27 @@ class TradesControllerTest {
         .andExpect(jsonPath("$[0].target1").value("97000"))
         .andExpect(jsonPath("$[0].target2").value("98000"))
         .andExpect(jsonPath("$[0].target3").value("99000"));
+  }
+
+  @Test
+  void saysWhichStrategyATradeIsBasedOnAndWhy() throws Exception {
+    ManagedTrade t = trade(USER);
+    when(trades.recent(USER, TimeRange.ANY, 50)).thenReturn(List.of(t));
+    when(strategies.byDecision(List.of(t.decisionId())))
+        .thenReturn(
+            Map.of(
+                t.decisionId(),
+                StrategyBasis.of(
+                    SetupType.BREAK_RETEST,
+                    StrategyBasis.Origin.AI_READ,
+                    "Buying: the old ceiling holds.")));
+
+    mvc.perform(get("/api/v1/autopilot/trades").principal(PRINCIPAL))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].strategy.name").value("Break and retest"))
+        .andExpect(jsonPath("$[0].strategy.origin").value("AI_READ"))
+        .andExpect(jsonPath("$[0].strategy.originText").value("AI market read"))
+        .andExpect(jsonPath("$[0].strategy.reason").value("Buying: the old ceiling holds."));
   }
 
   @Test

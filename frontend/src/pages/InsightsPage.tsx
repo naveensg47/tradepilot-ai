@@ -10,6 +10,7 @@ import { FeedbackMark } from '../components/CallFeedbackButtons'
 import { DecisionPill } from '../components/DecisionPill'
 import { ScoreBadge } from '../components/ScoreBadge'
 import { DateFilterBar } from '../components/DateFilterBar'
+import { StrategyLine } from '../components/StrategyLine'
 import { useDateFilter } from '../hooks/useDateFilter'
 import { useInstruments } from '../hooks/useInstruments'
 import { useNow } from '../hooks/useNow'
@@ -276,6 +277,7 @@ export function InsightsPage() {
                       <span className="text-xs text-slate-500">{whenText(d.decidedAt, now)}</span>
                     </div>
                     <p className="mt-1 text-sm text-slate-200">{plainHeadline(d, price)}</p>
+                    <StrategyLine strategy={d.strategy} small className="mt-1" />
                     {noTradeKind(d.skipReason) === 'TECHNICAL' && (
                       <p className="mt-1 text-xs text-amber-300">
                         Technical problem, not the AI saying no

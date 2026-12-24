@@ -34,6 +34,7 @@ import {
 import { formatAge, formatDelay } from '../lib/format'
 import { formatSignedUsd } from '../lib/money'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
+import { StrategyLine } from '../components/StrategyLine'
 
 /**
  * Autopilot (/autopilot): is the autopilot allowed to trade right now, and if not, why and until
@@ -396,6 +397,7 @@ function CheckRow({ check, now }: { check: PreTradeCheck; now: number }) {
         {check.taken && <SetupGradeBadge grade={check.setupGrade} riskPct={check.riskPct} />}
         <span className="ml-auto text-xs text-slate-500">{whenText(check.checkedAt, now)}</span>
       </div>
+      <StrategyLine strategy={check.strategy} reason className="mt-1" />
       {!check.taken && (
         <ul className="mt-1 list-disc pl-5 text-slate-400">
           {check.vetoes.map((v) => (

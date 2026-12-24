@@ -56,13 +56,15 @@ class AlertComposerTest {
                 new BigDecimal("2330"),
                 "Sellers rejected 2350 twice;\n the dollar is firm. " + "x".repeat(300),
                 AT,
-                null));
+                null,
+                "Failed stop hunt (AI market read)"));
 
     String text = composer.tradeStep(withPlan).orElseThrow().text();
 
     assertThat(text)
         .contains("Targets 2340 / 2335 / 2330")
-        .contains("\nWhy: Sellers rejected 2350 twice; the dollar is firm.")
+        .contains(
+            "\nStrategy: Failed stop hunt (AI market read)\nWhy: Sellers rejected 2350 twice; the dollar is firm.")
         .doesNotContain("Final target");
     String why = text.substring(text.indexOf("Why: ") + 5);
     assertThat(why).hasSizeLessThanOrEqualTo(AlertComposer.REASON_LENGTH).endsWith("…");
@@ -158,12 +160,17 @@ class AlertComposerTest {
             new BigDecimal("97400"),
             new BigDecimal("98200"),
             Instant.parse("2026-12-14T09:00:00Z"),
-            AT);
+            AT,
+            "Break and retest",
+            "Buyers held the old\n ceiling.");
 
     assertThat(composer.readyArmed(ready).text())
         .startsWith("⏳ Ready trade waiting: Buy Bitcoin if the price reaches 97000")
-        .contains("Stop 96700 · Target 1 97400 · Final 98200", "Waits until 14:30 IST");
-    assertThat(composer.readyFired(ready).text()).startsWith("⚡ Ready trade fired: Buy Bitcoin");
+        .contains("Stop 96700 · Target 1 97400 · Final 98200", "Waits until 14:30 IST")
+        .contains("\nStrategy: Break and retest\nWhy: Buyers held the old ceiling.\n");
+    assertThat(composer.readyFired(ready).text())
+        .startsWith("⚡ Ready trade fired: Buy Bitcoin")
+        .endsWith("\nStrategy: Break and retest");
     assertThat(
             composer
                 .morningReport(new ReviewRow(3, LocalDate.of(2026, 12, 13), "  Two wins. "))
