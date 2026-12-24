@@ -45,7 +45,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-4c1dw2 · Slow multi-day practice trades, no orders · ADR-0130, V71 (0129 is the strategy label, PR #267) · open.
+Claude · claude/project-thread-4c1dw2 · Slow multi-day practice trades, no orders · ADR-0130, V71 (0129 is the strategy label, PR #267) · open (PR #268).
 
 ## Done (newest first)
 
