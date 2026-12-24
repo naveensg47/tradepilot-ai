@@ -2,6 +2,7 @@ package ai.tradepilot.api.autopilot;
 
 import ai.tradepilot.execution.precheck.PreTradeCheck;
 import ai.tradepilot.risk.discipline.Veto;
+import ai.tradepilot.signal.basis.StrategyBasis;
 import java.time.Instant;
 import java.util.List;
 
@@ -21,6 +22,7 @@ import java.util.List;
  * @param setupGrade A_PLUS (full per-trade risk) or STANDARD (the configured share of it,
  *     ADR-0064); the size actually used is {@code riskPct}, never implied by the grade. Null when
  *     not graded (grading off, IR-08) and for checks made before setup grades
+ * @param strategy the strategy the signal is based on and why (ADR-0129); null when unknown
  */
 public record PreTradeCheckView(
     long decisionId,
@@ -33,10 +35,17 @@ public record PreTradeCheckView(
     String riskPct,
     Instant checkedAt,
     String mode,
-    String setupGrade) {
+    String setupGrade,
+    StrategyBasis strategy) {
 
-  /** Converts a stored check. */
-  static PreTradeCheckView from(PreTradeCheck c) {
+  /**
+   * Converts a stored check.
+   *
+   * @param c the check
+   * @param strategy what its signal is based on, or {@code null}
+   * @return the view
+   */
+  static PreTradeCheckView from(PreTradeCheck c, StrategyBasis strategy) {
     return new PreTradeCheckView(
         c.decisionId(),
         c.symbol(),
@@ -48,6 +57,7 @@ public record PreTradeCheckView(
         c.allowedRiskPct().stripTrailingZeros().toPlainString(),
         c.checkedAt(),
         c.tradingMode().name(),
-        c.setupGrade() == null ? null : c.setupGrade().name());
+        c.setupGrade() == null ? null : c.setupGrade().name(),
+        strategy);
   }
 }
