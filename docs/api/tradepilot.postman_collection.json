@@ -2707,6 +2707,61 @@
       ]
     },
     {
+      "name": "Slow practice trades",
+      "description": "Slower multi-day trades followed without orders (ADR-0130). Signed in.",
+      "item": [
+        {
+          "name": "Slow practice trades",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/slow-trades",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "slow-trades"
+              ]
+            },
+            "description": "The switch, the record so far and every trade, newest first."
+          }
+        },
+        {
+          "name": "Switch slow practice trades",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/slow-trades",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "slow-trades"
+              ]
+            },
+            "description": "false starts no new trade; an open one is still followed to its end.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Two-step sign-in",
       "item": [
         {
