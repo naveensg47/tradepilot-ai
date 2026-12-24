@@ -110,7 +110,8 @@ class TradeChartAttacherTest {
             new BigDecimal("2675"),
             "Buyers held 2648 twice.",
             OPENED,
-            closedAt));
+            closedAt,
+            null));
   }
 
   private static List<Candle> candles(Timeframe size, int n) {

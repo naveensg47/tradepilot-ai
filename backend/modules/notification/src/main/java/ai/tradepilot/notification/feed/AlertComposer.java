@@ -80,6 +80,7 @@ public class AlertComposer {
     if (s.riskAmount() != null) {
       text.append(" · Risk ").append(money(s.riskAmount().abs()));
     }
+    strategy(text, s.plan() == null ? null : s.plan().strategy());
     reason(s).ifPresent(r -> text.append("\nWhy: ").append(r));
     return new Alert(AlertType.TRADE_OPENED, text.toString());
   }
@@ -123,6 +124,7 @@ public class AlertComposer {
         text.append(" · Entry ").append(price(s.entryPrice()));
       }
     }
+    strategy(text, s.plan() == null ? null : s.plan().strategy());
     return new Alert(AlertType.TRADE_CLOSED, text.toString());
   }
 
@@ -185,22 +187,23 @@ public class AlertComposer {
    * @return the alert
    */
   public Alert readyArmed(ReadyTradeRow row) {
-    return new Alert(
-        AlertType.READY_ARMED,
-        "⏳ Ready trade waiting: "
-            + side(row.direction())
-            + " "
-            + name(row.symbol())
-            + " if the price reaches "
-            + price(row.triggerPrice())
-            + "\nStop "
-            + price(row.stopPrice())
-            + " · Target 1 "
-            + price(row.target1())
-            + " · Final "
-            + price(row.target3())
-            + "\nWaits until "
-            + at(row.expiresAt()));
+    StringBuilder text =
+        new StringBuilder("⏳ Ready trade waiting: ")
+            .append(side(row.direction()))
+            .append(" ")
+            .append(name(row.symbol()))
+            .append(" if the price reaches ")
+            .append(price(row.triggerPrice()))
+            .append("\nStop ")
+            .append(price(row.stopPrice()))
+            .append(" · Target 1 ")
+            .append(price(row.target1()))
+            .append(" · Final ")
+            .append(price(row.target3()));
+    strategy(text, row.strategy());
+    oneLine(row.reason()).ifPresent(r -> text.append("\nWhy: ").append(r));
+    text.append("\nWaits until ").append(at(row.expiresAt()));
+    return new Alert(AlertType.READY_ARMED, text.toString());
   }
 
   /**
@@ -210,15 +213,16 @@ public class AlertComposer {
    * @return the alert
    */
   public Alert readyFired(ReadyTradeRow row) {
-    return new Alert(
-        AlertType.READY_FIRED,
-        "⚡ Ready trade fired: "
-            + side(row.direction())
-            + " "
-            + name(row.symbol())
-            + " at the "
-            + price(row.triggerPrice())
-            + " trigger. The entry order is on its way.");
+    StringBuilder text =
+        new StringBuilder("⚡ Ready trade fired: ")
+            .append(side(row.direction()))
+            .append(" ")
+            .append(name(row.symbol()))
+            .append(" at the ")
+            .append(price(row.triggerPrice()))
+            .append(" trigger. The entry order is on its way.");
+    strategy(text, row.strategy());
+    return new Alert(AlertType.READY_FIRED, text.toString());
   }
 
   /**
@@ -311,10 +315,22 @@ public class AlertComposer {
    * @return the reason, or empty when the plan has none
    */
   public static Optional<String> reason(TradeStep s) {
-    if (s.plan() == null || s.plan().reason() == null || s.plan().reason().isBlank()) {
+    return s.plan() == null ? Optional.empty() : oneLine(s.plan().reason());
+  }
+
+  /** Adds the "Strategy:" line when the strategy is known (ADR-0129). */
+  private static void strategy(StringBuilder text, String strategy) {
+    if (strategy != null && !strategy.isBlank()) {
+      text.append("\nStrategy: ").append(strategy);
+    }
+  }
+
+  /** A reason on one line, cut to {@link #REASON_LENGTH} characters; empty when there is none. */
+  private static Optional<String> oneLine(String reason) {
+    if (reason == null || reason.isBlank()) {
       return Optional.empty();
     }
-    String line = s.plan().reason().replaceAll("\\s+", " ").strip();
+    String line = reason.replaceAll("\\s+", " ").strip();
     if (line.length() > REASON_LENGTH) {
       line = line.substring(0, REASON_LENGTH - 1).stripTrailing() + "…";
     }
