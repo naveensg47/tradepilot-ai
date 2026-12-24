@@ -45,7 +45,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-mwwlqx · Trading moods: Calm, Balanced, Bold · ADR-0132, no migration (0129 is PR #267, 0130 and V71 are PR #268, 0131 and V72 are left for the dollar move trigger) · open (PR #PRNUM).
+Claude · claude/project-thread-mwwlqx · Trading moods: Calm, Balanced, Bold · ADR-0132, no migration (0129 is PR #267, 0130 and V71 are PR #268, 0131 and V72 are left for the dollar move trigger) · open (PR #269).
 
 ## Done (newest first)
 
