@@ -1701,6 +1701,86 @@
           ]
         },
         {
+          "name": "Trading moods (preview)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discipline/mood",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "discipline",
+                "mood"
+              ]
+            },
+            "description": "Calm, Balanced and Bold with what each would change and when, the current mood, and what a trade really risks. Changes nothing (ADR-0132)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pick a trading mood",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/discipline/mood",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "discipline",
+                "mood"
+              ]
+            },
+            "description": "Sets the mood's limits: stricter now, looser at the next 00:00 IST reset. mood: CALM, BALANCED or BOLD.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mood\": \"CALM\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Tighten a limit",
           "request": {
             "method": "PUT",
