@@ -9,6 +9,7 @@ import { fetchReadyTrades, fetchScorecard } from '../api/insightsApi'
 import { MarketPulse } from '../components/MarketPulse'
 import { GamePlanCard } from '../components/GamePlanCard'
 import { SideBadge } from '../components/SideBadge'
+import { StrategyLine } from '../components/StrategyLine'
 import { TradeLadder } from '../components/TradeLadder'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useInstruments } from '../hooks/useInstruments'
@@ -441,6 +442,7 @@ function OpenTradeRow({
         Entry {fmt(t.entryPrice ?? t.plannedEntry)} · Now {fmt(price)} · Stop {fmt(stop)} · TP{' '}
         {fmt(finalTarget(t))}
       </span>
+      <StrategyLine strategy={t.strategy} small className="col-span-2 col-start-2" />
       <div className="col-span-2 col-start-2">
         <TradeLadder trade={t} last={fresh} />
       </div>

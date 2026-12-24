@@ -29,6 +29,7 @@ import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
 import { CallFeedbackButtons } from '../components/CallFeedbackButtons'
 import { DecisionPill } from '../components/DecisionPill'
+import { StrategyLine } from '../components/StrategyLine'
 import {
   assetName,
   confidenceLabel,
@@ -111,6 +112,7 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
       <section aria-label="In short" className="space-y-2">
         <p className="text-base text-slate-100">{plainHeadline(summary, price)}</p>
         {judgement?.summary && <p className="text-sm text-slate-300">{judgement.summary}</p>}
+        <StrategyLine strategy={summary.strategy} explain />
         {summary.outcome === 'SIGNAL' && confidence && (
           <p className="text-sm text-slate-400">AI confidence: {confidence}</p>
         )}
@@ -344,9 +346,6 @@ function TechnicalDetails({
           )}
           <p className="mt-2 text-sm text-slate-400">
             Conviction {judgement.conviction}/5
-            {judgement.setupType
-              ? ` · ${judgement.setupType.replaceAll('_', ' ').toLowerCase()}`
-              : ''}
             {judgement.invalidation ? ` · Invalidation: ${judgement.invalidation}` : ''}
           </p>
         </section>

@@ -6,6 +6,7 @@
 
 import type { SetupGrade } from '../lib/setupGrade'
 import type { Venue } from './venueApi'
+import type { StrategyBasis } from './strategyTypes'
 
 /** Discipline state of the account (HLD "Discipline states"). Only ACTIVE opens new trades. */
 export type DisciplineState =
@@ -178,6 +179,8 @@ export interface PreTradeCheck {
   mode: TradingMode
   /** A_PLUS or STANDARD (ADR-0064); the size used is riskPct. Absent on older checks and when grading was off. */
   setupGrade?: SetupGrade | null
+  /** The strategy it is based on and why (ADR-0129); absent from older servers and when unknown. */
+  strategy?: StrategyBasis | null
 }
 
 /** One discipline limit (GET /api/v1/discipline). Numbers are decimal strings. */
@@ -334,6 +337,8 @@ export interface Trade {
   target1?: string | null
   target2?: string | null
   target3?: string | null
+  /** The strategy it is based on and why (ADR-0129); absent from older servers and when unknown. */
+  strategy?: StrategyBasis | null
 }
 
 /** The kind of trade (ADR-0114): a quick scalp, an intraday trade or a swing. */

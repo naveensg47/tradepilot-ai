@@ -3,6 +3,7 @@ import { fetchCandles } from '../api/marketApi'
 import { toBars } from '../lib/candles'
 import { planPath } from '../lib/planPath'
 import { PlanDetails } from './PlanWatch'
+import { StrategyLine } from './StrategyLine'
 import type { ReadyTrade } from '../api/insightsTypes'
 import { useNow } from '../hooks/useNow'
 import { readyPoints, readyTargets } from '../lib/chartLevels'
@@ -66,6 +67,7 @@ export function ReadyTradesPanel({ trades, tickSize }: ReadyTradesPanelProps) {
                 Stop {price(t.stopPrice)} · Targets {readyTargets(t).map(price).join(' / ')} ·{' '}
                 {Math.round(readyPoints(t) * 10) / 10} pts to TP1
               </p>
+              <StrategyLine strategy={t.strategy} className="mt-1" />
               <p className="mt-1 text-slate-400">{t.reason}</p>
               <p className="mt-2 border-t border-slate-800 pt-2 text-xs text-cyan-200">
                 Closed 5m bars ·{' '}
