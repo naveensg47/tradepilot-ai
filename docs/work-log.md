@@ -46,14 +46,13 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-2jv6pu · The strategy behind every trade, on every screen and in Telegram · ADR-0129, no migration · open (PR #267).
-
-Claude · claude/project-thread-4c1dw2 · Multi-day breakouts on testnet · ADR-0130, V71 · builds on PR #267, merge that first · open (PR #268).
+Claude · claude/project-thread-4c1dw2 · Multi-day breakouts on testnet · ADR-0130, V71 · open (PR #268).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-24 | Claude | The strategy behind every trade, on screens and in Telegram (ADR-0129) | #267 |
 | 2026-12-23 | Claude | The AI's reads last all day; daily AI cap $10 (ADR-0128) | #266 |
 | 2026-12-23 | Claude | Safety modes cut the trade itself (ADR-0127) | #265 |
 | 2026-12-22 | Claude | Ask the AI about the plan on the chart (ADR-0125, V70) | #264 |
