@@ -38,6 +38,7 @@ import {
 import { whenText } from '../lib/dateFilter'
 import { positionQuote, positionDistances } from '../lib/positionQuote'
 import { isRealMoney } from '../lib/venue'
+import { SlowTradesCard } from '../components/SlowTradesCard'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
 import { TradeLadder } from '../components/TradeLadder'
 import { TradeTypeBadge } from '../components/TradeTypeBadge'
@@ -75,6 +76,7 @@ export function PositionsPage() {
         <DeskLink to="/review/journal">Trade journal</DeskLink>
       </WorkspaceTitle>
       <TradesSection />
+      <SlowTradesCard />
       <OnDeltaSection />
     </div>
   )
