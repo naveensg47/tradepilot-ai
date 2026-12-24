@@ -209,6 +209,7 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 ![Settings: discipline limits, pending changes and today's state](../wireframes/10-settings.png){width=100%}
 
 - Discipline (Phase 2): trading mode, daily loss limit, maximum trades per day, risk per trade (hard cap 1%), maximum open positions, cooldown after losses, event blackout window. A stricter value saves at once; a looser one is shown as pending until the next daily reset and can be cancelled. "No size increase after a loss", "stop on the exchange" and the latency watchdog are always on.
+- Trading mood (ADR-0132, built): Calm, Balanced or Bold at the top of Discipline sets risk per trade, trades per day, minimum score, good-day protection and Recovery mode together. A tap previews each change and when it starts; nothing is saved until confirmed. Home shows the current mood.
 - Minimum checklist score (Phase 2b, default 60): signals below it are skipped. Raising it is immediate; lowering it waits for the reset.
 - Sleep mode (Phase 4): a schedule (default 23:30-07:00 IST) or "away until". While it runs, risk is halved, one position at most and the minimum score is 15 higher; Telegram reports only unusual events. It ends at its planned end, not earlier. The Today panel shows the feed lag.
 - Signals, trading style (ADR-0029, built): replaces the candle-size choice. Per instrument the user picks Scalp (5-minute candles, first target in points: BTC 200, gold 10), Intraday (15 minutes) or Swing (1 hour). The target check below stays.

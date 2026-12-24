@@ -265,7 +265,8 @@
   }
   .settings-rail {
     grid-column: 1;
-    grid-row: 2;
+    /* Spans the first cards, so a short first card leaves no gap under it. */
+    grid-row: 2 / span 3;
     grid-template-columns: 1fr;
     position: sticky;
     top: calc(var(--bar) + 12px);

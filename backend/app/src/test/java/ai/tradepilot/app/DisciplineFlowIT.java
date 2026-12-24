@@ -118,16 +118,47 @@ class DisciplineFlowIT {
     Integer events =
         jdbc.queryForObject(
             "SELECT count(*) FROM discipline_event WHERE event_type IN ('KILL', 'RESUME_REQUESTED',"
-                + " 'SETTING_TIGHTENED', 'SETTING_PENDING')",
-            Integer.class);
+                + " 'SETTING_TIGHTENED', 'SETTING_PENDING')"
+                + " AND user_id = (SELECT id FROM app_user WHERE email = ?)",
+            Integer.class,
+            "discipline@example.com");
     // KILL, RESUME_REQUESTED, two tightenings (daily loss, risk) and one pending loosening.
     assertThat(events).isEqualTo(5);
+  }
+
+  /** ADR-0132: the preview changes nothing; picking tightens now and leaves the rest waiting. */
+  @Test
+  void aTradingMoodIsPreviewedThenPicked() throws Exception {
+    String bearer = "Bearer " + signUpAndLogIn("mood@example.com");
+
+    mvc.perform(get("/api/v1/discipline/mood").header("Authorization", bearer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.current").isEmpty())
+        .andExpect(jsonPath("$.moods[1].key").value("BALANCED"))
+        .andExpect(jsonPath("$.moods[1].changes.length()").value(3));
+    mvc.perform(get("/api/v1/discipline").header("Authorization", bearer))
+        .andExpect(jsonPath("$.settings[1].pendingValue").isEmpty());
+
+    mvc.perform(
+            put("/api/v1/discipline/mood")
+                .header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mood\":\"BALANCED\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.current").value("BALANCED"))
+        .andExpect(jsonPath("$.waiting").value(true))
+        .andExpect(jsonPath("$.risk.bestSetup").value("2"))
+        .andExpect(jsonPath("$.moods[1].changes.length()").value(0));
+    mvc.perform(get("/api/v1/discipline").header("Authorization", bearer))
+        .andExpect(jsonPath("$.settings[1].value").value("4"))
+        .andExpect(jsonPath("$.settings[1].pendingValue").value("6"));
   }
 
   @Test
   void autopilotEndpointsNeedASignedInUser() throws Exception {
     mvc.perform(post("/api/v1/autopilot/kill")).andExpect(status().isUnauthorized());
     mvc.perform(get("/api/v1/discipline")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/v1/discipline/mood")).andExpect(status().isUnauthorized());
   }
 
   /** Signs up and returns an access token. */

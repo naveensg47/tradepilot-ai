@@ -11,7 +11,9 @@ import {
 } from '../api/autopilotApi'
 import type { CalendarEvent, DisciplineSettingsResponse } from '../api/autopilotTypes'
 import { ApiError } from '../api/http'
+import { MOOD_KEY } from '../api/moodApi'
 import { SettingsTabs } from '../components/SettingsTabs'
+import { TradingMoodPicker } from '../components/TradingMoodPicker'
 import { useNow } from '../hooks/useNow'
 import { CALENDAR_ATTRIBUTION, eventSourceLabel } from '../lib/news'
 import {
@@ -60,8 +62,8 @@ function shown(key: string, value: string): string {
 }
 
 /**
- * Settings › Discipline (/settings/discipline, Phase 2b): the limits that protect the account, and
- * the big-news calendar. The rule is stated where the user acts: stricter limits apply now, looser
+ * Settings › Discipline (/settings/discipline, Phase 2b): the trading moods (ADR-0132), the limits
+ * that protect the account, and the big-news calendar. The rule is stated where the user acts: stricter limits apply now, looser
  * ones wait until midnight, so nobody can loosen a rule in the heat of the moment (ADR-0014).
  */
 export function DisciplineSettingsPage() {
@@ -69,6 +71,7 @@ export function DisciplineSettingsPage() {
     <div className="settings-layout">
       <WorkspaceTitle area="Settings" title="Discipline" />
       <SettingsTabs />
+      <TradingMoodPicker />
       <LimitsForm />
       <NewsCalendar />
     </div>
@@ -136,6 +139,7 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
       setInputs(saved)
       setChangedElsewhere(false)
       queryClient.setQueryData(SETTINGS_KEY, result)
+      void queryClient.invalidateQueries({ queryKey: MOOD_KEY })
       void queryClient.invalidateQueries({ queryKey: ['autopilot'] })
       const waiting = result.settings.filter((r) => r.pendingValue != null).length
       setMessage(
