@@ -410,7 +410,7 @@ function Plans({
                   {plan.direction === 'LONG' ? 'Buy' : 'Sell'} at {plan.trigger}
                 </span>
                 <p className="text-xs text-slate-400">
-                  {plan.setupType.replaceAll('_', ' ')} · {plan.conviction}/5
+                  {plan.strategy ?? plan.setupType.replaceAll('_', ' ')} · {plan.conviction}/5
                 </p>
               </div>
               <div className="text-xs text-slate-300">

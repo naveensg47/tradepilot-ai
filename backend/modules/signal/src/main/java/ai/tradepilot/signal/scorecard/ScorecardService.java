@@ -99,6 +99,8 @@ public class ScorecardService {
         found.stream()
             .limit(MAX_CALLS)
             .filter(d -> d.signal() != null && d.id() != null)
+            // A fixed rule's trade is not one of the AI's calls (ADR-0130).
+            .filter(d -> !d.signal().setupType().byFixedRule())
             .map(ScorecardService::prediction)
             .toList();
     Map<String, List<Prediction>> bySymbol = new TreeMap<>();

@@ -12,6 +12,7 @@ import { formatAge, formatTimeLeft, formatPriceToTick } from '../lib/format'
 import { observePlan } from '../lib/planObservation'
 import { PlanDetails, PlanSnapshot } from './PlanWatch'
 import { SideBadge } from './SideBadge'
+import { StrategyLine } from './StrategyLine'
 
 export function OpportunityQueue({
   plans,
@@ -125,6 +126,7 @@ export function OpportunityQueue({
                 Confidence {r.conviction}/5
               </span>
             </div>
+            <StrategyLine strategy={r.strategy} small className="mt-1" />
             {order === 'prepare' && (
               <div className="my-2 rounded-lg bg-slate-950 p-3 text-xs tabular-nums">
                 {preparation ? (

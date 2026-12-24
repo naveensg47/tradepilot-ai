@@ -46,6 +46,25 @@ class PreTradeGateTest extends DisciplineFixture {
   }
 
   @Test
+  void aFixedRuleNeedsNoScoreButMeetsEveryOtherCheck() {
+    PreTradeRequest rule =
+        new PreTradeRequest(
+            "BTCUSD",
+            Direction.LONG,
+            null,
+            NOW.minusSeconds(10),
+            new BigDecimal("0.5"),
+            SetupQuality.UNGRADED,
+            true);
+    assertThat(gate.check(USER, rule).allowed()).isTrue();
+
+    ledger.open.add("BTCUSD");
+    assertThat(gate.check(USER, rule).vetoes())
+        .extracting(Veto::code)
+        .containsExactly(VetoCode.ALREADY_IN_TRADE);
+  }
+
+  @Test
   void oldDecisionAndMissingPriceAreBothReported() {
     when(watchdog.lastTickAge("BTCUSD")).thenReturn(Duration.ofSeconds(9));
 

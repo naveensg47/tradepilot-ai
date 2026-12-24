@@ -705,25 +705,20 @@ tradepilot:
   forward:
     enabled: ${TRADEPILOT_FORWARD_ENABLED:true}
     symbols: [XAUTUSD, BTCUSD]
-  # Slow practice trades (ADR-0130): a multi-day breakout rule followed on 1 hour candles. Never
-  # sends orders. The numbers are the ones tested on past prices; the switch on the Trades page
-  # overrides "enabled" once used.
-  slow-trades:
-    enabled: ${TRADEPILOT_SLOW_TRADES_ENABLED:true}
+  # Multi-day breakouts (ADR-0130): a fixed rule on 1 hour candles, without the AI, through the same
+  # safety checks and orders as other trades. Testnet only. The numbers are the ones tested on past
+  # prices; the switch on the Trades page overrides "enabled" once used.
+  multi-day:
+    enabled: ${TRADEPILOT_MULTI_DAY_ENABLED:true}
     symbols: [BTCUSD, XAUTUSD]
+    # Most open at once. 1 keeps the other market free for the AI's trades.
+    max-open: ${TRADEPILOT_MULTI_DAY_MAX_OPEN:1}
     # Start: a 1 hour close beyond the high or low of the 5 days before it.
     lookback-hours: 120
     range-days: 14
-    # Stop 3 average day ranges away, target at half that distance.
-    stop-ranges: 3
+    # Stop 2 average day ranges away, target at half that distance.
+    stop-ranges: 2
     target-share: 0.5
-    # Fees and slippage, in and out together, in percent of the entry price.
-    cost-pct:
-      BTCUSD: 0.14
-      XAUTUSD: 0.03
-    default-cost-pct: 0.14
-    # Funding, always counted as paid.
-    funding-pct-per8h: 0.01
   # Replay any past day on the chart (ADR-0066): days run midnight to midnight in this zone; the
   # first replay of a day fetches its real-market 1-minute candles (as the map replay does).
   day-replay:

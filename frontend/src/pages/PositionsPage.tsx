@@ -38,10 +38,11 @@ import {
 import { whenText } from '../lib/dateFilter'
 import { positionQuote, positionDistances } from '../lib/positionQuote'
 import { isRealMoney } from '../lib/venue'
-import { SlowTradesCard } from '../components/SlowTradesCard'
+import { MultiDayCard } from '../components/MultiDayCard'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
 import { TradeLadder } from '../components/TradeLadder'
 import { TradeTypeBadge } from '../components/TradeTypeBadge'
+import { StrategyLine } from '../components/StrategyLine'
 import {
   resultsByType,
   TRADE_TYPE_HINTS,
@@ -76,7 +77,7 @@ export function PositionsPage() {
         <DeskLink to="/review/journal">Trade journal</DeskLink>
       </WorkspaceTitle>
       <TradesSection />
-      <SlowTradesCard />
+      <MultiDayCard />
       <OnDeltaSection />
     </div>
   )
@@ -310,6 +311,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
       t.direction,
       TRADE_STATUS_LABELS[t.status],
       t.tradeType ? TRADE_TYPE_LABELS[t.tradeType] : '',
+      t.strategy?.name ?? '',
     ]
       .join(' ')
       .toLowerCase()
@@ -329,7 +331,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
           type="search"
           className="desk-search"
           aria-label="Search finished trades"
-          placeholder="Market, direction, ID or status"
+          placeholder="Market, strategy, direction or ID"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
@@ -345,6 +347,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
             <tr className="border-b border-slate-800">
               <th className="px-3 py-2 font-normal">When</th>
               <th className="px-3 py-2 font-normal">Market</th>
+              <th className="px-3 py-2 font-normal">Strategy</th>
               <th className="px-3 py-2 text-right font-normal">Entry</th>
               <th className="px-3 py-2 text-right font-normal">Exit</th>
               <th className="px-3 py-2 text-right font-normal">Points</th>
@@ -379,6 +382,9 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
                         )}
                       </span>
                     </td>
+                    <td className="px-3 py-2 text-slate-300" title={t.strategy?.meaning}>
+                      {t.strategy?.name ?? '–'}
+                    </td>
                     <td className="px-3 py-2 text-right">
                       {formatPriceToTick(t.entryPrice ?? t.plannedEntry, tick)}
                     </td>
@@ -405,13 +411,14 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
                         onClick={() => setOpen(open === t.id ? null : t.id)}
                         className="text-xs text-sky-300 hover:underline"
                       >
-                        {open === t.id ? 'Hide' : 'Steps & note'}
+                        {open === t.id ? 'Hide' : 'Why, steps & note'}
                       </button>
                     </td>
                   </tr>
                   {open === t.id && (
                     <tr className="border-b border-slate-800/70">
-                      <td colSpan={8} className="px-3 pb-3">
+                      <td colSpan={9} className="px-3 pb-3 whitespace-normal">
+                        <StrategyLine strategy={t.strategy} reason explain className="mt-2" />
                         <TradeNoteEditor tradeId={t.id} note={noteFor(t.id)} />
                         <TradeSteps id={t.id} now={now} />
                       </td>
@@ -551,6 +558,7 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
       ) : (
         <p className={`mt-3 ${RESULT_CLASS[result.tone]}`}>{result.text}</p>
       )}
+      <StrategyLine strategy={trade.strategy} reason className="mt-3" />
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-800 pt-3 text-xs text-slate-400">
         {trade.riskAmount && (
           <span>Initial risk before fees {formatUsd(Number(trade.riskAmount))}</span>

@@ -41,11 +41,14 @@ migration fails on existing databases.
 
 _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work,
-0125 and V70 by Ask the AI, 0126 by the side-by-side charts, 0127 by the safety modes and trade size, 0128 by the AI reads lasting all day._
+0125 and V70 by Ask the AI, 0126 by the side-by-side charts, 0127 by the safety modes and trade size, 0128 by the AI reads lasting all day,
+0129 by the strategy behind every trade._
 
 ## In progress
 
-Claude · claude/project-thread-4c1dw2 · Slow multi-day practice trades, no orders · ADR-0130, V71 (0129 is the strategy label, PR #267) · open (PR #268).
+Claude · claude/project-thread-2jv6pu · The strategy behind every trade, on every screen and in Telegram · ADR-0129, no migration · open (PR #267).
+
+Claude · claude/project-thread-4c1dw2 · Multi-day breakouts on testnet · ADR-0130, V71 · builds on PR #267, merge that first · open (PR #268).
 
 ## Done (newest first)
 
