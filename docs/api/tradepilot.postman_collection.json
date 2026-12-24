@@ -2707,6 +2707,61 @@
       ]
     },
     {
+      "name": "Multi-day breakouts",
+      "description": "Fixed rule that joins moves out of the 5-day range, testnet only (ADR-0130). Signed in.",
+      "item": [
+        {
+          "name": "Multi-day breakouts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/multi-day",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "multi-day"
+              ]
+            },
+            "description": "The switch, the prices each market waits for and what the newest check found."
+          }
+        },
+        {
+          "name": "Switch multi-day breakouts",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/multi-day",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "multi-day"
+              ]
+            },
+            "description": "false starts no new trade; a running one keeps its stop and target.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Two-step sign-in",
       "item": [
         {

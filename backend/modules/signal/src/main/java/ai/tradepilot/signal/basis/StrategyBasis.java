@@ -26,7 +26,9 @@ public record StrategyBasis(
     /** A second try after a quick spike hit the stop-loss (ADR-0060). */
     RE_ENTRY("Second try after a quick stop-out"),
     /** A tested strategy the trader adopted on the Strategies page (ADR-0031). */
-    ADOPTED("Your adopted strategy");
+    ADOPTED("Your adopted strategy"),
+    /** A fixed rule of the app, without the AI (ADR-0130). */
+    FIXED_RULE("Fixed rule, not the AI");
 
     private final String text;
 

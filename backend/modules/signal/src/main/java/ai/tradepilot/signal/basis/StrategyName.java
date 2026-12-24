@@ -61,6 +61,10 @@ public record StrategyName(String name, String meaning) {
       case NEWS_REVERSAL ->
           new StrategyName(
               "News reversal", "After big news, price gives back its first jump and turns around.");
+      case MULTI_DAY_BREAKOUT ->
+          new StrategyName(
+              "5-day breakout",
+              "Price closes beyond its 5-day high or low, and the move is ridden for a few days.");
       case NONE -> null;
     };
   }

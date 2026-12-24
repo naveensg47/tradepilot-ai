@@ -22,6 +22,20 @@ public enum SetupType {
   NEWS_FOLLOW_THROUGH,
   /** After a big news release, the spike fully given back: trade the other way (ADR-0078). */
   NEWS_REVERSAL,
+  /**
+   * An hourly close beyond the 5-day high or low, joined by a fixed rule, not the AI (ADR-0130).
+   */
+  MULTI_DAY_BREAKOUT,
   /** No setup. */
-  NONE
+  NONE;
+
+  /**
+   * Whether a fixed rule makes these trades without asking the AI, so they say nothing about how
+   * good the AI's calls are.
+   *
+   * @return {@code true} for {@link #MULTI_DAY_BREAKOUT}
+   */
+  public boolean byFixedRule() {
+    return this == MULTI_DAY_BREAKOUT;
+  }
 }

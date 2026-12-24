@@ -263,9 +263,9 @@ export type ManagementStage = 'INITIAL' | 'BREAK_EVEN' | 'SECURED' | 'TRAILING' 
  * Which exits the trade manager follows (ADR-0031): STANDARD for the trading style's own trades;
  * FIXED or FIXED_BREAK_EVEN for an adopted strategy's trade, whose stop and target stay as placed
  * and which closes at its time limit (FIXED_BREAK_EVEN also moves the stop to the entry once, at
- * target1).
+ * target1); MULTI_DAY for a multi-day breakout, which only its stop or target ends (ADR-0130).
  */
-export type ExitPlan = 'STANDARD' | 'FIXED' | 'FIXED_BREAK_EVEN'
+export type ExitPlan = 'STANDARD' | 'FIXED' | 'FIXED_BREAK_EVEN' | 'MULTI_DAY'
 
 /** The trade manager's plan for an open trade. Prices are decimal strings. */
 export interface TradePlan {

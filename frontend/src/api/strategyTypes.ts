@@ -1,5 +1,5 @@
 /** Where a trade idea came from (ADR-0129). */
-export type StrategyOrigin = 'AI_READ' | 'AI_PLAN' | 'RE_ENTRY' | 'ADOPTED'
+export type StrategyOrigin = 'AI_READ' | 'AI_PLAN' | 'RE_ENTRY' | 'ADOPTED' | 'FIXED_RULE'
 
 /**
  * What a taken, waiting or suggested trade is based on (ADR-0129). The backend writes the words, so

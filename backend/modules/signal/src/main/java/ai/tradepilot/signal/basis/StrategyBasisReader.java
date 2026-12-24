@@ -72,6 +72,9 @@ public class StrategyBasisReader {
           ? StrategyBasis.of(type, Origin.ADOPTED, reason)
           : StrategyBasis.adopted(SetupFamily.valueOf(family), reason);
     }
+    if (type.byFixedRule()) {
+      return StrategyBasis.of(type, Origin.FIXED_RULE, reason);
+    }
     Origin origin =
         rs.getBoolean("re_entry")
             ? Origin.RE_ENTRY

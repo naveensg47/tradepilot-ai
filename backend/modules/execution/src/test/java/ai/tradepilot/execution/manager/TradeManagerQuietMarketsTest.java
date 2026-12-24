@@ -138,6 +138,34 @@ class TradeManagerQuietMarketsTest {
   }
 
   @Test
+  void aMultiDayTradeIsHeldOverTheWeekendAndLeftToItsStopAndTarget() {
+    ManagedTrade t = open(ManagementStage.INITIAL, "3990", 0);
+    plans.rows.clear();
+    plans.seeds.put(
+        t.decisionId(),
+        new PlanSeed(
+            Timeframe.H1,
+            new BigDecimal("4005"),
+            null,
+            null,
+            null,
+            new BigDecimal("4000"),
+            new BigDecimal("4005"),
+            true));
+    lastHour();
+    manager.onSignalCreated(shortSignal(TradingStyle.SWING));
+    price("3997");
+    manager.manageAll();
+    price("4008"); // past target 1: no partial exit and no new stop either
+    manager.manageAll();
+
+    assertThat(plan(t).plan()).isEqualTo(ExitPlan.MULTI_DAY);
+    assertThat(plan(t).timeStopAt()).isNull();
+    verify(exchange, never()).placeOrder(any());
+    verify(exchange, never()).editStopPrice(any(), anyLong(), any());
+  }
+
+  @Test
   void aWinnerStaysOpenWithHalfItsProfitKeptOnce() {
     ManagedTrade t = open(ManagementStage.INITIAL, "3990", 0);
     lastHour();

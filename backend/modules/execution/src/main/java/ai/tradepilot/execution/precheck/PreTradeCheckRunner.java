@@ -145,11 +145,15 @@ public class PreTradeCheckRunner {
     Decision d = event.decision();
     TradeSignal s = d.signal();
     Integer score = s.checklist() == null ? null : s.checklist().score();
+    boolean fixedRule = s.setupType() != null && s.setupType().byFixedRule();
+    // A fixed rule has no conviction or score to grade, and was tested at one size (ADR-0130).
     SetupQuality graded =
-        quality.grade(
-            s.conviction(),
-            score,
-            d.bigPicture() == null ? null : d.bigPicture().agrees(s.direction()));
+        fixedRule
+            ? SetupQuality.UNGRADED
+            : quality.grade(
+                s.conviction(),
+                score,
+                d.bigPicture() == null ? null : d.bigPicture().agrees(s.direction()));
     log.info("Decision {} {} sizing: {}", d.id(), d.symbol(), graded.why());
     PreTradeRequest request =
         new PreTradeRequest(
@@ -158,7 +162,8 @@ public class PreTradeCheckRunner {
             score,
             d.candleOpenTime().plus(d.timeframe().duration()),
             signals.riskPct(),
-            graded);
+            graded,
+            fixedRule);
     Optional<UUID> onlyFor = audience.onlyFor(d.id());
     onlyFor.ifPresent(
         u -> log.info("Decision {} {} is a re-entry for user {} only", d.id(), d.symbol(), u));

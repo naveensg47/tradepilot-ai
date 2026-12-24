@@ -15,9 +15,14 @@ public enum ExitPlan {
   /** Stop and target stay as placed; closed at the strategy's time limit. */
   FIXED,
   /** As {@link #FIXED}, and the stop moves to the entry once target 1 (the trigger) is reached. */
-  FIXED_BREAK_EVEN;
+  FIXED_BREAK_EVEN,
+  /**
+   * As {@link #FIXED}, without a time limit, and held over the weekend: a multi-day breakout was
+   * tested that way and its stop is far away (ADR-0130).
+   */
+  MULTI_DAY;
 
-  /** Returns {@code true} for the plans of adopted strategies. */
+  /** Returns {@code true} when the stop and target stay as placed, apart from break-even. */
   public boolean fixed() {
     return this != STANDARD;
   }

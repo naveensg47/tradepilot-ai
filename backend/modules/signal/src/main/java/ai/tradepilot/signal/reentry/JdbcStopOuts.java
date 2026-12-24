@@ -33,6 +33,8 @@ public class JdbcStopOuts implements StopOuts {
             FROM trade t
             WHERE t.symbol = :symbol AND t.status = 'CLOSED' AND t.exit_reason = 'STOP_LOSS'
               AND t.closed_at >= :since
+              AND NOT EXISTS (SELECT 1 FROM signal s WHERE s.analysis_run_id = t.decision_id
+                                AND s.setup_type = 'MULTI_DAY_BREAKOUT')
               AND NOT EXISTS (SELECT 1 FROM ready_trade r WHERE r.re_entry_of_trade = t.id)
               AND NOT EXISTS (SELECT 1 FROM ready_trade r
                               WHERE r.fired_decision_id = t.decision_id

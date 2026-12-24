@@ -705,6 +705,20 @@ tradepilot:
   forward:
     enabled: ${TRADEPILOT_FORWARD_ENABLED:true}
     symbols: [XAUTUSD, BTCUSD]
+  # Multi-day breakouts (ADR-0130): a fixed rule on 1 hour candles, without the AI, through the same
+  # safety checks and orders as other trades. Testnet only. The numbers are the ones tested on past
+  # prices; the switch on the Trades page overrides "enabled" once used.
+  multi-day:
+    enabled: ${TRADEPILOT_MULTI_DAY_ENABLED:true}
+    symbols: [BTCUSD, XAUTUSD]
+    # Most open at once. 1 keeps the other market free for the AI's trades.
+    max-open: ${TRADEPILOT_MULTI_DAY_MAX_OPEN:1}
+    # Start: a 1 hour close beyond the high or low of the 5 days before it.
+    lookback-hours: 120
+    range-days: 14
+    # Stop 2 average day ranges away, target at half that distance.
+    stop-ranges: 2
+    target-share: 0.5
   # Replay any past day on the chart (ADR-0066): days run midnight to midnight in this zone; the
   # first replay of a day fetches its real-market 1-minute candles (as the map replay does).
   day-replay:

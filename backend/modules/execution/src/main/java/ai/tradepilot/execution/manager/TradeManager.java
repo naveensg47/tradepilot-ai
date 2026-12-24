@@ -386,7 +386,9 @@ public class TradeManager {
     if (realMarket.judgedOnRealMarket(t) && exitOnRealMarket(t, m, price)) {
       return;
     }
-    if (weekendPrep != null && prepareForWeekend(t, m, price, now)) {
+    if (weekendPrep != null
+        && m.plan() != ExitPlan.MULTI_DAY
+        && prepareForWeekend(t, m, price, now)) {
       return;
     }
     if (m.plan().fixed()) {
@@ -1059,7 +1061,10 @@ public class TradeManager {
     BigDecimal target1 = seed.target1For(t.plannedEntry());
     BigDecimal target2 = beyond(t.direction(), seed.target2For(t.plannedEntry()), target1);
     int timeStopBars = settings.timeStopBars();
-    if (seed.fromStrategy()) {
+    if (seed.multiDay()) {
+      plan = ExitPlan.MULTI_DAY;
+      target2 = null; // One target; the trade exits the way the rule was tested (ADR-0130).
+    } else if (seed.fromStrategy()) {
       if (settings.timeStopsOn()) {
         timeStopBars = seed.timeStopBars();
       }
@@ -1089,7 +1094,7 @@ public class TradeManager {
             0,
             null,
             null,
-            settings.timeStopsOn()
+            settings.timeStopsOn() && plan != ExitPlan.MULTI_DAY
                 ? opened.plus(seed.timeframe().duration().multipliedBy(timeStopBars))
                 : null,
             null,

@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
  * <ul>
  *   <li>the account must be {@link DisciplineState#ACTIVE};
  *   <li>fewer open trades than allowed, and none on the same instrument;
- *   <li>checklist score at or above the account's minimum (ADR-0020);
+ *   <li>checklist score at or above the account's minimum (ADR-0020), for the AI's trades;
  *   <li>decision freshness: at most 60 s since the candle closed;
  *   <li>a live price for the instrument in the last 5 s.
  * </ul>
@@ -122,7 +122,7 @@ public class PreTradeGate {
               "%d trades already open (limit %d).".formatted(open.size(), s.maxOpenPositions())));
     }
     Integer score = request.checklistScore();
-    if (score == null || score < s.minChecklistScore()) {
+    if (!request.fixedRule() && (score == null || score < s.minChecklistScore())) {
       vetoes.add(
           new Veto(
               VetoCode.LOW_SCORE,
