@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { fetchExchangeAccount, fetchTrades } from '../api/autopilotApi'
 import type { AutopilotStatus, Trade } from '../api/autopilotTypes'
 import { fetchReadyTrades, fetchScorecard } from '../api/insightsApi'
+import { fetchTradingMoods, MOOD_KEY } from '../api/moodApi'
 import { MarketPulse } from '../components/MarketPulse'
 import { GamePlanCard } from '../components/GamePlanCard'
 import { SideBadge } from '../components/SideBadge'
@@ -34,6 +35,7 @@ import {
   signedPoints,
   winRateText,
 } from '../lib/scorecard'
+import { currentMoodText } from '../lib/moods'
 import { balanceView, openResult, pointsByMarket } from '../lib/home'
 import { holidayLine } from '../lib/quietMarkets'
 import { positionQuote } from '../lib/positionQuote'
@@ -507,7 +509,26 @@ function LimitsCard({ status }: { status: AutopilotStatus }) {
           )
         })}
       </ul>
+      <MoodLine />
     </Card>
+  )
+}
+
+/** The trading mood in one line (ADR-0132), with the way to change it. Hidden until it is known. */
+function MoodLine() {
+  const moods = useQuery({ queryKey: MOOD_KEY, queryFn: fetchTradingMoods })
+  if (!moods.data) {
+    return null
+  }
+  return (
+    <p className="mt-3 flex justify-between gap-2 border-t border-slate-800 pt-3 text-xs">
+      <span className="text-slate-400">
+        Trading mood: <span className="text-slate-200">{currentMoodText(moods.data)}</span>
+      </span>
+      <Link to="/settings/discipline" className="text-sky-300 hover:underline">
+        Change
+      </Link>
+    </p>
   )
 }
 
