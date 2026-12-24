@@ -46,7 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-2jv6pu · The strategy behind every trade, on every screen and in Telegram · ADR-0129, no migration · open.
+Claude · claude/project-thread-2jv6pu · The strategy behind every trade, on every screen and in Telegram · ADR-0129, no migration · open (PR #267).
 
 ## Done (newest first)
 
