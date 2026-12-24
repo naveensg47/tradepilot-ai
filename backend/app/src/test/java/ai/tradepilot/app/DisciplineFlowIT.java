@@ -118,8 +118,10 @@ class DisciplineFlowIT {
     Integer events =
         jdbc.queryForObject(
             "SELECT count(*) FROM discipline_event WHERE event_type IN ('KILL', 'RESUME_REQUESTED',"
-                + " 'SETTING_TIGHTENED', 'SETTING_PENDING')",
-            Integer.class);
+                + " 'SETTING_TIGHTENED', 'SETTING_PENDING')"
+                + " AND user_id = (SELECT id FROM app_user WHERE email = ?)",
+            Integer.class,
+            "discipline@example.com");
     // KILL, RESUME_REQUESTED, two tightenings (daily loss, risk) and one pending loosening.
     assertThat(events).isEqualTo(5);
   }
