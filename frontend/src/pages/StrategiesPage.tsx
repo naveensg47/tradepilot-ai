@@ -50,9 +50,9 @@ function errorText(error: unknown, fallback: string): string {
 type Tab = 'find' | 'test' | 'compare'
 
 /**
- * Strategies & Backtest (/strategies). "Find strategies" (Phase 3c, ADR-0030) searches one to two
- * years of prices for strategies that held up on months they never saw, and adopts one per
- * instrument and style. "Test my rules" (Phase 3a, ADR-0027) replays past prices through the
+ * Strategies & Backtest (/strategies). "Choose strategies" (ADR-0030, ADR-0136) holds one scalp,
+ * one intraday and one swing strategy per market, picked from a search of one to two years of
+ * prices. "Test my rules" (Phase 3a, ADR-0027) replays past prices through the
  * autopilot's own rules with fees and "what if" changes. Neither calls the AI or changes a live
  * setting on its own.
  */
@@ -70,9 +70,8 @@ export function StrategiesPage() {
           <DeskLink to="/reports">Performance</DeskLink>
         </WorkspaceTitle>
         <p className="mt-1 max-w-3xl text-sm text-slate-300">
-          Find strategies that worked on BTC and gold over the last one to two years, or replay your
-          own rules. Both use Delta&apos;s fees, cost nothing, use no AI and never change your live
-          settings unless you adopt a strategy.
+          Choose the strategies the autopilot may trade beside the AI, or replay your own rules on
+          past prices. Tests include Delta&apos;s fees, use no AI and cost nothing.
         </p>
       </div>
       <div role="tablist" className="strategy-modes">
@@ -83,7 +82,7 @@ export function StrategiesPage() {
           onClick={() => setTab('find')}
           className={tabClass('find')}
         >
-          Find strategies<small aria-hidden>Explore historical results</small>
+          Choose strategies<small aria-hidden>Scalp, intraday and swing</small>
         </button>
         <button
           type="button"

@@ -746,6 +746,20 @@ function api(url: string, init?: RequestInit): Response {
     return new Response(JSON.stringify(adoptedNow[0]), { status: 201 })
   }
   if (url === '/api/v1/adopted-strategies') return ok(adoptedNow)
+  if (url === '/api/v1/adopted-strategies/live')
+    return ok([
+      {
+        adoptedStrategyId: 1,
+        symbol: 'BTCUSD',
+        style: 'SCALP',
+        checkedAt: '2026-12-10T05:00:00Z',
+        note: 'No signal on the last 15m candle.',
+        open: 0,
+        closed: 4,
+        wins: 3,
+        pnl: 6.4,
+      },
+    ])
   if (url === '/api/v1/signals/styles') return ok(STYLES)
   if (url === '/api/v1/signals/policy') {
     return ok({
@@ -1172,6 +1186,11 @@ describe('App', () => {
     adoptedNow = []
     renderAt('/strategies', true)
     const user = userEvent.setup()
+    const scalp = await screen.findByRole('listitem', { name: 'Bitcoin Scalp' })
+    expect(await within(scalp).findByText('1 passed every check.')).toBeVisible()
+    const swing = screen.getByRole('listitem', { name: 'Bitcoin Swing' })
+    expect(within(swing).getByText('Not searched yet.')).toBeVisible()
+    await user.click(within(scalp).getByRole('button', { name: /^Choose the scalp strategy/ }))
     expect(
       await screen.findByText(
         'On the last 7 months, which it never saw: 48 trades, won 54%, +11.3R after fees.',
@@ -1189,7 +1208,9 @@ describe('App', () => {
       /trades in the never-seen months/,
     )
     await user.click(screen.getByRole('button', { name: 'Adopt now' }))
-    expect(await screen.findByRole('button', { name: 'Stop using' })).toBeVisible()
+    expect(await within(scalp).findByRole('button', { name: /^Stop using/ })).toBeVisible()
+    expect(await within(scalp).findByText('4 trades, 3 won, +$6.40 after fees.')).toBeVisible()
+    expect(within(scalp).getByText(/No signal on the last 15m candle/)).toBeVisible()
     expect(screen.getByText('In use', { selector: 'span' })).toBeVisible()
   })
 
