@@ -986,6 +986,32 @@
           }
         },
         {
+          "name": "Second looks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/second-looks?days=30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "second-looks"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "30"
+                }
+              ]
+            },
+            "description": "How often the AI dropped a waiting trade when its price came (ADR-0134), how those trades would have ended, and how the ones it let through ended by the same rule. Points are after costs."
+          }
+        },
+        {
           "name": "Chart questions",
           "request": {
             "method": "GET",
