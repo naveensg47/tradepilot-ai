@@ -45,6 +45,13 @@ describe('rightNow', () => {
     expect(rightNow([skipped('BTCUSD', 'NO_CODE_SETUP', 'No setup')], 'BTCUSD')).toBeNull()
     expect(rightNow([], 'XAUTUSD')).toBeNull()
   })
+
+  it('says a closed market is closed, whatever the last read was', () => {
+    const closed = { symbol: 'BTCUSD', reason: '', holiday: 'Christmas Day', reopensAt: null }
+    const last = [skipped('BTCUSD', 'NO_CODE_SETUP', 'No setup')]
+    expect(rightNow(last, 'BTCUSD', [closed])).toContain('closed for Christmas Day')
+    expect(rightNow(last, 'XAUTUSD', [closed])).toBeNull()
+  })
 })
 
 describe('CHECK_LABELS', () => {
