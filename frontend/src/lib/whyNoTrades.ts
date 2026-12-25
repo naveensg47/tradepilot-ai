@@ -22,6 +22,7 @@ export const RESULT_LABELS: Readonly<Record<string, string>> = {
   PLAYBOOK_STANDS_ASIDE: 'Playbook has nothing for this market (AI not asked)',
   ORDER_FLOW_AGAINST: 'The other side was in control of trading',
   LATE_CLOSE: 'Candle came in late, prices too old to read',
+  REASON_GONE: 'Waiting trade skipped: its reason was gone when the price came',
 }
 
 /** Short plain label of each discipline veto (VetoCode), plus ALLOWED. */

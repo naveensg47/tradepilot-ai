@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -41,8 +42,11 @@ import org.springframework.stereotype.Component;
  * Turns a ready trade whose trigger traded into a decision (ADR-0039): the AI's prices are checked
  * again at the live price with the same rules as its own read ({@link
  * SetupEvaluator#evaluateAiPlan}), scored on the checklist, stored and published, so the pre-trade
- * check, the discipline layer and the order placer treat it like any other signal. No AI call is
- * made: the AI already planned it.
+ * check, the discipline layer and the order placer treat it like any other signal.
+ *
+ * <p>A trade that waited for its price gets one quick second look by the AI after the code checks
+ * and before the entry (ADR-0134, {@link EntrySecondLook}): the market may have changed since the
+ * plan. A re-entry (ADR-0060) is not looked at again, code decided it on a candle that just closed.
  */
 @Component
 public class ReadyTradeFirer {
@@ -67,6 +71,9 @@ public class ReadyTradeFirer {
 
   /** The AI's choice of scalp, intraday or swing (ADR-0114); {@code null} until Spring wires it. */
   private TypedPlanCheck typedPlans;
+
+  /** The AI's second look before entering (ADR-0134); {@code null} until Spring wires it. */
+  private EntrySecondLook secondLook;
 
   /**
    * @param decisions decision store
@@ -125,15 +132,42 @@ public class ReadyTradeFirer {
   }
 
   /**
-   * Fires one ready trade on its own thread, so the price feed is never held up.
+   * Wires the second look before entering (ADR-0134).
+   *
+   * @param look the look
+   */
+  @Autowired(required = false)
+  public void useSecondLook(EntrySecondLook look) {
+    this.secondLook = look;
+  }
+
+  /**
+   * Fires one ready trade on its own thread, without a second look.
    *
    * @param trade the trade whose trigger traded
    * @param price the live price that reached it
    */
   @Async
   public void fireAsync(ArmedTrade trade, double price) {
+    guarded(trade, () -> fire(trade, price));
+  }
+
+  /**
+   * Fires a ready trade that waited for its price on its own thread, so neither the price feed nor
+   * another trade waits for the AI's second look (ADR-0134).
+   *
+   * @param trade the trade whose trigger traded
+   * @param price the live price that reached it
+   */
+  @Async
+  public void fireWithSecondLookAsync(ArmedTrade trade, double price) {
+    guarded(trade, () -> fireWithSecondLook(trade, price));
+  }
+
+  /** Runs one firing; a failure is noted on the trade, never thrown. */
+  private void guarded(ArmedTrade trade, Runnable firing) {
     try {
-      fire(trade, price);
+      firing.run();
     } catch (RuntimeException e) {
       log.error("Ready trade #{} {} could not fire", trade.id(), trade.symbol(), e);
       // R07: the trade was already claimed as fired; say plainly that nothing came of it.
@@ -154,6 +188,23 @@ public class ReadyTradeFirer {
    * @return the stored decision, or empty when its read is gone
    */
   public Optional<Decision> fire(ArmedTrade trade, double price) {
+    return fire(trade, price, null);
+  }
+
+  /**
+   * Fires one ready trade like {@link #fire(ArmedTrade, double)}, with the AI's second look between
+   * the code checks and the entry (ADR-0134).
+   *
+   * @param trade the trade whose trigger traded
+   * @param price the live price that reached it
+   * @return the stored decision, or empty when its read is gone
+   */
+  public Optional<Decision> fireWithSecondLook(ArmedTrade trade, double price) {
+    return fire(trade, price, secondLook);
+  }
+
+  /** Fires one ready trade; {@code look} is {@code null} for none. */
+  private Optional<Decision> fire(ArmedTrade trade, double price, EntrySecondLook look) {
     Optional<Decision> found = decisions.findById(trade.sourceDecisionId());
     if (found.isEmpty()) {
       log.warn("Ready trade #{}: its read #{} is gone", trade.id(), trade.sourceDecisionId());
@@ -176,6 +227,9 @@ public class ReadyTradeFirer {
             (idea.direction() == Direction.LONG ? "Buying: " : "Selling: ") + idea.reason(),
             idea.plan());
     Decision decision = check(trade, source, judgement, entry, now);
+    if (look != null && decision.outcome() == DecisionOutcome.SIGNAL) {
+      decision = afterLook(trade, source, judgement, decision, look);
+    }
     Decision stored = decisions.save(decision);
     readyTrades.linkDecision(trade.id(), stored.id());
     if (stored.outcome() == DecisionOutcome.SIGNAL) {
@@ -204,6 +258,77 @@ public class ReadyTradeFirer {
     }
     events.publishEvent(new DecisionRecordedEvent(stored));
     return Optional.of(stored);
+  }
+
+  /**
+   * Takes the second look at a trade that passed the code checks (ADR-0134).
+   *
+   * <p>The market moved on while the AI looked, so an entry is checked once more at the price now.
+   * When that no longer passes, or would chase a move that ran away, the plan at its own price
+   * stands and its limit order waits there: the look's delay must not cost a trade. Only a price
+   * already past the stop ends it.
+   */
+  private Decision afterLook(
+      ArmedTrade trade,
+      Decision source,
+      SetupJudgement judgement,
+      Decision passed,
+      EntrySecondLook look) {
+    EntrySecondLook.Look seen = look.look(trade, source, passed.signal(), passed.closePrice());
+    Instant now = clock.instant();
+    if (seen.skip()) {
+      return build(
+          source, judgement, passed.closePrice(), now, null, SkipReason.REASON_GONE, seen.note());
+    }
+    SetupJudgement noted = seen.note() == null ? judgement : withFactor(judgement, seen.note());
+    BigDecimal live = seen.priceNow();
+    if (live != null && live.compareTo(passed.closePrice()) != 0) {
+      if (pastStop(passed.signal(), live)) {
+        return build(
+            source,
+            noted,
+            live,
+            now,
+            null,
+            SkipReason.LOW_REWARD_TO_RISK,
+            "The price went through the stop %s within seconds of reaching the entry"
+                .formatted(passed.signal().levels().stop().toPlainString()));
+      }
+      if (!trade.chasedBy(live.doubleValue())) {
+        Decision again = check(trade, source, noted, live, now);
+        if (again.outcome() == DecisionOutcome.SIGNAL) {
+          return again;
+        }
+        log.info(
+            "Ready trade #{}: at {} it no longer passes ({}); entering at its own price {}",
+            trade.id(),
+            live.toPlainString(),
+            again.skipDetail(),
+            passed.closePrice().toPlainString());
+      }
+    }
+    return build(source, noted, passed.closePrice(), now, passed.signal(), null, null);
+  }
+
+  /** Whether the price is at or beyond the plan's stop. */
+  private static boolean pastStop(TradeSignal plan, BigDecimal price) {
+    return price.subtract(plan.levels().stop()).signum() * plan.direction().sign() <= 0;
+  }
+
+  /** The judgement with one more thing that mattered, shown with the decision. */
+  private static SetupJudgement withFactor(SetupJudgement j, String factor) {
+    List<String> factors = new ArrayList<>(j.keyFactors());
+    factors.add(factor);
+    return new SetupJudgement(
+        j.trade(),
+        j.direction(),
+        j.setupType(),
+        j.conviction(),
+        j.invalidation(),
+        j.reasoning(),
+        factors,
+        j.summary(),
+        j.plan());
   }
 
   /** Applies the market hours and the price checks; builds the signal or the skip. */

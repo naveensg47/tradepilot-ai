@@ -17,6 +17,7 @@ import java.time.Instant;
  * @param closedAt when it fired (or ended), the "fired" cursor; {@code null} while waiting
  * @param strategy the strategy behind it in plain words (ADR-0129), or {@code null}
  * @param reason the AI's reason, or {@code null}
+ * @param notTaken why it was not entered although its price came (ADR-0134), or {@code null}
  */
 public record ReadyTradeRow(
     long id,
@@ -29,4 +30,5 @@ public record ReadyTradeRow(
     Instant expiresAt,
     Instant closedAt,
     String strategy,
-    String reason) {}
+    String reason,
+    String notTaken) {}
