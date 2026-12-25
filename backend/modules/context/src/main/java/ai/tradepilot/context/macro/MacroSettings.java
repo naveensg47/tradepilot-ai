@@ -29,7 +29,11 @@ public record MacroSettings(
     markets = markets == null || markets.isEmpty() ? DEFAULT_MARKETS : List.copyOf(markets);
   }
 
-  /** Dollar index, US 10-year yield and WTI crude. */
+  /**
+   * Dollar index, euro/dollar, US 10-year yield and WTI crude. Yahoo publishes the dollar index
+   * about half an hour late but currencies live, so euro/dollar shows what the dollar does right
+   * now (ADR-0131).
+   */
   public static final List<Market> DEFAULT_MARKETS =
       List.of(
           new Market(
@@ -37,6 +41,11 @@ public record MacroSettings(
               "DX-Y.NYB",
               false,
               "a falling dollar usually lifts gold, a rising one weighs on it"),
+          new Market(
+              "Euro in US dollars",
+              "EURUSD=X",
+              false,
+              "a rising euro means a falling dollar, which usually lifts gold in the same minute"),
           new Market(
               "US 10-year yield",
               "^TNX",
