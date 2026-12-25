@@ -69,6 +69,16 @@ export interface AutopilotStatus {
   recovery?: RecoveryStatus
   /** The market holiday running now (ADR-0119); null on a normal day, absent on older servers. */
   holiday?: HolidayStatus | null
+  /** Whether the app keeps the Mac awake (ADR-0133); absent on older servers. */
+  keepAwake?: KeepAwakeStatus
+}
+
+/** Whether the app keeps the Mac awake, and when it last slept (ADR-0133). */
+export interface KeepAwakeStatus {
+  /** NOT_NEEDED: the autopilot is stopped. NOT_SUPPORTED: the app does not run on a Mac. */
+  state: 'ON' | 'NOT_NEEDED' | 'SWITCHED_OFF' | 'NOT_SUPPORTED' | 'FAILED'
+  /** The latest sleep since the app started; null when it has not slept. */
+  lastSleep: { from: string; to: string; seconds: number } | null
 }
 
 /** A market holiday and what the autopilot does on it (ADR-0119). */

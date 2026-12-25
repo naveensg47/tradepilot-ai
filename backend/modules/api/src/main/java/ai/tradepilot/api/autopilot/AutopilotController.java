@@ -2,6 +2,8 @@ package ai.tradepilot.api.autopilot;
 
 import ai.tradepilot.api.market.TimeRanges;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
+import ai.tradepilot.execution.awake.KeepAwakeService;
+import ai.tradepilot.execution.awake.SleepMonitor;
 import ai.tradepilot.execution.precheck.PreTradeCheck;
 import ai.tradepilot.execution.precheck.PreTradeCheckRepository;
 import ai.tradepilot.risk.discipline.DisciplineEngine;
@@ -45,6 +47,8 @@ public class AutopilotController {
   private final TradingAccountService accounts;
   private final SignalSettings signals;
   private final StrategyBasisReader strategies;
+  private final KeepAwakeService keepAwake;
+  private final SleepMonitor sleep;
 
   /**
    * @param engine discipline state
@@ -54,6 +58,8 @@ public class AutopilotController {
    * @param accounts trading modes
    * @param signals the risk each signal asks for
    * @param strategies the strategy each signal is based on (ADR-0129)
+   * @param keepAwake whether this computer is kept awake (ADR-0133)
+   * @param sleep when this computer last slept
    */
   public AutopilotController(
       DisciplineEngine engine,
@@ -62,7 +68,9 @@ public class AutopilotController {
       PreTradeCheckRepository checks,
       TradingAccountService accounts,
       SignalSettings signals,
-      StrategyBasisReader strategies) {
+      StrategyBasisReader strategies,
+      KeepAwakeService keepAwake,
+      SleepMonitor sleep) {
     this.engine = engine;
     this.discipline = discipline;
     this.killSwitch = killSwitch;
@@ -70,6 +78,8 @@ public class AutopilotController {
     this.accounts = accounts;
     this.signals = signals;
     this.strategies = strategies;
+    this.keepAwake = keepAwake;
+    this.sleep = sleep;
   }
 
   /**
@@ -85,7 +95,8 @@ public class AutopilotController {
         engine.evaluate(user),
         discipline.recentEvents(user, EVENTS_SHOWN),
         accounts.modeOf(user),
-        signals.riskPct());
+        signals.riskPct(),
+        KeepAwakeView.from(keepAwake.state(), sleep.lastSleep()));
   }
 
   /**
@@ -116,7 +127,8 @@ public class AutopilotController {
           killSwitch.requestResume(user),
           discipline.recentEvents(user, EVENTS_SHOWN),
           accounts.modeOf(user),
-          signals.riskPct());
+          signals.riskPct(),
+          KeepAwakeView.from(keepAwake.state(), sleep.lastSleep()));
     } catch (IllegalStateException e) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
     }

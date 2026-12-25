@@ -31,7 +31,7 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0133 |
+| ADR | 0135 |
 | Flyway migration | V72 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
@@ -46,6 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
+Claude · claude/project-thread-k6q3wb · Keep the Mac awake while the autopilot is on, and say when it slept · ADR-0133, no migration (0134 and V72 are left for the re-check before entering) · open (PR #271).
 Claude · claude/project-thread-ng7tfz · A live dollar price for the AI (the dollar trigger was tested and not built) · ADR-0131, no migration, V72 is free again · open (PR #270).
 Claude · claude/project-thread-mwwlqx · Trading moods: Calm, Balanced, Bold · ADR-0132, no migration (0129 is PR #267, 0130 and V71 are PR #268, 0131 and V72 are left for the dollar move trigger) · open (PR #269).
 Claude · claude/project-thread-2jv6pu · The strategy behind every trade, on every screen and in Telegram · ADR-0129, no migration · open (PR #267).
