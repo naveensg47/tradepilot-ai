@@ -674,8 +674,9 @@ tradepilot:
       walls: 2
       wall-multiple: 3
       cache-for: 20s
-    # Dollar index, US 10-year yield and WTI crude from Yahoo Finance's free chart endpoint (no
-    # key), read every 5 minutes; quotes older than stale-after-minutes (weekends) are left out.
+    # Dollar index (about 30 min late), live euro/dollar, US 10-year yield and WTI crude from Yahoo
+    # Finance's free chart endpoint (no key), read every 5 minutes; quotes older than
+    # stale-after-minutes (weekends) are left out.
     macro:
       enabled: true
       url-template: https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=15m&range=2d
