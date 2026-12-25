@@ -50,7 +50,8 @@ public enum SkipReason {
   INSTRUMENT_UNAVAILABLE,
   /**
    * The adopted regime playbook has no strategy for the current kind of market (for example
-   * sideways), so the autopilot stands aside; no AI call (ADR-0032).
+   * sideways), so the autopilot stands aside; no AI call (ADR-0032). Kept for older rows: since
+   * ADR-0136 a playbook that stands aside stores nothing.
    */
   PLAYBOOK_STANDS_ASIDE,
   /**
@@ -67,5 +68,10 @@ public enum SkipReason {
    * The price reached a waiting trade's entry, but the AI's second look found that the reason for
    * the trade was gone (ADR-0134).
    */
-  REASON_GONE
+  REASON_GONE,
+  /**
+   * An adopted strategy signalled, but another trade was already running on the market, and each
+   * market holds one trade at a time (ADR-0136).
+   */
+  MARKET_TAKEN
 }

@@ -15,9 +15,6 @@ import ai.tradepilot.analysis.priceaction.PriceActionSetup;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.analysis.regime.RegimeAssessment;
 import ai.tradepilot.analysis.regime.RegimeClassifier;
-import ai.tradepilot.analysis.setup.Bars;
-import ai.tradepilot.analysis.setup.IndicatorCache;
-import ai.tradepilot.analysis.setup.SetupRules;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Direction;
@@ -25,11 +22,7 @@ import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
-import ai.tradepilot.common.strategy.AdoptedStrategy;
-import ai.tradepilot.common.strategy.PlaybookRegime;
-import ai.tradepilot.common.strategy.StrategyInForce;
 import ai.tradepilot.context.MarketContextService;
-import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
 import ai.tradepilot.marketdata.CandleClosedEvent;
 import ai.tradepilot.marketdata.CandleRepository;
@@ -43,6 +36,7 @@ import ai.tradepilot.signal.candidate.SetupDetector;
 import ai.tradepilot.signal.checklist.Checklist;
 import ai.tradepilot.signal.checklist.ChecklistInputs;
 import ai.tradepilot.signal.checklist.ChecklistScorer;
+import ai.tradepilot.signal.checklist.NextEvent;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRecordedEvent;
@@ -100,11 +94,7 @@ import org.springframework.stereotype.Service;
  *       holds back a continuation-type setup straight against an agreed bigger trend;
  *   <li>otherwise look for a code candidate (pullback, breakout, range reversal) and check its stop
  *       and reward with the style's rules; <b>no candidate means no AI call</b> ({@code
- *       NO_CODE_SETUP}) or the rule's own skip reason. When a strategy from the strategy lab is
- *       adopted for the instrument's style (ADR-0031), its own entry rule, fixed stop and target
- *       replace these. When a regime playbook is adopted (ADR-0032), the regime picks its trending
- *       or sideways strategy; a market kind without one means stand aside ({@code
- *       PLAYBOOK_STANDS_ASIDE});
+ *       NO_CODE_SETUP}) or the rule's own skip reason;
  *   <li>no candidate (or a chaotic market, or a big picture against it) is no longer the end
  *       (ADR-0037): for an instrument the AI reads itself, at a steady pace (every 15 minutes by
  *       default) and within its share of the AI budget, the AI reads the levels, candles and news
@@ -115,6 +105,9 @@ import org.springframework.stereotype.Service;
  *   <li>score the plan against the pre-trade checklist (Phase 2b, ADR-0020);
  *   <li>store the decision, taken or skipped, and publish events.
  * </ol>
+ *
+ * <p>Strategies the trader adopted are not part of this: they run beside it and never switch it off
+ * (ADR-0136, {@link ai.tradepilot.signal.adopted.AdoptedStrategyRunner}).
  *
  * <p>Runs asynchronously (virtual threads), so a slow AI call never delays candle polling. A
  * repeated event for the same candle is ignored, so the AI is never asked twice. Active whenever
@@ -129,10 +122,10 @@ public class DecisionPipeline {
   private static final String CORRELATION_ID = "correlationId";
 
   /** The checklist's "event clear" item looks this far ahead (ADR-0020). */
-  static final Duration EVENT_LOOKAHEAD = Duration.ofHours(2);
+  public static final Duration EVENT_LOOKAHEAD = Duration.ofHours(2);
 
   /** The checklist's open-interest item compares the close with this many candles earlier. */
-  static final int OI_PRICE_LOOKBACK = 4;
+  public static final int OI_PRICE_LOOKBACK = 4;
 
   private final CandleRepository candles;
   private final IndicatorCalculator indicators;
@@ -602,14 +595,9 @@ public class DecisionPipeline {
     chart.ifPresent(c -> log.info("{} price action: {} {}", symbol, c.direction(), c.reason()));
     boolean chaotic = regime.regime() == MarketRegime.CHAOTIC;
     if (chaotic && (chart.isEmpty() || !priceAction.settings().tradeChoppyMarkets())) {
-      boolean adoptedInForce =
-          styles.adoptedFor(symbol).filter(a -> a.timeframe() == closed.timeframe()).isPresent();
       Decision chaoticSkip =
           draft.skip(SkipReason.REGIME_CHAOTIC, "Regime chaotic: " + regime.reason());
-      return Optional.of(
-          adoptedInForce
-              ? record(chaoticSkip, MarketNews.none())
-              : ownReadOr(chaoticSkip, draft, history));
+      return Optional.of(ownReadOr(chaoticSkip, draft, history));
     }
 
     TradingStyle style = styles.styleOf(symbol);
@@ -622,35 +610,12 @@ public class DecisionPipeline {
       return Optional.of(
           record(draft.skip(SkipReason.INSTRUMENT_UNAVAILABLE, e.getMessage()), MarketNews.none()));
     }
-    Optional<StrategyInForce> inForce =
-        styles.adoptedFor(symbol).filter(a -> a.timeframe() == closed.timeframe());
-    PlaybookRegime slot = PlaybookRegime.ofLabel(regime.regime().name());
-    Optional<AdoptedStrategy> adopted = inForce.flatMap(s -> s.forRegime(slot));
-    if (chaotic && inForce.isPresent()) {
-      return Optional.of(
-          record(
-              draft.skip(SkipReason.REGIME_CHAOTIC, "Regime chaotic: " + regime.reason()),
-              MarketNews.none()));
-    }
-    if (inForce.isPresent() && adopted.isEmpty()) {
-      String detail =
-          "Your playbook has no strategy for %s markets, so it stands aside; AI not asked"
-              .formatted(plainMarket(slot));
-      log.info("{} {}", symbol, detail);
-      return Optional.of(
-          record(draft.skip(SkipReason.PLAYBOOK_STANDS_ASIDE, detail), MarketNews.none()));
-    }
     Candidate candidate =
-        adopted.isPresent()
-            ? adoptedCandidate(adopted.get(), draft, history, instrument, profile)
-            : chart.isPresent()
-                ? chartCandidate(chart.get(), draft, instrument, profile)
-                : styleCandidate(style, series, draft, instrument, profile);
+        chart.isPresent()
+            ? chartCandidate(chart.get(), draft, instrument, profile)
+            : styleCandidate(style, series, draft, instrument, profile);
     if (candidate.skipped() != null) {
-      return Optional.of(
-          adopted.isPresent()
-              ? record(candidate.skipped(), MarketNews.none())
-              : ownReadOr(candidate.skipped(), draft, history));
+      return Optional.of(ownReadOr(candidate.skipped(), draft, history));
     }
     TradeSignal plan = candidate.plan();
     Optional<String> against =
@@ -662,10 +627,7 @@ public class DecisionPipeline {
       log.info("{} {} candidate held back: {}", symbol, plan.direction(), against.get());
       Decision heldBack =
           draft.skip(SkipReason.BIG_PICTURE_DISAGREES, against.get() + "; AI not asked");
-      return Optional.of(
-          adopted.isPresent()
-              ? record(heldBack, MarketNews.none())
-              : ownReadOr(heldBack, draft, history));
+      return Optional.of(ownReadOr(heldBack, draft, history));
     }
 
     draft.derivatives = context.derivatives(symbol).orElse(null);
@@ -674,7 +636,7 @@ public class DecisionPipeline {
         history.subList(Math.max(0, history.size() - settings.recentCandles()), history.size());
     // The AI may answer a code candidate with its own plan and trade type (ADR-0118), so it gets
     // the same limits and bigger charts as on its own read.
-    boolean ownPlan = adopted.isEmpty() && plansCandidates(symbol);
+    boolean ownPlan = plansCandidates(symbol);
     double atr = draft.indicators.atr14();
     String chartRead = draft.priceAction == null ? null : draft.priceAction.describe();
     SetupRequest request =
@@ -1016,106 +978,6 @@ public class DecisionPipeline {
         null);
   }
 
-  /**
-   * An adopted strategy's candidate (ADR-0031): its family's entry rule, the same code the strategy
-   * search tested, fires on this candle; the stop and target are its fixed points. No signal means
-   * no AI call.
-   */
-  private Candidate adoptedCandidate(
-      AdoptedStrategy strategy,
-      Draft draft,
-      List<Candle> history,
-      Instrument instrument,
-      StyleProfile profile) {
-    String symbol = draft.closed.symbol();
-    String name = describe(strategy);
-    byte fired;
-    try {
-      Bars bars = Bars.of(symbol, draft.closed.timeframe(), history);
-      byte[] signals =
-          SetupRules.signals(strategy.family(), strategy.params(), new IndicatorCache(bars));
-      fired = signals[signals.length - 1];
-    } catch (IllegalArgumentException e) {
-      log.warn("Adopted strategy {} for {} cannot run: {}", strategy.id(), symbol, e.getMessage());
-      return Candidate.skip(
-          draft.skip(SkipReason.NO_CODE_SETUP, name + " cannot run: " + e.getMessage()));
-    }
-    if (fired == 0) {
-      return Candidate.skip(
-          draft.skip(
-              SkipReason.NO_CODE_SETUP,
-              "No signal from the adopted strategy (%s) on this candle; AI not asked"
-                  .formatted(name)));
-    }
-    Direction direction = fired > 0 ? Direction.LONG : Direction.SHORT;
-    if (strategy.withTrendOnly() && !withTrend(direction, draft.regime.regime())) {
-      return Candidate.skip(
-          draft.skip(
-              SkipReason.COUNTER_TREND,
-              "The playbook's trend strategy (%s) signals %s against the %s; it only trades with"
-                      .formatted(name, direction, plainRegime(draft.regime.regime()))
-                  + " the trend. AI not asked"));
-    }
-    String reason = "Adopted strategy %s signals %s".formatted(name, direction);
-    log.info("{} {}", symbol, reason);
-    Evaluation precheck =
-        evaluator.evaluateAdopted(
-            asIfAgreed(direction, SetupEvaluator.setupTypeOf(strategy.family()), reason, profile),
-            direction,
-            draft.closed.close(),
-            instrument,
-            profile,
-            strategy);
-    if (precheck instanceof Evaluation.Rejected r) {
-      log.info("{} adopted strategy signal rejected before AI: {}", symbol, r.detail());
-      return Candidate.skip(draft.skip(r.reason(), reason + "; " + r.detail()));
-    }
-    return new Candidate(
-        ((Evaluation.Accepted) precheck).signal(),
-        reason,
-        judgement ->
-            evaluator.evaluateAdopted(
-                judgement, direction, draft.closed.close(), instrument, profile, strategy),
-        null,
-        null);
-  }
-
-  /** {@code true} when a direction follows the trend label (a long in an uptrend). */
-  private static boolean withTrend(Direction direction, MarketRegime regime) {
-    return direction == Direction.LONG
-        ? regime == MarketRegime.TRENDING_UP
-        : regime == MarketRegime.TRENDING_DOWN;
-  }
-
-  /** A playbook slot in the trader's words. */
-  private static String plainMarket(PlaybookRegime slot) {
-    return slot == PlaybookRegime.TRENDING ? "trending" : "sideways";
-  }
-
-  /** A regime label in the trader's words. */
-  private static String plainRegime(MarketRegime regime) {
-    return switch (regime) {
-      case TRENDING_UP -> "uptrend";
-      case TRENDING_DOWN -> "downtrend";
-      case RANGING -> "sideways market";
-      case CHAOTIC -> "choppy market";
-    };
-  }
-
-  /** A short plain description of an adopted strategy, for logs and skip details. */
-  private static String describe(AdoptedStrategy s) {
-    String market =
-        s.regime() == null ? "" : "%s part of a playbook: ".formatted(plainMarket(s.regime()));
-    return market
-        + "%s %s on %s candles, stop %s / target %s points"
-            .formatted(
-                s.family().name().toLowerCase(Locale.ROOT).replace('_', ' '),
-                s.params().values(),
-                s.timeframe().code(),
-                s.stopPoints().toPlainString(),
-                s.targetPoints().toPlainString());
-  }
-
   /** A candidate as if the AI agreed at the style's minimum conviction, for the pre-AI check. */
   private static SetupJudgement asIfAgreed(
       Direction direction, SetupType setupType, String reason, StyleProfile profile) {
@@ -1177,27 +1039,9 @@ public class DecisionPipeline {
                 draft.derivatives,
                 draft.closed.close(),
                 draft.closeBefore,
-                nextHighImpactEvent()));
+                NextEvent.title(calendar, clock.instant(), EVENT_LOOKAHEAD)));
     log.info("{} checklist: {}", draft.closed.symbol(), scored.line());
     return scored;
-  }
-
-  /**
-   * Title of the first high-impact event in the next two hours, or {@code null}. A calendar failure
-   * counts as "no event known" and is logged, because the discipline layer re-checks the blackout
-   * before any entry.
-   */
-  private String nextHighImpactEvent() {
-    Instant now = clock.instant();
-    try {
-      return calendar.highImpactBetween(now, now.plus(EVENT_LOOKAHEAD)).stream()
-          .findFirst()
-          .map(EconomicEvent::title)
-          .orElse(null);
-    } catch (RuntimeException e) {
-      log.warn("Event calendar unavailable for the checklist: {}", e.getMessage());
-      return null;
-    }
   }
 
   /**
