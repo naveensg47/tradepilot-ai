@@ -62,5 +62,10 @@ public enum SkipReason {
    * The close was seen too long after the candle ended (after a restart, an outage or a slow
    * exchange), so its prices are old: no AI call and no ready trades from it (R08, ADR-0081).
    */
-  LATE_CLOSE
+  LATE_CLOSE,
+  /**
+   * The price reached a waiting trade's entry, but the AI's second look found that the reason for
+   * the trade was gone (ADR-0134).
+   */
+  REASON_GONE
 }

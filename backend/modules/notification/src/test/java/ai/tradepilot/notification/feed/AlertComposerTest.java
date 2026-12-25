@@ -162,7 +162,8 @@ class AlertComposerTest {
             Instant.parse("2026-12-14T09:00:00Z"),
             AT,
             "Break and retest",
-            "Buyers held the old\n ceiling.");
+            "Buyers held the old\n ceiling.",
+            null);
 
     assertThat(composer.readyArmed(ready).text())
         .startsWith("⏳ Ready trade waiting: Buy Bitcoin if the price reaches 97000")
@@ -176,6 +177,29 @@ class AlertComposerTest {
                 .morningReport(new ReviewRow(3, LocalDate.of(2026, 12, 13), "  Two wins. "))
                 .text())
         .isEqualTo("☀️ Morning report for Sun 13 Dec\n\nTwo wins.");
+  }
+
+  @Test
+  void aWaitingTradeThatWasNotTakenSaysWhy() {
+    ReadyTradeRow left =
+        new ReadyTradeRow(
+            7,
+            "XAUTUSD",
+            "LONG",
+            new BigDecimal("3600.0"),
+            new BigDecimal("3594"),
+            new BigDecimal("3608"),
+            new BigDecimal("3620"),
+            Instant.parse("2026-12-14T09:00:00Z"),
+            AT,
+            "Break and retest",
+            "Buyers held 3598.",
+            "Price closed below 3598,\n the level this buy leaned on.");
+
+    assertThat(composer.readyFired(left).text())
+        .isEqualTo(
+            "✋ Waiting trade not taken: Buy Gold at 3600\n"
+                + "Why: Price closed below 3598, the level this buy leaned on.");
   }
 
   @Test

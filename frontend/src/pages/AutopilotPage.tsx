@@ -9,6 +9,7 @@ import { TradingModeCard } from '../components/TradingModeCard'
 import { MorningReportCard } from '../components/MorningReportCard'
 import { OpeningBellCard } from '../components/OpeningBellCard'
 import { DateFilterBar } from '../components/DateFilterBar'
+import { SecondLookCard } from '../components/SecondLookCard'
 import { ScorecardCard } from '../components/ScorecardCard'
 import { WhyNoTradesCard } from '../components/WhyNoTradesCard'
 import { holidayLine } from '../lib/quietMarkets'
@@ -67,6 +68,7 @@ export function AutopilotPage() {
             <TradingModeCard />
             <OpeningBellCard />
             <AfterNewsCard />
+            <SecondLookCard />
             <WhyNoTradesCard />
           </div>
         )}

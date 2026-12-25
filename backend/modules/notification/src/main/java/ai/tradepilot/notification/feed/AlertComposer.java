@@ -207,12 +207,24 @@ public class AlertComposer {
   }
 
   /**
-   * "Ready trade fired".
+   * "Ready trade fired", or "Waiting trade not taken" when its price came but the checks or the
+   * AI's second look left it out (ADR-0134).
    *
    * @param row the fired trade
    * @return the alert
    */
   public Alert readyFired(ReadyTradeRow row) {
+    if (row.notTaken() != null) {
+      StringBuilder left =
+          new StringBuilder("✋ Waiting trade not taken: ")
+              .append(side(row.direction()))
+              .append(" ")
+              .append(name(row.symbol()))
+              .append(" at ")
+              .append(price(row.triggerPrice()));
+      oneLine(row.notTaken()).ifPresent(r -> left.append("\nWhy: ").append(r));
+      return new Alert(AlertType.READY_FIRED, left.toString());
+    }
     StringBuilder text =
         new StringBuilder("⚡ Ready trade fired: ")
             .append(side(row.direction()))

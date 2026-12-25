@@ -25,7 +25,7 @@ const TECHNICAL = new Set([
 ])
 
 /** Skip reasons that are the AI's own judgement. */
-const AI_SAID_NO = new Set(['NO_SETUP', 'LOW_CONVICTION'])
+const AI_SAID_NO = new Set(['NO_SETUP', 'LOW_CONVICTION', 'REASON_GONE'])
 
 /** Plain names of the three groups, for filters and the detail banner. */
 export const NO_TRADE_KIND_LABEL: Readonly<Record<NoTradeKind, string>> = {

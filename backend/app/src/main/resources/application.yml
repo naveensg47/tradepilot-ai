@@ -309,6 +309,13 @@ tradepilot:
       estimated-dollars-per-question: 0.03
       follow-up-for: 1h
       follow-ups: 3
+    # Second look before entering (ADR-0134): when the price reaches a waiting trade, the AI checks
+    # whether its reason is still there. Slower than max-wait, offline or out of budget: the trade is
+    # entered as planned. Every look is followed for up to follow-for to its first target or stop.
+    second-look:
+      enabled: ${TRADEPILOT_SECOND_LOOK:true}
+      max-wait: ${TRADEPILOT_SECOND_LOOK_MAX_WAIT:10s}
+      follow-for: 24h
     # Stop-hunt-proof stops (ADR-0060): the AI's stop moves past a recent swing low/high or a round
     # number it sits right at, by the larger of half the average wick and 0.1 average ranges, at most
     # one average range further. Used only when the trade still passes every price check.

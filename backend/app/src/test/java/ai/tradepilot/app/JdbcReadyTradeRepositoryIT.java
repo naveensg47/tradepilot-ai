@@ -2,14 +2,18 @@ package ai.tradepilot.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ai.tradepilot.analysis.judge.AiSpendHistory;
 import ai.tradepilot.analysis.judge.AiTradePlan;
 import ai.tradepilot.analysis.judge.ReadyTrade;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
+import ai.tradepilot.analysis.secondlook.SecondLookVerdict;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.notification.feed.AlertFeed;
+import ai.tradepilot.notification.feed.Cursor;
 import ai.tradepilot.signal.ailed.ArmedTrade;
 import ai.tradepilot.signal.ailed.ReadyTradeRepository;
 import ai.tradepilot.signal.ailed.ReadyTradeStatus;
@@ -17,8 +21,13 @@ import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.signal.decision.SkipReason;
+import ai.tradepilot.signal.secondlook.SecondLook;
+import ai.tradepilot.signal.secondlook.SecondLookOutcome;
+import ai.tradepilot.signal.secondlook.SecondLookRepository;
+import ai.tradepilot.signal.secondlook.SecondLookScorer;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -146,6 +155,79 @@ class JdbcReadyTradeRepositoryIT {
     assertThat(detail(fresh.id())).isEqualTo("The price reached the trigger.");
     assertThat(repository.markUnacted(fresh.id(), "Not acted on: failed.")).isTrue();
     assertThat(repository.markUnacted(linked.id(), "Not acted on: failed.")).isFalse();
+  }
+
+  @Autowired private SecondLookRepository looks;
+  @Autowired private AiSpendHistory spend;
+  @Autowired private AlertFeed alerts;
+
+  /**
+   * ADR-0134: a second look is stored once, settled once and counted in the AI budget, and the
+   * alert about a fired trade waits for the check and says why it was not taken.
+   */
+  @Test
+  void aSecondLookIsStoredFollowedAndTold() {
+    Instant at = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    ReadyTrade idea =
+        new ReadyTrade(
+            Direction.LONG, SetupType.BREAKOUT, 3, 4000, 3994, 4010, 0, 0, 45, "Buy a break.");
+    Decision read = decisions.save(read(idea, OPEN.plusSeconds(4 * 86_400)));
+    ArmedTrade armed =
+        repository.save(
+            new ArmedTrade(
+                null, "XAUTUSD", read.id(), idea, 3, 6.5, 3999, at, at.plusSeconds(2700)));
+    repository.close(armed.id(), ReadyTradeStatus.FIRED, "The price reached the trigger.", at);
+    var before = new Cursor(0, at.minusMillis(1));
+    var usedBefore = spend.usedSince(at.minusSeconds(1));
+
+    assertThat(alerts.readyFired(before, 10)).as("still being checked").isEmpty();
+
+    var look =
+        new SecondLook(
+            null,
+            armed.id(),
+            "XAUTUSD",
+            Direction.LONG,
+            at,
+            new BigDecimal("4000"),
+            new BigDecimal("3994"),
+            new BigDecimal("4010"),
+            SecondLookVerdict.SKIP,
+            "The break fell back.",
+            3200,
+            null,
+            "v1",
+            "claude-opus-5-5",
+            3000,
+            200,
+            new BigDecimal("0.016"),
+            null,
+            null,
+            null);
+    looks.save(look);
+    looks.save(look);
+    repository.linkDecision(armed.id(), read.id());
+
+    assertThat(alerts.readyFired(before, 10))
+        .singleElement()
+        .satisfies(r -> assertThat(r.notTaken()).isEqualTo(read.skipDetail()));
+    assertThat(spend.usedSince(at.minusSeconds(1)).calls()).isEqualTo(usedBefore.calls() + 1);
+    assertThat(spend.usedSinceByModel(at.minusSeconds(1), "claude-opus").inputTokens())
+        .isGreaterThanOrEqualTo(3000);
+
+    var open = looks.findOpen().stream().filter(l -> l.readyTradeId() == armed.id()).toList();
+    assertThat(open).hasSize(1);
+    looks.settle(
+        open.getFirst().id(),
+        new SecondLookScorer.Result(SecondLookOutcome.STOP, new BigDecimal("-6"), at));
+    assertThat(looks.findSince(at))
+        .filteredOn(l -> l.readyTradeId() == armed.id())
+        .singleElement()
+        .satisfies(l -> {
+          assertThat(l.points()).isEqualByComparingTo("-6");
+          assertThat(l.settledAt()).isEqualTo(at);
+          assertThat(l.priceAfter()).isNull();
+        });
   }
 
   /** The stored closing note of one ready trade. */

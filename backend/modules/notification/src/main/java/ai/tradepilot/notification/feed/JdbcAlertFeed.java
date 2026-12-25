@@ -165,7 +165,8 @@ public class JdbcAlertFeed implements AlertFeed {
   /** {@inheritDoc} */
   @Override
   public List<ReadyTradeRow> readyArmed(Cursor after, int limit) {
-    return jdbc.sql("SELECT * FROM ready_trade WHERE id > :after ORDER BY id LIMIT :limit")
+    return jdbc.sql(
+            "SELECT *, NULL AS not_taken FROM ready_trade WHERE id > :after ORDER BY id LIMIT :limit")
         .param("after", after.lastId())
         .param("limit", limit)
         .query(JdbcAlertFeed::readyTrade)
@@ -175,13 +176,20 @@ public class JdbcAlertFeed implements AlertFeed {
   /** {@inheritDoc} */
   @Override
   public List<ReadyTradeRow> readyFired(Cursor after, int limit) {
+    // A trade still being checked (ADR-0134) waits for its answer, and later ones wait behind it so
+    // the cursor never passes it. After two minutes without a decision it is reported anyway.
     return jdbc.sql(
             """
-            SELECT * FROM ready_trade
-            WHERE status = 'FIRED' AND closed_at IS NOT NULL
-              AND (closed_at, id) > (:at, :id)
-            ORDER BY closed_at, id
-            LIMIT :limit
+            SELECT r.*, CASE WHEN a.outcome = 'SKIPPED' THEN a.skip_detail END AS not_taken
+              FROM ready_trade r LEFT JOIN analysis_run a ON a.id = r.fired_decision_id
+             WHERE r.status = 'FIRED' AND r.closed_at IS NOT NULL
+               AND (r.closed_at, r.id) > (:at, :id)
+               AND r.closed_at < COALESCE(
+                     (SELECT min(c.closed_at) FROM ready_trade c
+                       WHERE c.status = 'FIRED' AND c.fired_decision_id IS NULL
+                         AND c.closed_at > now() - interval '2 minutes'), 'infinity')
+             ORDER BY r.closed_at, r.id
+             LIMIT :limit
             """)
         .param("at", utc(after.lastAt() == null ? EPOCH : after.lastAt()))
         .param("id", after.lastId())
@@ -283,7 +291,8 @@ public class JdbcAlertFeed implements AlertFeed {
         instant(rs, "expires_at"),
         instant(rs, "closed_at"),
         strategyName(rs.getString("setup_type")),
-        rs.getString("reason"));
+        rs.getString("reason"),
+        rs.getString("not_taken"));
   }
 
   /** The plain name of a waiting trade's setup. */

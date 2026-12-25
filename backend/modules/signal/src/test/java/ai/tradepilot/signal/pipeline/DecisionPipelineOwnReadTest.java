@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -42,6 +43,7 @@ import ai.tradepilot.signal.SignalSettings;
 import ai.tradepilot.signal.ailed.AiLedRead;
 import ai.tradepilot.signal.ailed.AiLedSettings;
 import ai.tradepilot.signal.ailed.ArmedTrade;
+import ai.tradepilot.signal.ailed.EntrySecondLook;
 import ai.tradepilot.signal.ailed.ReadyTradeBook;
 import ai.tradepilot.signal.ailed.ReadyTradeFirer;
 import ai.tradepilot.signal.ailed.ReadyTradeRepository;
@@ -274,9 +276,11 @@ class DecisionPipelineOwnReadTest {
     verifyNoInteractions(judge);
   }
 
-  @Test
-  void aReadyTradeIsArmedAndFiresWhenThePriceReachesItsTrigger() {
-    ReadyTradeRepository store = mock(ReadyTradeRepository.class);
+  /** A waiting trade whose trigger just traded, and the firer that enters it. */
+  private record Triggered(ArmedTrade trade, double price, ReadyTradeFirer firer) {}
+
+  /** Reads the market, arms the AI's buy and lets the price reach its trigger. */
+  private Triggered triggered(ReadyTradeRepository store) {
     when(store.save(any())).thenAnswer(inv -> inv.<ArmedTrade>getArgument(0).withId(1));
     when(store.close(anyLong(), any(), any(), any())).thenReturn(true);
     Clock clock = Clock.fixed(Instant.parse("2026-12-07T10:00:05Z"), ZoneOffset.UTC);
@@ -331,7 +335,14 @@ class DecisionPipelineOwnReadTest {
             read,
             events,
             clock);
-    Decision signal = firer.fire(fired.getFirst(), trigger + 1).orElseThrow();
+    return new Triggered(fired.getFirst(), trigger + 1, firer);
+  }
+
+  @Test
+  void aReadyTradeIsArmedAndFiresWhenThePriceReachesItsTrigger() {
+    ReadyTradeRepository store = mock(ReadyTradeRepository.class);
+    Triggered t = triggered(store);
+    Decision signal = t.firer().fire(t.trade(), t.price()).orElseThrow();
 
     assertThat(signal.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
     assertThat(signal.signal().conviction()).isEqualTo(4);
@@ -343,6 +354,71 @@ class DecisionPipelineOwnReadTest {
         .publishEvent(
             org.mockito.ArgumentMatchers.<Object>argThat(e -> e instanceof SignalCreatedEvent));
     verify(store).linkDecision(1, 9);
+  }
+
+  /** ADR-0134: the AI's second look finds the reason gone, so nothing is entered. */
+  @Test
+  void aSecondLookCanSkipAWaitingTrade() {
+    Triggered t = triggered(mock(ReadyTradeRepository.class));
+    t.firer()
+        .useSecondLook((trade, source, plan, price) ->
+            new EntrySecondLook.Look(true, "Price closed back below the range.", null));
+
+    Decision skipped = t.firer().fireWithSecondLook(t.trade(), t.price()).orElseThrow();
+
+    assertThat(skipped.outcome()).isEqualTo(DecisionOutcome.SKIPPED);
+    assertThat(skipped.skipReason()).isEqualTo(SkipReason.REASON_GONE);
+    assertThat(skipped.skipDetail()).isEqualTo("Price closed back below the range.");
+    verify(events, never())
+        .publishEvent(
+            org.mockito.ArgumentMatchers.<Object>argThat(e -> e instanceof SignalCreatedEvent));
+  }
+
+  /** A trade the code checks refuse costs no AI call, and a re-entry is never looked at. */
+  @Test
+  void onlyAWaitingTradeThatPassedTheChecksGetsASecondLook() {
+    Triggered t = triggered(mock(ReadyTradeRepository.class));
+    EntrySecondLook look = mock(EntrySecondLook.class);
+    t.firer().useSecondLook(look);
+
+    Decision refused =
+        t.firer().fireWithSecondLook(t.trade(), t.trade().idea().stop() - 1).orElseThrow();
+    Decision reEntry = t.firer().fire(t.trade(), t.price()).orElseThrow();
+
+    assertThat(refused.outcome()).isEqualTo(DecisionOutcome.SKIPPED);
+    assertThat(reEntry.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
+    verifyNoInteractions(look);
+  }
+
+  /** The look takes seconds: the entry follows the price, unless it ran away or hit the stop. */
+  @Test
+  void afterTheLookTheEntryUsesThePriceNow() {
+    Triggered t = triggered(mock(ReadyTradeRepository.class));
+    double stop = t.trade().idea().stop();
+    double ranAway = t.price() + 0.9 * atr;
+
+    Decision moved = enteredWithPriceNow(t, BigDecimal.valueOf(t.price() - 2));
+    Decision chasing = enteredWithPriceNow(t, BigDecimal.valueOf(ranAway));
+    Decision unknown = enteredWithPriceNow(t, null);
+    Decision stopped = enteredWithPriceNow(t, BigDecimal.valueOf(stop - 1));
+
+    assertThat(moved.closePrice()).isEqualByComparingTo(BigDecimal.valueOf(t.price() - 2));
+    assertThat(moved.judgement().keyFactors()).last().isEqualTo("Second look: still good.");
+    assertThat(chasing.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
+    assertThat(chasing.closePrice())
+        .as("waits at the plan's price")
+        .isEqualByComparingTo(BigDecimal.valueOf(t.price()));
+    assertThat(unknown.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
+    assertThat(stopped.outcome()).isEqualTo(DecisionOutcome.SKIPPED);
+    assertThat(stopped.skipDetail()).contains("went through the stop");
+  }
+
+  /** Fires with a look that says enter while the price moved to {@code now}. */
+  private static Decision enteredWithPriceNow(Triggered t, BigDecimal now) {
+    t.firer()
+        .useSecondLook((trade, source, plan, price) ->
+            new EntrySecondLook.Look(false, "Second look: still good.", now));
+    return t.firer().fireWithSecondLook(t.trade(), t.price()).orElseThrow();
   }
 
   /** The pipeline with the AI's own read for the given instruments and pace. */
