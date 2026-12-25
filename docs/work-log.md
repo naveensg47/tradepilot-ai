@@ -46,13 +46,14 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-7nlqln · Second look before entering a waiting trade · ADR-0134, V72 (0133 is PR #271, keep the Mac awake) · open (PR #272).
-Claude · claude/project-thread-88ocme · Learn from every closed trade · ADR-0135, V73 · builds on PR #272, merge that first · open (PR #273).
+Claude · claude/project-thread-88ocme · Learn from every closed trade · ADR-0135, V73 · open (PR #273).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-25 | Claude | Second look before entering a waiting trade (ADR-0134, V72) | #272 |
+| 2026-12-25 | Claude | Keep the Mac awake while the autopilot is on (ADR-0133) | #271 |
 | 2026-12-25 | Claude | A live dollar price for the AI (ADR-0131) | #270 |
 | 2026-12-24 | Claude | Trading moods: Calm, Balanced, Bold (ADR-0132) | #269 |
 | 2026-12-24 | Claude | Multi-day breakouts on testnet (ADR-0130, V71) | #268 |

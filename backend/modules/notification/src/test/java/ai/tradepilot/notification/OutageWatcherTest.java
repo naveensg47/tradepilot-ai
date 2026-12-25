@@ -5,6 +5,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.execution.autopilot.TradingAccountService;
+import ai.tradepilot.execution.awake.ComputerSleep;
+import ai.tradepilot.execution.awake.SleepMonitor;
 import ai.tradepilot.marketdata.health.FeedHealth;
 import ai.tradepilot.marketdata.health.FeedHealthState;
 import ai.tradepilot.marketdata.health.LatencyWatchdog;
@@ -30,6 +32,7 @@ class OutageWatcherTest {
   private final AtomicReference<String> deltaProblem = new AtomicReference<>();
   private final MutableClock clock = new MutableClock(Instant.parse("2026-12-14T10:00:00Z"));
   private final LatencyWatchdog watchdog = mock(LatencyWatchdog.class);
+  private final SleepMonitor sleep = mock(SleepMonitor.class);
   private boolean asleep;
   private final QuietHours quiet = new QuietHours(() -> asleep);
   private OutageWatcher watcher;
@@ -44,7 +47,8 @@ class OutageWatcherTest {
         new AlertService(
             channel, new InMemoryAlertPreferences(), TestSettings.settings(), quiet, clock);
     watcher =
-        new OutageWatcher(sync, accounts, watchdog, alerts, TestSettings.settings(), quiet, clock);
+        new OutageWatcher(
+            sync, accounts, watchdog, alerts, TestSettings.settings(), quiet, sleep, clock);
   }
 
   @Test
@@ -102,6 +106,24 @@ class OutageWatcherTest {
     watcher.check();
 
     assertThat(channel.sent).singleElement().asString().contains("Prices lag");
+  }
+
+  @Test
+  void timeTheComputerSleptDoesNotCount() {
+    when(watchdog.health()).thenReturn(health(false));
+    Instant fellAsleep = clock.instant();
+    watcher.check();
+    clock.advance(Duration.ofMinutes(15));
+    when(sleep.lastSleep())
+        .thenReturn(
+            Optional.of(new ComputerSleep(fellAsleep, clock.instant(), Duration.ofMinutes(15))));
+    watcher.check();
+    assertThat(channel.sent).isEmpty();
+
+    clock.advance(Duration.ofSeconds(60));
+    watcher.check();
+
+    assertThat(channel.sent).hasSize(1);
   }
 
   @Test

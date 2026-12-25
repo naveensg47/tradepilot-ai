@@ -15,6 +15,7 @@ dependencies {
     implementation("org.springframework:spring-context")
     implementation("org.springframework:spring-jdbc")
     implementation("tools.jackson.core:jackson-databind")
+    implementation("jakarta.annotation:jakarta.annotation-api")
     implementation("org.slf4j:slf4j-api")
     testFixturesApi(project(":modules:common"))
 }
