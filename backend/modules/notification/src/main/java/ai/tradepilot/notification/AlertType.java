@@ -52,11 +52,15 @@ public enum AlertType {
       "Safety stops",
       "Kill switch, daily limit reached, a break after losses, and when trading is allowed again.",
       true),
-  /** Delta cannot be reached or disagrees, or live prices stopped, for longer than a minute. */
+  /**
+   * Delta cannot be reached or disagrees, or live prices stopped, for longer than a minute; or the
+   * computer slept (ADR-0133).
+   */
   OUTAGE(
       "outage",
       "Delta or price problems",
-      "When new trades pause because Delta or live prices have a problem, and when it clears.",
+      "When new trades pause because Delta or live prices have a problem, when it clears, and"
+          + " after your Mac slept.",
       true),
   /** The daily check replaced or stopped an adopted strategy that stopped working (ADR-0067). */
   STRATEGY_HEALTH(

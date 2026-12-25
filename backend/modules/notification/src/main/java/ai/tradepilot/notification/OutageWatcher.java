@@ -1,6 +1,8 @@
 package ai.tradepilot.notification;
 
 import ai.tradepilot.execution.autopilot.TradingAccountService;
+import ai.tradepilot.execution.awake.ComputerSleep;
+import ai.tradepilot.execution.awake.SleepMonitor;
 import ai.tradepilot.marketdata.health.FeedHealth;
 import ai.tradepilot.marketdata.health.LatencyWatchdog;
 import ai.tradepilot.risk.discipline.ExchangeSyncStatus;
@@ -24,6 +26,9 @@ import org.springframework.stereotype.Component;
  * the feed. A problem must last {@code tradepilot.alerts.outage-min-duration} (default 60 s) before
  * it is reported, so short blips stay quiet; "back to normal" is only sent after a reported
  * problem.
+ *
+ * <p>Time the computer spent asleep does not count towards that minimum (ADR-0133): prices are
+ * always stopped just after waking, and the sleep itself has its own message ({@link SleepAlert}).
  */
 @Component
 public class OutageWatcher {
@@ -53,6 +58,7 @@ public class OutageWatcher {
   private final AlertService alerts;
   private final AlertSettings settings;
   private final QuietHours quiet;
+  private final SleepMonitor sleep;
   private final Clock clock;
   private final Map<Source, Open> open = new EnumMap<>(Source.class);
 
@@ -63,6 +69,7 @@ public class OutageWatcher {
    * @param alerts sends the alerts
    * @param settings minimum duration
    * @param quiet sleep mode, which needs a problem to last longer before waking the trader
+   * @param sleep when this computer last slept
    * @param clock time source
    */
   public OutageWatcher(
@@ -72,6 +79,7 @@ public class OutageWatcher {
       AlertService alerts,
       AlertSettings settings,
       QuietHours quiet,
+      SleepMonitor sleep,
       Clock clock) {
     this.exchangeSync = exchangeSync;
     this.accounts = accounts;
@@ -79,6 +87,7 @@ public class OutageWatcher {
     this.alerts = alerts;
     this.settings = settings;
     this.quiet = quiet;
+    this.sleep = sleep;
     this.clock = clock;
   }
 
@@ -137,7 +146,13 @@ public class OutageWatcher {
     }
     Duration minimum =
         quiet.asleep() ? settings.asleepOutageMinDuration() : settings.outageMinDuration();
-    boolean longEnough = !Duration.between(current.since(), now).minus(minimum).isNegative();
+    Instant countFrom =
+        sleep
+            .lastSleep()
+            .map(ComputerSleep::to)
+            .filter(woke -> woke.isAfter(current.since()))
+            .orElse(current.since());
+    boolean longEnough = !Duration.between(countFrom, now).minus(minimum).isNegative();
     if (!current.reported() && longEnough) {
       boolean sent =
           send(

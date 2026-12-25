@@ -42,6 +42,7 @@ class DisciplineFlowIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.mode").value("PAPER"))
         .andExpect(jsonPath("$.state").value("PAUSED"))
+        .andExpect(jsonPath("$.keepAwake.state").value("SWITCHED_OFF"))
         .andExpect(jsonPath("$.meters.maxTrades").value(4));
 
     // Tightening applies now (200); loosening waits for the reset (202).

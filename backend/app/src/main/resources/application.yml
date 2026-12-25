@@ -520,6 +520,14 @@ tradepilot:
       confirm-for: 60s
       # Commands older than this (sent while the app was off) are ignored.
       max-age: 2m
+  # Keep the Mac awake while the autopilot is on (ADR-0133). Uses macOS's own caffeinate; does
+  # nothing on other systems. Closing the lid still puts the Mac to sleep.
+  keep-awake:
+    enabled: ${TRADEPILOT_KEEP_AWAKE_ENABLED:true}
+    check-every: 30s
+    # Sleeps shorter than min-sleep are ignored; one is over after settle-for awake.
+    min-sleep: 60s
+    settle-for: 90s
   # Sleep mode (ADR-0052): safer limits while the trader is asleep or away (half risk, one open
   # trade, minimum score +15, break after losses +60 min) and only unusual alerts. The schedule is
   # set per account in Settings › Sleep mode and is off until switched on.
