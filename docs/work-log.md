@@ -31,8 +31,8 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0135 |
-| Flyway migration | V73 |
+| ADR | 0136 |
+| Flyway migration | V74 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
@@ -47,6 +47,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 ## In progress
 
 Claude · claude/project-thread-7nlqln · Second look before entering a waiting trade · ADR-0134, V72 (0133 is PR #271, keep the Mac awake) · open (PR #272).
+Claude · claude/project-thread-88ocme · Learn from every closed trade · ADR-0135, V73 · builds on PR #272, merge that first · open (PR #TBD).
 
 ## Done (newest first)
 
