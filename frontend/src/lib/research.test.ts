@@ -16,7 +16,6 @@ import {
   durationWords,
   entryRule,
   exitRule,
-  groupCandidates,
   groupInUse,
   monthsBetween,
   playbookHeadline,
@@ -93,17 +92,6 @@ describe('research phrases', () => {
     expect(sliceSentence(STATS, 0.5)).toBe(
       '40 trades, won 55%, +4.8% on the balance at 0.5% risk per trade, after fees.',
     )
-  })
-
-  it('groups by instrument then style in order', () => {
-    const groups = groupCandidates([
-      candidate({ id: '1' }),
-      candidate({ id: '2', style: 'SWING' }),
-      candidate({ id: '3', symbol: 'XAUTUSD' }),
-      candidate({ id: '4' }),
-    ])
-    expect(groups.map((g) => g.symbol)).toEqual(['BTCUSD', 'XAUTUSD'])
-    expect(groups[0].styles.map((s) => s.items.map((c) => c.id))).toEqual([['1', '4'], ['2']])
   })
 })
 

@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import type { SearchResult, StrategyLive, StrategySearch } from '../api/researchTypes'
+import { liveLine, newestSearchFor, type Slot, slotAdvice } from './strategySlots'
+
+const GOLD_SWING: Slot = { symbol: 'XAUTUSD', style: 'SWING' }
+
+function search(id: number, over: Partial<StrategySearch>): StrategySearch {
+  return {
+    id,
+    status: 'DONE',
+    request: {},
+    progress: null,
+    result: null,
+    error: null,
+    startedAt: '2026-12-25T00:00:00Z',
+    finishedAt: null,
+    ...over,
+  }
+}
+
+function found(...verdicts: string[]): SearchResult {
+  return {
+    candidates: verdicts.map((verdict) => ({ ...GOLD_SWING, verdict })),
+    playbooks: null,
+  } as unknown as SearchResult
+}
+
+function live(over: Partial<StrategyLive>): StrategyLive {
+  return {
+    adoptedStrategyId: 1,
+    ...GOLD_SWING,
+    checkedAt: null,
+    note: null,
+    open: 0,
+    closed: 0,
+    wins: 0,
+    pnl: 0,
+    ...over,
+  }
+}
+
+describe('strategy slots', () => {
+  it('uses the newest finished search that covers the slot', () => {
+    const searches = [
+      search(5, { status: 'RUNNING' }),
+      search(4, { request: { symbols: ['BTCUSD'], styles: ['SWING'] } }),
+      search(3, { request: { symbols: ['XAUTUSD'], styles: ['SCALP'] } }),
+      search(2, { request: { symbols: null, styles: ['SWING', 'SCALP'] } }),
+      search(1, {}),
+    ]
+    expect(newestSearchFor(searches, GOLD_SWING)?.id).toBe(2)
+    expect(newestSearchFor(searches.slice(0, 3), GOLD_SWING)).toBeNull()
+  })
+
+  it('says when an empty slot is the better choice', () => {
+    expect(slotAdvice(null, GOLD_SWING).text).toBe('Not searched yet.')
+    expect(slotAdvice(found('FAILED', 'FAILED'), GOLD_SWING).text).toMatch(/Best left empty/)
+    expect(slotAdvice(found(), GOLD_SWING).text).toMatch(/Best left empty/)
+    expect(slotAdvice(found('PROMISING', 'FAILED'), GOLD_SWING).text).toMatch(/empty is safer/)
+    expect(slotAdvice(found('HELD_UP', 'HELD_UP', 'PROMISING'), GOLD_SWING)).toEqual({
+      heldUp: 2,
+      promising: 1,
+      text: '2 passed every check.',
+    })
+    expect(slotAdvice(found('HELD_UP'), { symbol: 'BTCUSD', style: 'SWING' }).heldUp).toBe(0)
+  })
+
+  it('adds up the real trades of a strategy or a playbook', () => {
+    expect(liveLine([])).toBe('No trades yet.')
+    expect(liveLine([live({ open: 1 })])).toBe('First trade running now.')
+    expect(liveLine([live({ closed: 1, wins: 0, pnl: -2.5 })])).toBe(
+      '1 trade, 0 won, -$2.50 after fees.',
+    )
+    expect(
+      liveLine([
+        live({ closed: 3, wins: 2, pnl: 6.4 }),
+        live({ closed: 1, wins: 1, pnl: 1, open: 1 }),
+      ]),
+    ).toBe('4 trades, 3 won, +$7.40 after fees. 1 running now.')
+  })
+})

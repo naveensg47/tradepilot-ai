@@ -198,6 +198,22 @@ export interface AdoptedStrategy {
   playbookId: string | null
 }
 
+/** What a strategy in use did live: its newest check and its real trades (ADR-0136). */
+export interface StrategyLive {
+  adoptedStrategyId: number
+  symbol: string
+  style: TradingStyle
+  /** Null before the first check since the app started. */
+  checkedAt: string | null
+  note: string | null
+  /** Trades entering or running now. */
+  open: number
+  closed: number
+  wins: number
+  /** Dollars after fees, finished trades only. */
+  pnl: number
+}
+
 /** How an adopted strategy is doing on the newest months (ADR-0067). */
 export type HealthStatus = 'HEALTHY' | 'QUIET' | 'WEAKENING' | 'BROKEN'
 
