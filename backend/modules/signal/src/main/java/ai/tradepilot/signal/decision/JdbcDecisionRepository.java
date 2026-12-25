@@ -143,7 +143,26 @@ public class JdbcDecisionRepository implements DecisionRepository {
   @Override
   public List<Decision> findRecent(
       String symbol, DecisionOutcome outcome, TimeRange range, int limit) {
-    List<String> where = new ArrayList<>();
+    return find(symbol, outcome, range, limit, new ArrayList<>());
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<Decision> findRecentReads(
+      String symbol, DecisionOutcome outcome, TimeRange range, int limit) {
+    // IS DISTINCT FROM also keeps signals, whose skip reason is null.
+    return find(
+        symbol,
+        outcome,
+        range,
+        limit,
+        new ArrayList<>(
+            List.of("r.skip_reason IS DISTINCT FROM '" + SkipReason.MARKET_CLOSED.name() + "'")));
+  }
+
+  /** The newest decisions that match the filters and the given SQL conditions. */
+  private List<Decision> find(
+      String symbol, DecisionOutcome outcome, TimeRange range, int limit, List<String> where) {
     var params = new MapSqlParameterSource("limit", limit);
     if (symbol != null) {
       where.add("r.symbol = :symbol");

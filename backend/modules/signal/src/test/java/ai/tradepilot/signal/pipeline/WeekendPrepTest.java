@@ -104,6 +104,31 @@ class WeekendPrepTest {
     assertThat(hours.closedReason("BTCUSD", at("2026-12-25T12:00:00Z"))).isEmpty();
   }
 
+  @Test
+  void aHolidayThatRunsIntoTheWeekendIsOneClosure() {
+    WeekendPauseRepository on = mock(WeekendPauseRepository.class);
+    when(on.find()).thenReturn(Optional.of(true));
+    WeekendPause pause =
+        new WeekendPause(new WeekendPauseSettings(true, null), on, Clock.systemUTC());
+    MarketHours all = new MarketHours(GOLD, pause, prep, quiet);
+
+    // Christmas Day 2026 is a Friday: both markets open again on Sunday 18:00 New York.
+    for (String symbol : new String[] {"BTCUSD", "XAUTUSD"}) {
+      assertThat(all.closure(symbol, at("2026-12-25T17:58:00Z")))
+          .hasValueSatisfying(c -> {
+            assertThat(c.symbol()).isEqualTo(symbol);
+            assertThat(c.holiday()).isEqualTo("Christmas Day");
+            assertThat(c.reopensAt()).isEqualTo(at("2026-12-27T23:00:00Z"));
+          });
+    }
+    assertThat(all.closure("BTCUSD", at("2026-12-26T12:00:00Z")))
+        .hasValueSatisfying(c -> assertThat(c.holiday()).isNull());
+    assertThat(all.closure("BTCUSD", at("2026-12-27T23:00:00Z"))).isEmpty();
+    // Without the weekend pause Bitcoin is back as soon as the holiday ends.
+    assertThat(hours.closure("BTCUSD", at("2026-12-25T17:58:00Z")))
+        .hasValueSatisfying(c -> assertThat(c.reopensAt()).isEqualTo(at("2026-12-25T22:00:00Z")));
+  }
+
   private static Instant at(String iso) {
     return Instant.parse(iso);
   }
