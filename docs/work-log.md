@@ -46,7 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-7ox2nn · Scalp, intraday and swing strategy per market, beside the AI · ADR-0136, no migration (0135 and V73 are PR #273) · open.
+Claude · claude/project-thread-7ox2nn · Scalp, intraday and swing strategy per market, beside the AI · ADR-0136, no migration (0135 and V73 are PR #273) · open (PR #275).
 
 ## Done (newest first)
 
