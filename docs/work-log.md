@@ -46,7 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-7nlqln · Second look before entering a waiting trade · ADR-0134, V72 (0133 is PR #271, keep the Mac awake) · open (PR #NNN).
+Claude · claude/project-thread-7nlqln · Second look before entering a waiting trade · ADR-0134, V72 (0133 is PR #271, keep the Mac awake) · open (PR #272).
 
 ## Done (newest first)
 
