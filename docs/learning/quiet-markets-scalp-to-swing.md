@@ -13,6 +13,7 @@ Candle or trigger -> MarketHours.closedReason  -> holiday pause / weekend prep h
 Before a trade    -> DisciplineEngine          -> holiday half size -> smaller position
 Price tick        -> TradeManager.prepareForWeekend -> close, or tighten the stop once
 Target 2          -> TradeManager.runAsSwing   -> SwingRunnerCheck -> move take-profit -> 1h trail
+AI Insights page  -> MarketClosureController -> MarketHours.closure -> one "closed until" note
 Settings page     -> QuietMarketsController    -> QuietMarkets (memory) -> quiet_market (V69)
 ```
 
@@ -24,6 +25,9 @@ Settings page     -> QuietMarketsController    -> QuietMarkets (memory) -> quiet
 - **Do the step that can fail first:** `runAsSwing` moves the order on Delta before it saves anything.
   A refusal leaves a correct, ordinary scalp.
 - **R:** a trade's first risk. 0.25 R in profit means a quarter of what it could have lost.
+- **Filter in the query, not after it:** the list asks for 200 rows. Dropping closed-market rows after
+  the query could leave none, because a weekend stores hundreds. `IS DISTINCT FROM` is used because
+  a signal has no skip reason, and `<>` never matches `NULL`.
 
 ## How to explore
 1. Open Settings > Quiet markets and compare the times with `HolidayCalendarTest`.

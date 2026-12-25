@@ -986,6 +986,26 @@
           }
         },
         {
+          "name": "Closed markets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/closures",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "closures"
+              ]
+            },
+            "description": "Markets closed right now, why, and when the AI starts reading them again (ADR-0119, amendment 1). Empty when all are open."
+          }
+        },
+        {
           "name": "Second looks",
           "request": {
             "method": "GET",

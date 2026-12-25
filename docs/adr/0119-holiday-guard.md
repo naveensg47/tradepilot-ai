@@ -35,3 +35,19 @@ market also closes early on some of these days, while Delta's gold perpetual kee
 - 25 December 2026 and 1 January 2027 have no new trades; the days next to them trade half size.
 - 27 to 30 December count as normal days.
 - Backtests use the same `MarketHours` gate for the pause but do not model the half size (ADR-0083).
+
+## Amendment 1 (2026-12-25): a closed market is said once, not listed per candle
+
+**Why:** on Christmas Day AI Insights filled up with "No trade: the real market is closed". The AI was
+never asked about those candles, so they were not insights, and they hid the real reads. Naveen: "ai
+can stop looking for insights on holidays".
+
+1. `GET /api/v1/insights/decisions` leaves out `MARKET_CLOSED` rows, old ones too. It does so in the SQL
+   (`findRecentReads`), so a weekend of them cannot push real reads out of the page.
+2. `GET /api/v1/insights/closures` lists the markets closed now, why, and when reads really start again.
+   A holiday that runs into a weekend is one closure: from Christmas Day 2026 to Sunday 18:00 New York.
+3. AI Insights shows that as one note; "Why no trades?" uses it for its "Right now" line.
+
+**The rows are still stored.** They cost nothing, and without them a closed market would look the same as
+an app that was not running: "Why no trades?" counts them, and the forward evidence report uses them to
+explain a missing AI answer. Not storing them was the alternative.
