@@ -178,8 +178,8 @@ public class StrategyResearchController {
   }
 
   /**
-   * Stops using an adopted strategy, or the whole playbook it is part of; the style's defaults
-   * apply again.
+   * Stops using an adopted strategy, or the whole playbook it is part of; its slot is
+   * empty again and the AI keeps reading the market.
    *
    * @param principal signed-in user
    * @param id adoption id
