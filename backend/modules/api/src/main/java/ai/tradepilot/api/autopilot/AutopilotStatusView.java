@@ -29,6 +29,7 @@ import java.util.Map;
  * @param goodDay today against the good-day level (ADR-0072)
  * @param recovery the balance against its best, and whether Recovery mode halves size (ADR-0110)
  * @param holiday the market holiday running now (ADR-0119), or null on a normal day
+ * @param keepAwake whether the app keeps this computer awake, and when it last slept (ADR-0133)
  */
 public record AutopilotStatusView(
     String mode,
@@ -44,7 +45,8 @@ public record AutopilotStatusView(
     SleepView sleep,
     GoodDayView goodDay,
     RecoveryView recovery,
-    HolidayView holiday) {
+    HolidayView holiday,
+    KeepAwakeView keepAwake) {
 
   /**
    * Converts a status, the newest events and the trading mode.
@@ -53,12 +55,14 @@ public record AutopilotStatusView(
    * @param events newest events
    * @param mode the trading mode
    * @param signalRiskPct risk each signal asks for, percent of balance
+   * @param keepAwake whether the computer is kept awake
    */
   static AutopilotStatusView from(
       DisciplineStatus s,
       List<DisciplineEvent> events,
       TradingMode mode,
-      BigDecimal signalRiskPct) {
+      BigDecimal signalRiskPct,
+      KeepAwakeView keepAwake) {
     BigDecimal tradeRisk = s.tradeRiskPct(signalRiskPct);
     return new AutopilotStatusView(
         mode.name(),
@@ -76,7 +80,8 @@ public record AutopilotStatusView(
             : new SleepView(s.sleep().asleep(), s.sleep().until()),
         GoodDayView.from(s, tradeRisk),
         RecoveryView.from(s, tradeRisk),
-        HolidayView.from(s.holiday()));
+        HolidayView.from(s.holiday()),
+        keepAwake);
   }
 
   /**

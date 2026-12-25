@@ -11,6 +11,7 @@ import { OpeningBellCard } from '../components/OpeningBellCard'
 import { DateFilterBar } from '../components/DateFilterBar'
 import { ScorecardCard } from '../components/ScorecardCard'
 import { WhyNoTradesCard } from '../components/WhyNoTradesCard'
+import { awakeChip, lastSleepLine } from '../lib/keepAwake'
 import { holidayLine } from '../lib/quietMarkets'
 import { blockLabel } from '../lib/vetoes'
 import { ApiError } from '../api/http'
@@ -129,6 +130,7 @@ function StatusHero({ status }: { status: AutopilotStatus }) {
         )}
         <GoodDayNote status={status} />
         <HolidayNote status={status} />
+        <LastSleepNote status={status} now={now} />
         <RecoveryNote status={status} />
         {status.until && status.state !== 'KILLED' && (
           <p className="text-sm opacity-80">Until {formatClock(status.until, now)}</p>
@@ -158,6 +160,7 @@ function StatusHero({ status }: { status: AutopilotStatus }) {
             {status.mode === 'EXCHANGE' ? 'Orders go to Delta' : 'Practice: no orders sent'}
           </span>
           <PricesChip status={status} />
+          <AwakeChip status={status} />
         </div>
       </div>
       <TodayMeters status={status} />
@@ -212,6 +215,12 @@ function RecoveryNote({ status }: { status: AutopilotStatus }) {
 /** The holiday guard (ADR-0119): what changes today. Hidden on a normal day. */
 function HolidayNote({ status }: { status: AutopilotStatus }) {
   const line = holidayLine(status.holiday)
+  return line && <p className="rounded bg-amber-500/10 p-2 text-sm text-amber-200">{line}</p>
+}
+
+/** The Mac slept in the last day, so the autopilot was stopped (ADR-0133). Hidden otherwise. */
+function LastSleepNote({ status, now }: { status: AutopilotStatus; now: number }) {
+  const line = lastSleepLine(status.keepAwake, now)
   return line && <p className="rounded bg-amber-500/10 p-2 text-sm text-amber-200">{line}</p>
 }
 
@@ -318,6 +327,24 @@ function PricesChip({ status }: { status: AutopilotStatus }) {
     <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-amber-200 ring-1 ring-amber-500/30">
       Prices: {l.reason ?? 'late'}
     </span>
+  )
+}
+
+/** Whether the app keeps the Mac awake (ADR-0133). Hidden when there is nothing to keep awake. */
+function AwakeChip({ status }: { status: AutopilotStatus }) {
+  const chip = awakeChip(status.keepAwake)
+  return (
+    chip && (
+      <span
+        className={
+          chip.ok
+            ? 'rounded-full bg-slate-950/50 px-2.5 py-1 text-slate-300 ring-1 ring-slate-700/60'
+            : 'rounded-full bg-amber-500/10 px-2.5 py-1 text-amber-200 ring-1 ring-amber-500/30'
+        }
+      >
+        {chip.text}
+      </span>
+    )
   )
 }
 

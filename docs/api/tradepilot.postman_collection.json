@@ -1226,7 +1226,7 @@
                 "status"
               ]
             },
-            "description": "State (ACTIVE, COOLDOWN, BLACKOUT, PAUSED, LOCKED_FOR_DAY, KILLED) with plain reasons, today's meters, price feed latency, kill and resume times and the next daily reset (00:00 IST)."
+            "description": "State (ACTIVE, COOLDOWN, BLACKOUT, PAUSED, LOCKED_FOR_DAY, KILLED) with plain reasons, today's meters, price feed latency, kill and resume times and the next daily reset (00:00 IST). keepAwake says whether the app keeps the Mac awake and when it last slept (ADR-0133)."
           },
           "event": [
             {
