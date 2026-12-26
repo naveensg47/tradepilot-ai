@@ -8,12 +8,14 @@ import type { AutopilotStatus, Trade } from '../api/autopilotTypes'
 import { fetchReadyTrades, fetchScorecard } from '../api/insightsApi'
 import { fetchTradingMoods, MOOD_KEY } from '../api/moodApi'
 import { MarketPulse } from '../components/MarketPulse'
+import { MarketClosedNote } from '../components/MarketClosedNote'
 import { GamePlanCard } from '../components/GamePlanCard'
 import { SideBadge } from '../components/SideBadge'
 import { StrategyLine } from '../components/StrategyLine'
 import { TradeLadder } from '../components/TradeLadder'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useInstruments } from '../hooks/useInstruments'
+import { useMarketClosures } from '../hooks/useMarketClosures'
 import { useNow } from '../hooks/useNow'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { OpportunityQueue } from '../components/OpportunityQueue'
@@ -50,7 +52,8 @@ const RECENT_CLOSED = 5
 const RECENT_CALLS = 5
 
 /**
- * Home (/, ADR-0042, reordered in ADR-0123): "how am I doing right now?" on one screen. Anything
+ * Home (/, ADR-0042, reordered in ADR-0123): "how am I doing right now?" on one screen. While a
+ * market is closed, a note on top says until when (ADR-0119, amendment 1). Anything
  * that needs a look comes first and is left out when all is well; then four big numbers (today's
  * result, open trades' live result, balance, the AI's win rate this week), live prices, the open
  * trades with their profit or loss at the live price, today's limits, the AI's waiting trades and
@@ -61,6 +64,7 @@ export function HomePage() {
   const live = useSharedLivePrices()
   const { book } = live
   const instruments = useInstruments()
+  const closures = useMarketClosures()
   const status = useAutopilotStatus()
   const trades = useQuery({
     queryKey: ['autopilot', 'trades', 'home'],
@@ -158,6 +162,7 @@ export function HomePage() {
         </time>
       </WorkspaceTitle>
 
+      <MarketClosedNote closures={closures} />
       {alerts.length > 0 && (
         <nav aria-label="Needs a look" className="attention-list">
           {alerts.map((alert) => (
@@ -537,7 +542,8 @@ function MoodLine() {
 /** The holiday guard (ADR-0119): why trades are smaller or paused today. Hidden otherwise. */
 function HolidayBanner({ status }: { status: AutopilotStatus }) {
   const line = holidayLine(status.holiday)
-  if (!line) {
+  // A holiday that pauses trading is already in the market-closed note on top.
+  if (!line || status.holiday?.action === 'PAUSE') {
     return null
   }
   return (

@@ -46,7 +46,7 @@ can stop looking for insights on holidays".
    (`findRecentReads`), so a weekend of them cannot push real reads out of the page.
 2. `GET /api/v1/insights/closures` lists the markets closed now, why, and when reads really start again.
    A holiday that runs into a weekend is one closure: from Christmas Day 2026 to Sunday 18:00 New York.
-3. AI Insights shows that as one note; "Why no trades?" uses it for its "Right now" line.
+3. AI Insights and Home (2026-12-26) show that as one note; "Why no trades?" uses it for its "Right now" line.
 
 **The rows are still stored.** They cost nothing, and without them a closed market would look the same as
 an app that was not running: "Why no trades?" counts them, and the forward evidence report uses them to
