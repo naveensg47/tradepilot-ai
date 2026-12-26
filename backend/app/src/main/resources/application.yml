@@ -756,14 +756,16 @@ tradepilot:
   multi-day:
     enabled: ${TRADEPILOT_MULTI_DAY_ENABLED:true}
     symbols: [BTCUSD, XAUTUSD]
-    # Most open at once. 1 keeps the other market free for the AI's trades.
-    max-open: ${TRADEPILOT_MULTI_DAY_MAX_OPEN:1}
-    # Start: a 1 hour close beyond the high or low of the 5 days before it.
+    # Most open at once. 2 = one on each market; 1 keeps the other market free for other trades.
+    max-open: ${TRADEPILOT_MULTI_DAY_MAX_OPEN:2}
+    # Start: a 1 hour close beyond the high or low of the 5 days before it, and on the side of the
+    # 50-day average price (ADR-0145): buys above it, sells below it.
     lookback-hours: 120
+    trend-days: 50
     range-days: 14
-    # Stop 2 average day ranges away, target at half that distance.
-    stop-ranges: 2
-    target-share: 0.5
+    # Stop 1 average day range away, target twice as far.
+    stop-ranges: 1
+    target-share: 2
   # Replay any past day on the chart (ADR-0066): days run midnight to midnight in this zone; the
   # first replay of a day fetches its real-market 1-minute candles (as the map replay does).
   day-replay:

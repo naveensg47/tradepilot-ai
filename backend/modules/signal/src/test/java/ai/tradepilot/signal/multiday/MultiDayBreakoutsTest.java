@@ -90,9 +90,9 @@ class MultiDayBreakoutsTest {
     assertThat(d.signal().direction()).isEqualTo(Direction.LONG);
     assertThat(d.signal().horizon().style()).isEqualTo(TradingStyle.SWING);
     assertThat(d.signal().levels().entry()).isEqualByComparingTo("105.5");
-    assertThat(d.signal().levels().stop()).isLessThan(new BigDecimal("86"));
+    assertThat(d.signal().levels().stop()).isEqualByComparingTo("95.5");
     assertThat(d.aiCall()).isNull();
-    assertThat(d.judgement().summary()).contains("5-day high");
+    assertThat(d.judgement().summary()).contains("5-day high", "50-day trend");
     // The gate measures freshness from this time; it must be now and never a candle's own key.
     assertThat(Duration.between(d.candleOpenTime(), d.decidedAt())).isEqualTo(Duration.ofHours(1));
     assertThat(d.candleOpenTime()).isNotEqualTo(stored.getLast().openTime());
@@ -108,7 +108,7 @@ class MultiDayBreakoutsTest {
   void insideTheRangeNothingHappens() {
     stored.set(stored.size() - 1, candle(stored.size() - 1, 100, 105, 95, 101));
     close(false);
-    assertBlocked("inside its 5-day range");
+    assertBlocked("Still waiting");
   }
 
   @Test
@@ -133,8 +133,8 @@ class MultiDayBreakoutsTest {
   }
 
   @Test
-  void keepsTheOtherMarketFreeWhileOneIsOpen() {
-    when(repository.open()).thenReturn(1);
+  void startsNothingWhileTheMostAllowedAreOpen() {
+    when(repository.open()).thenReturn(SETTINGS.maxOpen());
     close(false);
     assertBlocked("already open");
   }
