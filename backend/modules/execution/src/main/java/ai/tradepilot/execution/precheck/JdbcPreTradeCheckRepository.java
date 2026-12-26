@@ -50,8 +50,8 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
   public Optional<Long> save(PreTradeCheck c) {
     return jdbc.sql(
             "INSERT INTO pre_trade_check (decision_id, user_id, allowed, state, vetoes,"
-                + " allowed_risk_pct, checked_at, trading_mode, setup_grade) VALUES (:decision,"
-                + " :user, :allowed, :state, CAST(:vetoes AS JSONB), :risk, :at, :mode, :grade)"
+                + " allowed_risk_pct, checked_at, trading_mode, setup_grade, results_share) VALUES (:decision,"
+                + " :user, :allowed, :state, CAST(:vetoes AS JSONB), :risk, :at, :mode, :grade, :share)"
                 + " ON CONFLICT (decision_id, user_id) DO NOTHING RETURNING id")
         .param("decision", c.decisionId())
         .param("user", c.userId())
@@ -62,6 +62,7 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
         .param("at", c.checkedAt().atOffset(ZoneOffset.UTC))
         .param("mode", c.tradingMode().name())
         .param("grade", storedGrade(c.setupGrade()))
+        .param("share", c.resultsShare())
         .query(Long.class)
         .optional();
   }
@@ -128,7 +129,8 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
         rs.getBigDecimal("allowed_risk_pct"),
         instant(rs.getObject("checked_at", OffsetDateTime.class)),
         TradingMode.valueOf(rs.getString("trading_mode")),
-        grade(rs.getString("setup_grade")));
+        grade(rs.getString("setup_grade")),
+        rs.getBigDecimal("results_share"));
   }
 
   /** {@inheritDoc} */

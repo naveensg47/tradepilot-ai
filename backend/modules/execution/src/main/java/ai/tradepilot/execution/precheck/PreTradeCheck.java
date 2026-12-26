@@ -33,6 +33,8 @@ import java.util.UUID;
  *     trade, in exchange mode it leads to a real trade (Phase 2c)
  * @param setupGrade the setup's grade for sizing (ADR-0064, V35); {@code null} for checks made
  *     before it existed
+ * @param resultsShare share of the usual size the market's recent results left (ADR-0138, V75): 1
+ *     when nothing was cut, {@code null} for checks made before it existed
  */
 public record PreTradeCheck(
     Long id,
@@ -47,7 +49,8 @@ public record PreTradeCheck(
     BigDecimal allowedRiskPct,
     Instant checkedAt,
     TradingMode tradingMode,
-    SetupGrade setupGrade) {
+    SetupGrade setupGrade,
+    BigDecimal resultsShare) {
 
   /** Copies the vetoes. */
   public PreTradeCheck {
@@ -97,6 +100,7 @@ public record PreTradeCheck(
         allowedRiskPct,
         checkedAt,
         tradingMode,
+        null,
         null);
   }
 }

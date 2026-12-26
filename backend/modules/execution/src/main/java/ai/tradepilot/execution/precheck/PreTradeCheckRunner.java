@@ -163,7 +163,8 @@ public class PreTradeCheckRunner {
             d.candleOpenTime().plus(d.timeframe().duration()),
             signals.riskPct(),
             graded,
-            fixedRule);
+            fixedRule,
+            s.horizon() == null ? null : s.horizon().style());
     Optional<UUID> onlyFor = audience.onlyFor(d.id());
     onlyFor.ifPresent(
         u -> log.info("Decision {} {} is a re-entry for user {} only", d.id(), d.symbol(), u));
@@ -237,7 +238,8 @@ public class PreTradeCheckRunner {
                 risk,
                 now,
                 mode,
-                request.quality().grade()));
+                request.quality().grade(),
+                v.results().share()));
     if (stored.isEmpty()) {
       log.info("Decision {} already checked for user {}", d.id(), account.userId());
     } else if (!v.allowed()) {
@@ -261,6 +263,7 @@ public class PreTradeCheckRunner {
           account.userId(),
           risk,
           v.usualRiskPct(),
+          v.cutWhy(),
           account.settings().maxLeverage(),
           () -> gate.fence(account.userId(), request, risk));
     }

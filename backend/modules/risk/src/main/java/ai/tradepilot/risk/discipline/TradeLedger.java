@@ -1,6 +1,7 @@
 package ai.tradepilot.risk.discipline;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.risk.results.TradeResult;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -85,6 +86,23 @@ public interface TradeLedger {
   List<ClosedTrade> recentClosed(UUID userId, int limit);
 
   /**
+   * How a market's newest closed trades ended, newest first, for sizing by recent results
+   * (ADR-0138). Like {@link #realizedPnlSince}, a ledger that covers paper and real trades counts
+   * only the account's current mode. Trades of a fixed rule (ADR-0130) are left out: they were
+   * tested at one size.
+   *
+   * <p>The default is none, so a ledger that cannot tell never shrinks a trade.
+   *
+   * @param userId account owner
+   * @param symbol market
+   * @param limit maximum rows
+   * @return results, newest first
+   */
+  default List<TradeResult> recentResults(UUID userId, String symbol, int limit) {
+    return List.of();
+  }
+
+  /**
    * Instruments with an open trade (or an entry waiting to fill).
    *
    * @param userId account owner
@@ -118,7 +136,9 @@ public interface TradeLedger {
    * @param symbol instrument
    * @param closedAt when it closed
    * @param pnl realised profit (negative for a loss)
-   * @param riskPct risk taken in percent of equity
+   * @param riskPct risk taken in percent of equity, before any cut for the market's recent results
+   *     (ADR-0138): a small loss in a weak market must not hold the next trade in a strong market
+   *     to the weak market's size
    */
   record ClosedTrade(String symbol, Instant closedAt, BigDecimal pnl, BigDecimal riskPct) {
 

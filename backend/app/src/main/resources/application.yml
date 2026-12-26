@@ -474,6 +474,19 @@ tradepilot:
       min-score: 75
       need-big-picture: true
       weaker-share: 0.5
+    # Sizing by recent results (ADR-0138): a market and trade type whose last `window` closed trades
+    # averaged below cut-below-r (in multiples of the risk, after fees) gets `share` of its usual
+    # size until the average is back at restore-at-r. A type with fewer than min-trades is judged by
+    # all of its market's trades. Together with the safety modes never below `floor`. It never blocks
+    # a trade and never raises a size.
+    results-size:
+      enabled: ${TRADEPILOT_SIZE_BY_RESULTS:true}
+      window: 10
+      min-trades: 8
+      cut-below-r: -0.1
+      restore-at-r: 0.1
+      share: 0.5
+      floor: 0.25
   # Paper-trade tracking of every signal on live prices (ADR-0019).
   tracker:
     # Candles after the signal's close in which the price may reach the entry, else EXPIRED.

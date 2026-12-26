@@ -198,19 +198,19 @@ public class BracketOrderPlacer {
       BigDecimal riskPct,
       BigDecimal maxLeverage,
       EntryFence fence) {
-    return place(decision, checkId, userId, riskPct, riskPct, maxLeverage, fence);
+    return place(decision, checkId, userId, riskPct, riskPct, null, maxLeverage, fence);
   }
 
   /**
    * Places the bracket order for one allowed signal and account, sized as a share of its usual size
-   * while a safety mode is on (ADR-0127).
+   * while a safety mode is on (ADR-0127) or its market lost lately (ADR-0138).
    *
    * @param decision the stored decision carrying the signal
    * @param checkId the discipline check that allowed it
    * @param userId account
    * @param riskPct risk the check allowed, percent of equity
-   * @param usualRiskPct risk without the safety modes' cut; equal to {@code riskPct} when none is
-   *     on
+   * @param usualRiskPct risk without those cuts; equal to {@code riskPct} when there is none
+   * @param cutWhy why the trade is smaller than usual, or {@code null} when it is not
    * @param maxLeverage the account's leverage cap
    * @param fence the final admission fence; a blocker rejects the trade with its reason
    * @return the trade as it stands after the attempt, or empty when this check already had a trade
@@ -221,6 +221,7 @@ public class BracketOrderPlacer {
       UUID userId,
       BigDecimal riskPct,
       BigDecimal usualRiskPct,
+      String cutWhy,
       BigDecimal maxLeverage,
       EntryFence fence) {
     if (!owner.is(userId)) {
@@ -237,7 +238,15 @@ public class BracketOrderPlacer {
             userId,
             () ->
                 result.set(
-                    send(decision, checkId, userId, riskPct, usualRiskPct, maxLeverage, fence)));
+                    send(
+                        decision,
+                        checkId,
+                        userId,
+                        riskPct,
+                        usualRiskPct,
+                        cutWhy,
+                        maxLeverage,
+                        fence)));
     if (!sent) {
       log.warn(
           "Kill switch is on for user {}: entry for decision {} not sent", userId, decision.id());
@@ -252,6 +261,7 @@ public class BracketOrderPlacer {
       UUID userId,
       BigDecimal riskPct,
       BigDecimal usualRiskPct,
+      String cutWhy,
       BigDecimal maxLeverage,
       EntryFence fence) {
     TradeSignal signal = decision.signal();
@@ -330,7 +340,7 @@ public class BracketOrderPlacer {
                       : "real-market candles"),
           now);
     }
-    return Optional.of(send(saved.get(), usualRiskPct, maxLeverage, fence));
+    return Optional.of(send(saved.get(), usualRiskPct, cutWhy, maxLeverage, fence));
   }
 
   /**
@@ -400,7 +410,11 @@ public class BracketOrderPlacer {
 
   /** Runs the last checks, sizes and sends the order, and records the outcome. */
   private ManagedTrade send(
-      ManagedTrade trade, BigDecimal usualRiskPct, BigDecimal maxLeverage, EntryFence fence) {
+      ManagedTrade trade,
+      BigDecimal usualRiskPct,
+      String cutWhy,
+      BigDecimal maxLeverage,
+      EntryFence fence) {
     Optional<String> blocker = lastCheck(trade);
     if (blocker.isEmpty()) {
       blocker = fenceBlocker(trade, fence);
@@ -492,7 +506,7 @@ public class BracketOrderPlacer {
                     ? ", counting about %s points of fees and slippage"
                         .formatted(costPoints.setScale(2, RoundingMode.HALF_UP).toPlainString())
                     : "",
-                cutNote(sized),
+                cutNote(sized, cutWhy),
                 judged
                     ? ". Stop and target are watched on the real market; Delta's own sit at %s and %s as a backstop."
                         .formatted(exchangeStop.toPlainString(), exchangeTarget.toPlainString())
@@ -524,12 +538,12 @@ public class BracketOrderPlacer {
     return accepted(trade, order);
   }
 
-  /** Says in the trade's history what a safety mode did to the size (ADR-0127), or nothing. */
-  private static String cutNote(PositionSizer.CutSize sized) {
+  /** Says in the trade's history why it is smaller than usual (ADR-0127, ADR-0138), or nothing. */
+  private static String cutNote(PositionSizer.CutSize sized, String why) {
     long usual = sized.usual().contracts();
     return usual > sized.traded().contracts()
-        ? ". Smaller while a safety mode is on: %d contracts instead of the usual %d"
-            .formatted(sized.traded().contracts(), usual)
+        ? ". Smaller trade: %d contracts instead of the usual %d%s"
+            .formatted(sized.traded().contracts(), usual, why == null ? "" : ", because " + why)
         : "";
   }
 

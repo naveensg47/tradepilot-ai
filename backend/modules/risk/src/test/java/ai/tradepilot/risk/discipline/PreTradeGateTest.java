@@ -6,10 +6,14 @@ import static org.mockito.Mockito.when;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.risk.quality.SetupGrade;
 import ai.tradepilot.risk.quality.SetupQuality;
+import ai.tradepilot.risk.results.ResultsSizeSettings;
+import ai.tradepilot.risk.results.ResultsSizer;
+import ai.tradepilot.risk.results.TradeResult;
 import ai.tradepilot.risk.shared.SharedRiskCap;
 import ai.tradepilot.risk.shared.SharedRiskSettings;
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.OptionalDouble;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -388,5 +392,73 @@ class PreTradeGateTest extends DisciplineFixture {
     assertThat(capped.fence(USER, sharedRequest("1"), v.allowedRiskPct())).isEmpty();
     // A looser limit now (approved at 1%) is not a reason to block, and the fence never resizes up.
     assertThat(capped.fence(USER, sharedRequest("1"), new BigDecimal("1"))).isEmpty();
+  }
+
+  /** ADR-0138: a market that lost lately trades at half size, with the reason, and still trades. */
+  @Test
+  void aLosingMarketTradesAtHalfSize() {
+    losingMarket();
+
+    PreTradeVerdict v = sizedByResults().check(USER, sharedRequest("1"));
+
+    assertThat(v.allowed()).isTrue();
+    assertThat(v.allowedRiskPct()).isEqualByComparingTo("1.5");
+    assertThat(v.usualRiskPct()).isEqualByComparingTo("3");
+    assertThat(v.results().share()).isEqualByComparingTo("0.5");
+    assertThat(v.cutWhy()).contains("last 10 trades lost money");
+    assertThat(sizedByResults().fence(USER, sharedRequest("1"), v.allowedRiskPct())).isEmpty();
+  }
+
+  /** ADR-0138: with safety modes the cut stops at a quarter, so cuts do not pile up. */
+  @Test
+  void cutsForResultsAndSafetyModesStopAtAQuarter() {
+    losingMarket();
+    ledger.close("200", NOW.minus(Duration.ofHours(1))); // a good day: half size
+    PreTradeVerdict one = sizedByResults().check(USER, sharedRequest("1"));
+    assertThat(one.allowedRiskPct()).isEqualByComparingTo("0.75");
+    assertThat(one.usualRiskPct()).isEqualByComparingTo("3");
+    assertThat(one.cutWhy()).startsWith("a safety mode is on and ");
+
+    ledger.closed.clear();
+    ledger.close("400", NOW.minus(Duration.ofDays(3)));
+    ledger.close("-1200", NOW.minus(Duration.ofDays(2)));
+    ledger.close("200", NOW.minus(Duration.ofHours(1))); // Recovery mode as well: already a quarter
+    PreTradeVerdict two = sizedByResults().check(USER, sharedRequest("1"));
+    assertThat(two.allowedRiskPct()).isEqualByComparingTo("0.75");
+    assertThat(two.results().cut()).isFalse();
+  }
+
+  /** ADR-0138: a fixed rule was tested at one size and keeps it. */
+  @Test
+  void aFixedRuleKeepsItsSizeInALosingMarket() {
+    losingMarket();
+    PreTradeRequest rule =
+        new PreTradeRequest(
+            "BTCUSD",
+            Direction.LONG,
+            null,
+            NOW.minusSeconds(10),
+            new BigDecimal("3"),
+            SetupQuality.UNGRADED,
+            true);
+
+    assertThat(sizedByResults().check(USER, rule).allowedRiskPct()).isEqualByComparingTo("3");
+  }
+
+  /** Ten losing trades in a row in the market. */
+  private void losingMarket() {
+    ledger.results.addAll(Collections.nCopies(10, new TradeResult(null, new BigDecimal("-0.5"))));
+  }
+
+  /** A gate that also sizes by recent results. */
+  private PreTradeGate sizedByResults() {
+    return new PreTradeGate(
+        engine,
+        ledger,
+        watchdog,
+        DisciplineProperties.defaults(),
+        clock,
+        null,
+        new ResultsSizer(ledger, ResultsSizeSettings.defaults()));
   }
 }

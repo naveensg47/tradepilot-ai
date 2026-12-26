@@ -1,5 +1,6 @@
 package ai.tradepilot.risk.discipline;
 
+import ai.tradepilot.risk.results.ResultsSize;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -11,18 +12,22 @@ import java.util.List;
  * @param vetoes every reason the trade was refused; empty when allowed
  * @param allowedRiskPct the most risk this trade may take, in percent of equity: the account's risk
  *     per trade, never above the hard cap, and never above the last trade's risk after a loss
- * @param usualRiskPct the risk it would take without the safety modes' cut (ADR-0127); the same as
- *     {@code allowedRiskPct} when none is on
+ * @param usualRiskPct the risk it would take without the cuts for safety modes (ADR-0127) and
+ *     recent results (ADR-0138); the same as {@code allowedRiskPct} when nothing is cut
+ * @param results what the market's recent results did to the size (ADR-0138)
+ * @param cutWhy why the trade is smaller than usual, in plain words; {@code null} when it is not
  */
 public record PreTradeVerdict(
     boolean allowed,
     DisciplineState state,
     List<Veto> vetoes,
     BigDecimal allowedRiskPct,
-    BigDecimal usualRiskPct) {
+    BigDecimal usualRiskPct,
+    ResultsSize results,
+    String cutWhy) {
 
   /**
-   * A verdict with no safety mode on.
+   * A verdict on a trade of the usual size.
    *
    * @param allowed {@code true} only when there is no veto
    * @param state account state at the time of the check
@@ -31,7 +36,7 @@ public record PreTradeVerdict(
    */
   public PreTradeVerdict(
       boolean allowed, DisciplineState state, List<Veto> vetoes, BigDecimal allowedRiskPct) {
-    this(allowed, state, vetoes, allowedRiskPct, allowedRiskPct);
+    this(allowed, state, vetoes, allowedRiskPct, allowedRiskPct, ResultsSize.USUAL, null);
   }
 
   /** Copies the vetoes, keeps {@code allowed} consistent and the usual risk never the lower. */

@@ -1,9 +1,12 @@
 package ai.tradepilot.risk.discipline;
 
 import ai.tradepilot.marketdata.health.LatencyWatchdog;
+import ai.tradepilot.risk.results.ResultsSize;
+import ai.tradepilot.risk.results.ResultsSizer;
 import ai.tradepilot.risk.shared.SharedRiskCap;
 import ai.tradepilot.risk.shared.SharedRiskRule;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -32,7 +35,8 @@ import org.springframework.stereotype.Service;
  * <p>It also caps the risk: the account's risk per trade, a share of it for a weaker setup
  * (ADR-0064), and after a losing trade never more than that trade risked ("no size increase after a
  * loss"). Safety modes take their share from the risk the signal asks for too, so they always
- * shrink the trade (ADR-0127). There is no override parameter, on purpose.
+ * shrink the trade (ADR-0127), and a market and trade type that lost lately gets half its size
+ * (ADR-0138). There is no override parameter, on purpose.
  */
 @Service
 public class PreTradeGate {
@@ -52,6 +56,7 @@ public class PreTradeGate {
   private final DisciplineProperties properties;
   private final Clock clock;
   private final SharedRiskCap shared;
+  private final ResultsSizer results;
 
   /**
    * @param engine discipline state of the account
@@ -66,7 +71,7 @@ public class PreTradeGate {
       LatencyWatchdog watchdog,
       DisciplineProperties properties,
       Clock clock) {
-    this(engine, ledger, watchdog, properties, clock, null);
+    this(engine, ledger, watchdog, properties, clock, null, null);
   }
 
   /**
@@ -77,7 +82,6 @@ public class PreTradeGate {
    * @param clock time source
    * @param shared the shared risk cap on trades that are the same bet (ADR-0061), or {@code null}
    */
-  @Autowired
   public PreTradeGate(
       DisciplineEngine engine,
       TradeLedger ledger,
@@ -85,12 +89,34 @@ public class PreTradeGate {
       DisciplineProperties properties,
       Clock clock,
       SharedRiskCap shared) {
+    this(engine, ledger, watchdog, properties, clock, shared, null);
+  }
+
+  /**
+   * @param engine discipline state of the account
+   * @param ledger trades taken
+   * @param watchdog per-instrument price freshness
+   * @param properties freshness limits
+   * @param clock time source
+   * @param shared the shared risk cap on trades that are the same bet (ADR-0061), or {@code null}
+   * @param results sizing by the market's recent results (ADR-0138), or {@code null}
+   */
+  @Autowired
+  public PreTradeGate(
+      DisciplineEngine engine,
+      TradeLedger ledger,
+      LatencyWatchdog watchdog,
+      DisciplineProperties properties,
+      Clock clock,
+      SharedRiskCap shared,
+      ResultsSizer results) {
     this.engine = engine;
     this.ledger = ledger;
     this.watchdog = watchdog;
     this.properties = properties;
     this.clock = clock;
     this.shared = shared;
+    this.results = results;
   }
 
   /**
@@ -156,12 +182,20 @@ public class PreTradeGate {
     }
 
     List<TradeLedger.ClosedTrade> last = ledger.recentClosed(userId, 1);
-    BigDecimal risk =
+    BigDecimal beforeResults =
         DisciplineRules.allowedRisk(
             s,
             last.isEmpty() ? null : last.getFirst(),
             status.sizeCut().of(request.requestedRiskPct()),
             request.quality().riskShare());
+    ResultsSize recent = resultsSize(userId, request, status.sizeCut());
+    BigDecimal risk =
+        recent.cut()
+            ? beforeResults
+                .multiply(recent.share())
+                .setScale(4, RoundingMode.DOWN)
+                .stripTrailingZeros()
+            : beforeResults;
     if (shared != null && !open.isEmpty()) {
       SharedRiskRule.Result capped =
           shared.cap(
@@ -190,7 +224,9 @@ public class PreTradeGate {
             status.state(),
             vetoes,
             risk,
-            status.sizeCut().active() ? usualRisk(userId, status, request, open) : risk);
+            usualRisk(userId, status, request, open, recent, beforeResults, risk),
+            recent,
+            cutWhy(status.sizeCut(), recent));
     if (verdict.allowed()) {
       log.info(
           "Pre-trade check PASSED for user {} {} {} (score {}, {}, risk {}%)",
@@ -212,19 +248,53 @@ public class PreTradeGate {
   }
 
   /**
-   * The risk the trade would take with no safety mode on (ADR-0127), so the order can be sized as a
-   * share of its usual size. The after-loss cap is left out: the last trade may itself have been
-   * cut.
+   * What the market's recent results do to this trade's size (ADR-0138). A fixed rule was tested at
+   * one size, so it keeps it.
+   */
+  private ResultsSize resultsSize(UUID userId, PreTradeRequest request, SizeCut safety) {
+    return results == null || request.fixedRule()
+        ? ResultsSize.USUAL
+        : results.of(userId, request.symbol(), request.style(), safety.share());
+  }
+
+  /** Why the trade is smaller than usual, in plain words, or {@code null} when it is not. */
+  private static String cutWhy(SizeCut safety, ResultsSize recent) {
+    List<String> why = new ArrayList<>();
+    if (safety.active()) {
+      why.add("a safety mode is on");
+    }
+    if (recent.cut()) {
+      why.add(recent.why());
+    }
+    return why.isEmpty() ? null : String.join(" and ", why);
+  }
+
+  /**
+   * The risk the trade would take without the cuts for safety modes (ADR-0127) and recent results
+   * (ADR-0138), so the order can be sized as a share of its usual size. With a safety mode on, the
+   * after-loss cap is left out: the last trade may itself have been cut.
    */
   private BigDecimal usualRisk(
-      UUID userId, DisciplineStatus status, PreTradeRequest request, List<String> open) {
+      UUID userId,
+      DisciplineStatus status,
+      PreTradeRequest request,
+      List<String> open,
+      ResultsSize recent,
+      BigDecimal beforeResults,
+      BigDecimal risk) {
+    boolean safety = status.sizeCut().active();
+    if (!safety && !recent.cut()) {
+      return risk;
+    }
     BigDecimal setting = status.sizeCut().usualRiskPct();
     BigDecimal usual =
-        DisciplineRules.allowedRisk(
-            status.settings().with(DisciplineSetting.RISK_PCT, setting),
-            null,
-            request.requestedRiskPct(),
-            request.quality().riskShare());
+        safety
+            ? DisciplineRules.allowedRisk(
+                status.settings().with(DisciplineSetting.RISK_PCT, setting),
+                null,
+                request.requestedRiskPct(),
+                request.quality().riskShare())
+            : beforeResults;
     if (shared == null || open.isEmpty()) {
       return usual;
     }
@@ -242,7 +312,8 @@ public class PreTradeGate {
    *
    * <p>It never raises risk. When the risk the account would allow now is lower than the approved
    * risk, the approval is stale and the order is not sent; the next signal is checked under the new
-   * limits.
+   * limits. The cut for recent results (ADR-0138) is not a limit and is left out here: a trade that
+   * closes in these seconds must not cancel an order whose risk is within every limit.
    *
    * @param userId account owner
    * @param request the trade as it was checked

@@ -1,7 +1,9 @@
 package ai.tradepilot.execution.precheck;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.risk.discipline.TradeLedger;
+import ai.tradepilot.risk.results.TradeResult;
 import ai.tradepilot.signal.SignalSettings;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -128,7 +130,7 @@ public class PaperTradeLedger implements TradeLedger {
     return jdbc.sql(
             "SELECT s.symbol, s.closed_at, "
                 + PNL
-                + " AS pnl, c.allowed_risk_pct"
+                + " AS pnl, c.allowed_risk_pct / COALESCE(c.results_share, 1) AS allowed_risk_pct"
                 + CLOSED
                 + " ORDER BY s.closed_at DESC, c.id DESC LIMIT :limit")
         .param("user", userId)
@@ -138,7 +140,23 @@ public class PaperTradeLedger implements TradeLedger {
                 rs.getString("symbol"),
                 rs.getObject("closed_at", OffsetDateTime.class).toInstant(),
                 rs.getBigDecimal("pnl"),
-                rs.getBigDecimal("allowed_risk_pct")))
+                rs.getBigDecimal("allowed_risk_pct").stripTrailingZeros()))
+        .list();
+  }
+
+  /** {@inheritDoc} A paper trade's own result in multiples of its risk (ADR-0019). */
+  @Override
+  public List<TradeResult> recentResults(UUID userId, String symbol, int limit) {
+    return jdbc.sql(
+            "SELECT s.trading_style, s.result_r"
+                + CLOSED
+                + " AND s.symbol = :symbol AND s.setup_type <> 'MULTI_DAY_BREAKOUT'"
+                + " ORDER BY s.closed_at DESC, c.id DESC LIMIT :limit")
+        .param("user", userId)
+        .param("symbol", symbol)
+        .param("limit", limit)
+        .query((rs, n) ->
+            new TradeResult(style(rs.getString("trading_style")), rs.getBigDecimal("result_r")))
         .list();
   }
 
@@ -165,6 +183,11 @@ public class PaperTradeLedger implements TradeLedger {
                 Direction.valueOf(rs.getString("direction")),
                 rs.getBigDecimal("allowed_risk_pct")))
         .list();
+  }
+
+  /** The trade type as stored; {@code null} for signals made before ADR-0114. */
+  private static TradingStyle style(String stored) {
+    return stored == null ? null : TradingStyle.valueOf(stored);
   }
 
   /** Converts an instant for TIMESTAMPTZ parameters. */
