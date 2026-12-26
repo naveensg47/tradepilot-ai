@@ -3,8 +3,7 @@ import type { AiTest, AiTestOptions, VersionComparison, VersionResult } from '..
 /** What a live read sees that a past one cannot (ADR-0137). */
 export const NOT_RECORDED = [
   'News headlines and the event calendar',
-  'Funding, open interest and the order book',
-  'The dollar, yields, crude and the fear and greed index',
+  'The order book and the fear and greed index',
   "The AI's own earlier calls, lessons and waiting trades",
 ] as const
 

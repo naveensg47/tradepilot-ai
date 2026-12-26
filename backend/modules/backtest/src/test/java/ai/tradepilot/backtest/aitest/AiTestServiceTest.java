@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.analysis.judge.SetupJudgement;
@@ -16,6 +19,8 @@ import ai.tradepilot.analysis.pasttest.PastAnswer;
 import ai.tradepilot.analysis.pasttest.PastQuestion;
 import ai.tradepilot.analysis.pasttest.PastReadException;
 import ai.tradepilot.analysis.pasttest.PastReadJudge;
+import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.marketdata.MarketDataProperties;
 import ai.tradepilot.signal.ailed.AiLedRead;
 import ai.tradepilot.signal.ailed.AiLedSettings;
@@ -33,6 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -44,7 +50,7 @@ class AiTestServiceTest {
 
   private static final UUID ME = UUID.randomUUID();
   private static final int DAYS = 66;
-  private static final AiTestRequest TEN = new AiTestRequest(null, 10, null);
+  private static final AiTestRequest TEN = new AiTestRequest(null, 10, List.of("live", "new"));
 
   /** Shared by the tests because it is slow to build; released afterwards because it is large. */
   private static PastMarket market;
@@ -54,6 +60,7 @@ class AiTestServiceTest {
   private final DailyAiBudget budget = mock(DailyAiBudget.class);
   private final AiLedRead live = mock(AiLedRead.class);
   private final AtomicReference<BigDecimal> liveSpent = new AtomicReference<>(BigDecimal.ZERO);
+  private final PastInputsLoader inputs = mock(PastInputsLoader.class);
   private AiTestService service;
 
   @BeforeAll
@@ -87,6 +94,7 @@ class AiTestServiceTest {
             tests,
             judge,
             loader,
+            inputs,
             budget,
             live,
             hours,
@@ -122,8 +130,66 @@ class AiTestServiceTest {
     Scoreboard board = service.scoreboard(ME);
     assertThat(board.versions())
         .extracting(Scoreboard.VersionResult::answers)
-        .containsExactly(10, 10);
+        .containsExactly(10, 10, 0);
     assertThat(board.comparisons().getFirst().moments()).isEqualTo(10);
+  }
+
+  @Test
+  void onlyTheVersionThatIsShownOtherMarketsGetsThem() {
+    when(inputs.load(any(), any(), any()))
+        .thenReturn(new PastInputs(PastFixtures.INSTRUMENT, fundingEveryHour(), List.of(), null));
+    begin(new AiTestRequest(null, 10, List.of("live", "wide")));
+    judge.answer = true;
+    for (int i = 0; i < 5; i++) {
+      service.step();
+    }
+
+    assertThat(judge.sentWith("live")).hasSize(10).allMatch(q -> q.request().derivatives() == null);
+    assertThat(judge.sentWith("wide"))
+        .hasSize(10)
+        .allMatch(q -> q.request().derivatives().fundingRatePct().signum() > 0);
+    verify(inputs, times(1)).load(any(), any(), any());
+  }
+
+  @Test
+  void chartsAloneNeedNoOtherMarkets() {
+    begin(TEN);
+    service.step();
+
+    verifyNoInteractions(inputs);
+  }
+
+  @Test
+  void missingOtherMarketsEndTheTestBeforeAnythingIsAsked() {
+    when(inputs.load(any(), any(), any())).thenThrow(new IllegalStateException("no prices"));
+    begin(new AiTestRequest(null, 10, List.of("wide")));
+    service.step();
+
+    assertThat(tests.test.status()).isEqualTo(AiTestStatus.FAILED);
+    assertThat(judge.asked()).isZero();
+  }
+
+  @Test
+  void aNewVersionIsAskedAboutKnownMomentsFirst() {
+    Instant known = Instant.parse("2026-08-20T10:15:00Z");
+    tests.known = List.of(known, known.plus(Duration.ofDays(2)));
+    begin(new AiTestRequest(null, 10, List.of("new")));
+    service.step();
+
+    assertThat(tests.rows.values())
+        .extracting(r -> r.question.at())
+        .hasSize(10)
+        .doesNotHaveDuplicates()
+        .containsAll(tests.known);
+  }
+
+  /** A small funding rate for the whole period. */
+  private static List<Candle> fundingEveryHour() {
+    return IntStream.range(0, DAYS * 24)
+        .mapToObj(i ->
+            PastFixtures.candle(
+                Timeframe.H1, PastFixtures.START.plus(Duration.ofHours(i)), 0.01, 0.01, 0.01, 0.01))
+        .toList();
   }
 
   @Test
@@ -268,6 +334,12 @@ class AiTestServiceTest {
     private boolean expireFirst;
     private PastReadException refuse;
 
+    private final Map<String, List<PastQuestion>> byVersion = new HashMap<>();
+
+    List<PastQuestion> sentWith(String tag) {
+      return byVersion.getOrDefault(tag, List.of());
+    }
+
     int asked() {
       return open.values().stream().mapToInt(List::size).sum();
     }
@@ -285,8 +357,9 @@ class AiTestServiceTest {
     @Override
     public List<InstructionVersion> versions() {
       return List.of(
-          new InstructionVersion("live", "Live", "", true),
-          new InstructionVersion("new", "New", "", false));
+          new InstructionVersion("live", "Live", "", true, false),
+          new InstructionVersion("new", "New", "", false, false),
+          new InstructionVersion("wide", "Wide", "", false, true));
     }
 
     @Override
@@ -301,6 +374,7 @@ class AiTestServiceTest {
       }
       String id = "g" + open.size();
       open.put(id, questions);
+      byVersion.computeIfAbsent(tag, t -> new ArrayList<>()).addAll(questions);
       return id;
     }
 

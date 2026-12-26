@@ -16,8 +16,10 @@ import org.junit.jupiter.api.Test;
 /** The scoreboard claims an edge only when luck is a very unlikely reason (ADR-0137). */
 class ScoreboardTest {
 
-  private static final InstructionVersion LIVE = new InstructionVersion("live", "Live", "", true);
-  private static final InstructionVersion NEW = new InstructionVersion("new", "New", "", false);
+  private static final InstructionVersion LIVE =
+      new InstructionVersion("live", "Live", "", true, false);
+  private static final InstructionVersion NEW =
+      new InstructionVersion("new", "New", "", false, false);
   private static final List<InstructionVersion> BOTH = List.of(LIVE, NEW);
 
   @Test

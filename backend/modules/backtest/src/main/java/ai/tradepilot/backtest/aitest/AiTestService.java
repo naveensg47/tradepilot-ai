@@ -1,5 +1,6 @@
 package ai.tradepilot.backtest.aitest;
 
+import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
 import ai.tradepilot.analysis.judge.claude.DailyAiBudget;
 import ai.tradepilot.analysis.pasttest.InstructionVersion;
@@ -29,6 +30,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -70,6 +72,7 @@ public class AiTestService implements DisposableBean {
   private final AiTestRepository tests;
   private final PastReadJudge judge;
   private final PastMarketLoader loader;
+  private final PastInputsLoader inputsLoader;
   private final DailyAiBudget budget;
   private final AiLedRead liveReads;
   private final MarketHours hours;
@@ -80,6 +83,9 @@ public class AiTestService implements DisposableBean {
 
   /** Loaded markets of the running test; used by the worker thread only. */
   private final Map<String, PastMarket> markets = new HashMap<>();
+
+  /** Their funding and other markets, loaded only when a version is shown them. */
+  private final Map<String, PastInputs> inputs = new HashMap<>();
 
   private final AtomicBoolean queued = new AtomicBoolean();
   private final ExecutorService worker =
@@ -93,6 +99,7 @@ public class AiTestService implements DisposableBean {
    * @param tests stored tests
    * @param judge asks the AI
    * @param loader loads past candles
+   * @param inputsLoader loads past funding and other markets
    * @param budget today's AI spending
    * @param liveReads the live reads still ahead today
    * @param hours when each market can be traded
@@ -104,6 +111,7 @@ public class AiTestService implements DisposableBean {
       AiTestRepository tests,
       PastReadJudge judge,
       PastMarketLoader loader,
+      PastInputsLoader inputsLoader,
       DailyAiBudget budget,
       AiLedRead liveReads,
       MarketHours hours,
@@ -113,6 +121,7 @@ public class AiTestService implements DisposableBean {
     this.tests = tests;
     this.judge = judge;
     this.loader = loader;
+    this.inputsLoader = inputsLoader;
     this.budget = budget;
     this.liveReads = liveReads;
     this.hours = hours;
@@ -254,6 +263,7 @@ public class AiTestService implements DisposableBean {
     if (active.isEmpty()) {
       if (tests.openGroups().isEmpty()) {
         markets.clear();
+        inputs.clear();
       }
       return;
     }
@@ -271,7 +281,12 @@ public class AiTestService implements DisposableBean {
         return;
       }
     }
-    tests.active().filter(t -> t.status() == AiTestStatus.RUNNING).ifPresent(this::ask);
+    try {
+      tests.active().filter(t -> t.status() == AiTestStatus.RUNNING).ifPresent(this::ask);
+    } catch (RuntimeException e) {
+      tests.note(test.id(), "The next questions could not be prepared; trying again");
+      throw e;
+    }
   }
 
   /** Draws the moments of a new test. */
@@ -284,15 +299,25 @@ public class AiTestService implements DisposableBean {
     for (int i = 0; i < symbols.size(); i++) {
       String symbol = symbols.get(i);
       PastMarket market = market(symbol, line -> tests.note(test.id(), line));
+      if (test.request().versions().stream().anyMatch(this::shownOtherMarkets)) {
+        inputs(market, line -> tests.note(test.id(), line));
+      }
       tests.note(test.id(), "Choosing past moments of " + symbol);
       // The remainder of an uneven split goes to the first markets.
       int count =
           test.request().moments() / symbols.size()
               + (i < test.request().moments() % symbols.size() ? 1 : 0);
+      // Moments other versions answered come first, so old and new can be compared for less money.
+      List<Instant> known =
+          new ArrayList<>(
+              tests.newTo(test.userId(), symbol, test.model(), test.request().versions()));
+      Collections.shuffle(known, random);
+      known = known.subList(0, Math.min(count, known.size()));
+      known.forEach(at -> drawn.add(new Drawn(symbol, at)));
       MomentPicker.pick(
               from,
               to,
-              count,
+              count - known.size(),
               settings.minGap(),
               tests.usedMoments(symbol, test.model()),
               at -> open(symbol, at) && market.read(at).isPresent(),
@@ -403,7 +428,11 @@ public class AiTestService implements DisposableBean {
         dropped = true;
         continue;
       }
-      PastQuestion question = new PastQuestion("q" + q.id(), facts.get());
+      SetupRequest shown =
+          shownOtherMarkets(version)
+              ? inputs(market(q.symbol(), line -> {}), line -> {}).addTo(facts.get(), q.at())
+              : facts.get();
+      PastQuestion question = new PastQuestion("q" + q.id(), shown);
       BigDecimal more = worst.add(judge.worstCost(version, question));
       if (more.compareTo(money) > 0) {
         break;
@@ -501,13 +530,28 @@ public class AiTestService implements DisposableBean {
   }
 
   /** A market of the running test, loaded once. */
-  private PastMarket market(String symbol, java.util.function.Consumer<String> progress) {
+  private PastMarket market(String symbol, Consumer<String> progress) {
     PastMarket known = markets.get(symbol);
     if (known == null) {
       known = loader.load(symbol, cleanStart(), progress);
       markets.put(symbol, known);
     }
     return known;
+  }
+
+  /** Funding and other markets of a market, loaded once. */
+  private PastInputs inputs(PastMarket market, Consumer<String> progress) {
+    PastInputs known = inputs.get(market.symbol());
+    if (known == null) {
+      known = inputsLoader.load(market, cleanStart(), progress);
+      inputs.put(market.symbol(), known);
+    }
+    return known;
+  }
+
+  /** Whether a version of the instructions is shown more than the charts. */
+  private boolean shownOtherMarkets(String version) {
+    return judge.versions().stream().anyMatch(v -> v.tag().equals(version) && v.otherMarkets());
   }
 
   private void end(AiTest test, AiTestStatus status, String note) {

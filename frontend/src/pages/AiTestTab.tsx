@@ -403,8 +403,13 @@ function HowItWorks({ options }: { options: AiTestOptions }) {
           </ul>
         </div>
         <p>
-          A result is called better or worse only when luck would give it about 1 time in 100. Each
-          new test uses other moments and adds to the same score.
+          Funding, open interest, the dollar, yields and crude are shown only to the instructions
+          that say so. That way you can see whether they help.
+        </p>
+        <p>
+          A result is called better or worse only when luck would give it about 1 time in 100. Tests
+          add to the same score. New instructions are first asked about moments that others already
+          answered, so they can be compared; after that, new moments are used.
         </p>
       </div>
     </details>

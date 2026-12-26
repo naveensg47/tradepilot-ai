@@ -160,6 +160,19 @@ public interface AiTestRepository {
   List<Instant> usedMoments(String symbol, String model);
 
   /**
+   * Moments another version of the instructions answered but none of the given ones was asked
+   * about, so that new versions can be compared with old ones without asking the old ones again
+   * (ADR-0141).
+   *
+   * @param userId whose tests
+   * @param symbol the market
+   * @param model the model
+   * @param versions the new versions
+   * @return the moments, oldest first
+   */
+  List<Instant> newTo(UUID userId, String symbol, String model, List<String> versions);
+
+  /**
    * Every scored answer of a model.
    *
    * @param userId who asked

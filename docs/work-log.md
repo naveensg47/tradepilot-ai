@@ -31,7 +31,7 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0141 |
+| ADR | 0142 |
 | Flyway migration | V77 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._

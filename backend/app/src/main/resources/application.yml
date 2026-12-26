@@ -710,6 +710,8 @@ tradepilot:
     macro:
       enabled: true
       url-template: https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=15m&range=2d
+      # Past hourly prices, only for "Test the AI" (ADR-0141).
+      history-url-template: https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=1h&period1={from}&period2={to}
       refresh-every: 5m
       applies-to: [XAUTUSD, BTCUSD]
       stale-after-minutes: 120

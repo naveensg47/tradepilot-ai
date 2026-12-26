@@ -23,7 +23,7 @@ class MacroServiceTest {
   private final MacroService service =
       new MacroService(
           http,
-          new MacroSettings(true, "https://x/{symbol}", List.of("XAUTUSD"), 120, null),
+          new MacroSettings(true, "https://x/{symbol}", "", List.of("XAUTUSD"), 120, null),
           JsonMapper.builder().build());
 
   static String chart(double last, double prev, double hourAgo) {

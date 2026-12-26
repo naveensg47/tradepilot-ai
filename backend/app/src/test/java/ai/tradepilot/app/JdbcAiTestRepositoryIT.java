@@ -92,6 +92,10 @@ class JdbcAiTestRepositoryIT {
           assertThat(s.score()).isEqualTo(score);
         });
     assertThat(tests.scored(user(), MODEL)).isEmpty();
+    // Only the first moment has an answer, and "c" was not asked about it yet.
+    assertThat(tests.newTo(me, "XAUTUSD", MODEL, List.of("c"))).containsExactly(first);
+    assertThat(tests.newTo(me, "XAUTUSD", MODEL, List.of("c", "b"))).isEmpty();
+    assertThat(tests.newTo(user(), "XAUTUSD", MODEL, List.of("c"))).isEmpty();
     assertThat(tests.averageCost(MODEL, 3).orElseThrow()).isEqualByComparingTo("0.03");
     assertThat(tests.averageCost(MODEL, 4)).isEmpty();
     assertThat(tests.unsentGroups(id)).isZero();
@@ -110,7 +114,7 @@ class JdbcAiTestRepositoryIT {
   @Test
   void theAppKnowsWhenItsModelsTrainingEnded() {
     assertThat(service.options().cleanFrom()).isEqualTo(LocalDate.of(2026, 7, 1));
-    assertThat(service.options().versions()).hasSize(2);
+    assertThat(service.options().versions()).hasSize(3);
     assertThat(service.options().unavailable()).contains("no key");
   }
 

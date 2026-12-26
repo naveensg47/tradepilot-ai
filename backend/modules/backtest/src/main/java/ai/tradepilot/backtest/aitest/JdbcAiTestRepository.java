@@ -306,6 +306,26 @@ public class JdbcAiTestRepository implements AiTestRepository {
 
   /** {@inheritDoc} */
   @Override
+  public List<Instant> newTo(UUID userId, String symbol, String model, List<String> versions) {
+    return jdbc.sql(
+            """
+            SELECT a.asked_moment FROM ai_test_answer a
+              JOIN ai_test t ON t.id = a.test_id
+             WHERE a.symbol = :symbol AND t.model = :model AND t.user_id = :user
+             GROUP BY a.asked_moment
+            HAVING bool_or(a.status = 'ANSWERED') AND NOT bool_or(a.version IN (:versions))
+             ORDER BY a.asked_moment
+            """)
+        .param("symbol", symbol)
+        .param("model", model)
+        .param("user", userId)
+        .param("versions", versions)
+        .query((rs, row) -> rs.getObject(1, OffsetDateTime.class).toInstant())
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
   public List<Scoreboard.Scored> scored(UUID userId, String model) {
     return jdbc.sql(
             """

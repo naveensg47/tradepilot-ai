@@ -33,6 +33,10 @@ final class MemoryAiTests implements AiTestRepository {
   }
 
   AiTest test;
+
+  /** Moments other versions answered in earlier tests. */
+  List<Instant> known = List.of();
+
   final Map<Long, Row> rows = new LinkedHashMap<>();
   final List<GroupRow> groups = new ArrayList<>();
 
@@ -210,6 +214,11 @@ final class MemoryAiTests implements AiTestRepository {
   @Override
   public List<Instant> usedMoments(String symbol, String model) {
     return List.of();
+  }
+
+  @Override
+  public List<Instant> newTo(UUID userId, String symbol, String model, List<String> versions) {
+    return known;
   }
 
   @Override
