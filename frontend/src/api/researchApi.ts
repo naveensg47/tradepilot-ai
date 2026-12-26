@@ -5,6 +5,7 @@ import type {
   StrategyHealth,
   StrategyHealthOverview,
   StrategyLive,
+  StrategyRecord,
   StrategySearch,
 } from './researchTypes'
 
@@ -44,6 +45,11 @@ export function fetchAdopted(): Promise<AdoptedStrategy[]> {
 /** What each strategy in use did live: newest check and real trades (ADR-0136). */
 export function fetchStrategyLive(): Promise<StrategyLive[]> {
   return getAuthJson<StrategyLive[]>(`${ADOPTED_API}/live`)
+}
+
+/** How often each strategy won in our own closed trades, the AI's own ideas included. */
+export function fetchStrategyRecords(): Promise<StrategyRecord[]> {
+  return getAuthJson<StrategyRecord[]>('/api/v1/strategy-records')
 }
 
 /**

@@ -7,10 +7,13 @@ import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.strategy.StrategyNickname;
 import ai.tradepilot.execution.manager.PlanSeed;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
 import ai.tradepilot.risk.sizing.PositionSizer;
 import ai.tradepilot.signal.adopted.StrategyTrades;
+import ai.tradepilot.signal.basis.StrategyRecord;
+import ai.tradepilot.signal.basis.StrategyRecordReader;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
@@ -25,6 +28,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import org.assertj.core.api.recursive.comparison.RecursiveComparisonConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,6 +52,7 @@ class AdoptedStrategyTradesIT {
   private static final Instant CLOSED = OPEN.plusSeconds(7200);
 
   @Autowired private StrategyTrades trades;
+  @Autowired private StrategyRecordReader records;
   @Autowired private DecisionRepository decisions;
   @Autowired private TradeManagementRepository plans;
   @Autowired private StopOuts stopOuts;
@@ -66,14 +71,7 @@ class AdoptedStrategyTradesIT {
         .param("id", user)
         .param("email", user + "@slot.example.com")
         .update();
-    adopted =
-        jdbc.sql(
-                "INSERT INTO adopted_strategy (user_id, symbol, style, candidate_id, strategy,"
-                    + " adopted_at) VALUES (:user, 'SLOTUSD', 'SWING', 'c1', '{}'::jsonb, now())"
-                    + " RETURNING id")
-            .param("user", user)
-            .query(Long.class)
-            .single();
+    adopted = adopt("c1");
   }
 
   /** Leaves the database as other tests expect it. */
@@ -123,6 +121,79 @@ class AdoptedStrategyTradesIT {
           assertThat(r.pnl()).isEqualByComparingTo("2.25");
         });
     assertThat(stopOuts.since(SYMBOL, OPEN)).as("tested without a second try").isEmpty();
+  }
+
+  @Test
+  void addsUpTheTradesOfEveryStrategyAndOfTheAi() {
+    assertThat(records.all(user)).isEmpty();
+
+    closed(trade(OPEN), "TAKE_PROFIT", "4.50");
+    closed(trade(OPEN.plusSeconds(3600)), "STOP_LOSS", "-2.25");
+    // Stopped and adopted again: still the same strategy.
+    jdbc.sql("UPDATE adopted_strategy SET retired_at = now() WHERE id = :id")
+        .param("id", adopted)
+        .update();
+    adopted = adopt("c1");
+    closed(trade(OPEN.plusSeconds(10800)), "TAKE_PROFIT", "1.00");
+    closed(aiTrade(OPEN.plusSeconds(14400)), "STOP_LOSS", "-3.00");
+    closed(aiTrade(OPEN.plusSeconds(18000)), "BREAK_EVEN", "0.00");
+    // Still waiting for its entry, so it counts for nothing yet.
+    trade(OPEN.plusSeconds(21600));
+
+    assertThat(records.all(user))
+        .usingRecursiveFieldByFieldElementComparator(
+            RecursiveComparisonConfiguration.builder()
+                .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                .build())
+        .containsExactly(
+            new StrategyRecord(
+                StrategyNickname.of(TradingStyle.SWING, "c1"),
+                StrategyRecord.Source.ADOPTED,
+                SYMBOL,
+                TradingStyle.SWING,
+                3,
+                2,
+                new BigDecimal("3.25")),
+            new StrategyRecord(
+                "Strong move carrying on",
+                StrategyRecord.Source.AI,
+                SYMBOL,
+                TradingStyle.SWING,
+                2,
+                0,
+                new BigDecimal("-3.00")));
+    assertThat(records.all(UUID.randomUUID())).as("another account").isEmpty();
+    assertThat(trades.results(List.of(adopted)))
+        .singleElement()
+        .satisfies(r -> {
+          assertThat(r.adoptedStrategyId()).isEqualTo(adopted);
+          assertThat(r.closed()).isEqualTo(3);
+          assertThat(r.wins()).isEqualTo(2);
+        });
+  }
+
+  /** A trade the AI found itself. */
+  private long aiTrade(Instant key) {
+    long id = trade(key);
+    jdbc.sql(
+            "UPDATE signal SET adopted_strategy_id = NULL, strategy_candidate = NULL,"
+                + " break_even_at_r = NULL, time_stop_bars = NULL WHERE analysis_run_id ="
+                + " (SELECT decision_id FROM trade WHERE id = :id)")
+        .param("id", id)
+        .update();
+    return id;
+  }
+
+  /** Puts a strategy in use and returns the adoption's id. */
+  private long adopt(String candidate) {
+    return jdbc.sql(
+            "INSERT INTO adopted_strategy (user_id, symbol, style, candidate_id, strategy,"
+                + " adopted_at) VALUES (:user, 'SLOTUSD', 'SWING', :candidate, '{}'::jsonb, now())"
+                + " RETURNING id")
+        .param("user", user)
+        .param("candidate", candidate)
+        .query(Long.class)
+        .single();
   }
 
   /** Ends a trade. */

@@ -218,6 +218,23 @@ export interface StrategyLive {
   pnl: number
 }
 
+/** Who found a trade: the AI itself, a strategy the trader adopted, or a fixed rule of the app. */
+export type RecordSource = 'AI' | 'ADOPTED' | 'FIXED_RULE'
+
+/** What one strategy's own closed trades came to on one market and trade type (ADR-0139). */
+export interface StrategyRecord {
+  name: string
+  source: RecordSource
+  symbol: string
+  /** Null for old trades whose type cannot be told. */
+  style: TradingStyle | null
+  /** Closed trades. */
+  trades: number
+  wins: number
+  /** Dollars after fees. */
+  pnl: number
+}
+
 /** How an adopted strategy is doing on the newest months (ADR-0067). */
 export type HealthStatus = 'HEALTHY' | 'QUIET' | 'WEAKENING' | 'BROKEN'
 

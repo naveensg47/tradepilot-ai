@@ -8,18 +8,20 @@ import {
   fetchSearches,
   fetchStrategyHealth,
   fetchStrategyLive,
+  fetchStrategyRecords,
 } from '../api/researchApi'
 import type { StrategySearch, TradingStyle } from '../api/researchTypes'
 import { DailyStrategyTest } from '../components/DailyStrategyTest'
 import { MarketStrategies } from '../components/MarketStrategies'
+import { OwnTradeRecord } from '../components/OwnTradeRecord'
 import { StrategySearchBar } from '../components/StrategySearchBar'
 import { STYLE_HINTS } from '../lib/research'
-import { ADOPTED_KEY, HEALTH_KEY, LIVE_KEY, SEARCHES_KEY } from '../lib/strategyKeys'
+import { ADOPTED_KEY, HEALTH_KEY, LIVE_KEY, RECORDS_KEY, SEARCHES_KEY } from '../lib/strategyKeys'
 import { newestSearchFor } from '../lib/strategySlots'
 
 /**
  * Everything about one trade type and nothing else (ADR-0139): for each market the strategy in use
- * and the ones found in backtests, then a search for new ones. No AI calls.
+ * and the ones found in backtests, how our own trades did, then a search for new ones. No AI calls.
  */
 export function StyleStrategies({ style }: { style: TradingStyle }) {
   const queryClient = useQueryClient()
@@ -34,6 +36,11 @@ export function StyleStrategies({ style }: { style: TradingStyle }) {
     queryFn: fetchStrategyLive,
     refetchInterval: 60_000,
     enabled: anyInUse,
+  })
+  const records = useQuery({
+    queryKey: RECORDS_KEY,
+    queryFn: fetchStrategyRecords,
+    refetchInterval: 60_000,
   })
   const symbols = instruments.data?.map((i) => i.symbol) ?? []
   const riskRow = discipline.data?.settings.find((r) => r.key === 'RISK_PCT')
@@ -72,14 +79,14 @@ export function StyleStrategies({ style }: { style: TradingStyle }) {
     }
     return details[ids.indexOf(search.id)]?.data
   }
-  const failed = [instruments, searches, adopted, ...details].some((q) => q.isError)
+  const failed = [instruments, searches, adopted, records, ...details].some((q) => q.isError)
   const busy = latest?.status === 'RUNNING' && !finished
 
   return (
     <div className="space-y-6">
       <p className="max-w-3xl text-sm text-slate-300">
-        {STYLE_HINTS[style]} Results are from the newest months, which the search never saw, after
-        costs. R is the amount risked on one trade.
+        {STYLE_HINTS[style]} Test results are from the newest months, which the search never saw,
+        after costs. R is the amount risked on one trade.
       </p>
       {(instruments.isPending || adopted.isPending) && <p className="text-slate-400">Loading…</p>}
       {failed && (
@@ -87,6 +94,7 @@ export function StyleStrategies({ style }: { style: TradingStyle }) {
           Could not load all of your strategies. Reload the page to try again.
         </p>
       )}
+      {records.data && <OwnTradeRecord style={style} records={records.data} />}
       {adopted.data && (
         <div className="grid items-start gap-6 xl:grid-cols-2">
           {symbols.map((symbol) => (
