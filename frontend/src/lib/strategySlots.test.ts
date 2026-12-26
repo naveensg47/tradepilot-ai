@@ -69,14 +69,14 @@ describe('strategy slots', () => {
     expect(liveLine([])).toBe('none yet.')
     expect(liveLine([live({ open: 1 })])).toBe('the first one is running now.')
     expect(liveLine([live({ closed: 1, wins: 0, pnl: -2.5 })])).toBe(
-      '1 trade, 0 won, -$2.50 after fees.',
+      '0% won (0 of 1 trade), -$2.50 after fees.',
     )
     expect(
       liveLine([
         live({ closed: 3, wins: 2, pnl: 6.4 }),
         live({ closed: 1, wins: 1, pnl: 1, open: 1 }),
       ]),
-    ).toBe('4 trades, 3 won, +$7.40 after fees. 1 running now.')
+    ).toBe('75% won (3 of 4 trades), +$7.40 after fees. 1 running now.')
   })
 
   it('lists only the slot, by name, with those that lost last', () => {

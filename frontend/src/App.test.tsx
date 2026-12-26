@@ -748,6 +748,7 @@ function api(url: string, init?: RequestInit): Response {
     return new Response(JSON.stringify(adoptedNow[0]), { status: 201 })
   }
   if (url === '/api/v1/adopted-strategies') return ok(adoptedNow)
+  if (url === '/api/v1/strategy-records') return ok([])
   if (url === '/api/v1/adopted-strategies/live')
     return ok([
       {
@@ -1220,7 +1221,9 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Adopt now' }))
     const inUse = await screen.findByRole('region', { name: 'Copper Falcon in use' })
     expect(within(inUse).getByRole('button', { name: 'Stop using' })).toBeVisible()
-    expect(await within(inUse).findByText(/4 trades, 3 won, \+\$6\.40 after fees\./)).toBeVisible()
+    expect(
+      await within(inUse).findByText(/75% won \(3 of 4 trades\), \+\$6\.40 after fees\./),
+    ).toBeVisible()
     expect(within(inUse).getByText(/No signal on the last 15m candle/)).toBeVisible()
     expect(screen.queryByRole('listitem', { name: 'Copper Falcon' })).not.toBeInTheDocument()
   })

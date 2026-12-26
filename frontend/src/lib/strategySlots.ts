@@ -3,11 +3,13 @@ import type {
   PlaybookResult,
   SearchResult,
   StrategyLive,
+  StrategyRecord,
   StrategySearch,
   TradingStyle,
   Verdict,
 } from '../api/researchTypes'
 import { signedDollars } from './backtest'
+import { formatNumber } from './format'
 import { FAMILY_LABELS, orderByOlderMonths } from './research'
 
 /** One place for a strategy: a market and a kind of trade (ADR-0136). */
@@ -82,8 +84,30 @@ export function slotAdvice(result: SearchResult | null | undefined, slot: Slot):
 }
 
 /**
- * What a slot's real trades came to, in one line, for example "4 trades, 3 won, +$6.40 after fees.
- * 1 running now."
+ * How often trades won, always with how many there were, for example "75% won (3 of 4 trades)".
+ *
+ * @param r closed trades (at least one) and how many made money
+ */
+export function wonLine(r: { trades: number; wins: number }): string {
+  const pct = formatNumber((r.wins / r.trades) * 100, 0)
+  return `${pct}% won (${r.wins} of ${r.trades} ${r.trades === 1 ? 'trade' : 'trades'})`
+}
+
+/** Wins, trades and money of several records together. */
+export function sumRecords(records: readonly StrategyRecord[]) {
+  return records.reduce(
+    (sum, r) => ({
+      trades: sum.trades + r.trades,
+      wins: sum.wins + r.wins,
+      pnl: sum.pnl + r.pnl,
+    }),
+    { trades: 0, wins: 0, pnl: 0 },
+  )
+}
+
+/**
+ * What a slot's real trades came to, in one line, for example "75% won (3 of 4 trades), +$6.40
+ * after fees. 1 running now."
  *
  * @param rows live results of the slot's strategy, or of each part of its playbook
  */
@@ -96,7 +120,7 @@ export function liveLine(rows: readonly StrategyLive[]): string {
     return open > 0 ? 'the first one is running now.' : 'none yet.'
   }
   return (
-    `${closed} ${closed === 1 ? 'trade' : 'trades'}, ${sum((r) => r.wins)} won, ` +
+    `${wonLine({ trades: closed, wins: sum((r) => r.wins) })}, ` +
     `${signedDollars(sum((r) => r.pnl))} after fees.${running}`
   )
 }
