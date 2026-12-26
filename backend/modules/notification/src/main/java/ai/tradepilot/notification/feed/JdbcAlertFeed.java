@@ -21,10 +21,10 @@ import org.springframework.stereotype.Repository;
  * PostgreSQL implementation of {@link AlertFeed}.
  *
  * <p>It reads, never writes, the audit tables of other modules ({@code trade_event} with {@code
- * trade}, {@code discipline_event}, {@code ready_trade}, {@code daily_review}). These tables are
- * append-only logs kept for exactly this kind of reader (debrief, go-live gate), so a read model
- * here keeps the trading code free of any alert call (ADR-0050). Its own table is {@code
- * alert_cursor}.
+ * trade}, {@code discipline_event}, {@code ready_trade}, {@code daily_review}, {@code
+ * trade_review}). These tables are append-only logs kept for exactly this kind of reader (debrief,
+ * go-live gate), so a read model here keeps the trading code free of any alert call (ADR-0050). Its
+ * own table is {@code alert_cursor}.
  *
  * <p><b>Why {@code alert_cursor} exists:</b> the poller must remember, across restarts, the last
  * row it turned into an alert for each source; otherwise a restart would either resend old alerts
@@ -59,6 +59,7 @@ public class JdbcAlertFeed implements AlertFeed {
       case READY_ARMED -> new Cursor(maxId("ready_trade"), null);
       case REVIEWS -> new Cursor(maxId("daily_review"), null);
       case STRATEGY_HEALTH -> new Cursor(maxId("strategy_health"), null);
+      case TRADE_REVIEWS -> new Cursor(maxId("trade_review"), null);
       case READY_FIRED ->
           jdbc.sql(
                   """
@@ -244,6 +245,31 @@ public class JdbcAlertFeed implements AlertFeed {
                 rs.getString("description"),
                 rs.getString("reason"),
                 rs.getString("outcome")))
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<TradeReviewRow> tradeReviews(Cursor after, int limit) {
+    return jdbc.sql(
+            """
+            SELECT r.id, t.symbol, t.direction, t.pnl, r.went_right, r.went_wrong, r.lesson
+              FROM trade_review r JOIN trade t ON t.id = r.trade_id
+             WHERE r.id > :after AND r.by_ai
+               AND r.reviewed_at < t.closed_at + interval '45 minutes'
+             ORDER BY r.id LIMIT :limit
+            """)
+        .param("after", after.lastId())
+        .param("limit", limit)
+        .query((rs, n) ->
+            new TradeReviewRow(
+                rs.getLong("id"),
+                rs.getString("symbol"),
+                rs.getString("direction"),
+                rs.getBigDecimal("pnl"),
+                rs.getString("went_right"),
+                rs.getString("went_wrong"),
+                rs.getString("lesson")))
         .list();
   }
 

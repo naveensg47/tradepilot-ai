@@ -74,6 +74,16 @@ public interface AlertFeed {
   List<StrategyHealthRow> strategyActions(Cursor after, int limit);
 
   /**
+   * The AI's reviews of trades that closed shortly before (ADR-0135). One written much later, after
+   * the app was off or the AI budget was used up, is left to the Trades page.
+   *
+   * @param after cursor
+   * @param limit maximum rows
+   * @return rows, oldest first
+   */
+  List<TradeReviewRow> tradeReviews(Cursor after, int limit);
+
+  /**
    * The stored cursor of a source.
    *
    * @param source the source
