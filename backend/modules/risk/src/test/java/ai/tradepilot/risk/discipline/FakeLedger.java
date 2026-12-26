@@ -1,5 +1,6 @@
 package ai.tradepilot.risk.discipline;
 
+import ai.tradepilot.risk.results.TradeResult;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -15,6 +16,9 @@ final class FakeLedger implements TradeLedger {
   final List<Instant> entries = new ArrayList<>();
   final List<String> open = new ArrayList<>();
   final List<OpenTrade> openTrades = new ArrayList<>();
+
+  /** Recent results of every market, newest first (ADR-0138). */
+  final List<TradeResult> results = new ArrayList<>();
 
   /** Adds a closed trade with the given profit, risking 0.5%. */
   void close(String pnl, Instant at) {
@@ -82,5 +86,10 @@ final class FakeLedger implements TradeLedger {
   @Override
   public List<OpenTrade> openTrades(UUID userId) {
     return List.copyOf(openTrades);
+  }
+
+  @Override
+  public List<TradeResult> recentResults(UUID userId, String symbol, int limit) {
+    return results.stream().limit(limit).toList();
   }
 }

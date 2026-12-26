@@ -474,6 +474,19 @@ tradepilot:
       min-score: 75
       need-big-picture: true
       weaker-share: 0.5
+    # Sizing by recent results (ADR-0138): a market and trade type whose last `window` closed trades
+    # averaged below cut-below-r (in multiples of the risk, after fees) gets `share` of its usual
+    # size until the average is back at restore-at-r. A type with fewer than min-trades is judged by
+    # all of its market's trades. Together with the safety modes never below `floor`. It never blocks
+    # a trade and never raises a size.
+    results-size:
+      enabled: ${TRADEPILOT_SIZE_BY_RESULTS:true}
+      window: 10
+      min-trades: 8
+      cut-below-r: -0.1
+      restore-at-r: 0.1
+      share: 0.5
+      floor: 0.25
   # Paper-trade tracking of every signal on live prices (ADR-0019).
   tracker:
     # Candles after the signal's close in which the price may reach the entry, else EXPIRED.
@@ -762,6 +775,26 @@ tradepilot:
     fallback-tick-sizes:
       XAUTUSD: 0.01
       BTCUSD: 0.5
+  # Test of the AI on past markets (ADR-0137): started by hand on the Strategies page, asked at half
+  # price inside the daily AI cap, scored against chance. No orders, no change to live reads.
+  ai-test:
+    enabled: ${TRADEPILOT_AI_TEST:true}
+    # First day after each model's training data ends (Anthropic's models overview, checked
+    # 2026-12-26). A model that is not listed cannot be tested: it may remember the prices.
+    clean-from:
+      claude-opus-5-5: 2026-07-01
+      claude-opus-5-6: 2026-11-01
+    sizes: [50, 100, 200, 400]
+    min-gap: 4h
+    group-size: 20
+    groups-at-once: 3
+    # Live reads still ahead today, times this, stay untouched.
+    live-reserve: 1.25
+    # Until 40 real answers are in; then their average is used.
+    estimated-dollars-per-read: 0.04
+    max-hold: 48h
+    random-entries: 40
+    random-within: 3d
   # Strategy search (ADR-0030): code-only, no AI calls. Chooses strategies on the older months and
   # judges them on the newest holdout-pct% of the history, which played no part in choosing.
   research:

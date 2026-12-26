@@ -46,14 +46,17 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-7ox2nn · A name for every strategy, one tab per trade type · ADR-0139, no migration (0137 and V74 are PR #277, 0138 and V75 are PR #276) · open.
+Claude · claude/project-thread-7ox2nn · A name for every strategy, one tab per trade type · ADR-0139, no migration · open.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-26 | Claude | The market-closed note on Home | #278 |
+| 2026-12-26 | Claude | Test the AI on past markets (ADR-0137, V74) | #277 |
+| 2026-12-26 | Claude | Half size for markets and trade types that lost lately (ADR-0138, V75) | #276 |
 | 2026-12-26 | Claude | Scalp, intraday and swing strategy per market, beside the AI (ADR-0136) | #275 |
-| 2026-12-26 | Claude | AI Insights shows one market-closed note (ADR-0119 amendment 1) | #274 |
+| 2026-12-26 | Claude | One note instead of closed-market candles in AI Insights (ADR-0119 amendment 1) | #274 |
 | 2026-12-26 | Claude | Learn from every closed trade (ADR-0135, V73) | #273 |
 | 2026-12-25 | Claude | Second look before entering a waiting trade (ADR-0134, V72) | #272 |
 | 2026-12-25 | Claude | Keep the Mac awake while the autopilot is on (ADR-0133) | #271 |

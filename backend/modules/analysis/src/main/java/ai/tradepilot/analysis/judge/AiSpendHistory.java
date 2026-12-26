@@ -1,5 +1,6 @@
 package ai.tradepilot.analysis.judge;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
@@ -26,6 +27,18 @@ public interface AiSpendHistory {
    */
   default AiUsage usedSinceByModel(Instant since, String modelPrefix) {
     return AiUsage.NONE;
+  }
+
+  /**
+   * What tests on past markets cost since a moment (ADR-0137). Kept apart from {@link #usedSince}
+   * because it is spent at another price and must not change the average cost of a live read.
+   *
+   * @param since inclusive start
+   * @return dollars, counting groups still being answered at the most they can cost; zero when the
+   *     store has no such tests
+   */
+  default BigDecimal pastTestDollarsSince(Instant since) {
+    return BigDecimal.ZERO;
   }
 
   /**

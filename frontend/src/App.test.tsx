@@ -977,6 +977,9 @@ describe('App', () => {
   it('opens Home with today, open trades, limits and links to the detail pages', async () => {
     renderAt('/', true)
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+    expect(await screen.findByRole('status', { name: 'Market closed' })).toHaveTextContent(
+      /Gold.*closed for the weekend/,
+    )
     expect(await screen.findByText('−$310.00')).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Needs a look' })).toHaveTextContent(
       'Done for today' + "Today's loss reached your limit of $300.00.",

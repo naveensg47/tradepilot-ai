@@ -1773,6 +1773,26 @@
           ]
         },
         {
+          "name": "Size by recent results",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/size-by-results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "size-by-results"
+              ]
+            },
+            "description": "Which markets and trade types trade smaller because they lost lately, and the results behind it (ADR-0138)."
+          }
+        },
+        {
           "name": "Trading moods (preview)",
           "request": {
             "method": "GET",
@@ -3415,6 +3435,139 @@
               ]
             },
             "description": "Deletes the saved key; signing falls back to DELTA_API_KEY / DELTA_API_SECRET in .env."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Test the AI",
+      "item": [
+        {
+          "name": "What can be tested",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ai-tests/options",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ai-tests",
+                "options"
+              ]
+            },
+            "description": "Markets, versions of the instructions, sizes, cost per answer and what is free today (ADR-0137)."
+          }
+        },
+        {
+          "name": "Start a test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ai-tests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ai-tests"
+              ]
+            },
+            "description": "Costs money inside the daily AI limit. 202 with the test; 409 while another runs; 422 when it cannot be tested now.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symbols\": [\n    \"BTCUSD\",\n    \"XAUTUSD\"\n  ],\n  \"moments\": 50,\n  \"versions\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "List tests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ai-tests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ai-tests"
+              ]
+            },
+            "description": "Newest first, with progress and cost."
+          }
+        },
+        {
+          "name": "Results",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ai-tests/scoreboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ai-tests",
+                "scoreboard"
+              ]
+            },
+            "description": "All answers so far against chance, and the versions against each other."
+          }
+        },
+        {
+          "name": "Stop a test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/ai-tests/1/stop",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ai-tests",
+                "1",
+                "stop"
+              ]
+            },
+            "description": "Answers already in keep counting. 404 for an unknown or ended test."
           }
         }
       ]

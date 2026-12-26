@@ -157,11 +157,22 @@ class BracketOrderPlacerTest {
     when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
 
     ManagedTrade trade =
-        placer.place(longSignal(), 41, USER, bd("0.25"), bd("0.5"), FIVE, EntryFence.NONE).get();
+        placer
+            .place(
+                longSignal(),
+                41,
+                USER,
+                bd("0.25"),
+                bd("0.5"),
+                "a safety mode is on",
+                FIVE,
+                EntryFence.NONE)
+            .get();
 
     assertThat(trade.contracts()).isEqualTo(25);
     assertThat(trade.riskAmount()).isEqualByComparingTo("25");
-    assertThat(trades.events.getFirst().detail()).contains("25 contracts instead of the usual 50");
+    assertThat(trades.events.getFirst().detail())
+        .contains("25 contracts instead of the usual 50, because a safety mode is on");
   }
 
   /** IR-14: a fence that blocks rejects the trade with its reason and sends nothing. */

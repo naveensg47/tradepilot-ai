@@ -38,7 +38,7 @@ seen (R18, U07).
 
 ## Alternatives considered
 - **A table with a unique name per strategy.** No shared names, and renaming becomes possible. It
-  needs a migration while two others are waiting in open pull requests. Worth it if the trader wants
+  needs a table and a step in every search, for clashes that are rare. Worth it if the trader wants
   to choose names.
 - **Names from the rules**, such as "1h breakout 55, stop 35". Exact, but nobody remembers them.
 - **Names written by the AI.** Costs money and gives another name each time.

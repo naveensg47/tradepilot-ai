@@ -1,10 +1,12 @@
 package ai.tradepilot.execution.ledger;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.common.exchange.ExchangeVenueSource;
 import ai.tradepilot.execution.trade.TradeStatus;
 import ai.tradepilot.risk.discipline.TradeLedger;
+import ai.tradepilot.risk.results.TradeResult;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -133,8 +135,10 @@ public class ExchangeTradeLedger implements TradeLedger {
   @Override
   public List<ClosedTrade> recentClosed(UUID userId, int limit) {
     return jdbc.sql(
-            "SELECT symbol, closed_at, pnl, risk_pct FROM trade WHERE user_id = :user AND venue = :venue"
-                + " AND status = 'CLOSED' AND pnl IS NOT NULL ORDER BY closed_at DESC, id DESC LIMIT :limit")
+            "SELECT t.symbol, t.closed_at, t.pnl, t.risk_pct / COALESCE(c.results_share, 1) AS risk_pct"
+                + " FROM trade t JOIN pre_trade_check c ON c.id = t.pre_trade_check_id"
+                + " WHERE t.user_id = :user AND t.venue = :venue AND t.status = 'CLOSED'"
+                + " AND t.pnl IS NOT NULL ORDER BY t.closed_at DESC, t.id DESC LIMIT :limit")
         .param("user", userId)
         .param("venue", venues.current().name())
         .param("limit", limit)
@@ -143,7 +147,26 @@ public class ExchangeTradeLedger implements TradeLedger {
                 rs.getString("symbol"),
                 rs.getObject("closed_at", OffsetDateTime.class).toInstant(),
                 rs.getBigDecimal("pnl"),
-                rs.getBigDecimal("risk_pct")))
+                rs.getBigDecimal("risk_pct").stripTrailingZeros()))
+        .list();
+  }
+
+  /** {@inheritDoc} Profit after fees over the money the trade risked when it was sent. */
+  @Override
+  public List<TradeResult> recentResults(UUID userId, String symbol, int limit) {
+    return jdbc.sql(
+            "SELECT s.trading_style, t.pnl / t.risk_amount AS result_r FROM trade t"
+                + " JOIN signal s ON s.analysis_run_id = t.decision_id"
+                + " WHERE t.user_id = :user AND t.venue = :venue AND t.symbol = :symbol"
+                + " AND t.status = 'CLOSED' AND t.pnl IS NOT NULL AND t.risk_amount > 0"
+                + " AND s.setup_type <> 'MULTI_DAY_BREAKOUT'"
+                + " ORDER BY t.closed_at DESC, t.id DESC LIMIT :limit")
+        .param("user", userId)
+        .param("venue", venues.current().name())
+        .param("symbol", symbol)
+        .param("limit", limit)
+        .query((rs, n) ->
+            new TradeResult(style(rs.getString("trading_style")), rs.getBigDecimal("result_r")))
         .list();
   }
 
@@ -175,6 +198,11 @@ public class ExchangeTradeLedger implements TradeLedger {
                 Direction.valueOf(rs.getString("direction")),
                 rs.getBigDecimal("risk_pct")))
         .list();
+  }
+
+  /** The trade type as stored; {@code null} for signals made before ADR-0114. */
+  private static TradingStyle style(String stored) {
+    return stored == null ? null : TradingStyle.valueOf(stored);
   }
 
   /** Quotes names for an SQL IN list. */

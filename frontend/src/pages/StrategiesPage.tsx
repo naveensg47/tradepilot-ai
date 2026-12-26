@@ -30,6 +30,7 @@ import {
 import { assetName } from '../lib/decisions'
 import { formatClock } from '../lib/discipline'
 import { STYLE_LABELS, STYLES, TIMEFRAME_LABELS } from '../lib/signals'
+import { AiTestTab } from './AiTestTab'
 import { StrategyComparison } from './StrategyComparison'
 import { StyleStrategies } from './StyleStrategies'
 
@@ -48,19 +49,22 @@ function errorText(error: unknown, fallback: string): string {
 }
 
 /** The page's tabs: one per trade type, then the research tools. */
-type Tab = TradingStyle | 'test' | 'compare'
+type Tab = TradingStyle | 'test' | 'compare' | 'ai'
 
 /** The research tools, after the trade types. */
 const TOOLS: ReadonlyArray<{ tab: Tab; label: string }> = [
   { tab: 'test', label: 'Test my rules' },
   { tab: 'compare', label: 'Compare' },
+  { tab: 'ai', label: 'Test the AI' },
 ]
 
 /**
  * Strategies (/strategies). Scalp, Intraday and Swing each show only their own strategies
  * (ADR-0139): the one in use per market and those found in one to two years of prices (ADR-0030).
  * "Test my rules" (Phase 3a, ADR-0027) replays past prices through the autopilot's own rules with
- * fees and "what if" changes. Nothing here calls the AI or changes a live setting on its own.
+ * fees and "what if" changes. "Test the AI" (ADR-0137) asks the AI about past moments and compares it
+ * with guessing; only this one costs money, shown before it starts. Nothing here changes a live
+ * setting on its own.
  */
 export function StrategiesPage() {
   // The tab is in the address, so a reload or a link opens the same one.
@@ -91,6 +95,8 @@ export function StrategiesPage() {
         <BacktestTab />
       ) : tab === 'compare' ? (
         <StrategyComparison />
+      ) : tab === 'ai' ? (
+        <AiTestTab />
       ) : (
         <StyleStrategies key={tab} style={tab} />
       )}

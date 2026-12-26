@@ -1,6 +1,7 @@
 package ai.tradepilot.signal.decision;
 
 import ai.tradepilot.analysis.judge.AiSpendHistory;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -97,6 +98,21 @@ public class JdbcAiSpendHistory implements AiSpendHistory {
         .param("model", modelPrefix.replace("%", "") + "%")
         .query((rs, row) ->
             new AiUsage(rs.getLong("calls"), rs.getLong("input"), rs.getLong("output")))
+        .single();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public BigDecimal pastTestDollarsSince(Instant since) {
+    // A group still being answered counts at the most it can cost (ADR-0137).
+    return jdbc.sql(
+            """
+            SELECT coalesce(sum(coalesce(cost_usd, reserved_usd)), 0)
+              FROM ai_test_batch
+             WHERE sent_at >= :since
+            """)
+        .param("since", since.atOffset(ZoneOffset.UTC))
+        .query(BigDecimal.class)
         .single();
   }
 }
