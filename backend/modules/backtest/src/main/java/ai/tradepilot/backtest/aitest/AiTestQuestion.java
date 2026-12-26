@@ -12,5 +12,22 @@ import java.time.Instant;
  * @param symbol the market
  * @param at the candle close asked about
  * @param version tag of the instructions
+ * @param signal the strategy's signal the AI is asked about (ADR-0142), or {@code null} for its own
+ *     read
  */
-public record AiTestQuestion(long id, long testId, String symbol, Instant at, String version) {}
+public record AiTestQuestion(
+    long id, long testId, String symbol, Instant at, String version, PastSignal signal) {
+
+  /**
+   * A question about the AI's own read.
+   *
+   * @param id database id
+   * @param testId the test
+   * @param symbol the market
+   * @param at the candle close asked about
+   * @param version tag of the instructions
+   */
+  public AiTestQuestion(long id, long testId, String symbol, Instant at, String version) {
+    this(id, testId, symbol, at, version, null);
+  }
+}

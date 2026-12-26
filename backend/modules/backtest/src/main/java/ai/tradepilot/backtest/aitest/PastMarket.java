@@ -38,6 +38,28 @@ record PastMarket(
   }
 
   /**
+   * What live trading asks about a strategy's signal (ADR-0142).
+   *
+   * @param signal the signal
+   * @param at the close it came at
+   * @return the facts, or empty when too few candles are stored
+   */
+  Optional<SetupRequest> signal(PastSignal signal, Instant at) {
+    return reader.signal(this, signal, at);
+  }
+
+  /**
+   * Whether live trading would take a signal after the AI's verdict.
+   *
+   * @param signal the signal
+   * @param verdict the verdict
+   * @return {@code true} when it would
+   */
+  boolean agrees(PastSignal signal, SetupJudgement verdict) {
+    return reader.agrees(signal, verdict);
+  }
+
+  /**
    * Checks a plan with the live rules as they stood at a past moment.
    *
    * @param judgement the AI's plan

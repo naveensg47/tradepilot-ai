@@ -534,6 +534,15 @@ public class DecisionPipeline {
       log.info("{} {} already decided; ignoring late event", closed.symbol(), closed.openTime());
       return Optional.empty();
     }
+    // A late candle of a closed market would not have been read anyway: that is no problem to show.
+    Instant closeTime = closed.openTime().plus(closed.timeframe().duration());
+    Optional<String> closedMarket = marketHours.closedReason(closed.symbol(), closeTime);
+    if (closedMarket.isPresent()) {
+      return Optional.of(
+          record(
+              new Draft(closed).skip(SkipReason.MARKET_CLOSED, closedMarket.get()),
+              MarketNews.none()));
+    }
     return Optional.of(
         record(
             new Draft(closed)
@@ -676,7 +685,7 @@ public class DecisionPipeline {
             ? history.get(history.size() - 1 - OI_PRICE_LOOKBACK).close()
             : null;
     if (!ownPlan) {
-      return Optional.of(record(evaluate(draft, result, candidate.rules()), news));
+      return Optional.of(record(evaluate(draft, result, candidate.rules()), news, request));
     }
     Decision stored =
         record(
@@ -692,7 +701,8 @@ public class DecisionPipeline {
                         instrument,
                         closeTime,
                         atr)),
-            news);
+            news,
+            request);
     armMap(stored, result, draft, atr);
     return Optional.of(stored);
   }
@@ -871,7 +881,8 @@ public class DecisionPipeline {
                             closeTime,
                             draft.closed.timeframe(),
                             atr)),
-            news);
+            news,
+            request);
     armMap(stored, result, draft, atr);
     return stored;
   }
@@ -1051,9 +1062,23 @@ public class DecisionPipeline {
    * @param news news given to the AI; stored only when not empty
    */
   private Decision record(Decision decision, MarketNews news) {
+    return record(decision, news, null);
+  }
+
+  /**
+   * Stores the decision of an AI read with everything the AI was shown (ADR-0140).
+   *
+   * @param decision the decision
+   * @param news news given to the AI; stored only when not empty
+   * @param facts what the AI was shown, or {@code null} when it was not asked
+   */
+  private Decision record(Decision decision, MarketNews news, SetupRequest facts) {
     Decision stored = decisions.save(decision);
     if (news.hasAny()) {
       decisions.attachNews(stored.id(), news);
+    }
+    if (facts != null) {
+      decisions.attachFacts(stored.id(), facts);
     }
     if (stored.outcome() == DecisionOutcome.SIGNAL) {
       TradeSignal s = stored.signal();

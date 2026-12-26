@@ -17,7 +17,7 @@ import java.util.function.ToDoubleFunction;
  * @param versions one result per version, the live one first
  * @param comparisons every other version against the live one
  */
-public record Scoreboard(List<VersionResult> versions, List<Comparison> comparisons) {
+public record Scoreboard(List<VersionResult> versions, List<Comparison> comparisons, Veto veto) {
 
   /** Standard errors a result must lie from chance to count as proven. */
   static final double SURE = 2.6;
@@ -30,6 +30,9 @@ public record Scoreboard(List<VersionResult> versions, List<Comparison> comparis
 
   /** Fewest reads with trades before anything is said about them. */
   static final int MIN_TRADE_READS = 30;
+
+  /** Fewest signals agreed with, and turned down, before anything is said about the veto. */
+  static final int MIN_SIGNALS = 20;
 
   /** Never null. */
   public Scoreboard {
@@ -130,13 +133,37 @@ public record Scoreboard(List<VersionResult> versions, List<Comparison> comparis
       Verdict verdict) {}
 
   /**
+   * Whether the AI's veto on strategies' signals helps (ADR-0142).
+   *
+   * @param agreed signals it agreed with
+   * @param rejected signals it turned down
+   * @param agreedR average result of the first, in multiples of the risk
+   * @param rejectedR average result of the second, had they been taken
+   * @param allR average result of all
+   * @param leadR how much better the agreed ones did
+   * @param marginR the real lead lies within this of {@code leadR}, almost surely
+   * @param verdict {@code BETTER} when the veto picks the better trades
+   */
+  public record Veto(
+      int agreed,
+      int rejected,
+      double agreedR,
+      double rejectedR,
+      double allR,
+      double leadR,
+      double marginR,
+      Verdict verdict) {}
+
+  /**
    * Works out the scoreboard.
    *
    * @param versions the versions, the live one first
    * @param scored all scored answers
+   * @param signals the verdicts on strategies' signals
    * @return the scoreboard; versions without answers are listed with zeros
    */
-  static Scoreboard of(List<InstructionVersion> versions, List<Scored> scored) {
+  static Scoreboard of(
+      List<InstructionVersion> versions, List<Scored> scored, List<SignalScore> signals) {
     List<VersionResult> results = new ArrayList<>();
     List<Comparison> comparisons = new ArrayList<>();
     InstructionVersion live =
@@ -149,7 +176,26 @@ public record Scoreboard(List<VersionResult> versions, List<Comparison> comparis
         comparisons.add(compare(v, live, scored));
       }
     }
-    return new Scoreboard(results, comparisons);
+    return new Scoreboard(results, comparisons, veto(signals));
+  }
+
+  /** Signals the AI agreed with against those it turned down. */
+  private static Veto veto(List<SignalScore> signals) {
+    List<SignalScore> yes = signals.stream().filter(SignalScore::agreed).toList();
+    List<SignalScore> no = signals.stream().filter(s -> !s.agreed()).toList();
+    Mean agreed = Mean.of(yes, SignalScore::resultR);
+    Mean rejected = Mean.of(no, SignalScore::resultR);
+    double lead = yes.isEmpty() || no.isEmpty() ? 0 : agreed.mean() - rejected.mean();
+    double error = Math.hypot(agreed.error(), rejected.error());
+    return new Veto(
+        yes.size(),
+        no.size(),
+        agreed.mean(),
+        rejected.mean(),
+        Mean.of(signals, SignalScore::resultR).mean(),
+        lead,
+        SURE * error,
+        verdict(lead, error, Math.min(yes.size(), no.size()), MIN_SIGNALS));
   }
 
   /**

@@ -12,6 +12,7 @@ describe('holidayLine', () => {
   it('says what happens today and until when', () => {
     expect(holidayLine(holiday)).toMatch(/^Christmas Day: .*no new trades until \w{3} \d+ Dec/)
     expect(holidayLine({ ...holiday, action: 'HALF_SIZE' })).toContain('half size until')
+    expect(holidayLine({ ...holiday, name: 'the day after Christmas' })).toMatch(/^The day after/)
   })
 
   it('says nothing on a normal day or for an older server', () => {

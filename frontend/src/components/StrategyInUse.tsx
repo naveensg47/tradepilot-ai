@@ -15,6 +15,7 @@ import {
   FAMILY_LABELS,
   HEALTH_CLASS,
   HEALTH_LABELS,
+  healthDetail,
   type InUseItem,
 } from '../lib/research'
 import { ADOPTED_KEY } from '../lib/strategyKeys'
@@ -104,7 +105,7 @@ export function StrategyInUse({
           <span className={`mr-2 rounded-full px-2 py-0.5 ring-1 ${HEALTH_CLASS[health.status]}`}>
             {HEALTH_LABELS[health.status]}
           </span>
-          {health.report.reason}
+          {healthDetail(health.report.reason)}
         </p>
       ) : (
         <p className="text-xs text-slate-400">First daily test at 07:00.</p>

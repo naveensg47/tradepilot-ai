@@ -12,9 +12,11 @@ import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.marketdata.MarketDataProperties;
 import ai.tradepilot.risk.sizing.PositionSizer;
 import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.adopted.StrategyCandidate;
 import ai.tradepilot.signal.ailed.AiLedRead;
 import ai.tradepilot.signal.ailed.AiLedSettings;
 import ai.tradepilot.signal.ailed.FrameAgreement;
@@ -206,6 +208,59 @@ class PastReader {
             null,
             chart.isBlank() ? null : chart,
             then.brief(symbol, closed.close(), atr)));
+  }
+
+  /**
+   * What live trading asks about a strategy's signal at a past candle close, as {@code
+   * AdoptedStrategyRunner} builds it (ADR-0142).
+   *
+   * @param market the market
+   * @param signal the signal
+   * @param at the close it came at
+   * @return the facts, or empty when too few candles are stored
+   */
+  Optional<SetupRequest> signal(PastMarket market, PastSignal signal, Instant at) {
+    AdoptedStrategy strategy = signal.strategy();
+    List<Candle> history =
+        market
+            .candles()
+            .at(at)
+            .findLatest(
+                market.symbol(), strategy.timeframe(), at, settings.signal().lookbackBars());
+    if (history.size() < indicators.settings().minBars()
+        || !history.getLast().closeTime().equals(at)) {
+      return Optional.empty();
+    }
+    Candle closed = history.getLast();
+    IndicatorSeries series = indicators.calculate(history);
+    return Optional.of(
+        new SetupRequest(
+            market.symbol(),
+            strategy.timeframe(),
+            closed.openTime(),
+            regimes.classify(series),
+            series.snapshotAt(series.lastIndex()),
+            null,
+            history.subList(
+                Math.max(0, history.size() - settings.signal().recentCandles()), history.size()),
+            MarketNews.none(),
+            StrategyCandidate.of(
+                strategy, signal.direction(), closed.close(), market.instrument().tickSize()),
+            null,
+            null));
+  }
+
+  /**
+   * Whether live trading would take a signal after the AI's verdict.
+   *
+   * @param signal the signal
+   * @param verdict the verdict
+   * @return {@code true} when the AI agrees firmly enough
+   */
+  boolean agrees(PastSignal signal, SetupJudgement verdict) {
+    return SetupEvaluator.veto(
+            verdict, signal.direction(), styles.settings().profile(signal.strategy().style()))
+        .isEmpty();
   }
 
   /**

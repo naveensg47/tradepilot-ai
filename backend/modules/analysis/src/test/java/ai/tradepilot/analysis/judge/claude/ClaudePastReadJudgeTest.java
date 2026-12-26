@@ -80,6 +80,25 @@ class ClaudePastReadJudgeTest {
   }
 
   @Test
+  void theVersionWithOtherMarketsDiffersOnlyInItsNote() {
+    PastQuestion question = new PastQuestion("q1", ClaudeSetupJudgeTest.request());
+
+    var params =
+        judge
+            .params(PastReadPrompts.WITH_MARKETS, List.of(question))
+            .requests()
+            .getFirst()
+            .params();
+
+    assertThat(params.system().orElseThrow().asTextBlockParams().getFirst().text())
+        .isEqualTo(new SetupPromptBuilder().systemPrompt());
+    assertThat(params.messages().getFirst().content().asString())
+        .startsWith(new SetupPromptBuilder().userMessage(ClaudeSetupJudgeTest.request()))
+        .contains("A market that is not listed was closed")
+        .doesNotContain("Judge from the chart alone");
+  }
+
+  @Test
   void versionsDifferAndTheFirstIsTheLiveOne() {
     List<InstructionVersion> versions = judge.versions();
 

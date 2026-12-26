@@ -3,6 +3,7 @@ package ai.tradepilot.signal.adopted;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -148,6 +149,7 @@ class AdoptedStrategyRunnerTest {
     assertThat(signal.checklist()).isNotNull();
     verify(judge)
         .judge(argThat(r -> r.candidate().reason().startsWith("Adopted strategy ema cross")));
+    verify(decisions).attachFacts(anyLong(), argThat(facts -> facts.candidate() != null));
     verify(events).publishEvent(any(SignalCreatedEvent.class));
     verify(events).publishEvent(any(DecisionRecordedEvent.class));
     assertThat(note()).contains("passed on to the safety checks");

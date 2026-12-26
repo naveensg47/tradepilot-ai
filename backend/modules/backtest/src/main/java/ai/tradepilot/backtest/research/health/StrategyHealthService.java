@@ -1,22 +1,16 @@
 package ai.tradepilot.backtest.research.health;
 
-import ai.tradepilot.analysis.setup.Bars;
-import ai.tradepilot.analysis.setup.IndicatorCache;
-import ai.tradepilot.analysis.setup.SetupRules;
 import ai.tradepilot.backtest.research.adopt.AdoptedStrategyRepository;
 import ai.tradepilot.backtest.research.adopt.AdoptionActor;
 import ai.tradepilot.backtest.research.adopt.AdoptionService;
-import ai.tradepilot.backtest.research.engine.ExitPlan;
-import ai.tradepilot.backtest.research.engine.FastSimulator;
 import ai.tradepilot.backtest.research.engine.SimulatedTrade;
 import ai.tradepilot.backtest.research.engine.SliceStats;
-import ai.tradepilot.backtest.research.regime.RegimeLabels;
 import ai.tradepilot.backtest.research.search.CandidateResult;
 import ai.tradepilot.backtest.research.search.PlaybookResult;
 import ai.tradepilot.backtest.research.search.ResearchInputs;
 import ai.tradepilot.backtest.research.search.SearchBusyException;
 import ai.tradepilot.backtest.research.search.SearchRequest;
-import ai.tradepilot.backtest.research.search.StrategySearch;
+import ai.tradepilot.backtest.research.search.StrategyReplay;
 import ai.tradepilot.backtest.research.search.StrategySearchRun;
 import ai.tradepilot.backtest.research.search.StrategySearchService;
 import ai.tradepilot.backtest.research.search.Verdict;
@@ -408,36 +402,9 @@ public class StrategyHealthService {
   private Replayed replay(AdoptedStrategy a, DisciplineSettings limits, Instant now) {
     Consumer<String> quiet = line -> log.debug("Strategy health: {}", line);
     int days = settings.days();
-    inputs.ensureHistory(a.symbol(), a.timeframe(), days, quiet);
-    ResearchInputs.Labelled history = inputs.labelled(a.symbol(), a.timeframe(), days, quiet);
-    Bars bars = history.bars();
     double riskPct = limits.riskPct().doubleValue();
     long to = now.getEpochSecond() + 1;
-    if (bars.size() <= StrategySearch.WARM_UP) {
-      SliceStats none = SliceStats.of(List.of(), 0, to, riskPct);
-      return new Replayed(none, none);
-    }
-    IndicatorCache ind = new IndicatorCache(bars);
-    byte[] raw = SetupRules.signals(a.family(), a.params(), ind);
-    byte[] signals =
-        a.isPlaybookPart()
-            ? RegimeLabels.mask(raw, history.labels(), a.regime(), a.withTrendOnly(), (byte) 1)
-            : RegimeLabels.calmOnly(raw, history.labels());
-    ExitPlan exit =
-        new ExitPlan(
-            a.stopPoints().doubleValue(),
-            a.targetPoints().doubleValue(),
-            a.breakEvenAtR().doubleValue(),
-            a.timeStopBars());
-    List<SimulatedTrade> trades =
-        FastSimulator.run(
-            bars,
-            signals,
-            new ExitPlan[] {exit},
-            inputs.costs(a.symbol(), days, quiet),
-            inputs.rules(a.symbol(), limits),
-            StrategySearch.WARM_UP,
-            ind.atr());
+    List<SimulatedTrade> trades = StrategyReplay.trades(inputs, a, limits, days, quiet);
     long from90 = now.minus(days, ChronoUnit.DAYS).getEpochSecond();
     long from30 = now.minus(30, ChronoUnit.DAYS).getEpochSecond();
     return new Replayed(

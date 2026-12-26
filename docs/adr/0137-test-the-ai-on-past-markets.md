@@ -1,6 +1,6 @@
 # ADR-0137: Test the AI on past markets before trusting it
 
-**Status:** Accepted (2026-12-26)
+**Status:** Accepted (2026-12-26; extended by ADR-0141: other markets, and known moments are asked again by new versions)
 
 ## Context
 The goal is an autopilot that really predicts the market. A study of the trades up to 24 December

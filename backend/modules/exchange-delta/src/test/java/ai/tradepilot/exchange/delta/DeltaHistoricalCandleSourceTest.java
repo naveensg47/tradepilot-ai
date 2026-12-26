@@ -21,6 +21,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Contract test for the public candle history client: paging, empty windows, no signature. */
@@ -75,12 +77,13 @@ class DeltaHistoricalCandleSourceTest {
             .withoutHeader("api-key"));
   }
 
-  @Test
-  void fundingHistoryIsAskedForWithThePlainSymbol() {
+  @ParameterizedTest
+  @ValueSource(strings = {"FUNDING:XAUTUSD", "OI:XAUTUSD"})
+  void fundingAndOpenInterestAreAskedForWithTheirPrefix(String symbol) {
     Instant from = Instant.parse("2026-12-01T00:00:00Z");
     DELTA.stubFor(
         get(urlPathEqualTo("/v2/history/candles"))
-            .withQueryParam("symbol", equalTo("FUNDING:XAUTUSD"))
+            .withQueryParam("symbol", equalTo(symbol))
             .willReturn(
                 okJson(
                     "{\"success\":true,\"result\":[{\"time\":"
@@ -88,8 +91,7 @@ class DeltaHistoricalCandleSourceTest {
                         + ",\"open\":0.005,\"high\":0.005,\"low\":0.005,\"close\":0.005,"
                         + "\"volume\":null}]}")));
 
-    List<Candle> rates =
-        source.getCandles("FUNDING:XAUTUSD", Timeframe.H1, from, from.plusSeconds(7200));
+    List<Candle> rates = source.getCandles(symbol, Timeframe.H1, from, from.plusSeconds(7200));
 
     assertThat(rates)
         .singleElement()

@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.analysis.judge.SetupJudgement;
@@ -16,6 +19,12 @@ import ai.tradepilot.analysis.pasttest.PastAnswer;
 import ai.tradepilot.analysis.pasttest.PastQuestion;
 import ai.tradepilot.analysis.pasttest.PastReadException;
 import ai.tradepilot.analysis.pasttest.PastReadJudge;
+import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.SetupFamily;
 import ai.tradepilot.marketdata.MarketDataProperties;
 import ai.tradepilot.signal.ailed.AiLedRead;
 import ai.tradepilot.signal.ailed.AiLedSettings;
@@ -33,6 +42,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiPredicate;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -44,7 +55,7 @@ class AiTestServiceTest {
 
   private static final UUID ME = UUID.randomUUID();
   private static final int DAYS = 66;
-  private static final AiTestRequest TEN = new AiTestRequest(null, 10, null);
+  private static final AiTestRequest TEN = new AiTestRequest(null, 10, List.of("live", "new"));
 
   /** Shared by the tests because it is slow to build; released afterwards because it is large. */
   private static PastMarket market;
@@ -54,6 +65,8 @@ class AiTestServiceTest {
   private final DailyAiBudget budget = mock(DailyAiBudget.class);
   private final AiLedRead live = mock(AiLedRead.class);
   private final AtomicReference<BigDecimal> liveSpent = new AtomicReference<>(BigDecimal.ZERO);
+  private final PastInputsLoader inputs = mock(PastInputsLoader.class);
+  private final SignalFinder signals = mock(SignalFinder.class);
   private AiTestService service;
 
   @BeforeAll
@@ -87,6 +100,8 @@ class AiTestServiceTest {
             tests,
             judge,
             loader,
+            inputs,
+            signals,
             budget,
             live,
             hours,
@@ -122,8 +137,128 @@ class AiTestServiceTest {
     Scoreboard board = service.scoreboard(ME);
     assertThat(board.versions())
         .extracting(Scoreboard.VersionResult::answers)
-        .containsExactly(10, 10);
+        .containsExactly(10, 10, 0);
     assertThat(board.comparisons().getFirst().moments()).isEqualTo(10);
+  }
+
+  @Test
+  void onlyTheVersionThatIsShownOtherMarketsGetsThem() {
+    when(inputs.load(any(), any(), any()))
+        .thenReturn(new PastInputs(PastFixtures.INSTRUMENT, fundingEveryHour(), List.of(), null));
+    begin(new AiTestRequest(null, 10, List.of("live", "wide")));
+    judge.answer = true;
+    for (int i = 0; i < 5; i++) {
+      service.step();
+    }
+
+    assertThat(judge.sentWith("live")).hasSize(10).allMatch(q -> q.request().derivatives() == null);
+    assertThat(judge.sentWith("wide"))
+        .hasSize(10)
+        .allMatch(q -> q.request().derivatives().fundingRatePct().signum() > 0);
+    verify(inputs, times(1)).load(any(), any(), any());
+  }
+
+  @Test
+  void chartsAloneNeedNoOtherMarkets() {
+    begin(TEN);
+    service.step();
+
+    verifyNoInteractions(inputs);
+  }
+
+  @Test
+  void missingOtherMarketsEndTheTestBeforeAnythingIsAsked() {
+    when(inputs.load(any(), any(), any())).thenThrow(new IllegalStateException("no prices"));
+    begin(new AiTestRequest(null, 10, List.of("wide")));
+    service.step();
+
+    assertThat(tests.test.status()).isEqualTo(AiTestStatus.FAILED);
+    assertThat(judge.asked()).isZero();
+  }
+
+  @Test
+  void aNewVersionIsAskedAboutKnownMomentsFirst() {
+    Instant known = Instant.parse("2026-08-20T10:15:00Z");
+    tests.known = List.of(known, known.plus(Duration.ofDays(2)));
+    begin(new AiTestRequest(null, 10, List.of("new")));
+    service.step();
+
+    assertThat(tests.rows.values())
+        .extracting(r -> r.question.at())
+        .hasSize(10)
+        .doesNotHaveDuplicates()
+        .containsAll(tests.known);
+  }
+
+  @Test
+  void asksAboutSignalsOfStrategiesAsLiveTradingDoes() {
+    when(inputs.load(any(), any(), any()))
+        .thenReturn(new PastInputs(PastFixtures.INSTRUMENT, fundingEveryHour(), List.of(), null));
+    AdoptedStrategy strategy =
+        new AdoptedStrategy(
+            5,
+            PastFixtures.GOLD,
+            TradingStyle.INTRADAY,
+            SetupFamily.EMA_CROSS,
+            Timeframe.H1,
+            Map.of("fast", 9, "slow", 21),
+            new BigDecimal("10"),
+            new BigDecimal("20"),
+            BigDecimal.ZERO,
+            24,
+            "abc",
+            null);
+    Instant at = Instant.parse("2026-08-20T10:00:00Z");
+    when(signals.find(
+            eq(ME), eq(PastFixtures.GOLD), any(), eq(10), any(), any(), any(), any(), any()))
+        .thenAnswer(i -> {
+          PastSignal signal = new PastSignal(strategy, Direction.LONG, 1.9);
+          BiPredicate<PastSignal, Instant> usable = i.getArgument(6);
+          assertThat(usable.test(signal, at)).isTrue();
+          assertThat(usable.test(signal, at.plusSeconds(60))).as("no candle closed").isFalse();
+          return List.of(new SignalFinder.Found(at, signal));
+        });
+    begin(new AiTestRequest(null, 10, null, true));
+    judge.answer = true;
+    service.step();
+    service.step();
+    service.step();
+
+    var asked = judge.sentWith("signals").getFirst().request();
+    assertThat(asked.timeframe()).isEqualTo(Timeframe.H1);
+    assertThat(asked.candidate().direction()).isEqualTo(Direction.LONG);
+    assertThat(asked.candidate().entry().subtract(asked.candidate().stop()))
+        .isEqualByComparingTo("10");
+    assertThat(asked.derivatives()).isNotNull();
+    assertThat(asked.brief()).isNull();
+    assertThat(tests.test.status()).isEqualTo(AiTestStatus.DONE);
+    // The fake AI says "no trade", so the winner was turned down.
+    Scoreboard.Veto veto = service.scoreboard(ME).veto();
+    assertThat(veto.rejected()).isEqualTo(1);
+    assertThat(veto.rejectedR()).isEqualTo(1.9);
+    assertThat(service.scoreboard(ME).versions())
+        .extracting(Scoreboard.VersionResult::answers)
+        .containsOnly(0);
+  }
+
+  @Test
+  void strategiesWithoutPastSignalsEndTheTest() {
+    when(inputs.load(any(), any(), any()))
+        .thenReturn(new PastInputs(PastFixtures.INSTRUMENT, List.of(), List.of(), null));
+    begin(new AiTestRequest(null, 10, null, true));
+    service.step();
+
+    assertThat(tests.test.status()).isEqualTo(AiTestStatus.FAILED);
+    assertThat(tests.test.note()).contains("no past signals left");
+  }
+
+  /** A small funding rate for the whole period. */
+  private static List<Candle> fundingEveryHour() {
+    return IntStream.range(0, DAYS * 24)
+        .mapToObj(i ->
+            PastFixtures.candle(
+                Timeframe.H1, PastFixtures.START.plus(Duration.ofHours(i)), 0.01, 0.01, 0.01, 0.01))
+        .toList();
   }
 
   @Test
@@ -268,6 +403,12 @@ class AiTestServiceTest {
     private boolean expireFirst;
     private PastReadException refuse;
 
+    private final Map<String, List<PastQuestion>> byVersion = new HashMap<>();
+
+    List<PastQuestion> sentWith(String tag) {
+      return byVersion.getOrDefault(tag, List.of());
+    }
+
     int asked() {
       return open.values().stream().mapToInt(List::size).sum();
     }
@@ -285,8 +426,14 @@ class AiTestServiceTest {
     @Override
     public List<InstructionVersion> versions() {
       return List.of(
-          new InstructionVersion("live", "Live", "", true),
-          new InstructionVersion("new", "New", "", false));
+          new InstructionVersion("live", "Live", "", true, false),
+          new InstructionVersion("new", "New", "", false, false),
+          new InstructionVersion("wide", "Wide", "", false, true));
+    }
+
+    @Override
+    public InstructionVersion signalVersion() {
+      return new InstructionVersion("signals", "Signals", "", true, true);
     }
 
     @Override
@@ -301,6 +448,7 @@ class AiTestServiceTest {
       }
       String id = "g" + open.size();
       open.put(id, questions);
+      byVersion.computeIfAbsent(tag, t -> new ArrayList<>()).addAll(questions);
       return id;
     }
 

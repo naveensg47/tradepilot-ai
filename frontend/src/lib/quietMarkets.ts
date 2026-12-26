@@ -50,9 +50,10 @@ export function holidayLine(holiday: HolidayStatus | null | undefined): string |
     return null
   }
   const until = formatDayTime(holiday.endsAt)
+  const name = holiday.name.charAt(0).toUpperCase() + holiday.name.slice(1)
   return holiday.action === 'PAUSE'
-    ? `${holiday.name}: markets are thin, so no new trades until ${until}. Open trades are still looked after.`
-    : `${holiday.name}: markets are thin, so new trades use half size until ${until}.`
+    ? `${name}: markets are thin, so no new trades until ${until}. Open trades are still looked after.`
+    : `${name}: markets are thin, so new trades use half size until ${until}.`
 }
 
 /**
