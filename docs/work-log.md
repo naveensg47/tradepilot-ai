@@ -46,7 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-hgs21l · Sideways strategy on trial on the testnet · ADR-0146, V78 · open.
+Claude · claude/project-thread-hgs21l · Sideways strategy on trial on the testnet · ADR-0146, V78 · open (PR #286).
 
 ## Done (newest first)
 
