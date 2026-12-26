@@ -46,7 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-c6hvyz · Strategies trade on the testnet without the AI's yes · ADR-0143 · open.
+Claude · claude/project-thread-c6hvyz · Strategies trade on the testnet without the AI's yes · ADR-0143 · open (PR #282).
 
 ## Done (newest first)
 
