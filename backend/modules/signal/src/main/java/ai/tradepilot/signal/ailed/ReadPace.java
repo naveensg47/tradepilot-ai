@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.function.BiPredicate;
 
 /**
  * Spreads the AI's scheduled reads over the whole budget day (ADR-0128). Before each read it works
@@ -80,6 +81,25 @@ final class ReadPace {
    * @return dollars
    */
   BigDecimal costOfRest(List<String> symbols, Instant now, Pace pace, BigDecimal readCost) {
+    return costOfRest(symbols, now, pace, readCost, (symbol, at) -> true);
+  }
+
+  /**
+   * As {@link #costOfRest(List, Instant, Pace, BigDecimal)}, leaving out closed markets.
+   *
+   * @param symbols instruments on the schedule
+   * @param now the first moment counted
+   * @param pace the pace
+   * @param readCost expected dollars of one read
+   * @param open whether an instrument may be read at a moment
+   * @return dollars
+   */
+  BigDecimal costOfRest(
+      List<String> symbols,
+      Instant now,
+      Pace pace,
+      BigDecimal readCost,
+      BiPredicate<String, Instant> open) {
     Duration candle = settings.base().duration();
     Instant end =
         LocalDate.ofInstant(now, ZoneOffset.UTC)
@@ -89,7 +109,7 @@ final class ReadPace {
     long reads = 0;
     for (Instant close = now; close.isBefore(end); close = close.plus(candle)) {
       for (String symbol : symbols) {
-        if (due(symbol, close, pace)) {
+        if (due(symbol, close, pace) && open.test(symbol, close)) {
           reads++;
         }
       }

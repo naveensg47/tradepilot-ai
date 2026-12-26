@@ -29,6 +29,7 @@ import {
 import { assetName } from '../lib/decisions'
 import { formatClock } from '../lib/discipline'
 import { STYLE_LABELS, STYLES, TIMEFRAME_LABELS } from '../lib/signals'
+import { AiTestTab } from './AiTestTab'
 import { StrategyComparison } from './StrategyComparison'
 import { StrategyFinder } from './StrategyFinder'
 
@@ -47,14 +48,15 @@ function errorText(error: unknown, fallback: string): string {
 }
 
 /** The page's research tabs. */
-type Tab = 'find' | 'test' | 'compare'
+type Tab = 'find' | 'test' | 'compare' | 'ai'
 
 /**
  * Strategies & Backtest (/strategies). "Choose strategies" (ADR-0030, ADR-0136) holds one scalp,
  * one intraday and one swing strategy per market, picked from a search of one to two years of
  * prices. "Test my rules" (Phase 3a, ADR-0027) replays past prices through the
- * autopilot's own rules with fees and "what if" changes. Neither calls the AI or changes a live
- * setting on its own.
+ * autopilot's own rules with fees and "what if" changes. "Test the AI" (ADR-0137) asks the AI about
+ * past moments and compares it with guessing; only this one costs money, shown before it starts.
+ * None of them changes a live setting on its own.
  */
 export function StrategiesPage() {
   const [tab, setTab] = useState<Tab>('find')
@@ -71,7 +73,8 @@ export function StrategiesPage() {
         </WorkspaceTitle>
         <p className="mt-1 max-w-3xl text-sm text-slate-300">
           Choose the strategies the autopilot may trade beside the AI, or replay your own rules on
-          past prices. Tests include Delta&apos;s fees, use no AI and cost nothing.
+          past prices. Tests include Delta&apos;s fees. Only &quot;Test the AI&quot; uses the AI and
+          costs money.
         </p>
       </div>
       <div role="tablist" className="strategy-modes">
@@ -102,11 +105,22 @@ export function StrategiesPage() {
         >
           Compare strategies<small aria-hidden>Review differences</small>
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'ai'}
+          onClick={() => setTab('ai')}
+          className={tabClass('ai')}
+        >
+          Test the AI<small aria-hidden>Does it beat guessing?</small>
+        </button>
       </div>
       {tab === 'find' ? (
         <StrategyFinder />
       ) : tab === 'compare' ? (
         <StrategyComparison />
+      ) : tab === 'ai' ? (
+        <AiTestTab />
       ) : (
         <BacktestTab />
       )}

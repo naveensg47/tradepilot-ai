@@ -60,6 +60,24 @@ class AiLedReadTest {
   }
 
   @Test
+  void theReadsStillAheadTodayLeaveOutClosedMarkets() {
+    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("1"));
+
+    java.math.BigDecimal rest = read.costOfRestToday(QUIET.plusSeconds(1), (s, t) -> true);
+    assertThat(rest).isPositive();
+    // Closed from 22:00: only the reads at 20:30, 21:00 and 21:30 are left, of 7 until midnight.
+    Instant ten = Instant.parse("2026-12-11T22:00:00Z");
+    assertThat(read.costOfRestToday(QUIET.plusSeconds(1), (s, t) -> t.isBefore(ten)))
+        .isEqualByComparingTo(
+            rest.multiply(new BigDecimal(3))
+                .divide(new BigDecimal(7), java.math.MathContext.DECIMAL64)
+                .setScale(rest.scale(), java.math.RoundingMode.HALF_UP));
+    assertThat(read.costOfRestToday(QUIET, (s, t) -> false)).isZero();
+    assertThat(read.costOfRestToday(Instant.parse("2026-12-11T23:58:00Z"), (s, t) -> true))
+        .isZero();
+  }
+
+  @Test
   void anOpeningBellSetupReadsAtOnceAndLeadsTheBrief() {
     OpeningBell bell = mock(OpeningBell.class);
     Instant close = QUIET.plusSeconds(300);
