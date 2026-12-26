@@ -46,7 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-7ox2nn · A name for every strategy, one tab per trade type · ADR-0139, no migration · open.
+Claude · claude/project-thread-7ox2nn · A name for every strategy, one tab per trade type · ADR-0139, no migration · open (PR #279).
 
 ## Done (newest first)
 
