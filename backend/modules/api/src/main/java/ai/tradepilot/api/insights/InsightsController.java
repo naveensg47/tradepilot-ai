@@ -49,7 +49,8 @@ public class InsightsController {
   }
 
   /**
-   * Lists the newest decisions.
+   * Lists the newest decisions, without the candles skipped because the market was closed: the AI
+   * was never asked about those (ADR-0119, amendment 1).
    *
    * @param symbol only this instrument (optional)
    * @param outcome only SIGNAL or SKIPPED (optional)
@@ -81,7 +82,8 @@ public class InsightsController {
       }
     }
     String normalised = symbol == null || symbol.isBlank() ? null : symbol.toUpperCase(Locale.ROOT);
-    List<Decision> found = decisions.findRecent(normalised, filter, TimeRanges.of(from, to), limit);
+    List<Decision> found =
+        decisions.findRecentReads(normalised, filter, TimeRanges.of(from, to), limit);
     Map<Long, StrategyBasis> bases =
         strategies.byDecision(
             found.stream().filter(d -> d.signal() != null).map(Decision::id).toList());
