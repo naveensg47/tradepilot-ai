@@ -4,7 +4,6 @@ import ai.tradepilot.analysis.indicator.IndicatorCalculator;
 import ai.tradepilot.analysis.indicator.IndicatorSeries;
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
 import ai.tradepilot.analysis.judge.AiCallInfo;
-import ai.tradepilot.analysis.judge.CodeCandidate;
 import ai.tradepilot.analysis.judge.JudgeResult;
 import ai.tradepilot.analysis.judge.SetupJudge;
 import ai.tradepilot.analysis.judge.SetupJudgement;
@@ -226,7 +225,7 @@ public class AdoptedStrategyRunner {
               StrategyName.of(strategy.family()).name(),
               strategy.regime() == null
                   ? ""
-                  : ", for %s markets".formatted(plainMarket(strategy.regime())),
+                  : ", for %s markets".formatted(StrategyCandidate.plainMarket(strategy.regime())),
               direction == Direction.LONG ? "buy" : "sell");
     }
   }
@@ -325,7 +324,7 @@ public class AdoptedStrategyRunner {
           closed,
           style,
           "Your playbook has no strategy for %s markets, so it stands aside."
-              .formatted(plainMarket(market)));
+              .formatted(StrategyCandidate.plainMarket(market)));
     }
     byte fired = signal(part.get(), reading);
     if (fired == 0) {
@@ -394,7 +393,7 @@ public class AdoptedStrategyRunner {
     String symbol = closed.symbol();
     DerivativesStats derivatives = context.derivatives(symbol).orElse(null);
     MarketNews news = context.news(symbol);
-    SetupRequest question = request(fired, instrument, profile, derivatives, news);
+    SetupRequest question = request(fired, instrument, derivatives, news);
     JudgeResult answer = judge.judge(question);
     Outcome outcome =
         switch (answer) {
@@ -454,17 +453,10 @@ public class AdoptedStrategyRunner {
 
   /** The question for the AI: the strategy's signal with its fixed stop and target. */
   private SetupRequest request(
-      Fired fired,
-      Instrument instrument,
-      StyleProfile profile,
-      DerivativesStats derivatives,
-      MarketNews news) {
+      Fired fired, Instrument instrument, DerivativesStats derivatives, MarketNews news) {
     Reading reading = fired.reading();
     Candle closed = reading.closed();
     List<Candle> history = reading.history();
-    TradeSignal plan =
-        ((Evaluation.Accepted) evaluate(fired, asIfAgreed(fired, profile), instrument, profile))
-            .signal();
     SetupRequest request =
         new SetupRequest(
             closed.symbol(),
@@ -475,15 +467,8 @@ public class AdoptedStrategyRunner {
             derivatives,
             history.subList(Math.max(0, history.size() - settings.recentCandles()), history.size()),
             news,
-            new CodeCandidate(
-                fired.style().name(),
-                plan.direction(),
-                plan.setupType(),
-                reason(fired),
-                plan.levels().entry(),
-                plan.levels().stop(),
-                plan.levels().target1(),
-                plan.levels().rewardToRisk()),
+            StrategyCandidate.of(
+                fired.strategy(), fired.direction(), closed.close(), instrument.tickSize()),
             null,
             null);
     String inputs = context.marketInputs(closed.symbol());
@@ -635,20 +620,6 @@ public class AdoptedStrategyRunner {
         + ", but another trade is already running on this market. Only one can run at a time.";
   }
 
-  /** The signal for the AI, with the strategy's rules. */
-  private static String reason(Fired fired) {
-    AdoptedStrategy s = fired.strategy();
-    return "Adopted strategy %s%s %s on %s candles, stop %s / target %s points, signals %s"
-        .formatted(
-            s.regime() == null ? "" : "(%s part of a playbook) ".formatted(plainMarket(s.regime())),
-            s.family().name().toLowerCase(Locale.ROOT).replace('_', ' '),
-            s.params(),
-            s.timeframe().code(),
-            s.stopPoints().toPlainString(),
-            s.targetPoints().toPlainString(),
-            fired.direction());
-  }
-
   /** A verdict as if the AI agreed at the style's minimum conviction, for the check before it. */
   private static SetupJudgement asIfAgreed(Fired fired, StyleProfile profile) {
     return new SetupJudgement(
@@ -657,7 +628,7 @@ public class AdoptedStrategyRunner {
         SetupEvaluator.setupTypeOf(fired.strategy().family()),
         profile.minConviction(),
         "-",
-        reason(fired),
+        StrategyCandidate.reason(fired.strategy(), fired.direction()),
         List.of(),
         null);
   }
@@ -667,10 +638,5 @@ public class AdoptedStrategyRunner {
     return direction == Direction.LONG
         ? regime == MarketRegime.TRENDING_UP
         : regime == MarketRegime.TRENDING_DOWN;
-  }
-
-  /** A playbook slot in the trader's words. */
-  private static String plainMarket(PlaybookRegime slot) {
-    return slot == PlaybookRegime.TRENDING ? "trending" : "sideways";
   }
 }

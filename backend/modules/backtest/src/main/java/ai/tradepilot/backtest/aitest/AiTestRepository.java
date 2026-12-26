@@ -173,6 +173,34 @@ public interface AiTestRepository {
   List<Instant> newTo(UUID userId, String symbol, String model, List<String> versions);
 
   /**
+   * All signals of a market the AI was asked about (ADR-0142), so new tests draw others.
+   *
+   * @param symbol the market
+   * @param model the model
+   * @return their moments
+   */
+  List<Instant> usedSignals(String symbol, String model);
+
+  /**
+   * Stores a verdict on a strategy's signal.
+   *
+   * @param questionId the question
+   * @param judgement the AI's verdict
+   * @param score the verdict beside what the trade made
+   */
+  void signalAnswered(long questionId, SetupJudgement judgement, SignalScore score);
+
+  /**
+   * Every verdict of a model on signals of one user's strategies.
+   *
+   * @param userId the user
+   * @param model the model
+   * @param version tag of the instructions
+   * @return the scores
+   */
+  List<SignalScore> signalScores(UUID userId, String model, String version);
+
+  /**
    * Every scored answer of a model.
    *
    * @param userId who asked

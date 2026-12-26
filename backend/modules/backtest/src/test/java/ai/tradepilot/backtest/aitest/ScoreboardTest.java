@@ -24,7 +24,7 @@ class ScoreboardTest {
 
   @Test
   void nothingIsSaidWithoutEnoughAnswers() {
-    Scoreboard none = Scoreboard.of(BOTH, List.of());
+    Scoreboard none = Scoreboard.of(BOTH, List.of(), List.of());
     assertThat(none.versions()).hasSize(2);
     assertThat(none.versions().getFirst().forecasts().verdict()).isEqualTo(Verdict.TOO_FEW);
     assertThat(none.comparisons().getFirst().verdict()).isEqualTo(Verdict.TOO_FEW);
@@ -34,7 +34,7 @@ class ScoreboardTest {
     for (int i = 0; i < 20; i++) {
       few.add(scored(i, "live", i % 2 == 0 ? 70 : 30, i % 2 == 0));
     }
-    assertThat(Scoreboard.of(BOTH, few).versions().getFirst().forecasts().verdict())
+    assertThat(Scoreboard.of(BOTH, few, List.of()).versions().getFirst().forecasts().verdict())
         .isEqualTo(Verdict.TOO_FEW);
   }
 
@@ -45,7 +45,7 @@ class ScoreboardTest {
       up.add(scored(i, "live", 60, i % 10 < 7));
     }
 
-    Scoreboard.Forecasts f = Scoreboard.of(BOTH, up).versions().getFirst().forecasts();
+    Scoreboard.Forecasts f = Scoreboard.of(BOTH, up, List.of()).versions().getFirst().forecasts();
 
     assertThat(f.rightPct()).isCloseTo(70, within(0.01));
     assertThat(f.chancePct()).isCloseTo(70, within(0.01));
@@ -76,7 +76,7 @@ class ScoreboardTest {
     }
     all.add(scored(500, "new", 40, true)); // no live answer for this moment
 
-    Scoreboard.Comparison c = Scoreboard.of(BOTH, all).comparisons().getFirst();
+    Scoreboard.Comparison c = Scoreboard.of(BOTH, all, List.of()).comparisons().getFirst();
 
     assertThat(c.moments()).isEqualTo(100);
     assertThat(c.rightLeadPct()).isCloseTo(50, within(0.01));
@@ -93,7 +93,7 @@ class ScoreboardTest {
       all.add(new Scored("m" + i, "live", score));
     }
 
-    Scoreboard.Trades t = Scoreboard.of(BOTH, all).versions().getFirst().trades();
+    Scoreboard.Trades t = Scoreboard.of(BOTH, all, List.of()).versions().getFirst().trades();
 
     assertThat(t.reads()).isEqualTo(60);
     assertThat(t.trades()).isEqualTo(120);
@@ -111,7 +111,7 @@ class ScoreboardTest {
       boolean right = random.nextDouble() < skill;
       all.add(scored(i, "live", up == right ? 60 : 40, up));
     }
-    return Scoreboard.of(BOTH, all).versions().getFirst().forecasts().verdict();
+    return Scoreboard.of(BOTH, all, List.of()).versions().getFirst().forecasts().verdict();
   }
 
   private static Scored scored(int moment, String version, int chance, boolean up) {
@@ -122,5 +122,29 @@ class ScoreboardTest {
   private static TradeScore trade(double r) {
     return new TradeScore(
         Direction.LONG, false, Instant.EPOCH, 100, 90, 110, r > 0 ? "TARGET" : "STOP", r, 0, 0.5);
+  }
+
+  @Test
+  void theVetoIsJudgedByWhatTheRejectedTradesWouldHaveMade() {
+    List<SignalScore> signals = new ArrayList<>();
+    for (int i = 0; i < 60; i++) {
+      signals.add(new SignalScore(i % 3 == 0, i % 2 == 0 ? 1.5 : -1));
+    }
+    Scoreboard.Veto same = Scoreboard.of(BOTH, List.of(), signals).veto();
+    assertThat(same.agreed()).isEqualTo(20);
+    assertThat(same.rejected()).isEqualTo(40);
+    assertThat(same.allR()).isCloseTo(0.25, within(1e-9));
+    assertThat(same.verdict()).isEqualTo(Scoreboard.Verdict.NOT_PROVEN);
+
+    List<SignalScore> good = new ArrayList<>();
+    for (int i = 0; i < 60; i++) {
+      good.add(new SignalScore(i < 30, (i < 30) == (i % 10 != 0) ? 1.5 : -1));
+    }
+    assertThat(Scoreboard.of(BOTH, List.of(), good).veto().verdict())
+        .isEqualTo(Scoreboard.Verdict.BETTER);
+    assertThat(Scoreboard.of(BOTH, List.of(), good.subList(0, 35)).veto().verdict())
+        .isEqualTo(Scoreboard.Verdict.TOO_FEW);
+    assertThat(Scoreboard.of(BOTH, List.of(), List.of()).veto().verdict())
+        .isEqualTo(Scoreboard.Verdict.TOO_FEW);
   }
 }

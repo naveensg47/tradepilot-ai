@@ -24,6 +24,7 @@ import {
   testStatus,
   tradeVerdict,
   usd,
+  vetoVerdict,
   whatItCanShow,
 } from '../lib/aiTest'
 import { assetName } from '../lib/decisions'
@@ -87,7 +88,10 @@ export function AiTestTab() {
       {active ? (
         <RunningTest test={active} />
       ) : (
-        <StartForm key={options.data.model} options={options.data} />
+        <>
+          <StartForm key={options.data.model} options={options.data} />
+          <StartVetoTest options={options.data} />
+        </>
       )}
       {board.isError && <p className="text-sm text-rose-300">Could not load the results.</p>}
       {board.data && <Results board={board.data} />}
@@ -209,6 +213,66 @@ function StartForm({ options }: { options: AiTestOptions }) {
   )
 }
 
+/** Asks the AI about past trades of the strategies, to see whether its veto helps (ADR-0142). */
+function StartVetoTest({ options }: { options: AiTestOptions }) {
+  const client = useQueryClient()
+  const [signals, setSignals] = useState(options.sizes[1]?.moments ?? options.sizes[0]?.moments)
+  const start = useMutation({
+    mutationFn: () =>
+      startAiTest({ symbols: options.symbols, moments: signals, versions: [], signals: true }),
+    onSuccess: () => client.invalidateQueries({ queryKey: KEY }),
+  })
+  const cost = testCost(options, signals, 1)
+  return (
+    <section aria-label="Test the veto" className="space-y-4 surface p-4">
+      <div>
+        <h2 className="text-lg font-semibold">Does the AI turn down the right strategy trades?</h2>
+        <p className="mt-1 max-w-3xl text-sm text-slate-300">
+          In live trading a strategy only trades when the AI agrees. This asks the AI about past
+          trades of your strategies and of others your searches found, and compares the ones it
+          agrees with to the ones it turns down.
+        </p>
+      </div>
+      <div role="group" aria-label="Past trades" className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-slate-300">Past trades</span>
+        {options.sizes.map((s) => (
+          <button
+            key={s.moments}
+            type="button"
+            aria-pressed={s.moments === signals}
+            onClick={() => setSignals(s.moments)}
+            className={`rounded-md border px-3 py-1.5 text-sm ${
+              s.moments === signals
+                ? 'border-sky-500/60 bg-sky-500/10 text-slate-100'
+                : 'border-slate-700 text-slate-400'
+            }`}
+          >
+            {s.moments}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button
+          type="button"
+          disabled={start.isPending || options.unavailable != null}
+          onClick={() => start.mutate()}
+          className="rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+        >
+          {start.isPending ? 'Starting…' : `Test the veto for about ${usd(cost.expected)}`}
+        </button>
+        <p className="text-sm text-slate-300">
+          Never more than {usd(cost.most)}, and less when there are fewer past trades.
+        </p>
+      </div>
+      {start.error && (
+        <p role="alert" className="text-sm text-rose-300">
+          {errorText(start.error, 'The test could not start.')}
+        </p>
+      )}
+    </section>
+  )
+}
+
 /** The running test: progress, cost so far and a stop button. */
 function RunningTest({ test }: { test: AiTest }) {
   const client = useQueryClient()
@@ -263,7 +327,9 @@ function RunningTest({ test }: { test: AiTest }) {
 /** What all answers so far say, one card per version. */
 function Results({ board }: { board: AiScoreboard }) {
   const tested = board.versions.filter((v) => v.answers > 0)
-  if (tested.length === 0) {
+  const { veto } = board
+  const judged = veto.agreed + veto.rejected
+  if (tested.length === 0 && judged === 0) {
     return null
   }
   const comparisons = board.comparisons.filter((c) => c.moments > 0)
@@ -283,6 +349,17 @@ function Results({ board }: { board: AiScoreboard }) {
           {comparisonVerdict(c)}
         </p>
       ))}
+      {judged > 0 && (
+        <article aria-label="The AI's veto" className="space-y-2 surface p-4">
+          <h3 className="font-semibold">The AI&apos;s veto on strategy trades</h3>
+          <p className="text-sm text-slate-300">
+            It agreed with {veto.agreed} of {judged} past trades. {vetoVerdict(veto)}
+          </p>
+          <p className="text-xs text-slate-400">
+            All {judged} together made {signedRisk(veto.allR)} on average. 1R is the amount risked.
+          </p>
+        </article>
+      )}
     </section>
   )
 }

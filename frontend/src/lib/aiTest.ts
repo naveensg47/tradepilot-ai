@@ -1,4 +1,10 @@
-import type { AiTest, AiTestOptions, VersionComparison, VersionResult } from '../api/aiTestTypes'
+import type {
+  AiTest,
+  AiTestOptions,
+  VersionComparison,
+  VersionResult,
+  VetoResult,
+} from '../api/aiTestTypes'
 
 /** What a live read sees that a past one cannot (ADR-0137). */
 export const NOT_RECORDED = [
@@ -77,6 +83,21 @@ export function comparisonVerdict(c: VersionComparison): string {
       return lead === 0
         ? `${c.name} was right as often as the current instructions.`
         : `${c.name} was right ${lead} points ${c.rightLeadPct > 0 ? 'more' : 'less'} often ${than}, which can still be luck.`
+  }
+}
+
+/** The sentence on whether the AI's veto picks the better trades. */
+export function vetoVerdict(v: VetoResult): string {
+  const both = `Trades it agreed with made ${signedRisk(v.agreedR)} on average, trades it turned down would have made ${signedRisk(v.rejectedR)}.`
+  switch (v.verdict) {
+    case 'TOO_FEW':
+      return `${both} Too few to judge.`
+    case 'BETTER':
+      return `${both} It keeps the better trades.`
+    case 'WORSE':
+      return `${both} It turns down the better trades.`
+    case 'NOT_PROVEN':
+      return `${both} That difference can still be luck.`
   }
 }
 

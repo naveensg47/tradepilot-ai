@@ -127,13 +127,14 @@ public class JdbcAiTestRepository implements AiTestRepository {
     for (AiTestQuestion q : questions) {
       jdbc.sql(
               """
-              INSERT INTO ai_test_answer (test_id, symbol, asked_moment, version, status)
-              VALUES (:test, :symbol, :at, :version, 'WAITING')
+              INSERT INTO ai_test_answer (test_id, symbol, asked_moment, version, status, signal)
+              VALUES (:test, :symbol, :at, :version, 'WAITING', CAST(:signal AS JSONB))
               """)
           .param("test", id)
           .param("symbol", q.symbol())
           .param("at", utc(q.at()))
           .param("version", q.version())
+          .param("signal", q.signal() == null ? null : json.writeValueAsString(q.signal()))
           .update();
     }
   }
@@ -231,6 +232,11 @@ public class JdbcAiTestRepository implements AiTestRepository {
   /** {@inheritDoc} */
   @Override
   public void answered(long questionId, SetupJudgement judgement, ReadScore score) {
+    storeAnswer(questionId, judgement, score);
+  }
+
+  /** Stores an answer with its score as JSON. */
+  private void storeAnswer(long questionId, SetupJudgement judgement, Object score) {
     jdbc.sql(
             """
             UPDATE ai_test_answer
@@ -296,7 +302,7 @@ public class JdbcAiTestRepository implements AiTestRepository {
             """
             SELECT DISTINCT a.asked_moment FROM ai_test_answer a
               JOIN ai_test t ON t.id = a.test_id
-             WHERE a.symbol = :symbol AND t.model = :model
+             WHERE a.symbol = :symbol AND t.model = :model AND a.signal IS NULL
             """)
         .param("symbol", symbol)
         .param("model", model)
@@ -312,6 +318,7 @@ public class JdbcAiTestRepository implements AiTestRepository {
             SELECT a.asked_moment FROM ai_test_answer a
               JOIN ai_test t ON t.id = a.test_id
              WHERE a.symbol = :symbol AND t.model = :model AND t.user_id = :user
+               AND a.signal IS NULL
              GROUP BY a.asked_moment
             HAVING bool_or(a.status = 'ANSWERED') AND NOT bool_or(a.version IN (:versions))
              ORDER BY a.asked_moment
@@ -326,12 +333,52 @@ public class JdbcAiTestRepository implements AiTestRepository {
 
   /** {@inheritDoc} */
   @Override
+  public List<Instant> usedSignals(String symbol, String model) {
+    return jdbc.sql(
+            """
+            SELECT DISTINCT a.asked_moment FROM ai_test_answer a
+              JOIN ai_test t ON t.id = a.test_id
+             WHERE a.symbol = :symbol AND t.model = :model AND a.signal IS NOT NULL
+            """)
+        .param("symbol", symbol)
+        .param("model", model)
+        .query((rs, row) -> rs.getObject(1, OffsetDateTime.class).toInstant())
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void signalAnswered(long questionId, SetupJudgement judgement, SignalScore score) {
+    storeAnswer(questionId, judgement, score);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<SignalScore> signalScores(UUID userId, String model, String version) {
+    return jdbc.sql(
+            """
+            SELECT a.score FROM ai_test_answer a
+              JOIN ai_test t ON t.id = a.test_id
+             WHERE t.user_id = :user AND t.model = :model AND a.version = :version
+               AND a.status = 'ANSWERED' AND a.signal IS NOT NULL
+             ORDER BY a.id
+            """)
+        .param("user", userId)
+        .param("model", model)
+        .param("version", version)
+        .query((rs, row) -> json.readValue(rs.getString("score"), SignalScore.class))
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
   public List<Scoreboard.Scored> scored(UUID userId, String model) {
     return jdbc.sql(
             """
             SELECT a.symbol, a.asked_moment, a.version, a.score FROM ai_test_answer a
               JOIN ai_test t ON t.id = a.test_id
              WHERE t.user_id = :user AND t.model = :model AND a.status = 'ANSWERED'
+               AND a.signal IS NULL
              ORDER BY a.id
             """)
         .param("user", userId)
@@ -382,13 +429,15 @@ public class JdbcAiTestRepository implements AiTestRepository {
         finished == null ? null : finished.toInstant());
   }
 
-  private static AiTestQuestion question(ResultSet rs) throws SQLException {
+  private AiTestQuestion question(ResultSet rs) throws SQLException {
+    String signal = rs.getString("signal");
     return new AiTestQuestion(
         rs.getLong("id"),
         rs.getLong("test_id"),
         rs.getString("symbol"),
         rs.getObject("asked_moment", OffsetDateTime.class).toInstant(),
-        rs.getString("version"));
+        rs.getString("version"),
+        signal == null ? null : json.readValue(signal, PastSignal.class));
   }
 
   private static OffsetDateTime utc(Instant instant) {

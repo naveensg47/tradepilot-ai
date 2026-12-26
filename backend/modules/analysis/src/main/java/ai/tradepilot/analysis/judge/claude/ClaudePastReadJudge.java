@@ -102,6 +102,12 @@ public class ClaudePastReadJudge implements PastReadJudge {
 
   /** {@inheritDoc} */
   @Override
+  public InstructionVersion signalVersion() {
+    return prompts.signalVersion();
+  }
+
+  /** {@inheritDoc} */
+  @Override
   public BigDecimal worstCost(String tag, PastQuestion question) {
     long input =
         (prompts.systemPrompt(tag).length() + prompts.userMessage(tag, question.request()).length())

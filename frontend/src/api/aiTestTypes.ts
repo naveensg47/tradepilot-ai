@@ -31,6 +31,8 @@ export interface AiTestRequest {
   symbols: string[]
   moments: number
   versions: string[]
+  /** True to ask about past trades of the strategies (ADR-0142). */
+  signals?: boolean
 }
 
 /** One test and where it stands. */
@@ -89,8 +91,21 @@ export interface VersionComparison {
   verdict: AiTestVerdict
 }
 
+/** Whether the AI's veto on the strategies' trades helps (ADR-0142). */
+export interface VetoResult {
+  agreed: number
+  rejected: number
+  agreedR: number
+  rejectedR: number
+  allR: number
+  leadR: number
+  marginR: number
+  verdict: AiTestVerdict
+}
+
 /** What all answers so far say. */
 export interface AiScoreboard {
+  veto: VetoResult
   versions: VersionResult[]
   comparisons: VersionComparison[]
 }

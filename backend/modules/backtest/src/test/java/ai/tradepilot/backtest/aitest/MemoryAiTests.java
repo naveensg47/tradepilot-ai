@@ -124,7 +124,8 @@ final class MemoryAiTests implements AiTestRepository {
   public void begin(long id, List<AiTestQuestion> questions) {
     long next = 1;
     for (AiTestQuestion q : questions) {
-      rows.put(next, new Row(new AiTestQuestion(next, id, q.symbol(), q.at(), q.version())));
+      rows.put(
+          next, new Row(new AiTestQuestion(next, id, q.symbol(), q.at(), q.version(), q.signal())));
       next++;
     }
     test = with(AiTestStatus.RUNNING, null);
@@ -185,6 +186,25 @@ final class MemoryAiTests implements AiTestRepository {
   public void answered(long questionId, SetupJudgement judgement, ReadScore score) {
     rows.get(questionId).status = "ANSWERED";
     rows.get(questionId).score = score;
+  }
+
+  /** Verdicts on signals. */
+  final List<SignalScore> verdicts = new ArrayList<>();
+
+  @Override
+  public List<Instant> usedSignals(String symbol, String model) {
+    return List.of();
+  }
+
+  @Override
+  public void signalAnswered(long questionId, SetupJudgement judgement, SignalScore score) {
+    rows.get(questionId).status = "ANSWERED";
+    verdicts.add(score);
+  }
+
+  @Override
+  public List<SignalScore> signalScores(UUID userId, String model, String version) {
+    return List.copyOf(verdicts);
   }
 
   @Override

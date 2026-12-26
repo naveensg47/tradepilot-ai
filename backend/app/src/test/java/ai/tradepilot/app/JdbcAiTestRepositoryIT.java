@@ -12,13 +12,20 @@ import ai.tradepilot.backtest.aitest.AiTestRepository;
 import ai.tradepilot.backtest.aitest.AiTestRequest;
 import ai.tradepilot.backtest.aitest.AiTestService;
 import ai.tradepilot.backtest.aitest.AiTestStatus;
+import ai.tradepilot.backtest.aitest.PastSignal;
 import ai.tradepilot.backtest.aitest.ReadScore;
+import ai.tradepilot.backtest.aitest.SignalScore;
 import ai.tradepilot.backtest.aitest.TradeScore;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.SetupFamily;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -109,6 +116,48 @@ class JdbcAiTestRepositoryIT {
     assertThat(ended.answered()).isEqualTo(1);
     assertThat(ended.failed()).isEqualTo(1);
     assertThat(ended.spentUsd()).isEqualByComparingTo("0.09");
+  }
+
+  @Test
+  void keepsSignalsApartFromTheAisOwnReads() {
+    UUID me = user();
+    String model = "claude-signals";
+    AiTestRequest request = new AiTestRequest(List.of("BTCUSD"), 50, List.of("s"), true);
+    long id = tests.create(me, request, model, BigDecimal.ONE, BigDecimal.TWO, AT);
+    assertThat(tests.active().orElseThrow().request()).isEqualTo(request);
+    PastSignal signal =
+        new PastSignal(
+            new AdoptedStrategy(
+                5,
+                "BTCUSD",
+                TradingStyle.SWING,
+                SetupFamily.EMA_CROSS,
+                Timeframe.H1,
+                Map.of("fast", 9, "slow", 21),
+                new BigDecimal("400"),
+                new BigDecimal("900"),
+                BigDecimal.ZERO,
+                48,
+                "abc",
+                AT),
+            Direction.SHORT,
+            -1.05);
+    tests.begin(id, List.of(new AiTestQuestion(0, id, "BTCUSD", AT, "s", signal)));
+    AiTestQuestion stored = tests.waiting(id).getFirst();
+    assertThat(stored.signal()).isEqualTo(signal);
+
+    SignalScore score = new SignalScore(true, -1.05);
+    tests.signalAnswered(
+        stored.id(),
+        new SetupJudgement(false, null, SetupType.NONE, 1, "", "quiet", List.of(), null),
+        score);
+
+    assertThat(tests.signalScores(me, model, "s")).containsExactly(score);
+    assertThat(tests.usedSignals("BTCUSD", model)).containsExactly(AT);
+    assertThat(tests.usedMoments("BTCUSD", model)).isEmpty();
+    assertThat(tests.scored(me, model)).isEmpty();
+    assertThat(tests.newTo(me, "BTCUSD", model, List.of("x"))).isEmpty();
+    tests.finish(id, AiTestStatus.DONE, null, AT);
   }
 
   @Test
