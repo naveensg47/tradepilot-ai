@@ -7,6 +7,7 @@ import { fetchExchangeAccount, fetchTrades } from '../api/autopilotApi'
 import type { AutopilotStatus, Trade } from '../api/autopilotTypes'
 import { fetchReadyTrades, fetchScorecard } from '../api/insightsApi'
 import { fetchTradingMoods, MOOD_KEY } from '../api/moodApi'
+import { fetchSizeByResults } from '../api/sizeByResultsApi'
 import { MarketPulse } from '../components/MarketPulse'
 import { GamePlanCard } from '../components/GamePlanCard'
 import { SideBadge } from '../components/SideBadge'
@@ -39,6 +40,7 @@ import {
 import { currentMoodText } from '../lib/moods'
 import { balanceView, openResult, pointsByMarket } from '../lib/home'
 import { holidayLine } from '../lib/quietMarkets'
+import { smallerGroups } from '../lib/sizeByResults'
 import { positionQuote } from '../lib/positionQuote'
 import { EXIT_REASON_LABELS, finalTarget } from '../lib/trades'
 
@@ -494,6 +496,7 @@ function LimitsCard({ status }: { status: AutopilotStatus }) {
       </p>
       <HolidayBanner status={status} />
       <RecoveryBanner status={status} />
+      <SmallerTradesBanner />
       <ul className="mt-3 space-y-2.5 text-sm">
         {rows.map((r) => {
           const f = meterFraction(r.used, r.limit)
@@ -532,6 +535,26 @@ function MoodLine() {
       </Link>
     </p>
   )
+}
+
+/** Markets that trade smaller because they lost lately (ADR-0138). Hidden when there are none. */
+function SmallerTradesBanner() {
+  const sizes = useQuery({
+    queryKey: ['autopilot', 'size-by-results'],
+    queryFn: fetchSizeByResults,
+    refetchInterval: 60_000,
+  })
+  return smallerGroups(sizes.data).map((g) => (
+    <div
+      key={g.key}
+      role="status"
+      aria-label={g.title}
+      className="mt-3 rounded-lg border border-slate-700 bg-slate-800/40 px-3 py-2 text-sm text-slate-200"
+    >
+      <p className="font-semibold">{g.title}</p>
+      <p className="mt-0.5 text-xs text-slate-400">{g.text}</p>
+    </div>
+  ))
 }
 
 /** The holiday guard (ADR-0119): why trades are smaller or paused today. Hidden otherwise. */
