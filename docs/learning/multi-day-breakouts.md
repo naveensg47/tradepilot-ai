@@ -1,8 +1,9 @@
-# Multi-day breakouts (ADR-0130)
+# Multi-day breakouts (ADR-0130, ADR-0145)
 
 ## What changed
 Beside the AI's trades, a fixed rule now joins moves out of the 5-day range and holds them for days,
-as real orders on the Delta testnet. One runs at a time.
+as real orders on the Delta testnet, one on each market. Since ADR-0145 it only goes with the 50-day
+trend and aims twice as far as its stop.
 
 ## How it works
 ```
@@ -15,9 +16,11 @@ as real orders on the Delta testnet. One runs at a time.
 ```
 
 ## Concepts
-- **Win rate is not profit.** With a target at half the stop, one loss eats two wins, so the rule
-  needs about 68% winners to break even after costs. A target at a quarter of the stop won 83% and
-  still made almost nothing.
+- **Win rate is not profit.** With a target at half the stop, one loss eats two wins: 72% won and almost
+  nothing was left after costs. With a target at twice the stop only 43% won, but the profit was about
+  four times as large.
+- **The trend did the work, not the entry.** Random entries on the trend's side did about as well as
+  breakouts. Always compare a rule with random entries on the same side.
 - **Compare with chance.** A near target is hit often even by random entries. A rule only shows skill
   when it beats random entries with the same stop and target.
 - **Trying many versions flatters the best one.** Only new prices are a fair test.
@@ -31,7 +34,8 @@ as real orders on the Delta testnet. One runs at a time.
 ## How to explore
 - `MultiDayRuleTest` shows each rule in a small example; `MultiDayBreakoutsTest` shows every reason a
   breakout is not traded; `MultiDayBreakoutsIT` follows one from candles to its exit plan.
-- `GET /api/v1/autopilot/multi-day` shows which prices each market waits for.
+- `GET /api/v1/autopilot/multi-day` shows which prices each market waits for. They include the trend: while
+  the 50-day average is above the 5-day high, a buy waits for the average.
 - In the log look for `MULTI-DAY BREAKOUT`.
-- `TRADEPILOT_MULTI_DAY_ENABLED` sets the start value of the switch; `TRADEPILOT_MULTI_DAY_MAX_OPEN=2`
-  allows one on each market.
+- `TRADEPILOT_MULTI_DAY_ENABLED` sets the start value of the switch; `TRADEPILOT_MULTI_DAY_MAX_OPEN=1`
+  allows only one at a time.
