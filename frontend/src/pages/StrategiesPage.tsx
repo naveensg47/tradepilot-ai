@@ -58,6 +58,12 @@ const TOOLS: ReadonlyArray<{ tab: Tab; label: string }> = [
   { tab: 'ai', label: 'Test the AI' },
 ]
 
+/** Scrolls the chosen tab into sight: on a phone the row is wider than the screen. */
+function showTab(button: HTMLButtonElement | null) {
+  // Optional call: the test browser has no scrolling.
+  button?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+}
+
 /**
  * Strategies (/strategies). Scalp, Intraday and Swing each show only their own strategies
  * (ADR-0139): the one in use per market and those found in one to two years of prices (ADR-0030).
@@ -76,7 +82,14 @@ export function StrategiesPage() {
     'SCALP'
   const setTab = (t: Tab) => setParams({ tab: t.toLowerCase() }, { replace: true })
   const button = (t: Tab, label: string) => (
-    <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
+    <button
+      key={t}
+      ref={tab === t ? showTab : undefined}
+      type="button"
+      role="tab"
+      aria-selected={tab === t}
+      onClick={() => setTab(t)}
+    >
       {label}
     </button>
   )
