@@ -46,7 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-7ox2nn · Win rate per strategy from our own trades · ADR-0139 amendment 1, no migration · open.
+Claude · claude/project-thread-7ox2nn · Win rate per strategy from our own trades · ADR-0139 amendment 1, no migration · open (PR #281).
 
 ## Done (newest first)
 
