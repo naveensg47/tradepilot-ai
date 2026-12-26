@@ -14,6 +14,8 @@ take the first pace whose cost fits the money left
 It is worked out again before every read, so it corrects itself: a busy hour slows the next ones, a
 quiet hour speeds them up again.
 
+Where an adopted strategy is in use on the testnet, the reads are four times rarer (ADR-0144).
+
 ## Concepts
 - **Feedback instead of a fixed plan:** nobody has to guess how busy the day will be. Each step
   compares what is left with what is still needed.
