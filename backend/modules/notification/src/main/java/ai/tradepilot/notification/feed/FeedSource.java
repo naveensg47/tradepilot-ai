@@ -15,5 +15,7 @@ public enum FeedSource {
   /**
    * Adopted strategies replaced, stopped or with a suggested replacement ({@code strategy_health}).
    */
-  STRATEGY_HEALTH
+  STRATEGY_HEALTH,
+  /** Reviews of trades that just closed ({@code trade_review}). */
+  TRADE_REVIEWS
 }

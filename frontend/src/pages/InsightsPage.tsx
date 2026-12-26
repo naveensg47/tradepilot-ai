@@ -8,11 +8,13 @@ import { DecisionTiming } from '../components/DecisionTiming'
 import { callTime, durationText, orderDecisions } from '../lib/decisionTiming'
 import { FeedbackMark } from '../components/CallFeedbackButtons'
 import { DecisionPill } from '../components/DecisionPill'
+import { MarketClosedNote } from '../components/MarketClosedNote'
 import { ScoreBadge } from '../components/ScoreBadge'
 import { DateFilterBar } from '../components/DateFilterBar'
 import { StrategyLine } from '../components/StrategyLine'
 import { useDateFilter } from '../hooks/useDateFilter'
 import { useInstruments } from '../hooks/useInstruments'
+import { useMarketClosures } from '../hooks/useMarketClosures'
 import { useNow } from '../hooks/useNow'
 import { assetName, plainHeadline, plainResult, RESULT_TONE_CLASS } from '../lib/decisions'
 import { whenText } from '../lib/dateFilter'
@@ -52,6 +54,8 @@ const TABS: { label: string; outcome?: DecisionOutcome }[] = [
  * R18 (U06) adds filters for side, candle size, the kind of no-trade (technical problem, AI chose
  * not to trade, stopped by a rule) and the exact reason, built from the reads that are loaded.
  * The date filter (ADR-0117) asks the backend for the reads of those days.
+ * While a market is closed the AI does not read it, so nothing is listed; one note on top says until
+ * when (ADR-0119, amendment 1).
  */
 export function InsightsPage() {
   const [tab, setTab] = useState(0)
@@ -60,6 +64,7 @@ export function InsightsPage() {
   const now = useNow(30_000)
   const instruments = useInstruments()
   const symbols = Object.keys(instruments)
+  const closures = useMarketClosures().filter((c) => !symbol || c.symbol === symbol)
   const selectedId = Number(useParams().decisionId)
   const dates = useDateFilter()
   // Opening a read must keep the chosen dates, which live in the address.
@@ -96,6 +101,7 @@ export function InsightsPage() {
         <DeskLink to="/review/missed">Missed opportunities</DeskLink>
         <DeskLink to="/review/decisions">Evidence</DeskLink>
       </WorkspaceTitle>
+      <MarketClosedNote closures={closures} />
       <DateFilterBar label="Read dates" state={dates} />
       {dates.active && list.length >= MOST_READS && (
         <p className="text-xs text-amber-300">

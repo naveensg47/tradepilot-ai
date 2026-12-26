@@ -239,4 +239,26 @@ class AlertComposerTest {
   private static DisciplineStep discipline(String type, String reason, String previous) {
     return new DisciplineStep(1, type, reason, "Daily loss limit reached.", previous, AT);
   }
+
+  @Test
+  void aTradeReviewSaysWhatWentRightAndWrongAndTheLesson() {
+    Alert alert =
+        composer.tradeReview(
+            new TradeReviewRow(
+                1,
+                "XAUTUSD",
+                "SHORT",
+                new BigDecimal("-2.104"),
+                "It ran 5 points your way.",
+                "The stop sat inside normal swings.",
+                "Put the stop above the last high."));
+
+    assertThat(alert.type()).isEqualTo(AlertType.TRADE_CLOSED);
+    assertThat(alert.text())
+        .isEqualTo(
+            "📝 What I learned: Gold Sell, -$2.10\n"
+                + "Right: It ran 5 points your way.\n"
+                + "Wrong: The stop sat inside normal swings.\n"
+                + "Next time: Put the stop above the last high.");
+  }
 }

@@ -141,6 +141,45 @@ class JdbcDecisionRepositoryIT {
   }
 
   @Test
+  void readsLeaveOutTheCandlesOfAClosedMarket() {
+    // Another quiet corner of time (ADR-0119, amendment 1).
+    Instant day = Instant.parse("2025-07-05T00:00:00Z");
+    Decision trade = repository.save(signal("BTCUSD", day));
+    Decision chaotic = repository.save(skip(day.plusSeconds(3600), SkipReason.REGIME_CHAOTIC));
+    Decision closed = repository.save(skip(day.plusSeconds(7200), SkipReason.MARKET_CLOSED));
+    var range = new TimeRange(day, day.plus(java.time.Duration.ofDays(1)));
+
+    assertThat(repository.findRecentReads(null, null, range, 2))
+        .extracting(Decision::id)
+        .containsExactly(chaotic.id(), trade.id());
+    assertThat(repository.findRecent(null, null, range, 1))
+        .extracting(Decision::id)
+        .containsExactly(closed.id());
+  }
+
+  /** A skipped Bitcoin candle. */
+  private static Decision skip(Instant open, SkipReason reason) {
+    return new Decision(
+        null,
+        "BTCUSD",
+        Timeframe.H1,
+        open,
+        open.plusSeconds(3605),
+        new BigDecimal("96000"),
+        null,
+        null,
+        null,
+        null,
+        DecisionOutcome.SKIPPED,
+        reason,
+        "test",
+        null,
+        null,
+        null,
+        null);
+  }
+
+  @Test
   void oneDecisionPerCandle() {
     Instant open = OPEN.plusSeconds(7200);
     repository.save(signal("BTCUSD", open));

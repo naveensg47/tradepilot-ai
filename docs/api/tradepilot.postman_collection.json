@@ -986,6 +986,26 @@
           }
         },
         {
+          "name": "Closed markets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/insights/closures",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "insights",
+                "closures"
+              ]
+            },
+            "description": "Markets closed right now, why, and when the AI starts reading them again (ADR-0119, amendment 1). Empty when all are open."
+          }
+        },
+        {
           "name": "Second looks",
           "request": {
             "method": "GET",
@@ -1686,6 +1706,32 @@
               ]
             },
             "description": "Today's London and New York opens per instrument: phase, opening range and breakouts or fake-outs found (ADR-0074)."
+          }
+        },
+        {
+          "name": "Trade reviews",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/trade-reviews?days=30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "trade-reviews"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "30"
+                }
+              ]
+            },
+            "description": "What the autopilot learned from its closed trades (ADR-0135): what went right and wrong, the main cause, the lesson, and what keeps repeating per market. Only for the exchange owner."
           }
         }
       ]

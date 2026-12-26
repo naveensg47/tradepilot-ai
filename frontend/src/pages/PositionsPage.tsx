@@ -43,6 +43,9 @@ import { SetupGradeBadge } from '../components/SetupGradeBadge'
 import { TradeLadder } from '../components/TradeLadder'
 import { TradeTypeBadge } from '../components/TradeTypeBadge'
 import { StrategyLine } from '../components/StrategyLine'
+import { TradeLessonsCard } from '../components/TradeLessonsCard'
+import { TradeReviewNote } from '../components/TradeReviewNote'
+import { useTradeReviews } from '../hooks/useTradeReviews'
 import {
   resultsByType,
   TRADE_TYPE_HINTS,
@@ -77,6 +80,7 @@ export function PositionsPage() {
         <DeskLink to="/review/journal">Trade journal</DeskLink>
       </WorkspaceTitle>
       <TradesSection />
+      <TradeLessonsCard />
       <MultiDayCard />
       <OnDeltaSection />
     </div>
@@ -322,6 +326,8 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
     queryKey: [...TRADE_NOTES_KEY, ids],
     queryFn: () => fetchTradeNotes(ids),
   })
+  const reviews = useTradeReviews()
+  const reviewFor = (id: number) => reviews.data?.reviews.find((r) => r.tradeId === id)
   const noteFor = (id: number) => notes.data?.find((n) => n.tradeId === id)
   return (
     <div className="space-y-2">
@@ -362,6 +368,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
               const points = closedPoints(t)
               const money = finishedMoney(t)
               const pnl = money.value
+              const review = reviewFor(t.id)
               return (
                 <Fragment key={t.id}>
                   <tr className="border-b border-slate-800/70">
@@ -411,7 +418,7 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
                         onClick={() => setOpen(open === t.id ? null : t.id)}
                         className="text-xs text-sky-300 hover:underline"
                       >
-                        {open === t.id ? 'Hide' : 'Why, steps & note'}
+                        {open === t.id ? 'Hide' : 'Why, review & note'}
                       </button>
                     </td>
                   </tr>
@@ -419,6 +426,12 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
                     <tr className="border-b border-slate-800/70">
                       <td colSpan={9} className="px-3 pb-3 whitespace-normal">
                         <StrategyLine strategy={t.strategy} reason explain className="mt-2" />
+                        {review && (
+                          <div className="mt-3 rounded-lg bg-slate-950/60 p-3">
+                            <h3 className="mb-2 text-sm font-medium">What the autopilot learned</h3>
+                            <TradeReviewNote review={review} />
+                          </div>
+                        )}
                         <TradeNoteEditor tradeId={t.id} note={noteFor(t.id)} />
                         <TradeSteps id={t.id} now={now} />
                       </td>

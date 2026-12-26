@@ -281,6 +281,28 @@ public class AlertComposer {
     return new Alert(AlertType.STRATEGY_HEALTH, text.toString());
   }
 
+  /**
+   * "What I learned" from a trade that just closed (ADR-0135). It follows the "Trade closed" alert
+   * and shares its switch.
+   *
+   * @param row the review
+   * @return the alert
+   */
+  public Alert tradeReview(TradeReviewRow row) {
+    StringBuilder text =
+        new StringBuilder("📝 What I learned: ")
+            .append(name(row.symbol()))
+            .append(' ')
+            .append(side(row.direction()));
+    if (row.pnl() != null) {
+      text.append(", ").append(signedMoney(row.pnl()));
+    }
+    text.append("\nRight: ").append(row.wentRight());
+    text.append("\nWrong: ").append(row.wentWrong());
+    text.append("\nNext time: ").append(row.lesson());
+    return new Alert(AlertType.TRADE_CLOSED, text.toString());
+  }
+
   /** Plain words for an exit reason. */
   private static String howItEnded(String reason) {
     if (reason == null) {

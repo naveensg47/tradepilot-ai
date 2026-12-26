@@ -286,6 +286,22 @@ final class ReviewFacts {
   }
 
   /**
+   * The AI's reviews of the day's closed trades (ADR-0135), as a section of the facts.
+   *
+   * @param lines one line per trade, newest first
+   * @return the section, or an empty string when there are none
+   */
+  static String closedTrades(List<String> lines) {
+    if (lines.isEmpty()) {
+      return "";
+    }
+    StringBuilder t =
+        new StringBuilder("Your reviews of the trades that closed that day (UTC times):\n");
+    lines.forEach(l -> t.append("- ").append(l).append('\n'));
+    return t.toString();
+  }
+
+  /**
    * Patterns over the last weeks from the "what if" report (ADR-0058), as a section of the facts.
    *
    * @param findings plain-language findings

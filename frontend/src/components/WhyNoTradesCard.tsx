@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchWhyNoTrades } from '../api/autopilotApi'
 import { fetchDecisions } from '../api/insightsApi'
+import { useMarketClosures } from '../hooks/useMarketClosures'
 import { formatUsd } from '../lib/decisions'
 import { SectionHeader } from './SectionHeader'
 import { CHECK_LABELS, firstBlocker, headline, resultsOf, rightNow } from '../lib/whyNoTrades'
@@ -28,6 +29,7 @@ export function WhyNoTradesCard() {
     queryFn: () => fetchDecisions({ limit: 20 }),
     refetchInterval: 60_000,
   })
+  const closures = useMarketClosures()
   const view = report.data
   const symbols = view ? Object.keys(view.styles).sort() : []
   const blocker = view ? firstBlocker(view) : null
@@ -56,9 +58,9 @@ export function WhyNoTradesCard() {
             {symbols.map((symbol) => (
               <div key={symbol}>
                 <h3 className="font-medium">{headline(view, symbol)}</h3>
-                {rightNow(latest.data ?? [], symbol) && (
+                {rightNow(latest.data ?? [], symbol, closures) && (
                   <p className="mt-1 rounded bg-sky-500/10 p-1.5 text-xs text-sky-200">
-                    Right now: {rightNow(latest.data ?? [], symbol)}
+                    Right now: {rightNow(latest.data ?? [], symbol, closures)}
                   </p>
                 )}
                 <ul className="mt-1 space-y-0.5 text-sm text-slate-300">

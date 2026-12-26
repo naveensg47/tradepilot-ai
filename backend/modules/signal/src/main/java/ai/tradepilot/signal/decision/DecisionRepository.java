@@ -62,6 +62,20 @@ public interface DecisionRepository {
   List<Decision> findRecent(String symbol, DecisionOutcome outcome, TimeRange range, int limit);
 
   /**
+   * Like {@link #findRecent(String, DecisionOutcome, TimeRange, int)}, without the candles that
+   * nobody read because the market was closed (ADR-0119, amendment 1). They are left out in the
+   * query, so a weekend of them cannot push the real reads out of the page.
+   *
+   * @param symbol only this instrument, or {@code null} for all
+   * @param outcome only this outcome, or {@code null} for both
+   * @param range when the decision was made
+   * @param limit maximum rows
+   * @return decisions made while the market was open, newest first
+   */
+  List<Decision> findRecentReads(
+      String symbol, DecisionOutcome outcome, TimeRange range, int limit);
+
+  /**
    * Loads every decision of one outcome made since a moment, newest first (R09). The period is
    * filtered in the query, so a busy instrument cannot push older calls of the period out of a
    * fixed-size page; the limit is only a safety cap the caller checks.

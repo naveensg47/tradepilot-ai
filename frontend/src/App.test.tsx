@@ -801,6 +801,15 @@ function api(url: string, init?: RequestInit): Response {
   if (url === '/api/v1/signals/analyse/BTCUSD') return ok(ANALYSIS)
   if (url.startsWith('/api/v1/signals/target-check')) return ok(TARGET_CHECK)
   if (url.startsWith('/api/v1/calendar/events')) return ok([])
+  if (url === '/api/v1/insights/closures')
+    return ok([
+      {
+        symbol: 'XAUTUSD',
+        reason: 'Weekend pause',
+        holiday: null,
+        reopensAt: '2026-12-13T23:00:00Z',
+      },
+    ])
   if (url.startsWith('/api/v1/insights/decisions/7')) return ok(DETAIL)
   if (url.startsWith('/api/v1/insights/decisions')) return ok([SIGNAL, SKIPPED])
   if (url.startsWith('/api/v1/market/instruments'))
@@ -902,6 +911,9 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: 'AI Insights' })).toBeInTheDocument()
     expect(await screen.findByText('Buy')).toBeInTheDocument()
+    expect(await screen.findByRole('status', { name: 'Market closed' })).toHaveTextContent(
+      /closed for the weekend\. The AI does not look for trades until/,
+    )
     expect(
       screen.getByText(
         'Buy Bitcoin at 67,000.5. Stop-loss 66,500.5. Take profit 67,500.0 to 68,500.0.',

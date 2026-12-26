@@ -415,3 +415,13 @@ export interface LevelCalls {
   /** Finished calls, newest first. */
   past: LevelCall[]
 }
+
+/** A market that is closed now: the AI does not read it and no new trades start (ADR-0119). */
+export interface MarketClosure {
+  symbol: string
+  reason: string
+  /** The holiday that pauses it, or null for a weekend. */
+  holiday: string | null
+  /** When reads start again (ISO-8601), or null when it is not known. */
+  reopensAt: string | null
+}
