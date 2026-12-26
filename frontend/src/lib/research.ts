@@ -37,9 +37,9 @@ export const FAMILY_LABELS: Readonly<Record<SetupFamily, string>> = {
 
 /** Verdicts in everyday words. */
 export const VERDICT_LABELS: Readonly<Record<Verdict, string>> = {
-  HELD_UP: 'Held up on new data',
-  PROMISING: 'Promising, not proven yet',
-  FAILED: 'Did not hold up',
+  HELD_UP: 'Passed every check',
+  PROMISING: 'Promising, not proven',
+  FAILED: 'Lost on new data',
 }
 
 /** Tailwind classes of each verdict badge. */
@@ -189,27 +189,6 @@ export function sliceSentence(s: SliceStats, riskPct: number): string {
 }
 
 /**
- * The headline of a strategy: what it did on the months it never saw.
- *
- * @param c the strategy
- * @param w its instrument's window
- */
-export function unseenHeadline(c: CandidateResult, w: SearchWindow | undefined): string {
-  const months = w ? monthsBetween(w.split, w.to) : null
-  const where = months
-    ? `On the last ${months} months, which it never saw`
-    : 'On months it never saw'
-  if (c.unseen.trades === 0) {
-    return `${where}: no trades.`
-  }
-  const sign = c.unseen.totalR > 0 ? '+' : ''
-  return (
-    `${where}: ${c.unseen.trades} trades, won ${formatNumber(c.unseen.winRatePct, 0)}%, ` +
-    `${sign}${formatNumber(c.unseen.totalR, 1)}R after fees.`
-  )
-}
-
-/**
  * A result in R with a sign, for example "+0.35R".
  *
  * @param value R
@@ -258,27 +237,6 @@ export function byMarketLine(splits: RegimeSplit[] | null | undefined): string |
 }
 
 /**
- * The headline of a playbook: what the parts did together on the months they never saw.
- *
- * @param p the playbook
- * @param w its instrument's window
- */
-export function playbookHeadline(p: PlaybookResult, w: SearchWindow | undefined): string {
-  const months = w ? monthsBetween(w.split, w.to) : null
-  const where = months
-    ? `Switching by market on the last ${months} months, which it never saw`
-    : 'Switching by market on months it never saw'
-  if (p.unseen.trades === 0) {
-    return `${where}: no trades.`
-  }
-  const sign = p.unseen.totalR > 0 ? '+' : ''
-  return (
-    `${where}: ${p.unseen.trades} trades, won ${formatNumber(p.unseen.winRatePct, 0)}%, ` +
-    `${sign}${formatNumber(p.unseen.totalR, 1)}R after fees.`
-  )
-}
-
-/**
  * Compares a playbook with the best single strategy of the same instrument and style on the
  * unseen months, so the trader sees whether switching by market paid off.
  *
@@ -311,6 +269,8 @@ export function playbookVersusSingle(
 export interface InUseItem {
   /** Key for React: the playbook id, or the adoption id. */
   key: string
+  /** Its own name (ADR-0139), or its kind when it has none. */
+  name: string
   symbol: string
   style: TradingStyle
   timeframe: string
@@ -335,6 +295,7 @@ export function groupInUse(adopted: AdoptedStrategy[]): InUseItem[] {
     if (!a.playbookId) {
       items.push({
         key: `s${a.id}`,
+        name: a.name ?? FAMILY_LABELS[a.family],
         symbol: a.symbol,
         style: a.style,
         timeframe: a.timeframe,
@@ -350,6 +311,7 @@ export function groupInUse(adopted: AdoptedStrategy[]): InUseItem[] {
     if (!item) {
       item = {
         key: `p${a.playbookId}`,
+        name: a.name ?? 'Playbook',
         symbol: a.symbol,
         style: a.style,
         timeframe: a.timeframe,

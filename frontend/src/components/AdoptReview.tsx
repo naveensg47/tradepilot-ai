@@ -10,7 +10,7 @@ interface AdoptReviewProps {
   inUse: boolean
   /** The plain facts to review (see adoptionFacts). */
   facts: readonly string[]
-  /** What it will be used for, for example "Scalp on Gold". */
+  /** What will be used and where, for example "Copper Falcon for scalps on Gold". */
   target: string
   pending: boolean
   error: string | null
@@ -40,7 +40,7 @@ export function AdoptReview({
           type="button"
           disabled={blockedReason != null || inUse}
           onClick={() => setOpen(true)}
-          title={blockedReason ?? `Review before using it for ${target}`}
+          title={blockedReason ?? `Review before using ${target}`}
           className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
         >
           {inUse ? 'Adopted' : `Review and ${label.toLowerCase()}`}
@@ -53,7 +53,7 @@ export function AdoptReview({
       aria-label="Review before adopting"
       className="w-full max-w-sm rounded-lg border border-emerald-600/40 bg-emerald-600/5 p-3 text-sm"
     >
-      <p className="font-medium text-slate-100">Use this for {target}?</p>
+      <p className="font-medium text-slate-100">Use {target}?</p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-300">
         {facts.map((f) => (
           <li key={f}>{f}</li>
@@ -61,7 +61,7 @@ export function AdoptReview({
       </ul>
       <p className="mt-2 text-xs text-slate-400">
         Past results do not promise future ones. The autopilot trades it beside the AI from the next
-        candle; you can stop it at any time under Your strategies.
+        candle; you can stop it here at any time.
       </p>
       <div className="mt-3 flex gap-2">
         <button

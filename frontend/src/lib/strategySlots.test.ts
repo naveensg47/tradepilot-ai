@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SearchResult, StrategyLive, StrategySearch } from '../api/researchTypes'
-import { liveLine, newestSearchFor, type Slot, slotAdvice } from './strategySlots'
+import { foundFor, liveLine, newestSearchFor, type Slot, slotAdvice } from './strategySlots'
 
 const GOLD_SWING: Slot = { symbol: 'XAUTUSD', style: 'SWING' }
 
@@ -66,8 +66,8 @@ describe('strategy slots', () => {
   })
 
   it('adds up the real trades of a strategy or a playbook', () => {
-    expect(liveLine([])).toBe('No trades yet.')
-    expect(liveLine([live({ open: 1 })])).toBe('First trade running now.')
+    expect(liveLine([])).toBe('none yet.')
+    expect(liveLine([live({ open: 1 })])).toBe('the first one is running now.')
     expect(liveLine([live({ closed: 1, wins: 0, pnl: -2.5 })])).toBe(
       '1 trade, 0 won, -$2.50 after fees.',
     )
@@ -77,5 +77,36 @@ describe('strategy slots', () => {
         live({ closed: 1, wins: 1, pnl: 1, open: 1 }),
       ]),
     ).toBe('4 trades, 3 won, +$7.40 after fees. 1 running now.')
+  })
+
+  it('lists only the slot, by name, with those that lost last', () => {
+    const stats = { avgR: 0.2, trades: 25 }
+    const one = (id: string, over: object) => ({
+      id,
+      ...GOLD_SWING,
+      family: 'BREAKOUT',
+      verdict: 'HELD_UP',
+      training: stats,
+      ...over,
+    })
+    const result = {
+      candidates: [
+        one('a', { verdict: 'FAILED', training: { avgR: 2, trades: 25 } }),
+        one('b', {}),
+        one('c', { style: 'SCALP' }),
+        one('d', { symbol: 'BTCUSD' }),
+      ],
+      playbooks: [one('p', { training: { avgR: 0.4, trades: 25 } })],
+    } as unknown as SearchResult
+    const names = { a: 'Misty Ox', b: 'Copper Bison', p: 'Royal Whale' }
+    const listed = foundFor(search(1, { result, names }), GOLD_SWING)
+    expect(listed.map((f) => f.name)).toEqual(['Royal Whale', 'Copper Bison', 'Misty Ox'])
+    expect(listed.map((f) => f.kind)).toEqual([
+      'Playbook, switches by market',
+      'Breakout',
+      'Breakout',
+    ])
+    expect(listed[0].playbook?.id).toBe('p')
+    expect(foundFor(null, GOLD_SWING)).toEqual([])
   })
 })

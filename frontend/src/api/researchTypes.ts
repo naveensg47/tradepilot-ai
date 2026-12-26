@@ -172,6 +172,8 @@ export interface StrategySearch {
   request: SearchRequest
   progress: string | null
   result: SearchResult | null
+  /** Each strategy's and playbook's own name by id (ADR-0139). */
+  names?: Record<string, string>
   error: string | null
   startedAt: string
   finishedAt: string | null
@@ -180,6 +182,8 @@ export interface StrategySearch {
 /** A strategy in use for one instrument and style. */
 export interface AdoptedStrategy {
   id: number
+  /** Its own name, for example "Copper Falcon"; a playbook's parts share one (ADR-0139). */
+  name?: string | null
   symbol: string
   style: TradingStyle
   family: SetupFamily
