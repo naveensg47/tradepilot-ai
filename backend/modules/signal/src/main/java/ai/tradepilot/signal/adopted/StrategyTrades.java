@@ -27,7 +27,8 @@ public interface StrategyTrades {
   boolean marketTaken(String symbol);
 
   /**
-   * The results of some adoptions.
+   * The results of some adoptions, with the trades the same strategy made when it was in use
+   * before.
    *
    * @param adoptedStrategyIds adoption ids
    * @return one entry per adoption that has traded
