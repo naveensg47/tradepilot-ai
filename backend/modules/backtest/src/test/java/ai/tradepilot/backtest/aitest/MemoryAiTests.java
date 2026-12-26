@@ -33,6 +33,10 @@ final class MemoryAiTests implements AiTestRepository {
   }
 
   AiTest test;
+
+  /** Moments other versions answered in earlier tests. */
+  List<Instant> known = List.of();
+
   final Map<Long, Row> rows = new LinkedHashMap<>();
   final List<GroupRow> groups = new ArrayList<>();
 
@@ -120,7 +124,8 @@ final class MemoryAiTests implements AiTestRepository {
   public void begin(long id, List<AiTestQuestion> questions) {
     long next = 1;
     for (AiTestQuestion q : questions) {
-      rows.put(next, new Row(new AiTestQuestion(next, id, q.symbol(), q.at(), q.version())));
+      rows.put(
+          next, new Row(new AiTestQuestion(next, id, q.symbol(), q.at(), q.version(), q.signal())));
       next++;
     }
     test = with(AiTestStatus.RUNNING, null);
@@ -183,6 +188,25 @@ final class MemoryAiTests implements AiTestRepository {
     rows.get(questionId).score = score;
   }
 
+  /** Verdicts on signals. */
+  final List<SignalScore> verdicts = new ArrayList<>();
+
+  @Override
+  public List<Instant> usedSignals(String symbol, String model) {
+    return List.of();
+  }
+
+  @Override
+  public void signalAnswered(long questionId, SetupJudgement judgement, SignalScore score) {
+    rows.get(questionId).status = "ANSWERED";
+    verdicts.add(score);
+  }
+
+  @Override
+  public List<SignalScore> signalScores(UUID userId, String model, String version) {
+    return List.copyOf(verdicts);
+  }
+
   @Override
   public void failed(long questionId, String problem) {
     rows.get(questionId).status = "FAILED";
@@ -210,6 +234,11 @@ final class MemoryAiTests implements AiTestRepository {
   @Override
   public List<Instant> usedMoments(String symbol, String model) {
     return List.of();
+  }
+
+  @Override
+  public List<Instant> newTo(UUID userId, String symbol, String model, List<String> versions) {
+    return known;
   }
 
   @Override

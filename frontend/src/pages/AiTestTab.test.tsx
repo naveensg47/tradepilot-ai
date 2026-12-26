@@ -1,9 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api/aiTestApi'
-import type { AiScoreboard, AiTest, AiTestOptions, VersionResult } from '../api/aiTestTypes'
+import type {
+  AiScoreboard,
+  AiTest,
+  AiTestOptions,
+  VersionResult,
+  VetoResult,
+} from '../api/aiTestTypes'
 import { AiTestTab } from './AiTestTab'
 
 const OPTIONS: AiTestOptions = {
@@ -65,11 +71,22 @@ const LIVE: VersionResult = {
   },
 }
 
+const NO_VETO: VetoResult = {
+  agreed: 0,
+  rejected: 0,
+  agreedR: 0,
+  rejectedR: 0,
+  allR: 0,
+  leadR: 0,
+  marginR: 0,
+  verdict: 'TOO_FEW',
+}
+
 /** Shows the tab with the given answers from the backend. */
 function show(
   options: AiTestOptions,
   tests: AiTest[] = [],
-  board: AiScoreboard = { versions: [], comparisons: [] },
+  board: AiScoreboard = { versions: [], comparisons: [], veto: NO_VETO },
 ) {
   vi.spyOn(api, 'fetchAiTestOptions').mockResolvedValue(options)
   vi.spyOn(api, 'fetchAiTests').mockResolvedValue(tests)
@@ -91,7 +108,11 @@ describe('AiTestTab (ADR-0137)', () => {
     show(OPTIONS)
     expect(await screen.findByRole('button', { name: 'Start for about $8.00' })).toBeEnabled()
     expect(screen.getByText(/Never more than \$16\.00/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: '50' }))
+    await userEvent.click(
+      within(screen.getByRole('region', { name: 'Start a test' })).getByRole('button', {
+        name: '50',
+      }),
+    )
     await userEvent.click(screen.getByRole('checkbox', { name: /Forecast first/ }))
     expect(screen.getByText(/right about 74% of the time/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Start for about $2.00' }))
@@ -112,15 +133,43 @@ describe('AiTestTab (ADR-0137)', () => {
     const stop = vi.spyOn(api, 'stopAiTest').mockResolvedValue({ ...RUNNING, active: false })
     show(OPTIONS, [RUNNING])
     expect(await screen.findByText('30 of 100 answers in')).toBeInTheDocument()
-    expect(screen.getByText(/\$1\.20 used or set aside/)).toBeInTheDocument()
+    expect(screen.getByText(/\$1\.20 is used or held back/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Start/ })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Stop the test' }))
     expect(stop).toHaveBeenCalledWith(7)
   })
 
+  it('reads the free money again when a test ends', async () => {
+    vi.spyOn(api, 'stopAiTest').mockResolvedValue({ ...RUNNING, active: false })
+    show(OPTIONS, [RUNNING])
+    await screen.findByText('30 of 100 answers in')
+    vi.mocked(api.fetchAiTests).mockResolvedValue([
+      { ...RUNNING, status: 'STOPPED', active: false },
+    ])
+    vi.mocked(api.fetchAiTestOptions).mockResolvedValue({ ...OPTIONS, freeTodayUsd: 2.5 })
+    await userEvent.click(screen.getByRole('button', { name: 'Stop the test' }))
+    expect(await screen.findByText(/\$2\.50 today/)).toBeInTheDocument()
+  })
+
   it('says when a result can be luck or has too few trades', async () => {
-    show(OPTIONS, [], { versions: [LIVE], comparisons: [] })
+    show(OPTIONS, [], { versions: [LIVE], comparisons: [], veto: NO_VETO })
     expect(await screen.findByText(/guessing gives 50%\. That can still be luck/)).toBeVisible()
     expect(screen.getByText(/Too few trades to judge/)).toBeInTheDocument()
+  })
+
+  it("tests the AI's veto on strategy trades and says what it cost or saved", async () => {
+    const start = vi.spyOn(api, 'startAiTest').mockResolvedValue(RUNNING)
+    show(OPTIONS, [], {
+      versions: [],
+      comparisons: [],
+      veto: { ...NO_VETO, agreed: 40, rejected: 60, agreedR: 0.05, rejectedR: 0.2, allR: 0.14 },
+    })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Test the veto for about $4.00' }),
+    )
+    expect(start.mock.calls[0][0]).toMatchObject({ moments: 100, signals: true })
+    expect(await screen.findByText(/It agreed with 40 of 100 past trades/)).toHaveTextContent(
+      'turned down would have made +0.20R. Too few to judge.',
+    )
   })
 })

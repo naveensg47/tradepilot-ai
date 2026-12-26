@@ -24,6 +24,12 @@ public interface PastReadJudge {
   List<InstructionVersion> versions();
 
   /**
+   * The instructions a strategy's signal is confirmed or rejected with (ADR-0142). Not one of
+   * {@link #versions}, because the question is another one.
+   */
+  InstructionVersion signalVersion();
+
+  /**
    * The most one question can cost: a cautious count of its text plus the longest answer allowed.
    *
    * @param tag the version of the instructions

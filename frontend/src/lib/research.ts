@@ -383,6 +383,16 @@ export const HEALTH_LABELS: Readonly<Record<HealthStatus, string>> = {
   BROKEN: 'Stopped working',
 }
 
+/**
+ * A health check's reason without its first words, which the badge beside it already says.
+ *
+ * @param reason for example "Working: 12 trades in 90 days."
+ */
+export function healthDetail(reason: string): string {
+  const detail = reason.replace(/^[^:.]+: /, '')
+  return detail.charAt(0).toUpperCase() + detail.slice(1)
+}
+
 /** Tailwind classes of each health badge. */
 export const HEALTH_CLASS: Readonly<Record<HealthStatus, string>> = {
   HEALTHY: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/40',

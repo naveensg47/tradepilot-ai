@@ -18,6 +18,12 @@ public class PastReadPrompts {
   /** Tag of the forecast-first version. */
   static final String FORECAST_FIRST = "forecast-first-v1";
 
+  /** Tag of the live instructions with more facts than the charts. */
+  static final String WITH_MARKETS = SetupPromptBuilder.PROMPT_VERSION + "+markets-v1";
+
+  /** Tag of the live instructions when they judge a strategy's signal (ADR-0142). */
+  static final String SIGNALS = SetupPromptBuilder.PROMPT_VERSION + "+signals-v1";
+
   private static final String FORECAST_FIRST_PROMPT =
       """
       You are a market analyst who also trades. You receive one instrument at one candle close:
@@ -64,6 +70,18 @@ public class PastReadPrompts {
         hours after this close is higher than this close.
       """;
 
+  private static final String MARKETS_NOTE =
+      """
+
+      About this read:
+      - News, the event calendar and the order book were not recorded for this read. They are
+        missing, not quiet. Judge from the prices, funding, open interest and the other markets
+        listed. A market that is not listed was closed at the time.
+      - There are no earlier calls or waiting trades of yours to look at.
+      - Besides your usual answer, give chanceHigherPct: the chance in percent that the price 4
+        hours after this close is higher than this close.
+      """;
+
   private final SetupPromptBuilder live;
 
   /**
@@ -79,13 +97,28 @@ public class PastReadPrompts {
         new InstructionVersion(
             SetupPromptBuilder.PROMPT_VERSION,
             "Current instructions",
-            "What the autopilot trades with today.",
+            "What the autopilot trades with today, shown the charts only.",
+            true,
+            false),
+        new InstructionVersion(
+            WITH_MARKETS,
+            "Current instructions with other markets",
+            "The same, also shown funding, open interest, the dollar, yields and crude.",
+            false,
             true),
         new InstructionVersion(
             FORECAST_FIRST,
             "Forecast first",
-            "Much shorter. The AI weighs up against down before it looks for a trade.",
+            "Much shorter. The AI weighs up against down before it looks for a trade."
+                + " Shown the charts only.",
+            false,
             false));
+  }
+
+  /** The live instructions, asked to confirm or reject a strategy's signal. */
+  InstructionVersion signalVersion() {
+    return new InstructionVersion(
+        SIGNALS, "Verdict on a strategy's signal", "As live trading asks it.", true, true);
   }
 
   /**
@@ -96,7 +129,9 @@ public class PastReadPrompts {
    * @throws IllegalArgumentException for an unknown version
    */
   String systemPrompt(String tag) {
-    if (SetupPromptBuilder.PROMPT_VERSION.equals(tag)) {
+    if (SetupPromptBuilder.PROMPT_VERSION.equals(tag)
+        || WITH_MARKETS.equals(tag)
+        || SIGNALS.equals(tag)) {
       return live.systemPrompt();
     }
     if (FORECAST_FIRST.equals(tag)) {
@@ -106,13 +141,14 @@ public class PastReadPrompts {
   }
 
   /**
-   * The facts of one moment: the live text plus a note on what is missing, the same for every
-   * version.
+   * The facts of one moment: the live text plus a note on what is missing.
    *
+   * @param tag the version
    * @param request the facts
    * @return the user message
    */
-  String userMessage(SetupRequest request) {
-    return live.userMessage(request) + TEST_NOTE;
+  String userMessage(String tag, SetupRequest request) {
+    boolean markets = WITH_MARKETS.equals(tag) || SIGNALS.equals(tag);
+    return live.userMessage(request) + (markets ? MARKETS_NOTE : TEST_NOTE);
   }
 }

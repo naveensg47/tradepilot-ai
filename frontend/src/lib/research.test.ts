@@ -12,6 +12,7 @@ import {
   byMarketLine,
   checksSummary,
   costSentence,
+  healthDetail,
   healthOf,
   durationWords,
   entryRule,
@@ -227,5 +228,17 @@ describe('orderByOlderMonths (U07)', () => {
     const facts = adoptionFacts({ training: slice(0.2, 80), unseen: slice(0.2, 12) }, undefined)
     expect(facts[0]).toMatch(/Only 12 trades.*small sample/)
     expect(facts.at(-1)).toMatch(/not run/)
+  })
+})
+
+describe('healthDetail', () => {
+  it('drops the words the badge already says', () => {
+    expect(healthDetail('Working: 12 trades in 90 days; its search promised +0.16R.')).toBe(
+      '12 trades in 90 days; its search promised +0.16R.',
+    )
+    expect(healthDetail('Stopped working: loses clearly. 9 trades.')).toBe(
+      'Loses clearly. 9 trades.',
+    )
+    expect(healthDetail('No trades yet.')).toBe('No trades yet.')
   })
 })

@@ -1,5 +1,6 @@
 package ai.tradepilot.backtest.aitest;
 
+import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
 import ai.tradepilot.analysis.judge.claude.DailyAiBudget;
 import ai.tradepilot.analysis.pasttest.InstructionVersion;
@@ -29,8 +30,10 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -70,6 +73,8 @@ public class AiTestService implements DisposableBean {
   private final AiTestRepository tests;
   private final PastReadJudge judge;
   private final PastMarketLoader loader;
+  private final PastInputsLoader inputsLoader;
+  private final SignalFinder signals;
   private final DailyAiBudget budget;
   private final AiLedRead liveReads;
   private final MarketHours hours;
@@ -80,6 +85,9 @@ public class AiTestService implements DisposableBean {
 
   /** Loaded markets of the running test; used by the worker thread only. */
   private final Map<String, PastMarket> markets = new HashMap<>();
+
+  /** Their funding and other markets, loaded only when a version is shown them. */
+  private final Map<String, PastInputs> inputs = new HashMap<>();
 
   private final AtomicBoolean queued = new AtomicBoolean();
   private final ExecutorService worker =
@@ -93,6 +101,8 @@ public class AiTestService implements DisposableBean {
    * @param tests stored tests
    * @param judge asks the AI
    * @param loader loads past candles
+   * @param inputsLoader loads past funding and other markets
+   * @param signals finds past signals of the user's strategies
    * @param budget today's AI spending
    * @param liveReads the live reads still ahead today
    * @param hours when each market can be traded
@@ -104,6 +114,8 @@ public class AiTestService implements DisposableBean {
       AiTestRepository tests,
       PastReadJudge judge,
       PastMarketLoader loader,
+      PastInputsLoader inputsLoader,
+      SignalFinder signals,
       DailyAiBudget budget,
       AiLedRead liveReads,
       MarketHours hours,
@@ -113,6 +125,8 @@ public class AiTestService implements DisposableBean {
     this.tests = tests;
     this.judge = judge;
     this.loader = loader;
+    this.inputsLoader = inputsLoader;
+    this.signals = signals;
     this.budget = budget;
     this.liveReads = liveReads;
     this.hours = hours;
@@ -219,7 +233,10 @@ public class AiTestService implements DisposableBean {
    * @return the scoreboard
    */
   public Scoreboard scoreboard(UUID userId) {
-    return Scoreboard.of(judge.versions(), tests.scored(userId, judge.model()));
+    return Scoreboard.of(
+        judge.versions(),
+        tests.scored(userId, judge.model()),
+        tests.signalScores(userId, judge.model(), judge.signalVersion().tag()));
   }
 
   /** Moves the running test on, away from the scheduler's thread; loading candles takes a while. */
@@ -254,6 +271,7 @@ public class AiTestService implements DisposableBean {
     if (active.isEmpty()) {
       if (tests.openGroups().isEmpty()) {
         markets.clear();
+        inputs.clear();
       }
       return;
     }
@@ -271,7 +289,12 @@ public class AiTestService implements DisposableBean {
         return;
       }
     }
-    tests.active().filter(t -> t.status() == AiTestStatus.RUNNING).ifPresent(this::ask);
+    try {
+      tests.active().filter(t -> t.status() == AiTestStatus.RUNNING).ifPresent(this::ask);
+    } catch (RuntimeException e) {
+      tests.note(test.id(), "The next questions could not be prepared; trying again");
+      throw e;
+    }
   }
 
   /** Draws the moments of a new test. */
@@ -284,15 +307,26 @@ public class AiTestService implements DisposableBean {
     for (int i = 0; i < symbols.size(); i++) {
       String symbol = symbols.get(i);
       PastMarket market = market(symbol, line -> tests.note(test.id(), line));
+      if (test.request().versions().stream().anyMatch(this::shownOtherMarkets)) {
+        inputs(market, line -> tests.note(test.id(), line));
+      }
+      if (test.request().asksAboutSignals()) {
+        drawn.addAll(drawSignals(test, market, i, random));
+        continue;
+      }
       tests.note(test.id(), "Choosing past moments of " + symbol);
-      // The remainder of an uneven split goes to the first markets.
-      int count =
-          test.request().moments() / symbols.size()
-              + (i < test.request().moments() % symbols.size() ? 1 : 0);
+      int count = share(test.request(), i);
+      // Moments other versions answered come first, so old and new can be compared for less money.
+      List<Instant> known =
+          new ArrayList<>(
+              tests.newTo(test.userId(), symbol, test.model(), test.request().versions()));
+      Collections.shuffle(known, random);
+      known = known.subList(0, Math.min(count, known.size()));
+      known.forEach(at -> drawn.add(new Drawn(symbol, at)));
       MomentPicker.pick(
               from,
               to,
-              count,
+              count - known.size(),
               settings.minGap(),
               tests.usedMoments(symbol, test.model()),
               at -> open(symbol, at) && market.read(at).isPresent(),
@@ -300,7 +334,12 @@ public class AiTestService implements DisposableBean {
           .forEach(at -> drawn.add(new Drawn(symbol, at)));
     }
     if (drawn.isEmpty()) {
-      end(test, AiTestStatus.FAILED, "There are no past moments left that were not asked yet.");
+      end(
+          test,
+          AiTestStatus.FAILED,
+          test.request().asksAboutSignals()
+              ? "Your strategies have no past signals left that were not asked yet."
+              : "There are no past moments left that were not asked yet.");
       return;
     }
     // Shuffled, so a test that ends early still covers the whole period.
@@ -308,7 +347,7 @@ public class AiTestService implements DisposableBean {
     List<AiTestQuestion> questions = new ArrayList<>();
     for (Drawn d : drawn) {
       for (String version : test.request().versions()) {
-        questions.add(new AiTestQuestion(0, test.id(), d.symbol(), d.at(), version));
+        questions.add(new AiTestQuestion(0, test.id(), d.symbol(), d.at(), version, d.signal()));
       }
     }
     tests.begin(test.id(), questions);
@@ -320,8 +359,41 @@ public class AiTestService implements DisposableBean {
    *
    * @param symbol the market
    * @param at the candle close
+   * @param signal the strategy's signal there, or {@code null}
    */
-  private record Drawn(String symbol, Instant at) {}
+  private record Drawn(String symbol, Instant at, PastSignal signal) {
+
+    /** A moment for the AI's own read. */
+    Drawn(String symbol, Instant at) {
+      this(symbol, at, null);
+    }
+  }
+
+  /** A market's share of the moments; the rest of an uneven split goes to the first markets. */
+  private static int share(AiTestRequest request, int index) {
+    int markets = request.symbols().size();
+    return request.moments() / markets + (index < request.moments() % markets ? 1 : 0);
+  }
+
+  /** Draws past signals of the user's strategies on one market (ADR-0142). */
+  private List<Drawn> drawSignals(AiTest test, PastMarket market, int index, Random random) {
+    String symbol = market.symbol();
+    tests.note(test.id(), "Finding past signals of your strategies on " + symbol);
+    return signals
+        .find(
+            test.userId(),
+            symbol,
+            cleanStart(),
+            share(test.request(), index),
+            settings.minGap(),
+            tests.usedSignals(symbol, test.model()),
+            (signal, at) -> open(symbol, at) && market.signal(signal, at).isPresent(),
+            random,
+            line -> tests.note(test.id(), line))
+        .stream()
+        .map(f -> new Drawn(symbol, f.at(), f.signal()))
+        .toList();
+  }
 
   /** Sends groups while money and the number of open groups allow it. */
   private void ask(AiTest test) {
@@ -397,13 +469,18 @@ public class AiTestService implements DisposableBean {
       if (asked.size() == settings.groupSize()) {
         break;
       }
-      var facts = market(q.symbol(), line -> {}).read(q.at());
+      PastMarket market = market(q.symbol(), line -> {});
+      var facts = q.signal() == null ? market.read(q.at()) : market.signal(q.signal(), q.at());
       if (facts.isEmpty()) {
         tests.failed(q.id(), "The past prices of this moment are incomplete");
         dropped = true;
         continue;
       }
-      PastQuestion question = new PastQuestion("q" + q.id(), facts.get());
+      SetupRequest shown =
+          shownOtherMarkets(version)
+              ? inputs(market, line -> {}).addTo(facts.get(), q.at())
+              : facts.get();
+      PastQuestion question = new PastQuestion("q" + q.id(), shown);
       BigDecimal more = worst.add(judge.worstCost(version, question));
       if (more.compareTo(money) > 0) {
         break;
@@ -489,6 +566,13 @@ public class AiTestService implements DisposableBean {
       }
       return;
     }
+    PastSignal signal = question.signal();
+    if (signal != null) {
+      boolean agreed = market(question.symbol(), line -> {}).agrees(signal, answer.judgement());
+      tests.signalAnswered(
+          question.id(), answer.judgement(), new SignalScore(agreed, signal.resultR()));
+      return;
+    }
     scorer
         .score(
             market(question.symbol(), line -> {}),
@@ -501,13 +585,29 @@ public class AiTestService implements DisposableBean {
   }
 
   /** A market of the running test, loaded once. */
-  private PastMarket market(String symbol, java.util.function.Consumer<String> progress) {
+  private PastMarket market(String symbol, Consumer<String> progress) {
     PastMarket known = markets.get(symbol);
     if (known == null) {
       known = loader.load(symbol, cleanStart(), progress);
       markets.put(symbol, known);
     }
     return known;
+  }
+
+  /** Funding and other markets of a market, loaded once. */
+  private PastInputs inputs(PastMarket market, Consumer<String> progress) {
+    PastInputs known = inputs.get(market.symbol());
+    if (known == null) {
+      known = inputsLoader.load(market, cleanStart(), progress);
+      inputs.put(market.symbol(), known);
+    }
+    return known;
+  }
+
+  /** Whether a version of the instructions is shown more than the charts. */
+  private boolean shownOtherMarkets(String version) {
+    return Stream.concat(judge.versions().stream(), Stream.of(judge.signalVersion()))
+        .anyMatch(v -> v.tag().equals(version) && v.otherMarkets());
   }
 
   private void end(AiTest test, AiTestStatus status, String note) {
@@ -591,6 +691,9 @@ public class AiTestService implements DisposableBean {
     int moments = r.moments() == null ? settings.sizes().getFirst() : r.moments();
     if (!settings.sizes().contains(moments)) {
       throw new IllegalArgumentException("moments must be one of " + settings.sizes());
+    }
+    if (r.asksAboutSignals()) {
+      return new AiTestRequest(symbols, moments, List.of(judge.signalVersion().tag()), true);
     }
     List<String> known = judge.versions().stream().map(InstructionVersion::tag).toList();
     List<String> versions =

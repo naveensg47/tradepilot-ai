@@ -31,8 +31,8 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0140 |
-| Flyway migration | V76 |
+| ADR | 0143 |
+| Flyway migration | V78 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
@@ -46,12 +46,13 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-7ox2nn · A name for every strategy, one tab per trade type · ADR-0139, no migration · open (PR #279).
+Claude · claude/project-thread-c6hvyz · Small fixes from a review of the running app, keep what the AI was shown, test it with other markets and test its veto on strategies · ADR-0140 to ADR-0142, V76, V77 · open (PR #280).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-26 | Claude | A name for every strategy, one tab per trade type (ADR-0139) | #279 |
 | 2026-12-26 | Claude | The market-closed note on Home | #278 |
 | 2026-12-26 | Claude | Test the AI on past markets (ADR-0137, V74) | #277 |
 | 2026-12-26 | Claude | Half size for markets and trade types that lost lately (ADR-0138, V75) | #276 |
