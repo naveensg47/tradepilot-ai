@@ -425,7 +425,7 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.marketdata.live.symbols` / `cache-ttl` / `stale-after` | same as `marketdata.symbols` / 10 min / 30 s | - |
 | `tradepilot.analysis.ai.api-key` | empty (AI off: decisions stored as `AI_UNAVAILABLE`) | `ANTHROPIC_API_KEY` |
 | `tradepilot.analysis.ai.model` / `effort` / `max-tokens` / `timeout` | claude-opus-5-5 / medium / 8000 / 90 s | `TRADEPILOT_AI_MODEL` |
-| `tradepilot.analysis.ai.max-dollars-per-day` / `input-dollars-per-million` / `output-dollars-per-million` / `estimated-dollars-per-call` / `max-calls-per-day` | 5 / 4 / 20 / 0.05 / 300 (prices of the model; change them with it; ADR-0128) | `TRADEPILOT_AI_DOLLARS_PER_DAY` |
+| `tradepilot.analysis.ai.max-dollars-per-day` / `input-dollars-per-million` / `output-dollars-per-million` / `estimated-dollars-per-call` / `max-calls-per-day` | 10 / 4 / 20 / 0.05 / 300 (prices of the model; change them with it; ADR-0128) | `TRADEPILOT_AI_DOLLARS_PER_DAY` |
 | `tradepilot.analysis.indicators.*`, `tradepilot.analysis.regime.*` | see `application.yml` | - |
 | `tradepilot.tracker.entry-window-bars` / `max-hold-bars` | 1 / 24 | - |
 | `tradepilot.signal.min-conviction` / `min-reward-to-risk` / `reference-equity` / `risk-pct` / `max-leverage` | 3 / 1.5 / 10000 / 0.5 (max 1) / 5 (max 5) | - |

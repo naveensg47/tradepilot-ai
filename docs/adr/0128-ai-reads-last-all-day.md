@@ -1,6 +1,6 @@
 # ADR-0128: The AI's reads last all day
 
-**Status:** Accepted (2026-12-23; cap lowered to $5 on 2026-12-26, see amendment 1; replaces the open reserve of ADR-0053 rule 7, extends ADR-0025,
+**Status:** Accepted (2026-12-23; replaces the open reserve of ADR-0053 rule 7, extends ADR-0025,
 ADR-0045 and ADR-0059)
 
 ## Context
@@ -55,15 +55,3 @@ setups) and the stronger model: **about $9 to $11**.
 - Code setups are still judged up to the full cap, so a day full of them can still slow the reads
   to the slowest pace, and in an extreme case use the money up.
 - The cost of a day is an estimate from two days of data; recheck after a full day awake.
-
-## Amendment 1 (2026-12-26): the cap goes back to $5
-The past test (ADR-0137) found the AI's chart reads no better than a guess, and no real account is
-connected yet. Naveen decided not to pay the full price until the AI proves useful.
-
-- **The reads still last all day.** Pacing did not exist when $5 ran out at 20:00 IST. Now the reads
-  come further apart instead: `ReadPaceTest` shows scheduled reads reaching the last hour with $4.50
-  to spend, and with $3.50 when the stronger model uses its whole share.
-- **The stronger model keeps its 20%, now $1**, about five or six calls at key moments. Nothing shows
-  that it predicts better than the usual model, so it does not get a larger share.
-- **Tests of the AI use the same cap**, so a test may take more than one day.
-- At the cap on every weekday this is about $110 a month.

@@ -46,7 +46,7 @@ looks for a trade. The second exists only in tests. Using it live would be a sep
 - The page shows the expected cost and the most it can cost (twice that) before the start button.
 - Questions go through Anthropic's Message Batches at half price. Answers take up to a day, usually
   under an hour.
-- Test spending counts toward the daily AI limit ($10 then, $5 since 2026-12-26). Before each group the app keeps back what
+- Test spending counts toward the daily AI limit ($10). Before each group the app keeps back what
   the live reads still need today. When too little is left, the test waits for another day, so
   most of it runs at weekends.
 - The cost of a group is set aside **before** it is sent. If the app stops in between, the money
