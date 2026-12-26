@@ -534,6 +534,15 @@ public class DecisionPipeline {
       log.info("{} {} already decided; ignoring late event", closed.symbol(), closed.openTime());
       return Optional.empty();
     }
+    // A late candle of a closed market would not have been read anyway: that is no problem to show.
+    Instant closeTime = closed.openTime().plus(closed.timeframe().duration());
+    Optional<String> closedMarket = marketHours.closedReason(closed.symbol(), closeTime);
+    if (closedMarket.isPresent()) {
+      return Optional.of(
+          record(
+              new Draft(closed).skip(SkipReason.MARKET_CLOSED, closedMarket.get()),
+              MarketNews.none()));
+    }
     return Optional.of(
         record(
             new Draft(closed)

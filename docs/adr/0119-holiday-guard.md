@@ -51,3 +51,6 @@ can stop looking for insights on holidays".
 **The rows are still stored.** They cost nothing, and without them a closed market would look the same as
 an app that was not running: "Why no trades?" counts them, and the forward evidence report uses them to
 explain a missing AI answer. Not storing them was the alternative.
+
+The same now holds for candles that arrive late, after a restart: while the market is closed they are
+stored as closed-market candles, not listed as a technical problem.
