@@ -31,6 +31,7 @@ import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.common.strategy.AdoptedStrategies;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.common.strategy.PlaybookRegime;
@@ -92,38 +93,84 @@ class AdoptedStrategyRunnerTest {
   private final TradingStyleService styles = mock(TradingStyleService.class);
   private final SignalSettings settings = SignalSettings.defaults();
   private final List<Candle> wave = waveHistory(700);
+  private final ExchangeGateway exchange = mock(ExchangeGateway.class);
   private AdoptedStrategyRunner runner;
 
   @BeforeEach
   void setUp() {
-    runner =
-        new AdoptedStrategyRunner(
-            adopted,
-            trades,
-            candles,
-            new IndicatorCalculator(IndicatorSettings.defaults()),
-            regimes,
-            context,
-            judge,
-            new SetupEvaluator(settings, new LevelCalculator(settings), new PositionSizer()),
-            new ChecklistScorer(),
-            mock(EventCalendar.class),
-            instruments,
-            decisions,
-            events,
-            settings,
-            styles,
-            new MarketHours(new MarketHoursSettings(Map.of())),
-            EntryFilters.off(),
-            OrderFlowCheck.off(),
-            Clock.fixed(Instant.parse("2026-12-07T10:00:05Z"), ZoneOffset.UTC));
+    runner = runner(true);
     when(adopted.forSignals(any(), any())).thenReturn(Optional.empty());
     when(decisions.save(any())).thenAnswer(inv -> inv.<Decision>getArgument(0).withId(7));
     when(context.derivatives(BTC)).thenReturn(Optional.empty());
     when(context.news(BTC)).thenReturn(MarketNews.none());
     when(instruments.get(BTC)).thenReturn(Fixtures.BTC);
     when(styles.settings()).thenReturn(TradingStyleSettings.defaultSettings());
+    when(exchange.isTestnet()).thenReturn(true);
     regime(MarketRegime.RANGING);
+  }
+
+  /** The runner, with or without the need for the AI's yes on the testnet. */
+  private AdoptedStrategyRunner runner(boolean aiMustAgreeOnTestnet) {
+    return new AdoptedStrategyRunner(
+        adopted,
+        trades,
+        candles,
+        new IndicatorCalculator(IndicatorSettings.defaults()),
+        regimes,
+        context,
+        judge,
+        new SetupEvaluator(settings, new LevelCalculator(settings), new PositionSizer()),
+        new ChecklistScorer(),
+        mock(EventCalendar.class),
+        instruments,
+        decisions,
+        events,
+        settings,
+        styles,
+        new MarketHours(new MarketHoursSettings(Map.of())),
+        EntryFilters.off(),
+        OrderFlowCheck.off(),
+        new AdoptedStrategySettings(aiMustAgreeOnTestnet),
+        exchange,
+        Clock.fixed(Instant.parse("2026-12-07T10:00:05Z"), ZoneOffset.UTC));
+  }
+
+  @Test
+  void onTheTestnetASignalIsTradedWithoutAskingTheAi() {
+    runner = runner(false);
+    int fire = lastSignal(true);
+    Candle closed = adopt(TradingStyle.SWING, fire, StrategyInForce.single(emaCross(null, false)));
+
+    runner.onCandleClosed(new CandleClosedEvent(closed, closed.closeTime()));
+
+    verifyNoInteractions(judge);
+    Decision decision = stored();
+    assertThat(decision.outcome()).isEqualTo(DecisionOutcome.SIGNAL);
+    assertThat(decision.signal().direction()).isEqualTo(direction(fire));
+    assertThat(decision.signal().conviction())
+        .as("no extra size for an opinion nobody gave")
+        .isEqualTo(styles.settings().profile(TradingStyle.SWING).minConviction());
+    assertThat(decision.promptVersion()).isNull();
+    assertThat(decision.aiCall()).isNull();
+    assertThat(decision.judgement().reasoning()).contains("the AI was not asked");
+    verify(decisions).attachFacts(anyLong(), argThat(facts -> facts.candidate() != null));
+    verify(events).publishEvent(any(SignalCreatedEvent.class));
+  }
+
+  @Test
+  void withTheRealAccountTheAiMustStillAgree() {
+    runner = runner(false);
+    when(exchange.isTestnet()).thenReturn(false);
+    int fire = lastSignal(true);
+    Candle closed = adopt(TradingStyle.SWING, fire, StrategyInForce.single(emaCross(null, false)));
+    when(judge.judge(any()))
+        .thenReturn(agree(direction(fire) == Direction.LONG ? Direction.SHORT : Direction.LONG));
+
+    runner.onCandleClosed(new CandleClosedEvent(closed, closed.closeTime()));
+
+    verify(judge).judge(any());
+    assertThat(stored().skipReason()).isEqualTo(SkipReason.NO_SETUP);
+    verify(events, never()).publishEvent(any(SignalCreatedEvent.class));
   }
 
   @Test

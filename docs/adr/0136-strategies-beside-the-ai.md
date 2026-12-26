@@ -1,6 +1,6 @@
 # ADR-0136: Up to three adopted strategies per market, beside the AI
 
-**Status:** Accepted (2026-12-25; changes how ADR-0031 and ADR-0032 run live, builds on ADR-0114 trade types)
+**Status:** Accepted (2026-12-25; the AI's yes is no longer needed on the testnet, see ADR-0143; changes how ADR-0031 and ADR-0032 run live, builds on ADR-0114 trade types)
 
 ## Context
 The autopilot chooses the kind of trade (scalp, intraday, swing) for each trade (ADR-0114). The
