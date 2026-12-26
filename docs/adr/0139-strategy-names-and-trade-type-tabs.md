@@ -48,3 +48,32 @@ seen (R18, U07).
 - Alerts and stored notes from before keep their old words; trades get names at once, because their
   label is worked out when read (ADR-0129).
 - The tab is in the address (`/strategies?tab=swing`), so a reload stays there.
+
+## Amendment 1 (2026-12-26): how often each strategy won in our own trades
+
+### Context
+The trader wants to see which strategies really worked for us, as a win percentage. The page only had
+backtest results, and real results only for the strategy in use. Most trades so far came from the
+AI's own ideas, which had no such record at all.
+
+### Decision
+Each trade type tab lists every strategy with a closed trade: win percentage, number of trades and
+money after fees, per market. The AI's own setups and the app's fixed rule are listed beside the
+adopted strategies, marked as such.
+
+- Only orders sent to Delta count, with a win meaning a profit after fees, the same as in Reports.
+- Most money first, not highest percentage: a high win rate can still lose money.
+- Percentages from fewer than 30 trades (the limit Reports uses) are grey, with a line saying luck
+  can explain them.
+- An adopted strategy is counted by its fingerprint, so trades from an earlier adoption of the same
+  rules count too, also on the "in use" card.
+- It is information only. Nothing trades more, less or not at all because of it.
+
+### Alternatives considered
+- **Only the adopted strategies.** Leaves out nearly every trade made so far.
+- **Hide strategies with few trades.** The list would be empty for weeks.
+- **Store the totals.** Faster, but a second truth that can drift from the trades. There are few
+  enough trades to add up on each request.
+- **Split the AI's ideas by read, plan and second try.** Too few trades in each part to say anything.
+
+No migration.

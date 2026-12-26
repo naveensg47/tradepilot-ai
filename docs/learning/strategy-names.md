@@ -21,3 +21,12 @@ Ten different breakouts were all called "Breakout".
 1. Strategies page: open Swing, open a strategy, then "All the numbers".
 2. API: `GET /api/v1/strategy-searches/{id}`, field `names`.
 3. Tests: `StrategyNicknameTest` and `strategySlots.test.ts`.
+
+## Wins from our own trades (amendment 1)
+- **Sample size.** 3 wins out of 4 is 75%, but a coin does that about one time in four. So the count is
+  always beside the percentage, and it stays grey below 30 trades.
+- **Win rate is not profit.** Many small wins and a few large losses can win 70% and lose money, so
+  the list is ordered by money after fees.
+- **Worked out when read.** `StrategyRecordReader` groups the stored trades each time. Nothing new is
+  stored, so older trades count at once.
+- API: `GET /api/v1/strategy-records`. Tests: `AdoptedStrategyTradesIT`, `OwnTradeRecord.test.tsx`.
