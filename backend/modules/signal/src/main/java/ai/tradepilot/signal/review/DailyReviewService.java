@@ -11,6 +11,7 @@ import ai.tradepilot.signal.feedback.CallFeedbackService;
 import ai.tradepilot.signal.scorecard.Prediction;
 import ai.tradepilot.signal.scorecard.ScoreLine;
 import ai.tradepilot.signal.scorecard.ScorecardService;
+import ai.tradepilot.signal.tradereview.TradeLessons;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -44,6 +45,7 @@ public class DailyReviewService {
   private final CallFeedbackService feedback;
   private final TraderTradeNotes tradeNotes;
   private final ReviewPatterns patterns;
+  private final TradeLessons closedTrades;
   private final Clock clock;
   private final ExchangeOwner owner;
 
@@ -56,6 +58,7 @@ public class DailyReviewService {
    * @param feedback the trader's feedback on calls (ADR-0046)
    * @param tradeNotes the trader's journal notes on trades (ADR-0056)
    * @param patterns what the "what if" report found over the last weeks (ADR-0058)
+   * @param closedTrades the reviews of the day's closed trades (ADR-0135)
    * @param clock time source
    * @param owner whose private inputs the review may read (ADR-0071)
    */
@@ -68,6 +71,7 @@ public class DailyReviewService {
       CallFeedbackService feedback,
       TraderTradeNotes tradeNotes,
       ReviewPatterns patterns,
+      TradeLessons closedTrades,
       Clock clock,
       ExchangeOwner owner) {
     this.owner = owner;
@@ -79,6 +83,7 @@ public class DailyReviewService {
     this.feedback = feedback;
     this.tradeNotes = tradeNotes;
     this.patterns = patterns;
+    this.closedTrades = closedTrades;
     this.clock = clock;
   }
 
@@ -138,6 +143,8 @@ public class DailyReviewService {
     String facts =
         ReviewFacts.facts(day, zone, calls, skips, earlier, traderNotes)
             + ReviewFacts.journal(journal)
+            + ReviewFacts.closedTrades(
+                trader.map(u -> closedTrades.linesBetween(u, start, end)).orElse(List.of()))
             + ReviewFacts.patterns(trader.isPresent() ? patterns() : List.of());
     log.info(
         "Nightly review of {}: {} call(s), {} read outcome row(s), {} trader feedback,"

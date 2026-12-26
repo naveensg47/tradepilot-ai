@@ -31,9 +31,8 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0135 |
-| Flyway migration | V73 |
-| Flyway migration | V72 |
+| ADR | 0136 |
+| Flyway migration | V74 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
@@ -55,11 +54,14 @@ Claude · claude/project-thread-mwwlqx · Trading moods: Calm, Balanced, Bold ·
 Claude · claude/project-thread-2jv6pu · The strategy behind every trade, on every screen and in Telegram · ADR-0129, no migration · open (PR #267).
 
 Claude · claude/project-thread-4c1dw2 · Multi-day breakouts on testnet · ADR-0130, V71 · builds on PR #267, merge that first · open (PR #268).
+Claude · claude/project-thread-88ocme · Learn from every closed trade · ADR-0135, V73 · open (PR #273).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-25 | Claude | Second look before entering a waiting trade (ADR-0134, V72) | #272 |
+| 2026-12-25 | Claude | Keep the Mac awake while the autopilot is on (ADR-0133) | #271 |
 | 2026-12-25 | Claude | A live dollar price for the AI (ADR-0131) | #270 |
 | 2026-12-24 | Claude | Trading moods: Calm, Balanced, Bold (ADR-0132) | #269 |
 | 2026-12-24 | Claude | Multi-day breakouts on testnet (ADR-0130, V71) | #268 |
