@@ -199,6 +199,7 @@ class DecisionPipelineTest {
 
     assertThat(decision.skipReason()).isEqualTo(SkipReason.REGIME_CHAOTIC);
     verifyNoInteractions(judge);
+    verify(decisions, never()).attachFacts(anyLong(), any());
     verify(events).publishEvent(new DecisionRecordedEvent(decision));
   }
 
@@ -293,6 +294,7 @@ class DecisionPipelineTest {
 
     verify(judge).judge(argThat(request -> request.news().equals(news)));
     verify(decisions).attachNews(7, news);
+    verify(decisions).attachFacts(eq(7L), argThat(facts -> facts.news().equals(news)));
   }
 
   @Test

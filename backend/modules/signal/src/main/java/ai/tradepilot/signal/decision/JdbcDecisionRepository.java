@@ -3,6 +3,7 @@ package ai.tradepilot.signal.decision;
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
 import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.common.domain.DerivativesStats;
@@ -425,6 +426,30 @@ public class JdbcDecisionRepository implements DecisionRepository {
             new MapSqlParameterSource("id", decisionId),
             (rs, n) -> rs.getString("news"));
     return rows.stream().findFirst().map(text -> fromJson(text, MarketNews.class));
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void attachFacts(long decisionId, SetupRequest facts) {
+    try {
+      jdbc.update(
+          "INSERT INTO ai_read_facts (analysis_run_id, facts) VALUES (:id, CAST(:facts AS JSONB))",
+          new MapSqlParameterSource("id", decisionId).addValue("facts", toJson(facts)));
+    } catch (RuntimeException e) {
+      log.warn("The facts of decision {} were not kept for later tests", decisionId, e);
+    }
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<SetupRequest> findFacts(long decisionId) {
+    return jdbc
+        .query(
+            "SELECT facts::text AS facts FROM ai_read_facts WHERE analysis_run_id = :id",
+            new MapSqlParameterSource("id", decisionId),
+            (rs, n) -> fromJson(rs.getString("facts"), SetupRequest.class))
+        .stream()
+        .findFirst();
   }
 
   /** Reads a nullable TIMESTAMPTZ column as an instant. */

@@ -394,7 +394,8 @@ public class AdoptedStrategyRunner {
     String symbol = closed.symbol();
     DerivativesStats derivatives = context.derivatives(symbol).orElse(null);
     MarketNews news = context.news(symbol);
-    JudgeResult answer = judge.judge(request(fired, instrument, profile, derivatives, news));
+    SetupRequest question = request(fired, instrument, profile, derivatives, news);
+    JudgeResult answer = judge.judge(question);
     Outcome outcome =
         switch (answer) {
           case JudgeResult.Unavailable u ->
@@ -431,6 +432,7 @@ public class AdoptedStrategyRunner {
     if (news.hasAny()) {
       decisions.attachNews(stored.id(), news);
     }
+    decisions.attachFacts(stored.id(), question);
     publish(stored);
     return stored;
   }

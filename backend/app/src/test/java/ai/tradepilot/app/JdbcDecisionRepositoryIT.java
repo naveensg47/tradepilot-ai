@@ -5,14 +5,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
 import ai.tradepilot.analysis.judge.AiCallInfo;
+import ai.tradepilot.analysis.judge.CodeCandidate;
 import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
+import ai.tradepilot.analysis.regime.RegimeAssessment;
+import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.FearGreed;
+import ai.tradepilot.common.domain.MarketNews;
+import ai.tradepilot.common.domain.NewsHeadline;
 import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.domain.UpcomingEvent;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
 import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.signal.basis.StrategyBasis;
@@ -72,6 +80,64 @@ class JdbcDecisionRepositoryIT {
     assertThat(loaded.signal().levels().stop()).isEqualByComparingTo("95400");
     assertThat(loaded.signal().size().contracts()).isEqualTo(83);
     assertThat(repository.exists("BTCUSD", Timeframe.H1, OPEN)).isTrue();
+  }
+
+  @Test
+  void keepsEverythingTheAiWasShown() {
+    Decision saved = repository.save(signal("BTCUSD", OPEN.minusSeconds(7200)));
+    SetupRequest facts = facts(saved);
+
+    repository.attachFacts(saved.id(), facts);
+
+    assertThat(repository.findFacts(saved.id())).contains(facts);
+  }
+
+  @Test
+  void factsThatCannotBeKeptNeverStopATrade() {
+    Decision saved = repository.save(signal("BTCUSD", OPEN.minusSeconds(10800)));
+
+    repository.attachFacts(-1, facts(saved));
+
+    assertThat(repository.findFacts(-1)).isEmpty();
+    assertThat(repository.findFacts(saved.id())).isEmpty();
+  }
+
+  /** What the AI could have been shown for a decision, with every part filled in. */
+  private static SetupRequest facts(Decision decision) {
+    Instant open = decision.candleOpenTime();
+    return new SetupRequest(
+        decision.symbol(),
+        decision.timeframe(),
+        open,
+        new RegimeAssessment(MarketRegime.TRENDING_UP, "ADX 30", 4),
+        decision.indicators(),
+        decision.derivatives(),
+        List.of(
+            new Candle(
+                decision.symbol(),
+                decision.timeframe(),
+                open,
+                bd("95900"),
+                bd("96100"),
+                bd("95800"),
+                bd("96000"),
+                bd("12.5"))),
+        new MarketNews(
+            List.of(new NewsHeadline("Fed holds rates", "Reuters", null, open)),
+            new FearGreed(30, "Fear", open),
+            List.of(new UpcomingEvent("US CPI", open.plusSeconds(3600)))),
+        new CodeCandidate(
+            "SWING",
+            Direction.LONG,
+            SetupType.TREND_PULLBACK,
+            "Dip in an uptrend",
+            bd("96000"),
+            bd("95400"),
+            bd("96600"),
+            bd("3.0")),
+        "Higher lows on 1h",
+        "Stop 300 to 900 points",
+        "Order book: buyers 1.4x sellers near the price");
   }
 
   @Test
