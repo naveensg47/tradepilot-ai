@@ -118,6 +118,18 @@ describe('AiTestTab (ADR-0137)', () => {
     expect(stop).toHaveBeenCalledWith(7)
   })
 
+  it('reads the free money again when a test ends', async () => {
+    vi.spyOn(api, 'stopAiTest').mockResolvedValue({ ...RUNNING, active: false })
+    show(OPTIONS, [RUNNING])
+    await screen.findByText('30 of 100 answers in')
+    vi.mocked(api.fetchAiTests).mockResolvedValue([
+      { ...RUNNING, status: 'STOPPED', active: false },
+    ])
+    vi.mocked(api.fetchAiTestOptions).mockResolvedValue({ ...OPTIONS, freeTodayUsd: 2.5 })
+    await userEvent.click(screen.getByRole('button', { name: 'Stop the test' }))
+    expect(await screen.findByText(/\$2\.50 today/)).toBeInTheDocument()
+  })
+
   it('says when a result can be luck or has too few trades', async () => {
     show(OPTIONS, [], { versions: [LIVE], comparisons: [] })
     expect(await screen.findByText(/guessing gives 50%\. That can still be luck/)).toBeVisible()

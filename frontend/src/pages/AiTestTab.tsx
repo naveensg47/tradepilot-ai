@@ -55,7 +55,6 @@ function tone(verdict: AiTestVerdict): string {
  * cost is shown first. Nothing here places an order or changes the live instructions.
  */
 export function AiTestTab() {
-  const options = useQuery({ queryKey: [...KEY, 'options'], queryFn: fetchAiTestOptions })
   const tests = useQuery({
     queryKey: [...KEY, 'list'],
     queryFn: fetchAiTests,
@@ -63,6 +62,12 @@ export function AiTestTab() {
   })
   const active = tests.data?.find((t) => t.active)
   const newest = tests.data?.[0]
+  const options = useQuery({
+    // Read again when a test starts or ends: the price per answer and today's free money change.
+    queryKey: [...KEY, 'options', newest?.id, newest?.active],
+    queryFn: fetchAiTestOptions,
+    placeholderData: keepPreviousData,
+  })
   const board = useQuery({
     // The newest test's progress is in the key, so the results are read again when answers arrive.
     queryKey: [...KEY, 'scoreboard', newest?.id, newest?.answered],
