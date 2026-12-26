@@ -323,8 +323,8 @@ public class StrategyHealthService {
       log.info("Strategy health: {} {} stopped; no strategy passed every check", symbol, style);
       return new Adaptation(
           HealthAction.RETIRED,
-          "Stopped: no strategy passed every check on the newest months, so the AI reads the"
-              + " market on its own again.",
+          "Stopped: no strategy passed every check on the newest months, so this slot is"
+              + " empty now. The AI keeps reading the market as before.",
           null,
           search.id());
     }

@@ -4,6 +4,7 @@ import ai.tradepilot.risk.quiet.HolidayCalendar;
 import ai.tradepilot.risk.quiet.HolidayStatus;
 import ai.tradepilot.risk.quiet.QuietMarkets;
 import ai.tradepilot.signal.pipeline.MarketHoursSettings.WeeklyClosure;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -20,6 +21,12 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class MarketHours {
+
+  /** How far {@link #closure} looks for the reopening: longer than any holiday weekend. */
+  static final Duration LOOK_AHEAD = Duration.ofDays(14);
+
+  /** Markets open on a quarter of an hour, so the reopening is searched in these steps. */
+  private static final Duration STEP = Duration.ofMinutes(15);
 
   private static final int MINUTES_PER_WEEK = 7 * 24 * 60;
   private static final DateTimeFormatter CLOCK =
@@ -100,6 +107,38 @@ public class MarketHours {
                   .formatted(h.name(), clock(h.endsAt(), HolidayCalendar.ZONE)));
     }
     return Optional.empty();
+  }
+
+  /**
+   * The closure a market is in, with the moment reads really start again: a holiday that runs into
+   * a weekend counts as one closure.
+   *
+   * @param symbol instrument symbol
+   * @param at the moment
+   * @return the closure, or empty when the market is open
+   */
+  public Optional<MarketClosure> closure(String symbol, Instant at) {
+    return closedReason(symbol, at)
+        .map(reason -> new MarketClosure(symbol, reason, holidayName(at), reopening(symbol, at)));
+  }
+
+  /** The holiday that pauses new trades at a moment, or {@code null}. */
+  private String holidayName(Instant at) {
+    return quiet == null
+        ? null
+        : quiet.holidayAt(at).filter(HolidayStatus::pauses).map(HolidayStatus::name).orElse(null);
+  }
+
+  /** The first open quarter of an hour after a moment, or {@code null} when none is near. */
+  private Instant reopening(String symbol, Instant at) {
+    long step = STEP.toSeconds();
+    Instant next = Instant.ofEpochSecond((at.getEpochSecond() / step + 1) * step);
+    for (Instant end = at.plus(LOOK_AHEAD); next.isBefore(end); next = next.plus(STEP)) {
+      if (closedReason(symbol, next).isEmpty()) {
+        return next;
+      }
+    }
+    return null;
   }
 
   /**

@@ -4,6 +4,7 @@ import type {
   SearchRequest,
   StrategyHealth,
   StrategyHealthOverview,
+  StrategyLive,
   StrategySearch,
 } from './researchTypes'
 
@@ -38,6 +39,11 @@ export function fetchSearch(id: number): Promise<StrategySearch> {
 /** Strategies in use, one per instrument and style at most. */
 export function fetchAdopted(): Promise<AdoptedStrategy[]> {
   return getAuthJson<AdoptedStrategy[]>(ADOPTED_API)
+}
+
+/** What each strategy in use did live: newest check and real trades (ADR-0136). */
+export function fetchStrategyLive(): Promise<StrategyLive[]> {
+  return getAuthJson<StrategyLive[]>(`${ADOPTED_API}/live`)
 }
 
 /**

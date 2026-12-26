@@ -60,8 +60,8 @@ export function AdoptReview({
         ))}
       </ul>
       <p className="mt-2 text-xs text-slate-400">
-        Past results do not promise future ones. The autopilot trades it from its next read; you can
-        retire it at any time under In use.
+        Past results do not promise future ones. The autopilot trades it beside the AI from the next
+        candle; you can stop it at any time under Your strategies.
       </p>
       <div className="mt-3 flex gap-2">
         <button

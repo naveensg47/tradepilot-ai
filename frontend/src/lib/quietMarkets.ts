@@ -1,5 +1,7 @@
 import type { HolidayStatus } from '../api/autopilotTypes'
+import type { MarketClosure } from '../api/insightsTypes'
 import type { HolidayMode } from '../api/quietMarketsTypes'
+import { assetName } from './decisions'
 
 /** The holiday guard's choices, in the order shown, with what each one does. */
 export const HOLIDAY_CHOICES: readonly { mode: HolidayMode; label: string; hint: string }[] = [
@@ -51,4 +53,24 @@ export function holidayLine(holiday: HolidayStatus | null | undefined): string |
   return holiday.action === 'PAUSE'
     ? `${holiday.name}: markets are thin, so no new trades until ${until}. Open trades are still looked after.`
     : `${holiday.name}: markets are thin, so new trades use half size until ${until}.`
+}
+
+/**
+ * What a closed market means, in one line per reason and reopening, for example "Bitcoin and Gold:
+ * closed for Christmas Day. The AI does not look for trades until Mon 28 Dec, 04:30."
+ *
+ * @param closures the markets closed now
+ */
+export function closureLines(closures: readonly MarketClosure[]): string[] {
+  const groups = new Map<string, MarketClosure[]>()
+  for (const c of closures) {
+    const key = `${c.holiday}|${c.reopensAt}`
+    groups.set(key, [...(groups.get(key) ?? []), c])
+  }
+  return [...groups.values()].map((group) => {
+    const names = group.map((c) => assetName(c.symbol)).join(' and ')
+    const { holiday, reopensAt } = group[0]
+    const until = reopensAt ? ` until ${formatDayTime(reopensAt)}` : ' for now'
+    return `${names}: closed for ${holiday ?? 'the weekend'}. The AI does not look for trades${until}.`
+  })
 }

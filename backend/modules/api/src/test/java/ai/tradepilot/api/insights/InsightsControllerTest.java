@@ -42,7 +42,7 @@ class InsightsControllerTest {
 
   @Test
   void listsTheDecisionsOfADay() throws Exception {
-    when(repository.findRecent(null, null, new TimeRange(FROM, TO), 100))
+    when(repository.findRecentReads(null, null, new TimeRange(FROM, TO), 100))
         .thenReturn(List.of(noSetup()));
 
     mvc.perform(get("/api/v1/insights/decisions?from=2026-12-20T18:30:00Z&to=2026-12-21T18:30:00Z"))
@@ -54,7 +54,7 @@ class InsightsControllerTest {
 
   @Test
   void listsSkippedDecisionsWithTheirReason() throws Exception {
-    when(repository.findRecent("BTCUSD", DecisionOutcome.SKIPPED, TimeRange.ANY, 20))
+    when(repository.findRecentReads("BTCUSD", DecisionOutcome.SKIPPED, TimeRange.ANY, 20))
         .thenReturn(List.of(noSetup()));
 
     mvc.perform(get("/api/v1/insights/decisions?symbol=btcusd&outcome=skipped&limit=20"))
@@ -93,7 +93,7 @@ class InsightsControllerTest {
 
   @Test
   void onlyReportedDurationsAppearOnTheList() throws Exception {
-    when(repository.findRecent("BTCUSD", DecisionOutcome.SKIPPED, TimeRange.ANY, 20))
+    when(repository.findRecentReads("BTCUSD", DecisionOutcome.SKIPPED, TimeRange.ANY, 20))
         .thenReturn(
             List.of(
                 noSetup(new AiCallInfo("model", 1, 2, 9100)),

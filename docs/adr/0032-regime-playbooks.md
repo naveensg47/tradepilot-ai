@@ -2,6 +2,8 @@
 
 **Status:** Accepted (2026-12-10; Phase 3, builds on ADR-0015 regime switch, ADR-0030 strategy lab and ADR-0031 adopted strategies)
 
+_Changed by [ADR-0136](0136-strategies-beside-the-ai.md): adopted strategies now run beside the AI's own reads, one per style._
+
 ## Context
 ADR-0015 added a code regime classifier (trending up, trending down, ranging, chaotic) and planned
 "per-regime playbooks, backtested" for Phase 3. Live, the label only did two things: chaotic means

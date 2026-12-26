@@ -1,0 +1,36 @@
+package ai.tradepilot.signal.adopted;
+
+import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.List;
+
+/** Facts about real trades the adopted strategies need (Repository pattern, ADR-0136). */
+public interface StrategyTrades {
+
+  /**
+   * What the trades of one adopted strategy came to.
+   *
+   * @param adoptedStrategyId the adoption
+   * @param open trades waiting for their entry or running now
+   * @param closed finished trades
+   * @param wins finished trades with a profit after fees
+   * @param pnl profit or loss of the finished trades after fees, in dollars
+   */
+  record Result(long adoptedStrategyId, int open, int closed, int wins, BigDecimal pnl) {}
+
+  /**
+   * Whether a trade, whoever made it, holds or is entering a market.
+   *
+   * @param symbol instrument
+   * @return {@code true} while the market is taken
+   */
+  boolean marketTaken(String symbol);
+
+  /**
+   * The results of some adoptions.
+   *
+   * @param adoptedStrategyIds adoption ids
+   * @return one entry per adoption that has traded
+   */
+  List<Result> results(Collection<Long> adoptedStrategyIds);
+}

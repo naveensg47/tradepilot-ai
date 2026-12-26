@@ -158,7 +158,7 @@ class StrategyHealthServiceTest {
     verify(adoption).retire(eq(USER), eq(5L), eq(AdoptionActor.HEALTH_CHECK), anyString());
     ArgumentCaptor<StrategyHealth> saved = ArgumentCaptor.forClass(StrategyHealth.class);
     verify(checks).save(eq(USER), saved.capture());
-    assertThat(saved.getValue().report().outcome()).contains("AI reads the market on its own");
+    assertThat(saved.getValue().report().outcome()).contains("AI keeps reading the market");
   }
 
   /** A market that swings 40 points up and down every 20 candles. */

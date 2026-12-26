@@ -1,17 +1,14 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState } from 'react'
 import { fetchDisciplineSettings } from '../api/autopilotApi'
 import { ApiError } from '../api/http'
 import { fetchInstruments } from '../api/marketApi'
 import {
   adoptPlaybook,
   adoptStrategy,
-  checkStrategyHealthNow,
   fetchAdopted,
   fetchSearch,
   fetchSearches,
-  fetchStrategyHealth,
-  retireStrategy,
   startSearch,
 } from '../api/researchApi'
 import type {
@@ -20,30 +17,26 @@ import type {
   PlaybookResult,
   SearchWindow,
   SliceStats,
-  StrategyHealth,
   StrategySearch,
   TradingStyle,
 } from '../api/researchTypes'
 import { RobustnessChecks } from '../components/RobustnessChecks'
 import { AdoptReview } from '../components/AdoptReview'
+import { StrategySlots } from '../components/StrategySlots'
 import { RCurveChart } from '../components/RCurveChart'
 import { assetName } from '../lib/decisions'
 import { formatClock } from '../lib/discipline'
 import { formatNumber } from '../lib/format'
 import { STYLES } from '../lib/signals'
+import { ADOPTED_KEY, SEARCHES_KEY } from '../lib/strategyKeys'
+import { newestSearchFor, type Slot, slotAdvice } from '../lib/strategySlots'
 import {
   byMarketLine,
   candleWord,
   checksSummary,
-  HEALTH_CLASS,
-  HEALTH_LABELS,
-  healthOf,
   entryRule,
   exitRule,
   FAMILY_LABELS,
-  groupCandidates,
-  groupInUse,
-  type InUseItem,
   monthsBetween,
   playbookHeadline,
   playbookVersusSingle,
@@ -59,10 +52,6 @@ import {
   VERDICT_LABELS,
 } from '../lib/research'
 
-const SEARCHES_KEY = ['strategy-searches'] as const
-const ADOPTED_KEY = ['adopted-strategies'] as const
-const HEALTH_KEY = ['strategy-health'] as const
-
 /** Strategies shown per style before "Show more". */
 const SHOWN_PER_STYLE = 3
 
@@ -75,9 +64,9 @@ function errorText(error: unknown, fallback: string): string {
 }
 
 /**
- * Find strategies (Phase 3c, ADR-0030): search one to two years of real-market candles for
- * strategies that suit each trading style, chosen on the older months and checked on the newest
- * months they never saw, then adopt one per instrument and style. No AI calls.
+ * Choose strategies (ADR-0030, ADR-0136): the trader's scalp, intraday and swing slots per market,
+ * the strategies found for the slot being filled, and the search over one to two years of
+ * real-market candles. No AI calls.
  */
 export function StrategyFinder() {
   const queryClient = useQueryClient()
@@ -86,66 +75,116 @@ export function StrategyFinder() {
   const symbols = instruments.data?.map((i) => i.symbol) ?? []
   const riskRow = discipline.data?.settings.find((r) => r.key === 'RISK_PCT')
   const riskPct = riskRow ? Number(riskRow.value) : 0.5
-  const searches = useQuery({ queryKey: SEARCHES_KEY, queryFn: () => fetchSearches(10) })
+  const searches = useQuery({ queryKey: SEARCHES_KEY, queryFn: () => fetchSearches(50) })
   const adopted = useQuery({ queryKey: ADOPTED_KEY, queryFn: fetchAdopted })
-  const [chosenId, setChosenId] = useState<number | null>(null)
-  const latest = searches.data?.[0]
-  const openId = chosenId ?? latest?.id ?? null
-  const open = useQuery({
-    queryKey: [...SEARCHES_KEY, openId],
-    queryFn: () => fetchSearch(openId as number),
-    enabled: openId != null,
-    refetchInterval: (q) => (q.state.data?.status === 'RUNNING' ? 2000 : false),
-  })
-  const running = open.data?.status === 'RUNNING' || latest?.status === 'RUNNING'
+  const [chosen, setChosen] = useState<Slot | null>(null)
+  const picker = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (chosen) {
+      picker.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    }
+  }, [chosen])
 
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: SEARCHES_KEY, exact: true })
+  const latest = searches.data?.[0]
+  const running = useQuery({
+    queryKey: [...SEARCHES_KEY, latest?.id, 'progress'],
+    queryFn: () => fetchSearch(latest?.id as number),
+    enabled: latest?.status === 'RUNNING',
+    refetchInterval: (q) => (q.state.data && q.state.data.status !== 'RUNNING' ? false : 2000),
+  })
+  const finished = running.data != null && running.data.status !== 'RUNNING'
+  useEffect(() => {
+    if (finished) {
+      void queryClient.invalidateQueries({ queryKey: SEARCHES_KEY, exact: true })
+    }
+  }, [finished, queryClient])
+
+  // Each slot shows the newest search that covers it, so more than one search may be needed.
+  const searchOf = (slot: Slot) => newestSearchFor(searches.data ?? [], slot)
+  const ids = [
+    ...new Set(
+      symbols
+        .flatMap((symbol) => STYLES.map((style) => searchOf({ symbol, style })?.id))
+        .filter((id): id is number => id != null),
+    ),
+  ]
+  const details = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: [...SEARCHES_KEY, id],
+      queryFn: () => fetchSearch(id),
+      staleTime: Infinity,
+    })),
+  })
+  const detailOf = (slot: Slot): StrategySearch | null | undefined => {
+    const search = searchOf(slot)
+    if (!search) {
+      return searches.data ? null : undefined
+    }
+    return details[ids.indexOf(search.id)]?.data
   }
+  const failed = searches.isError || details.some((d) => d.isError)
+  const open = chosen ? detailOf(chosen) : null
+  const busy = latest?.status === 'RUNNING' && !finished
 
   return (
     <div className="space-y-6">
-      {symbols.length > 0 && (
-        <SearchForm
-          symbols={symbols}
-          disabled={running}
-          onStarted={(s) => {
-            setChosenId(s.id)
-            refresh()
-          }}
-        />
-      )}
-      <InUse adopted={adopted.data ?? []} />
-      {searches.data && searches.data.length > 1 && (
-        <label className="block text-sm text-slate-300">
-          Search
-          <select
-            value={openId ?? ''}
-            onChange={(e) => setChosenId(Number(e.target.value))}
-            className="ml-2 rounded-md border border-slate-700 bg-slate-900 px-2 py-1"
-          >
-            {searches.data.map((s) => (
-              <option key={s.id} value={s.id}>
-                {formatClock(s.startedAt)} · {s.status === 'DONE' ? 'done' : s.status.toLowerCase()}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {searches.isPending && <p className="text-slate-400">Loading…</p>}
-      {searches.data?.length === 0 && (
-        <p className="text-slate-400">
-          No searches yet. The first one downloads up to two years of prices, so it takes a few
-          minutes; later ones only add the newest candles.
+      {(searches.isPending || instruments.isPending) && <p className="text-slate-400">Loading…</p>}
+      {(failed || instruments.isError || adopted.isError) && (
+        <p role="alert" className="text-sm text-rose-300">
+          Could not load all of your strategies. Reload the page to try again.
         </p>
       )}
-      {open.data && (
-        <SearchView
-          search={open.data}
-          adopted={adopted.data ?? []}
-          riskPct={riskPct}
-          onFinished={refresh}
+      {symbols.length > 0 && adopted.data && (
+        <StrategySlots
+          symbols={symbols}
+          adopted={adopted.data}
+          resultOf={(slot) => {
+            const detail = detailOf(slot)
+            return detail === undefined ? undefined : (detail?.result ?? null)
+          }}
+          chosen={chosen}
+          onChoose={setChosen}
         />
+      )}
+      <div ref={picker} className="scroll-mt-20">
+        {chosen && open && (
+          <SlotPicker
+            key={`${chosen.symbol}-${chosen.style}`}
+            slot={chosen}
+            search={open}
+            adopted={adopted.data ?? []}
+            riskPct={riskPct}
+            onClose={() => setChosen(null)}
+          />
+        )}
+      </div>
+      {busy && (
+        <div role="status" className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4">
+          <p className="text-sm font-medium text-sky-200">Searching…</p>
+          <p className="mt-1 text-sm text-slate-300">{running.data?.progress ?? 'Starting'}</p>
+        </div>
+      )}
+      {latest?.status === 'FAILED' && (
+        <p role="alert" className="rounded-xl border border-rose-500/30 p-4 text-sm text-rose-300">
+          The last search stopped: {latest.error ?? 'unknown error'}
+        </p>
+      )}
+      {symbols.length > 0 && searches.data && (
+        <section aria-label="Search for strategies" className="space-y-2">
+          <h2 className="text-lg font-semibold">Search for new strategies</h2>
+          <p className="text-sm text-slate-400">
+            {latest
+              ? `Last search: ${formatClock(latest.startedAt)}.`
+              : 'No searches yet. The first one downloads up to two years of prices, so it takes a few minutes.'}
+          </p>
+          <SearchForm
+            symbols={symbols}
+            disabled={busy}
+            onStarted={() => {
+              void queryClient.invalidateQueries({ queryKey: SEARCHES_KEY, exact: true })
+            }}
+          />
+        </section>
       )}
     </div>
   )
@@ -254,270 +293,66 @@ function SearchForm({
   )
 }
 
-/** The strategies and playbooks in use, with "Stop using". */
-function InUse({ adopted }: { adopted: AdoptedStrategy[] }) {
-  const queryClient = useQueryClient()
-  const retire = useMutation({
-    mutationFn: retireStrategy,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ADOPTED_KEY }),
-  })
-  const health = useQuery({ queryKey: HEALTH_KEY, queryFn: fetchStrategyHealth })
-  const checkNow = useMutation({
-    mutationFn: checkStrategyHealthNow,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: HEALTH_KEY })
-      void queryClient.invalidateQueries({ queryKey: ADOPTED_KEY })
-      void queryClient.invalidateQueries({ queryKey: SEARCHES_KEY })
-    },
-  })
-  const items = groupInUse(adopted)
-  const actions = health.data?.actions ?? []
-  if (items.length === 0 && actions.length === 0) {
-    return null
-  }
-  return (
-    <section aria-label="Strategies in use" className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">In use</h2>
-        {items.length > 0 && (
-          <button
-            type="button"
-            disabled={checkNow.isPending}
-            onClick={() => checkNow.mutate()}
-            className="rounded-md border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:border-slate-400 disabled:opacity-50"
-          >
-            {checkNow.isPending ? 'Checking…' : 'Check now'}
-          </button>
-        )}
-      </div>
-      <p className="text-sm text-slate-600">
-        The autopilot trades these as tested: their candle size, entry rule, stop and target. A
-        playbook switches strategy with the market. The AI still has to agree before each trade.
-        Every morning at 07:00 each one is replayed on the last 90 days
-        {health.data?.autoAdapt === false
-          ? '; when one stops working you get a suggestion.'
-          : '; one that stops working is replaced by a better one, or stopped.'}
-      </p>
-      {checkNow.error && (
-        <p role="alert" className="text-xs text-rose-300">
-          {errorText(checkNow.error, 'Could not check them now.')}
-        </p>
-      )}
-      <ul className="grid gap-2 md:grid-cols-2">
-        {items.map((item) => (
-          <li
-            key={item.key}
-            className="flex items-start justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3"
-          >
-            <div className="space-y-0.5">
-              <p className="text-sm font-medium text-slate-100">
-                {assetName(item.symbol)} · {STYLE_LABELS[item.style]} ·{' '}
-                {item.single ? FAMILY_LABELS[item.single.family] : 'Playbook'}
-              </p>
-              {item.single ? (
-                <p className="text-xs text-slate-400">{exitRule(item.single)}</p>
-              ) : (
-                <PlaybookParts item={item} />
-              )}
-              <p className="text-xs text-slate-500">Adopted {formatClock(item.adoptedAt)}</p>
-              <HealthLine health={healthOf(item, health.data?.latest ?? [])} />
-            </div>
-            <button
-              type="button"
-              onClick={() => retire.mutate(item.retireId)}
-              className="shrink-0 rounded-md border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:border-slate-400"
-            >
-              Stop using
-            </button>
-          </li>
-        ))}
-      </ul>
-      {actions.length > 0 && <HealthActions actions={actions} />}
-    </section>
-  )
-}
-
-/** The newest health check of a strategy in use: a badge and its reason. */
-function HealthLine({ health }: { health: StrategyHealth | null }) {
-  if (!health) {
-    return <p className="text-xs text-slate-500">Not checked yet: the first check runs at 07:00.</p>
-  }
-  return (
-    <div className="space-y-0.5 pt-1">
-      <span className={`rounded-full px-2 py-0.5 text-xs ring-1 ${HEALTH_CLASS[health.status]}`}>
-        {HEALTH_LABELS[health.status]}
-      </span>
-      <p className="text-xs text-slate-400">
-        {health.report.reason} Checked {formatClock(health.checkedAt)}.
-      </p>
-    </div>
-  )
-}
-
-/** What the daily checks did lately: replacements, stops and suggestions. */
-function HealthActions({ actions }: { actions: StrategyHealth[] }) {
-  const word = { REPLACED: 'Replaced', RETIRED: 'Stopped', SUGGESTED: 'Suggestion', NONE: '' }
-  return (
-    <details className="rounded-lg border border-slate-800 p-3">
-      <summary className="cursor-pointer text-sm text-slate-300">
-        What the daily check changed ({actions.length})
-      </summary>
-      <ul className="mt-2 space-y-2 text-xs">
-        {actions.map((a) => (
-          <li key={a.id} className="space-y-0.5">
-            <p className="text-slate-200">
-              <span className="font-medium">{word[a.action]}</span> · {assetName(a.symbol)} ·{' '}
-              {STYLE_LABELS[a.style]} · {formatClock(a.checkedAt)}
-            </p>
-            <p className="text-slate-400">
-              {a.report.description}. {a.report.reason} {a.report.outcome ?? ''}
-            </p>
-          </li>
-        ))}
-      </ul>
-    </details>
-  )
-}
-
-/** A playbook in use: which strategy trades in which market. */
-function PlaybookParts({ item }: { item: InUseItem }) {
-  const part = (a: AdoptedStrategy | null) =>
-    a
-      ? `${FAMILY_LABELS[a.family]}${a.withTrendOnly ? ', with the trend only' : ''}`
-      : 'stand aside'
-  return (
-    <p className="text-xs text-slate-400">
-      {candleWord(item.timeframe)} candles. Trending: {part(item.trending)}. Sideways:{' '}
-      {part(item.ranging)}. Choppy: stand aside.
-    </p>
-  )
-}
-
-/** One search: progress while running, then results by instrument and style. */
-function SearchView({
+/** The strategies found for one slot, best first, each with a review before it is used. */
+function SlotPicker({
+  slot,
   search,
   adopted,
   riskPct,
-  onFinished,
+  onClose,
 }: {
+  slot: Slot
   search: StrategySearch
   adopted: AdoptedStrategy[]
   riskPct: number
-  onFinished: () => void
+  onClose: () => void
 }) {
-  const finished = search.status !== 'RUNNING'
-  useEffect(() => {
-    if (finished) {
-      onFinished()
-    }
-  }, [finished, onFinished])
-  if (search.status === 'RUNNING') {
-    return (
-      <div role="status" className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4">
-        <p className="text-sm font-medium text-sky-200">Searching…</p>
-        <p className="mt-1 text-sm text-slate-300">{search.progress ?? 'Starting'}</p>
-      </div>
-    )
-  }
-  if (search.status === 'FAILED') {
-    return (
-      <p role="alert" className="rounded-xl border border-rose-500/30 p-4 text-sm text-rose-300">
-        The search stopped: {search.error ?? 'unknown error'}
-      </p>
-    )
-  }
+  const [all, setAll] = useState(false)
   const result = search.result
   if (!result) {
     return null
   }
-  const groups = groupCandidates(result.candidates)
+  const mine = (c: Slot) => c.symbol === slot.symbol && c.style === slot.style
+  const window = result.windows.find((w) => w.symbol === slot.symbol)
+  const items = orderByOlderMonths(result.candidates.filter(mine))
+  const playbooks = orderByOlderMonths((result.playbooks ?? []).filter(mine))
+  const usable = [...items, ...playbooks].some((c) => c.verdict !== 'FAILED')
+  const shown = all ? items : items.slice(0, SHOWN_PER_STYLE)
+  const title = `${STYLE_LABELS[slot.style]} strategies for ${assetName(slot.symbol)}`
   return (
-    <div className="space-y-8">
+    <section aria-label={title} className="space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <button type="button" onClick={onClose} className="text-sm text-sky-300 hover:underline">
+          Close list
+        </button>
+      </div>
+      {!usable && (
+        <p
+          role="note"
+          className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100"
+        >
+          {slotAdvice(result, slot).text} The AI still looks for{' '}
+          {STYLE_LABELS[slot.style].toLowerCase()} trades itself.
+        </p>
+      )}
       <p className="text-sm text-slate-400">
-        Tried {formatNumber(result.tested, 0)} rule sets in{' '}
-        {formatNumber(result.durationMs / 1000, 0)} seconds.{' '}
-        {result.windows
-          .map(
-            (w) =>
-              `${assetName(w.symbol)}: chosen on ${monthsBetween(w.from, w.split)} months, ` +
-              `checked on the next ${monthsBetween(w.split, w.to)}.`,
-          )
-          .join(' ')}{' '}
+        Search of {formatClock(search.startedAt)}.{' '}
+        {window &&
+          `Chosen on ${monthsBetween(window.from, window.split)} months, checked on the next ${monthsBetween(window.split, window.to)}. `}
         Strategies are ordered by the older months only; the never-seen months decide just pass or
         fail and never move one up the list.
       </p>
-      {groups.length === 0 && (
-        <p className="text-slate-300">
-          Nothing made money on the older months after fees, so there is nothing to check. Try
-          another style or more history.
-        </p>
-      )}
-      {groups.map((g) => (
-        <section key={g.symbol} aria-label={assetName(g.symbol)} className="space-y-4">
-          <h2 className="text-xl font-semibold">{assetName(g.symbol)}</h2>
-          {g.styles.map((s) => (
-            <StyleGroup
-              key={s.style}
-              style={s.style}
-              items={s.items}
-              playbooks={(result.playbooks ?? []).filter(
-                (p) => p.symbol === g.symbol && p.style === s.style,
-              )}
-              candidates={result.candidates}
-              searchId={search.id}
-              window={result.windows.find((w) => w.symbol === g.symbol)}
-              adopted={adopted}
-              riskPct={riskPct}
-            />
-          ))}
-        </section>
-      ))}
-    </div>
-  )
-}
-
-/** The strategies of one style, best first. */
-function StyleGroup({
-  style,
-  items,
-  playbooks,
-  candidates,
-  searchId,
-  window,
-  adopted,
-  riskPct,
-}: {
-  style: TradingStyle
-  items: CandidateResult[]
-  playbooks: PlaybookResult[]
-  candidates: CandidateResult[]
-  searchId: number
-  window: SearchWindow | undefined
-  adopted: AdoptedStrategy[]
-  riskPct: number
-}) {
-  const [all, setAll] = useState(false)
-  const held = items.filter((c) => c.verdict !== 'FAILED').length
-  const ordered = orderByOlderMonths(items)
-  const shown = all ? ordered : ordered.slice(0, SHOWN_PER_STYLE)
-  return (
-    <div className="space-y-2">
-      <h3 className="text-base font-semibold text-slate-200">
-        {STYLE_LABELS[style]}{' '}
-        <span className="text-sm font-normal text-slate-400">
-          · {STYLE_HINTS[style]} {held === 0 ? 'None held up on new data.' : ''}
-        </span>
-      </h3>
       {playbooks.length > 0 && (
-        <ul aria-label={`${STYLE_LABELS[style]} playbooks`} className="space-y-3">
-          {orderByOlderMonths(playbooks).map((p) => (
+        <ul aria-label={`${STYLE_LABELS[slot.style]} playbooks`} className="space-y-3">
+          {playbooks.map((p) => (
             <PlaybookCard
               key={p.id}
               p={p}
-              candidates={candidates}
-              searchId={searchId}
+              candidates={result.candidates}
+              searchId={search.id}
               window={window}
-              inUse={adopted.some((a) => a.playbookId === p.id)}
+              inUse={adopted.some((a) => mine(a) && a.playbookId === p.id)}
               riskPct={riskPct}
             />
           ))}
@@ -528,9 +363,9 @@ function StyleGroup({
           <CandidateCard
             key={c.id}
             c={c}
-            searchId={searchId}
+            searchId={search.id}
             window={window}
-            inUse={adopted.some((a) => a.candidateId === c.id)}
+            inUse={adopted.some((a) => mine(a) && !a.playbookId && a.candidateId === c.id)}
             riskPct={riskPct}
           />
         ))}
@@ -544,7 +379,7 @@ function StyleGroup({
           {all ? 'Show fewer' : `Show ${items.length - SHOWN_PER_STYLE} more`}
         </button>
       )}
-    </div>
+    </section>
   )
 }
 

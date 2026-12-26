@@ -46,12 +46,15 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-w67onm · Half size for markets and trade types that lost lately · ADR-0138, V75 (0135/V73 is PR #273, 0136 is PR #275, 0137/V74 are the predictions check) · open (PR #TBD).
+Claude · claude/project-thread-w67onm · Half size for markets and trade types that lost lately · ADR-0138, V75 (0137 and V74 are left for the check of the AI's predictions on past markets) · open (PR #TBD).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-26 | Claude | Scalp, intraday and swing strategy per market, beside the AI (ADR-0136) | #275 |
+| 2026-12-26 | Claude | One note instead of closed-market candles in AI Insights (ADR-0119 amendment 1) | #274 |
+| 2026-12-26 | Claude | Learn from every closed trade (ADR-0135, V73) | #273 |
 | 2026-12-25 | Claude | Second look before entering a waiting trade (ADR-0134, V72) | #272 |
 | 2026-12-25 | Claude | Keep the Mac awake while the autopilot is on (ADR-0133) | #271 |
 | 2026-12-25 | Claude | A live dollar price for the AI (ADR-0131) | #270 |

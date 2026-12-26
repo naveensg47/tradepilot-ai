@@ -2,6 +2,8 @@
 
 **Status:** Accepted (2026-12-10; follow-up to ADR-0030 strategy lab, builds on ADR-0026 trade manager and ADR-0029 trading styles)
 
+_Changed by [ADR-0136](0136-strategies-beside-the-ai.md): adopted strategies now run beside the AI's own reads, one per style._
+
 ## Context
 ADR-0030 lets the trader adopt a strategy found by the strategy search, one per instrument and
 style, but nothing in live trading read it. A strategy is a whole package: a setup family with its
