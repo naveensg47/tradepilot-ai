@@ -1727,6 +1727,26 @@
           ]
         },
         {
+          "name": "Size by recent results",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/size-by-results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "size-by-results"
+              ]
+            },
+            "description": "Which markets and trade types trade smaller because they lost lately, and the results behind it (ADR-0138)."
+          }
+        },
+        {
           "name": "Trading moods (preview)",
           "request": {
             "method": "GET",
