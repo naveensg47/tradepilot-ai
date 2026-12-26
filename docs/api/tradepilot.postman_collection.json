@@ -3491,7 +3491,7 @@
             "description": "Costs money inside the daily AI limit. 202 with the test; 409 while another runs; 422 when it cannot be tested now.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"symbols\": [\n    \"BTCUSD\",\n    \"XAUTUSD\"\n  ],\n  \"moments\": 50,\n  \"versions\": null\n}"
+              "raw": "{\n  \"symbols\": [\n    \"BTCUSD\",\n    \"XAUTUSD\"\n  ],\n  \"moments\": 50,\n  \"versions\": null,\n  \"signals\": false\n}"
             }
           }
         },

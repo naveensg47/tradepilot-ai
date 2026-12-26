@@ -46,7 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-c6hvyz · Small fixes from a review of the running app, and keep what the AI was shown with every live read · ADR-0140, V76 · open (PR #280).
+Claude · claude/project-thread-c6hvyz · Small fixes from a review of the running app, keep what the AI was shown, test it with other markets and test its veto on strategies · ADR-0140 to ADR-0142, V76, V77 · open (PR #280).
 
 ## Done (newest first)
 
