@@ -88,13 +88,14 @@ class MultiDayBreakoutsIT {
   }
 
   @Test
-  void theConfiguredRuleIsTheTestedOneAndRunsOneAtATime() {
+  void theConfiguredRuleIsTheTestedOneAndRunsOneOnEachMarket() {
     assertThat(configured.symbols()).containsExactly("BTCUSD", "XAUTUSD");
-    assertThat(configured.maxOpen()).isEqualTo(1);
+    assertThat(configured.maxOpen()).isEqualTo(2);
     assertThat(configured.lookbackHours()).isEqualTo(120);
+    assertThat(configured.trendDays()).isEqualTo(50);
     assertThat(configured.rangeDays()).isEqualTo(14);
-    assertThat(configured.stopRanges()).isEqualByComparingTo("2");
-    assertThat(configured.targetShare()).isEqualByComparingTo("0.5");
+    assertThat(configured.stopRanges()).isEqualByComparingTo("1");
+    assertThat(configured.targetShare()).isEqualByComparingTo("2");
   }
 
   @Test
@@ -138,7 +139,7 @@ class MultiDayBreakoutsIT {
 
   /** Stores quiet candles and a breakout, runs the rule on them and returns its signal. */
   private Decision breakout() {
-    MultiDaySettings settings = new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, null, null);
+    MultiDaySettings settings = new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null);
     List<Candle> history = new ArrayList<>();
     for (int hour = 0; hour < settings.candlesNeeded() - 1; hour++) {
       history.add(candle(hour, "105", "95", "100"));

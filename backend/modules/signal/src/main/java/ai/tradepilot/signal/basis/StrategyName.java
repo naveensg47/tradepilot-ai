@@ -64,7 +64,8 @@ public record StrategyName(String name, String meaning) {
       case MULTI_DAY_BREAKOUT ->
           new StrategyName(
               "5-day breakout",
-              "Price closes beyond its 5-day high or low, and the move is ridden for a few days.");
+              "Price closes beyond its 5-day high or low with the bigger trend, and the move is"
+                  + " ridden for a few days.");
       case NONE -> null;
     };
   }

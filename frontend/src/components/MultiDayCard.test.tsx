@@ -14,7 +14,7 @@ const ON: MultiDay = {
       symbol: 'XAUTUSD',
       buyAbove: 3650,
       sellBelow: 3540,
-      note: 'The price is inside its 5-day range.',
+      note: 'Still waiting for one of these prices.',
     },
     { symbol: 'BTCUSD', buyAbove: null, sellBelow: null, note: null },
   ],
@@ -38,7 +38,7 @@ describe('MultiDayCard (ADR-0130)', () => {
   it('shows what each market waits for and why nothing started', async () => {
     show(ON)
     expect(await screen.findByText(/Buys above 3,650.* · Sells below 3,540/)).toBeInTheDocument()
-    expect(screen.getByText('The price is inside its 5-day range.')).toBeInTheDocument()
+    expect(screen.getByText('Still waiting for one of these prices.')).toBeInTheDocument()
     expect(screen.getByText('First check at the next full hour.')).toBeInTheDocument()
     expect(screen.getByText('testnet only')).toBeInTheDocument()
     expect(screen.getByText(/Only one runs at a time/)).toBeInTheDocument()

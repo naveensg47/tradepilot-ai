@@ -9,8 +9,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The multi-day rule itself, without any I/O (ADR-0130): join an hourly close beyond the last days'
- * high or low, with a stop a few day ranges away and a target at a share of that distance.
+ * The multi-day rule itself, without any I/O (ADR-0130, ADR-0145): join an hourly close beyond the
+ * last days' high or low when it goes with the longer trend, with a stop one day range away and a
+ * target at twice that distance.
  *
  * <p>It must stay the same as the rule tested on past prices, or its results cannot be compared.
  */
@@ -22,15 +23,16 @@ final class MultiDayRule {
   private MultiDayRule() {}
 
   /**
-   * The prices that would start a trade.
+   * The prices that would start a trade. The trend is part of them: a buy must also close above the
+   * average price of the trend days and a sell below it.
    *
-   * @param high highest high of the hours before the newest candle; a close above it buys
-   * @param low lowest low of the same hours; a close below it sells
+   * @param high the higher of the last days' high and the average price; a close above it buys
+   * @param low the lower of the last days' low and the average price; a close below it sells
    */
   record Range(BigDecimal high, BigDecimal low) {}
 
   /**
-   * The range of the last {@code lookbackHours} candles.
+   * The start prices after these candles.
    *
    * @param candles 1 hour candles, oldest first
    * @param settings the rule's numbers
@@ -38,16 +40,18 @@ final class MultiDayRule {
    */
   static Optional<Range> range(List<Candle> candles, MultiDaySettings settings) {
     int size = candles.size();
-    if (size < settings.lookbackHours()) {
+    if (size < settings.candlesForRange()) {
       return Optional.empty();
     }
     List<Candle> last = candles.subList(size - settings.lookbackHours(), size);
-    return Optional.of(new Range(highest(last), lowest(last)));
+    BigDecimal average =
+        averageClose(candles.subList(size - settings.trendDays() * MultiDaySettings.DAY, size));
+    return Optional.of(new Range(highest(last).max(average), lowest(last).min(average)));
   }
 
   /**
-   * Which way the newest candle breaks out: it must close beyond the range of the candles before
-   * it. Touching the edge is not enough.
+   * Which way the newest candle breaks out: it must close beyond the start prices of the candles
+   * before it. Touching the edge is not enough.
    *
    * @param candles 1 hour candles, oldest first; the last one just closed
    * @param settings the rule's numbers
@@ -117,6 +121,12 @@ final class MultiDayRule {
   /** Rounds a distance to whole ticks. */
   private static BigDecimal toTick(BigDecimal value, BigDecimal tick) {
     return value.divide(tick, 0, RoundingMode.HALF_UP).multiply(tick);
+  }
+
+  /** Average close of the candles. */
+  private static BigDecimal averageClose(List<Candle> candles) {
+    BigDecimal sum = candles.stream().map(Candle::close).reduce(BigDecimal.ZERO, BigDecimal::add);
+    return sum.divide(BigDecimal.valueOf(candles.size()), RANGE_SCALE, RoundingMode.HALF_UP);
   }
 
   /** Highest high of the candles. */

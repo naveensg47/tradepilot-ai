@@ -31,6 +31,7 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
+| ADR | 0146 |
 | ADR | 0145 |
 | Flyway migration | V78 |
 
@@ -46,6 +47,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
+Claude · claude/project-thread-rq37eo · Multi-day trades go with the trend and aim further · ADR-0145 · open (PR #284).
 Claude · claude/project-thread-c6hvyz · Where a strategy is in use, the AI looks for its own trades less often · ADR-0144 · open (PR #283).
 
 ## Done (newest first)

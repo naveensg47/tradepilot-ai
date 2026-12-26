@@ -16,7 +16,7 @@ final class HourCandles {
 
   /** The tested rule with its default numbers, on one instrument. */
   static final MultiDaySettings SETTINGS =
-      new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, null, null);
+      new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null);
 
   private HourCandles() {}
 
@@ -33,7 +33,10 @@ final class HourCandles {
         BigDecimal.ONE);
   }
 
-  /** A changeable list of quiet candles between 95 and 105, one short of what the rule needs. */
+  /**
+   * A changeable list of quiet candles between 95 and 105, closing at 100, one short of what the
+   * rule needs.
+   */
   static List<Candle> quiet() {
     List<Candle> candles = new ArrayList<>();
     for (int hour = 0; hour < SETTINGS.candlesNeeded() - 1; hour++) {

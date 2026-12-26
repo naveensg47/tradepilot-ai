@@ -9,7 +9,7 @@ import { formatPriceToTick } from '../lib/format'
 const MULTI_DAY_KEY = ['autopilot', 'multi-day'] as const
 
 /**
- * Multi-day breakouts on the Trades page (ADR-0130): a switch, the prices each market waits for and
+ * Multi-day breakouts on the Trades page (ADR-0130, ADR-0145): a switch, the prices each market waits for and
  * why nothing started. The trades themselves are in the list above, named "5-day breakout".
  */
 export function MultiDayCard() {
@@ -45,10 +45,11 @@ export function MultiDayCard() {
         )}
       </div>
       <p className="text-sm text-slate-400">
-        When an hour closes beyond the 5-day high or low, the autopilot joins that move with a wide
-        stop and holds until the target or the stop is reached, usually two to three days.
+        When an hour closes beyond the 5-day high or low, in the direction of the 50-day trend, the
+        autopilot joins that move. A win pays about twice what a loss costs. It holds until the
+        target or the stop is reached, usually about three days.
         {view?.maxOpen === 1 &&
-          ' Only one runs at a time, so the other market stays free for quick trades.'}{' '}
+          ' Only one runs at a time, so the other market stays free for other trades.'}{' '}
         They are listed with your other trades as &ldquo;5-day breakout&rdquo;.
       </p>
       {save.error && (
@@ -75,10 +76,11 @@ export function MultiDayCard() {
       <details className="text-sm text-slate-400">
         <summary className="cursor-pointer">How did it do on past prices?</summary>
         <p className="mt-2">
-          Trading both markets, it won 74 in 100 of 186 trades on Bitcoin (3 years) and gold (8
-          months). A loss costs about twice what a win brings, so the profit was small: about 7% of
-          the amount risked per trade, after costs. On other coins the same rule made nothing, so
-          this may be luck. One at a time, expect about one trade a week.
+          It won 43 in 100 of 208 trades on Bitcoin (3 years) and gold (2 years). After costs it
+          made about 23% of the amount risked per trade. Up to 8 losses came in a row, so judge it
+          after 30 trades or more, not after a few. Gold rose strongly in those years, which helped,
+          and on 10 other coins the profit was small (about 5%). Trading both markets, expect one or
+          two trades a week.
         </p>
       </details>
     </section>

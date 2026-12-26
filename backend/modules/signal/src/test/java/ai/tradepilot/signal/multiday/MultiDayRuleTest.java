@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 class MultiDayRuleTest {
 
   @Test
-  void needsFourteenDaysOfFullDayRanges() {
-    assertThat(SETTINGS.candlesNeeded()).isEqualTo(359);
+  void needsFiftyDaysForTheTrend() {
+    assertThat(SETTINGS.candlesNeeded()).isEqualTo(1201);
     List<Candle> tooFew = quiet();
     tooFew.set(tooFew.size() - 1, candle(tooFew.size() - 1, 100, 120, 99, 119));
     assertThat(MultiDayRule.breakout(tooFew, SETTINGS)).isEmpty();
@@ -44,27 +44,47 @@ class MultiDayRuleTest {
   }
 
   @Test
-  void putsTheStopTwoDayRangesAwayAndTheTargetAtHalfOfThat() {
+  void aBreakoutAgainstTheTrendIsLeftAlone() {
+    // Older hours traded at 130 pull the 50-day average above the 5-day range.
+    List<Candle> candles = quiet();
+    for (int hour = 0; hour < 600; hour++) {
+      candles.set(hour, candle(hour, 130, 135, 125, 130));
+    }
+    int last = candles.size();
+    assertThat(MultiDayRule.range(candles, SETTINGS).orElseThrow().high())
+        .isEqualByComparingTo("115");
+    candles.add(candle(last, 100, 106, 99, 105.5));
+    assertThat(MultiDayRule.breakout(candles, SETTINGS)).isEmpty();
+
+    candles.set(last, candle(last, 100, 101, 94, 94.5));
+    assertThat(MultiDayRule.breakout(candles, SETTINGS)).contains(Direction.SHORT);
+
+    candles.set(last, candle(last, 100, 117, 99, 116));
+    assertThat(MultiDayRule.breakout(candles, SETTINGS)).contains(Direction.LONG);
+  }
+
+  @Test
+  void putsTheStopOneDayRangeAwayAndTheTargetTwiceAsFar() {
     List<Candle> candles = quiet();
     candles.add(candle(candles.size(), 100, 105, 95, 100));
     BigDecimal range = MultiDayRule.dayRange(candles, SETTINGS);
     assertThat(range).isEqualByComparingTo("10");
 
     TradeLevels buy = levels(Direction.LONG, range);
-    assertThat(buy.stop()).isEqualByComparingTo("86");
-    assertThat(buy.target1()).isEqualByComparingTo("116");
-    assertThat(buy.target3()).isEqualByComparingTo("116");
-    assertThat(buy.rewardToRisk()).isEqualByComparingTo("0.5");
+    assertThat(buy.stop()).isEqualByComparingTo("96");
+    assertThat(buy.target1()).isEqualByComparingTo("126");
+    assertThat(buy.target3()).isEqualByComparingTo("126");
+    assertThat(buy.rewardToRisk()).isEqualByComparingTo("2");
 
     TradeLevels sell = levels(Direction.SHORT, range);
-    assertThat(sell.stop()).isEqualByComparingTo("126");
-    assertThat(sell.target3()).isEqualByComparingTo("96");
+    assertThat(sell.stop()).isEqualByComparingTo("116");
+    assertThat(sell.target3()).isEqualByComparingTo("86");
   }
 
   @Test
   void roundsDistancesToTheTick() {
     TradeLevels levels = levels(Direction.LONG, new BigDecimal("10.1234"));
-    assertThat(levels.stop()).isEqualByComparingTo("86"); // 20.2468 to the nearest 0.5 is 20.
+    assertThat(levels.stop()).isEqualByComparingTo("96"); // 10.1234 to the nearest 0.5 is 10.
   }
 
   /** The breakout of one more candle after the quiet ones. */

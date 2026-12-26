@@ -1,6 +1,6 @@
 # ADR-0130: Multi-day breakouts on the testnet, one at a time
 
-**Status:** Accepted (2026-12-24)
+**Status:** Accepted (2026-12-24); the rule's numbers and "one at a time" are changed by ADR-0145
 
 ## Context
 The goal is 70 to 80% winning trades. A study on 2026-12-24 measured where the autopilot stands:

@@ -40,7 +40,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 /**
- * Watches for multi-day breakouts and sends them on as signals (ADR-0130).
+ * Watches for multi-day breakouts and sends them on as signals (ADR-0130, ADR-0145).
  *
  * <p>Each closed 1 hour candle is checked against the rule. A breakout becomes a stored decision
  * and a {@link SignalCreatedEvent}, so it goes through the same door as the AI's trades: the
@@ -161,7 +161,7 @@ public class MultiDayBreakouts {
         .map(symbol -> {
           Optional<MultiDayRule.Range> range =
               MultiDayRule.range(
-                  candles.findLatest(symbol, FRAME, now, settings.lookbackHours()), settings);
+                  candles.findLatest(symbol, FRAME, now, settings.candlesForRange()), settings);
           return new Market(
               symbol,
               range.map(MultiDayRule.Range::high).orElse(null),
@@ -206,7 +206,7 @@ public class MultiDayBreakouts {
     }
     Optional<Direction> direction = MultiDayRule.breakout(history, settings);
     if (direction.isEmpty()) {
-      note(symbol, "The price is inside its 5-day range.");
+      note(symbol, "Still waiting for one of these prices.");
       return;
     }
     Optional<String> blocker = blocker(newest);
@@ -296,8 +296,12 @@ public class MultiDayBreakouts {
     }
     String edge = direction == Direction.LONG ? "high" : "low";
     String reason =
-        "The price closed beyond its 5-day %s. The plan is to ride that move, with the stop %s times a usual day's range away."
-            .formatted(edge, settings.stopRanges().stripTrailingZeros().toPlainString());
+        "The price closed beyond its 5-day %s, in the direction of its %d-day trend. The plan is to ride that move, with the stop %s times a usual day's range away and the target %s times as far as the stop."
+            .formatted(
+                edge,
+                settings.trendDays(),
+                settings.stopRanges().stripTrailingZeros().toPlainString(),
+                settings.targetShare().stripTrailingZeros().toPlainString());
     SetupJudgement judgement =
         new SetupJudgement(
             true,
