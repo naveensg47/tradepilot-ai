@@ -151,7 +151,7 @@ class TradeManagerQuietMarketsTest {
             null,
             new BigDecimal("4000"),
             new BigDecimal("4005"),
-            true));
+            ExitPlan.MULTI_DAY));
     lastHour();
     manager.onSignalCreated(shortSignal(TradingStyle.SWING));
     price("3997");

@@ -26,6 +26,8 @@ public enum SetupType {
    * An hourly close beyond the 5-day high or low, joined by a fixed rule, not the AI (ADR-0130).
    */
   MULTI_DAY_BREAKOUT,
+  /** A turn back into a sideways range, traded by a fixed rule on trial, not the AI (ADR-0146). */
+  RANGE_TRIAL,
   /** No setup. */
   NONE;
 
@@ -33,9 +35,9 @@ public enum SetupType {
    * Whether a fixed rule makes these trades without asking the AI, so they say nothing about how
    * good the AI's calls are.
    *
-   * @return {@code true} for {@link #MULTI_DAY_BREAKOUT}
+   * @return {@code true} for {@link #MULTI_DAY_BREAKOUT} and {@link #RANGE_TRIAL}
    */
   public boolean byFixedRule() {
-    return this == MULTI_DAY_BREAKOUT;
+    return this == MULTI_DAY_BREAKOUT || this == RANGE_TRIAL;
   }
 }

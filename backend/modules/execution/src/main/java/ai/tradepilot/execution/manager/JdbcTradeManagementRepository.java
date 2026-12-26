@@ -112,8 +112,17 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
                 rs.getObject("time_stop_bars", Integer.class),
                 rs.getBigDecimal("entry_price"),
                 rs.getBigDecimal("target2_price"),
-                SetupType.valueOf(rs.getString("setup_type")) == SetupType.MULTI_DAY_BREAKOUT))
+                fixedRulePlan(SetupType.valueOf(rs.getString("setup_type")))))
         .optional();
+  }
+
+  /** The exit plan of a fixed rule's trade, or {@code null} when no fixed rule made it. */
+  private static ExitPlan fixedRulePlan(SetupType type) {
+    return switch (type) {
+      case MULTI_DAY_BREAKOUT -> ExitPlan.MULTI_DAY;
+      case RANGE_TRIAL -> ExitPlan.RANGE_TRIAL;
+      default -> null;
+    };
   }
 
   /** Maps one row. */

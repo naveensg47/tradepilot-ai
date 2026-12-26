@@ -115,7 +115,7 @@ class MultiDayBreakoutsIT {
     StrategyBasis basis = strategies.byDecision(List.of(signal.id())).get(signal.id());
     assertThat(basis.line()).isEqualTo("5-day breakout (Fixed rule, not the AI)");
     PlanSeed seed = plans.seed(signal.id()).orElseThrow();
-    assertThat(seed.multiDay()).isTrue();
+    assertThat(seed.fixedRulePlan()).isEqualTo(ExitPlan.MULTI_DAY);
 
     long trade = trade(signal.id());
     assertThat(repository.marketTaken(SYMBOL)).isTrue();

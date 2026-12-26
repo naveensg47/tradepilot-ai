@@ -1,5 +1,7 @@
 package ai.tradepilot.execution.manager;
 
+import java.time.Duration;
+
 /**
  * Which exit rules the manager follows for a trade (ADR-0026, ADR-0031).
  *
@@ -20,7 +22,16 @@ public enum ExitPlan {
    * As {@link #FIXED}, without a time limit, and held over the weekend: a multi-day breakout was
    * tested that way and its stop is far away (ADR-0130).
    */
-  MULTI_DAY;
+  MULTI_DAY,
+  /**
+   * As {@link #FIXED}, and always closed after {@link #RANGE_TRIAL_LIMIT}, also while time stops
+   * are off (ADR-0116): the sideways trial was tested that way, and it must not hold a market that
+   * another strategy may want (ADR-0146).
+   */
+  RANGE_TRIAL;
+
+  /** Longest a sideways trial trade runs. */
+  static final Duration RANGE_TRIAL_LIMIT = Duration.ofHours(24);
 
   /** Returns {@code true} when the stop and target stay as placed, apart from break-even. */
   public boolean fixed() {

@@ -175,6 +175,34 @@ class BracketOrderPlacerTest {
         .contains("25 contracts instead of the usual 50, because a safety mode is on");
   }
 
+  /** ADR-0146: a strategy on trial trades one contract, and its risk is that contract's. */
+  @Test
+  void theSidewaysTrialSendsOneContract() {
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
+
+    ManagedTrade trade =
+        placer.place(longSignal(SetupType.RANGE_TRIAL), 41, USER, bd("0.5"), FIVE).get();
+
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange).placeOrder(sent.capture());
+    assertThat(sent.getValue().size()).isEqualTo(1);
+    assertThat(trade.contracts()).isEqualTo(1);
+    assertThat(trade.riskAmount()).isEqualByComparingTo("1");
+    assertThat(trades.events.getFirst().detail()).contains("this strategy is on trial");
+  }
+
+  /** ADR-0146: "smallest" never means more than the risk limits allow. */
+  @Test
+  void theSidewaysTrialIsRefusedWhenOneContractRisksTooMuch() {
+    when(exchange.getBalance("USD")).thenReturn(new BigDecimal("100"));
+
+    ManagedTrade trade =
+        placer.place(longSignal(SetupType.RANGE_TRIAL), 41, USER, bd("0.5"), FIVE).get();
+
+    assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
+    verify(exchange, never()).placeOrder(any());
+  }
+
   /** IR-14: a fence that blocks rejects the trade with its reason and sends nothing. */
   @Test
   void theFinalFenceBlocksAStaleApproval() {
@@ -495,6 +523,11 @@ class BracketOrderPlacerTest {
 
   /** A long BTC plan: entry 96,000, stop 95,000 (1R = 1,000), target 99,000 (3R). */
   static Decision longSignal() {
+    return longSignal(SetupType.TREND_PULLBACK);
+  }
+
+  /** The same signal of another kind of setup. */
+  static Decision longSignal(SetupType setup) {
     TradeLevels levels =
         new TradeLevels(
             new BigDecimal("96000"),
@@ -508,7 +541,7 @@ class BracketOrderPlacerTest {
     TradeSignal signal =
         new TradeSignal(
             Direction.LONG,
-            SetupType.TREND_PULLBACK,
+            setup,
             4,
             levels,
             null,
