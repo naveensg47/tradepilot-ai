@@ -31,9 +31,8 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0137 |
-| ADR | 0136 |
-| Flyway migration | V74 |
+| ADR | 0139 |
+| Flyway migration | V76 |
 
 _Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
@@ -47,21 +46,16 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-7ox2nn · Scalp, intraday and swing strategy per market, beside the AI · ADR-0136, no migration (0135 and V73 are PR #273) · open (PR #275).
-Claude · claude/project-thread-a93av1 · AI Insights stops listing closed-market candles, one note instead · ADR-0119 amendment 1, no migration · open (PR #274).
-Claude · claude/project-thread-7nlqln · Second look before entering a waiting trade · ADR-0134, V72 (0133 is PR #271, keep the Mac awake) · open (PR #272).
-Claude · claude/project-thread-k6q3wb · Keep the Mac awake while the autopilot is on, and say when it slept · ADR-0133, no migration (0134 and V72 are left for the re-check before entering) · open (PR #271).
-Claude · claude/project-thread-ng7tfz · A live dollar price for the AI (the dollar trigger was tested and not built) · ADR-0131, no migration, V72 is free again · open (PR #270).
-Claude · claude/project-thread-mwwlqx · Trading moods: Calm, Balanced, Bold · ADR-0132, no migration (0129 is PR #267, 0130 and V71 are PR #268, 0131 and V72 are left for the dollar move trigger) · open (PR #269).
-Claude · claude/project-thread-2jv6pu · The strategy behind every trade, on every screen and in Telegram · ADR-0129, no migration · open (PR #267).
+Claude · claude/project-thread-c6hvyz · Test the AI on past markets · ADR-0137, V74 (0138 and V75 are PR #276, merge this one first) · open (PR #NNN).
 
-Claude · claude/project-thread-4c1dw2 · Multi-day breakouts on testnet · ADR-0130, V71 · builds on PR #267, merge that first · open (PR #268).
-Claude · claude/project-thread-88ocme · Learn from every closed trade · ADR-0135, V73 · open (PR #273).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-26 | Claude | Scalp, intraday and swing strategy per market, beside the AI (ADR-0136) | #275 |
+| 2026-12-26 | Claude | AI Insights stops listing closed-market candles (ADR-0119 amendment 1) | #274 |
+| 2026-12-26 | Claude | Learn from every closed trade (ADR-0135, V73) | #273 |
 | 2026-12-25 | Claude | Second look before entering a waiting trade (ADR-0134, V72) | #272 |
 | 2026-12-25 | Claude | Keep the Mac awake while the autopilot is on (ADR-0133) | #271 |
 | 2026-12-25 | Claude | A live dollar price for the AI (ADR-0131) | #270 |
