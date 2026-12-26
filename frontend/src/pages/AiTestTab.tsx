@@ -242,8 +242,9 @@ function RunningTest({ test }: { test: AiTest }) {
       </div>
       <p className="text-sm text-slate-300">{test.note ?? 'Working…'}</p>
       <p className="text-xs text-slate-400">
-        {usd(test.spentUsd)} used or set aside of about {usd(test.estimatedUsd)}, never more than{' '}
-        {usd(test.maxUsd)}. You can leave this page; it goes on by itself.
+        Expected to cost about {usd(test.estimatedUsd)}, never more than {usd(test.maxUsd)}.{' '}
+        {usd(test.spentUsd)} is used or held back until the answers are in; what is not needed is
+        given back. You can leave this page; it goes on by itself.
       </p>
       {stop.error && (
         <p role="alert" className="text-sm text-rose-300">

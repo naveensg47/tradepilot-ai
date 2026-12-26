@@ -112,7 +112,7 @@ describe('AiTestTab (ADR-0137)', () => {
     const stop = vi.spyOn(api, 'stopAiTest').mockResolvedValue({ ...RUNNING, active: false })
     show(OPTIONS, [RUNNING])
     expect(await screen.findByText('30 of 100 answers in')).toBeInTheDocument()
-    expect(screen.getByText(/\$1\.20 used or set aside/)).toBeInTheDocument()
+    expect(screen.getByText(/\$1\.20 is used or held back/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Start/ })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Stop the test' }))
     expect(stop).toHaveBeenCalledWith(7)
