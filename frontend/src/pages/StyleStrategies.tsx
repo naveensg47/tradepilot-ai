@@ -127,8 +127,9 @@ export function StyleStrategies({ style }: { style: TradingStyle }) {
         />
       )}
       <p className="max-w-3xl text-xs text-slate-400">
-        Strategies trade beside the AI, which must agree before each trade. Each market runs one
-        trade at a time, so an open trade holds back the others there.
+        On the testnet, strategies trade without asking the AI. With the real account the AI must
+        agree before each trade. Each market runs one trade at a time, so an open trade holds back
+        the others there.
       </p>
     </div>
   )
