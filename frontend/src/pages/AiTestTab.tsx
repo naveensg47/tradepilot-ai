@@ -228,9 +228,9 @@ function StartVetoTest({ options }: { options: AiTestOptions }) {
       <div>
         <h2 className="text-lg font-semibold">Does the AI turn down the right strategy trades?</h2>
         <p className="mt-1 max-w-3xl text-sm text-slate-300">
-          In live trading a strategy only trades when the AI agrees. This asks the AI about past
-          trades of your strategies and of others your searches found, and compares the ones it
-          agrees with to the ones it turns down.
+          With the real account a strategy only trades when the AI agrees. On the testnet it trades
+          without asking. This asks the AI about past trades of your strategies and of others your
+          searches found, and compares the ones it agrees with to the ones it turns down.
         </p>
       </div>
       <div role="group" aria-label="Past trades" className="flex flex-wrap items-center gap-2">

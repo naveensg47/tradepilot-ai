@@ -206,6 +206,11 @@ tradepilot:
       adx-range: 20
       chaotic-atr-percentile: 95
   signal:
+    # Adopted strategies trade on the testnet without the AI's yes (ADR-0143): in the test of
+    # 2026-12-26 it turned down 176 of 200 trades that did about as well as those it agreed with.
+    # With the real account it must always agree. true = ask it on the testnet too.
+    adopted:
+      ai-must-agree-on-testnet: ${TRADEPILOT_STRATEGIES_NEED_AI:false}
     min-conviction: 3
     min-reward-to-risk: 1.5
     # Size shown on each signal until accounts trade with their own equity (Phase 2b/2c).

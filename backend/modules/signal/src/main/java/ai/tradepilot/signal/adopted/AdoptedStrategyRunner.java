@@ -21,6 +21,7 @@ import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.common.strategy.AdoptedStrategies;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.common.strategy.PlaybookRegime;
@@ -86,8 +87,9 @@ import org.springframework.stereotype.Service;
  *   <li>The strategy's entry rule, the same code the strategy search tested, runs on the closed
  *       candle. No signal: nothing is stored, only {@link #checks() what was seen} is remembered.
  *   <li>A signal is always stored, taken or not, so the trader sees what became of it. It is not
- *       taken when another trade already runs on the market (one trade per market) or the AI, asked
- *       once, disagrees with the direction.
+ *       taken when another trade already runs on the market (one trade per market). With the real
+ *       account the AI is asked once and must agree; on the testnet it is not asked, because a test
+ *       found no sign that its veto keeps the better trades (ADR-0143).
  *   <li>A taken signal goes through the same door as every other trade: the discipline gate, sizing
  *       from the wallet and the kill switch. It exits as it was tested (ADR-0031).
  * </ol>
@@ -124,6 +126,8 @@ public class AdoptedStrategyRunner {
   private final MarketHours marketHours;
   private final EntryFilters filters;
   private final OrderFlowCheck flow;
+  private final AdoptedStrategySettings approval;
+  private final ExchangeGateway exchange;
   private final Clock clock;
 
   /** The newest check of each slot since the app started, for the Strategies page. */
@@ -148,6 +152,8 @@ public class AdoptedStrategyRunner {
    * @param marketHours when a market's trading pauses
    * @param filters busy hours and the big-picture check, when switched on for a style
    * @param flow the buyers vs sellers check
+   * @param approval whether the AI must agree on the testnet too
+   * @param exchange tells the testnet from the real account
    * @param clock time source
    */
   public AdoptedStrategyRunner(
@@ -169,6 +175,8 @@ public class AdoptedStrategyRunner {
       MarketHours marketHours,
       EntryFilters filters,
       OrderFlowCheck flow,
+      AdoptedStrategySettings approval,
+      ExchangeGateway exchange,
       Clock clock) {
     this.adopted = adopted;
     this.trades = trades;
@@ -188,6 +196,8 @@ public class AdoptedStrategyRunner {
     this.marketHours = marketHours;
     this.filters = filters;
     this.flow = flow;
+    this.approval = approval;
+    this.exchange = exchange;
     this.clock = clock;
   }
 
@@ -382,11 +392,20 @@ public class AdoptedStrategyRunner {
         instanceof Evaluation.Rejected r) {
       return skip(fired, bigPicture, r.reason(), fired.words() + ". " + r.detail());
     }
-    return ask(fired, bigPicture, instrument, profile);
+    return decide(fired, bigPicture, instrument, profile);
   }
 
-  /** Asks the AI whether it agrees, and stores and sends the trade when it does. */
-  private Decision ask(
+  /** Whether a signal needs the AI's yes: always with real money, on the testnet by choice. */
+  private boolean aiMustAgree() {
+    return approval.aiMustAgreeOnTestnet() || !exchange.isTestnet();
+  }
+
+  /**
+   * Applies the last checks, with the AI's verdict where it is needed, and stores and sends the
+   * trade when they pass. What the AI would have been asked is kept either way, so its opinion on
+   * these trades, news and order book included, can be tested later.
+   */
+  private Decision decide(
       Fired fired, BigPicture bigPicture, Instrument instrument, StyleProfile profile) {
     Reading reading = fired.reading();
     Candle closed = reading.closed();
@@ -394,7 +413,9 @@ public class AdoptedStrategyRunner {
     DerivativesStats derivatives = context.derivatives(symbol).orElse(null);
     MarketNews news = context.news(symbol);
     SetupRequest question = request(fired, instrument, derivatives, news);
-    JudgeResult answer = judge.judge(question);
+    boolean asked = aiMustAgree();
+    JudgeResult answer =
+        asked ? judge.judge(question) : new JudgeResult.Judged(notAsked(fired, profile), null);
     Outcome outcome =
         switch (answer) {
           case JudgeResult.Unavailable u ->
@@ -427,7 +448,7 @@ public class AdoptedStrategyRunner {
                         j.call());
               };
         };
-    Decision stored = record(decision(fired, bigPicture, derivatives, outcome, true));
+    Decision stored = record(decision(fired, bigPicture, derivatives, outcome, asked));
     if (news.hasAny()) {
       decisions.attachNews(stored.id(), news);
     }
@@ -631,6 +652,23 @@ public class AdoptedStrategyRunner {
         StrategyCandidate.reason(fired.strategy(), fired.direction()),
         List.of(),
         null);
+  }
+
+  /**
+   * The verdict stored when the AI is not needed. It has the style's minimum conviction, so the
+   * trade gets no extra size for an opinion nobody gave.
+   */
+  private static SetupJudgement notAsked(Fired fired, StyleProfile profile) {
+    String reason = StrategyCandidate.reason(fired.strategy(), fired.direction());
+    return new SetupJudgement(
+        true,
+        fired.direction(),
+        SetupEvaluator.setupTypeOf(fired.strategy().family()),
+        profile.minConviction(),
+        "The price reaching the stop before the target",
+        "Your strategy's own signal, the AI was not asked. " + reason,
+        List.of(),
+        fired.words() + ".");
   }
 
   /** {@code true} when a direction follows the trend label (a long in an uptrend). */
