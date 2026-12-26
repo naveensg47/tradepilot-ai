@@ -773,6 +773,17 @@ tradepilot:
     # Stop 1 average day range away, target twice as far.
     stop-ranges: 1
     target-share: 2
+  # Sideways trial (ADR-0146): a fixed rule on 15 minute candles that trades back into a sideways
+  # range, without the AI. Testnet only and always one contract. On past prices it only about broke
+  # even, so it is a trial: it parks itself after losing park-at-r times what a trade risks, and the
+  # trader decides after review-after closed trades. The switch on the Trades page overrides "enabled".
+  range-trial:
+    enabled: ${TRADEPILOT_RANGE_TRIAL_ENABLED:true}
+    symbols: [BTCUSD, XAUTUSD]
+    # 1 always leaves the other market free for the other strategies.
+    max-open: 1
+    park-at-r: 3
+    review-after: 10
   # Replay any past day on the chart (ADR-0066): days run midnight to midnight in this zone; the
   # first replay of a day fetches its real-market 1-minute candles (as the map replay does).
   day-replay:
