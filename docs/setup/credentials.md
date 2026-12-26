@@ -150,7 +150,7 @@ paid API key from the **Claude Console**, which is separate from a claude.ai sub
 
 **What it costs (default settings):** about 5 cents for an ordinary market read with Claude Opus 5.5
 and more for one by the stronger model at key moments. A full day with the computer awake costs
-about 9 to 11 USD without a cap; the app stops at 10 USD a day and spaces its reads out to last
+about 9 to 11 USD without a cap; the app stops at 5 USD a day and spaces its reads out to last
 until 00:00 UTC (ADR-0128). For another limit put `TRADEPILOT_AI_DOLLARS_PER_DAY=8` (or any number)
 in the root `.env` and restart. Check usage under Console › Usage.
 

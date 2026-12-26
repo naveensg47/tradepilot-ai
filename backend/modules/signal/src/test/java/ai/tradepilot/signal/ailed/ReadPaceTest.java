@@ -39,6 +39,8 @@ class ReadPaceTest {
   void theOldFiveDollarsNowReachTheEndOfTheDay() {
     // Reads only, at the real cost per read, with $4.50 to spend.
     assertThat(lastReadHour(new BigDecimal("4.50"))).isEqualTo(23);
+    // The same day when the stronger model has used its $1.
+    assertThat(lastReadHour(new BigDecimal("3.50"))).isEqualTo(23);
   }
 
   @Test

@@ -168,8 +168,9 @@ tradepilot:
       timeout: 90s
       # Cost guard (ADR-0025): at most this many US dollars of Claude per UTC day, priced from the
       # tokens on each answer. Prices are claude-opus-5-5's; change them with the model.
-      # $10 since ADR-0128 (Naveen, 2026-12-23: raise it if needed): a full day costs $9-11.
-      max-dollars-per-day: ${TRADEPILOT_AI_DOLLARS_PER_DAY:10}
+      # $5 while the app is still being tested (Naveen, 2026-12-26; $10 before). A full day at full
+      # speed costs $9-11, so the reads come further apart to last all day (ADR-0128, amendment 1).
+      max-dollars-per-day: ${TRADEPILOT_AI_DOLLARS_PER_DAY:5}
       input-dollars-per-million: 4
       output-dollars-per-million: 20
       estimated-dollars-per-call: 0.05
@@ -187,7 +188,7 @@ tradepilot:
         strong-read-multiple: 0.025
       # Stronger model for key moments (ADR-0045): a read within 30 minutes of a high-impact news
       # event, on a breakout setup or after a candle 1.5 average ranges tall goes to this model.
-      # It may use at most 20% ($2) of the daily dollar cap; routine reads stay on the model above.
+      # It may use at most 20% ($1) of the daily dollar cap; routine reads stay on the model above.
       # Prices are claude-fable-5-2's; change them with the model.
       strong:
         enabled: true
