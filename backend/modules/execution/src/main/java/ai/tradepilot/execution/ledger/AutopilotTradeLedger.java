@@ -5,6 +5,7 @@ import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.execution.autopilot.WalletEquity;
 import ai.tradepilot.execution.precheck.PaperTradeLedger;
 import ai.tradepilot.risk.discipline.TradeLedger;
+import ai.tradepilot.risk.results.TradeResult;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -99,6 +100,12 @@ public class AutopilotTradeLedger implements TradeLedger {
   @Override
   public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
     return current(userId).closedPnlsSince(userId, since);
+  }
+
+  /** {@inheritDoc} The current mode's trades only (IR-17). */
+  @Override
+  public List<TradeResult> recentResults(UUID userId, String symbol, int limit) {
+    return current(userId).recentResults(userId, symbol, limit);
   }
 
   /** The ledger of the account's current mode. */
