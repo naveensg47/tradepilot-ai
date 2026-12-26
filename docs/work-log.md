@@ -46,7 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-w67onm · Half size for markets and trade types that lost lately · ADR-0138, V75 (0137 and V74 are left for the check of the AI's predictions on past markets) · open (PR #TBD).
+Claude · claude/project-thread-w67onm · Half size for markets and trade types that lost lately · ADR-0138, V75 (0137 and V74 are left for the check of the AI's predictions on past markets) · open (PR #276).
 
 ## Done (newest first)
 
