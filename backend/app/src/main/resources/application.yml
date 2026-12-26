@@ -211,6 +211,13 @@ tradepilot:
     # With the real account it must always agree. true = ask it on the testnet too.
     adopted:
       ai-must-agree-on-testnet: ${TRADEPILOT_STRATEGIES_NEED_AI:false}
+    # Strategies lead (ADR-0144): on the testnet, where an adopted strategy is in use, the AI looks
+    # for its own trades this many times less often (gold hourly instead of every 15 minutes, Bitcoin
+    # every 4 hours) and a tall candle alone does not start a read. In the tests of 2026-12-26 its own
+    # trades lost about 0.2 times the amount risked. false = the usual pace everywhere.
+    strategies-lead:
+      enabled: ${TRADEPILOT_STRATEGIES_LEAD:true}
+      slower: 4
     min-conviction: 3
     min-reward-to-risk: 1.5
     # Size shown on each signal until accounts trade with their own equity (Phase 2b/2c).

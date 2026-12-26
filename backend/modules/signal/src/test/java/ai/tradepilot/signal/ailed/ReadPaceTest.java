@@ -59,6 +59,16 @@ class ReadPaceTest {
     assertThat(lastHour).isPositive();
   }
 
+  @Test
+  void whereStrategiesLeadTheDayNeedsAboutAQuarterOfTheReads() {
+    ReadPace led = new ReadPace(live(), java.util.Set.copyOf(BOTH), 4);
+    BigDecimal one = BigDecimal.ONE;
+
+    assertThat(pace.costOfRest(BOTH, MIDNIGHT, ReadPace.Pace.FULL, one).intValue()).isEqualTo(133);
+    assertThat(led.costOfRest(BOTH, MIDNIGHT, ReadPace.Pace.FULL, one).intValue())
+        .isBetween(28, 38);
+  }
+
   /** The UTC hour of the day's last read when only scheduled reads spend money. */
   private int lastReadHour(BigDecimal dollars) {
     BigDecimal left = dollars;

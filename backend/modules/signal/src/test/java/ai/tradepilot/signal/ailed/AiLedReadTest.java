@@ -1,6 +1,7 @@
 package ai.tradepilot.signal.ailed;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -57,6 +58,25 @@ class AiLedReadTest {
     assertThat(read.notNow("XAUTUSD", QUIET, 13, 8))
         .as("a 13-point candle on an 8-point day")
         .isEmpty();
+  }
+
+  @Test
+  void whereStrategiesLeadItReadsLessOftenAndABigCandleIsNotEnough() {
+    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("1"));
+    java.math.BigDecimal usual = read.costOfRestToday(QUIET, (s, t) -> true);
+    StrategiesLead lead = mock(StrategiesLead.class);
+    when(lead.slower()).thenReturn(4);
+    when(lead.among(any())).thenReturn(java.util.Set.of("XAUTUSD"));
+    read.useStrategiesLead(lead);
+
+    // 20:30 is due at the usual 30 minutes, but not at two hours; 22:00 is.
+    assertThat(read.notNow("XAUTUSD", QUIET.plusSeconds(900)))
+        .get()
+        .asString()
+        .contains("every 120 minutes", "your strategies lead here");
+    assertThat(read.notNow("XAUTUSD", QUIET, 13, 8)).as("a big candle").isPresent();
+    assertThat(read.notNow("XAUTUSD", Instant.parse("2026-12-11T22:00:00Z"))).isEmpty();
+    assertThat(read.costOfRestToday(QUIET, (s, t) -> true)).isLessThan(usual);
   }
 
   @Test

@@ -18,6 +18,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
@@ -53,6 +54,7 @@ public class AiLedRead {
   private final ReadyTradeBook book;
   private final OpeningBell openingBell;
   private StopFloor stopFloor = StopFloor.NONE;
+  private StrategiesLead lead;
   private final AfterNews afterNews;
 
   /**
@@ -254,7 +256,8 @@ public class AiLedRead {
    * AiLedSettings#bigCandleAtr()} average ranges tall, an opening-bell breakout or fake-out
    * (ADR-0074) or an after-the-news follow-through or reversal (ADR-0078); always within the budget
    * share. When the money left cannot keep that pace up until the budget day ends, the reads come
-   * further apart instead of stopping (ADR-0128, {@link ReadPace}).
+   * further apart instead of stopping (ADR-0128, {@link ReadPace}). Where adopted strategies lead,
+   * the reads are rarer and a tall candle alone does not start one (ADR-0144).
    *
    * @param symbol instrument symbol
    * @param closeTime close time of the candle that just closed
@@ -269,7 +272,11 @@ public class AiLedRead {
     boolean bell =
         (openingBell != null && openingBell.at(symbol, closeTime).isPresent())
             || (afterNews != null && afterNews.at(symbol, closeTime).isPresent());
-    boolean bigCandle = bell || (atr > 0 && candleRange >= settings.bigCandleAtr() * atr);
+    List<String> scheduled = settings.symbols().isEmpty() ? List.of(symbol) : settings.symbols();
+    Set<String> led = led(scheduled);
+    ReadPace schedule = pace(led);
+    boolean bigCandle =
+        bell || (!led.contains(symbol) && atr > 0 && candleRange >= settings.bigCandleAtr() * atr);
     AiBudgetStatus status = budget.get();
     Pace pace = Pace.FULL;
     if (status != null
@@ -289,7 +296,6 @@ public class AiLedRead {
             "the AI's own reads used their share of today's AI budget; code setups are still"
                 + " judged");
       }
-      List<String> scheduled = settings.symbols().isEmpty() ? List.of(symbol) : settings.symbols();
       pace = schedule.affordable(scheduled, closeTime, left, status.readCost());
       logChange(pace, status);
       if (bigCandle
@@ -304,10 +310,11 @@ public class AiLedRead {
     }
     if (!bigCandle && !schedule.due(symbol, closeTime, pace)) {
       return Optional.of(
-          "the AI reads the market itself every %d minutes%s%s"
+          "the AI reads the market itself every %d minutes%s%s%s"
               .formatted(
                   schedule.step(symbol, closeTime, pace).toMinutes(),
                   inFastWindow(closeTime) ? " in the market opens" : "",
+                  led.contains(symbol) ? ", because your strategies lead here" : "",
                   pace == Pace.FULL ? "" : " for now, so today's AI budget lasts"));
     }
     if (bigCandle && !bell) {
@@ -318,6 +325,16 @@ public class AiLedRead {
           points(candleRange / atr));
     }
     return Optional.empty();
+  }
+
+  /** The markets where adopted strategies lead, or none. */
+  private Set<String> led(List<String> symbols) {
+    return lead == null ? Set.of() : lead.among(symbols);
+  }
+
+  /** The schedule with the markets strategies lead read less often (ADR-0144). */
+  private ReadPace pace(Set<String> led) {
+    return led.isEmpty() ? schedule : new ReadPace(settings, led, lead.slower());
   }
 
   /** Logs once each time the reads slow down or speed up again. */
@@ -362,7 +379,8 @@ public class AiLedRead {
     // The next close can already be tomorrow's first; then nothing is left of today.
     long day = 86_400;
     return Math.floorDiv(next.getEpochSecond(), day) == Math.floorDiv(now.getEpochSecond(), day)
-        ? schedule.costOfRest(settings.symbols(), next, Pace.FULL, status.readCost(), open)
+        ? pace(led(settings.symbols()))
+            .costOfRest(settings.symbols(), next, Pace.FULL, status.readCost(), open)
         : BigDecimal.ZERO;
   }
 
@@ -489,6 +507,16 @@ public class AiLedRead {
   @Autowired(required = false)
   public void useStopFloor(StopFloor floor) {
     this.stopFloor = floor == null ? StopFloor.NONE : floor;
+  }
+
+  /**
+   * Lets the AI look for its own trades less often where adopted strategies lead (ADR-0144).
+   *
+   * @param strategies tells which markets those are
+   */
+  @Autowired(required = false)
+  public void useStrategiesLead(StrategiesLead strategies) {
+    this.lead = strategies;
   }
 
   /** The opening-bell and after-the-news blocks, when this close made one. */
