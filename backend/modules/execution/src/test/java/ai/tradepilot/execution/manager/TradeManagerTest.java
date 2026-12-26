@@ -430,6 +430,30 @@ class TradeManagerTest {
     verify(exchange).placeOrder(argThat(o -> o.size() == 4 && o.reduceOnly()));
   }
 
+  /** ADR-0146: time stops are off here, and the sideways trial still ends after a day. */
+  @Test
+  void aSidewaysTrialTradeIsLeftAloneAndClosedAfterADay() {
+    BigDecimal target = new BigDecimal("98000");
+    plans.seeds.put(
+        9L,
+        new PlanSeed(Timeframe.M15, target, null, null, null, null, target, ExitPlan.RANGE_TRIAL));
+    ManagedTrade t = save(1);
+    price("97900");
+    manager.manageAll();
+
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.plan()).isEqualTo(ExitPlan.RANGE_TRIAL);
+    assertThat(m.timeStopAt()).isEqualTo(OPENED.plus(Duration.ofHours(24)));
+    verify(exchange, never()).placeOrder(any());
+    verify(exchange, never()).editStopPrice(any(), anyLong(), any());
+
+    clock.set(OPENED.plus(Duration.ofHours(24)));
+    when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 1, "97900"));
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.TIME_STOP);
+  }
+
   @Test
   void anAdoptedStrategyMovesItsStopToTheExactEntryAtItsTrigger() {
     // Break-even at 1R: entry 96,000, stop 95,000, so the trigger is 97,000.

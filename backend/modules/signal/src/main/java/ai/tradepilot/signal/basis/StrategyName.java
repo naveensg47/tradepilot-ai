@@ -66,6 +66,11 @@ public record StrategyName(String name, String meaning) {
               "5-day breakout",
               "Price closes beyond its 5-day high or low with the bigger trend, and the move is"
                   + " ridden for a few days.");
+      case RANGE_TRIAL ->
+          new StrategyName(
+              "Sideways trial",
+              "The market moves sideways, price stretches toward the edge of its 4-day range, and"
+                  + " the trade aims back across it. On trial with the smallest size.");
       case NONE -> null;
     };
   }

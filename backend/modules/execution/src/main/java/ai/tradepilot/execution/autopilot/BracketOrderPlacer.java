@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.autopilot;
 
+import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
@@ -340,7 +341,14 @@ public class BracketOrderPlacer {
                       : "real-market candles"),
           now);
     }
-    return Optional.of(send(saved.get(), usualRiskPct, cutWhy, maxLeverage, fence));
+    return Optional.of(
+        send(
+            saved.get(),
+            usualRiskPct,
+            cutWhy,
+            maxLeverage,
+            fence,
+            signal.setupType() == SetupType.RANGE_TRIAL));
   }
 
   /**
@@ -408,13 +416,19 @@ public class BracketOrderPlacer {
    */
   record Alignment(BigDecimal shift, String problem, boolean fromLivePrice) {}
 
-  /** Runs the last checks, sizes and sends the order, and records the outcome. */
+  /**
+   * Runs the last checks, sizes and sends the order, and records the outcome.
+   *
+   * @param smallest {@code true} for a strategy on trial (ADR-0146): when the risk allows a trade
+   *     at all, it is one contract
+   */
   private ManagedTrade send(
       ManagedTrade trade,
       BigDecimal usualRiskPct,
       String cutWhy,
       BigDecimal maxLeverage,
-      EntryFence fence) {
+      EntryFence fence,
+      boolean smallest) {
     Optional<String> blocker = lastCheck(trade);
     if (blocker.isEmpty()) {
       blocker = fenceBlocker(trade, fence);
@@ -448,8 +462,17 @@ public class BracketOrderPlacer {
             costPoints);
     PositionSize size = sized.traded();
     Instant now = clock.instant();
+    boolean shrunk = smallest && size.contracts() > 1;
     trade =
-        trade.sized(size.contracts(), instrument.contractValue(), size.riskAmount(), equity, now);
+        smallest && size.contracts() > 0
+            ? trade.sized(
+                1,
+                instrument.contractValue(),
+                oneContractRisk(trade, instrument.contractValue(), costPoints),
+                equity,
+                now)
+            : trade.sized(
+                size.contracts(), instrument.contractValue(), size.riskAmount(), equity, now);
     if (size.contracts() <= 0) {
       return reject(
           trade,
@@ -506,7 +529,9 @@ public class BracketOrderPlacer {
                     ? ", counting about %s points of fees and slippage"
                         .formatted(costPoints.setScale(2, RoundingMode.HALF_UP).toPlainString())
                     : "",
-                cutNote(sized, cutWhy),
+                shrunk
+                    ? ". Smallest size, because this strategy is on trial"
+                    : cutNote(sized, cutWhy),
                 judged
                     ? ". Stop and target are watched on the real market; Delta's own sit at %s and %s as a backstop."
                         .formatted(exchangeStop.toPlainString(), exchangeTarget.toPlainString())
@@ -536,6 +561,21 @@ public class BracketOrderPlacer {
       return unconfirmed;
     }
     return accepted(trade, order);
+  }
+
+  /**
+   * What one contract loses at the stop, costs included (ADR-0146). Kept to a hundredth of a cent:
+   * one gold contract risks a few cents, and the trial's results are measured against this.
+   */
+  private static BigDecimal oneContractRisk(
+      ManagedTrade trade, BigDecimal contractValue, BigDecimal costPoints) {
+    return trade
+        .plannedEntry()
+        .subtract(trade.stopPrice())
+        .abs()
+        .add(costPoints)
+        .multiply(contractValue)
+        .setScale(4, RoundingMode.HALF_UP);
   }
 
   /** Says in the trade's history why it is smaller than usual (ADR-0127, ADR-0138), or nothing. */
