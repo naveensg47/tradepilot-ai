@@ -1,0 +1,99 @@
+import type {
+  SearchResult,
+  StrategyLive,
+  StrategySearch,
+  TradingStyle,
+  Verdict,
+} from '../api/researchTypes'
+import { signedDollars } from './backtest'
+
+/** One place for a strategy: a market and a kind of trade (ADR-0136). */
+export interface Slot {
+  symbol: string
+  style: TradingStyle
+}
+
+/**
+ * The newest finished search that looked at a slot. The daily health check searches one slot at a
+ * time, so the newest search of all may not cover this one.
+ *
+ * @param searches searches, newest first
+ * @param slot market and kind of trade
+ */
+export function newestSearchFor(
+  searches: readonly StrategySearch[],
+  slot: Slot,
+): StrategySearch | null {
+  const covers = <T>(list: readonly T[] | null | undefined, value: T) =>
+    !list || list.length === 0 || list.includes(value)
+  return (
+    searches.find(
+      (s) =>
+        s.status === 'DONE' &&
+        covers(s.request.symbols, slot.symbol) &&
+        covers(s.request.styles, slot.style),
+    ) ?? null
+  )
+}
+
+/** What the newest search says about a slot. */
+export interface SlotAdvice {
+  /** Strategies that passed every check, or only looked promising. */
+  heldUp: number
+  promising: number
+  /** One plain sentence for the empty slot. */
+  text: string
+}
+
+/**
+ * What to tell the trader about an empty slot: how many strategies are worth a look, and to leave
+ * it empty when none is.
+ *
+ * @param result the newest search that covers the slot, or null when there is none
+ * @param slot market and kind of trade
+ */
+export function slotAdvice(result: SearchResult | null | undefined, slot: Slot): SlotAdvice {
+  if (!result) {
+    return { heldUp: 0, promising: 0, text: 'Not searched yet.' }
+  }
+  const verdicts: Verdict[] = [...result.candidates, ...(result.playbooks ?? [])]
+    .filter((c) => c.symbol === slot.symbol && c.style === slot.style)
+    .map((c) => c.verdict)
+  const heldUp = verdicts.filter((v) => v === 'HELD_UP').length
+  const promising = verdicts.filter((v) => v === 'PROMISING').length
+  if (heldUp > 0) {
+    return { heldUp, promising, text: `${heldUp} passed every check.` }
+  }
+  if (promising > 0) {
+    return {
+      heldUp,
+      promising,
+      text: `${promising} looked promising, but none passed every check. Leaving this empty is safer.`,
+    }
+  }
+  return {
+    heldUp,
+    promising,
+    text: 'None made money after costs on new data. Best left empty.',
+  }
+}
+
+/**
+ * What a slot's real trades came to, in one line, for example "4 trades, 3 won, +$6.40 after fees.
+ * 1 running now."
+ *
+ * @param rows live results of the slot's strategy, or of each part of its playbook
+ */
+export function liveLine(rows: readonly StrategyLive[]): string {
+  const sum = (pick: (r: StrategyLive) => number) => rows.reduce((n, r) => n + pick(r), 0)
+  const closed = sum((r) => r.closed)
+  const open = sum((r) => r.open)
+  const running = open > 0 ? ` ${open} running now.` : ''
+  if (closed === 0) {
+    return open > 0 ? `First trade running now.` : 'No trades yet.'
+  }
+  return (
+    `${closed} ${closed === 1 ? 'trade' : 'trades'}, ${sum((r) => r.wins)} won, ` +
+    `${signedDollars(sum((r) => r.pnl))} after fees.${running}`
+  )
+}

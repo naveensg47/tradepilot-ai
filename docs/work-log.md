@@ -31,6 +31,7 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
+| ADR | 0137 |
 | ADR | 0136 |
 | Flyway migration | V74 |
 
@@ -46,6 +47,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
+Claude · claude/project-thread-7ox2nn · Scalp, intraday and swing strategy per market, beside the AI · ADR-0136, no migration (0135 and V73 are PR #273) · open (PR #275).
 Claude · claude/project-thread-a93av1 · AI Insights stops listing closed-market candles, one note instead · ADR-0119 amendment 1, no migration · open (PR #274).
 Claude · claude/project-thread-7nlqln · Second look before entering a waiting trade · ADR-0134, V72 (0133 is PR #271, keep the Mac awake) · open (PR #272).
 Claude · claude/project-thread-k6q3wb · Keep the Mac awake while the autopilot is on, and say when it slept · ADR-0133, no migration (0134 and V72 are left for the re-check before entering) · open (PR #271).

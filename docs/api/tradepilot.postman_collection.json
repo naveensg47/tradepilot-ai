@@ -2568,6 +2568,26 @@
           }
         },
         {
+          "name": "What each strategy did live",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/adopted-strategies/live",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "adopted-strategies",
+                "live"
+              ]
+            },
+            "description": "ADR-0136. Newest check and real trades after fees, one row per strategy in use."
+          }
+        },
+        {
           "name": "Adopt a strategy",
           "request": {
             "method": "POST",

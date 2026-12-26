@@ -230,34 +230,6 @@ export function tradesPerWeek(trades: number, from: string, to: string): string 
   return formatNumber(trades / weeks, 1)
 }
 
-/**
- * Candidates grouped by instrument and then style, keeping their order.
- *
- * @param candidates search results, best first within each style
- */
-export function groupCandidates(
-  candidates: CandidateResult[],
-): Array<{ symbol: string; styles: Array<{ style: TradingStyle; items: CandidateResult[] }> }> {
-  const groups: Array<{
-    symbol: string
-    styles: Array<{ style: TradingStyle; items: CandidateResult[] }>
-  }> = []
-  for (const c of candidates) {
-    let g = groups.find((x) => x.symbol === c.symbol)
-    if (!g) {
-      g = { symbol: c.symbol, styles: [] }
-      groups.push(g)
-    }
-    let s = g.styles.find((x) => x.style === c.style)
-    if (!s) {
-      s = { style: c.style, items: [] }
-      g.styles.push(s)
-    }
-    s.items.push(c)
-  }
-  return groups
-}
-
 /** Market kinds in everyday words (ADR-0032). */
 export const MARKET_LABELS: Readonly<Record<RegimeSplit['market'], string>> = {
   TRENDING: 'Trending',
