@@ -105,7 +105,8 @@ class StrategyHealthServiceTest {
     assertThat(h.status()).isEqualTo(HealthStatus.BROKEN);
     assertThat(h.action()).isEqualTo(HealthAction.REPLACED);
     assertThat(h.searchId()).isEqualTo(77L);
-    assertThat(h.report().outcome()).startsWith("Replaced by TREND_DIP");
+    assertThat(h.report().outcome())
+        .startsWith("Replaced by Emerald Stork (shallow dip in a trend on 15m candles");
     verify(adoption, never()).retire(any(), anyLong(), any(), anyString());
     verify(adoption, never()).retire(any(), anyLong());
   }

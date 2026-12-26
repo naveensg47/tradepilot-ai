@@ -22,7 +22,9 @@ import ai.tradepilot.backtest.research.search.StrategySearchService;
 import ai.tradepilot.backtest.research.search.Verdict;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.StrategyNickname;
 import ai.tradepilot.risk.discipline.DisciplineSettings;
+import ai.tradepilot.signal.basis.StrategyName;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -30,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -280,7 +283,7 @@ public class StrategyHealthService {
                       + ". Adopt it from the search if you want it.")
               .orElse(
                   "You picked this strategy yourself, so it keeps running although it looks "
-                      + status.name().toLowerCase(java.util.Locale.ROOT)
+                      + status.name().toLowerCase(Locale.ROOT)
                       + ". Stop it in the app if you agree."),
           null,
           search.id());
@@ -296,7 +299,7 @@ public class StrategyHealthService {
       }
       String why =
           "Daily health check: the strategy in use was "
-              + status.name().toLowerCase(java.util.Locale.ROOT)
+              + status.name().toLowerCase(Locale.ROOT)
               + " and this one passed every check: "
               + p.summary()
               + ".";
@@ -360,10 +363,10 @@ public class StrategyHealthService {
                 c.id(),
                 null,
                 score(c.unseen().avgR(), c.unseen().trades()),
-                "%s %s on %s candles, stop %s, target %s (%+.2fR a trade on unseen months)"
+                "%s (%s on %s candles, stop %s, target %s; %+.2fR a trade on unseen months)"
                     .formatted(
-                        c.family(),
-                        c.params(),
+                        StrategyNickname.of(c.style(), c.id()),
+                        StrategyName.of(c.family()).name().toLowerCase(Locale.ROOT),
                         c.timeframe(),
                         plain(c.stopPoints()),
                         plain(c.targetPoints()),
@@ -381,8 +384,9 @@ public class StrategyHealthService {
                 null,
                 p.id(),
                 score(p.unseen().avgR(), p.unseen().trades()),
-                "a %s market playbook (%+.2fR a trade on unseen months)"
-                    .formatted(p.timeframe(), p.unseen().avgR())));
+                "%s (playbook on %s candles; %+.2fR a trade on unseen months)"
+                    .formatted(
+                        StrategyNickname.of(p.style(), p.id()), p.timeframe(), p.unseen().avgR())));
       }
     }
     return picks.stream().max(Comparator.comparingDouble(Pick::score));
@@ -440,12 +444,15 @@ public class StrategyHealthService {
         SliceStats.of(trades, from30, to, riskPct), SliceStats.of(trades, from90, to, riskPct));
   }
 
-  /** The adopted rules in short. */
+  /**
+   * The strategy's name and rules in short, for example "Copper Bison: breakout on 1h candles, stop
+   * 35, target 40".
+   */
   static String describe(AdoptedStrategy a) {
-    return "%s %s %s, stop %s, target %s%s"
+    return "%s: %s on %s candles, stop %s, target %s%s"
         .formatted(
-            a.family(),
-            a.params(),
+            StrategyNickname.of(a),
+            StrategyName.of(a.family()).name().toLowerCase(Locale.ROOT),
             a.timeframe().code(),
             a.stopPoints().stripTrailingZeros().toPlainString(),
             a.targetPoints().stripTrailingZeros().toPlainString(),

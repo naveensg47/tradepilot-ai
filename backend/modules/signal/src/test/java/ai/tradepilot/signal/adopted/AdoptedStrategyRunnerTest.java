@@ -207,7 +207,7 @@ class AdoptedStrategyRunnerTest {
     Decision decision = stored();
     assertThat(decision.skipReason()).isEqualTo(SkipReason.MARKET_TAKEN);
     assertThat(decision.skipDetail())
-        .startsWith("Your intraday strategy (")
+        .startsWith("Your intraday strategy ")
         .contains("another trade is already running");
     verifyNoInteractions(judge);
   }

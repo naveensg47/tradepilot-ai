@@ -55,14 +55,20 @@ public record StrategyBasis(
   }
 
   /**
-   * The basis of a trade made by an adopted strategy.
+   * The basis of a trade made by an adopted strategy, for example "Copper Falcon · Breakout".
    *
+   * @param nickname the strategy's own name (ADR-0139), or {@code null} when it has none
    * @param family the strategy's kind
    * @param reason the AI's reason for agreeing, or {@code null}
    * @return the basis
    */
-  public static StrategyBasis adopted(SetupFamily family, String reason) {
-    return of(family.name(), StrategyName.of(family), Origin.ADOPTED, reason);
+  public static StrategyBasis adopted(String nickname, SetupFamily family, String reason) {
+    StrategyName kind = StrategyName.of(family);
+    return of(
+        family.name(),
+        nickname == null ? kind : new StrategyName(nickname + " · " + kind.name(), kind.meaning()),
+        Origin.ADOPTED,
+        reason);
   }
 
   /**
