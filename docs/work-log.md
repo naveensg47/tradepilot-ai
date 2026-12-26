@@ -46,7 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-c6hvyz · Test the AI on past markets · ADR-0137, V74 (0138 and V75 are PR #276, merge this one first) · open (PR #NNN).
+Claude · claude/project-thread-c6hvyz · Test the AI on past markets · ADR-0137, V74 (0138 and V75 are PR #276, merge this one first) · open (PR #277).
 
 
 ## Done (newest first)
