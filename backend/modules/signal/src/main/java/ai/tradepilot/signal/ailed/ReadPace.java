@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BiPredicate;
 
 /**
@@ -45,12 +46,27 @@ final class ReadPace {
   }
 
   private final AiLedSettings settings;
+  private final Set<String> led;
+  private final int slower;
 
   /**
    * @param settings intervals, market opens and instruments
    */
   ReadPace(AiLedSettings settings) {
+    this(settings, Set.of(), 1);
+  }
+
+  /**
+   * With markets that are read less often because strategies lead there (ADR-0144).
+   *
+   * @param settings intervals, market opens and instruments
+   * @param led the markets strategies lead
+   * @param slower how many times longer their gaps are
+   */
+  ReadPace(AiLedSettings settings, Set<String> led, int slower) {
     this.settings = settings;
+    this.led = Set.copyOf(led);
+    this.slower = slower;
   }
 
   /**
@@ -141,7 +157,8 @@ final class ReadPace {
     boolean open = inFastWindow(at);
     Duration configured =
         settings.everyOf(symbol).orElse(open ? settings.fastEvery() : settings.every());
-    return configured.multipliedBy(open ? pace.open : pace.quiet);
+    int factor = led.contains(symbol) ? slower : 1;
+    return configured.multipliedBy((long) factor * (open ? pace.open : pace.quiet));
   }
 
   /**
