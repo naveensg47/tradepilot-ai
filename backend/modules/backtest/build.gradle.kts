@@ -28,3 +28,7 @@ tasks.register<JavaExec>("pairedReplay") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("ai.tradepilot.backtest.research.engine.PairedReplayCli")
 }
+
+// RegimeLabellerTest walks two years of five-minute candles and needs almost all of Gradle's
+// default 512 MB by itself.
+tasks.withType<Test>().configureEach { maxHeapSize = "1g" }

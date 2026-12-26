@@ -775,6 +775,26 @@ tradepilot:
     fallback-tick-sizes:
       XAUTUSD: 0.01
       BTCUSD: 0.5
+  # Test of the AI on past markets (ADR-0137): started by hand on the Strategies page, asked at half
+  # price inside the daily AI cap, scored against chance. No orders, no change to live reads.
+  ai-test:
+    enabled: ${TRADEPILOT_AI_TEST:true}
+    # First day after each model's training data ends (Anthropic's models overview, checked
+    # 2026-12-26). A model that is not listed cannot be tested: it may remember the prices.
+    clean-from:
+      claude-opus-5-5: 2026-07-01
+      claude-opus-5-6: 2026-11-01
+    sizes: [50, 100, 200, 400]
+    min-gap: 4h
+    group-size: 20
+    groups-at-once: 3
+    # Live reads still ahead today, times this, stay untouched.
+    live-reserve: 1.25
+    # Until 40 real answers are in; then their average is used.
+    estimated-dollars-per-read: 0.04
+    max-hold: 48h
+    random-entries: 40
+    random-within: 3d
   # Strategy search (ADR-0030): code-only, no AI calls. Chooses strategies on the older months and
   # judges them on the newest holdout-pct% of the history, which played no part in choosing.
   research:
