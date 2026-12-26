@@ -65,6 +65,37 @@ class DailyAiBudgetTest {
   }
 
   @Test
+  void testsOnPastMarketsCountInTheCapButNotInTheCostOfARead() {
+    AtomicReference<BigDecimal> tests = new AtomicReference<>(BigDecimal.ZERO);
+    AiSpendHistory history =
+        new AiSpendHistory() {
+          @Override
+          public AiUsage usedSince(Instant since) {
+            return AiUsage.NONE;
+          }
+
+          @Override
+          public BigDecimal pastTestDollarsSince(Instant since) {
+            if (tests.get() == null) {
+              throw new IllegalStateException("store down");
+            }
+            return tests.get();
+          }
+        };
+    DailyAiBudget budget = budget("5", 300, history);
+    BigDecimal readCost = budget.status().readCost();
+    assertThat(budget.tryReserve()).isEmpty();
+
+    tests.set(new BigDecimal("4.99"));
+    assertThat(budget.status().spentDollars()).isEqualByComparingTo("4.99");
+    assertThat(budget.status().readCost()).isEqualByComparingTo(readCost);
+    assertThat(budget.tryReserve()).isPresent();
+
+    tests.set(null); // the last known amount is kept
+    assertThat(budget.status().spentDollars()).isEqualByComparingTo("4.99");
+  }
+
+  @Test
   void aNewUtcDayStartsAgainAndFailedCallsCostNothing() {
     DailyAiBudget budget = budget("0.05", 300, since -> AiUsage.NONE);
     assertThat(budget.tryReserve()).isEmpty();

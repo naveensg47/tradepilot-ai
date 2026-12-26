@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -340,6 +341,29 @@ public class AiLedRead {
    */
   public Optional<String> notNow(String symbol, Instant closeTime) {
     return notNow(symbol, closeTime, 0, 0);
+  }
+
+  /**
+   * What the scheduled reads still ahead today cost at full pace, so other uses of the AI leave
+   * that money alone (ADR-0137).
+   *
+   * @param now the current moment
+   * @param open whether an instrument's market is open at a moment
+   * @return dollars until the budget day ends; zero when the AI's own reads are off
+   */
+  public BigDecimal costOfRestToday(Instant now, BiPredicate<String, Instant> open) {
+    AiBudgetStatus status = budget.get();
+    if (!settings.enabled() || status == null || status.readCost() == null) {
+      return BigDecimal.ZERO;
+    }
+    // Reads happen at candle closes, so count from the next one.
+    long candle = settings.base().duration().toSeconds();
+    Instant next = Instant.ofEpochSecond(Math.ceilDiv(now.getEpochSecond(), candle) * candle);
+    // The next close can already be tomorrow's first; then nothing is left of today.
+    long day = 86_400;
+    return Math.floorDiv(next.getEpochSecond(), day) == Math.floorDiv(now.getEpochSecond(), day)
+        ? schedule.costOfRest(settings.symbols(), next, Pace.FULL, status.readCost(), open)
+        : BigDecimal.ZERO;
   }
 
   /**
