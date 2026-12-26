@@ -1,7 +1,9 @@
 package ai.tradepilot.signal.basis;
 
 import ai.tradepilot.analysis.judge.SetupType;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.SetupFamily;
+import ai.tradepilot.common.strategy.StrategyNickname;
 import ai.tradepilot.signal.basis.StrategyBasis.Origin;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -43,6 +45,7 @@ public class StrategyBasisReader {
     jdbc.sql(
             """
             SELECT s.analysis_run_id, s.setup_type, a.strategy ->> 'family' AS family,
+              a.style, COALESCE(a.playbook_id, a.candidate_id) AS strategy_key,
               s.adopted_strategy_id IS NOT NULL AS adopted, r.id IS NOT NULL AS planned,
               r.re_entry_of_trade IS NOT NULL AS re_entry,
               COALESCE(d.ai_judgement ->> 'summary', d.ai_judgement ->> 'reasoning') AS reason
@@ -70,7 +73,11 @@ public class StrategyBasisReader {
       String family = rs.getString("family");
       return family == null
           ? StrategyBasis.of(type, Origin.ADOPTED, reason)
-          : StrategyBasis.adopted(SetupFamily.valueOf(family), reason);
+          : StrategyBasis.adopted(
+              StrategyNickname.of(
+                  TradingStyle.valueOf(rs.getString("style")), rs.getString("strategy_key")),
+              SetupFamily.valueOf(family),
+              reason);
     }
     if (type.byFixedRule()) {
       return StrategyBasis.of(type, Origin.FIXED_RULE, reason);

@@ -18,10 +18,8 @@ import {
   exitRule,
   groupInUse,
   monthsBetween,
-  playbookHeadline,
   playbookVersusSingle,
   sliceSentence,
-  unseenHeadline,
 } from './research'
 
 const STATS: SliceStats = {
@@ -79,16 +77,7 @@ describe('research phrases', () => {
     expect(monthsBetween('2026-06-01T00:00:00Z', '2026-12-01T00:00:00Z')).toBe(6)
   })
 
-  it('leads with the result on unseen months', () => {
-    const w = {
-      symbol: 'BTCUSD',
-      from: '2025-01-01T00:00:00Z',
-      split: '2026-06-01T00:00:00Z',
-      to: '2026-12-01T00:00:00Z',
-    }
-    expect(unseenHeadline(candidate(), w)).toBe(
-      'On the last 6 months, which it never saw: 40 trades, won 55%, +9.5R after fees.',
-    )
+  it('says a stretch of months in one sentence', () => {
     expect(sliceSentence(STATS, 0.5)).toBe(
       '40 trades, won 55%, +4.8% on the balance at 0.5% risk per trade, after fees.',
     )
@@ -121,18 +110,6 @@ describe('regime playbooks', () => {
     ).toBe('Trending: 40 trades, +12.3R · Sideways: 1 trade, -5.1R')
     expect(byMarketLine(undefined)).toBeNull()
     expect(byMarketLine([])).toBeNull()
-  })
-
-  it('heads a playbook with its unseen months', () => {
-    const w = {
-      symbol: 'BTCUSD',
-      from: '2025-01-01T00:00:00Z',
-      split: '2026-05-01T00:00:00Z',
-      to: '2026-12-01T00:00:00Z',
-    }
-    expect(playbookHeadline(playbook(9.5), w)).toBe(
-      'Switching by market on the last 7 months, which it never saw: 40 trades, won 55%, +9.5R after fees.',
-    )
   })
 
   it('compares a playbook with the best single strategy of its style', () => {
@@ -214,6 +191,7 @@ describe('robustness checks and strategy health (ADR-0067)', () => {
     const part = (id: number) => ({ id }) as AdoptedStrategy
     const item = {
       key: 'p1',
+      name: 'Copper Fox',
       symbol: 'XAUTUSD',
       style: 'INTRADAY' as const,
       timeframe: '15m',

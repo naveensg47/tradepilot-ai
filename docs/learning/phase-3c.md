@@ -24,7 +24,7 @@ Decisions and alternatives: [ADR-0030](../adr/0030-strategy-lab-history-search-h
 | 11 | `.../research/adopt/AdoptionService.java` | Adopt / stop using; implements the `AdoptedStrategies` port |
 | 12 | `modules/api/.../research/StrategyResearchController.java` | The REST endpoints |
 
-Frontend: `frontend/src/pages/StrategyFinder.tsx` (the "Find strategies" tab),
+Frontend: `frontend/src/pages/StyleStrategies.tsx` (the "Find strategies" tab),
 `src/lib/research.ts` (every phrase), `src/components/RCurveChart.tsx`.
 
 ## 2. Concepts

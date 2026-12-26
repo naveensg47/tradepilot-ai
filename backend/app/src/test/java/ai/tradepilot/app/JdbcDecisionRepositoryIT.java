@@ -301,7 +301,8 @@ class JdbcDecisionRepositoryIT {
     assertThat(bases.get(read.id()).code()).isEqualTo(read.signal().setupType().name());
     assertThat(bases.get(read.id()).reason()).isNotBlank();
     assertThat(bases.get(fired.id()).origin()).isEqualTo(StrategyBasis.Origin.AI_PLAN);
-    assertThat(bases.get(adopted.id()).line()).isEqualTo("Trend turn (Your adopted strategy)");
+    assertThat(bases.get(adopted.id()).line())
+        .isEqualTo("Canyon Husky · Trend turn (Your adopted strategy)");
   }
 
   /** The same decision with another signal. */

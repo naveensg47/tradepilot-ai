@@ -623,6 +623,7 @@ const SEARCH: StrategySearch = {
   error: null,
   startedAt: '2026-12-10T04:00:00Z',
   finishedAt: '2026-12-10T04:03:00Z',
+  names: { aaaa000000000001: 'Copper Falcon', aaaa000000000002: 'Misty Wren' },
   result: {
     coverage: [],
     windows: [
@@ -730,6 +731,7 @@ function api(url: string, init?: RequestInit): Response {
     adoptedNow = [
       {
         id: 1,
+        name: 'Copper Falcon',
         symbol: 'BTCUSD',
         style: 'SCALP',
         family: 'TREND_PULLBACK',
@@ -1201,38 +1203,44 @@ describe('App', () => {
     adoptedNow = []
     renderAt('/strategies', true)
     const user = userEvent.setup()
-    const scalp = await screen.findByRole('listitem', { name: 'Bitcoin Scalp' })
-    expect(await within(scalp).findByText('1 passed every check.')).toBeVisible()
-    const swing = screen.getByRole('listitem', { name: 'Bitcoin Swing' })
-    expect(within(swing).getByText('Not searched yet.')).toBeVisible()
-    await user.click(within(scalp).getByRole('button', { name: /^Choose the scalp strategy/ }))
-    expect(
-      await screen.findByText(
-        'On the last 7 months, which it never saw: 48 trades, won 54%, +11.3R after fees.',
-      ),
-    ).toBeVisible()
-    expect(screen.getByText('Held up on new data')).toBeVisible()
-    expect(screen.getByText('Did not hold up')).toBeVisible()
-    expect(screen.getByText(/dips to the 9-candle average/)).toBeVisible()
-    expect(screen.getByText(/never move one up the list/)).toBeVisible()
-    const adopt = screen.getAllByRole('button', { name: 'Review and adopt' })
-    expect(adopt[1]).toBeDisabled()
-    await user.click(adopt[0])
+    const bitcoin = await screen.findByRole('region', { name: 'Bitcoin' })
+    expect(await within(bitcoin).findByText(/1 passed every check\./)).toBeVisible()
+    // ADR-0139: every strategy has its own name; one that lost is folded away.
+    const falcon = within(bitcoin).getByRole('listitem', { name: 'Copper Falcon' })
+    expect(within(falcon).getByText('+11.3R')).toBeVisible()
+    expect(within(falcon).getByText('48 trades, 54% won')).toBeVisible()
+    expect(within(bitcoin).getByText('1 lost money on new data')).toBeVisible()
+    await user.click(within(falcon).getByText('Copper Falcon'))
+    expect(within(falcon).getByText(/dips to the 9-candle average/)).toBeVisible()
+    await user.click(within(falcon).getByRole('button', { name: 'Review and adopt' }))
     // U07: adopting needs a review step; the review names the never-seen sample.
     expect(screen.getByRole('region', { name: 'Review before adopting' })).toHaveTextContent(
       /trades in the never-seen months/,
     )
     await user.click(screen.getByRole('button', { name: 'Adopt now' }))
-    expect(await within(scalp).findByRole('button', { name: /^Stop using/ })).toBeVisible()
-    expect(await within(scalp).findByText('4 trades, 3 won, +$6.40 after fees.')).toBeVisible()
-    expect(within(scalp).getByText(/No signal on the last 15m candle/)).toBeVisible()
-    expect(screen.getByText('In use', { selector: 'span' })).toBeVisible()
+    const inUse = await screen.findByRole('region', { name: 'Copper Falcon in use' })
+    expect(within(inUse).getByRole('button', { name: 'Stop using' })).toBeVisible()
+    expect(await within(inUse).findByText(/4 trades, 3 won, \+\$6\.40 after fees\./)).toBeVisible()
+    expect(within(inUse).getByText(/No signal on the last 15m candle/)).toBeVisible()
+    expect(screen.queryByRole('listitem', { name: 'Copper Falcon' })).not.toBeInTheDocument()
+  })
+
+  it('shows only swing strategies under Swing', async () => {
+    adoptedNow = []
+    renderAt('/strategies', true)
+    const user = userEvent.setup()
+    await screen.findByRole('listitem', { name: 'Copper Falcon' })
+    await user.click(screen.getByRole('tab', { name: 'Swing' }))
+    const bitcoin = await screen.findByRole('region', { name: 'Bitcoin' })
+    expect(await within(bitcoin).findByText(/Not searched yet/)).toBeVisible()
+    expect(screen.queryByText('Copper Falcon')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Find new swing strategies' })).toBeEnabled()
   })
 
   it('runs a what-if backtest and shows the result after fees', async () => {
     renderAt('/strategies', true)
     const user = userEvent.setup()
-    expect(await screen.findByRole('heading', { name: 'Strategies & Backtest' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Strategies' })).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Test my rules' }))
     expect(await screen.findByText('No runs yet. Your first one appears here.')).toBeVisible()
     await user.click(await screen.findByText(/What if/))

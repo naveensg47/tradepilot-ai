@@ -1,0 +1,122 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { retireStrategy } from '../api/researchApi'
+import type {
+  AdoptedStrategy,
+  CandidateResult,
+  SearchWindow,
+  StrategyHealth,
+  StrategyLive,
+} from '../api/researchTypes'
+import { formatClock } from '../lib/discipline'
+import { formatNumber } from '../lib/format'
+import {
+  candleWord,
+  exitRule,
+  FAMILY_LABELS,
+  HEALTH_CLASS,
+  HEALTH_LABELS,
+  type InUseItem,
+} from '../lib/research'
+import { ADOPTED_KEY } from '../lib/strategyKeys'
+import { type FoundStrategy, liveLine } from '../lib/strategySlots'
+import { StrategyDetails } from './StrategyDetails'
+
+/** What a playbook trades in one kind of market. */
+function partWords(part: AdoptedStrategy | null): string {
+  return part
+    ? `${FAMILY_LABELS[part.family]}${part.withTrendOnly ? ', with the trend only' : ''}`
+    : 'no trades'
+}
+
+/** Props of {@link StrategyInUse}. */
+interface StrategyInUseProps {
+  item: InUseItem
+  /** Its result in the newest search, or null when that search did not list it. */
+  tested: FoundStrategy | null
+  candidates: CandidateResult[]
+  window: SearchWindow | undefined
+  riskPct: number
+  /** Its newest daily test, or null before the first. */
+  health: StrategyHealth | null
+  /** Its real trades and newest look at the market, one row per playbook part. */
+  live: StrategyLive[]
+}
+
+/** The strategy the autopilot trades on one market: how it is doing, and a way to stop it. */
+export function StrategyInUse({
+  item,
+  tested,
+  candidates,
+  window,
+  riskPct,
+  health,
+  live,
+}: StrategyInUseProps) {
+  const queryClient = useQueryClient()
+  const retire = useMutation({
+    mutationFn: retireStrategy,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ADOPTED_KEY }),
+  })
+  const newest = live.find((l) => l.note != null)
+  const kind = item.single ? FAMILY_LABELS[item.single.family] : 'Playbook, switches by market'
+  return (
+    <section
+      aria-label={`${item.name} in use`}
+      className="space-y-2 rounded-xl border border-emerald-600/40 bg-emerald-600/5 p-4 text-sm"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs text-emerald-300">In use</p>
+          <h3 className="text-base font-semibold text-slate-100">{item.name}</h3>
+          <p className="text-xs text-slate-400">
+            {kind} · {candleWord(item.timeframe)} candles
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={retire.isPending}
+          onClick={() => retire.mutate(item.retireId)}
+          className="shrink-0 rounded-md border border-slate-600 px-3 py-1.5 text-sm text-slate-200 hover:border-slate-400"
+        >
+          Stop using
+        </button>
+      </div>
+      <p className="font-medium text-slate-100">Real trades: {liveLine(live)}</p>
+      <p className="text-slate-400">
+        {item.single
+          ? exitRule(item.single)
+          : `Trending: ${partWords(item.trending)}. Sideways: ${partWords(item.ranging)}.`}
+      </p>
+      {tested && (
+        <p className="text-slate-400">
+          In tests: {tested.item.unseen.totalR > 0 ? '+' : ''}
+          {formatNumber(tested.item.unseen.totalR, 1)}R over {tested.item.unseen.trades} trades,{' '}
+          {formatNumber(tested.item.unseen.winRatePct, 0)}% won.
+        </p>
+      )}
+      {newest?.checkedAt && (
+        <p className="text-xs text-slate-400">
+          {formatClock(newest.checkedAt)}: {newest.note}
+        </p>
+      )}
+      {health ? (
+        <p className="text-xs text-slate-400">
+          <span className={`mr-2 rounded-full px-2 py-0.5 ring-1 ${HEALTH_CLASS[health.status]}`}>
+            {HEALTH_LABELS[health.status]}
+          </span>
+          {health.report.reason}
+        </p>
+      ) : (
+        <p className="text-xs text-slate-400">First daily test at 07:00.</p>
+      )}
+      {tested && (
+        <StrategyDetails found={tested} candidates={candidates} window={window} riskPct={riskPct} />
+      )}
+      {retire.isError && (
+        <p role="alert" className="text-xs text-rose-300">
+          Could not stop it. Try again.
+        </p>
+      )}
+    </section>
+  )
+}

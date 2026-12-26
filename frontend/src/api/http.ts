@@ -23,6 +23,16 @@ export class ApiError extends Error {
 }
 
 /**
+ * The text to show for a failed call: the server's own explanation when it gave one.
+ *
+ * @param error what was thrown
+ * @param fallback plain words when there is no explanation
+ */
+export function errorText(error: unknown, fallback: string): string {
+  return error instanceof ApiError && error.detail ? error.detail : fallback
+}
+
+/**
  * Reads the `detail` of an RFC 7807 problem response; null when the body is not one.
  *
  * @param response a failed response

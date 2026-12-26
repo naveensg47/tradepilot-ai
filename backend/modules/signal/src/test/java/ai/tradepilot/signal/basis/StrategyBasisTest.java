@@ -31,9 +31,9 @@ class StrategyBasisTest {
   @ParameterizedTest
   @EnumSource(SetupFamily.class)
   void everyAdoptedStrategyIsNamedAsTheTradersOwn(SetupFamily family) {
-    StrategyBasis basis = StrategyBasis.adopted(family, null);
+    StrategyBasis basis = StrategyBasis.adopted("Copper Falcon", family, null);
 
-    assertThat(basis.name()).isNotBlank().doesNotMatch(JARGON);
+    assertThat(basis.name()).startsWith("Copper Falcon · ").doesNotMatch(JARGON);
     assertThat(basis.origin()).isEqualTo(Origin.ADOPTED);
     assertThat(basis.line()).endsWith("(Your adopted strategy)");
     assertThat(basis.reason()).isNull();

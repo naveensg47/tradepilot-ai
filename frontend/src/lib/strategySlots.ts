@@ -1,4 +1,6 @@
 import type {
+  CandidateResult,
+  PlaybookResult,
   SearchResult,
   StrategyLive,
   StrategySearch,
@@ -6,6 +8,7 @@ import type {
   Verdict,
 } from '../api/researchTypes'
 import { signedDollars } from './backtest'
+import { FAMILY_LABELS, orderByOlderMonths } from './research'
 
 /** One place for a strategy: a market and a kind of trade (ADR-0136). */
 export interface Slot {
@@ -90,10 +93,51 @@ export function liveLine(rows: readonly StrategyLive[]): string {
   const open = sum((r) => r.open)
   const running = open > 0 ? ` ${open} running now.` : ''
   if (closed === 0) {
-    return open > 0 ? `First trade running now.` : 'No trades yet.'
+    return open > 0 ? 'the first one is running now.' : 'none yet.'
   }
   return (
     `${closed} ${closed === 1 ? 'trade' : 'trades'}, ${sum((r) => r.wins)} won, ` +
     `${signedDollars(sum((r) => r.pnl))} after fees.${running}`
   )
+}
+
+/** A strategy or playbook as listed on the page, with its own name (ADR-0139). */
+export interface FoundStrategy {
+  id: string
+  name: string
+  /** Its kind in everyday words, for example "Breakout". */
+  kind: string
+  /** The strategy, or the playbook that switches between two by market. */
+  item: CandidateResult | PlaybookResult
+  playbook: PlaybookResult | null
+  single: CandidateResult | null
+}
+
+/**
+ * Everything a search found for one market and trade type, single strategies and playbooks in one
+ * list, best on the older months first and those that lost on new data last.
+ *
+ * @param search a finished search with its result, or null
+ * @param slot market and kind of trade
+ */
+export function foundFor(search: StrategySearch | null | undefined, slot: Slot): FoundStrategy[] {
+  const result = search?.result
+  if (!result) {
+    return []
+  }
+  const mine = (c: Slot) => c.symbol === slot.symbol && c.style === slot.style
+  const singles = new Map(result.candidates.filter(mine).map((c) => [c.id, c]))
+  const playbooks = new Map((result.playbooks ?? []).filter(mine).map((p) => [p.id, p]))
+  return orderByOlderMonths([...singles.values(), ...playbooks.values()]).map((item) => {
+    const single = singles.get(item.id) ?? null
+    const kind = single ? FAMILY_LABELS[single.family] : 'Playbook, switches by market'
+    return {
+      id: item.id,
+      name: search.names?.[item.id] ?? kind,
+      kind,
+      item,
+      single,
+      playbook: single ? null : (playbooks.get(item.id) ?? null),
+    }
+  })
 }

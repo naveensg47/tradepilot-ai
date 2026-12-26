@@ -26,6 +26,7 @@ import ai.tradepilot.common.strategy.AdoptedStrategies;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.common.strategy.PlaybookRegime;
 import ai.tradepilot.common.strategy.StrategyInForce;
+import ai.tradepilot.common.strategy.StrategyNickname;
 import ai.tradepilot.context.MarketContextService;
 import ai.tradepilot.context.calendar.EventCalendar;
 import ai.tradepilot.marketdata.CandleClosedEvent;
@@ -213,11 +214,15 @@ public class AdoptedStrategyRunner {
   private record Fired(
       Reading reading, TradingStyle style, AdoptedStrategy strategy, Direction direction) {
 
-    /** The signal in plain words, for example "Your swing strategy (Breakout) signals a buy". */
+    /**
+     * The signal in plain words, for example "Your swing strategy Copper Bison (Breakout) signals a
+     * buy".
+     */
     String words() {
-      return "Your %s strategy (%s%s) signals a %s"
+      return "Your %s strategy %s (%s%s) signals a %s"
           .formatted(
               style.name().toLowerCase(Locale.ROOT),
+              StrategyNickname.of(strategy),
               StrategyName.of(strategy.family()).name(),
               strategy.regime() == null
                   ? ""
