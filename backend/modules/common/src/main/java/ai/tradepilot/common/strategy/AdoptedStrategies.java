@@ -43,6 +43,17 @@ public interface AdoptedStrategies {
   Optional<StrategyInForce> forSignals(String symbol, TradingStyle style);
 
   /**
+   * Whether an adoption is still on trial (ADR-0148): its signals are stored, but it may not place
+   * orders yet.
+   *
+   * @param adoptedStrategyId the adoption
+   * @return {@code true} while it only practises
+   */
+  default boolean onTrial(long adoptedStrategyId) {
+    return false;
+  }
+
+  /**
    * A port with nothing adopted, for tests and for apps without the research module.
    *
    * @return an empty port

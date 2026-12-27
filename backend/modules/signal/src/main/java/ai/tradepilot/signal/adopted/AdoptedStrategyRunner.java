@@ -94,6 +94,8 @@ import org.springframework.stereotype.Service;
  *       from the wallet and the kill switch. It exits as it was tested (ADR-0031).
  * </ol>
  *
+ * <p>A strategy on trial only practises: its signals are stored, never traded (ADR-0148).
+ *
  * <p>When two strategies signal at once, the longer trade is tried first; whichever trade reaches
  * the account first holds the market.
  */
@@ -373,6 +375,14 @@ public class AdoptedStrategyRunner {
         fired.strategy().id(),
         fired.strategy().candidateId(),
         fired.direction());
+    if (adopted.onTrial(fired.strategy().id())) {
+      return skip(
+          fired,
+          null,
+          SkipReason.ON_TRIAL,
+          fired.words()
+              + ". It is new and still on trial, so this was practice, without an order.");
+    }
     BigPicture bigPicture = filters.bigPicture(symbol, fired.reading().closeTime()).orElse(null);
     if (trades.marketTaken(symbol)) {
       return skip(fired, bigPicture, SkipReason.MARKET_TAKEN, taken(fired));

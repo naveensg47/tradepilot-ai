@@ -4,10 +4,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ai.tradepilot.backtest.research.adopt.AdoptionService;
+import ai.tradepilot.backtest.research.adopt.StrategyTrial;
+import ai.tradepilot.backtest.research.adopt.StrategyTrialService;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
@@ -34,12 +37,14 @@ class StrategySlotsControllerTest {
   private final AdoptionService adoptions = mock(AdoptionService.class);
   private final AdoptedStrategyRunner runner = mock(AdoptedStrategyRunner.class);
   private final StrategyTrades trades = mock(StrategyTrades.class);
+  private final StrategyTrialService trials = mock(StrategyTrialService.class);
 
   @SuppressWarnings("unchecked")
   private final ObjectProvider<AdoptedStrategyRunner> provider = mock(ObjectProvider.class);
 
   private final MockMvc mvc =
-      MockMvcBuilders.standaloneSetup(new StrategySlotsController(adoptions, provider, trades))
+      MockMvcBuilders.standaloneSetup(
+              new StrategySlotsController(adoptions, provider, trades, trials))
           .build();
 
   @Test
@@ -77,6 +82,38 @@ class StrategySlotsControllerTest {
     mvc.perform(get(URL).principal(USER::toString))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].checkedAt").doesNotExist());
+  }
+
+  @Test
+  void saysHowATrialIsGoing() throws Exception {
+    when(adoptions.active(USER))
+        .thenReturn(List.of(strategy(5, TradingStyle.INTRADAY), strategy(6, TradingStyle.SWING)));
+    when(trials.progress(USER))
+        .thenReturn(
+            Map.of(
+                5L,
+                new StrategyTrialService.Progress(
+                    2,
+                    3,
+                    ADOPTED.plusSeconds(259_200),
+                    new StrategyTrial.Practice(0, 1, 0, -1.05),
+                    false)));
+
+    mvc.perform(get(URL).principal(USER::toString))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].trial.day").value(2))
+        .andExpect(jsonPath("$[0].trial.days").value(3))
+        .andExpect(jsonPath("$[0].trial.practice.totalR").value(-1.05))
+        .andExpect(jsonPath("$[0].trial.extended").value(false))
+        .andExpect(jsonPath("$[1].trial").doesNotExist());
+  }
+
+  @Test
+  void theTraderCanStartAStrategyBeforeItsTrialIsOver() throws Exception {
+    when(trials.startNow(USER, 5)).thenReturn(true);
+
+    mvc.perform(post(URL + "/5/start").principal(USER::toString)).andExpect(status().isNoContent());
+    mvc.perform(post(URL + "/6/start").principal(USER::toString)).andExpect(status().isNotFound());
   }
 
   private static AdoptedStrategy strategy(long id, TradingStyle style) {

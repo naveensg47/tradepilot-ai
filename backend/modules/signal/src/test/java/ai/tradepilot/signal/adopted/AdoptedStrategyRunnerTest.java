@@ -262,6 +262,21 @@ class AdoptedStrategyRunnerTest {
   }
 
   @Test
+  void aStrategyOnTrialOnlyPractises() {
+    runner = runner(false);
+    when(adopted.onTrial(5L)).thenReturn(true);
+    Candle closed =
+        adopt(TradingStyle.SWING, lastSignal(true), StrategyInForce.single(emaCross(null, false)));
+
+    runner.onCandleClosed(new CandleClosedEvent(closed, closed.closeTime()));
+
+    assertThat(stored().skipReason()).isEqualTo(SkipReason.ON_TRIAL);
+    assertThat(stored().skipDetail()).contains("still on trial").contains("without an order");
+    verify(events, never()).publishEvent(any(SignalCreatedEvent.class));
+    verifyNoInteractions(judge);
+  }
+
+  @Test
   void aMarketTakenWhileTheAiWasAskedIsNotTradedTwice() {
     int fire = lastSignal(true);
     Candle closed = adopt(TradingStyle.SWING, fire, StrategyInForce.single(emaCross(null, false)));

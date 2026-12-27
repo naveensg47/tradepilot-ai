@@ -309,7 +309,15 @@ public class StrategyHealthService {
                   .id();
       log.info("Strategy health: {} {} replaced by {}", symbol, style, p.summary());
       return new Adaptation(
-          HealthAction.REPLACED, "Replaced by " + p.summary() + ".", newId, search.id());
+          HealthAction.REPLACED,
+          "Replaced by "
+              + p.summary()
+              + "."
+              + (adoption.onTrial(newId)
+                  ? " It is on trial first: it practises for some days before it places orders."
+                  : ""),
+          newId,
+          search.id());
     }
     if (status == HealthStatus.BROKEN && settings.autoAdapt()) {
       adoption.retire(

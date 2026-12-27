@@ -73,5 +73,10 @@ public enum SkipReason {
    * An adopted strategy signalled, but another trade was already running on the market, and each
    * market holds one trade at a time (ADR-0136).
    */
-  MARKET_TAKEN
+  MARKET_TAKEN,
+  /**
+   * A newly adopted strategy signalled while it was on trial: it only practises and places no
+   * orders yet (ADR-0148).
+   */
+  ON_TRIAL
 }
