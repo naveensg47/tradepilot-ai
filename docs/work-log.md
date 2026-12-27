@@ -46,7 +46,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-jo3wmg · New strategies start on trial · ADR-0148, V79 (0146 and V78 are PR #286, 0147 is PR #287; merge #286 first) · in progress.
+Claude · claude/project-thread-jo3wmg · New strategies start on trial · ADR-0148, V79 (0146 and V78 are PR #286, 0147 is PR #287; merge #286 first) · open (PR #288).
 Claude · claude/project-thread-rq37eo · Multi-day trades go with the trend and aim further · ADR-0145 · open (PR #284).
 Claude · claude/project-thread-c6hvyz · Where a strategy is in use, the AI looks for its own trades less often · ADR-0144 · open (PR #283).
 
