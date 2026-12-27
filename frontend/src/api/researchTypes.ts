@@ -202,6 +202,27 @@ export interface AdoptedStrategy {
   playbookId: string | null
 }
 
+/** Practice trades of a strategy on trial, after costs; for a playbook, all its parts together. */
+export interface Practice {
+  open: number
+  closed: number
+  wins: number
+  /** Finished trades only, in R (the amount risked on one trade). */
+  totalR: number
+}
+
+/** How the trial of a new strategy is going: it practises before it places orders (ADR-0148). */
+export interface StrategyTrial {
+  /** From 1 to {@link days}. */
+  day: number
+  days: number
+  /** When it may start trading at the earliest. */
+  endsAt: string
+  practice: Practice
+  /** The days are over, but practice lost too much, so it keeps practising. */
+  extended: boolean
+}
+
 /** What a strategy in use did live: its newest check and its real trades (ADR-0136). */
 export interface StrategyLive {
   adoptedStrategyId: number
@@ -216,6 +237,8 @@ export interface StrategyLive {
   wins: number
   /** Dollars after fees, finished trades only. */
   pnl: number
+  /** Null or missing when it is not on trial. */
+  trial?: StrategyTrial | null
 }
 
 /** Who found a trade: the AI itself, a strategy the trader adopted, or a fixed rule of the app. */

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { retireStrategy } from '../api/researchApi'
+import { retireStrategy, startStrategyNow } from '../api/researchApi'
 import type {
   AdoptedStrategy,
   CandidateResult,
@@ -18,8 +18,8 @@ import {
   healthDetail,
   type InUseItem,
 } from '../lib/research'
-import { ADOPTED_KEY } from '../lib/strategyKeys'
-import { type FoundStrategy, liveLine } from '../lib/strategySlots'
+import { ADOPTED_KEY, LIVE_KEY } from '../lib/strategyKeys'
+import { type FoundStrategy, liveLine, practiceLine, trialNote } from '../lib/strategySlots'
 import { StrategyDetails } from './StrategyDetails'
 
 /** What a playbook trades in one kind of market. */
@@ -43,7 +43,10 @@ interface StrategyInUseProps {
   live: StrategyLive[]
 }
 
-/** The strategy the autopilot trades on one market: how it is doing, and a way to stop it. */
+/**
+ * The strategy the autopilot trades on one market: how it is doing, and a way to stop it. A new one
+ * is on trial first: it shows its practice trades and can be started early.
+ */
 export function StrategyInUse({
   item,
   tested,
@@ -58,16 +61,29 @@ export function StrategyInUse({
     mutationFn: retireStrategy,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ADOPTED_KEY }),
   })
+  const start = useMutation({
+    mutationFn: startStrategyNow,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: LIVE_KEY }),
+  })
+  const trial = live.find((l) => l.trial != null)?.trial ?? null
   const newest = live.find((l) => l.note != null)
   const kind = item.single ? FAMILY_LABELS[item.single.family] : 'Playbook, switches by market'
   return (
     <section
       aria-label={`${item.name} in use`}
-      className="space-y-2 rounded-xl border border-emerald-600/40 bg-emerald-600/5 p-4 text-sm"
+      className={`space-y-2 rounded-xl border p-4 text-sm ${
+        trial ? 'border-amber-500/40 bg-amber-500/5' : 'border-emerald-600/40 bg-emerald-600/5'
+      }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs text-emerald-300">In use</p>
+          <p className={`text-xs ${trial ? 'text-amber-200' : 'text-emerald-300'}`}>
+            {trial
+              ? trial.extended
+                ? 'On trial, longer than planned'
+                : `On trial, day ${trial.day} of ${trial.days}`
+              : 'In use'}
+          </p>
           <h3 className="text-base font-semibold text-slate-100">{item.name}</h3>
           <p className="text-xs text-slate-400">
             {kind} · {candleWord(item.timeframe)} candles
@@ -82,7 +98,27 @@ export function StrategyInUse({
           Stop using
         </button>
       </div>
-      <p className="font-medium text-slate-100">Real trades: {liveLine(live)}</p>
+      {trial ? (
+        <div className="space-y-2">
+          <p className="font-medium text-slate-100">Practice: {practiceLine(trial.practice)}</p>
+          <p className="text-slate-300">{trialNote(trial)}</p>
+          <button
+            type="button"
+            disabled={start.isPending}
+            onClick={() => start.mutate(item.retireId)}
+            className="rounded-md border border-amber-500/50 px-3 py-1.5 text-sm text-amber-100 hover:border-amber-300 disabled:opacity-40"
+          >
+            Start trading now
+          </button>
+          {start.isError && (
+            <p role="alert" className="text-xs text-rose-300">
+              Could not start it. Try again.
+            </p>
+          )}
+        </div>
+      ) : (
+        <p className="font-medium text-slate-100">Real trades: {liveLine(live)}</p>
+      )}
       <p className="text-slate-400">
         {item.single
           ? exitRule(item.single)

@@ -49,6 +49,8 @@ export const SKIP_LABELS: Readonly<Record<string, string>> = {
     'The price reached this waiting trade, but the AI looked again and the reason for the trade was gone.',
   MARKET_TAKEN:
     'One of your strategies signalled, but another trade was already running on this market.',
+  ON_TRIAL:
+    'One of your new strategies signalled. It is still on trial, so this was practice, without an order.',
 }
 
 /**

@@ -90,6 +90,15 @@ export function retireStrategy(id: number): Promise<void> {
   return requestJson<void>(`${ADOPTED_API}/${id}`, { method: 'DELETE', auth: true })
 }
 
+/**
+ * Ends the trial of a new strategy early, so it trades from its next signal (ADR-0148).
+ *
+ * @param id adoption id; for a playbook part, the whole playbook starts
+ */
+export function startStrategyNow(id: number): Promise<void> {
+  return requestJson<void>(`${ADOPTED_API}/live/${id}/start`, { method: 'POST', auth: true })
+}
+
 /** Newest health check of each adopted strategy and what the checks did (ADR-0067). */
 export function fetchStrategyHealth(): Promise<StrategyHealthOverview> {
   return getAuthJson<StrategyHealthOverview>(HEALTH_API)

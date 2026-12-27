@@ -25,6 +25,7 @@ export const RESULT_LABELS: Readonly<Record<string, string>> = {
   LATE_CLOSE: 'Candle came in late, prices too old to read',
   REASON_GONE: 'Waiting trade skipped: its reason was gone when the price came',
   MARKET_TAKEN: 'Your strategy signalled while another trade was running',
+  ON_TRIAL: 'Your new strategy is on trial (practice only)',
 }
 
 /** Short plain label of each discipline veto (VetoCode), plus ALLOWED. */
