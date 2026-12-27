@@ -168,3 +168,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0163](0163-standard-next-to-each-limit.md) | Each limit shows the app's standard value and a mark when it is much looser, with one line on Home; it only describes, nothing is blocked | Accepted |
 | [0164](0164-one-win-rate.md) | One win rate: placed trades that made money after fees, with the count and the period, the same on Home, Trades, Reports and Strategies; report periods are whole days in India; the AI's paper ideas get other words | Accepted |
 | [0165](0165-autopilot-in-three-parts.md) | The Autopilot page in three parts, Now, Ideas and Setup, each with its own address | Accepted |
+| [0166](0166-shorter-menu-and-bottom-bar.md) | Seven menu entries instead of twelve, the other pages as tabs of their area, and a bottom bar on the phone; risk center removed, old addresses keep working | Accepted |

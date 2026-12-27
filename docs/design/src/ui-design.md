@@ -53,16 +53,14 @@ This table is the current menu, in its order. The page inventory below it is the
 | Menu | Route | What it shows today |
 |---|---|---|
 | Home | `/` | One panel first: the true state, what runs now, what comes next, what needs a look; then today's numbers, prices, waiting trades, last trades and the morning plan (ADR-0042, ADR-0123, ADR-0162) |
-| Review desk | `/review` | Decisions and evidence to look back on, in plain words |
-| Trades | `/positions` | Open and finished trades by type, each with its strategy, reason, result and what the AI learned; cards for the multi-day trades and the sideways trial with a switch each (ADR-0114, ADR-0129, ADR-0135, ADR-0145, ADR-0146) |
-| Markets & charts | `/markets`, `/markets/:symbol`, `/markets/side-by-side` | Live prices; the chart with trades, levels, the AI's plan and "Ask the AI"; Bitcoin and gold side by side (ADR-0124 to ADR-0126) |
-| Autopilot | `/autopilot`, `/autopilot/ideas`, `/autopilot/setup` | Now: status, limits used, "Why no trades?", morning report. Ideas: the AI's ideas on paper and what the rules said. Setup: test account or real money, where orders go, second looks (ADR-0134, ADR-0165) |
-| AI Insights | `/insights` | Every decision with its reason; one note for hours in which the market was closed |
-| Strategies | `/strategies` | One tab each for Scalp, Intraday and Swing: the strategy in use per market, its trial, its own trade record, found strategies and how earlier picks did afterwards (ADR-0136, ADR-0139, ADR-0147, ADR-0148); "Test the AI" (ADR-0137) |
-| Reports | `/reports` | Results after fees, go-live check, what-if report |
-| Replay a day | `/replay` | Any past day on the chart (ADR-0066) |
+| Trades | `/positions`, `/review/journal` | Open and finished trades by type, each with its strategy, reason, result and what the AI learned; cards for the multi-day trades and the sideways trial with a switch each. Journal: every closed trade in full (ADR-0114, ADR-0129, ADR-0135, ADR-0145, ADR-0146) |
+| Charts | `/markets`, `/markets/:symbol`, `/markets/side-by-side`, `/replay` | Live prices; the chart with trades, levels, the AI's plan and "Ask the AI"; Bitcoin and gold side by side; any past day played again (ADR-0066, ADR-0124 to ADR-0126) |
+| Autopilot | `/autopilot`, `/autopilot/ideas`, `/insights`, `/review/missed`, `/autopilot/setup` | Now: status, limits used, "Why no trades?", morning report. Ideas: the AI's ideas on paper and what the rules said. AI Insights: every decision with its reason. Missed: plans that were not taken. Setup: test account or real money, where orders go, second looks (ADR-0134, ADR-0165) |
+| Strategies | `/strategies`, `/review/decisions`, `/review/lab` | One tab each for Scalp, Intraday and Swing: the strategy in use per market, its trial, its own trade record, found strategies and how earlier picks did afterwards (ADR-0136, ADR-0139, ADR-0147, ADR-0148); "Test the AI" (ADR-0137). Practice record: AI calls next to paper results. Strategy lab: past comparisons |
+| Results | `/reports`, `/my-trades` | Reports: results after fees, go-live check, what-if report. My own trades: the trader's own trades from Delta's history files (ADR-0160, ADR-0161) |
 | Settings | `/settings/*` | Discipline with trading moods and the standard value next to each limit (ADR-0163), Signals, Alerts, Sleep, Quiet markets, Delta account, Security |
-| Panic button | `/panic` | Close everything from the phone (ADR-0051) |
+
+The pages inside an area are tabs on it, and its menu entry stays lit on all of them. Below 1024 px the menu is a bar at the bottom with Home, Trades, Charts, Autopilot and More, which opens the rest (ADR-0166). `/panic` closes everything from the phone (ADR-0051); it is not in the menu, because "Stop everything" on every page does the same.
 
 Reports, Trades and Strategies have a Testnet / Real money choice, which starts on the account in use (ADR-0153). "Trades won" means the same on every page: placed trades that made money after fees, with the count and the period (ADR-0164).
 

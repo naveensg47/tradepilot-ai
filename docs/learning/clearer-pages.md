@@ -72,3 +72,23 @@ half-typed text does not.
 one has an address it is navigation: links, with `aria-current="page"` on the open one.
 
 **Try it:** remove `end` from `PageTabs` and open Ideas. Why are two tabs lit?
+
+## 5. A shorter menu ([ADR-0166](../adr/0166-shorter-menu-and-bottom-bar.md))
+
+| Step | Where (under `frontend/src/`) | What to look at |
+|---|---|---|
+| 1 | `lib/areas.ts` | The areas, their tabs, and `areaOf`: which entry is lit for an address |
+| 2 | `lib/areas.test.ts` | "lists every page once": the rule that keeps one entry lit |
+| 3 | `components/AppShell.tsx` | The same list drawn twice: sidebar and bottom bar |
+| 4 | `pages/ReviewPage.tsx` | A table of views instead of a chain of names; redirects for old addresses |
+
+**One source of truth.** The menu, the bottom bar and the tabs show the same pages. With three lists
+one of them is soon wrong. With one list, a new page is one line.
+
+**Why not `NavLink` here?** It lights up when the address starts with its own link. The journal is
+at `/review/journal` but belongs to Trades, so the area has to be looked up.
+
+**Moving a page without breaking a link.** An address is a promise: it sits in bookmarks and old
+messages. Change where a page is shown, keep where it lives, and redirect what is gone.
+
+**Try it:** add a tab to two areas at once and run the tests. Which one fails, and why is that good?
