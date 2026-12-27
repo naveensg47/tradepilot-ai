@@ -509,7 +509,7 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.signal.adopted.ai-must-agree-on-testnet` (ADR-0143) | false | `TRADEPILOT_STRATEGIES_NEED_AI` |
 | `tradepilot.signal.strategies-lead.enabled` (ADR-0144) | on | `TRADEPILOT_STRATEGIES_LEAD` |
 | `tradepilot.range-trial.enabled` (ADR-0146) | on | `TRADEPILOT_RANGE_TRIAL_ENABLED` |
-| `tradepilot.news-move.enabled` (ADR-0168) | off | `TRADEPILOT_NEWS_MOVE_ENABLED` |
+| `tradepilot.news-move.enabled` (ADR-0168) | on | `TRADEPILOT_NEWS_MOVE_ENABLED` |
 | `tradepilot.research.trial.days` (ADR-0148) | 3 (0 switches trials off) | `TRADEPILOT_STRATEGY_TRIAL_DAYS` |
 | `tradepilot.discipline.results-size.enabled` (ADR-0138) | on | `TRADEPILOT_SIZE_BY_RESULTS` |
 | `tradepilot.keep-awake.enabled` (ADR-0133) | on | `TRADEPILOT_KEEP_AWAKE_ENABLED` |

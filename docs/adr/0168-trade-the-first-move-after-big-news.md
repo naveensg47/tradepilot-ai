@@ -1,6 +1,6 @@
 # ADR-0168: Trade gold's first move after big news, 5 seconds after it
 
-**Status:** Proposed (2026-12-27); switched off until Naveen chooses
+**Status:** Accepted (2026-12-28; Naveen chose the gold rule over entering a minute before, so it starts switched on)
 
 ## Context
 Naveen wants to trade during big news too, with careful risk, entering one minute before the release. Naveen

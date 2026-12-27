@@ -798,7 +798,7 @@ tradepilot:
   # in the direction of the first move, without the AI. Testnet only, at most 1% risk. It parks itself
   # after losing park-at-r times what a trade risks. The switch on the News page overrides "enabled".
   news-move:
-    enabled: ${TRADEPILOT_NEWS_MOVE_ENABLED:false}
+    enabled: ${TRADEPILOT_NEWS_MOVE_ENABLED:true}
     symbol: XAUTUSD
     look-every: 20s
     park-at-r: 3
