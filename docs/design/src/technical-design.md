@@ -465,6 +465,7 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | V76 | `ai_read_facts` | Everything the AI was shown at a live read (ADR-0140). |
 | V78 | `range_trial_switch` | The switch of the sideways trial (ADR-0146). |
 | V79 | `strategy_trial` | The practice time of a new strategy (ADR-0148). |
+| V80 | `own_trade_file` | Delta history files the trader uploaded to analyse their own trades (ADR-0160). Never read by trading code. |
 
 **Migration rules.** V37 to V40, V47 to V59 and V68 were never used and must stay unused. Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 

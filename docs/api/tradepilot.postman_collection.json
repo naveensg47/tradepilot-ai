@@ -3432,6 +3432,75 @@
             },
             "description": "Notes for the Trades list."
           }
+        },
+        {
+          "name": "My own trades",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/journal/own-trades",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "journal",
+                "own-trades"
+              ]
+            },
+            "description": "Report on uploaded Delta history files (ADR-0160); 204 without files."
+          }
+        },
+        {
+          "name": "Upload my trade files",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/journal/own-trades",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "journal",
+                "own-trades"
+              ]
+            },
+            "description": "Text of one to three CSV files; 400 says what is wrong.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"files\":[\"<text of Fill History>\"]}"
+            }
+          }
+        },
+        {
+          "name": "Delete my trade files",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/journal/own-trades",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "journal",
+                "own-trades"
+              ]
+            },
+            "description": "204; removes the files and the report."
+          }
         }
       ]
     },

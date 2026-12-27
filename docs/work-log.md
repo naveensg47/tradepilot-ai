@@ -28,6 +28,10 @@ your own PR.
 | Flyway migration | V80 |
 
 _Checked on 2026-12-27: ADRs up to 0157 and migration V79 are in use. Keep one row per item: change
+| ADR | 0161 (0154 to 0156 and 0159 are held by other open work; 0158 was skipped; 0151 was set aside and not used; it stays unused) |
+| Flyway migration | V81 |
+
+_Checked on 2026-12-27: ADRs up to 0160 and migration V80 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -40,6 +44,7 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 - Claude: Correct wrong trade results from Delta's own fills (ADR-0154), give the day's last trade back when its entry never fills (ADR-0053 am. 1), no migration, open (PR #297)
 - Claude, 2026-12-27: a stop-loss missing on Delta is put back (ADR-0155, no migration), open (PR #296).
 - Claude: Telegram message when a new strategy's trial ends or goes on (ADR-0157, no migration), open (PR #294)
+- Claude: "My own trades", analysis of Delta's history files (ADR-0160, V80), open (PR #298)
 
 ## Done (newest first)
 

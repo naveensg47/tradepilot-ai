@@ -47,6 +47,9 @@ const QuietMarketsSettingsPage = lazy(() =>
 const ReportsPage = lazy(() =>
   import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 )
+const OwnTradesPage = lazy(() =>
+  import('./pages/OwnTradesPage').then((m) => ({ default: m.OwnTradesPage })),
+)
 const DayReplayPage = lazy(() =>
   import('./pages/DayReplayPage').then((m) => ({ default: m.DayReplayPage })),
 )
@@ -111,6 +114,7 @@ export default function App() {
         <Route path="strategies" element={<StrategiesPage />} />
         <Route path="review/:view?" element={<ReviewPage />} />
         <Route path="reports" element={<ReportsPage />} />
+        <Route path="my-trades" element={<OwnTradesPage />} />
         <Route path="replay" element={<DayReplayPage />} />
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
         <Route path="settings/signals" element={<SignalSettingsPage />} />
