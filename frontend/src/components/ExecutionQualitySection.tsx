@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import type { Venue } from '../api/venueApi'
 import { fetchExecution } from '../api/reportsApi'
 import type { ExecutionLine, ExecutionQualityReport, ReportPeriod } from '../api/reportsTypes'
 import { formatSignedUsd } from '../lib/money'
@@ -9,10 +10,16 @@ import { formatR } from '../lib/whatIf'
  * Reports › Order quality (ADR-0063): how close fills landed to the planned entry, how fast
  * orders went out and filled, and how many entries never filled.
  */
-export function ExecutionQualitySection({ period }: { period: ReportPeriod }) {
+export function ExecutionQualitySection({
+  period,
+  venue,
+}: {
+  period: ReportPeriod
+  venue: Venue | undefined
+}) {
   const report = useQuery({
-    queryKey: ['reports', 'execution', period],
-    queryFn: () => fetchExecution(period),
+    queryKey: ['reports', 'execution', period, venue],
+    queryFn: () => fetchExecution(period, venue),
     refetchInterval: 60_000,
   })
   return (

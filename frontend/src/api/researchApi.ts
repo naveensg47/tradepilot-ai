@@ -8,6 +8,7 @@ import type {
   StrategyRecord,
   StrategySearch,
 } from './researchTypes'
+import { venueParam, type Venue } from './venueApi'
 
 const SEARCHES_API = '/api/v1/strategy-searches'
 const ADOPTED_API = '/api/v1/adopted-strategies'
@@ -47,9 +48,13 @@ export function fetchStrategyLive(): Promise<StrategyLive[]> {
   return getAuthJson<StrategyLive[]>(`${ADOPTED_API}/live`)
 }
 
-/** How often each strategy won in our own closed trades, the AI's own ideas included. */
-export function fetchStrategyRecords(): Promise<StrategyRecord[]> {
-  return getAuthJson<StrategyRecord[]>('/api/v1/strategy-records')
+/**
+ * How often each strategy won in our own closed trades, the AI's own ideas included.
+ *
+ * @param venue which Delta account; the one in use when left out
+ */
+export function fetchStrategyRecords(venue?: Venue): Promise<StrategyRecord[]> {
+  return getAuthJson<StrategyRecord[]>(`/api/v1/strategy-records${venueParam(venue, '?')}`)
 }
 
 /**

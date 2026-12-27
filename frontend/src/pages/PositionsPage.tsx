@@ -37,7 +37,10 @@ import {
 } from '../lib/trades'
 import { whenText } from '../lib/dateFilter'
 import { positionQuote, positionDistances } from '../lib/positionQuote'
-import { isRealMoney } from '../lib/venue'
+import { useAccountChoice } from '../hooks/useAccountChoice'
+import { RESULT_LABELS } from '../lib/venue'
+import { AccountPicker } from '../components/AccountPicker'
+import { RealMoneyBadge } from '../components/RealMoneyBadge'
 import { MultiDayCard } from '../components/MultiDayCard'
 import { RangeTrialCard } from '../components/RangeTrialCard'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
@@ -105,16 +108,18 @@ const RUNNING: ReadonlySet<Trade['status']> = new Set([
  * The autopilot's real trades (ADR-0042 layout): totals of the finished ones, then the trades
  * running now with their live result, then the finished ones as a table, newest first. The date
  * filter (ADR-0117) picks finished trades by the day they ended; running trades always show, so a
- * filter can never hide an open position.
+ * filter can never hide an open position. Testnet and real money are shown one at a time (ADR-0153).
  */
 function TradesSection() {
   const now = useNow(30_000)
   const [type, setType] = useState<TradeTypeFilter>('ALL')
   const dates = useDateFilter()
+  const choice = useAccountChoice()
   const limit = dates.active ? MOST_TRADES : LATEST_TRADES
   const trades = useQuery({
-    queryKey: ['autopilot', 'trades', { limit, ...dates.range }],
-    queryFn: () => fetchTrades(limit, dates.range),
+    queryKey: ['autopilot', 'trades', { limit, ...dates.range, account: choice.account }],
+    queryFn: () => fetchTrades(limit, dates.range, choice.account),
+    enabled: choice.ready,
     refetchInterval: 10_000,
   })
   const every = trades.data ?? []
@@ -125,6 +130,7 @@ function TradesSection() {
   return (
     <section aria-label="Trades by the autopilot" className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
+        <AccountPicker choice={choice} />
         <DateFilterBar label="Trade dates" state={dates} />
         {every.length > 0 && <TradeTypeTabs trades={every} value={type} onChange={setType} />}
       </div>
@@ -142,7 +148,7 @@ function TradesSection() {
       )}
       {!dates.active && trades.isSuccess && every.length === 0 && (
         <p className="text-sm text-slate-400">
-          No exchange trades recorded.{' '}
+          No {choice.account ? RESULT_LABELS[choice.account].toLowerCase() : 'exchange'} trades yet.{' '}
           <Link to="/autopilot" className="text-sky-300 hover:underline">
             Review trading mode
           </Link>{' '}
@@ -155,8 +161,11 @@ function TradesSection() {
           {TRADE_TYPE_HINTS[type]}
         </p>
       )}
-      {all.length > 0 && <Totals trades={all} running={running.length} />}
-      {every.length > 0 && type === 'ALL' && <ByTradeType trades={every} onPick={setType} />}
+      {/* No totals while the account is unknown: they would add demo and real money together. */}
+      {all.length > 0 && choice.account && <Totals trades={all} running={running.length} />}
+      {every.length > 0 && choice.account && type === 'ALL' && (
+        <ByTradeType trades={every} onPick={setType} />
+      )}
       {type !== 'ALL' && running.length > 0 && (
         <p className="text-xs text-amber-200">
           Running orders and positions remain visible across all trade types. The filter applies to
@@ -504,11 +513,7 @@ function TradeRow({ trade, now, updated }: { trade: Trade; now: number; updated:
         </span>
         <TradeTypeBadge type={trade.tradeType} inferred={trade.tradeTypeInferred} />
         <SetupGradeBadge grade={trade.setupGrade} riskPct={trade.riskPct} />
-        {isRealMoney(trade.venue) && (
-          <span className="rounded-full border border-rose-500/60 bg-rose-500/20 px-2 py-0.5 text-xs font-semibold text-rose-100">
-            Real money
-          </span>
-        )}
+        <RealMoneyBadge venue={trade.venue} />
         {trade.status === 'OPEN' && trade.plan && (
           <span className="rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-xs text-sky-200">
             {STAGE_LABELS[trade.plan.stage]}

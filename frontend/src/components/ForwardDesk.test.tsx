@@ -178,7 +178,7 @@ it('separates hypothetical declines from personal order paths and preserves unra
   fireEvent.click(screen.getByText(/second look 15 minutes later/))
   expect(screen.getByText(/Second look —/)).toBeVisible()
   fireEvent.click(screen.getByText(/What happened after each AI call/))
-  expect(screen.getByText('PAPER · DECLINE → PLAN')).toBeVisible()
+  expect(screen.getByText('Paper · DECLINE → PLAN')).toBeVisible()
 })
 
 it('flags incomplete periods, changes regimes and isolates mode-specific results', () => {

@@ -6,6 +6,8 @@ import ai.tradepilot.backtest.dayreplay.DayReplayService;
 import ai.tradepilot.backtest.dayreplay.PlanComparison;
 import ai.tradepilot.backtest.mapreplay.MapReplayReport;
 import ai.tradepilot.backtest.mapreplay.MapReplayService;
+import ai.tradepilot.common.exchange.ExchangeVenue;
+import ai.tradepilot.common.exchange.ExchangeVenueSource;
 import ai.tradepilot.journal.execution.ExecutionQualityReport;
 import ai.tradepilot.journal.execution.ExecutionQualityService;
 import ai.tradepilot.journal.funnel.FunnelService;
@@ -55,6 +57,7 @@ public class ReportsController {
   private final FunnelService funnel;
   private final MapReplayService mapReplay;
   private final DayReplayService dayReplay;
+  private final ExchangeVenueSource venues;
   private CloseTraceService closeTrace;
   private BaselineComparisonService baseline;
 
@@ -65,6 +68,7 @@ public class ReportsController {
    * @param funnel counts the opportunity funnel (ADR-0063)
    * @param mapReplay replays the AI's trade maps on real-market candles (ADR-0063)
    * @param dayReplay builds one past day for playback on the chart (ADR-0066)
+   * @param venues which Delta account is in use, the one reports show first (ADR-0153)
    */
   public ReportsController(
       PerformanceService performance,
@@ -72,13 +76,15 @@ public class ReportsController {
       ExecutionQualityService execution,
       FunnelService funnel,
       MapReplayService mapReplay,
-      DayReplayService dayReplay) {
+      DayReplayService dayReplay,
+      ExchangeVenueSource venues) {
     this.performance = performance;
     this.whatIf = whatIf;
     this.execution = execution;
     this.funnel = funnel;
     this.mapReplay = mapReplay;
     this.dayReplay = dayReplay;
+    this.venues = venues;
   }
 
   /**
@@ -209,13 +215,16 @@ public class ReportsController {
    *
    * @param principal signed-in user
    * @param period {@code week}, {@code month}, {@code quarter} or {@code all}
+   * @param venue {@code TESTNET} or {@code LIVE}; the account in use when left out (ADR-0153)
    * @return the report
-   * @throws ResponseStatusException 400 for an unknown period
+   * @throws ResponseStatusException 400 for an unknown period or account
    */
   @GetMapping("/execution")
   public ExecutionQualityReport execution(
-      Principal principal, @RequestParam(defaultValue = "week") String period) {
-    return execution.report(user(principal), period(period));
+      Principal principal,
+      @RequestParam(defaultValue = "week") String period,
+      @RequestParam(required = false) ExchangeVenue venue) {
+    return execution.report(user(principal), account(venue), period(period));
   }
 
   /**
@@ -224,13 +233,16 @@ public class ReportsController {
    *
    * @param principal signed-in user
    * @param period {@code week}, {@code month}, {@code quarter} or {@code all}
+   * @param venue {@code TESTNET} or {@code LIVE}; the account in use when left out (ADR-0153)
    * @return the funnel
-   * @throws ResponseStatusException 400 for an unknown period
+   * @throws ResponseStatusException 400 for an unknown period or account
    */
   @GetMapping("/funnel")
   public OpportunityFunnel funnel(
-      Principal principal, @RequestParam(defaultValue = "week") String period) {
-    return funnel.funnel(user(principal), period(period));
+      Principal principal,
+      @RequestParam(defaultValue = "week") String period,
+      @RequestParam(required = false) ExchangeVenue venue) {
+    return funnel.funnel(user(principal), account(venue), period(period));
   }
 
   /**
@@ -275,18 +287,21 @@ public class ReportsController {
    *
    * @param principal signed-in user
    * @param period {@code week}, {@code month}, {@code quarter} or {@code all}
+   * @param venue {@code TESTNET} or {@code LIVE}; the account in use when left out (ADR-0153)
    * @return win rate, expectancy, profit factor, drawdown, per-instrument lines, equity curve and
    *     discipline record
-   * @throws ResponseStatusException 400 for an unknown period
+   * @throws ResponseStatusException 400 for an unknown period or account
    */
   @GetMapping("/performance")
   public PerformanceReport performance(
-      Principal principal, @RequestParam(defaultValue = "month") String period) {
-    return performance.report(user(principal), period(period));
+      Principal principal,
+      @RequestParam(defaultValue = "month") String period,
+      @RequestParam(required = false) ExchangeVenue venue) {
+    return performance.report(user(principal), account(venue), period(period));
   }
 
   /**
-   * The go-live readiness check.
+   * The go-live readiness check, always on testnet trades only (ADR-0153).
    *
    * @param principal signed-in user
    * @return ready or not, check by check
@@ -294,6 +309,11 @@ public class ReportsController {
   @GetMapping("/go-live")
   public GoLiveReadiness goLive(Principal principal) {
     return performance.readiness(user(principal));
+  }
+
+  /** The Delta account asked for, or the one in use. */
+  private ExchangeVenue account(ExchangeVenue asked) {
+    return asked == null ? venues.current() : asked;
   }
 
   /** Parses a period name, or 400. */

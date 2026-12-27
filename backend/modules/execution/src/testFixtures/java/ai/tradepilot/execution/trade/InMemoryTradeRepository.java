@@ -1,6 +1,7 @@
 package ai.tradepilot.execution.trade;
 
 import ai.tradepilot.common.domain.TimeRange;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -58,14 +59,15 @@ public class InMemoryTradeRepository implements TradeRepository {
     return trades.values().stream().filter(t -> t.status().isLive()).toList();
   }
 
-  /** {@inheritDoc} */
+  /** {@inheritDoc} Every trade here is a testnet one. */
   @Override
-  public List<ManagedTrade> recent(UUID userId, TimeRange range, int limit) {
+  public List<ManagedTrade> recent(UUID userId, ExchangeVenue venue, TimeRange range, int limit) {
     return trades.values().stream()
         .filter(t -> t.userId().equals(userId))
         .filter(t ->
             t.status().isLive()
-                || range.contains(t.closedAt() != null ? t.closedAt() : t.createdAt()))
+                || venue != ExchangeVenue.LIVE
+                    && range.contains(t.closedAt() != null ? t.closedAt() : t.createdAt()))
         .sorted(Comparator.comparing(ManagedTrade::createdAt).reversed())
         .limit(limit)
         .toList();

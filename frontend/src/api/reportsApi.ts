@@ -10,6 +10,7 @@ import type {
   ReportPeriod,
   WhatIfReport,
 } from './reportsTypes'
+import { venueParam, type Venue } from './venueApi'
 import type { DayReplay, PlanComparison } from './dayReplayTypes'
 
 const REPORTS_API = '/api/v1/reports'
@@ -18,9 +19,12 @@ const REPORTS_API = '/api/v1/reports'
  * The performance report for a period (ADR-0055).
  *
  * @param period week, month, quarter or all
+ * @param venue which Delta account; the one in use when left out
  */
-export function fetchPerformance(period: ReportPeriod): Promise<PerformanceReport> {
-  return getAuthJson<PerformanceReport>(`${REPORTS_API}/performance?period=${period}`)
+export function fetchPerformance(period: ReportPeriod, venue?: Venue): Promise<PerformanceReport> {
+  return getAuthJson<PerformanceReport>(
+    `${REPORTS_API}/performance?period=${period}${venueParam(venue)}`,
+  )
 }
 
 /** Whether the testnet record is good enough for real money, check by check. */
@@ -41,18 +45,27 @@ export function fetchWhatIf(days: number): Promise<WhatIfReport> {
  * How the autopilot's orders turned plans into fills (ADR-0063).
  *
  * @param period week, month, quarter or all
+ * @param venue which Delta account; the one in use when left out
  */
-export function fetchExecution(period: ReportPeriod): Promise<ExecutionQualityReport> {
-  return getAuthJson<ExecutionQualityReport>(`${REPORTS_API}/execution?period=${period}`)
+export function fetchExecution(
+  period: ReportPeriod,
+  venue?: Venue,
+): Promise<ExecutionQualityReport> {
+  return getAuthJson<ExecutionQualityReport>(
+    `${REPORTS_API}/execution?period=${period}${venueParam(venue)}`,
+  )
 }
 
 /**
  * Where ideas are lost between the AI's read and a winning trade (ADR-0063).
  *
  * @param period week, month, quarter or all
+ * @param venue which Delta account; the one in use when left out
  */
-export function fetchFunnel(period: ReportPeriod): Promise<OpportunityFunnel> {
-  return getAuthJson<OpportunityFunnel>(`${REPORTS_API}/funnel?period=${period}`)
+export function fetchFunnel(period: ReportPeriod, venue?: Venue): Promise<OpportunityFunnel> {
+  return getAuthJson<OpportunityFunnel>(
+    `${REPORTS_API}/funnel?period=${period}${venueParam(venue)}`,
+  )
 }
 
 /**

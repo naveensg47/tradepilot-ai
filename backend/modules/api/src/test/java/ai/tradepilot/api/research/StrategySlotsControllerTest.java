@@ -1,6 +1,7 @@
 package ai.tradepilot.api.research;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,6 +14,7 @@ import ai.tradepilot.backtest.research.adopt.StrategyTrial;
 import ai.tradepilot.backtest.research.adopt.StrategyTrialService;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.common.strategy.SetupFamily;
 import ai.tradepilot.signal.adopted.AdoptedStrategyRunner;
@@ -44,7 +46,8 @@ class StrategySlotsControllerTest {
 
   private final MockMvc mvc =
       MockMvcBuilders.standaloneSetup(
-              new StrategySlotsController(adoptions, provider, trades, trials))
+              new StrategySlotsController(
+                  adoptions, provider, trades, trials, () -> ExchangeVenue.LIVE))
           .build();
 
   @Test
@@ -59,13 +62,14 @@ class StrategySlotsControllerTest {
                     "XAUTUSD", TradingStyle.INTRADAY, ADOPTED.plusSeconds(900), "No signal."),
                 new AdoptedStrategyRunner.Check(
                     "XAUTUSD", TradingStyle.SWING, ADOPTED.minusSeconds(900), "The one before.")));
-    when(trades.results(any()))
+    when(trades.results(any(), eq(ExchangeVenue.LIVE)))
         .thenReturn(List.of(new StrategyTrades.Result(5, 1, 4, 3, new BigDecimal("6.40"))));
 
     mvc.perform(get(URL).principal(USER::toString))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].adoptedStrategyId").value(5))
         .andExpect(jsonPath("$[0].note").value("No signal."))
+        .andExpect(jsonPath("$[0].venue").value("LIVE"))
         .andExpect(jsonPath("$[0].open").value(1))
         .andExpect(jsonPath("$[0].closed").value(4))
         .andExpect(jsonPath("$[0].wins").value(3))

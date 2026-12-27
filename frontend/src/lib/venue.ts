@@ -11,6 +11,15 @@ export const VENUE_LABELS: Readonly<Record<Venue, string>> = {
   LIVE: 'My real Delta account',
 }
 
+/** The two accounts, in button order. */
+export const VENUES: readonly Venue[] = ['TESTNET', 'LIVE']
+
+/** What results on each account are called (ADR-0153). */
+export const RESULT_LABELS: Readonly<Record<Venue, string>> = {
+  TESTNET: 'Testnet',
+  LIVE: 'Real money',
+}
+
 /** One line under each choice. */
 export const VENUE_HINTS: Readonly<Record<Venue, string>> = {
   TESTNET: 'Demo money. Safe for trying the autopilot.',
