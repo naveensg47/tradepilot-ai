@@ -69,11 +69,15 @@ public enum AlertType {
       "When new trades pause because Delta or live prices have a problem, when it clears,"
           + " when a missing stop-loss is put back, and after your Mac slept.",
       true),
-  /** The daily check replaced or stopped an adopted strategy that stopped working (ADR-0067). */
+  /**
+   * The daily check replaced or stopped an adopted strategy that stopped working (ADR-0067), or a
+   * new strategy's trial ended or goes on (ADR-0157).
+   */
   STRATEGY_HEALTH(
       "strategyHealth",
       "Strategy check",
-      "When the morning check replaces or stops an adopted strategy that stopped working.",
+      "When the morning check replaces or stops a strategy that stopped working, and when a new"
+          + " strategy's trial ends or has to go on.",
       true);
 
   private final String key;

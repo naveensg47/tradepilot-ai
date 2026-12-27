@@ -81,6 +81,12 @@ public class WakeUpSummary {
         AlertType.READY_NEAR,
         "time the price was near a waiting trade",
         "times the price was near a waiting trade");
+    part(
+        parts,
+        c,
+        AlertType.STRATEGY_HEALTH,
+        "strategy update (see the Strategies page)",
+        "strategy updates (see the Strategies page)");
     String body = parts.isEmpty() ? "nothing to report." : String.join(", ", parts) + ".";
     return "☀️ Sleep mode ended at "
         + time.format(clock.instant())

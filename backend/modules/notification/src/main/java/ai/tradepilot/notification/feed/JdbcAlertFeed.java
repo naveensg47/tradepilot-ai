@@ -14,6 +14,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -22,9 +23,9 @@ import org.springframework.stereotype.Repository;
  *
  * <p>It reads, never writes, the audit tables of other modules ({@code trade_event} with {@code
  * trade}, {@code discipline_event}, {@code ready_trade}, {@code daily_review}, {@code
- * trade_review}). These tables are append-only logs kept for exactly this kind of reader (debrief,
- * go-live gate), so a read model here keeps the trading code free of any alert call (ADR-0050). Its
- * own table is {@code alert_cursor}.
+ * trade_review}, {@code strategy_trial}). These tables are append-only logs kept for exactly this
+ * kind of reader (debrief, go-live gate), so a read model here keeps the trading code free of any
+ * alert call (ADR-0050). Its own table is {@code alert_cursor}.
  *
  * <p><b>Why {@code alert_cursor} exists:</b> the poller must remember, across restarts, the last
  * row it turned into an alert for each source; otherwise a restart would either resend old alerts
@@ -34,6 +35,20 @@ import org.springframework.stereotype.Repository;
 public class JdbcAlertFeed implements AlertFeed {
 
   private static final Instant EPOCH = Instant.EPOCH;
+
+  /** Start of the {@code alert_cursor} source that marks one extended trial as told. */
+  private static final String EXTENDED_MARK = FeedSource.TRIALS_EXTENDED.name() + ":";
+
+  /** One row per trial, the parts of a playbook added up; the caller filters and groups. */
+  private static final String TRIAL_COLUMNS =
+      """
+      SELECT max(t.adopted_strategy_id) AS id, a.user_id, a.symbol, a.style,
+             COALESCE(max(a.playbook_id), max(a.candidate_id)) AS strategy_id,
+             CASE WHEN max(a.playbook_id) IS NULL THEN max(a.strategy ->> 'family') END AS family,
+             sum(t.open_trades) AS open, sum(t.closed_trades) AS closed, sum(t.wins) AS wins,
+             sum(t.total_r) AS total_r, t.ended_at
+      FROM strategy_trial t JOIN adopted_strategy a ON a.id = t.adopted_strategy_id
+      """;
 
   private final JdbcClient jdbc;
   private final ExchangeOwner owner;
@@ -69,6 +84,16 @@ public class JdbcAlertFeed implements AlertFeed {
               .query((rs, n) -> new Cursor(rs.getLong("id"), instant(rs, "closed_at")))
               .optional()
               .orElse(new Cursor(0, EPOCH));
+      case TRIALS_PASSED ->
+          jdbc.sql(
+                  """
+                  SELECT adopted_strategy_id AS id, ended_at FROM strategy_trial
+                  WHERE outcome = 'PASSED' ORDER BY ended_at DESC, adopted_strategy_id DESC LIMIT 1
+                  """)
+              .query((rs, n) -> new Cursor(rs.getLong("id"), instant(rs, "ended_at")))
+              .optional()
+              .orElse(new Cursor(0, EPOCH));
+      case TRIALS_EXTENDED -> throw new IllegalArgumentException("Marked per trial, no cursor");
     };
   }
 
@@ -275,6 +300,52 @@ public class JdbcAlertFeed implements AlertFeed {
 
   /** {@inheritDoc} */
   @Override
+  public List<TrialRow> trialsPassed(Cursor after, int limit) {
+    // The parts of a playbook end in one statement, so they share the time.
+    return jdbc.sql(
+            TRIAL_COLUMNS
+                + """
+                WHERE t.outcome = 'PASSED' AND (t.ended_at, t.adopted_strategy_id) > (:at, :id)
+                GROUP BY a.user_id, a.symbol, a.style, t.ended_at
+                ORDER BY t.ended_at, id LIMIT :limit
+                """)
+        .param("at", utc(after.lastAt() == null ? EPOCH : after.lastAt()))
+        .param("id", after.lastId())
+        .param("limit", limit)
+        .query(JdbcAlertFeed::trial)
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<TrialRow> trialsExtended(int limit) {
+    // A trial checked after its planned end and still running was extended: the same check would
+    // have ended it otherwise. The minute leaves that check the time to do so.
+    return jdbc.sql(
+            TRIAL_COLUMNS
+                + """
+                WHERE t.ended_at IS NULL AND a.retired_at IS NULL
+                GROUP BY a.user_id, a.symbol, a.style, t.ended_at
+                HAVING bool_and(COALESCE(t.checked_at >= t.ends_at
+                                         AND t.checked_at < now() - interval '1 minute', FALSE))
+                   AND NOT EXISTS (SELECT 1 FROM alert_cursor c
+                                   WHERE c.source = :mark || max(t.adopted_strategy_id))
+                ORDER BY id LIMIT :limit
+                """)
+        .param("mark", EXTENDED_MARK)
+        .param("limit", limit)
+        .query(JdbcAlertFeed::trial)
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void markTrialExtended(long id) {
+    save(EXTENDED_MARK + id, new Cursor(id, null));
+  }
+
+  /** {@inheritDoc} */
+  @Override
   public Optional<Cursor> cursor(FeedSource source) {
     return jdbc.sql("SELECT last_id, last_at FROM alert_cursor WHERE source = :source")
         .param("source", source.name())
@@ -285,6 +356,11 @@ public class JdbcAlertFeed implements AlertFeed {
   /** {@inheritDoc} */
   @Override
   public void saveCursor(FeedSource source, Cursor cursor) {
+    save(source.name(), cursor);
+  }
+
+  /** Stores one row of {@code alert_cursor}. */
+  private void save(String source, Cursor cursor) {
     jdbc.sql(
             """
             INSERT INTO alert_cursor (source, last_id, last_at, updated_at)
@@ -293,7 +369,7 @@ public class JdbcAlertFeed implements AlertFeed {
                 SET last_id = EXCLUDED.last_id, last_at = EXCLUDED.last_at,
                     updated_at = EXCLUDED.updated_at
             """)
-        .param("source", source.name())
+        .param("source", source)
         .param("id", cursor.lastId())
         .param("at", utc(cursor.lastAt()))
         .update();
@@ -319,6 +395,22 @@ public class JdbcAlertFeed implements AlertFeed {
         strategyName(rs.getString("setup_type")),
         rs.getString("reason"),
         rs.getString("not_taken"));
+  }
+
+  /** Maps a row of {@link #TRIAL_COLUMNS}. */
+  private static TrialRow trial(ResultSet rs, int rowNum) throws SQLException {
+    return new TrialRow(
+        rs.getLong("id"),
+        rs.getObject("user_id", UUID.class),
+        rs.getString("symbol"),
+        rs.getString("style"),
+        rs.getString("strategy_id"),
+        rs.getString("family"),
+        rs.getInt("open"),
+        rs.getInt("closed"),
+        rs.getInt("wins"),
+        rs.getDouble("total_r"),
+        instant(rs, "ended_at"));
   }
 
   /** The plain name of a waiting trade's setup. */
