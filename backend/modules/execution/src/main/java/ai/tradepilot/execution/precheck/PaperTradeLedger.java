@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -127,11 +128,27 @@ public class PaperTradeLedger implements TradeLedger {
   /** {@inheritDoc} */
   @Override
   public List<ClosedTrade> recentClosed(UUID userId, int limit) {
+    return closed(userId, "", limit);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<ClosedTrade> lastTrendTrade(UUID userId) {
+    return closed(userId, " AND s.setup_type = 'MULTI_DAY_BREAKOUT'", 1).stream().findFirst();
+  }
+
+  /**
+   * Newest closed trades, newest first.
+   *
+   * @param filter extra SQL condition; a constant of this class, never user input
+   */
+  private List<ClosedTrade> closed(UUID userId, String filter, int limit) {
     return jdbc.sql(
             "SELECT s.symbol, s.closed_at, "
                 + PNL
                 + " AS pnl, c.allowed_risk_pct / COALESCE(c.results_share, 1) AS allowed_risk_pct"
                 + CLOSED
+                + filter
                 + " ORDER BY s.closed_at DESC, c.id DESC LIMIT :limit")
         .param("user", userId)
         .param("limit", limit)

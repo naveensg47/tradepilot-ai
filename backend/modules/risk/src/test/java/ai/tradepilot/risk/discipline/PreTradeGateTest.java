@@ -445,6 +445,48 @@ class PreTradeGateTest extends DisciplineFixture {
     assertThat(sizedByResults().check(USER, rule).allowedRiskPct()).isEqualByComparingTo("3");
   }
 
+  /** ADR-0149: a small loss of the AI does not shrink the trend rule's next trade. */
+  @Test
+  void aTrendTradeIsHeldToItsOwnLastLossNotTheAis() {
+    ledger.close("-30", NOW.minus(Duration.ofHours(1))); // the AI, at 0.5%
+    PreTradeVerdict first = gate.check(USER, trendRequest());
+    assertThat(first.allowedRiskPct()).isEqualByComparingTo("3");
+    assertThat(gate.fence(USER, trendRequest(), first.allowedRiskPct())).isEmpty();
+    assertThat(gate.check(USER, sharedRequest("1")).allowedRiskPct()).isEqualByComparingTo("0.5");
+
+    ledger.lastTrend = trendTrade("-90", "2");
+    assertThat(gate.check(USER, trendRequest()).allowedRiskPct()).isEqualByComparingTo("2");
+
+    ledger.lastTrend = trendTrade("90", "2");
+    assertThat(gate.check(USER, trendRequest()).allowedRiskPct()).isEqualByComparingTo("3");
+  }
+
+  /** ADR-0149: a safety mode still halves a trend trade. */
+  @Test
+  void safetyModesStillShrinkATrendTrade() {
+    ledger.close("200", NOW.minus(Duration.ofHours(1))); // a good day: half size
+
+    assertThat(gate.check(USER, trendRequest()).allowedRiskPct()).isEqualByComparingTo("1.5");
+  }
+
+  /** A closed trend trade with this profit and risk. */
+  private static TradeLedger.ClosedTrade trendTrade(String pnl, String riskPct) {
+    return new TradeLedger.ClosedTrade(
+        "XAUTUSD", NOW.minus(Duration.ofDays(2)), new BigDecimal(pnl), new BigDecimal(riskPct));
+  }
+
+  /** A trend rule's request at 3% risk. */
+  private static PreTradeRequest trendRequest() {
+    return new PreTradeRequest(
+        "BTCUSD",
+        Direction.LONG,
+        null,
+        NOW.minusSeconds(10),
+        new BigDecimal("3"),
+        SetupQuality.UNGRADED,
+        true);
+  }
+
   /** Ten losing trades in a row in the market. */
   private void losingMarket() {
     ledger.results.addAll(Collections.nCopies(10, new TradeResult(null, new BigDecimal("-0.5"))));
