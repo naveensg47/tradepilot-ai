@@ -124,7 +124,8 @@ final class TradeRebuilder {
       }
       switch (entry.type()) {
         case "funding" -> position.funding = position.funding.add(entry.amount());
-        case "liquidation_fee" -> position.fees = position.fees.subtract(entry.amount());
+        case "liquidation_fee" ->
+            position.liquidationFee = position.liquidationFee.subtract(entry.amount());
         default -> {
           // Trading fees and results come from the fills.
         }
@@ -157,6 +158,7 @@ final class TradeRebuilder {
       Position position = positionAt(byContract, order.contract(), order.at());
       if (position != null && position.stopSeen != null && position.buy != order.buy()) {
         position.stopSeen = true;
+        position.noteStop(order.stopPrice());
       }
     }
   }
@@ -218,11 +220,13 @@ final class TradeRebuilder {
     private BigDecimal exitValue = BigDecimal.ZERO;
     private BigDecimal largestValue = BigDecimal.ZERO;
     private BigDecimal fees = BigDecimal.ZERO;
+    private BigDecimal liquidationFee = BigDecimal.ZERO;
     private BigDecimal funding = BigDecimal.ZERO;
     private String lastEntryOrder;
     private boolean liquidated;
     private boolean addedWhileLosing;
     private Boolean stopSeen;
+    private BigDecimal stopPrice;
 
     /** Opens a position with its first fill. */
     Position(AccountHistory.Fill first) {
@@ -261,6 +265,17 @@ final class TradeRebuilder {
       lastAt = fill.at();
     }
 
+    /**
+     * Keeps a trigger price that would close at a loss; of several, the furthest from the entry.
+     */
+    void noteStop(BigDecimal price) {
+      if (isBehind(price)
+          && (stopPrice == null
+              || (buy ? price.compareTo(stopPrice) < 0 : price.compareTo(stopPrice) > 0))) {
+        stopPrice = price;
+      }
+    }
+
     /** Whether the position loses at this price, against its average entry. */
     private boolean isBehind(BigDecimal price) {
       int comparison = price.multiply(entryUnits).compareTo(entryValue);
@@ -279,11 +294,13 @@ final class TradeRebuilder {
           exitValue.divide(exitUnits, MathContext.DECIMAL64),
           largestValue,
           gross,
-          fees,
+          fees.add(liquidationFee),
+          liquidationFee,
           funding,
           liquidated,
           addedWhileLosing,
           stopSeen,
+          stopPrice,
           balances.before(openedAt));
     }
   }

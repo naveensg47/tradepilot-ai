@@ -3454,6 +3454,27 @@
           }
         },
         {
+          "name": "My trades with the rules kept",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/journal/own-trades/with-rules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "journal",
+                "own-trades",
+                "with-rules"
+              ]
+            },
+            "description": "The uploaded trades with your current limits kept (ADR-0161); 204 without files, 400 without Asset History."
+          }
+        },
+        {
           "name": "Upload my trade files",
           "request": {
             "method": "POST",

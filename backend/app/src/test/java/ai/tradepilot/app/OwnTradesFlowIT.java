@@ -37,6 +37,10 @@ class OwnTradesFlowIT {
           + "2026-01-05 10:05:00.5+05:30 IST Asia/Kolkata,BTCUSD,normal,1000,50010,1,f2,sell,1,o2\\n"
           + "2026-01-05 10:00:00.5+05:30 IST Asia/Kolkata,BTCUSD,normal,1000,50000,1,f1,buy,1,o1";
 
+  private static final String ASSETS =
+      "Asset Symbol,Amount with GST,Balance,Transaction type,Contract/Fund,Date\\n"
+          + "USD,1000,1000,deposit,,2026-01-05 09:00:00.5+05:30 IST Asia/Kolkata";
+
   @Autowired private MockMvc mvc;
   @Autowired private JdbcTemplate jdbc;
 
@@ -65,6 +69,20 @@ class OwnTradesFlowIT {
     mvc.perform(delete(URL).header("Authorization", other)).andExpect(status().isNoContent());
     mvc.perform(get(URL).header("Authorization", mine)).andExpect(status().isOk());
     assertThat(countTrades()).isEqualTo(autopilotTrades);
+
+    // The replay with the app's limits needs the balance, then uses this user's own settings.
+    mvc.perform(get(URL + "/with-rules").header("Authorization", other))
+        .andExpect(status().isNoContent());
+    mvc.perform(get(URL + "/with-rules").header("Authorization", mine))
+        .andExpect(status().isBadRequest());
+    mvc.perform(upload(mine, ASSETS)).andExpect(status().isOk());
+    mvc.perform(get(URL + "/with-rules").header("Authorization", mine))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.limits.maxTradesPerDay").value(4))
+        .andExpect(jsonPath("$.actual.net").value(18.0))
+        // 5 times the balance of 1,000 instead of 50,000.
+        .andExpect(jsonPath("$.withRules.net").value(1.8))
+        .andExpect(jsonPath("$.steps[0].rule").value("SIZE"));
 
     mvc.perform(delete(URL).header("Authorization", mine)).andExpect(status().isNoContent());
     mvc.perform(get(URL).header("Authorization", mine)).andExpect(status().isNoContent());
