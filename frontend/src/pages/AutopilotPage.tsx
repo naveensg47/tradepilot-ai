@@ -7,6 +7,7 @@ import type { AutopilotStatus, PreTradeCheck } from '../api/autopilotTypes'
 import { AfterNewsCard } from '../components/AfterNewsCard'
 import { DeltaAccountCard } from '../components/DeltaAccountCard'
 import { TradingModeCard } from '../components/TradingModeCard'
+import { NewsPart } from '../components/NewsPart'
 import { MorningReportCard } from '../components/MorningReportCard'
 import { OpeningBellCard } from '../components/OpeningBellCard'
 import { DateFilterBar } from '../components/DateFilterBar'
@@ -42,9 +43,10 @@ import { SetupGradeBadge } from '../components/SetupGradeBadge'
 import { StrategyLine } from '../components/StrategyLine'
 
 /**
- * Autopilot (/autopilot), in three parts with their own address (ADR-0165). Now: may it trade, and
+ * Autopilot (/autopilot), in four parts with their own address (ADR-0165, ADR-0167). Now: may it trade, and
  * if not, why and until when; today's limits; why it was quiet; the morning report. Ideas: every
- * call the AI made and how it turned out (ADR-0036), and what the rules said to each. Setup: where
+ * call the AI made and how it turned out (ADR-0036), and what the rules said to each. News: what
+ * comes out this week and how far the same news moved prices before. Setup: where
  * orders go, test account or real money, and the extra moments it looks for trades.
  */
 export function AutopilotPage() {
@@ -61,6 +63,8 @@ export function AutopilotPage() {
           <ScorecardCard />
           <DecisionFeed />
         </>
+      ) : part === 'news' ? (
+        <NewsPart />
       ) : part === 'setup' ? (
         <SetupPart status={status.data} />
       ) : (

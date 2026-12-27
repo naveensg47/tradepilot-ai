@@ -1,5 +1,6 @@
 import { formatWhen } from '../lib/format'
 import { WorkspaceTitle } from '../components/Workspace'
+import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import {
@@ -369,8 +370,11 @@ function NewsCalendar() {
       <h2 className="text-lg font-semibold">Big news calendar</h2>
       <p className="text-sm text-slate-300">
         Big scheduled news (rate decisions, inflation, jobs reports). For high-impact news the
-        autopilot opens no new trades from shortly before to shortly after it. Big US news is added
-        automatically once the calendar key is set; you can add anything else here.
+        autopilot opens no new trades from shortly before to shortly after it. US news is added by
+        itself; you can add anything else here.{' '}
+        <Link to="/autopilot/news" className="text-sky-300 hover:underline">
+          How far each kind moved prices before
+        </Link>
       </p>
       <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
         <label className="text-xs text-slate-400">
@@ -432,13 +436,16 @@ function NewsCalendar() {
             <span className={`text-xs ${e.impact === 'HIGH' ? 'text-rose-300' : 'text-slate-400'}`}>
               {e.impact === 'HIGH' ? 'High' : e.impact === 'MEDIUM' ? 'Medium' : 'Low'}
             </span>
-            <button
-              type="button"
-              onClick={() => remove.mutate(e.id)}
-              className="text-xs text-slate-400 hover:text-rose-300"
-            >
-              Remove
-            </button>
+            {/* Automatic news would come back with the next read of the calendar. */}
+            {e.source === 'MANUAL' && (
+              <button
+                type="button"
+                onClick={() => remove.mutate(e.id)}
+                className="text-xs text-slate-400 hover:text-rose-300"
+              >
+                Remove
+              </button>
+            )}
           </li>
         ))}
       </ul>

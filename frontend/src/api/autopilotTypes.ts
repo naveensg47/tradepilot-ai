@@ -228,6 +228,50 @@ export interface CalendarEvent {
   eventTime: string
   impact: 'HIGH' | 'MEDIUM' | 'LOW'
   source: 'MANUAL' | 'FEED'
+  /** The kind of news with a known past, matching NewsImpact.kind; null when never measured. */
+  kind?: string | null
+}
+
+/** How much a kind of news moved prices in the past, against an ordinary day (ADR-0167). */
+export type ImpactLevel = 'BIG' | 'SOME' | 'LITTLE'
+
+/** One market after one past release; moves in percent of the price just before it. */
+export interface PastRelease {
+  time: string
+  symbol: string
+  /** Furthest distance either way within 15 minutes. */
+  max15: number
+  /** Furthest distance either way within the first hour. */
+  max60: number
+  /** Where the price stood after an hour, negative for lower. */
+  end60: number
+  /** Where the price stood after four hours. */
+  end240: number
+}
+
+/** What one kind of news usually did to one market; moves in percent. */
+export interface MarketImpact {
+  symbol: string
+  count: number
+  first15: number
+  hour: number
+  normalHour: number
+  /** One release in five moved at least this far in the first hour. */
+  strongHour: number
+  largest: PastRelease
+  /** Releases after which the price stood higher an hour later. */
+  upAfterHour: number
+  level: ImpactLevel
+}
+
+/** GET /api/v1/calendar/impact: one kind of US news and everything measured about it. */
+export interface NewsImpact {
+  kind: string
+  label: string
+  level: ImpactLevel
+  markets: MarketImpact[]
+  /** Newest first, one row per market. */
+  releases: PastRelease[]
 }
 
 /** Where the autopilot sends trades the rules allowed (Phase 2c, ADR-0024). */
