@@ -36,6 +36,8 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
+- Claude, 2026-12-27: a stop-loss missing on Delta is put back (ADR-0155, no migration), `claude/project-thread-iqg5cv`.
+
 ## Done (newest first)
 
 | Date | Who | What | PRs |

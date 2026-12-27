@@ -164,3 +164,17 @@ Try this:
   assertion fails and why.
 - Run the app against the fake exchange (see the PR) and watch `trade_event` fill up as you change
   the price file: target 1, partial exit, stop moved, closed by hand.
+
+## Putting a missing stop back (ADR-0155)
+Repairing something on another system is harder than noticing that it is broken. `StopRestorer` shows
+the usual questions:
+
+- **Is it really missing?** One look is not enough, because a stop that just fired is missing too.
+  Look twice, then once more right before acting, and read the orders *before* the positions.
+- **What if my answer gets lost?** Choose the order's id before sending and look that id up first.
+  Doing it twice then has the same effect as doing it once (*idempotency*).
+- **What if I am wrong?** Pick an action that is harmless when wrong: a reduce-only order cannot open
+  a position.
+- **Who cleans up?** Whatever the app adds, it also removes, or the leftover stop closes the next trade.
+
+Read `StopRestorerTest`: each test name is one of these cases.
