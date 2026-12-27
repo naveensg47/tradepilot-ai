@@ -3,7 +3,7 @@ import { observePlan } from '../lib/planObservation'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { fetchExchangeAccount, fetchTrades } from '../api/autopilotApi'
+import { fetchDisciplineSettings, fetchExchangeAccount, fetchTrades } from '../api/autopilotApi'
 import type { Trade } from '../api/autopilotTypes'
 import { fetchReadyTrades, fetchScorecard } from '../api/insightsApi'
 import { fetchSizeByResults } from '../api/sizeByResultsApi'
@@ -19,6 +19,7 @@ import { useNow } from '../hooks/useNow'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { OpportunityQueue } from '../components/OpportunityQueue'
 import { assetName, formatUsd } from '../lib/decisions'
+import { looseLimits, looseLimitsTitle } from '../lib/discipline'
 import { formatAge } from '../lib/format'
 import { formatSignedUsd, livePnl, moneyTone } from '../lib/money'
 import { winRateText } from '../lib/scorecard'
@@ -70,6 +71,10 @@ export function HomePage() {
     queryKey: ['autopilot', 'size-by-results'],
     queryFn: fetchSizeByResults,
     refetchInterval: 60_000,
+  })
+  const limits = useQuery({
+    queryKey: ['discipline', 'settings'],
+    queryFn: fetchDisciplineSettings,
   })
 
   const all = trades.data ?? []
@@ -135,6 +140,16 @@ export function HomePage() {
   }
   for (const group of smallerGroups(sizes.data)) {
     alerts.push({ title: group.title, text: group.text, to: '/positions' })
+  }
+  const loose = looseLimitsTitle(looseLimits(limits.data?.settings).length)
+  if (loose) {
+    alerts.push({
+      title: loose,
+      text: status.data
+        ? `The day stops only after losing ${formatUsd(status.data.meters.lossLimit)}.`
+        : 'Your choice; see how far each one is from the standard.',
+      to: '/settings/discipline',
+    })
   }
   return (
     <div className="home-grid">

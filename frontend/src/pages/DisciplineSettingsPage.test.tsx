@@ -174,3 +174,41 @@ describe('DisciplineSettingsPage when limits change elsewhere (U10)', () => {
     expect(screen.queryByText(/Your limits changed/)).toBeNull()
   })
 })
+
+describe('DisciplineSettingsPage standard values (ADR-0163)', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('shows the standard, marks what is much looser and still lets it be saved', async () => {
+    const loose: DisciplineSettingsResponse = {
+      ...settings,
+      settings: [
+        {
+          ...settings.settings[0],
+          key: 'dailyLossPct',
+          label: 'Daily loss limit (% of balance)',
+          value: '40',
+          pendingValue: null,
+          standard: '3',
+        },
+        { ...settings.settings[1], standard: '4' },
+      ],
+    }
+    vi.spyOn(api, 'fetchDisciplineSettings').mockResolvedValue(loose)
+    vi.spyOn(api, 'fetchCalendarEvents').mockResolvedValue([])
+    const save = vi.spyOn(api, 'updateDisciplineSettings').mockResolvedValue(loose)
+    renderPage()
+
+    const note = await screen.findByRole('status', { name: 'Loose limits' })
+    expect(note.textContent).toContain('1 limit is much looser than standard')
+    expect(note.textContent).toContain('after losing 40% of the balance')
+    expect(screen.getByText('Standard 4 · you can set 1 to 50')).toBeTruthy()
+    expect(screen.getAllByText('Much looser than standard')).toHaveLength(1)
+
+    const trades = screen.getByLabelText(/Trades per day/)
+    await userEvent.clear(trades)
+    await userEvent.type(trades, '50')
+    expect(screen.getAllByText('Much looser than standard')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(save.mock.calls[0][0]).toEqual({ maxTradesPerDay: 50 })
+  })
+})

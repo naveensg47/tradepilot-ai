@@ -46,6 +46,8 @@ public record DisciplineSettingsView(
    * @param offAtZero whether 0 turns the limit off, so 0 is its loosest value (ADR-0072)
    * @param whole whether only whole numbers are allowed, so the form can refuse 2.5 trades before
    *     saving (R04)
+   * @param standard the app's own value for this limit, so the screens can show how far the
+   *     trader's choice is from it (ADR-0163); it never limits the choice
    */
   public record SettingView(
       String key,
@@ -57,7 +59,8 @@ public record DisciplineSettingsView(
       String pendingValue,
       Instant pendingAppliesAt,
       boolean offAtZero,
-      boolean whole) {
+      boolean whole,
+      String standard) {
 
     /** Builds one row. */
     static SettingView of(DisciplineSetting s, String value, PendingSettingChange pending) {
@@ -71,7 +74,8 @@ public record DisciplineSettingsView(
           pending == null ? null : pending.newValue().stripTrailingZeros().toPlainString(),
           pending == null ? null : pending.appliesAt(),
           s.offAtZero(),
-          s.whole());
+          s.whole(),
+          s.defaultValue().toPlainString());
     }
   }
 }

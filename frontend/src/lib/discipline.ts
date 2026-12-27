@@ -128,6 +128,59 @@ export function changeEffect(row: DisciplineSettingRow, input: string): ChangeEf
   return stricter ? 'now' : 'at-reset'
 }
 
+/** A limit this many times looser than the standard is called "much looser". */
+const MUCH_LOOSER = 2
+
+/**
+ * How much looser than the app's standard a limit is (ADR-0163): "much" beyond twice the standard,
+ * "a-little" up to that, null when it is as strict, stricter or not comparable. A rule switched off
+ * is always much looser. It only describes a choice; every value in the range stays allowed.
+ *
+ * @param row the limit as the server sent it
+ * @param value the value to judge, the one in force by default
+ */
+export function looseness(
+  row: DisciplineSettingRow,
+  value: string = row.value,
+): 'much' | 'a-little' | null {
+  const standard = Number(row.standard)
+  const chosen = Number(value)
+  if (!(standard > 0) || value.trim() === '' || !Number.isFinite(chosen)) {
+    return null
+  }
+  if (chosen <= 0) {
+    // 0 is the loosest value where higher is stricter and where 0 switches the rule off.
+    return row.offAtZero || row.stricter === 'HIGHER' ? 'much' : null
+  }
+  const times = row.stricter === 'HIGHER' ? standard / chosen : chosen / standard
+  return times > MUCH_LOOSER ? 'much' : times > 1 ? 'a-little' : null
+}
+
+/**
+ * The limits in force that are much looser than the standard.
+ *
+ * @param rows the limits as the server sent them, or undefined while loading
+ */
+export function looseLimits(
+  rows: readonly DisciplineSettingRow[] | undefined,
+): DisciplineSettingRow[] {
+  return (rows ?? []).filter((r) => looseness(r) === 'much')
+}
+
+/**
+ * "4 limits are much looser than standard", or null when there are none.
+ *
+ * @param count how many
+ */
+export function looseLimitsTitle(count: number): string | null {
+  if (count === 0) {
+    return null
+  }
+  return count === 1
+    ? '1 limit is much looser than standard'
+    : `${count} limits are much looser than standard`
+}
+
 /** What saving one row of the limits form will do, given the waiting change if any. */
 export type RowChange = ChangeEffect | 'withdraw'
 
