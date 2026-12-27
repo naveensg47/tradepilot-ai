@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0154 (0151 was set aside and not used; it stays unused) |
+| ADR | 0154 (0159 is taken by running trades on every chart; 0151 was set aside and not used; it stays unused) |
 | Flyway migration | V80 |
 
 _Checked on 2026-12-27: ADRs up to 0153 and migration V79 are in use. Keep one row per item: change
@@ -35,6 +35,8 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
+
+- Claude: running trades on every main chart (ADR-0159, no migration, frontend only), open.
 
 ## Done (newest first)
 
