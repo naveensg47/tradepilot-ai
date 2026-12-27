@@ -34,9 +34,10 @@ import org.springframework.stereotype.Service;
  *
  * <p>It also caps the risk: the account's risk per trade, a share of it for a weaker setup
  * (ADR-0064), and after a losing trade never more than that trade risked ("no size increase after a
- * loss"). Safety modes take their share from the risk the signal asks for too, so they always
- * shrink the trade (ADR-0127), and a market and trade type that lost lately gets half its size
- * (ADR-0138). There is no override parameter, on purpose.
+ * loss"; a fixed rule is held to its own last loss, not the AI's, ADR-0149). Safety modes take
+ * their share from the risk the signal asks for too, so they always shrink the trade (ADR-0127),
+ * and a market and trade type that lost lately gets half its size (ADR-0138). There is no override
+ * parameter, on purpose.
  */
 @Service
 public class PreTradeGate {
@@ -181,11 +182,10 @@ public class PreTradeGate {
                   : "No live %s price for %d s.".formatted(request.symbol(), tickAge.toSeconds())));
     }
 
-    List<TradeLedger.ClosedTrade> last = ledger.recentClosed(userId, 1);
     BigDecimal beforeResults =
         DisciplineRules.allowedRisk(
             s,
-            last.isEmpty() ? null : last.getFirst(),
+            lastComparable(userId, request),
             status.sizeCut().of(request.requestedRiskPct()),
             request.quality().riskShare());
     ResultsSize recent = resultsSize(userId, request, status.sizeCut());
@@ -245,6 +245,19 @@ public class PreTradeGate {
           vetoes.stream().map(v -> v.code().name()).toList());
     }
     return verdict;
+  }
+
+  /**
+   * The trade whose loss caps this one's size ("no size increase after a loss"): the newest closed
+   * trade, or for a fixed rule the newest closed trend trade (ADR-0149), so a small loss of the AI
+   * does not halve the next trend trade.
+   *
+   * @return the trade, or {@code null} when there is none
+   */
+  private TradeLedger.ClosedTrade lastComparable(UUID userId, PreTradeRequest request) {
+    return request.fixedRule()
+        ? ledger.lastTrendTrade(userId).orElse(null)
+        : ledger.recentClosed(userId, 1).stream().findFirst().orElse(null);
   }
 
   /**
@@ -333,11 +346,10 @@ public class PreTradeGate {
               .formatted(age.toSeconds(), properties.maxDecisionAge().toSeconds()));
     }
     DisciplineSettings s = status.settings();
-    List<TradeLedger.ClosedTrade> last = ledger.recentClosed(userId, 1);
     BigDecimal now =
         DisciplineRules.allowedRisk(
             s,
-            last.isEmpty() ? null : last.getFirst(),
+            lastComparable(userId, request),
             status.sizeCut().of(request.requestedRiskPct()),
             request.quality().riskShare());
     if (shared != null) {

@@ -75,6 +75,12 @@ public class WakeUpSummary {
     part(parts, c, AlertType.TRADE_CLOSED, "trade closed", "trades closed");
     part(parts, c, AlertType.READY_FIRED, "waiting trade fired", "waiting trades fired");
     part(parts, c, AlertType.READY_ARMED, "waiting trade set", "waiting trades set");
+    part(
+        parts,
+        c,
+        AlertType.READY_NEAR,
+        "time the price was near a waiting trade",
+        "times the price was near a waiting trade");
     String body = parts.isEmpty() ? "nothing to report." : String.join(", ", parts) + ".";
     return "☀️ Sleep mode ended at "
         + time.format(clock.instant())

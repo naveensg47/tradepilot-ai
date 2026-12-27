@@ -5,6 +5,7 @@ import ai.tradepilot.risk.results.TradeResult;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -87,6 +88,21 @@ public interface TradeLedger {
    * @return closed trades
    */
   List<ClosedTrade> recentClosed(UUID userId, int limit);
+
+  /**
+   * The newest closed multi-day trend trade, for the size of the next fixed-rule trade after a loss
+   * (ADR-0149). How the AI's last trade ended says nothing about the trend rule, so its loss must
+   * not shrink the rule's next trade.
+   *
+   * <p>The default is the newest closed trade of any kind, so a ledger that cannot tell them apart
+   * keeps the stricter size.
+   *
+   * @param userId account owner
+   * @return the trade, or empty when there is none yet
+   */
+  default Optional<ClosedTrade> lastTrendTrade(UUID userId) {
+    return recentClosed(userId, 1).stream().findFirst();
+  }
 
   /**
    * How a market's newest closed trades ended, newest first, for sizing by recent results
