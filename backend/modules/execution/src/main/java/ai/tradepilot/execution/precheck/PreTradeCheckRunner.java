@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.precheck;
 
+import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.execution.autopilot.BracketOrderPlacer;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingMode;
@@ -216,6 +217,11 @@ public class PreTradeCheckRunner {
   /** Runs and stores one account's check, and sends the order when allowed in exchange mode. */
   private void check(Decision d, PreTradeRequest request, DisciplineProfile account) {
     TradingMode mode = accounts.modeOf(account.userId());
+    if (mode == TradingMode.PAPER && d.signal().setupType() == SetupType.RANGE_TRIAL) {
+      // The trial is judged on real testnet orders, and a paper trade would have the usual size.
+      log.info("Decision {} {}: the sideways trial makes no paper trades", d.id(), d.symbol());
+      return;
+    }
     PreTradeVerdict v =
         notVerifiedYet(
             gate.check(account.userId(), request),

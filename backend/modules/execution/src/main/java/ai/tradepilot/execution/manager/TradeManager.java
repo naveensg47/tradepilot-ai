@@ -1061,8 +1061,8 @@ public class TradeManager {
     BigDecimal target1 = seed.target1For(t.plannedEntry());
     BigDecimal target2 = beyond(t.direction(), seed.target2For(t.plannedEntry()), target1);
     int timeStopBars = settings.timeStopBars();
-    if (seed.multiDay()) {
-      plan = ExitPlan.MULTI_DAY;
+    if (seed.fixedRulePlan() != null) {
+      plan = seed.fixedRulePlan();
       target2 = null; // One target; the trade exits the way the rule was tested (ADR-0130).
     } else if (seed.fromStrategy()) {
       if (settings.timeStopsOn()) {
@@ -1094,9 +1094,7 @@ public class TradeManager {
             0,
             null,
             null,
-            settings.timeStopsOn() && plan != ExitPlan.MULTI_DAY
-                ? opened.plus(seed.timeframe().duration().multipliedBy(timeStopBars))
-                : null,
+            timeStopAt(plan, opened, seed.timeframe().duration().multipliedBy(timeStopBars)),
             null,
             null,
             null,
@@ -1118,13 +1116,25 @@ public class TradeManager {
     return m;
   }
 
+  /** When a trade's time is up, or {@code null} when only its stop and targets end it. */
+  private Instant timeStopAt(ExitPlan plan, Instant opened, Duration usual) {
+    return switch (plan) {
+      case RANGE_TRIAL -> opened.plus(ExitPlan.RANGE_TRIAL_LIMIT);
+      case MULTI_DAY -> null;
+      default -> settings.timeStopsOn() ? opened.plus(usual) : null;
+    };
+  }
+
   /**
    * Whether a trade's time limit has passed. Off by default (ADR-0116): a trade is never closed
-   * only because time went by; its stop and targets decide. A trade opened while time stops were on
-   * keeps its stored time but is not closed by it while they are off.
+   * only because time went by; its stop and targets decide. Only the sideways trial always keeps
+   * its limit (ADR-0146). A trade opened while time stops were on keeps its stored time but is not
+   * closed by it while they are off.
    */
   private boolean timeStopReached(TradeManagement m, Instant now) {
-    return settings.timeStopsOn() && m.timeStopAt() != null && !now.isBefore(m.timeStopAt());
+    return (settings.timeStopsOn() || m.plan() == ExitPlan.RANGE_TRIAL)
+        && m.timeStopAt() != null
+        && !now.isBefore(m.timeStopAt());
   }
 
   /** A reduce-only market order that takes contracts off the trade's position. */

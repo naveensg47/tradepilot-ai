@@ -9,6 +9,7 @@ import { assetName } from '../lib/decisions'
 import { formatClock } from '../lib/discipline'
 import { groupInUse, healthOf, monthsBetween } from '../lib/research'
 import { foundFor, type FoundStrategy, type Slot, slotAdvice } from '../lib/strategySlots'
+import { AfterPickingNote } from './AfterPickingNote'
 import { StrategyInUse } from './StrategyInUse'
 import { StrategyRow } from './StrategyRow'
 
@@ -35,6 +36,7 @@ export function MarketStrategies({
   const mine = (c: Slot) => c.symbol === slot.symbol && c.style === slot.style
   const item = groupInUse(adopted.filter(mine)).at(0) ?? null
   const all = foundFor(search, slot)
+  const anyPassed = all.some((f) => f.item.verdict === 'HELD_UP')
   const usesIt = (f: FoundStrategy) =>
     item?.key === `p${f.id}` || item?.single?.candidateId === f.id
   const others = (verdict: Verdict) => all.filter((f) => f.item.verdict === verdict && !usesIt(f))
@@ -85,6 +87,7 @@ export function MarketStrategies({
           {search === undefined ? 'Loading…' : slotAdvice(search?.result, slot).text}
         </p>
       )}
+      {anyPassed && <AfterPickingNote slot={slot} />}
       {passed.length > 0 && rows(passed)}
       {promising.length > 0 && (
         <details open={passed.length === 0 && !item}>
