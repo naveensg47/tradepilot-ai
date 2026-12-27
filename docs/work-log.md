@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0158 (0154 and 0156 were not used; 0151 was set aside and not used; it stays unused) |
+| ADR | 0158 (0154 may be held by other open work; 0156 was not used; 0151 was set aside and not used; it stays unused) |
 | Flyway migration | V80 |
 
 _Checked on 2026-12-27: ADRs up to 0153 and migration V79 are in use. Keep one row per item: change
