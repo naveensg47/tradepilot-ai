@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0154 (0151 was set aside and not used; it stays unused) |
+| ADR | 0158 (0154 to 0156 are held by other open work; 0151 was set aside and not used; it stays unused) |
 | Flyway migration | V80 |
 
 _Checked on 2026-12-27: ADRs up to 0153 and migration V79 are in use. Keep one row per item: change
@@ -35,6 +35,8 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
+
+- Claude: Telegram message when a new strategy's trial ends or goes on (ADR-0157, no migration), open
 
 ## Done (newest first)
 
