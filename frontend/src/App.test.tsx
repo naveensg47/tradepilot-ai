@@ -986,19 +986,46 @@ describe('App', () => {
     expect(screen.getByText('rebuilt from candles')).toBeInTheDocument()
   })
 
-  it('opens Home with today, open trades, limits and links to the detail pages', async () => {
+  it('opens Home with one answer, then now, next and what needs a look', async () => {
     renderAt('/', true)
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
-    expect(await screen.findByRole('status', { name: 'Market closed' })).toHaveTextContent(
-      /Gold.*closed for the weekend/,
+    const panel = await screen.findByRole('region', { name: 'Right now' })
+    expect(await within(panel).findByText('Done for today')).toBeInTheDocument()
+    expect(within(panel).getByRole('status', { name: 'State' })).toHaveTextContent(
+      "Today's loss reached your limit of $300.00.",
     )
+    const nowCell = within(panel).getByRole('region', { name: 'Now' })
+    expect(await within(nowCell).findByRole('link', { name: 'Bitcoin' })).toBeInTheDocument()
+    expect(within(panel).getByRole('region', { name: 'Next' })).toBeInTheDocument()
+    expect(await within(panel).findByText('Nothing right now.')).toBeInTheDocument()
     expect(await screen.findByText('−$310.00')).toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: 'Needs a look' })).toHaveTextContent(
-      'Done for today' + "Today's loss reached your limit of $300.00.",
-    )
-    expect(screen.getByRole('region', { name: 'Open trades' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Details →' })).toHaveAttribute('href', '/autopilot')
     expect(screen.getByRole('link', { name: /Home/ })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('says the markets are closed instead of ready to trade, on Home and in the top bar', async () => {
+    const closed = ['BTCUSD', 'XAUTUSD'].map((symbol) => ({
+      symbol,
+      reason: 'Weekend pause',
+      holiday: null,
+      reopensAt: new Date(Date.now() + 86_400_000).toISOString(),
+    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url === '/api/v1/autopilot/status')
+          return new Response(JSON.stringify({ ...STATUS, state: 'ACTIVE', reasons: [] }))
+        if (url === '/api/v1/insights/closures') return new Response(JSON.stringify(closed))
+        return api(url, init)
+      }),
+    )
+    renderAt('/', true)
+    expect(await screen.findByText('Closed for the weekend')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Closed until/ })).toHaveAttribute(
+      'href',
+      '/autopilot',
+    )
+    expect(screen.queryByText('Ready to trade')).not.toBeInTheDocument()
   })
 
   it('shows the instrument page with price, funding and recent decisions', async () => {

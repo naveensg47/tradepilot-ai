@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0162 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0163 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V81 |
 
-_Checked on 2026-12-27: ADRs up to 0161 and migration V80 are in use. Keep one row per item: change
+_Checked on 2026-12-27: ADRs up to 0162 and migration V80 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -36,12 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: "My own trades" with the app's rules kept (ADR-0161, no migration), open (PR #299)
+- Claude: Home starts with one answer (ADR-0162, frontend only), open (PR #300)
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-27 | Claude | "My own trades" with the app's rules kept (ADR-0161) | #299 |
 | 2026-12-27 | Claude | Correct wrong trade results from Delta's own fills (ADR-0154); give the day's last trade back when its entry never fills (ADR-0053 am. 1) | #297 |
 | 2026-12-27 | Claude | "My own trades": analysis of Delta's history files (ADR-0160, V80) | #298 |
 | 2026-12-27 | Claude | Running trades on every main chart (ADR-0159) | #295 |
