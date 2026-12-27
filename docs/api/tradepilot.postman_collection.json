@@ -2753,7 +2753,7 @@
                 "settings"
               ]
             },
-            "description": "Switch alert types on or off; keys left out keep their value. Keys: tradeOpened, targetHit, tradeClosed, readyArmed, readyFired, morningReport, discipline, outage.",
+            "description": "Switch alert types on or off; keys left out keep their value. Keys: tradeOpened, targetHit, tradeClosed, readyArmed, readyNear, readyFired, morningReport, discipline, outage.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"values\": {\n    \"readyArmed\": true,\n    \"tradeOpened\": true\n  }\n}"
