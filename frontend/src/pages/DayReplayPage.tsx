@@ -1,3 +1,6 @@
+import { WorkspaceTitle } from '../components/Workspace'
+import { PageTabs } from '../components/PageTabs'
+import { CHARTS_TABS } from '../lib/areas'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DayReplay, ReplayPlanView } from '../api/dayReplayTypes'
@@ -49,15 +52,13 @@ export function DayReplayPage() {
 
   return (
     <div className="max-w-7xl space-y-4">
+      <WorkspaceTitle area="Prices and charts" title="Replay a day" />
+      <PageTabs label="Charts" tabs={CHARTS_TABS} />
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="eyebrow">Look back</p>
-          <h1>Replay a day</h1>
-          <p className="text-sm text-slate-400">
-            Watch a past day again: the AI's plans, the triggers, the entries and the exits, minute
-            by minute.
-          </p>
-        </div>
+        <p className="text-sm text-slate-400">
+          Watch a past day again: the AI's plans, the triggers, the entries and the exits, minute by
+          minute.
+        </p>
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={(e) => {

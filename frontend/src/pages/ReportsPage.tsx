@@ -1,3 +1,6 @@
+import { PageTabs } from '../components/PageTabs'
+import { RESULTS_TABS } from '../lib/areas'
+import { WorkspaceTitle } from '../components/Workspace'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchGoLive, fetchPerformance } from '../api/reportsApi'
@@ -60,12 +63,10 @@ export function ReportsPage() {
   })
   return (
     <div className="max-w-5xl space-y-6">
+      <WorkspaceTitle area="Results" title="Reports" />
+      <PageTabs label="Results" tabs={RESULTS_TABS} />
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="eyebrow">Results</p>
-          <h1>Reports</h1>
-          <p className="text-sm text-slate-400">The autopilot's closed trades, after fees.</p>
-        </div>
+        <p className="text-sm text-slate-400">The autopilot's closed trades, after fees.</p>
         <div
           role="tablist"
           aria-label="Period"

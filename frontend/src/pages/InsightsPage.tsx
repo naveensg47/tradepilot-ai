@@ -1,3 +1,5 @@
+import { PageTabs } from '../components/PageTabs'
+import { AUTOPILOT_TABS } from '../lib/areas'
 import { WorkspaceTitle, DeskLink, MixBar } from '../components/Workspace'
 import { useQuery } from '@tanstack/react-query'
 import { Suspense, useState } from 'react'
@@ -97,10 +99,10 @@ export function InsightsPage() {
 
   return (
     <div className="space-y-4">
-      <WorkspaceTitle area="Decision intelligence" title="AI Insights">
-        <DeskLink to="/review/missed">Missed opportunities</DeskLink>
-        <DeskLink to="/review/decisions">Evidence</DeskLink>
+      <WorkspaceTitle area="Autopilot" title="AI Insights">
+        <DeskLink to="/review/decisions">Practice record</DeskLink>
       </WorkspaceTitle>
+      <PageTabs label="Autopilot" tabs={AUTOPILOT_TABS} />
       <MarketClosedNote closures={closures} />
       <DateFilterBar label="Read dates" state={dates} />
       {dates.active && list.length >= MOST_READS && (

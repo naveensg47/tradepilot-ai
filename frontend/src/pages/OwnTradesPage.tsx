@@ -1,3 +1,5 @@
+import { PageTabs } from '../components/PageTabs'
+import { RESULTS_TABS } from '../lib/areas'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchOwnTrades, OWN_TRADES_KEY } from '../api/ownTradesApi'
@@ -30,6 +32,7 @@ export function OwnTradesPage() {
   return (
     <div className="max-w-5xl space-y-5">
       <WorkspaceTitle area="Results" title="My own trades" />
+      <PageTabs label="Results" tabs={RESULTS_TABS} />
       <p className="text-sm text-slate-400">
         Trades you placed yourself on Delta, and what they say about your habits.
       </p>

@@ -1,6 +1,6 @@
 import { ExecutionStrip } from './components/ExecutionStrip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -887,16 +887,46 @@ describe('App', () => {
     vi.unstubAllGlobals()
   })
 
-  it('navigates from review to the risk center without acting', async () => {
+  it('has seven menu entries, and keeps the entry of an area lit on every page inside it', async () => {
+    renderAt('/review/journal', true)
+    const menu = await screen.findByRole('navigation', { name: 'Main' })
+    const names = within(menu)
+      .getAllByRole('link')
+      .map((link) => link.textContent)
+    expect(names).toEqual([
+      'Home',
+      'Trades',
+      'Charts',
+      'Autopilot',
+      'Strategies',
+      'Results',
+      'Settings',
+    ])
+    expect(within(menu).getByRole('link', { current: 'page' })).toHaveTextContent('Trades')
+    const parts = await screen.findByRole('navigation', { name: 'Trades' })
+    expect(within(parts).getByRole('link', { name: 'Journal' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+  it('opens the rest of the menu from More in the bottom bar, and Escape closes it', async () => {
+    renderAt('/', true)
+    const bar = await screen.findByRole('navigation', { name: 'Quick menu' })
+    expect(within(bar).getAllByRole('link')).toHaveLength(4)
+    const more = within(bar).getByRole('button', { name: 'More' })
+    fireEvent.click(more)
+    expect(more).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(more, { key: 'Escape' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(more).toHaveFocus()
+  })
+  it('opens the practice record from the old Review desk address', async () => {
     renderAt('/review', true)
     expect(await screen.findByLabelText('Review instrument', {}, { timeout: 3000 })).toBeVisible()
-    fireEvent.click(screen.getByRole('link', { name: 'Risk center' }))
-    expect(await screen.findByText('Score 55 is below your minimum of 60.')).toBeVisible()
-    expect(screen.getByText(/Exposure unknown/)).toBeVisible()
-    expect(screen.getByRole('link', { name: /Emergency controls/ })).toHaveAttribute(
-      'href',
-      '/panic',
-    )
+  })
+  it('opens Autopilot from the old risk center address', async () => {
+    renderAt('/review/risk', true)
+    expect(await screen.findByRole('heading', { name: 'Autopilot' })).toBeVisible()
   })
   it('opens the missed cohort without inferring an outcome', async () => {
     renderAt('/review/missed', true)
@@ -1005,7 +1035,8 @@ describe('App', () => {
       'href',
       '/positions?dates=7d',
     )
-    expect(screen.getByRole('link', { name: /Home/ })).toHaveAttribute('aria-current', 'page')
+    const menu = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(menu).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('says the markets are closed instead of ready to trade, on Home and in the top bar', async () => {
@@ -1066,7 +1097,7 @@ describe('App', () => {
   it('opens the charts side by side with one candle size for all of them', async () => {
     renderAt('/markets', true)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('link', { name: /Charts side by side/ }))
+    await user.click(await screen.findByRole('link', { name: 'Side by side' }))
     expect(await screen.findByRole('heading', { name: 'Side by side' })).toBeInTheDocument()
     const bitcoin = await screen.findByRole('region', { name: 'Bitcoin' })
     expect(within(bitcoin).getByTestId('candle-chart')).toBeInTheDocument()
@@ -1089,7 +1120,7 @@ describe('App', () => {
     renderAt('/autopilot', true)
     expect(await screen.findByRole('heading', { name: 'Autopilot' })).toBeInTheDocument()
     // in the top bar and on the status card
-    expect(await screen.findAllByText('Done for today')).toHaveLength(2)
+    await waitFor(() => expect(screen.getAllByText('Done for today')).toHaveLength(2))
     expect(
       screen.getByText("Today's loss reached your limit of $300.00. Trading restarts at midnight."),
     ).toBeInTheDocument()

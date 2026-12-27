@@ -1,70 +1,52 @@
 import { useState } from 'react'
-import { Link, NavLink, useParams } from 'react-router'
+import { Link, Navigate, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { fetchDecisions } from '../api/insightsApi'
 import { DateFilterBar } from '../components/DateFilterBar'
 import { useDateFilter } from '../hooks/useDateFilter'
 import { useInstruments } from '../hooks/useInstruments'
-import { useNow } from '../hooks/useNow'
 import { OpportunityHistory } from '../components/OpportunityHistory'
 import { OpportunityFunnelSection } from '../components/OpportunityFunnelSection'
 import { ForwardDesk } from '../components/ForwardDesk'
 import { DecisionReview } from '../components/DecisionReview'
-import { Journal, Risk } from './ReviewAccount'
+import { Journal } from './ReviewAccount'
 import { StrategyComparison } from './StrategyComparison'
 import { WalkReview } from './WalkReview'
-import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
+import { PageTabs, type PageTab } from '../components/PageTabs'
+import { WorkspaceTitle } from '../components/Workspace'
+import { AUTOPILOT_TABS, STRATEGIES_TABS, TRADES_TABS } from '../lib/areas'
 
-const tabs = [
-  ['decisions', 'AI calls and practice record'],
-  ['missed', 'Missed opportunities'],
-  ['journal', 'Trade journal'],
-  ['risk', 'Risk center'],
-  ['lab', 'Strategy lab'],
-]
+/** Each look back: the area it belongs to, its title and the tabs of that area. */
+const VIEWS: Record<string, { area: string; title: string; tabs: readonly PageTab[] }> = {
+  decisions: {
+    area: 'Strategies',
+    title: 'AI calls and practice record',
+    tabs: STRATEGIES_TABS,
+  },
+  lab: { area: 'Strategies', title: 'Strategy lab', tabs: STRATEGIES_TABS },
+  missed: { area: 'Autopilot', title: 'Missed opportunities', tabs: AUTOPILOT_TABS },
+  journal: { area: 'Trades', title: 'Trade journal', tabs: TRADES_TABS },
+}
+
 /**
- * Review desk (/review/:view): AI calls with the practice record next to them, missed
- * opportunities, the trade journal, the risk center and the strategy lab. Wording is plain
- * language for traders (R18): "AI calls and practice record" rather than decision observatory.
+ * The pages that look back (/review/:view): AI calls with the practice record next to them, missed
+ * opportunities, the trade journal and the strategy lab. They were one "Review desk"; each is now a
+ * tab of the area it is about and keeps its address (ADR-0166). The risk center is gone, because
+ * Autopilot, Trades and Settings show the same, so its old address opens Autopilot.
  */
 export default function ReviewPage() {
-  const { view } = useParams()
-  const current = tabs.find((t) => t[0] === view) ?? tabs[0]
+  const { view = '' } = useParams()
   const [symbol, setSymbol] = useState('XAUTUSD')
   const tick = useInstruments()[symbol]?.tickSize
-  const status = useAutopilotStatus()
-  const now = useNow(5000)
+  if (view === 'risk') return <Navigate to="/autopilot" replace />
+  // Own keys only: an address such as /review/constructor is not a page.
+  if (!Object.hasOwn(VIEWS, view)) return <Navigate to="/review/decisions" replace />
+  const { area, title, tabs } = VIEWS[view]
   return (
     <div className="space-y-4 text-sm">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="eyebrow">Review desk</p>
-          <h1 className="text-2xl font-bold">{current[1]}</h1>
-        </div>
-        <span className="rounded border border-slate-700 px-3 py-1 text-xs">
-          Current mode ·{' '}
-          {!status.data || status.isError || now - status.dataUpdatedAt > 30000
-            ? 'Unavailable'
-            : status.data.mode}
-        </span>
-      </header>
-      <nav aria-label="Review workspaces" className="review-tabs flex flex-wrap gap-1">
-        {tabs.map(([key, label]) => (
-          <NavLink
-            key={key}
-            to={'/review/' + key}
-            className={
-              'rounded-md px-3 py-2 ' +
-              (key === current[0]
-                ? 'bg-cyan-400/15 text-cyan-200'
-                : 'text-slate-400 hover:text-white')
-            }
-          >
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-      {['decisions', 'missed'].includes(current[0]) && (
+      <WorkspaceTitle area={area} title={title} />
+      <PageTabs label={area} tabs={tabs} />
+      {['decisions', 'missed'].includes(view) && (
         <div className="flex items-center gap-4">
           <select
             aria-label="Review instrument"
@@ -80,9 +62,9 @@ export default function ReviewPage() {
           </Link>
         </div>
       )}
-      {current[0] === 'decisions' ? (
+      {view === 'decisions' ? (
         <Observatory key={symbol} symbol={symbol} />
-      ) : current[0] === 'missed' ? (
+      ) : view === 'missed' ? (
         <div className="grid gap-4 xl:grid-cols-2">
           <div className="desk">
             <h2>Recorded plans · {symbol}</h2>
@@ -94,10 +76,8 @@ export default function ReviewPage() {
             <OpportunityFunnelSection period="week" />
           </div>
         </div>
-      ) : current[0] === 'journal' ? (
+      ) : view === 'journal' ? (
         <Journal />
-      ) : current[0] === 'risk' ? (
-        <Risk />
       ) : (
         <>
           <WalkReview market={symbol} setMarket={setSymbol} />
