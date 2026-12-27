@@ -287,6 +287,39 @@ class DeltaExchangeGatewayTest {
                 equalToJson("{\"id\":9002,\"product_id\":27,\"stop_price\":\"60100.5\"}")));
   }
 
+  /** ADR-0155: a stop on its own waits for its trigger and can only reduce. */
+  @Test
+  void aStopOnItsOwnIsAReduceOnlyMarketOrder() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    DELTA.stubFor(
+        post("/v2/orders")
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":{"id":9003,"client_order_id":"tps-7-1",
+                     "product_symbol":"BTCUSD","side":"sell","order_type":"market_order","size":2,
+                     "unfilled_size":2,"state":"pending","reduce_only":true,
+                     "stop_order_type":"stop_loss_order"}}
+                    """)));
+
+    ExchangeOrder order =
+        gateway.placeStopLoss("BTCUSD", OrderSide.SELL, 2, new BigDecimal("60100.50"), "tps-7-1");
+
+    assertThat(order.isStopLoss()).isTrue();
+    assertThat(order.state()).isEqualTo(OrderState.PENDING);
+    DELTA.verify(
+        postRequestedFor(urlPathEqualTo("/v2/orders"))
+            .withHeader("api-key", equalTo("key-1234"))
+            .withRequestBody(
+                equalToJson(
+                    """
+                    {"product_id":27,"product_symbol":"BTCUSD","size":2,"side":"sell",
+                     "order_type":"market_order","client_order_id":"tps-7-1","reduce_only":true,
+                     "stop_order_type":"stop_loss_order","stop_price":"60100.5",
+                     "stop_trigger_method":"mark_price"}
+                    """)));
+  }
+
   @Test
   void listsActiveOrdersWithASignedCall() {
     DELTA.stubFor(

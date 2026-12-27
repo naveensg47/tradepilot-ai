@@ -79,6 +79,19 @@ class OutageWatcherTest {
     assertThat(channel.sent.getFirst()).contains("New trades paused", "/panic");
   }
 
+  /** ADR-0155: never says trades keep their stop when a missing stop is the problem. */
+  @Test
+  void aMissingStopIsNotCalledSafe() {
+    deltaProblem.set("Your BTCUSD trade has no stop-loss on Delta.");
+    watcher.check();
+    clock.advance(Duration.ofSeconds(61));
+    watcher.check();
+
+    assertThat(channel.sent.getFirst())
+        .contains("no stop-loss on Delta")
+        .doesNotContain("keep their stop-loss");
+  }
+
   @Test
   void aLastingOutageIsReportedOnceAndItsEndToo() {
     deltaProblem.set("The app cannot reach Delta to check your trades.");

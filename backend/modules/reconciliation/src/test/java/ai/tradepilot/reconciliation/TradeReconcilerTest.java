@@ -10,23 +10,32 @@ import static org.mockito.Mockito.when;
 
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.ExchangeOrder;
+import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.OrderSide;
 import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.StopKind;
+import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.common.exchange.ExchangeOwner;
+import ai.tradepilot.common.exchange.ExchangeRejectedException;
 import ai.tradepilot.execution.autopilot.LivePriceBook;
+import ai.tradepilot.execution.autopilot.RealMarketFrame;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingProperties;
 import ai.tradepilot.execution.manager.ExitPlan;
 import ai.tradepilot.execution.manager.InMemoryTradeManagementRepository;
 import ai.tradepilot.execution.manager.ManagementStage;
+import ai.tradepilot.execution.manager.StopRestorer;
 import ai.tradepilot.execution.manager.TradeManagement;
+import ai.tradepilot.execution.manager.TradeManager;
+import ai.tradepilot.execution.manager.TradeManagerSettings;
 import ai.tradepilot.execution.trade.ExitReason;
 import ai.tradepilot.execution.trade.InMemoryTradeRepository;
 import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.execution.trade.TradeEvent;
 import ai.tradepilot.execution.trade.TradeEventType;
 import ai.tradepilot.execution.trade.TradeLock;
 import ai.tradepilot.execution.trade.TradeStatus;
@@ -58,6 +67,18 @@ class TradeReconcilerTest {
 
   @BeforeEach
   void setUp() {
+    TradeLock lock = new TradeLock();
+    LivePriceBook prices = new LivePriceBook();
+    TradeManager manager =
+        new TradeManager(
+            exchange,
+            trades,
+            plans,
+            prices,
+            lock,
+            TradeManagerSettings.defaults(),
+            clock,
+            ExchangeOwner.of(USER));
     when(exchange.tradingConfigured()).thenReturn(true);
     when(accounts.designatedOwner()).thenReturn(Optional.of(USER));
     when(exchange.getPositions()).thenReturn(List.of());
@@ -68,11 +89,18 @@ class TradeReconcilerTest {
             trades,
             accounts,
             status,
-            new LivePriceBook(),
+            prices,
             TradingProperties.defaults(),
             clock,
             plans,
-            new TradeLock());
+            lock,
+            new StopRestorer(
+                exchange,
+                trades,
+                plans,
+                RealMarketFrame.exchangeOnly(prices, trades),
+                manager,
+                clock));
   }
 
   @Test
@@ -481,6 +509,41 @@ class TradeReconcilerTest {
     reconciler.reconcile();
 
     assertThat(status.problem(USER)).isEmpty();
+  }
+
+  /** ADR-0155: the second pass puts the stop back, and new trades may resume at once. */
+  @Test
+  void aMissingStopIsPutBackAndNewTradesResume() {
+    ManagedTrade t = save(open());
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
+    when(exchange.getInstrument("BTCUSD"))
+        .thenReturn(
+            new Instrument(
+                27,
+                "BTCUSD",
+                "perpetual_futures",
+                new BigDecimal("0.5"),
+                new BigDecimal("0.001"),
+                true));
+    when(exchange.getTicker("BTCUSD"))
+        .thenReturn(new Ticker("BTCUSD", null, new BigDecimal("96200"), null, null, null, CREATED));
+    when(exchange.placeStopLoss(any(), any(), anyLong(), any(), any()))
+        .thenThrow(new ExchangeRejectedException("no", "invalid_stop"))
+        .thenReturn(stopLoss());
+
+    reconciler.reconcile();
+    assertThat(status.readyForEntry(USER)).isFalse();
+    reconciler.reconcile();
+    assertThat(status.problem(USER))
+        .hasValueSatisfying(
+            p -> assertThat(p).contains("no stop-loss on Delta", "refused", "invalid_stop"));
+    reconciler.reconcile();
+
+    assertThat(status.readyForEntry(USER)).isTrue();
+    assertThat(trades.events(t.id()))
+        .extracting(TradeEvent::type)
+        .containsExactly(
+            TradeEventType.MISMATCH, TradeEventType.MISMATCH, TradeEventType.STOP_RESTORED);
   }
 
   @Test

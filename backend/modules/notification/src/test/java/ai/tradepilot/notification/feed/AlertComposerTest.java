@@ -216,6 +216,20 @@ class AlertComposerTest {
         .hasValueSatisfying(a -> assertThat(a.text()).startsWith("✅ Recovery mode off."));
   }
 
+  /** ADR-0155: the trader hears that a stop was missing and is back. */
+  @Test
+  void aPutBackStopIsReported() {
+    Alert alert =
+        composer
+            .tradeStep(step("STOP_RESTORED", "The app put it back at 2352.", null, null, null))
+            .orElseThrow();
+
+    assertThat(alert.type()).isEqualTo(AlertType.OUTAGE);
+    assertThat(alert.text())
+        .startsWith("🛡 Stop-loss put back: Gold")
+        .endsWith("The app put it back at 2352.");
+  }
+
   private static TradeStep step(
       String type, String detail, String exit, BigDecimal pnl, String reason) {
     return new TradeStep(

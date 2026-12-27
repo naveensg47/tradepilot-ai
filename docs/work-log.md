@@ -24,6 +24,7 @@ your own PR.
 | Item | Next free |
 | --- | --- |
 | ADR | 0161 (0155, 0156 and 0158 to 0160 are held by other open work; 0151 was set aside and not used; it stays unused) |
+| ADR | 0158 (0154 may be held by other open work; 0156 was not used; 0151 was set aside and not used; it stays unused) |
 | Flyway migration | V80 |
 
 _Checked on 2026-12-27: ADRs up to 0157 and migration V79 are in use. Keep one row per item: change
@@ -37,6 +38,8 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - Claude: Correct wrong trade results from Delta's own fills (ADR-0154), give the day's last trade back when its entry never fills (ADR-0053 am. 1), no migration, open (PR #297)
+- Claude, 2026-12-27: a stop-loss missing on Delta is put back (ADR-0155, no migration), open (PR #296).
+- Claude: Telegram message when a new strategy's trial ends or goes on (ADR-0157, no migration), open (PR #294)
 
 ## Done (newest first)
 

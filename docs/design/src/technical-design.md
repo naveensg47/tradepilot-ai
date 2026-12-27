@@ -265,6 +265,7 @@ The `risk` module adds `PositionSizer` (fixed-fractional: `risk-pct` of equity a
 | `TradeLock` (`execution.trade`) | One fair lock shared by a reconciliation pass and each manager action, so a partial exit never shows up as a size mismatch |
 | `TradeReconciler` (changes) | Compares Delta's size with the contracts still open; averages every exit fill; takes the reason from the last exit, refined by the manager (`TIME_STOP`, `EARLY_EXIT`, `MANUAL`, `BREAK_EVEN`, `TRAILING_STOP`) |
 | `ResultChecker`, `FillAudit` | Check each closed trade once more against Delta's own fills, 20 every 5 minutes; a wrong result is corrected only when the fills prove it, and the old one stays in the trade's history as `RESULT_CORRECTED` (ADR-0154) |
+| `StopRestorer` | Called by `TradeReconciler` on each pass: puts a stop-loss that is missing on Delta back as a reduce-only stop order (`tps-<trade>-<n>`), cancels it when its trade ends, replaces it after a partial exit; closes the trade when the price is already past the stop (ADR-0155) |
 
 # Module design: `backtest` (Phase 3a, ADR-0027)
 

@@ -160,7 +160,47 @@ final class DeltaMapper {
         request.reduceOnly() ? Boolean.TRUE : null,
         plain(request.stopLossPrice()),
         plain(request.takeProfitPrice()),
-        request.hasBracket() ? stopTriggerMethod : null);
+        request.hasBracket() ? stopTriggerMethod : null,
+        null,
+        null,
+        null);
+  }
+
+  /**
+   * Builds the body of a stop-loss placed on its own (ADR-0155): a reduce-only market order that
+   * waits for its trigger price.
+   *
+   * @param instrument resolved instrument (for the product id)
+   * @param side side that closes the position
+   * @param size contracts to close
+   * @param stopPrice trigger price
+   * @param clientOrderId idempotency key
+   * @param stopTriggerMethod trigger price source, the same as for brackets
+   * @return wire body
+   */
+  static DeltaPlaceOrderBody toStopLossBody(
+      Instrument instrument,
+      OrderSide side,
+      long size,
+      BigDecimal stopPrice,
+      String clientOrderId,
+      String stopTriggerMethod) {
+    return new DeltaPlaceOrderBody(
+        instrument.exchangeId(),
+        instrument.symbol(),
+        size,
+        side.name().toLowerCase(Locale.ROOT),
+        "market_order",
+        null,
+        clientOrderId,
+        null,
+        Boolean.TRUE,
+        null,
+        null,
+        null,
+        "stop_loss_order",
+        plain(stopPrice.stripTrailingZeros()),
+        stopTriggerMethod);
   }
 
   /**

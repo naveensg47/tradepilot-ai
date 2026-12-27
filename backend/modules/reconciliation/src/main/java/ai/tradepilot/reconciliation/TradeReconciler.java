@@ -7,6 +7,7 @@ import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.execution.autopilot.LivePriceBook;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingProperties;
+import ai.tradepilot.execution.manager.StopRestorer;
 import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
 import ai.tradepilot.execution.manager.TradeManager;
@@ -16,6 +17,7 @@ import ai.tradepilot.execution.trade.TradeEventType;
 import ai.tradepilot.execution.trade.TradeLock;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.risk.discipline.ExchangeSyncStatus;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -49,7 +51,8 @@ import org.springframework.stereotype.Component;
  *       cancelled (expired); a position that went flat closes the trade with its exit price, fees
  *       and profit, read from the order history;
  *   <li>compares the exchange with the trades: a position the app did not open, a size that
- *       differs, or an open trade without its stop-loss order pauses new trades until it clears.
+ *       differs, or an open trade without its stop-loss order pauses new trades until it clears. A
+ *       missing stop is put back by the {@link StopRestorer} (ADR-0155).
  * </ol>
  *
  * <p>If the exchange cannot be read three times in a row, new trades pause too: the autopilot does
@@ -75,6 +78,7 @@ public class TradeReconciler {
   private final Clock clock;
   private final TradeManagementRepository plans;
   private final TradeLock lock;
+  private final StopRestorer stops;
   private int failedReads;
 
   /**
@@ -87,6 +91,7 @@ public class TradeReconciler {
    * @param clock time source
    * @param plans the trade manager's state (open size after a partial exit, why it closed)
    * @param lock lock shared with the trade manager
+   * @param stops puts a missing stop-loss back (ADR-0155)
    */
   public TradeReconciler(
       ExchangeGateway exchange,
@@ -97,7 +102,8 @@ public class TradeReconciler {
       TradingProperties properties,
       Clock clock,
       TradeManagementRepository plans,
-      TradeLock lock) {
+      TradeLock lock,
+      StopRestorer stops) {
     this.exchange = exchange;
     this.trades = trades;
     this.accounts = accounts;
@@ -107,6 +113,7 @@ public class TradeReconciler {
     this.clock = clock;
     this.plans = plans;
     this.lock = lock;
+    this.stops = stops;
   }
 
   /** Scheduled entry point; never throws, so the schedule keeps running. */
@@ -178,6 +185,9 @@ public class TradeReconciler {
       }
     }
     List<ManagedTrade> after = trades.findLive();
+    if (properties.requireExchangeStop()) {
+      openOrders = stops.keep(exchangeAccount.orElse(null), after, positions, openOrders);
+    }
     for (UUID user : users) {
       report(
           user,
@@ -576,7 +586,8 @@ public class TradeReconciler {
           && openOrders.stream().noneMatch(o -> o.symbol().equals(t.symbol()) && o.isStopLoss())) {
         // R05: contracts already held from a partly filled entry need the same stop as an open
         // trade, even while the rest of the entry still waits.
-        return "Your partly filled %s entry has no stop-loss on Delta.".formatted(t.symbol());
+        return "Your partly filled %s entry has %s."
+            .formatted(t.symbol(), ExchangeSyncStatus.NO_STOP);
       }
       if (!t.userId().equals(user) || t.status() != TradeStatus.OPEN) {
         continue;
@@ -595,7 +606,8 @@ public class TradeReconciler {
       boolean stopped =
           openOrders.stream().anyMatch(o -> o.symbol().equals(t.symbol()) && o.isStopLoss());
       if (properties.requireExchangeStop() && !stopped) {
-        return "Your %s trade has no stop-loss on Delta.".formatted(t.symbol());
+        return "Your %s trade has %s.%s"
+            .formatted(t.symbol(), ExchangeSyncStatus.NO_STOP, stops.trouble(t.id()));
       }
     }
     return null;
