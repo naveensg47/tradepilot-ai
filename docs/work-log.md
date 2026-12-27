@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Correct wrong trade results from Delta's own fills (ADR-0154, no migration), open (PR #297)
+- Claude: Correct wrong trade results from Delta's own fills (ADR-0154), give the day's last trade back when its entry never fills (ADR-0053 am. 1), no migration, open (PR #297)
 
 ## Done (newest first)
 
