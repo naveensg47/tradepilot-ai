@@ -2,7 +2,7 @@
 title: "TradePilot AI"
 subtitle: "UI Sitemap, Navigation and Wireframes"
 author: "Naveen (owner) · prepared with Claude"
-date: "Version 1.1 · 7 December 2026"
+date: "Version 1.3 · 27 December 2026"
 ---
 
 # Document control
@@ -10,7 +10,7 @@ date: "Version 1.1 · 7 December 2026"
 | Field | Value |
 |---|---|
 | Document | UI sitemap, navigation flows and page wireframes |
-| Version | 1.2 (Markets built in Phase 1; pages re-planned for the autopilot, ADR-0014, ADR-0015, ADR-0020) |
+| Version | 1.3 (pages as built on 27 December 2026, up to ADR-0153) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation), ADR-0014 (autonomous trading), ADR-0015 (regime, tilt, debrief, shadow mode) and ADR-0020 (checklist score, latency watchdog, panic button, sleep mode, what-if report) in `docs/adr/` |
@@ -45,6 +45,28 @@ In scope: the list of pages and their routes, the app shell (top bar and sidebar
 # Sitemap
 
 ![UI sitemap with the phase each page lands in](../diagrams/12-ui-sitemap.png){width=100%}
+
+## Pages as built (December 2026)
+
+This table is the current menu, in its order. The page inventory below it is the first plan and is kept for the reasons behind it; where the two differ, this table is right.
+
+| Menu | Route | What it shows today |
+|---|---|---|
+| Home | `/` | Today's numbers, open trades at live prices, limits, waiting trades, the morning plan and what needs a look (ADR-0042, ADR-0123) |
+| Review desk | `/review` | Decisions and evidence to look back on, in plain words |
+| Trades | `/positions` | Open and finished trades by type, each with its strategy, reason, result and what the AI learned; cards for the multi-day trades and the sideways trial with a switch each (ADR-0114, ADR-0129, ADR-0135, ADR-0145, ADR-0146) |
+| Markets & charts | `/markets`, `/markets/:symbol`, `/markets/side-by-side` | Live prices; the chart with trades, levels, the AI's plan and "Ask the AI"; Bitcoin and gold side by side (ADR-0124 to ADR-0126) |
+| Autopilot | `/autopilot` | Status, limits used, waiting trades, "Why no trades?", second looks (ADR-0134) |
+| AI Insights | `/insights` | Every decision with its reason; one note for hours in which the market was closed |
+| Strategies | `/strategies` | One tab each for Scalp, Intraday and Swing: the strategy in use per market, its trial, its own trade record, found strategies and how earlier picks did afterwards (ADR-0136, ADR-0139, ADR-0147, ADR-0148); "Test the AI" (ADR-0137) |
+| Reports | `/reports` | Results after fees, go-live check, what-if report |
+| Replay a day | `/replay` | Any past day on the chart (ADR-0066) |
+| Settings | `/settings/*` | Discipline with trading moods, Signals, Alerts, Sleep, Quiet markets, Delta account, Security |
+| Panic button | `/panic` | Close everything from the phone (ADR-0051) |
+
+Reports, Trades and Strategies have a Testnet / Real money choice, which starts on the account in use (ADR-0153).
+
+A manual Trade page, the tilt pause and shadow mode were left out on Naveen's decision of 14 December 2026: trades are only taken by the autopilot.
 
 ## Page inventory
 

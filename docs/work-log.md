@@ -4,10 +4,6 @@ Claude and ChatGPT both raise PRs on this repo and have no direct channel.
 This file is how they coordinate. Read it before starting work; update it in
 your own PR.
 
-## In progress · Integrated corrections
-
-ChatGPT · chore/integrated-effectiveness · #250–252 simulation timing, #253 fixture and Trades visibility · no ADR or migration · open (PR #260).
-
 ## Rules
 
 1. **Claim numbers first.** Before writing code, take the next free ADR and
@@ -23,56 +19,39 @@ ChatGPT · chore/integrated-effectiveness · #250–252 simulation timing, #253 
 6. **One area at a time.** If a row already covers the files or module you
    need, coordinate through Naveen instead of editing in parallel.
 
-## In progress · Consolidated effectiveness report
-
-ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and offline scoring only · no ADR or migration · open (PR #259).
-
 ## Next free numbers
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0150 |
-| ADR | 0154 (0149 to 0152 are other open work) |
-| ADR | 0154 |
+| ADR | 0154 (0151 was set aside and not used; it stays unused) |
 | Flyway migration | V80 |
-| ADR | 0148 |
-| ADR | 0147 |
-| Flyway migration | V79 |
-| ADR | 0146 |
-| Flyway migration | V78 |
 
-_Checked on 2026-12-22: master has ADR 0118 (#256) and migration V67 (#254)._
+_Checked on 2026-12-27: ADRs up to 0153 and migration V79 are in use. Keep one row per item: change
+the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
-_0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
-0119-0121 and V69 by the holiday, weekend and scalp-to-swing work, 0122 by the support and resistance work,
-0125 and V70 by Ask the AI, 0126 by the side-by-side charts, 0127 by the safety modes and trade size, 0128 by the AI reads lasting all day,
-0129 by the strategy behind every trade._
-
 ## In progress
 
-Claude · claude/project-thread-gtuybh · Phone heads-up near a waiting trade, four trading ideas tested · ADR-0152, no migration · open (PR #289).
-Claude · claude/project-thread-dj7lyp · A small AI loss no longer halves the next trend trade · ADR-0149, no migration · open (PR #290).
-Claude · claude/project-thread-vmwc9v · Testnet and real results apart · ADR-0153, no migration · open (PR #291).
-Claude · claude/project-thread-jo3wmg · New strategies start on trial · ADR-0148, V79 (0146 and V78 are PR #286, 0147 is PR #287; merge #286 first) · open (PR #288).
-Claude · claude/project-thread-9898fk · What picked strategies did afterwards, next to "Passed every check" · ADR-0147 (0146 and V78 are PR #286) · open (PR #287).
-Claude · claude/project-thread-rq37eo · Multi-day trades go with the trend and aim further · ADR-0145 · open (PR #284).
-Claude · claude/project-thread-c6hvyz · Where a strategy is in use, the AI looks for its own trades less often · ADR-0144 · open (PR #283).
-Claude · claude/project-thread-hgs21l · Sideways strategy on trial on the testnet · ADR-0146, V78 · open (PR #286).
-_Nothing from Claude._
-Claude · claude/project-thread-nqw9mp · A strategy must beat luck, counted over every try · ADR-0150, no migration (0149 and 0151 to 0153 belong to parallel threads) · open (PR #292).
+One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
-| 2026-12-27 | Claude | New strategies start on trial (ADR-0148, V79) | #288 |
-| 2026-12-27 | Claude | What picked strategies did afterwards (ADR-0147) | #287 |
-| 2026-12-27 | Claude | Sideways strategy on trial on the testnet (ADR-0146, V78) | #286 |
+| 2026-12-27 | Claude | The right result when a trade closes; whole app run through a market reopening; design documents and this log brought up to date | #293 |
+| 2026-12-27 | Claude | A strategy passes only when it beats luck, counted over every try (ADR-0150) | #292 |
+| 2026-12-27 | Claude | Testnet and real results apart (ADR-0153) | #291 |
+| 2026-12-27 | Claude | A small AI loss no longer halves the next trend trade (ADR-0149) | #290 |
+| 2026-12-27 | Claude | Phone heads-up near a waiting trade; four trading ideas tested and not built (ADR-0152) | #289 |
+| 2026-12-27 | Claude | New strategies practise three days before they place orders (ADR-0148, V79) | #288 |
+| 2026-12-27 | Claude | How picked strategies did afterwards, next to "Passed every check" (ADR-0147) | #287 |
+| 2026-12-27 | Claude | The Strategies page says when the AI must agree | #285 |
+| 2026-12-27 | Claude | Sideways strategy on trial on the testnet, one contract (ADR-0146, V78) | #286 |
 | 2026-12-26 | Claude | Multi-day trades go with the trend and aim further (ADR-0145) | #284 |
 | 2026-12-26 | Claude | Where a strategy is in use, the AI looks for its own trades less often (ADR-0144) | #283 |
+| 2026-12-26 | Claude | How often each strategy won in our own trades (ADR-0139 am. 1) | #281 |
 | 2026-12-26 | Claude | Strategies trade on the testnet without the AI's yes (ADR-0143) | #282 |
 | 2026-12-26 | Claude | Keep what the AI was shown, test it with other markets, test its veto on strategies (ADR-0140 to ADR-0142) | #280 |
 | 2026-12-26 | Claude | A name for every strategy, one tab per trade type (ADR-0139) | #279 |
@@ -96,11 +75,13 @@ Claude · claude/project-thread-nqw9mp · A strategy must beat luck, counted ove
 | 2026-12-22 | Claude | Calmer, more consistent look; numbers first (ADR-0123) | #261 |
 | 2026-12-22 | Claude | Holiday guard, weekend gap prep, scalp to swing (ADR-0119 to 0121, V69) | #258 |
 | 2026-12-22 | Claude | AI judges support, resistance and fake breakouts (ADR-0122, prompt v16) | #257 |
+| 2026-12-22 | ChatGPT | Simulation timing, stale paper events and running order visibility; read-only effectiveness report on #250–#252 | #259, #260 |
 | 2026-12-22 | Claude | Stops with room for a pullback and the costs, AI plan on code setups (ADR-0118, prompt v15) | #256 |
 | 2026-12-22 | Claude | Date filters on Trades, AI Insights, Autopilot and the Review desk (ADR-0117) | #255 |
 | 2026-12-21 | Claude | No time stops, one-sided trade map, scalps read on 5m/15m/1h (ADR-0116, V67) | #254 |
 | 2026-12-21 | Claude | Reports buys vs sells and market kind tables, settings and sign-in re-check (ADR-0055 am. 1, ADR-0018 am. 1) | #253 |
 | 2026-12-21 | Claude | AI picks scalp, intraday or swing per trade; Trades page and chart by type (ADR-0114, V66) | #251 |
+| 2026-12-21 | ChatGPT | Cost feasibility, AI effectiveness and evidence checks | #252 |
 | 2026-12-21 | ChatGPT | Provider request guard (ADR-0115) | #250 |
 | 2026-12-21 | Claude | Testnet trades judged on the real market, costs in the size (ADR-0113, V65) | #245 |
 | 2026-12-21 | ChatGPT | Selection attribution, sealed study, preparation and adaptive replay | #246–#249 |
@@ -330,7 +311,3 @@ Local integration of #199–202 at c85943e3574598d31ea8f2b6e29e0168d1ac04ee from
 ### Fallback preparation and combined verification
 
 PRs #187–189 tested locally at 544bfdb5e660470c02acb82d2d0f05cd8bda68bc from master 92295e3f60748f4bc14fa3368e0c5dfe181d212e before this documentation update. Offline Gradle build reran 113 tasks. JUnit XML recorded 1,100 tests with no errors, failures or skips. Frontend check passed 318 tests and production build. Two Python AI diagnostics tests passed. The paired replay reproduced metrics, costs, delays, halfway, excursions, matched controls, direction, reclaim and range-only rows byte for byte. Browser preview used synthetic quotes in a 360px panel. No live or testnet orders, performance claims or measured provider savings.
-
-## In progress · Forward diagnostics
-
-ChatGPT · chore/opportunity-validation · cost feasibility, AI effectiveness and evidence checks · no new ADR or migration · open (PR #252).
