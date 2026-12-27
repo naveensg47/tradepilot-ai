@@ -31,7 +31,7 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0153 |
+| ADR | 0154 |
 | Flyway migration | V80 |
 | ADR | 0148 |
 | ADR | 0147 |
@@ -51,7 +51,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-nqw9mp · A strategy must beat luck, counted over every try · ADR-0150, no migration (0149, 0151 and 0152 belong to parallel threads) · open (PR #292).
+Claude · claude/project-thread-nqw9mp · A strategy must beat luck, counted over every try · ADR-0150, no migration (0149 and 0151 to 0153 belong to parallel threads) · open (PR #292).
 
 ## Done (newest first)
 
