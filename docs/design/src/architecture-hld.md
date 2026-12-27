@@ -10,7 +10,7 @@ date: "Version 1.3 · 27 December 2026"
 | Field | Value |
 |---|---|
 | Document | Architecture and High-Level Design (HLD) |
-| Version | 1.3 (as built on 27 December 2026, up to ADR-0154 and migration V79) |
+| Version | 1.3 (as built on 27 December 2026, up to ADR-0160 and migration V80) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Technical Design (low-level design): `TradePilot-Technical-Design.docx`; UI sitemap and wireframes: `TradePilot-UI-Sitemap-Wireframes.docx`; Business Requirements (BRD) and original Technical Design Document (TDD) v1.0 in the project workspace; decisions in `docs/adr/` |

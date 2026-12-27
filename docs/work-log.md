@@ -23,13 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0161 (0155, 0156 and 0158 to 0160 are held by other open work; 0151 was set aside and not used; it stays unused) |
-| ADR | 0158 (0154 may be held by other open work; 0156 was not used; 0151 was set aside and not used; it stays unused) |
-| ADR | 0154 (0159 is taken by running trades on every chart; 0151 was set aside and not used; it stays unused) |
-| Flyway migration | V80 |
-
-_Checked on 2026-12-27: ADRs up to 0157 and migration V79 are in use. Keep one row per item: change
-| ADR | 0161 (0154 to 0156 and 0159 are held by other open work; 0158 was skipped; 0151 was set aside and not used; it stays unused) |
+| ADR | 0161 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V81 |
 
 _Checked on 2026-12-27: ADRs up to 0160 and migration V80 are in use. Keep one row per item: change
@@ -42,16 +36,16 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Correct wrong trade results from Delta's own fills (ADR-0154), give the day's last trade back when its entry never fills (ADR-0053 am. 1), no migration, open (PR #297)
-- Claude, 2026-12-27: a stop-loss missing on Delta is put back (ADR-0155, no migration), open (PR #296).
-- Claude: Telegram message when a new strategy's trial ends or goes on (ADR-0157, no migration), open (PR #294)
-- Claude: "My own trades", analysis of Delta's history files (ADR-0160, V80), open (PR #298)
-- Claude: running trades on every main chart (ADR-0159, no migration, frontend only), open.
+(nothing open)
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-27 | Claude | Correct wrong trade results from Delta's own fills (ADR-0154); give the day's last trade back when its entry never fills (ADR-0053 am. 1) | #297 |
+| 2026-12-27 | Claude | "My own trades": analysis of Delta's history files (ADR-0160, V80) | #298 |
+| 2026-12-27 | Claude | Running trades on every main chart (ADR-0159) | #295 |
+| 2026-12-27 | Claude | A stop-loss missing on Delta is put back (ADR-0155) | #296 |
 | 2026-12-27 | Claude | Telegram message when a new strategy's trial ends or goes on (ADR-0157) | #294 |
 | 2026-12-27 | Claude | The right result when a trade closes; whole app run through a market reopening; design documents and this log brought up to date | #293 |
 | 2026-12-27 | Claude | A strategy passes only when it beats luck, counted over every try (ADR-0150) | #292 |

@@ -10,7 +10,7 @@ date: "Version 1.3 · 27 December 2026"
 | Field | Value |
 |---|---|
 | Document | Technical Design (low-level design) |
-| Version | 1.3 (code as of 27 December 2026, up to ADR-0154 and migration V79). The module sections keep the design of the phase they name; "Trade sources since December" lists what was added after them |
+| Version | 1.3 (code as of 27 December 2026, up to ADR-0160 and migration V80). The module sections keep the design of the phase they name; "Trade sources since December" lists what was added after them |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; ADRs in `docs/adr/`; learning notes in `docs/learning/`; credentials guide `docs/setup/credentials.md` |
