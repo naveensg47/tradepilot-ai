@@ -37,6 +37,7 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - Claude: Coming news with what the same news did before (ADR-0167, no migration), open (PR #306)
+- Claude: Strategy results in percent at what a trade really risks (no ADR, frontend only), open (PR #305)
 
 ## Done (newest first)
 

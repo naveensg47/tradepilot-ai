@@ -18,7 +18,8 @@ interface StrategyDetailsProps {
   /** Every single strategy of the search, to compare a playbook with. */
   candidates: CandidateResult[]
   window: SearchWindow | undefined
-  riskPct: number
+  /** What a strategy trade risks now, percent of the balance; null while unknown. */
+  riskPct: number | null
 }
 
 /** The numbers behind a found strategy, closed until asked for: curve, table and checks. */
