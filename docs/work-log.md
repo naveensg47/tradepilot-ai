@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Telegram message when a new strategy's trial ends or goes on (ADR-0157, no migration), open
+- Claude: Telegram message when a new strategy's trial ends or goes on (ADR-0157, no migration), open (PR #294)
 
 ## Done (newest first)
 
