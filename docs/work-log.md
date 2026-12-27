@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0161 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0162 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V81 |
 
-_Checked on 2026-12-27: ADRs up to 0160 and migration V80 are in use. Keep one row per item: change
+_Checked on 2026-12-27: ADRs up to 0161 and migration V80 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-(nothing open)
+- Claude: "My own trades" with the app's rules kept (ADR-0161, no migration), open (PR #299)
 
 ## Done (newest first)
 

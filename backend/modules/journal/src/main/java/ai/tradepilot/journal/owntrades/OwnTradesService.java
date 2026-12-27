@@ -1,5 +1,6 @@
 package ai.tradepilot.journal.owntrades;
 
+import ai.tradepilot.risk.discipline.DisciplineSettings;
 import java.time.Clock;
 import java.util.EnumMap;
 import java.util.List;
@@ -92,6 +93,22 @@ public class OwnTradesService {
   }
 
   /**
+   * How the uploaded trades would have turned out with the app's limits kept (ADR-0161). Nothing is
+   * stored and nothing is changed.
+   *
+   * @param userId account id
+   * @param settings the limits to replay with
+   * @return the comparison, or empty when there are no files
+   * @throws IllegalArgumentException with words for the trader when a file is missing for it
+   */
+  public Optional<RulesReplay> withRules(UUID userId, DisciplineSettings settings) {
+    Map<HistoryFileKind, String> stored = files.find(userId);
+    return stored.isEmpty()
+        ? Optional.empty()
+        : Optional.of(RulesReplayer.replay(read(stored), settings));
+  }
+
+  /**
    * Deletes the files; nothing of them is kept.
    *
    * @param userId account id
@@ -103,17 +120,20 @@ public class OwnTradesService {
 
   /** Reads and analyses a set of files. */
   private static OwnTradesReport analyse(Map<HistoryFileKind, String> files) {
+    return OwnTradesAnalyser.analyse(List.copyOf(files.keySet()), read(files));
+  }
+
+  /** Reads a set of files; Fill History must be one of them. */
+  private static AccountHistory read(Map<HistoryFileKind, String> files) {
     if (!files.containsKey(HistoryFileKind.FILLS)) {
       throw new IllegalArgumentException(
           "Fill History is missing. Your trades are rebuilt from it, so add that file too.");
     }
     String orders = files.get(HistoryFileKind.ORDERS);
     String assets = files.get(HistoryFileKind.ASSETS);
-    return OwnTradesAnalyser.analyse(
-        List.copyOf(files.keySet()),
-        new AccountHistory(
-            DeltaHistoryParser.fills(files.get(HistoryFileKind.FILLS)),
-            orders == null ? List.of() : DeltaHistoryParser.orders(orders),
-            assets == null ? List.of() : DeltaHistoryParser.entries(assets)));
+    return new AccountHistory(
+        DeltaHistoryParser.fills(files.get(HistoryFileKind.FILLS)),
+        orders == null ? List.of() : DeltaHistoryParser.orders(orders),
+        assets == null ? List.of() : DeltaHistoryParser.entries(assets));
   }
 }

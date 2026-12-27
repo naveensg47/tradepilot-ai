@@ -5,6 +5,7 @@ import type { OwnTradeLine, OwnTradesReport, OwnTradesSplit } from '../api/ownTr
 import { HabitList } from '../components/HabitList'
 import { OwnTradesUpload } from '../components/OwnTradesUpload'
 import { ResultCurve } from '../components/ResultCurve'
+import { RulesReplayCard } from '../components/RulesReplayCard'
 import { SideBadge } from '../components/SideBadge'
 import { WorkspaceTitle } from '../components/Workspace'
 import { formatNumber, formatWhen } from '../lib/format'
@@ -68,6 +69,7 @@ function Analysis({ report }: { report: OwnTradesReport }) {
         </p>
       </div>
       <KeyNumbers report={report} />
+      <RulesReplayCard hasBalance={report.files.includes('ASSETS')} />
       <HabitList habits={report.habits} totals={totals} />
       {points.length > 1 && <ResultCurve points={points} up={totals.net >= 0} />}
       <Splits report={report} />

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, requestJson } from '../api/http'
-import { OWN_TRADES } from '../test/ownTrades.fixture'
+import { OWN_TRADES, WITH_RULES } from '../test/ownTrades.fixture'
 import { OwnTradesPage } from './OwnTradesPage'
 
 vi.mock('../api/http', async (original) => {
@@ -68,6 +68,30 @@ describe('OwnTradesPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Size' }))
     expect(screen.getByText('Add Asset History to see this.')).toBeInTheDocument()
+  })
+
+  it('shows the trades with the rules kept only when asked, and again after new files', async () => {
+    request.mockResolvedValueOnce(OWN_TRADES).mockResolvedValueOnce(WITH_RULES)
+    open()
+    const button = await screen.findByRole('button', { name: 'Show with the rules' })
+    expect(request).toHaveBeenCalledTimes(1)
+    await userEvent.click(button)
+
+    expect(await screen.findByRole('row', { name: 'Result −$52.00 −$10.00' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /60 minute break.* 2 \+\$10.00/ })).toBeInTheDocument()
+    expect(request).toHaveBeenLastCalledWith('/api/v1/journal/own-trades/with-rules')
+
+    const changed = { ...WITH_RULES, actual: { ...WITH_RULES.actual, net: -70 } }
+    request.mockResolvedValueOnce(OWN_TRADES).mockResolvedValueOnce(changed)
+    await userEvent.upload(screen.getByLabelText('Choose files'), csv('a.csv', 'fills'))
+    expect(await screen.findByRole('row', { name: 'Result −$70.00 −$10.00' })).toBeInTheDocument()
+  })
+
+  it('asks for Asset History instead of offering the replay without a balance', async () => {
+    request.mockResolvedValueOnce({ ...OWN_TRADES, files: ['FILLS'] })
+    open()
+    expect(await screen.findByText(/Add Asset History to see this. It holds/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show with the rules' })).not.toBeInTheDocument()
   })
 
   it('deletes only after a second press', async () => {

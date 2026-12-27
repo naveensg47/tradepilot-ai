@@ -1,4 +1,4 @@
-import type { OwnTradesReport } from '../api/ownTradesTypes'
+import type { OwnTradesReport, RulesReplay } from '../api/ownTradesTypes'
 
 /** A made-up report for tests (ADR-0160). */
 export const OWN_TRADES: OwnTradesReport = {
@@ -117,4 +117,29 @@ export const OWN_TRADES: OwnTradesReport = {
   stillOpen: [],
   skipped: [],
   accountDifference: 0,
+}
+
+/** The same made-up trades with the app's rules kept (ADR-0161). */
+export const WITH_RULES: RulesReplay = {
+  limits: {
+    riskPct: 3,
+    maxLeverage: 5,
+    maxTradesPerDay: 4,
+    dailyLossPct: 6,
+    lossStreak: 2,
+    cooldownMinutes: 60,
+    maxOpenPositions: 1,
+  },
+  moneyIn: 500,
+  actual: { trades: 3, wins: 1, fees: 12, net: -52, worstTrade: -38 },
+  withRules: { trades: 2, wins: 1, fees: 4, net: -10, worstTrade: -15 },
+  steps: [
+    { rule: 'SIZE', trades: 3, net: -20 },
+    { rule: 'TRADES_PER_DAY', trades: 3, net: -20 },
+    { rule: 'DAILY_LOSS', trades: 3, net: -20 },
+    { rule: 'LOSS_BREAK', trades: 2, net: -10 },
+    { rule: 'OPEN_TRADES', trades: 2, net: -10 },
+    { rule: 'PROTECTION', trades: 2, net: -10 },
+  ],
+  ownStop: 2,
 }
