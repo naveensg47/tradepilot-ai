@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0168 (0151, 0156 and 0158 were not used; they stay unused) |
-| Flyway migration | V81 |
+| ADR | 0169 (0151, 0156 and 0158 were not used; they stay unused) |
+| Flyway migration | V82 |
 
-_Checked on 2026-12-27: ADRs up to 0167 and migration V80 are in use. Keep one row per item: change
+_Checked on 2026-12-27: ADRs up to 0168 and migration V81 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -36,13 +36,14 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Coming news with what the same news did before (ADR-0167, no migration), open (PR #306)
-- Claude: Strategy results in percent at what a trade really risks (no ADR, frontend only), open (PR #305)
+- Claude: Trade gold's first move after big news (ADR-0168, V81), open (PR #307)
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-27 | Claude | Coming news with what the same news did before (ADR-0167) | #306 |
+| 2026-12-27 | Claude | Strategy results in percent at what a trade really risks | #305 |
 | 2026-12-27 | Claude | Seven menu entries and a bottom bar on the phone (ADR-0166) | #304 |
 | 2026-12-27 | Claude | The Autopilot page in three parts (ADR-0165) | #303 |
 | 2026-12-27 | Claude | One win rate from placed trades (ADR-0164) | #302 |

@@ -165,6 +165,7 @@ This section is the short, current picture. It replaces older details below, whi
 | New strategies on trial (ADR-0148) | Same, for the first 3 days in a place | No | No order is sent; its trades are worked out from real prices. It keeps practising while those lost 2R or more |
 | Multi-day trend trades (ADR-0130, ADR-0145) | An hourly close beyond the 5-day high or low, on the side of the 50-day average | No, testnet only | Stop 1 average day range away, target twice as far, nothing else |
 | Sideways trial (ADR-0146) | A 15-minute close at the edge of a 4-day range in a quiet market | No, testnet only, always one contract | Stop, target or 24 hours. Switches itself off after losing 3R |
+| Trade the news (ADR-0168) | 5 seconds after a Fed, CPI or jobs release, when gold moved 0.1% or more | No, testnet only, at most 1% risk, off until switched on | Stop and target 0.8% away, or 2 hours. Switches itself off after losing 3R |
 | The AI's own plans and waiting trades (ADR-0037, ADR-0039, ADR-0061, ADR-0114) | On a schedule, at market opens and at big news; four times less often on a market with a strategy in use (ADR-0144) | It writes the plan; code checks it. A quick second look comes right before a waiting trade is entered (ADR-0134) | Parts are taken at targets 1 and 2, then the stop follows the price |
 | One second try after a stop hunt (ADR-0060) | When the price comes back after a wick took the stop | No | Like the trade before it |
 
