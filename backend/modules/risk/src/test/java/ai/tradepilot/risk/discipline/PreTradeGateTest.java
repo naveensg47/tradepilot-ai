@@ -1,6 +1,7 @@
 package ai.tradepilot.risk.discipline;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.common.domain.Direction;
@@ -14,6 +15,7 @@ import ai.tradepilot.risk.shared.SharedRiskSettings;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.Collections;
+import java.util.List;
 import java.util.OptionalDouble;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,6 +68,42 @@ class PreTradeGateTest extends DisciplineFixture {
     assertThat(gate.check(USER, rule).vetoes())
         .extracting(Veto::code)
         .containsExactly(VetoCode.ALREADY_IN_TRADE);
+  }
+
+  /** ADR-0168: only the pause around the news itself is lifted, and only for a news trade. */
+  @Test
+  void aNewsTradePassesTheNewsPauseAndNothingElse() {
+    when(calendar.highImpactBetween(any(), any()))
+        .thenReturn(List.of(highImpact("CPI m/m", NOW.minusSeconds(5))));
+    assertThat(gate.check(USER, request(90, 10)).vetoes())
+        .extracting(Veto::code)
+        .containsExactly(VetoCode.BLACKOUT);
+    PreTradeVerdict v = gate.check(USER, newsTrade());
+    assertThat(v.allowed()).isTrue();
+    assertThat(gate.fence(USER, newsTrade(), v.allowedRiskPct())).isEmpty();
+
+    syncProblems.put(USER, "A trade does not match.");
+    assertThat(gate.check(USER, newsTrade()).vetoes())
+        .extracting(Veto::code)
+        .containsExactly(VetoCode.PAUSED);
+    assertThat(gate.fence(USER, newsTrade(), v.allowedRiskPct())).isPresent();
+    syncProblems.clear();
+
+    repository.markKilled(USER, NOW);
+    assertThat(gate.check(USER, newsTrade()).allowed()).isFalse();
+  }
+
+  private static PreTradeRequest newsTrade() {
+    return new PreTradeRequest(
+        "XAUTUSD",
+        Direction.LONG,
+        null,
+        NOW,
+        new BigDecimal("0.5"),
+        SetupQuality.UNGRADED,
+        true,
+        null,
+        true);
   }
 
   @Test

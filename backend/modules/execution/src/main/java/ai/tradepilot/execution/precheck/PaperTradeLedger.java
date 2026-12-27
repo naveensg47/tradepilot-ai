@@ -182,7 +182,7 @@ public class PaperTradeLedger implements TradeLedger {
     return jdbc.sql(
             "SELECT s.trading_style, s.result_r"
                 + CLOSED
-                + " AND s.symbol = :symbol AND s.setup_type NOT IN ('MULTI_DAY_BREAKOUT', 'RANGE_TRIAL')"
+                + " AND s.symbol = :symbol AND s.setup_type NOT IN ('MULTI_DAY_BREAKOUT', 'RANGE_TRIAL', 'NEWS_FIRST_MOVE')"
                 + " ORDER BY s.closed_at DESC, c.id DESC LIMIT :limit")
         .param("user", userId)
         .param("symbol", symbol)

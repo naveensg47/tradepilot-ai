@@ -71,6 +71,11 @@ public record StrategyName(String name, String meaning) {
               "Sideways trial",
               "The market moves sideways, price stretches toward the edge of its 4-day range, and"
                   + " the trade aims back across it. On trial with the smallest size.");
+      case NEWS_FIRST_MOVE ->
+          new StrategyName(
+              "News first move",
+              "Gold jumps in the first 5 seconds after Fed, inflation or jobs news, and the trade"
+                  + " goes with it. It ends after 2 hours at the latest.");
       case NONE -> null;
     };
   }

@@ -1175,7 +1175,7 @@ public class TradeManager {
   /** When a trade's time is up, or {@code null} when only its stop and targets end it. */
   private Instant timeStopAt(ExitPlan plan, Instant opened, Duration usual) {
     return switch (plan) {
-      case RANGE_TRIAL -> opened.plus(ExitPlan.RANGE_TRIAL_LIMIT);
+      case RANGE_TRIAL, NEWS_FIRST_MOVE -> opened.plus(plan.ownLimit());
       case MULTI_DAY -> null;
       default -> settings.timeStopsOn() ? opened.plus(usual) : null;
     };
@@ -1183,12 +1183,12 @@ public class TradeManager {
 
   /**
    * Whether a trade's time limit has passed. Off by default (ADR-0116): a trade is never closed
-   * only because time went by; its stop and targets decide. Only the sideways trial always keeps
-   * its limit (ADR-0146). A trade opened while time stops were on keeps its stored time but is not
-   * closed by it while they are off.
+   * only because time went by; its stop and targets decide. Only the sideways trial (ADR-0146) and
+   * news trades (ADR-0168) always keep their limit. A trade opened while time stops were on keeps
+   * its stored time but is not closed by it while they are off.
    */
   private boolean timeStopReached(TradeManagement m, Instant now) {
-    return (settings.timeStopsOn() || m.plan() == ExitPlan.RANGE_TRIAL)
+    return (settings.timeStopsOn() || m.plan().ownLimit() != null)
         && m.timeStopAt() != null
         && !now.isBefore(m.timeStopAt());
   }

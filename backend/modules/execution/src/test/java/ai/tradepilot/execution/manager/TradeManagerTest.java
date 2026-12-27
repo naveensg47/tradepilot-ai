@@ -454,6 +454,31 @@ class TradeManagerTest {
     assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.TIME_STOP);
   }
 
+  /** ADR-0168: a news trade ends after two hours, also while time stops are off. */
+  @Test
+  void aNewsTradeIsLeftAloneAndClosedAfterTwoHours() {
+    BigDecimal target = new BigDecimal("98000");
+    plans.seeds.put(
+        9L,
+        new PlanSeed(
+            Timeframe.M1, target, null, null, null, null, target, ExitPlan.NEWS_FIRST_MOVE));
+    ManagedTrade t = save(1);
+    price("97900");
+    manager.manageAll();
+
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.plan()).isEqualTo(ExitPlan.NEWS_FIRST_MOVE);
+    assertThat(m.timeStopAt()).isEqualTo(OPENED.plus(Duration.ofHours(2)));
+    verify(exchange, never()).placeOrder(any());
+    verify(exchange, never()).editStopPrice(any(), anyLong(), any());
+
+    clock.set(OPENED.plus(Duration.ofHours(2)));
+    when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 1, "97900"));
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.TIME_STOP);
+  }
+
   @Test
   void anAdoptedStrategyMovesItsStopToTheExactEntryAtItsTrigger() {
     // Break-even at 1R: entry 96,000, stop 95,000, so the trigger is 97,000.
