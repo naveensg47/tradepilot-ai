@@ -18,9 +18,9 @@ public class PerformanceService {
 
   /**
    * The report periods the Reports page offers. A period is a number of whole calendar days in
-   * India, today included, the same days as the date filters of the lists (ADR-0117). It used to
-   * be a rolling number of hours, so "7 days" on Reports and on Trades could count different
-   * trades (ADR-0164).
+   * India, today included, the same days as the date filters of the lists (ADR-0117). It used to be
+   * a rolling number of hours, so "7 days" on Reports and on Trades could count different trades
+   * (ADR-0164).
    */
   public enum Period {
     /** Today and the 6 days before. */
