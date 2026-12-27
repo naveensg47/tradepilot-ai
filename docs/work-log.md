@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0164 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0165 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V81 |
 
-_Checked on 2026-12-27: ADRs up to 0163 and migration V80 are in use. Keep one row per item: change
+_Checked on 2026-12-27: ADRs up to 0164 and migration V80 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -38,6 +38,7 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 - Claude: Home starts with one answer (ADR-0162, frontend only), open (PR #300)
 - Claude: The standard value next to each limit (ADR-0163, no migration), open (PR #301)
+- Claude: One win rate from placed trades (ADR-0164, no migration), open (PR #302)
 
 ## Done (newest first)
 

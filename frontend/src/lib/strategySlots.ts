@@ -1,3 +1,4 @@
+import { wonCount, wonShare } from './money'
 import type {
   CandidateResult,
   PlaybookResult,
@@ -93,8 +94,8 @@ export function slotAdvice(result: SearchResult | null | undefined, slot: Slot):
  * @param r closed trades (at least one) and how many made money
  */
 export function wonLine(r: { trades: number; wins: number }): string {
-  const pct = formatNumber((r.wins / r.trades) * 100, 0)
-  return `${pct}% won (${r.wins} of ${r.trades} ${r.trades === 1 ? 'trade' : 'trades'})`
+  const total = { count: r.trades, wins: r.wins }
+  return `${wonShare(total)} won (${wonCount(total)})`
 }
 
 /** Wins, trades and money of several records together. */

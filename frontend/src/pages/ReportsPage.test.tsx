@@ -315,7 +315,7 @@ describe('ReportsPage', () => {
     vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
     renderPage()
 
-    expect(await screen.findByText('40.0%')).toBeTruthy()
+    expect(await screen.findByText('40%')).toBeTruthy()
     expect(screen.getByText('1.67')).toBeTruthy()
     expect(screen.getByText('Healthy')).toBeTruthy()
     expect(screen.getByText('2 losses in a row')).toBeTruthy()
@@ -333,7 +333,7 @@ describe('ReportsPage', () => {
     const sides = await screen.findByRole('region', { name: 'Buys vs sells' })
     expect(within(sides).getByText('Buys')).toBeTruthy()
     expect(within(sides).getByText('Sells')).toBeTruthy()
-    expect(within(sides).getByText('66.7%')).toBeTruthy()
+    expect(within(sides).getByText('67%')).toBeTruthy()
     const kinds = screen.getByRole('region', { name: 'By kind of market' })
     expect(within(kinds).getByText('Trending up')).toBeTruthy()
     expect(within(kinds).getByText('Sideways')).toBeTruthy()

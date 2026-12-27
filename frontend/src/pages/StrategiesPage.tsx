@@ -451,7 +451,7 @@ function Results({ detail }: { detail: BacktestDetail }) {
           tone={m.averageR != null && m.averageR < 0 ? 'text-rose-300' : 'text-emerald-300'}
         />
         <Tile
-          label="Win rate"
+          label="Won in this test"
           value={percent(m.winRatePct)}
           hint={`${m.wins} won, ${m.losses} lost`}
         />

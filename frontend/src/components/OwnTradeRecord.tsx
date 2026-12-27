@@ -3,8 +3,7 @@ import type { RecordSource, StrategyRecord, TradingStyle } from '../api/research
 import type { AccountChoice } from '../hooks/useAccountChoice'
 import { AccountPicker } from './AccountPicker'
 import { assetName } from '../lib/decisions'
-import { formatNumber } from '../lib/format'
-import { formatSignedUsd, moneyTone } from '../lib/money'
+import { formatSignedUsd, moneyTone, wonShare } from '../lib/money'
 import { SMALL_REPORT_SAMPLE } from '../lib/reports'
 import { STYLE_LABELS } from '../lib/research'
 import { sumRecords, wonLine } from '../lib/strategySlots'
@@ -62,7 +61,8 @@ export function OwnTradeRecord({
         ) : (
           <p className="text-sm text-slate-300">
             {wonLine(total)},{' '}
-            <span className={moneyTone(total.pnl)}>{formatSignedUsd(total.pnl)}</span> after fees.
+            <span className={moneyTone(total.pnl)}>{formatSignedUsd(total.pnl)}</span> after fees,
+            since the first trade.
           </p>
         )}
       </div>
@@ -71,7 +71,7 @@ export function OwnTradeRecord({
           <thead className="text-left text-xs text-slate-400">
             <tr>
               <th className="py-1 font-normal">Strategy</th>
-              <th className="py-1 text-right font-normal">Won</th>
+              <th className="py-1 text-right font-normal">Trades won</th>
               <th className="py-1 text-right font-normal">After fees</th>
             </tr>
           </thead>
@@ -120,7 +120,7 @@ function RecordRow({ record: r }: { record: StrategyRecord }) {
       </td>
       <td className="py-2 text-right tabular-nums">
         <span className={`font-semibold ${enough ? 'text-slate-100' : 'text-slate-400'}`}>
-          {formatNumber((r.wins / r.trades) * 100, 0)}%
+          {wonShare({ count: r.trades, wins: r.wins })}
         </span>
         <span className="block text-xs text-slate-400">
           {r.wins} of {r.trades}

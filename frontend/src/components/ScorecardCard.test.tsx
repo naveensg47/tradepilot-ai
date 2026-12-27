@@ -80,7 +80,7 @@ describe('ScorecardCard', () => {
     )
 
     expect(
-      await screen.findByText('All markets: 2 calls, 1 won, 1 lost (50% win), +4 pts'),
+      await screen.findByText('All markets: 2 calls, 1 right, 1 wrong (50% right), +4 pts'),
     ).toBeInTheDocument()
     expect(screen.getByText('Stop 3,694 · TP 3,710 / 3,715 / 3,720')).toBeInTheDocument()
     expect(screen.getAllByText('50%').length).toBeGreaterThan(0)
@@ -124,7 +124,7 @@ describe('ScorecardCard', () => {
       </QueryClientProvider>,
     )
 
-    await screen.findByText('All markets: 2 calls, 1 won, 1 lost (50% win), +4 pts')
+    await screen.findByText('All markets: 2 calls, 1 right, 1 wrong (50% right), +4 pts')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })

@@ -999,6 +999,12 @@ describe('App', () => {
     expect(within(panel).getByRole('region', { name: 'Next' })).toBeInTheDocument()
     expect(await within(panel).findByText('Nothing right now.')).toBeInTheDocument()
     expect(await screen.findByText('−$310.00')).toBeInTheDocument()
+    // the win rate counts placed trades, the same ones as Trades with "7 days" (ADR-0164)
+    expect(await screen.findByText('0 of 1 trade, after fees')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Trades won, 7 days' })).toHaveAttribute(
+      'href',
+      '/positions?dates=7d',
+    )
     expect(screen.getByRole('link', { name: /Home/ })).toHaveAttribute('aria-current', 'page')
   })
 
