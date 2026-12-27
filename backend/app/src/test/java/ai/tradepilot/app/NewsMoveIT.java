@@ -51,8 +51,8 @@ class NewsMoveIT {
   @Autowired private JdbcClient jdbc;
 
   @Test
-  void isOffUntilSwitchedOnAndTradesGoldOnly() {
-    assertThat(configured.enabled()).isFalse();
+  void startsSwitchedOnAndTradesGoldOnly() {
+    assertThat(configured.enabled()).isTrue();
     assertThat(configured.symbol()).isEqualTo("XAUTUSD");
     assertThat(configured.parkAtR()).isEqualByComparingTo("3");
     assertThat(configured.reviewAfter()).isEqualTo(10);

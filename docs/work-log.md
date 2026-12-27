@@ -36,12 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Trade gold's first move after big news (ADR-0168, V81), open (PR #307)
+- Claude: Correct the news trade's start test (ADR-0168), open (PR #308)
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-28 | Claude | Trade gold's first move after big news (ADR-0168, V81) | #307 |
 | 2026-12-27 | Claude | Coming news with what the same news did before (ADR-0167) | #306 |
 | 2026-12-27 | Claude | Strategy results in percent at what a trade really risks | #305 |
 | 2026-12-27 | Claude | Seven menu entries and a bottom bar on the phone (ADR-0166) | #304 |
