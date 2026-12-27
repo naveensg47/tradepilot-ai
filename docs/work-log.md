@@ -51,7 +51,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
-Claude · claude/project-thread-dj7lyp · A small AI loss no longer halves the next trend trade · ADR-0149, no migration · open.
+Claude · claude/project-thread-dj7lyp · A small AI loss no longer halves the next trend trade · ADR-0149, no migration · open (PR #290).
 Claude · claude/project-thread-jo3wmg · New strategies start on trial · ADR-0148, V79 (0146 and V78 are PR #286, 0147 is PR #287; merge #286 first) · open (PR #288).
 Claude · claude/project-thread-9898fk · What picked strategies did afterwards, next to "Passed every check" · ADR-0147 (0146 and V78 are PR #286) · open (PR #287).
 Claude · claude/project-thread-rq37eo · Multi-day trades go with the trend and aim further · ADR-0145 · open (PR #284).
