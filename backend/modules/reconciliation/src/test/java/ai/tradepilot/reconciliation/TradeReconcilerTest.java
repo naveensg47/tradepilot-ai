@@ -401,8 +401,8 @@ class TradeReconcilerTest {
   }
 
   /**
-   * On Delta the bracket's stop is as old as the entry and may still carry the entry's full size. It
-   * must not take the contracts, and so the profit, of the part sold at target 1.
+   * On Delta the bracket's stop is as old as the entry and may still carry the entry's full size.
+   * It must not take the contracts, and so the profit, of the part sold at target 1.
    */
   @Test
   void theStopIsOlderThanThePartialButClosesTheTrade() {
