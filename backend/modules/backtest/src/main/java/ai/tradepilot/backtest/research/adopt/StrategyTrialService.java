@@ -167,12 +167,14 @@ public class StrategyTrialService {
   private void checkGroup(
       List<AdoptedStrategy> group, Map<Long, StrategyTrial> running, DisciplineSettings limits) {
     Instant now = clock.instant();
-    Practice total = Practice.NONE;
+    // Every part is replayed before anything is stored: a playbook is stored whole or not at all,
+    // and a trial that is over ends right after its result is stored (the alerts rely on it).
+    Map<Long, Practice> results = new LinkedHashMap<>();
     for (AdoptedStrategy part : group) {
-      Practice practice = practice(part, running.get(part.id()).startedAt(), limits, now);
-      trials.record(part.id(), practice, now);
-      total = total.plus(practice);
+      results.put(part.id(), practice(part, running.get(part.id()).startedAt(), limits, now));
     }
+    results.forEach((id, practice) -> trials.record(id, practice, now));
+    Practice total = results.values().stream().reduce(Practice.NONE, Practice::plus);
     if (now.isBefore(running.get(group.getFirst().id()).endsAt())) {
       log.debug("{} is on trial: {}", name(group), total);
     } else if (settings.lostTooMuch(total.totalR())) {
