@@ -79,6 +79,7 @@ export type CheckCode =
   | 'NOT_A_LUCKY_SETTING'
   | 'SURVIVES_HIGHER_COSTS'
   | 'CONFIDENT_EDGE'
+  | 'BEATS_LUCK'
 
 /** One check with its plain sentence. */
 export interface RobustnessCheck {
@@ -100,6 +101,11 @@ export interface RobustnessReport {
   worstLikelyDrawdownR: number
   /** Mean cost per unseen trade (fees, spread, slippage, funding), R. */
   avgCostR: number
+  /**
+   * How often the best of all tries would look this good by luck alone, 0-100 (ADR-0150); null with
+   * too few trades, missing in older searches.
+   */
+  luckPct?: number | null
   checks: RobustnessCheck[]
 }
 

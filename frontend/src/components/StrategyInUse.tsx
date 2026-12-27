@@ -9,6 +9,7 @@ import type {
 } from '../api/researchTypes'
 import { formatClock } from '../lib/discipline'
 import { formatNumber } from '../lib/format'
+import { beatsLuck } from '../lib/luck'
 import {
   candleWord,
   exitRule,
@@ -129,6 +130,7 @@ export function StrategyInUse({
           In tests: {tested.item.unseen.totalR > 0 ? '+' : ''}
           {formatNumber(tested.item.unseen.totalR, 1)}R over {tested.item.unseen.trades} trades,{' '}
           {formatNumber(tested.item.unseen.winRatePct, 0)}% won.
+          {beatsLuck(tested.item) === false && ' That could be luck.'}
         </p>
       )}
       {newest?.checkedAt && (

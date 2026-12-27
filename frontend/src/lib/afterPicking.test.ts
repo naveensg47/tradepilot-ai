@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import type { RobustnessReport } from '../api/researchTypes'
 import { afterPickingFact, afterPickingText } from './afterPicking'
 
 describe('afterPickingText', () => {
   it('compares what the search showed with what came after', () => {
     expect(afterPickingText('BTCUSD', 'SWING')?.summary).toBe(
-      'Earlier Bitcoin picks that passed showed +$22 a trade in tests, then averaged -$16 in the next three months (per $100 risked, after costs).',
+      'Earlier Bitcoin picks that passed the older checks showed +$22 a trade in tests, then averaged -$16 in the next three months (per $100 risked, after costs).',
     )
     const gold = afterPickingText('XAUTUSD', 'INTRADAY')
     expect(gold?.summary).toContain('averaged +$1')
@@ -25,5 +26,14 @@ describe('afterPickingFact', () => {
     const swing = { symbol: 'BTCUSD', style: 'SWING' as const }
     expect(afterPickingFact({ ...swing, verdict: 'HELD_UP' })).toContain('-$16')
     expect(afterPickingFact({ ...swing, verdict: 'PROMISING' })).toBeNull()
+  })
+
+  it('does not lend the older record to a strategy that beat luck', () => {
+    const robustness = {
+      checks: [{ code: 'BEATS_LUCK', passed: true, detail: '' }],
+    } as unknown as RobustnessReport
+    expect(
+      afterPickingFact({ symbol: 'BTCUSD', style: 'SWING', verdict: 'HELD_UP', robustness }),
+    ).toBeNull()
   })
 })
