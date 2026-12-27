@@ -39,6 +39,8 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -103,6 +105,11 @@ public class TradeManager {
 
   /** Client order id prefix of a closing order. */
   public static final String EXIT_PREFIX = "tmx-";
+
+  /** The client order ids above: a prefix, the trade's id and, for a repeated close, the try. */
+  private static final Pattern OWN_ORDER =
+      Pattern.compile(
+          "(?:%s|%s|%s)(\\d+)(?:-\\d+)?".formatted(PARTIAL_PREFIX, PARTIAL2_PREFIX, EXIT_PREFIX));
 
   private final ExchangeGateway exchange;
   private final TradeRepository trades;
@@ -229,6 +236,29 @@ public class TradeManager {
     this.lock = lock;
     this.settings = settings;
     this.clock = clock;
+  }
+
+  /**
+   * The trade a partial or closing order was sent for.
+   *
+   * @param clientOrderId an order's client order id, may be {@code null}
+   * @return the trade's id, or empty when the manager did not send the order
+   */
+  public static Optional<Long> tradeOf(String clientOrderId) {
+    return Optional.ofNullable(clientOrderId)
+        .map(OWN_ORDER::matcher)
+        .filter(Matcher::matches)
+        .map(m -> Long.valueOf(m.group(1)));
+  }
+
+  /**
+   * Whether an order took a part of a trade off at target 1 or 2, so the trade went on after it.
+   *
+   * @param clientOrderId an order's client order id, may be {@code null}
+   * @return {@code true} for a partial exit
+   */
+  public static boolean isPartialExit(String clientOrderId) {
+    return tradeOf(clientOrderId).isPresent() && !clientOrderId.startsWith(EXIT_PREFIX);
   }
 
   /**

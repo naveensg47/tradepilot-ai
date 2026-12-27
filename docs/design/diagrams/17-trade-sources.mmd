@@ -1,0 +1,26 @@
+%% The autopilot today (December 2026): every source of a trade sends the same signal through one
+%% door, and one manager looks after the trade until it closes.
+flowchart LR
+    subgraph src["Where trades come from"]
+        direction TB
+        st["Adopted strategies<br/>scalp, intraday, swing"]
+        md["Multi-day trend trades"]
+        rt["Sideways trial<br/>always 1 contract"]
+        ai["The AI's plans and<br/>waiting trades"]
+        re["Second try after<br/>a stop hunt"]
+    end
+    tr["Strategy on trial<br/>(first 3 days)"] --> pr[("practice only,<br/>no order")]
+    st --> sig["Signal"]
+    md --> sig
+    rt --> sig
+    ai --> sig
+    re --> sig
+    sig --> gate{"Safety checks<br/>limits, pauses, one trade<br/>per market, news"}
+    gate -->|no| why[("stored with<br/>the reason")]
+    gate -->|yes| size["Size<br/>can only shrink"]
+    size --> ord["Order on Delta with<br/>stop-loss and target"]
+    ord --> tm["Trade manager<br/>every 2 s, real price"]
+    ord --> rec["Compared with Delta<br/>every 20 s"]
+    tm --> done[("closed trade")]
+    rec --> done
+    done --> rv["AI review,<br/>lessons for later reads"]

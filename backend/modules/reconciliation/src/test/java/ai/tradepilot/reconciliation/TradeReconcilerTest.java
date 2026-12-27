@@ -171,6 +171,45 @@ class TradeReconcilerTest {
     assertThat(t.pnl()).isEqualByComparingTo("-51.60");
   }
 
+  /**
+   * A market taken again within a minute: the last trade's exits are still on the page, but this
+   * trade gets only its own exit price, fees and reason.
+   */
+  @Test
+  void theExitOfTheTradeBeforeIsNotCounted() {
+    save(open());
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(
+            List.of(
+                exit(StopKind.STOP_LOSS, "94990", "0.60"),
+                filledEntry("0.50"),
+                earlierExit("tmx-41", CREATED.minusSeconds(20)),
+                earlierExit(null, CREATED.minusSeconds(30))));
+
+    reconciler.reconcile();
+
+    ManagedTrade t = trades.only();
+    assertThat(t.exitPrice()).isEqualByComparingTo("94990");
+    assertThat(t.exitReason()).isEqualTo(ExitReason.STOP_LOSS);
+    assertThat(t.fees()).isEqualByComparingTo("1.10");
+    assertThat(t.pnl()).isEqualByComparingTo("-51.60");
+  }
+
+  /** The entry is not on the page: a closing order still names the trade it was sent for. */
+  @Test
+  void anotherTradesClosingOrderIsNotCountedWithoutTheEntry() {
+    save(open());
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(
+            List.of(
+                exit(StopKind.STOP_LOSS, "94990", "0.60"),
+                earlierExit("tmx-41-2", CREATED.minusSeconds(20))));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().exitPrice()).isEqualByComparingTo("94990");
+  }
+
   /** R06: an exit returned twice by overlapping pages counts once, with its fee once. */
   @Test
   void anExitSeenTwiceCountsOnce() {
@@ -359,6 +398,28 @@ class TradeReconcilerTest {
     reconciler.reconcile();
 
     assertThat(trades.only().exitReason()).isEqualTo(ExitReason.TIME_STOP);
+  }
+
+  /**
+   * On Delta the bracket's stop is as old as the entry and may still carry the entry's full size.
+   * It must not take the contracts, and so the profit, of the part sold at target 1.
+   */
+  @Test
+  void theStopIsOlderThanThePartialButClosesTheTrade() {
+    ManagedTrade t0 = save(open());
+    plans.save(managed(t0.id(), ManagementStage.BREAK_EVEN, 25, null));
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(
+            List.of(
+                order(902, "tm1-" + t0.id(), 25, CREATED.plusSeconds(600), "97000", null),
+                order(901, null, 50, CREATED.plusSeconds(1), "96100", StopKind.STOP_LOSS),
+                filledEntry("0.50")));
+
+    reconciler.reconcile();
+
+    ManagedTrade t = trades.only();
+    assertThat(t.exitPrice()).isEqualByComparingTo("96550");
+    assertThat(t.exitReason()).isEqualTo(ExitReason.BREAK_EVEN);
   }
 
   @Test
@@ -585,6 +646,45 @@ class TradeReconcilerTest {
         CREATED.plusSeconds(900),
         new BigDecimal(price),
         new BigDecimal(fee),
+        true,
+        kind);
+  }
+
+  /** A filled close of the trade before, at a price far from this trade's own exit. */
+  private static ExchangeOrder earlierExit(String clientOrderId, Instant at) {
+    return new ExchangeOrder(
+        at.getEpochSecond(),
+        clientOrderId,
+        "BTCUSD",
+        OrderSide.SELL,
+        OrderType.MARKET,
+        50,
+        0,
+        null,
+        OrderState.FILLED,
+        at,
+        new BigDecimal("99000"),
+        new BigDecimal("9.99"),
+        true,
+        null);
+  }
+
+  /** A filled closing order created at a given moment. */
+  private static ExchangeOrder order(
+      long id, String clientOrderId, long size, Instant at, String price, StopKind kind) {
+    return new ExchangeOrder(
+        id,
+        clientOrderId,
+        "BTCUSD",
+        OrderSide.SELL,
+        OrderType.MARKET,
+        size,
+        0,
+        null,
+        OrderState.FILLED,
+        at,
+        new BigDecimal(price),
+        BigDecimal.ZERO,
         true,
         kind);
   }
