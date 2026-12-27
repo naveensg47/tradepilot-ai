@@ -1,14 +1,22 @@
 import { getAuthJson, requestJson } from './http'
-import type { OwnTradesReport } from './ownTradesTypes'
+import type { OwnTradesReport, RulesReplay } from './ownTradesTypes'
 
 const OWN_TRADES_API = '/api/v1/journal/own-trades'
 
 /** Query key of the report. */
 export const OWN_TRADES_KEY = ['journal', 'own-trades'] as const
 
+/** Query key of the same trades with the app's limits kept; it starts with the report's key. */
+export const WITH_RULES_KEY = [...OWN_TRADES_KEY, 'with-rules'] as const
+
 /** The report on files uploaded earlier (ADR-0160), or null when there are none. */
 export async function fetchOwnTrades(): Promise<OwnTradesReport | null> {
   return (await getAuthJson<OwnTradesReport | undefined>(OWN_TRADES_API)) ?? null
+}
+
+/** The uploaded trades with the app's limits kept (ADR-0161), or null without files. */
+export async function fetchWithRules(): Promise<RulesReplay | null> {
+  return (await getAuthJson<RulesReplay | undefined>(`${OWN_TRADES_API}/with-rules`)) ?? null
 }
 
 /**

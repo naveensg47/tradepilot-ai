@@ -1,7 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { errorText } from '../api/http'
-import { deleteOwnTrades, OWN_TRADES_KEY, uploadOwnTrades } from '../api/ownTradesApi'
+import {
+  deleteOwnTrades,
+  OWN_TRADES_KEY,
+  uploadOwnTrades,
+  WITH_RULES_KEY,
+} from '../api/ownTradesApi'
 import type { HistoryFileKind } from '../api/ownTradesTypes'
 import { FILE_KINDS } from '../lib/ownTrades'
 
@@ -15,7 +20,11 @@ export function OwnTradesUpload({ files }: { files: readonly HistoryFileKind[] }
   const [asking, setAsking] = useState(false)
   const upload = useMutation({
     mutationFn: uploadOwnTrades,
-    onSuccess: (report) => queries.setQueryData(OWN_TRADES_KEY, report),
+    onSuccess: (report) => {
+      queries.setQueryData(OWN_TRADES_KEY, report)
+      // The replay belongs to the old files.
+      void queries.resetQueries({ queryKey: WITH_RULES_KEY })
+    },
   })
   const remove = useMutation({
     mutationFn: deleteOwnTrades,
@@ -23,6 +32,7 @@ export function OwnTradesUpload({ files }: { files: readonly HistoryFileKind[] }
       setAsking(false)
       upload.reset()
       queries.setQueryData(OWN_TRADES_KEY, null)
+      queries.removeQueries({ queryKey: WITH_RULES_KEY })
     },
   })
   const error = upload.error ?? remove.error
