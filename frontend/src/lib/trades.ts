@@ -263,6 +263,7 @@ export const TRADE_STEP_LABELS: Readonly<Record<string, string>> = {
   EXPIRED: 'Entry not filled in time',
   CANCELLED: 'Entry cancelled',
   CLOSED: 'Closed',
+  RESULT_CORRECTED: 'Result corrected',
   PARTIAL_EXIT: 'Target 1',
   STOP_MOVED: 'Stop moved',
   SWING_RUNNER: 'Runs on as a swing',

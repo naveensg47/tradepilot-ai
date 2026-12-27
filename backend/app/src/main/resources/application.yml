@@ -603,6 +603,9 @@ tradepilot:
     settlement-asset: USD
     # Reconciliation pass: follows fills, exits and fees on Delta; pauses on a mismatch.
     reconcile-every: 20s
+    # Closed trades are checked once more against Delta's own fills (ADR-0154). A result that was
+    # recorded wrong is corrected; the old one stays in the trade's history. false = never.
+    check-results: ${TRADEPILOT_CHECK_RESULTS:true}
     # An order whose answer was lost is looked up after this, and given up after give-up-after.
     confirm-after: 30s
     give-up-after: 2m
