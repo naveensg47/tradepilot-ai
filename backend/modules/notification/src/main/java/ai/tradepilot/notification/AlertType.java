@@ -23,6 +23,13 @@ public enum AlertType {
       "Ready trade waiting",
       "When the AI sets a trade to enter at a trigger price. Can be several an hour.",
       false),
+  /** The price came near a waiting trade's trigger (ADR-0152). */
+  READY_NEAR(
+      "readyNear",
+      "Price near a waiting trade",
+      "A heads-up shortly before a waiting trade may start. At most once an hour and 6 a day for"
+          + " each market.",
+      true),
   /** A ready trade's trigger traded and the entry was sent. */
   READY_FIRED(
       "readyFired", "Ready trade fired", "When a waiting trade's trigger is reached.", true),
