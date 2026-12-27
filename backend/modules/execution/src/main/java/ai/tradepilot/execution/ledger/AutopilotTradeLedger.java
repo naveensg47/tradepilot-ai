@@ -11,7 +11,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Primary;
@@ -126,6 +128,14 @@ public class AutopilotTradeLedger implements TradeLedger {
     all.addAll(exchange.recentClosed(userId, limit));
     all.sort(Comparator.comparing(ClosedTrade::closedAt).reversed());
     return all.size() > limit ? List.copyOf(all.subList(0, limit)) : List.copyOf(all);
+  }
+
+  /** {@inheritDoc} The newer one of both. */
+  @Override
+  public Optional<ClosedTrade> lastTrendTrade(UUID userId) {
+    return Stream.of(paper.lastTrendTrade(userId), exchange.lastTrendTrade(userId))
+        .flatMap(Optional::stream)
+        .max(Comparator.comparing(ClosedTrade::closedAt));
   }
 
   /** {@inheritDoc} */
