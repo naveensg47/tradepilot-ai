@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { errorText } from '../api/http'
 import { adoptPlaybook, adoptStrategy } from '../api/researchApi'
 import type { CandidateResult, SearchWindow } from '../api/researchTypes'
+import { afterPickingFact } from '../lib/afterPicking'
 import { assetName } from '../lib/decisions'
 import { formatNumber } from '../lib/format'
 import {
@@ -43,6 +44,7 @@ export function StrategyRow({ found, searchId, candidates, window, riskPct }: St
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ADOPTED_KEY }),
   })
   const { unseen } = item
+  const afterPicking = afterPickingFact(item)
   const checks = checksSummary(item.robustness)
   return (
     <li aria-label={found.name}>
@@ -100,7 +102,7 @@ export function StrategyRow({ found, searchId, candidates, window, riskPct }: St
                 : null
             }
             inUse={false}
-            facts={adoptionFacts(item, window)}
+            facts={[...adoptionFacts(item, window), ...(afterPicking ? [afterPicking] : [])]}
             target={`${found.name} for ${STYLE_LABELS[item.style].toLowerCase()} trades on ${assetName(item.symbol)}`}
             pending={adopt.isPending}
             error={adopt.error ? errorText(adopt.error, 'Could not adopt it.') : null}
