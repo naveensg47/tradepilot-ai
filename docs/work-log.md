@@ -33,6 +33,7 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 | --- | --- |
 | ADR | 0150 |
 | ADR | 0154 (0149 to 0152 are other open work) |
+| ADR | 0154 |
 | Flyway migration | V80 |
 | ADR | 0148 |
 | ADR | 0147 |
@@ -61,11 +62,15 @@ Claude · claude/project-thread-rq37eo · Multi-day trades go with the trend and
 Claude · claude/project-thread-c6hvyz · Where a strategy is in use, the AI looks for its own trades less often · ADR-0144 · open (PR #283).
 Claude · claude/project-thread-hgs21l · Sideways strategy on trial on the testnet · ADR-0146, V78 · open (PR #286).
 _Nothing from Claude._
+Claude · claude/project-thread-nqw9mp · A strategy must beat luck, counted over every try · ADR-0150, no migration (0149 and 0151 to 0153 belong to parallel threads) · open (PR #292).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-27 | Claude | New strategies start on trial (ADR-0148, V79) | #288 |
+| 2026-12-27 | Claude | What picked strategies did afterwards (ADR-0147) | #287 |
+| 2026-12-27 | Claude | Sideways strategy on trial on the testnet (ADR-0146, V78) | #286 |
 | 2026-12-26 | Claude | Multi-day trades go with the trend and aim further (ADR-0145) | #284 |
 | 2026-12-26 | Claude | Where a strategy is in use, the AI looks for its own trades less often (ADR-0144) | #283 |
 | 2026-12-26 | Claude | Strategies trade on the testnet without the AI's yes (ADR-0143) | #282 |

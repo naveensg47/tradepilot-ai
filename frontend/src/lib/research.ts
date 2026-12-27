@@ -340,7 +340,8 @@ export const CHECK_LABELS: Readonly<Record<CheckCode, string>> = {
   STEADY_TRAINING: 'Steady while it was chosen',
   NOT_A_LUCKY_SETTING: 'Not a lucky setting',
   SURVIVES_HIGHER_COSTS: 'Still pays with higher costs',
-  CONFIDENT_EDGE: 'Edge is not luck',
+  CONFIDENT_EDGE: 'Not just a few good trades',
+  BEATS_LUCK: 'Better than luck',
 }
 
 /**

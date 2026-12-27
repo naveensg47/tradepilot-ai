@@ -1,6 +1,6 @@
 # ADR-0147: Show what picked strategies did afterwards
 
-**Status:** Accepted (2026-12-27; builds on ADR-0030, ADR-0067 and ADR-0139)
+**Status:** Accepted (2026-12-27; builds on ADR-0030, ADR-0067 and ADR-0139; ADR-0150 tested and replaced the proposed cure, and shows this record only beside passes of the older checks)
 
 ## Context
 Naveen asked whether strategies work for a month or two and then stop. To find out, the search was

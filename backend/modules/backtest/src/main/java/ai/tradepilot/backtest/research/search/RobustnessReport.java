@@ -1,5 +1,6 @@
 package ai.tradepilot.backtest.research.search;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -16,6 +17,8 @@ import java.util.List;
  * @param edgeLowAvgR 5th percentile of those means: a cautious estimate of the edge, R
  * @param worstLikelyDrawdownR 95th percentile of the drawdown over all trades in shuffled order, R
  * @param avgCostR mean cost per unseen trade (fees, spread, slippage, funding), R
+ * @param luckPct how often the best of all the search's tries would look at least this strong by
+ *     luck alone, 0-100 (ADR-0150); {@code null} with too few trades, and in older searches
  * @param checks the checks, in the order shown
  */
 public record RobustnessReport(
@@ -28,7 +31,11 @@ public record RobustnessReport(
     double edgeLowAvgR,
     double worstLikelyDrawdownR,
     double avgCostR,
+    Double luckPct,
     List<Check> checks) {
+
+  /** Code of the check that allows for how many combinations were tried (ADR-0150). */
+  public static final String BEATS_LUCK = "BEATS_LUCK";
 
   /** Copies the checks. */
   public RobustnessReport {
@@ -42,6 +49,40 @@ public record RobustnessReport(
    */
   public boolean allPassed() {
     return checks.stream().allMatch(Check::passed);
+  }
+
+  /**
+   * Returns {@code true} when every check passed that looks at the strategy alone, whatever the
+   * comparison with luck says. That was the whole test before ADR-0150.
+   *
+   * @return all others passed
+   */
+  public boolean allPassedButLuck() {
+    return checks.stream().allMatch(c -> c.passed() || c.code().equals(BEATS_LUCK));
+  }
+
+  /**
+   * The same report with one more check: did it do better than luck could.
+   *
+   * @param pct {@link #luckPct}, or {@code null} when it traded too little to tell
+   * @param check the check
+   * @return the longer report
+   */
+  RobustnessReport withLuck(Double pct, Check check) {
+    List<Check> all = new ArrayList<>(checks);
+    all.add(check);
+    return new RobustnessReport(
+        profitableFolds,
+        folds,
+        neighbourAvgR,
+        stressFactor,
+        stressedUnseenAvgR,
+        edgeConfidencePct,
+        edgeLowAvgR,
+        worstLikelyDrawdownR,
+        avgCostR,
+        pct,
+        all);
   }
 
   /**

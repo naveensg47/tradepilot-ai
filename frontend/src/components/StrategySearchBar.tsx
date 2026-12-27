@@ -60,8 +60,8 @@ export function StrategySearchBar({
         </p>
       ) : (
         <p className="text-xs text-slate-400">
-          Tries hundreds of rule sets, picks the best on the older months, then checks them on the
-          newest months. Takes a few minutes, uses no AI and costs nothing.
+          Tries thousands of combinations, picks the best on the older months, then checks them on
+          the newest months. Takes a few minutes, uses no AI and costs nothing.
         </p>
       )}
       {latest?.status === 'FAILED' && (
