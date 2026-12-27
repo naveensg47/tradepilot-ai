@@ -252,6 +252,16 @@ public class TradeManager {
   }
 
   /**
+   * Whether an order took a part of a trade off at target 1 or 2, so the trade went on after it.
+   *
+   * @param clientOrderId an order's client order id, may be {@code null}
+   * @return {@code true} for a partial exit
+   */
+  public static boolean isPartialExit(String clientOrderId) {
+    return tradeOf(clientOrderId).isPresent() && !clientOrderId.startsWith(EXIT_PREFIX);
+  }
+
+  /**
    * Notes a closed candle for the trailing stop; returns at once.
    *
    * @param event the candle close

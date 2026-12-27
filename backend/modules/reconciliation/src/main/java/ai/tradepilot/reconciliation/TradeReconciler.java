@@ -22,6 +22,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -382,6 +383,10 @@ public class TradeReconciler {
         exits.add(o);
       }
     }
+    // The bracket's stop and target are as old as the entry, so by age they come before the parts
+    // taken at target 1 and 2. The parts always came first: count them first, so each exit gets
+    // its own contracts and the last one, which gives the reason, is the one that closed the trade.
+    exits.sort(Comparator.comparing(o -> !TradeManager.isPartialExit(o.clientOrderId())));
     long remaining = trade.filledContracts();
     BigDecimal notional = BigDecimal.ZERO;
     long exited = 0;

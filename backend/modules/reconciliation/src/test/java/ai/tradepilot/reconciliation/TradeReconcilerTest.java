@@ -400,6 +400,28 @@ class TradeReconcilerTest {
     assertThat(trades.only().exitReason()).isEqualTo(ExitReason.TIME_STOP);
   }
 
+  /**
+   * On Delta the bracket's stop is as old as the entry and may still carry the entry's full size. It
+   * must not take the contracts, and so the profit, of the part sold at target 1.
+   */
+  @Test
+  void theStopIsOlderThanThePartialButClosesTheTrade() {
+    ManagedTrade t0 = save(open());
+    plans.save(managed(t0.id(), ManagementStage.BREAK_EVEN, 25, null));
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(
+            List.of(
+                order(902, "tm1-" + t0.id(), 25, CREATED.plusSeconds(600), "97000", null),
+                order(901, null, 50, CREATED.plusSeconds(1), "96100", StopKind.STOP_LOSS),
+                filledEntry("0.50")));
+
+    reconciler.reconcile();
+
+    ManagedTrade t = trades.only();
+    assertThat(t.exitPrice()).isEqualByComparingTo("96550");
+    assertThat(t.exitReason()).isEqualTo(ExitReason.BREAK_EVEN);
+  }
+
   @Test
   void theOpenSizeAfterAPartialExitIsNotAMismatch() {
     ManagedTrade t0 = save(open());
@@ -645,6 +667,26 @@ class TradeReconcilerTest {
         new BigDecimal("9.99"),
         true,
         null);
+  }
+
+  /** A filled closing order created at a given moment. */
+  private static ExchangeOrder order(
+      long id, String clientOrderId, long size, Instant at, String price, StopKind kind) {
+    return new ExchangeOrder(
+        id,
+        clientOrderId,
+        "BTCUSD",
+        OrderSide.SELL,
+        OrderType.MARKET,
+        size,
+        0,
+        null,
+        OrderState.FILLED,
+        at,
+        new BigDecimal(price),
+        BigDecimal.ZERO,
+        true,
+        kind);
   }
 
   /** A filled reduce-only sell of {@code size} contracts (one of several exits). */
