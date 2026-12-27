@@ -28,6 +28,16 @@ export interface VenueInfo {
   balance: string | null
 }
 
+/**
+ * The end of an address that asks for one Delta account's results (ADR-0153).
+ *
+ * @param venue the account; left out, the backend uses the account in use
+ * @param join `?` or `&`, whichever the address needs
+ */
+export function venueParam(venue: Venue | undefined, join: '?' | '&' = '&'): string {
+  return venue ? `${join}venue=${venue}` : ''
+}
+
 /** Reads which Delta account is in use and whether the other can be chosen. */
 export function fetchVenue(): Promise<VenueInfo> {
   return getAuthJson<VenueInfo>(VENUE_API)

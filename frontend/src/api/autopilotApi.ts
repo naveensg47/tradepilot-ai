@@ -16,6 +16,7 @@ import type {
   TradingModeInfo,
   WhyNoTrades,
 } from './autopilotTypes'
+import { venueParam, type Venue } from './venueApi'
 
 const AUTOPILOT_API = '/api/v1/autopilot'
 const DISCIPLINE_API = '/api/v1/discipline'
@@ -122,10 +123,11 @@ export function setTradingMode(mode: TradingMode): Promise<TradingModeInfo> {
  *
  * @param limit newest rows, at most 200
  * @param range only trades that finished in this range, plus every trade still running
+ * @param venue only finished trades of this Delta account; both when left out
  */
-export function fetchTrades(limit = 50, range: TimeRange = {}): Promise<Trade[]> {
+export function fetchTrades(limit = 50, range: TimeRange = {}, venue?: Venue): Promise<Trade[]> {
   const query = withRange(new URLSearchParams({ limit: String(limit) }), range)
-  return getAuthJson<Trade[]>(`${AUTOPILOT_API}/trades?${query}`)
+  return getAuthJson<Trade[]>(`${AUTOPILOT_API}/trades?${query}${venueParam(venue)}`)
 }
 
 /**

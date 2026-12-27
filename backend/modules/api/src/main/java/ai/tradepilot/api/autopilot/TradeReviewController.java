@@ -2,11 +2,14 @@ package ai.tradepilot.api.autopilot;
 
 import ai.tradepilot.api.insights.OwnerOnly;
 import ai.tradepilot.common.exchange.ExchangeOwner;
+import ai.tradepilot.execution.trade.TradeRepository;
+import ai.tradepilot.signal.tradereview.TradeReview;
 import ai.tradepilot.signal.tradereview.TradeReviewRepository;
 import ai.tradepilot.signal.tradereview.TradeReviewSettings;
 import java.security.Principal;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,22 +29,26 @@ public class TradeReviewController {
   private final TradeReviewSettings settings;
   private final ExchangeOwner owner;
   private final Clock clock;
+  private final TradeRepository trades;
 
   /**
    * @param reviews stored reviews
    * @param settings whether reviews are written
    * @param owner the only account allowed here
    * @param clock time source
+   * @param trades tells which Delta account each trade was on (ADR-0153)
    */
   public TradeReviewController(
       TradeReviewRepository reviews,
       TradeReviewSettings settings,
       ExchangeOwner owner,
-      Clock clock) {
+      Clock clock,
+      TradeRepository trades) {
     this.reviews = reviews;
     this.settings = settings;
     this.owner = owner;
     this.clock = clock;
+    this.trades = trades;
   }
 
   /**
@@ -59,10 +66,13 @@ public class TradeReviewController {
     if (days < 1 || days > 90) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "days must be between 1 and 90");
     }
+    List<TradeReview> found =
+        reviews.findSince(owner.id().orElseThrow(), clock.instant().minus(Duration.ofDays(days)));
     return TradeReviewsView.from(
         settings.enabled(),
         days,
-        reviews.findSince(owner.id().orElseThrow(), clock.instant().minus(Duration.ofDays(days))),
+        found,
+        trades.venuesOf(found.stream().map(r -> r.trade().id()).toList()),
         settings.followFor().toHours());
   }
 }

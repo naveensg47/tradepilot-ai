@@ -57,5 +57,5 @@ switch, and every manual setting stays his choice.
   they see every position there, including ones opened by hand: untracked positions pause new
   orders, and the panic button closes them. Use the real account only for the autopilot, or a
   Delta sub-account.
-- Reports still mix testnet and real trades; splitting them is a follow-up.
+- Reports mixed testnet and real trades until ADR-0153 split them.
 - Rollback: switch back to the testnet in the app. V62 only adds columns with defaults.

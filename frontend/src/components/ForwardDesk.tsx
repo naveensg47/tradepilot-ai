@@ -6,6 +6,12 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { fetchForward, type ForwardReport, type Forecast } from '../api/forward'
 
+/** Where a check's order went, in plain words; demo and real money are separate rows (ADR-0153). */
+function orderMode(mode: string): string {
+  if (mode === 'PAPER') return 'Paper'
+  return mode === 'LIVE' ? 'Real-money orders' : 'Delta orders'
+}
+
 /** A number with two decimals, or a dash when unknown. */
 const fmt = (v: number | null) => (v == null ? '—' : v.toFixed(2))
 /** A direction in plain words: buy, sell, stay out, or no AI answer. */
@@ -257,7 +263,7 @@ export function Evidence({ report: r }: { report: ForwardReport }) {
               className="border-t border-slate-800 py-1"
             >
               <b>
-                {p.mode} · {p.verdict} → {p.route}
+                {orderMode(p.mode)} · {p.verdict} → {p.route}
               </b>
               <p>
                 {p.checks} checked · {p.allowed} let through · {p.opened} opened · {p.closed} closed
@@ -633,8 +639,8 @@ function CheckTiming({ rows }: { rows: NonNullable<ForwardReport['timing']> }) {
           key={[p.route, p.mode, p.result].join('/')}
         >
           <b>
-            {p.mode === 'PAPER' ? 'Paper' : 'Real orders'} · {p.route.toLowerCase()} ·{' '}
-            {labels[p.result] ?? p.result} · {p.samples} checks
+            {orderMode(p.mode)} · {p.route.toLowerCase()} · {labels[p.result] ?? p.result} ·{' '}
+            {p.samples} checks
           </b>
           <p>
             Typical seconds · AI call to check {fmt(p.decisionCheck)} · AI call to{' '}

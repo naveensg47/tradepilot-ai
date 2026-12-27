@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { ApiError } from '../api/http'
 import { fetchGoLive } from '../api/reportsApi'
 import { VENUE_KEY, fetchVenue, switchVenue, type Venue, type VenueInfo } from '../api/venueApi'
+import { LIVE_KEY } from '../lib/strategyKeys'
 import { VENUE_HINTS, VENUE_LABELS } from '../lib/venue'
 import { SectionHeader } from './SectionHeader'
 
@@ -32,6 +33,7 @@ export function DeltaAccountCard() {
       queryClient.setQueryData(VENUE_KEY, info)
       // The top-bar badge, mode card, wallet and trades all follow the account.
       void queryClient.invalidateQueries({ queryKey: ['autopilot'] })
+      void queryClient.invalidateQueries({ queryKey: LIVE_KEY })
     },
   })
   if (!venue.data) {

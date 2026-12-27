@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { RecordSource, StrategyRecord, TradingStyle } from '../api/researchTypes'
+import type { AccountChoice } from '../hooks/useAccountChoice'
+import { AccountPicker } from './AccountPicker'
 import { assetName } from '../lib/decisions'
 import { formatNumber } from '../lib/format'
 import { formatSignedUsd, moneyTone } from '../lib/money'
@@ -24,14 +26,21 @@ const SOURCE_LABELS: Readonly<Record<RecordSource, string>> = {
 export function OwnTradeRecord({
   style,
   records,
+  choice,
 }: {
   style: TradingStyle
   records: readonly StrategyRecord[]
+  choice: AccountChoice
 }) {
   const [all, setAll] = useState(false)
   const mine = records.filter((r) => r.style === style)
   const total = sumRecords(mine)
   const type = STYLE_LABELS[style].toLowerCase()
+  const on = choice.account
+    ? choice.account === 'LIVE'
+      ? ' with real money'
+      : ' on the testnet'
+    : ''
   // Old trades without a type fit no tab, so say that they are missing instead of hiding it.
   const untyped = sumRecords(records.filter((r) => r.style === null)).trades
   return (
@@ -43,8 +52,13 @@ export function OwnTradeRecord({
         <h2 id="own-trades" className="text-lg font-semibold">
           What worked in our own trades
         </h2>
+        <div className="my-2">
+          <AccountPicker choice={choice} />
+        </div>
         {total.trades === 0 ? (
-          <p className="text-sm text-slate-400">No closed {type} trades yet.</p>
+          <p className="text-sm text-slate-400">
+            No closed {type} trades{on} yet.
+          </p>
         ) : (
           <p className="text-sm text-slate-300">
             {wonLine(total)},{' '}

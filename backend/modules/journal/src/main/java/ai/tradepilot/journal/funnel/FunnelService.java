@@ -1,5 +1,6 @@
 package ai.tradepilot.journal.funnel;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.journal.funnel.OpportunityFunnel.Step;
 import ai.tradepilot.journal.performance.PerformanceService.Period;
 import java.time.Clock;
@@ -37,15 +38,16 @@ public class FunnelService {
    * The funnel for a period. "All time" counts from the first stored row.
    *
    * @param userId account
+   * @param venue which Delta account's orders, fills and wins (ADR-0153)
    * @param period which period
    * @return the funnel
    */
-  public OpportunityFunnel funnel(UUID userId, Period period) {
+  public OpportunityFunnel funnel(UUID userId, ExchangeVenue venue, Period period) {
     Instant start = period.since(clock.instant());
     Instant since = start == null ? Instant.EPOCH : start;
     List<Step> steps = new ArrayList<>();
     for (FunnelStep step : FunnelStep.values()) {
-      Map<String, Integer> bySymbol = source.countBySymbol(step, userId, since);
+      Map<String, Integer> bySymbol = source.countBySymbol(step, userId, venue, since);
       int total = bySymbol.values().stream().mapToInt(Integer::intValue).sum();
       steps.add(new Step(step.name(), step.label(), total, bySymbol));
     }

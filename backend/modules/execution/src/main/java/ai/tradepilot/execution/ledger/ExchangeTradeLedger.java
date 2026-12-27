@@ -102,9 +102,10 @@ public class ExchangeTradeLedger implements TradeLedger {
   @Override
   public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
     return jdbc.sql(
-            "SELECT pnl FROM trade WHERE user_id = :user AND status = 'CLOSED' AND pnl IS NOT NULL"
-                + " AND closed_at >= :since ORDER BY closed_at, id")
+            "SELECT pnl FROM trade WHERE user_id = :user AND venue = :venue AND status = 'CLOSED'"
+                + " AND pnl IS NOT NULL AND closed_at >= :since ORDER BY closed_at, id")
         .param("user", userId)
+        .param("venue", venues.current().name())
         .param("since", utc(since))
         .query(BigDecimal.class)
         .list();

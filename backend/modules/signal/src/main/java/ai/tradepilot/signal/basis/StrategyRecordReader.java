@@ -2,6 +2,7 @@ package ai.tradepilot.signal.basis;
 
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.common.strategy.StrategyNickname;
 import ai.tradepilot.signal.basis.StrategyRecord.Source;
 import ai.tradepilot.signal.style.SignalTypes;
@@ -60,12 +61,13 @@ public class StrategyRecordReader {
   private record Key(String strategy, Source source, String symbol, TradingStyle style) {}
 
   /**
-   * The record of every strategy that has a closed trade.
+   * The record of every strategy that has a closed trade on one Delta account.
    *
    * @param userId the account
+   * @param venue which Delta account's trades (ADR-0153)
    * @return one entry per strategy, market and trade type, most money made first
    */
-  public List<StrategyRecord> all(UUID userId) {
+  public List<StrategyRecord> all(UUID userId, ExchangeVenue venue) {
     List<Closed> closed =
         jdbc.sql(
                 """
@@ -74,9 +76,11 @@ public class StrategyRecordReader {
                 FROM trade t
                 JOIN signal s ON s.analysis_run_id = t.decision_id
                 LEFT JOIN adopted_strategy a ON a.id = s.adopted_strategy_id
-                WHERE t.user_id = :user AND t.status = 'CLOSED' AND t.pnl IS NOT NULL
+                WHERE t.user_id = :user AND t.venue = :venue AND t.status = 'CLOSED'
+                  AND t.pnl IS NOT NULL
                 """)
             .param("user", userId)
+            .param("venue", venue.name())
             .query(StrategyRecordReader::closed)
             .list();
     Map<Long, SignalTypes.SignalType> typeOf =

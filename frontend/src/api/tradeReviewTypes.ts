@@ -1,3 +1,5 @@
+import type { Venue } from './venueApi'
+
 /** What the autopilot learned from its closed trades (ADR-0135). */
 export interface TradeReviews {
   enabled: boolean
@@ -15,6 +17,8 @@ export interface TradeReview {
   direction: 'LONG' | 'SHORT'
   closedAt: string
   pnl: string
+  /** The Delta account the trade was on. Missing from an older server. */
+  venue?: Venue
   /** False when only the measurements are there and the AI's words are still to come. */
   byAi: boolean
   /** Main cause in plain words, for example "stop too close". */

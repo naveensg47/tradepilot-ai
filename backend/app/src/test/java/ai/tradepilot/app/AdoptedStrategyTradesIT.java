@@ -7,6 +7,7 @@ import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.common.strategy.StrategyNickname;
 import ai.tradepilot.execution.manager.PlanSeed;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
@@ -102,8 +103,8 @@ class AdoptedStrategyTradesIT {
 
   @Test
   void countsWhatTheStrategysTradesCameTo() {
-    assertThat(trades.results(List.of())).isEmpty();
-    assertThat(trades.results(List.of(adopted))).isEmpty();
+    assertThat(trades.results(List.of(), ExchangeVenue.TESTNET)).isEmpty();
+    assertThat(trades.results(List.of(adopted), ExchangeVenue.TESTNET)).isEmpty();
     assertThat(trades.marketTaken(SYMBOL)).isFalse();
 
     closed(trade(OPEN), "TAKE_PROFIT", "4.50");
@@ -111,7 +112,7 @@ class AdoptedStrategyTradesIT {
     trade(OPEN.plusSeconds(10800));
 
     assertThat(trades.marketTaken(SYMBOL)).isTrue();
-    assertThat(trades.results(List.of(adopted)))
+    assertThat(trades.results(List.of(adopted), ExchangeVenue.TESTNET))
         .singleElement()
         .satisfies(r -> {
           assertThat(r.adoptedStrategyId()).isEqualTo(adopted);
@@ -125,7 +126,7 @@ class AdoptedStrategyTradesIT {
 
   @Test
   void addsUpTheTradesOfEveryStrategyAndOfTheAi() {
-    assertThat(records.all(user)).isEmpty();
+    assertThat(records.all(user, ExchangeVenue.TESTNET)).isEmpty();
 
     closed(trade(OPEN), "TAKE_PROFIT", "4.50");
     closed(trade(OPEN.plusSeconds(3600)), "STOP_LOSS", "-2.25");
@@ -140,7 +141,7 @@ class AdoptedStrategyTradesIT {
     // Still waiting for its entry, so it counts for nothing yet.
     trade(OPEN.plusSeconds(21600));
 
-    assertThat(records.all(user))
+    assertThat(records.all(user, ExchangeVenue.TESTNET))
         .usingRecursiveFieldByFieldElementComparator(
             RecursiveComparisonConfiguration.builder()
                 .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
@@ -162,8 +163,10 @@ class AdoptedStrategyTradesIT {
                 2,
                 0,
                 new BigDecimal("-3.00")));
-    assertThat(records.all(UUID.randomUUID())).as("another account").isEmpty();
-    assertThat(trades.results(List.of(adopted)))
+    assertThat(records.all(UUID.randomUUID(), ExchangeVenue.TESTNET))
+        .as("another account")
+        .isEmpty();
+    assertThat(trades.results(List.of(adopted), ExchangeVenue.TESTNET))
         .singleElement()
         .satisfies(r -> {
           assertThat(r.adoptedStrategyId()).isEqualTo(adopted);

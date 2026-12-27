@@ -8,12 +8,14 @@ import type {
   PerformanceReport,
   ReportPeriod,
 } from '../api/reportsTypes'
+import { AccountPicker } from '../components/AccountPicker'
 import { AiBaselineSection } from '../components/AiBaselineSection'
 import { CloseTraceSection } from '../components/CloseTraceSection'
 import { ExecutionQualitySection } from '../components/ExecutionQualitySection'
 import { MapReplaySection } from '../components/MapReplaySection'
 import { OpportunityFunnelSection } from '../components/OpportunityFunnelSection'
 import { WhatIfSection } from '../components/WhatIfSection'
+import { useAccountChoice } from '../hooks/useAccountChoice'
 import { formatSignedUsd, moneyTone } from '../lib/money'
 import {
   feeWaterfall,
@@ -44,9 +46,12 @@ const PERIODS: { value: ReportPeriod; label: string }[] = [
  */
 export function ReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>('month')
+  const choice = useAccountChoice()
+  const account = choice.account
   const report = useQuery({
-    queryKey: ['reports', 'performance', period],
-    queryFn: () => fetchPerformance(period),
+    queryKey: ['reports', 'performance', period, account],
+    queryFn: () => fetchPerformance(period, account),
+    enabled: choice.ready,
     refetchInterval: 60_000,
   })
   const goLive = useQuery({
@@ -82,14 +87,15 @@ export function ReportsPage() {
           ))}
         </div>
       </div>
+      <AccountPicker choice={choice} />
       {report.isPending && <p className="text-slate-400">Loading…</p>}
       {report.error && <p className="text-rose-300">Could not load the report.</p>}
       {report.data && <Performance report={report.data} />}
       {goLive.data && <GoLive readiness={goLive.data} />}
-      <OpportunityFunnelSection period={period} />
+      {choice.ready && <OpportunityFunnelSection period={period} venue={account} />}
       <CloseTraceSection />
       <AiBaselineSection />
-      <ExecutionQualitySection period={period} />
+      {choice.ready && <ExecutionQualitySection period={period} venue={account} />}
       <MapReplaySection />
       <WhatIfSection />
     </div>
@@ -456,10 +462,10 @@ function Discipline({ report }: { report: PerformanceReport }) {
             : `! ${d.mismatches} times Delta showed something unexpected`}
         </li>
         <li className="text-slate-300">
-          {d.blockedByRules} ideas blocked by the rules (score, news, limits)
+          {d.blockedByRules} ideas blocked by the rules (score, news, limits), both accounts
         </li>
         <li className="text-slate-300">
-          {d.safetyStops} safety stops (kill switch, daily limit, break after losses)
+          {d.safetyStops} safety stops (kill switch, daily limit, break after losses), both accounts
         </li>
       </ul>
     </section>
@@ -482,8 +488,8 @@ function GoLive({ readiness }: { readiness: GoLiveReadiness }) {
           {readiness.ready ? '✅ Ready for real money' : 'Not ready for real money yet'}
         </h2>
         <p className="text-sm text-slate-400">
-          Measured on all testnet trades. Real money stays off until every check passes, and then
-          starts at a quarter of the normal risk.
+          Measured on testnet trades only; real-money trades never count here. Real money stays off
+          until every check passes, and then starts at a quarter of the normal risk.
         </p>
       </div>
       <ul className="space-y-2">

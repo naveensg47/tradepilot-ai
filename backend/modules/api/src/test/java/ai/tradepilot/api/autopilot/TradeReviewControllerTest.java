@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import ai.tradepilot.analysis.tradereview.TradeCause;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.exchange.ExchangeOwner;
+import ai.tradepilot.common.exchange.ExchangeVenue;
+import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.signal.tradereview.ClosedTrade;
 import ai.tradepilot.signal.tradereview.PricePath;
 import ai.tradepilot.signal.tradereview.TradeReview;
@@ -21,6 +23,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,18 +36,21 @@ class TradeReviewControllerTest {
   private static final String URL = "/api/v1/autopilot/trade-reviews";
 
   private final TradeReviewRepository reviews = mock(TradeReviewRepository.class);
+  private final TradeRepository trades = mock(TradeRepository.class);
   private final MockMvc mvc =
       MockMvcBuilders.standaloneSetup(
               new TradeReviewController(
                   reviews,
                   new TradeReviewSettings(true, true, Duration.ofDays(3), Duration.ofHours(4)),
                   ExchangeOwner.of(OWNER),
-                  Clock.systemUTC()))
+                  Clock.systemUTC(),
+                  trades))
           .build();
 
   @Test
   void showsTheReviewsAndWhatRepeats() throws Exception {
     when(reviews.findSince(eq(OWNER), any())).thenReturn(List.of(review(3), review(2), review(1)));
+    when(trades.venuesOf(List.of(3L, 2L, 1L))).thenReturn(Map.of(3L, ExchangeVenue.LIVE));
 
     mvc.perform(get(URL).principal(OWNER::toString))
         .andExpect(status().isOk())
@@ -52,6 +58,8 @@ class TradeReviewControllerTest {
         .andExpect(jsonPath("$.reviews[0].tradeId").value(3))
         .andExpect(jsonPath("$.reviews[0].cause").value("stop too close"))
         .andExpect(jsonPath("$.reviews[0].pnl").value("-2.10"))
+        .andExpect(jsonPath("$.reviews[0].venue").value("LIVE"))
+        .andExpect(jsonPath("$.reviews[1].venue").value("TESTNET"))
         .andExpect(
             jsonPath("$.reviews[0].after")
                 .value(
