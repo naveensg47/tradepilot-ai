@@ -96,4 +96,4 @@ Please send the kill switch summary (or a screenshot) to the project chat.
 | `insufficient_margin` | Not enough test USD for the size; check the demo wallet |
 | `No USD balance in the Delta wallet` | Delta names the asset differently; paste the step 1 output |
 | Trade stays **Sending** or **Checking** | Delta's answer was lost; reconciliation looks it up within 30 s and gives up after 2 min |
-| **Paused: ... has no stop-loss on Delta** | The stop leg is missing; check Delta's open orders, use the kill switch if in doubt |
+| **Paused: ... has no stop-loss on Delta** | The stop is missing. The app puts it back within about 40 seconds and tells you (ADR-0155). If the message stays, it also says why: check Delta's open orders, use the kill switch if in doubt |

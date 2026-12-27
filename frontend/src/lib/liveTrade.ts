@@ -169,6 +169,8 @@ export function noteText(step: TradeStep): string | null {
       if (step.detail.startsWith('Trailing stop moved')) return 'Stop trailed'
       if (step.detail.startsWith('Strategy moved the stop to the entry')) return 'Stop to entry'
       return 'Stop moved'
+    case 'STOP_RESTORED':
+      return 'Stop put back on Delta'
     case 'SWING_RUNNER':
       return 'Runs on as a swing'
     case 'EXIT_SENT':

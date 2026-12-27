@@ -8,7 +8,8 @@ import java.time.Instant;
  * One row of {@code trade_event} that may deserve an alert, with the trade it belongs to.
  *
  * @param eventId row id, the feed's cursor
- * @param type step kind: {@code FILLED} (first fill only), {@code PARTIAL_EXIT} or {@code CLOSED}
+ * @param type step kind: {@code FILLED} (first fill only), {@code PARTIAL_EXIT}, {@code
+ *     STOP_RESTORED} or {@code CLOSED}
  * @param detail the step in plain words, as the trading code wrote it
  * @param at when it happened
  * @param tradeId the trade

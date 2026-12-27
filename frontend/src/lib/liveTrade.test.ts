@@ -224,6 +224,10 @@ describe('liveTradeNotes', () => {
     ])
   })
 
+  it('marks where a missing stop was put back', () => {
+    expect(noteText({ type: 'STOP_RESTORED', detail: '', at: '' })).toBe('Stop put back on Delta')
+  })
+
   it('words a trailing move and a strategy move to the entry', () => {
     expect(noteText({ type: 'STOP_MOVED', detail: 'Trailing stop moved: 1 to 2.', at: '' })).toBe(
       'Stop trailed',

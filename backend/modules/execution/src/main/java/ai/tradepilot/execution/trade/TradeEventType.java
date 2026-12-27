@@ -27,6 +27,8 @@ public enum TradeEventType {
   PARTIAL_EXIT,
   /** The trade manager moved the stop-loss on the exchange. */
   STOP_MOVED,
+  /** The stop-loss was missing on the exchange and the app put it back (ADR-0155). */
+  STOP_RESTORED,
   /** The last part of a scalp runs on as a swing (ADR-0121). */
   SWING_RUNNER,
   /** The trade manager sent a market order to close the position. */

@@ -158,8 +158,10 @@ public class OutageWatcher {
           send(
               "⚠️ New trades paused: "
                   + problem.get().trim()
-                  + "\nOpen trades keep their stop-loss on Delta. You will get a message when it"
-                  + " clears.");
+                  + (problem.get().contains(ExchangeSyncStatus.NO_STOP)
+                      ? "\nYou will get a message when it clears."
+                      : "\nOpen trades keep their stop-loss on Delta. You will get a message when it"
+                          + " clears."));
       open.put(source, new Open(problem.get(), current.since(), sent));
     }
   }
