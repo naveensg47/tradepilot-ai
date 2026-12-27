@@ -6,10 +6,13 @@ import { TradeLadder } from './TradeLadder'
 
 export function ExecutionStrip({
   trade,
+  name,
   last,
   tick,
 }: {
   trade: Trade
+  /** Which trade this is, when several run at once. */
+  name?: string
   last: number | null
   tick?: string
 }) {
@@ -33,6 +36,7 @@ export function ExecutionStrip({
       aria-label="Execution monitor"
       className="border-b border-slate-800 px-3 py-2 text-xs tabular-nums"
     >
+      {name && <p className="mb-1 font-semibold text-slate-200">{name}</p>}
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {levels.map(([label, value]) => (
           <div key={label}>

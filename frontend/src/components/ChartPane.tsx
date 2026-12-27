@@ -95,19 +95,20 @@ export function ChartPane({ symbol, timeframe, layers, sync }: ChartPaneProps) {
           levels={overlays.levels}
           zone={overlays.zone}
           plan={overlays.plan}
+          trades={overlays.live.results}
           resetKey={`${symbol}:${timeframe}`}
           heightClass="h-[clamp(20rem,54vh,40rem)]"
           sync={sync}
         />
       </div>
-      {overlays.tradesUnavailable && (
+      {overlays.live.unavailable && (
         <p role="alert" className="px-3 pb-2 text-sm text-amber-300">
           Position update unavailable · trade lines hidden. Verify on Delta.
         </p>
       )}
-      {overlays.liveTrades.length > 0 && (
+      {overlays.live.trades.length > 0 && (
         <div className="px-3 pb-3">
-          <LiveTradesStrip trades={overlays.liveTrades} tickSize={tickSize} now={now} />
+          <LiveTradesStrip results={overlays.live.results} tickSize={tickSize} now={now} />
         </div>
       )}
       {layers.plan && (

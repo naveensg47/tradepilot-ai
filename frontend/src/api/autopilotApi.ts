@@ -130,6 +130,18 @@ export function fetchTrades(limit = 50, range: TimeRange = {}, venue?: Venue): P
   return getAuthJson<Trade[]>(`${AUTOPILOT_API}/trades?${query}${venueParam(venue)}`)
 }
 
+/** A moment no trade can have finished after. */
+const FAR_AHEAD = '2100-01-01T00:00:00Z'
+
+/**
+ * Only the trades that are running, newest first. The list endpoint always adds running trades to a
+ * range, so a range in which nothing finished leaves just those. Asking for "the newest 20" instead
+ * would lose a multi-day trade as soon as 20 newer orders exist.
+ */
+export function fetchRunningTrades(): Promise<Trade[]> {
+  return fetchTrades(200, { from: FAR_AHEAD })
+}
+
 /**
  * One trade with every step it went through.
  *

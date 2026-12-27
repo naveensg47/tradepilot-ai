@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Trade, TradePlan } from '../api/autopilotTypes'
 import {
+  liveResultText,
   liveTradeLevels,
+  liveTradeName,
   liveTradeNotes,
-  liveTradeOn,
   liveTradesLevels,
   liveTradesOn,
   liveTradeZone,
+  mainTrade,
   noteText,
 } from './liveTrade'
 
@@ -56,22 +58,46 @@ function plan(overrides: Partial<TradePlan> = {}): TradePlan {
   }
 }
 
-describe('liveTradeOn', () => {
-  it('picks the newest waiting or open trade of the instrument', () => {
-    const closed = trade({ id: 1, status: 'CLOSED', createdAt: '2026-12-11T11:00:00Z' })
-    const older = trade({ id: 2, createdAt: '2026-12-11T09:00:00Z' })
-    const newer = trade({ id: 3, status: 'WAITING_FOR_ENTRY', createdAt: '2026-12-11T10:00:00Z' })
-    const gold = trade({ id: 4, symbol: 'XAUTUSD', createdAt: '2026-12-11T12:00:00Z' })
+describe('running trades', () => {
+  const closed = trade({ id: 1, status: 'CLOSED', createdAt: '2026-12-11T11:00:00Z' })
+  const open = trade({ id: 2, tradeType: 'SWING', createdAt: '2026-12-11T09:00:00Z' })
+  const waiting = trade({
+    id: 3,
+    status: 'WAITING_FOR_ENTRY',
+    direction: 'SHORT',
+    createdAt: '2026-12-11T10:00:00Z',
+  })
+  const gold = trade({ id: 4, symbol: 'XAUTUSD', createdAt: '2026-12-11T12:00:00Z' })
 
-    expect(liveTradeOn([closed, older, newer, gold], 'BTCUSD')?.id).toBe(3)
-    expect(liveTradeOn([closed], 'BTCUSD')).toBeUndefined()
+  it('are the waiting and open ones of the instrument, newest first', () => {
+    expect(liveTradesOn([closed, open, waiting, gold], 'BTCUSD').map((t) => t.id)).toEqual([3, 2])
+    expect(liveTradesOn([closed], 'BTCUSD')).toEqual([])
+  })
+
+  it('shade the open trade before a newer one that still waits', () => {
+    expect(mainTrade([waiting, open])?.id).toBe(2)
+    expect(mainTrade([waiting])?.id).toBe(3)
+    expect(mainTrade([])).toBeUndefined()
+  })
+
+  it('are named by side, type and number', () => {
+    expect(liveTradeName(open, true)).toBe('Buy · Swing #2')
+    expect(liveTradeName(waiting, false)).toBe('Sell')
+    expect(liveTradeLevels(waiting)[0].title).toBe('Entry (sell, waiting)')
+  })
+
+  it('show the result now, and never a made-up zero', () => {
+    expect(liveResultText(open, { points: 84, usd: 4.2 })).toBe('+$4.20 (+84 pts)')
+    expect(liveResultText(open, { points: -84, usd: null })).toMatch(/84 pts$/)
+    expect(liveResultText(open, null)).toBe('No live price')
+    expect(liveResultText(waiting, null)).toBe('Waiting for entry')
   })
 })
 
 describe('liveTradeLevels', () => {
   it('draws entry, SL, TP1 and TP3 before target 1', () => {
     expect(liveTradeLevels(trade())).toEqual([
-      { price: 96010, title: 'Entry', kind: 'entry' },
+      { price: 96010, title: 'Entry (buy)', kind: 'entry' },
       { price: 95800, title: 'SL', kind: 'stop' },
       { price: 96200, title: 'TP1', kind: 'target' },
       { price: 96400, title: 'TP3', kind: 'target' },
@@ -84,7 +110,7 @@ describe('liveTradeLevels', () => {
     })
 
     expect(liveTradeLevels(t)).toEqual([
-      { price: 96010, title: 'Entry', kind: 'entry' },
+      { price: 96010, title: 'Entry (buy)', kind: 'entry' },
       { price: 96020, title: 'SL (break-even)', kind: 'stop' },
       { price: 96400, title: 'TP3', kind: 'target' },
     ])
@@ -93,7 +119,7 @@ describe('liveTradeLevels', () => {
   it('draws target 2 until it is hit, then shows the stop locked in profit', () => {
     const before = trade({ plan: plan({ target2: '96300' }) })
     expect(liveTradeLevels(before).map((l) => l.title)).toEqual([
-      'Entry',
+      'Entry (buy)',
       'SL',
       'TP1',
       'TP2',
@@ -109,7 +135,7 @@ describe('liveTradeLevels', () => {
       }),
     })
     expect(liveTradeLevels(secured)).toEqual([
-      { price: 96010, title: 'Entry', kind: 'entry' },
+      { price: 96010, title: 'Entry (buy)', kind: 'entry' },
       { price: 96150, title: 'SL (profit locked)', kind: 'stop' },
       { price: 96400, title: 'TP3', kind: 'target' },
     ])
@@ -119,7 +145,7 @@ describe('liveTradeLevels', () => {
     const t = trade({ status: 'WAITING_FOR_ENTRY', entryPrice: null, plan: null })
 
     expect(liveTradeLevels(t).slice(0, 2)).toEqual([
-      { price: 96000, title: 'Entry (waiting)', kind: 'entry' },
+      { price: 96000, title: 'Entry (buy, waiting)', kind: 'entry' },
       { price: 95800, title: 'SL', kind: 'stop' },
     ])
   })
@@ -132,7 +158,7 @@ describe('trade types on the chart (ADR-0114)', () => {
     const levels = liveTradeLevels(swing)
 
     expect(levels.map((l) => l.title)).toEqual([
-      'Swing Entry',
+      'Swing Entry (buy)',
       'Swing SL',
       'Swing TP1',
       'Swing TP2',
@@ -153,7 +179,7 @@ describe('trade types on the chart (ADR-0114)', () => {
     })
 
     expect(liveTradeLevels(waiting)).toEqual([
-      expect.objectContaining({ price: 96000, title: 'Intraday Entry (waiting)' }),
+      expect.objectContaining({ price: 96000, title: 'Intraday Entry (buy, waiting)' }),
       expect.objectContaining({ price: 95800, title: 'Intraday SL' }),
       expect.objectContaining({ price: 96200, title: 'Intraday TP1' }),
       expect.objectContaining({ price: 96300, title: 'Intraday TP2' }),

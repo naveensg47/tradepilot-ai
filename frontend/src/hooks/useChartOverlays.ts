@@ -1,7 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { fetchTrades } from '../api/autopilotApi'
-import type { Trade } from '../api/autopilotTypes'
 import { fetchDecision, fetchDecisions, fetchReadyTrades } from '../api/insightsApi'
 import type { DecisionSummary, LevelCall, LevelCalls, ReadyTrade } from '../api/insightsTypes'
 import type { ChartTimeframe } from '../api/types'
@@ -11,13 +9,13 @@ import { keyLevelLines, readyTradeLines } from '../lib/chartLevels'
 import { decisionMarkers } from '../lib/decisions'
 import { formatPriceToTick } from '../lib/format'
 import { currentCalls } from '../lib/levelCalls'
-import { liveTradesLevels, liveTradesOn, liveTradeZone } from '../lib/liveTrade'
+import { liveTradesLevels, liveTradeZone } from '../lib/liveTrade'
 import { LEVEL_CALLS_POLL_MS, useLevelCalls } from './useLevelCalls'
+import { useLiveTrades, type LiveTrades } from './useLiveTrades'
 import { useNow } from './useNow'
 
 /** How often each part is refreshed; the same as on the instrument page. */
 const DECISION_POLL_MS = 60_000
-const TRADES_POLL_MS = 5_000
 const READY_TRADES_POLL_MS = 30_000
 
 /** Which layers the trader has switched on. */
@@ -33,10 +31,8 @@ export interface ChartOverlays {
   levels: ChartLevel[]
   zone: PlanZone | null
   plan: ChartPlan | null
-  /** Waiting and open trades, newest first; empty while they cannot be refreshed. */
-  liveTrades: Trade[]
-  /** True when trades could not be refreshed, so none are drawn. */
-  tradesUnavailable: boolean
+  /** The trades running on this instrument, with their result now. */
+  live: LiveTrades
   latest: DecisionSummary | undefined
   calls: LevelCall[]
   record: LevelCalls | undefined
@@ -70,16 +66,8 @@ export function useChartOverlays(
   const old = (q: { isError: boolean; isSuccess: boolean; dataUpdatedAt: number }, poll: number) =>
     q.isError || (q.isSuccess && now - q.dataUpdatedAt > 2 * poll)
 
-  const trades = useQuery({
-    queryKey: ['autopilot', 'trades', 'live'],
-    queryFn: () => fetchTrades(20),
-    refetchInterval: TRADES_POLL_MS,
-  })
-  const tradesUnavailable = old(trades, TRADES_POLL_MS)
-  const liveTrades = useMemo(
-    () => (tradesUnavailable ? [] : liveTradesOn(trades.data ?? [], symbol)),
-    [trades.data, tradesUnavailable, symbol],
-  )
+  const live = useLiveTrades(symbol)
+  const { trades: liveTrades, main } = live
 
   const decisions = useQuery({
     queryKey: ['insights', 'decisions', { symbol }],
@@ -129,10 +117,7 @@ export function useChartOverlays(
     ],
     [liveTrades, layers.keyLevels, priceAction, waiting, tickSize],
   )
-  const zone = useMemo(
-    () => (liveTrades[0] ? liveTradeZone(liveTrades[0], timeframe) : null),
-    [liveTrades, timeframe],
-  )
+  const zone = useMemo(() => (main ? liveTradeZone(main, timeframe) : null), [main, timeframe])
   const upNext = useMemo(
     () => (price === undefined ? undefined : nextTrade(waiting, price)),
     [waiting, price],
@@ -148,8 +133,7 @@ export function useChartOverlays(
     levels,
     zone,
     plan,
-    liveTrades,
-    tradesUnavailable,
+    live,
     latest,
     calls,
     record: levelCalls.data,
