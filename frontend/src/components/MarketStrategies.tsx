@@ -23,7 +23,8 @@ interface MarketStrategiesProps {
   search: StrategySearch | null | undefined
   health: StrategyHealth[]
   live: StrategyLive[]
-  riskPct: number
+  /** What a strategy trade risks now, percent of the balance; null while unknown. */
+  riskPct: number | null
 }
 
 /** One market inside a trade type: the strategy in use, then the ones the tests found. */

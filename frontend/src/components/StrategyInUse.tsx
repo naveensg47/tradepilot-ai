@@ -43,7 +43,8 @@ interface StrategyInUseProps {
   tested: FoundStrategy | null
   candidates: CandidateResult[]
   window: SearchWindow | undefined
-  riskPct: number
+  /** What a strategy trade risks now, percent of the balance; null while unknown. */
+  riskPct: number | null
   /** Its newest daily test, or null before the first. */
   health: StrategyHealth | null
   /** Its real trades and newest look at the market, one row per playbook part. */

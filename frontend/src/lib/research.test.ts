@@ -79,9 +79,14 @@ describe('research phrases', () => {
   })
 
   it('says a stretch of months in one sentence', () => {
-    expect(sliceSentence(STATS, 0.5)).toBe(
-      '40 trades, won 55%, +4.8% on the balance at 0.5% risk per trade, after fees.',
+    // 9.5R at 1.5% a trade; the stored returnPct (4.8) belongs to an older risk setting
+    expect(sliceSentence(STATS, 1.5)).toBe(
+      '40 trades, won 55%, about +14.3% of the balance at 1.5% risk per trade, after fees.',
     )
+    expect(sliceSentence({ ...STATS, totalR: -4 }, 0.25)).toBe(
+      '40 trades, won 55%, about -1.0% of the balance at 0.25% risk per trade, after fees.',
+    )
+    expect(sliceSentence(STATS, null)).toBe('40 trades, won 55%, +9.50R after fees.')
   })
 })
 

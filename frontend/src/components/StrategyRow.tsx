@@ -27,7 +27,8 @@ interface StrategyRowProps {
   searchId: number
   candidates: CandidateResult[]
   window: SearchWindow | undefined
-  riskPct: number
+  /** What a strategy trade risks now, percent of the balance; null while unknown. */
+  riskPct: number | null
 }
 
 /**

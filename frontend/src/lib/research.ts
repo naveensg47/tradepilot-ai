@@ -171,19 +171,27 @@ export function monthsBetween(from: string, to: string): number {
 }
 
 /**
- * The result on one stretch of months, in one sentence for a trader.
+ * The result on one stretch of months, in one sentence for a trader. The percentage is worked out
+ * here from the result in R. The stored `returnPct` is not used: it was compounded with the limit
+ * in force on the day of the search, which can be far above what a trade really risks.
  *
  * @param s results
- * @param riskPct risk per trade, percent
+ * @param riskPct what a strategy trade risks now, percent of the balance; null while unknown
  */
-export function sliceSentence(s: SliceStats, riskPct: number): string {
+export function sliceSentence(s: SliceStats, riskPct: number | null): string {
   if (s.trades === 0) {
     return 'No trades.'
   }
-  const sign = s.returnPct > 0 ? '+' : s.returnPct < 0 ? '-' : ''
+  const won = `${s.trades} ${s.trades === 1 ? 'trade' : 'trades'}, won ${formatNumber(s.winRatePct, 0)}%`
+  if (riskPct == null) {
+    return `${won}, ${signedRValue(s.totalR)} after fees.`
+  }
+  const change = s.totalR * riskPct
+  const sign = change > 0 ? '+' : change < 0 ? '-' : ''
+  // Up to two decimals: half of 0.5% is 0.25%, which must not read 0.3%.
+  const risk = String(Number(riskPct.toFixed(2)))
   return (
-    `${s.trades} ${s.trades === 1 ? 'trade' : 'trades'}, won ${formatNumber(s.winRatePct, 0)}%, ` +
-    `${sign}${formatNumber(Math.abs(s.returnPct), 1)}% on the balance at ${formatNumber(riskPct, 1)}% ` +
+    `${won}, about ${sign}${formatNumber(Math.abs(change), 1)}% of the balance at ${risk}% ` +
     'risk per trade, after fees.'
   )
 }

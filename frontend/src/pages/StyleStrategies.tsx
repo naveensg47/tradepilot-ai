@@ -1,7 +1,7 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { fetchDisciplineSettings } from '../api/autopilotApi'
 import { fetchInstruments } from '../api/marketApi'
+import { fetchTradingMoods, MOOD_KEY } from '../api/moodApi'
 import {
   fetchAdopted,
   fetchSearch,
@@ -27,7 +27,6 @@ import { newestSearchFor } from '../lib/strategySlots'
 export function StyleStrategies({ style }: { style: TradingStyle }) {
   const queryClient = useQueryClient()
   const instruments = useQuery({ queryKey: ['market', 'instruments'], queryFn: fetchInstruments })
-  const discipline = useQuery({ queryKey: ['discipline'], queryFn: fetchDisciplineSettings })
   const searches = useQuery({ queryKey: SEARCHES_KEY, queryFn: () => fetchSearches(50) })
   const adopted = useQuery({ queryKey: ADOPTED_KEY, queryFn: fetchAdopted })
   const anyInUse = (adopted.data ?? []).some((a) => a.style === style)
@@ -46,8 +45,10 @@ export function StyleStrategies({ style }: { style: TradingStyle }) {
     refetchInterval: 60_000,
   })
   const symbols = instruments.data?.map((i) => i.symbol) ?? []
-  const riskRow = discipline.data?.settings.find((r) => r.key === 'RISK_PCT')
-  const riskPct = riskRow ? Number(riskRow.value) : 0.5
+  // Strategy trades have the usual size, not that of an A+ setup (ADR-0064, ADR-0143), and never
+  // more than the server's own cap, however high the limit in Settings is (ADR-0127).
+  const mood = useQuery({ queryKey: MOOD_KEY, queryFn: fetchTradingMoods })
+  const riskPct = mood.data ? Number(mood.data.risk.otherSetups) : null
 
   const latest = searches.data?.[0]
   const running = useQuery({
