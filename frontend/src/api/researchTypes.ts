@@ -1,3 +1,4 @@
+import type { Venue } from './venueApi'
 import type { TradingStyle } from './signalsTypes'
 
 /** Trading styles, shared with the autopilot's style picker (ADR-0029). */
@@ -237,6 +238,8 @@ export interface StrategyLive {
   /** Null before the first check since the app started. */
   checkedAt: string | null
   note: string | null
+  /** The Delta account the trades below were on: the one in use. Missing from an older server. */
+  venue?: Venue
   /** Trades entering or running now. */
   open: number
   closed: number

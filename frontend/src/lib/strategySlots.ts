@@ -14,6 +14,7 @@ import { signedDollars } from './backtest'
 import { formatClock } from './discipline'
 import { formatNumber } from './format'
 import { FAMILY_LABELS, orderByOlderMonths } from './research'
+import { RESULT_LABELS } from './venue'
 
 /** One place for a strategy: a market and a kind of trade (ADR-0136). */
 export interface Slot {
@@ -106,6 +107,16 @@ export function sumRecords(records: readonly StrategyRecord[]) {
     }),
     { trades: 0, wins: 0, pnl: 0 },
   )
+}
+
+/**
+ * Whose trades a slot's results are: the Delta account in use, never both (ADR-0153).
+ *
+ * @param rows live results of the slot's strategy; empty before they load
+ */
+export function tradesLabel(rows: readonly StrategyLive[]): string {
+  const venue = rows[0]?.venue
+  return venue ? `${RESULT_LABELS[venue]} trades` : 'Trades'
 }
 
 /**

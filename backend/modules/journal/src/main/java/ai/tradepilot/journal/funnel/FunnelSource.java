@@ -1,5 +1,6 @@
 package ai.tradepilot.journal.funnel;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.journal.funnel.OpportunityFunnel.Count;
 import java.time.Instant;
 import java.util.List;
@@ -14,10 +15,13 @@ public interface FunnelSource {
    *
    * @param step which step
    * @param userId account, for the account's own steps (checks, orders, fills)
+   * @param venue which Delta account's orders, fills and wins; the steps before an order are not
+   *     stored per account and count both (ADR-0153)
    * @param since start of the period (inclusive)
    * @return count per symbol
    */
-  Map<String, Integer> countBySymbol(FunnelStep step, UUID userId, Instant since);
+  Map<String, Integer> countBySymbol(
+      FunnelStep step, UUID userId, ExchangeVenue venue, Instant since);
 
   /**
    * How trade-map ideas ended: their status, with chased ideas (dropped by the no-chase rule) as

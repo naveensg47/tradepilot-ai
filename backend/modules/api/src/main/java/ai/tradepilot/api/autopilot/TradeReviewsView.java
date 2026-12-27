@@ -1,6 +1,7 @@
 package ai.tradepilot.api.autopilot;
 
 import ai.tradepilot.api.market.Decimals;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.signal.tradereview.ClosedTrade;
 import ai.tradepilot.signal.tradereview.TradeLessons;
 import ai.tradepilot.signal.tradereview.TradePatterns;
@@ -37,6 +38,7 @@ public record TradeReviewsView(
    * @param direction LONG or SHORT
    * @param closedAt when it ended
    * @param pnl result after fees
+   * @param venue the Delta account the trade was on (ADR-0153)
    * @param byAi whether the AI wrote it
    * @param cause main cause in plain words, or {@code null}
    * @param wentRight what went right, or {@code null}
@@ -53,6 +55,7 @@ public record TradeReviewsView(
       String direction,
       Instant closedAt,
       String pnl,
+      ExchangeVenue venue,
       boolean byAi,
       String cause,
       String wentRight,
@@ -65,7 +68,11 @@ public record TradeReviewsView(
 
   /** Builds the view. */
   static TradeReviewsView from(
-      boolean enabled, int days, List<TradeReview> reviews, long followHours) {
+      boolean enabled,
+      int days,
+      List<TradeReview> reviews,
+      Map<Long, ExchangeVenue> venues,
+      long followHours) {
     List<Pattern> patterns =
         reviews.stream().collect(Collectors.groupingBy(r -> r.trade().symbol())).entrySet().stream()
             .sorted(Map.Entry.comparingByKey())
@@ -74,10 +81,10 @@ public record TradeReviewsView(
                     .map(text -> new Pattern(e.getKey(), text)))
             .toList();
     return new TradeReviewsView(
-        enabled, days, patterns, reviews.stream().map(TradeReviewsView::review).toList());
+        enabled, days, patterns, reviews.stream().map(r -> review(r, venues)).toList());
   }
 
-  private static Review review(TradeReview r) {
+  private static Review review(TradeReview r, Map<Long, ExchangeVenue> venues) {
     ClosedTrade t = r.trade();
     return new Review(
         t.id(),
@@ -85,6 +92,7 @@ public record TradeReviewsView(
         t.direction().name(),
         t.closedAt(),
         Decimals.text(t.pnl()),
+        venues.getOrDefault(t.id(), ExchangeVenue.TESTNET),
         r.byAi(),
         r.cause() == null ? null : r.cause().text(),
         r.wentRight(),

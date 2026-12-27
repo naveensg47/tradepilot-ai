@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +39,10 @@ public class ExchangeTradeLedger implements TradeLedger {
   private static final String ENDED_BEFORE_FILL =
       quoted(TradeStatus.ENDED_BEFORE_FILL.stream().map(Enum::name).toList());
   private static final String OPEN = "'PLACING', 'UNCONFIRMED', 'WAITING_FOR_ENTRY', 'OPEN'";
+
+  /** The signal behind a trade {@code t}, by setup type; the type follows as a literal. */
+  private static final String SETUP =
+      "SELECT 1 FROM signal s WHERE s.analysis_run_id = t.decision_id AND s.setup_type = ";
 
   private final JdbcClient jdbc;
   private final ExchangeVenueSource venues;
@@ -102,9 +107,10 @@ public class ExchangeTradeLedger implements TradeLedger {
   @Override
   public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
     return jdbc.sql(
-            "SELECT pnl FROM trade WHERE user_id = :user AND status = 'CLOSED' AND pnl IS NOT NULL"
-                + " AND closed_at >= :since ORDER BY closed_at, id")
+            "SELECT pnl FROM trade WHERE user_id = :user AND venue = :venue AND status = 'CLOSED'"
+                + " AND pnl IS NOT NULL AND closed_at >= :since ORDER BY closed_at, id")
         .param("user", userId)
+        .param("venue", venues.current().name())
         .param("since", utc(since))
         .query(BigDecimal.class)
         .list();
@@ -134,12 +140,27 @@ public class ExchangeTradeLedger implements TradeLedger {
   /** {@inheritDoc} */
   @Override
   public List<ClosedTrade> recentClosed(UUID userId, int limit) {
+    return closed(userId, "NOT EXISTS (" + SETUP + "'RANGE_TRIAL')", limit);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<ClosedTrade> lastTrendTrade(UUID userId) {
+    return closed(userId, "EXISTS (" + SETUP + "'MULTI_DAY_BREAKOUT')", 1).stream().findFirst();
+  }
+
+  /**
+   * Newest closed trades, newest first.
+   *
+   * @param filter SQL condition on the trade {@code t}; a constant of this class, never user input
+   */
+  private List<ClosedTrade> closed(UUID userId, String filter, int limit) {
     return jdbc.sql(
             "SELECT t.symbol, t.closed_at, t.pnl, t.risk_pct / COALESCE(c.results_share, 1) AS risk_pct"
                 + " FROM trade t JOIN pre_trade_check c ON c.id = t.pre_trade_check_id"
                 + " WHERE t.user_id = :user AND t.venue = :venue AND t.status = 'CLOSED'"
-                + " AND t.pnl IS NOT NULL AND NOT EXISTS (SELECT 1 FROM signal s"
-                + " WHERE s.analysis_run_id = t.decision_id AND s.setup_type = 'RANGE_TRIAL')"
+                + " AND t.pnl IS NOT NULL AND "
+                + filter
                 + " ORDER BY t.closed_at DESC, t.id DESC LIMIT :limit")
         .param("user", userId)
         .param("venue", venues.current().name())

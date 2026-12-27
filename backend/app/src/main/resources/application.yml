@@ -328,6 +328,13 @@ tradepilot:
       enabled: ${TRADEPILOT_SECOND_LOOK:true}
       max-wait: ${TRADEPILOT_SECOND_LOOK_MAX_WAIT:10s}
       follow-for: 24h
+    # Heads-up on the phone when the price comes near a waiting trade (ADR-0152); switched on or off
+    # in Settings › Alerts. Near = within-ranges average candle ranges from the entry price, with at
+    # least half the way covered since the trade was set. Per market: one per quiet-for, max-per-day.
+    ready-near:
+      within-ranges: 1.0
+      quiet-for: 60m
+      max-per-day: 6
     # Stop-hunt-proof stops (ADR-0060): the AI's stop moves past a recent swing low/high or a round
     # number it sits right at, by the larger of half the average wick and 0.1 average ranges, at most
     # one average range further. Used only when the trade still passes every price check.

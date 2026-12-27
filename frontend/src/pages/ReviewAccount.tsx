@@ -17,6 +17,7 @@ import { Thesis } from '../components/DecisionReview'
 import { CandleChart } from '../components/CandleChart'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { DateFilterBar } from '../components/DateFilterBar'
+import { RealMoneyBadge } from '../components/RealMoneyBadge'
 import { useDateFilter } from '../hooks/useDateFilter'
 import { useNow } from '../hooks/useNow'
 import { yesterday } from '../lib/dayReplay'
@@ -136,7 +137,7 @@ function ReviewTrade({ trade: t }: { trade: Trade }) {
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <section className="desk space-y-3">
         <h2>
-          {t.symbol} · {t.direction} · {t.exitReason ?? 'Closed'}
+          {t.symbol} · {t.direction} · {t.exitReason ?? 'Closed'} <RealMoneyBadge venue={t.venue} />
         </h2>
         <p>
           Entry {t.entryPrice ?? '—'} → Exit {t.exitPrice ?? '—'} · P&amp;L {t.pnl ?? '—'} · Fees{' '}

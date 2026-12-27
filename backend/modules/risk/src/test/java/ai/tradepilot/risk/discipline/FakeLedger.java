@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** {@link TradeLedger} for unit tests: one account, trades added by the test. */
@@ -19,6 +20,9 @@ final class FakeLedger implements TradeLedger {
 
   /** Recent results of every market, newest first (ADR-0138). */
   final List<TradeResult> results = new ArrayList<>();
+
+  /** The newest closed trend trade (ADR-0149). */
+  ClosedTrade lastTrend;
 
   /** Adds a closed trade with the given profit, risking 0.5%. */
   void close(String pnl, Instant at) {
@@ -76,6 +80,11 @@ final class FakeLedger implements TradeLedger {
         .sorted(Comparator.comparing(ClosedTrade::closedAt).reversed())
         .limit(limit)
         .toList();
+  }
+
+  @Override
+  public Optional<ClosedTrade> lastTrendTrade(UUID userId) {
+    return Optional.ofNullable(lastTrend);
   }
 
   @Override

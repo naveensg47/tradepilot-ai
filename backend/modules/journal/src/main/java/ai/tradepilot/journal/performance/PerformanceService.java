@@ -1,5 +1,6 @@
 package ai.tradepilot.journal.performance;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -58,18 +59,21 @@ public class PerformanceService {
   }
 
   /**
-   * The performance report for a period.
+   * The performance report for a period, for one Delta account: demo and real money are never added
+   * together (ADR-0153).
    *
    * @param userId account id
+   * @param venue which Delta account's trades (ADR-0153)
    * @param period which period
    * @return the report
    */
-  public PerformanceReport report(UUID userId, Period period) {
-    return report(userId, period.since(clock.instant()));
+  public PerformanceReport report(UUID userId, ExchangeVenue venue, Period period) {
+    return report(userId, venue, period.since(clock.instant()));
   }
 
   /**
-   * Whether the autopilot is ready for real money.
+   * Whether the autopilot is ready for real money. Always judged on testnet trades only, whichever
+   * account is in use: a real-money trade cannot prove that real money was earned (ADR-0153).
    *
    * @param userId account id
    * @return every check with its result
@@ -78,9 +82,9 @@ public class PerformanceService {
     Instant now = clock.instant();
     GoLiveReadiness readiness =
         GoLiveGate.evaluate(
-            report(userId, (Instant) null),
-            report(userId, now.minus(settings.cleanOperationsFor())),
-            source.firstTradeOpenedAt(userId).orElse(null),
+            report(userId, ExchangeVenue.TESTNET, (Instant) null),
+            report(userId, ExchangeVenue.TESTNET, now.minus(settings.cleanOperationsFor())),
+            source.firstTradeOpenedAt(userId, ExchangeVenue.TESTNET).orElse(null),
             settings,
             now);
     log.debug("Go-live readiness for user {}: ready={}", userId, readiness.ready());
@@ -88,11 +92,11 @@ public class PerformanceService {
   }
 
   /** Reads and computes one report. */
-  private PerformanceReport report(UUID userId, Instant since) {
+  private PerformanceReport report(UUID userId, ExchangeVenue venue, Instant since) {
     return PerformanceCalculator.compute(
         since,
-        source.closedTrades(userId, since),
-        source.discipline(userId, since),
+        source.closedTrades(userId, venue, since),
+        source.discipline(userId, venue, since),
         source.mode(userId));
   }
 }

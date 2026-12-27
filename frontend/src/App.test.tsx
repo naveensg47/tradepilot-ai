@@ -712,6 +712,17 @@ function api(url: string, init?: RequestInit): Response {
       events: [{ at: TRADES[0].closedAt, type: 'CLOSED', detail: 'Journal close' }],
     })
   if (url.startsWith('/api/v1/autopilot/trades')) return ok(TRADES)
+  if (url === '/api/v1/autopilot/venue')
+    return ok({
+      venue: 'TESTNET',
+      testnet: true,
+      testnetKey: true,
+      liveKey: false,
+      liveAllowed: true,
+      openTrades: 0,
+      blocker: null,
+      balance: null,
+    })
   if (url === '/api/v1/autopilot/exchange') return ok(EXCHANGE)
   if (url === '/api/v1/autopilot/kill') return ok(KILLED)
   if (url === '/api/v1/discipline') return ok(SETTINGS)
@@ -748,7 +759,7 @@ function api(url: string, init?: RequestInit): Response {
     return new Response(JSON.stringify(adoptedNow[0]), { status: 201 })
   }
   if (url === '/api/v1/adopted-strategies') return ok(adoptedNow)
-  if (url === '/api/v1/strategy-records') return ok([])
+  if (url.startsWith('/api/v1/strategy-records')) return ok([])
   if (url === '/api/v1/adopted-strategies/live')
     return ok([
       {
@@ -1107,8 +1118,7 @@ describe('App', () => {
 
   it('shows real trades with the result after fees and what Delta holds', async () => {
     renderAt('/positions', true)
-    const finished = await screen.findByRole('table')
-    expect(within(finished).getByText('Stop-loss hit')).toBeInTheDocument()
+    const finished = (await screen.findByText('Stop-loss hit')).closest('table')!
     expect(within(finished).getAllByText('−$25.75').length).toBeGreaterThan(0)
     expect(screen.getByText('$0.50')).toBeInTheDocument() // fees paid
     expect(await screen.findByText('$4,974.25')).toBeInTheDocument()

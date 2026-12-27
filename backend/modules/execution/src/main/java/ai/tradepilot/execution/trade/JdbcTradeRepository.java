@@ -201,7 +201,7 @@ public class JdbcTradeRepository implements TradeRepository {
 
   /** {@inheritDoc} */
   @Override
-  public List<ManagedTrade> recent(UUID userId, TimeRange range, int limit) {
+  public List<ManagedTrade> recent(UUID userId, ExchangeVenue venue, TimeRange range, int limit) {
     List<String> finished = new ArrayList<>();
     Map<String, Object> params = new HashMap<>(Map.of("user", userId, "limit", limit));
     if (range.from() != null) {
@@ -212,13 +212,17 @@ public class JdbcTradeRepository implements TradeRepository {
       finished.add("COALESCE(closed_at, created_at) < :to");
       params.put("to", utc(range.to()));
     }
-    String inRange =
+    if (venue != null) {
+      finished.add("venue = :venue");
+      params.put("venue", venue.name());
+    }
+    String matching =
         finished.isEmpty()
             ? ""
             : " AND (status IN (" + LIVE + ") OR (" + String.join(" AND ", finished) + "))";
     return jdbc.sql(
             "SELECT * FROM trade WHERE user_id = :user"
-                + inRange
+                + matching
                 + " ORDER BY created_at DESC, id DESC LIMIT :limit")
         .params(params)
         .query(JdbcTradeRepository::map)

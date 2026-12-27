@@ -68,7 +68,21 @@ public interface TradeRepository {
    * @param limit maximum rows
    * @return trades, newest first
    */
-  List<ManagedTrade> recent(UUID userId, TimeRange range, int limit);
+  default List<ManagedTrade> recent(UUID userId, TimeRange range, int limit) {
+    return recent(userId, null, range, limit);
+  }
+
+  /**
+   * The same, for the finished trades of one Delta account only (ADR-0153). Trades still running
+   * are included whichever account they are on, so this filter cannot hide an open position either.
+   *
+   * @param userId account
+   * @param venue the Delta account, or {@code null} for both
+   * @param range when the trade finished
+   * @param limit maximum rows
+   * @return trades, newest first
+   */
+  List<ManagedTrade> recent(UUID userId, ExchangeVenue venue, TimeRange range, int limit);
 
   /**
    * Appends a step to a trade's audit log.
