@@ -75,6 +75,18 @@ class ResultsSizeLedgerIT {
         .isEqualByComparingTo("-0.5");
   }
 
+  /** ADR-0149: the trend rule's size after a loss looks at its own last trade, not a newer one. */
+  @Test
+  void theLastTrendTradeIsFoundBehindNewerTrades() {
+    UUID user = user();
+    closedTrade(user, 9741, "MULTI_DAY_BREAKOUT", "SWING", "-2", "2", null, 30);
+    closedTrade(user, 9742, "BREAKOUT", "SCALP", "1", "1", null, 1);
+
+    assertThat(exchange.lastTrendTrade(user))
+        .hasValueSatisfying(t -> assertThat(t.pnl()).isEqualByComparingTo("-2"));
+    assertThat(paper.lastTrendTrade(user)).isEmpty();
+  }
+
   /** ADR-0146: the shared risk cap sees the little an open trial trade really risks. */
   @Test
   void anOpenTrialTradeCountsWithItsRealRisk() {
