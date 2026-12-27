@@ -16,6 +16,7 @@ import {
   timesNormal,
   type NewsGroup,
 } from '../lib/newsImpact'
+import { NewsMoveCard } from './NewsMoveCard'
 import { SectionHeader } from './SectionHeader'
 
 /** Past releases shown before "Show all". */
@@ -89,6 +90,7 @@ export function NewsPart() {
           </Link>
         </p>
       </section>
+      <NewsMoveCard now={now} />
       <section aria-label="Which news moves prices" className="surface space-y-3 p-5">
         <SectionHeader
           icon="pulse"
@@ -134,7 +136,9 @@ function NewsRow({
         <p className="text-sm text-slate-400">No past moves measured for this news.</p>
       )}
       {g.pauses && (
-        <p className="text-xs text-amber-200">The autopilot opens no new trades around it.</p>
+        <p className="text-xs text-amber-200">
+          New trades wait until it is over, except a news trade (below).
+        </p>
       )}
       {past && <PastReleases past={past} priceOf={priceOf} now={now} />}
     </li>
