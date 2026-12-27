@@ -9,6 +9,7 @@ import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingProperties;
 import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
+import ai.tradepilot.execution.manager.TradeManager;
 import ai.tradepilot.execution.trade.ExitReason;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeEventType;
@@ -358,8 +359,8 @@ public class TradeReconciler {
   /**
    * Closes a trade whose position went flat, from the order history: the exit fills (opposite side,
    * after the trade was created), their average price, the fees of entry and exit, and the reason.
-   * Only one trade per instrument can be open (a discipline rule), so every exit fill belongs to
-   * it.
+   * Only one trade per instrument can be open (a discipline rule), so every exit fill since its
+   * entry belongs to it.
    */
   private void close(ManagedTrade trade) {
     Instant now = clock.instant();
@@ -367,6 +368,7 @@ public class TradeReconciler {
         exchange.getOrderHistory(trade.symbol(), trade.createdAt().minus(HISTORY_SLACK));
     BigDecimal fees = BigDecimal.ZERO;
     List<ExchangeOrder> exits = new ArrayList<>();
+    Instant entered = entryPlacedAt(trade, history);
     for (ExchangeOrder o : distinct(history).reversed()) {
       if (o.symbol() != null && !o.symbol().equals(trade.symbol())) {
         continue; // The query is per instrument; this guards against a wider answer.
@@ -375,7 +377,8 @@ public class TradeReconciler {
         fees = fees.add(nz(o.commission()));
       } else if (o.side() == trade.direction().exitSide()
           && o.filledSize() > 0
-          && o.averageFillPrice() != null) {
+          && o.averageFillPrice() != null
+          && !ofEarlierTrade(o, trade, entered)) {
         exits.add(o);
       }
     }
@@ -452,6 +455,41 @@ public class TradeReconciler {
         exitPrice,
         pnl,
         fees);
+  }
+
+  /**
+   * When Delta received the trade's entry order, by Delta's own clock.
+   *
+   * @param trade the trade
+   * @param history orders as Delta returned them
+   * @return the entry order's creation time, or {@code null} when it is not on the page
+   */
+  private static Instant entryPlacedAt(ManagedTrade trade, List<ExchangeOrder> history) {
+    return history.stream()
+        .filter(o -> Objects.equals(o.exchangeOrderId(), trade.exchangeOrderId()))
+        .map(ExchangeOrder::createdAt)
+        .filter(Objects::nonNull)
+        .findFirst()
+        .orElse(null);
+  }
+
+  /**
+   * Whether an exit closed the trade before this one. The history starts a minute early because the
+   * two clocks differ, so when a market is taken again within that minute, the last trade's exit is
+   * on the page too. Counted here, it would give this trade the other one's price, fees and reason.
+   *
+   * @param exit a filled order on the closing side
+   * @param trade the trade being closed
+   * @param entered when Delta received the trade's entry, or {@code null} when unknown
+   * @return {@code true} when the order cannot belong to this trade
+   */
+  private static boolean ofEarlierTrade(ExchangeOrder exit, ManagedTrade trade, Instant entered) {
+    if (entered != null && exit.createdAt() != null && exit.createdAt().isBefore(entered)) {
+      return true;
+    }
+    return TradeManager.tradeOf(exit.clientOrderId())
+        .filter(id -> !id.equals(trade.id()))
+        .isPresent();
   }
 
   /**

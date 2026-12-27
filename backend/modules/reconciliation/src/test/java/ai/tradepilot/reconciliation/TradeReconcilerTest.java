@@ -171,6 +171,45 @@ class TradeReconcilerTest {
     assertThat(t.pnl()).isEqualByComparingTo("-51.60");
   }
 
+  /**
+   * A market taken again within a minute: the last trade's exits are still on the page, but this
+   * trade gets only its own exit price, fees and reason.
+   */
+  @Test
+  void theExitOfTheTradeBeforeIsNotCounted() {
+    save(open());
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(
+            List.of(
+                exit(StopKind.STOP_LOSS, "94990", "0.60"),
+                filledEntry("0.50"),
+                earlierExit("tmx-41", CREATED.minusSeconds(20)),
+                earlierExit(null, CREATED.minusSeconds(30))));
+
+    reconciler.reconcile();
+
+    ManagedTrade t = trades.only();
+    assertThat(t.exitPrice()).isEqualByComparingTo("94990");
+    assertThat(t.exitReason()).isEqualTo(ExitReason.STOP_LOSS);
+    assertThat(t.fees()).isEqualByComparingTo("1.10");
+    assertThat(t.pnl()).isEqualByComparingTo("-51.60");
+  }
+
+  /** The entry is not on the page: a closing order still names the trade it was sent for. */
+  @Test
+  void anotherTradesClosingOrderIsNotCountedWithoutTheEntry() {
+    save(open());
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(
+            List.of(
+                exit(StopKind.STOP_LOSS, "94990", "0.60"),
+                earlierExit("tmx-41-2", CREATED.minusSeconds(20))));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().exitPrice()).isEqualByComparingTo("94990");
+  }
+
   /** R06: an exit returned twice by overlapping pages counts once, with its fee once. */
   @Test
   void anExitSeenTwiceCountsOnce() {
@@ -587,6 +626,25 @@ class TradeReconcilerTest {
         new BigDecimal(fee),
         true,
         kind);
+  }
+
+  /** A filled close of the trade before, at a price far from this trade's own exit. */
+  private static ExchangeOrder earlierExit(String clientOrderId, Instant at) {
+    return new ExchangeOrder(
+        at.getEpochSecond(),
+        clientOrderId,
+        "BTCUSD",
+        OrderSide.SELL,
+        OrderType.MARKET,
+        50,
+        0,
+        null,
+        OrderState.FILLED,
+        at,
+        new BigDecimal("99000"),
+        new BigDecimal("9.99"),
+        true,
+        null);
   }
 
   /** A filled reduce-only sell of {@code size} contracts (one of several exits). */
