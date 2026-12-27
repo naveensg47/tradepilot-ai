@@ -102,7 +102,7 @@ export default function App() {
         }
       >
         <Route index element={<HomePage />} />
-        <Route path="autopilot" element={<AutopilotPage />} />
+        <Route path="autopilot/:part?" element={<AutopilotPage />} />
         <Route path="positions" element={<PositionsPage />} />
         <Route path="markets" element={<MarketsPage />} />
         <Route path="markets/side-by-side" element={<SideBySidePage />} />

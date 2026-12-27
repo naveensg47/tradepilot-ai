@@ -1,6 +1,7 @@
 import { WorkspaceTitle, DeskLink } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
 import { fetchPreTradeChecks, requestResume } from '../api/autopilotApi'
 import type { AutopilotStatus, PreTradeCheck } from '../api/autopilotTypes'
 import { AfterNewsCard } from '../components/AfterNewsCard'
@@ -17,7 +18,10 @@ import { holidayLine } from '../lib/quietMarkets'
 import { blockLabel } from '../lib/vetoes'
 import { ApiError } from '../api/http'
 import { ScoreBadge } from '../components/ScoreBadge'
+import { PageTabs } from '../components/PageTabs'
 import { SectionHeader } from '../components/SectionHeader'
+import { useMarketHours } from '../hooks/useMarketHours'
+import { stateBadge } from '../lib/rightNow'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useDateFilter } from '../hooks/useDateFilter'
 import { whenText } from '../lib/dateFilter'
@@ -30,52 +34,68 @@ import {
   recoveryLine,
   lossToday,
   meterFraction,
-  STATE_LABELS,
-  stateTone,
 } from '../lib/discipline'
 import { formatAge, formatDelay } from '../lib/format'
 import { formatSignedUsd } from '../lib/money'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
 import { StrategyLine } from '../components/StrategyLine'
 
+/** The parts of the Autopilot page, in order. */
+const AUTOPILOT_TABS = [
+  { to: '/autopilot', label: 'Now' },
+  { to: '/autopilot/ideas', label: 'Ideas' },
+  { to: '/autopilot/setup', label: 'Setup' },
+] as const
+
 /**
- * Autopilot (/autopilot): is the autopilot allowed to trade right now, and if not, why and until
- * when; every call it made and how it turned out (ADR-0036); where allowed trades go (practice or the Delta testnet, Phase 2c); today's limits as
- * meters; why it has been quiet; whether prices are on time; and every signal with "taken" or "blocked, because…".
+ * Autopilot (/autopilot), in three parts with their own address (ADR-0165). Now: may it trade, and
+ * if not, why and until when; today's limits; why it was quiet; the morning report. Ideas: every
+ * call the AI made and how it turned out (ADR-0036), and what the rules said to each. Setup: where
+ * orders go, test account or real money, and the extra moments it looks for trades.
  */
 export function AutopilotPage() {
+  const part = useParams().part
   const status = useAutopilotStatus()
   return (
     <div className="space-y-6">
-      <header>
-        <WorkspaceTitle title="Autopilot" area="Trading controls">
-          <DeskLink to="/review/risk">Risk center</DeskLink>
-          <DeskLink to="/settings/discipline">Discipline settings</DeskLink>
-        </WorkspaceTitle>
-        <p className="text-sm text-slate-400">
-          Whether your AI trader can trade now, how it did, and every call it made.
-        </p>
-      </header>
-      {status.isPending && <p className="text-slate-400">Loading…</p>}
-      {status.error && <p className="text-rose-300">Could not load the autopilot status.</p>}
-      {status.data && <StatusHero status={status.data} />}
-      <MorningReportCard />
-      <ScorecardCard />
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <DecisionFeed />
-        {status.data && (
-          <div className="space-y-6">
-            <DeltaAccountCard />
-            <TradingModeCard />
-            <OpeningBellCard />
-            <AfterNewsCard />
-            <SecondLookCard />
-            <WhyNoTradesCard />
-          </div>
-        )}
-      </div>
-      {status.data && <History status={status.data} />}
+      <WorkspaceTitle title="Autopilot" area="Trading controls">
+        <DeskLink to="/review/risk">Risk center</DeskLink>
+        <DeskLink to="/settings/discipline">Limits</DeskLink>
+      </WorkspaceTitle>
+      <PageTabs label="Autopilot" tabs={AUTOPILOT_TABS} />
+      {part === 'ideas' ? (
+        <>
+          <ScorecardCard />
+          <DecisionFeed />
+        </>
+      ) : part === 'setup' ? (
+        <SetupPart status={status.data} />
+      ) : (
+        <>
+          {status.isPending && <p className="text-slate-400">Loading…</p>}
+          {status.error && <p className="text-rose-300">Could not load the autopilot status.</p>}
+          {status.data && <StatusHero status={status.data} />}
+          <WhyNoTradesCard />
+          <MorningReportCard />
+        </>
+      )}
     </div>
+  )
+}
+
+/** What is chosen once and then left alone: the account, where orders go, extra moments to look. */
+function SetupPart({ status }: { status: AutopilotStatus | undefined }) {
+  return (
+    <>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <DeltaAccountCard />
+        <TradingModeCard />
+        <OpeningBellCard />
+        <AfterNewsCard />
+        <SecondLookCard />
+      </div>
+      {status && <History status={status} />}
+    </>
   )
 }
 
@@ -84,6 +104,7 @@ const DOT_CLASS = {
   ok: 'bg-emerald-400',
   wait: 'bg-amber-400',
   stop: 'bg-rose-400',
+  closed: 'bg-slate-400',
 } as const
 
 /** Tinted left panel of the status hero, by tone. */
@@ -91,6 +112,7 @@ const HERO_TINT = {
   ok: 'from-emerald-500/15 to-transparent text-emerald-200',
   wait: 'from-amber-500/15 to-transparent text-amber-100',
   stop: 'from-rose-500/15 to-transparent text-rose-100',
+  closed: 'from-slate-700/40 to-transparent text-slate-100',
 } as const
 
 /**
@@ -105,7 +127,8 @@ function StatusHero({ status }: { status: AutopilotStatus }) {
     mutationFn: requestResume,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['autopilot'] }),
   })
-  const tone = stateTone(status.state)
+  // The same words and colour as the top bar: a closed market is not "Ready to trade" (ADR-0162).
+  const { label, tone } = stateBadge(status, useMarketHours(), now)
   return (
     <section
       aria-label="Status"
@@ -121,7 +144,7 @@ function StatusHero({ status }: { status: AutopilotStatus }) {
             )}
             <span className={`relative inline-flex size-3 rounded-full ${DOT_CLASS[tone]}`} />
           </span>
-          <p className="text-2xl font-semibold tracking-tight">{STATE_LABELS[status.state]}</p>
+          <p className="text-2xl font-semibold tracking-tight">{label}</p>
         </div>
         {status.reasons.length > 0 && (
           <ul className="space-y-1 text-sm">
@@ -158,9 +181,12 @@ function StatusHero({ status }: { status: AutopilotStatus }) {
           </p>
         )}
         <div className="flex flex-wrap gap-2 pt-1 text-xs">
-          <span className="rounded-full bg-slate-950/50 px-2.5 py-1 text-slate-300 ring-1 ring-slate-700/60">
+          <Link
+            to="/autopilot/setup"
+            className="rounded-full bg-slate-950/50 px-2.5 py-1 text-slate-300 ring-1 ring-slate-700/60 hover:text-white"
+          >
             {status.mode === 'EXCHANGE' ? 'Orders go to Delta' : 'Practice: no orders sent'}
-          </span>
+          </Link>
           <PricesChip status={status} />
           <AwakeChip status={status} />
         </div>
@@ -231,11 +257,7 @@ function TodayMeters({ status }: { status: AutopilotStatus }) {
   const m = status.meters
   const loss = lossToday(m.pnlToday)
   return (
-    <div
-      aria-label="Today"
-      role="group"
-      className="grid grid-cols-1 gap-px bg-slate-800/60 sm:grid-cols-2"
-    >
+    <div aria-label="Today" role="group" className="grid grid-cols-2 gap-px bg-slate-800/60">
       <Meter
         label="Loss today"
         value={`${formatUsd(loss)} of ${formatUsd(m.lossLimit)}`}
@@ -280,7 +302,7 @@ function Meter({
   const colour =
     fraction >= 1 ? 'text-rose-400' : fraction >= 0.5 ? 'text-amber-400' : 'text-emerald-400'
   return (
-    <div className="flex items-center gap-4 bg-slate-900/80 p-5">
+    <div className="flex items-center gap-3 bg-slate-900/80 p-4 sm:gap-4 sm:p-5">
       <svg
         role="meter"
         aria-label={label}
@@ -288,7 +310,7 @@ function Meter({
         aria-valuemax={100}
         aria-valuenow={Math.round(fraction * 100)}
         viewBox="0 0 40 40"
-        className={`size-12 shrink-0 -rotate-90 ${colour}`}
+        className={`size-9 shrink-0 sm:size-12 -rotate-90 ${colour}`}
       >
         <circle
           cx="20"
@@ -311,7 +333,7 @@ function Meter({
       </svg>
       <div className="min-w-0">
         <p className="text-xs text-slate-400">{label}</p>
-        <p className="text-lg font-semibold text-slate-100 tabular-nums">{value}</p>
+        <p className="text-sm font-semibold text-slate-100 tabular-nums sm:text-lg">{value}</p>
         {hint && <p className="text-xs text-emerald-300">{hint}</p>}
       </div>
     </div>
@@ -350,8 +372,12 @@ function AwakeChip({ status }: { status: AutopilotStatus }) {
   )
 }
 
+/** Signals listed until the trader asks for all of them; fifty made the page very long on a phone. */
+const SIGNALS_SHOWN = 10
+
 /** Every signal and whether the rules let it through. */
 function DecisionFeed() {
+  const [showAll, setShowAll] = useState(false)
   const now = useNow(30_000)
   const dates = useDateFilter('signals')
   const limit = dates.active ? 200 : 50
@@ -386,10 +412,19 @@ function DecisionFeed() {
         </p>
       )}
       <ul className="divide-y divide-slate-800/80">
-        {checks.data?.map((c) => (
+        {checks.data?.slice(0, showAll ? undefined : SIGNALS_SHOWN).map((c) => (
           <CheckRow key={`${c.decisionId}`} check={c} now={now} />
         ))}
       </ul>
+      {!showAll && (checks.data?.length ?? 0) > SIGNALS_SHOWN && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="text-sm text-sky-300 hover:underline"
+        >
+          Show all {checks.data?.length} signals
+        </button>
+      )}
     </section>
   )
 }

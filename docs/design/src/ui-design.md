@@ -56,7 +56,7 @@ This table is the current menu, in its order. The page inventory below it is the
 | Review desk | `/review` | Decisions and evidence to look back on, in plain words |
 | Trades | `/positions` | Open and finished trades by type, each with its strategy, reason, result and what the AI learned; cards for the multi-day trades and the sideways trial with a switch each (ADR-0114, ADR-0129, ADR-0135, ADR-0145, ADR-0146) |
 | Markets & charts | `/markets`, `/markets/:symbol`, `/markets/side-by-side` | Live prices; the chart with trades, levels, the AI's plan and "Ask the AI"; Bitcoin and gold side by side (ADR-0124 to ADR-0126) |
-| Autopilot | `/autopilot` | Status, limits used, waiting trades, "Why no trades?", second looks (ADR-0134) |
+| Autopilot | `/autopilot`, `/autopilot/ideas`, `/autopilot/setup` | Now: status, limits used, "Why no trades?", morning report. Ideas: the AI's ideas on paper and what the rules said. Setup: test account or real money, where orders go, second looks (ADR-0134, ADR-0165) |
 | AI Insights | `/insights` | Every decision with its reason; one note for hours in which the market was closed |
 | Strategies | `/strategies` | One tab each for Scalp, Intraday and Swing: the strategy in use per market, its trial, its own trade record, found strategies and how earlier picks did afterwards (ADR-0136, ADR-0139, ADR-0147, ADR-0148); "Test the AI" (ADR-0137) |
 | Reports | `/reports` | Results after fees, go-live check, what-if report |

@@ -55,3 +55,20 @@ midnight. Both are fine, mixing them is not. The test checks the minute where In
 different dates, because that is where such code breaks.
 
 **Try it:** in `PerformancePeriodTest`, change `INDIA` to UTC in the code and see which lines fail.
+
+## 4. The Autopilot page in three parts ([ADR-0165](../adr/0165-autopilot-in-three-parts.md))
+
+| Step | Where (under `frontend/src/`) | What to look at |
+|---|---|---|
+| 1 | `App.tsx` | `autopilot/:part?`: one route with an optional part |
+| 2 | `components/PageTabs.tsx` | Tabs that are links; `end` on the first one |
+| 3 | `pages/AutopilotPage.tsx` | Only the open part is rendered, so only its data is asked for |
+
+**State in the address.** What a page shows is state. Kept in the address it survives a reload and
+can be shared; kept in `useState` it is gone. Filters and tabs usually belong in the address,
+half-typed text does not.
+
+**`role="tab"` or a link?** Tabs that swap content in place are buttons with `role="tab"`. If each
+one has an address it is navigation: links, with `aria-current="page"` on the open one.
+
+**Try it:** remove `end` from `PageTabs` and open Ideas. Why are two tabs lit?

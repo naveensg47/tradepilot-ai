@@ -241,7 +241,7 @@ function AccountSection({ decisionId, decidedAt }: { decisionId: number; decided
       ) : verdict.kind === 'NOT_TRADED' ? (
         <p className="text-slate-400">
           No order on your account from this idea (a limit, a pause or a newer read stopped it).{' '}
-          <Link to="/autopilot" className="text-sky-300 hover:underline">
+          <Link to="/autopilot/ideas" className="text-sky-300 hover:underline">
             See why on Autopilot
           </Link>
         </p>

@@ -157,7 +157,7 @@ function TradesSection() {
       {!dates.active && trades.isSuccess && every.length === 0 && (
         <p className="text-sm text-slate-400">
           No {choice.account ? RESULT_LABELS[choice.account].toLowerCase() : 'exchange'} trades yet.{' '}
-          <Link to="/autopilot" className="text-sky-300 hover:underline">
+          <Link to="/autopilot/setup" className="text-sky-300 hover:underline">
             Review trading mode
           </Link>{' '}
           on the Autopilot page.
