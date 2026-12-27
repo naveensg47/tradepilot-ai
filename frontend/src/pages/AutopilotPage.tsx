@@ -19,6 +19,7 @@ import { blockLabel } from '../lib/vetoes'
 import { ApiError } from '../api/http'
 import { ScoreBadge } from '../components/ScoreBadge'
 import { PageTabs } from '../components/PageTabs'
+import { AUTOPILOT_TABS } from '../lib/areas'
 import { SectionHeader } from '../components/SectionHeader'
 import { useMarketHours } from '../hooks/useMarketHours'
 import { stateBadge } from '../lib/rightNow'
@@ -40,13 +41,6 @@ import { formatSignedUsd } from '../lib/money'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
 import { StrategyLine } from '../components/StrategyLine'
 
-/** The parts of the Autopilot page, in order. */
-const AUTOPILOT_TABS = [
-  { to: '/autopilot', label: 'Now' },
-  { to: '/autopilot/ideas', label: 'Ideas' },
-  { to: '/autopilot/setup', label: 'Setup' },
-] as const
-
 /**
  * Autopilot (/autopilot), in three parts with their own address (ADR-0165). Now: may it trade, and
  * if not, why and until when; today's limits; why it was quiet; the morning report. Ideas: every
@@ -59,7 +53,6 @@ export function AutopilotPage() {
   return (
     <div className="space-y-6">
       <WorkspaceTitle title="Autopilot" area="Trading controls">
-        <DeskLink to="/review/risk">Risk center</DeskLink>
         <DeskLink to="/settings/discipline">Limits</DeskLink>
       </WorkspaceTitle>
       <PageTabs label="Autopilot" tabs={AUTOPILOT_TABS} />

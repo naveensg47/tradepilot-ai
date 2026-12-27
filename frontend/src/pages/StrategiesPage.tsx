@@ -1,3 +1,5 @@
+import { PageTabs } from '../components/PageTabs'
+import { STRATEGIES_TABS } from '../lib/areas'
 import { WorkspaceTitle, DeskLink } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
@@ -96,9 +98,9 @@ export function StrategiesPage() {
   return (
     <div className="space-y-6">
       <WorkspaceTitle title="Strategies" area="Research">
-        <DeskLink to="/review/lab">Strategy lab</DeskLink>
         <DeskLink to="/reports">Performance</DeskLink>
       </WorkspaceTitle>
+      <PageTabs label="Areas of Strategies" tabs={STRATEGIES_TABS} />
       <div role="tablist" aria-label="Strategies" className="strategy-tabs">
         {STYLES.map((style) => button(style, STYLE_LABELS[style]))}
         <span aria-hidden className="strategy-tabs-gap" />

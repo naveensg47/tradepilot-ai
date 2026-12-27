@@ -163,38 +163,12 @@
   background: repeating-linear-gradient(0deg, #293146 0 1px, transparent 1px 25%);
   cursor: crosshair;
 }
-.curve-panel input,
-.risk-meter {
+.curve-panel input {
   width: 100%;
   accent-color: #aabaff;
 }
 .curve-panel input {
   min-height: 32px;
-}
-.risk-meter {
-  appearance: none;
-  display: block;
-  height: 6px;
-  margin: 6px 0;
-  overflow: hidden;
-  background: var(--color-slate-700);
-  border: 0;
-  border-radius: 3px;
-}
-.risk-meter::-webkit-progress-bar {
-  background: var(--color-slate-700);
-}
-.risk-meter::-webkit-progress-value {
-  background: var(--color-emerald-400);
-}
-.risk-meter::-moz-progress-bar {
-  background: var(--color-emerald-400);
-}
-.risk-meter[data-limit='true']::-webkit-progress-value {
-  background: var(--color-rose-400);
-}
-.risk-meter[data-limit='true']::-moz-progress-bar {
-  background: var(--color-rose-400);
 }
 .settings-layout {
   display: grid;

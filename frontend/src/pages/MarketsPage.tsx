@@ -1,4 +1,6 @@
-import { DeskLink, WorkspaceTitle } from '../components/Workspace'
+import { PageTabs } from '../components/PageTabs'
+import { CHARTS_TABS } from '../lib/areas'
+import { WorkspaceTitle } from '../components/Workspace'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { BuyersSellersMeter } from '../components/BuyersSellersMeter'
@@ -29,9 +31,8 @@ export function MarketsPage() {
 
   return (
     <div className="space-y-6">
-      <WorkspaceTitle area="Prices and charts" title="Markets">
-        <DeskLink to="/markets/side-by-side">Charts side by side</DeskLink>
-      </WorkspaceTitle>
+      <WorkspaceTitle area="Prices and charts" title="Markets" />
+      <PageTabs label="Charts" tabs={CHARTS_TABS} />
 
       {loadError && symbols.length === 0 && (
         <p className="rounded-lg border border-rose-800 bg-rose-950/40 p-4 text-rose-200">

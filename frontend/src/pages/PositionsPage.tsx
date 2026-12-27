@@ -1,5 +1,7 @@
+import { PageTabs } from '../components/PageTabs'
+import { TRADES_TABS } from '../lib/areas'
 import { AssetMark } from '../components/AssetMark'
-import { WorkspaceTitle, DeskLink } from '../components/Workspace'
+import { WorkspaceTitle } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
@@ -87,10 +89,8 @@ const RESULT_CLASS = { gain: 'text-emerald-300', loss: 'text-rose-300', neutral:
 export function PositionsPage() {
   return (
     <div className="space-y-6">
-      <WorkspaceTitle title="Trades" area="Execution">
-        <DeskLink to="/review/risk">Risk center</DeskLink>
-        <DeskLink to="/review/journal">Trade journal</DeskLink>
-      </WorkspaceTitle>
+      <WorkspaceTitle title="Trades" area="Execution" />
+      <PageTabs label="Trades" tabs={TRADES_TABS} />
       <TradesSection />
       <TradeLessonsCard />
       <MultiDayCard />
