@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0155 (0151 was set aside and not used; it stays unused) |
+| ADR | 0161 (0155, 0156 and 0158 to 0160 are held by other open work; 0151 was set aside and not used; it stays unused) |
 | Flyway migration | V80 |
 
-_Checked on 2026-12-27: ADRs up to 0154 and migration V79 are in use. Keep one row per item: change
+_Checked on 2026-12-27: ADRs up to 0157 and migration V79 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -36,14 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-| Date | Who | What | Numbers | Status |
-| --- | --- | --- | --- | --- |
-| 2026-12-27 | Claude | Correct wrong trade results from Delta's own fills | ADR-0154, no migration | open (PR #297) |
+- Claude: Correct wrong trade results from Delta's own fills (ADR-0154, no migration), open (PR #297)
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-27 | Claude | Telegram message when a new strategy's trial ends or goes on (ADR-0157) | #294 |
 | 2026-12-27 | Claude | The right result when a trade closes; whole app run through a market reopening; design documents and this log brought up to date | #293 |
 | 2026-12-27 | Claude | A strategy passes only when it beats luck, counted over every try (ADR-0150) | #292 |
 | 2026-12-27 | Claude | Testnet and real results apart (ADR-0153) | #291 |

@@ -174,7 +174,7 @@ This section is the short, current picture. It replaces older details below, whi
 
 **No closing because of time (ADR-0116).** The exceptions are an adopted strategy's own tested time limit, the 24 hours of the sideways trial, and losing or flat gold trades in the last hour before the weekend (ADR-0120).
 
-**Phone.** Telegram tells the trader about trades, stops and problems, and gives a heads-up when the price comes near a waiting trade (ADR-0050, ADR-0152).
+**Phone.** Telegram tells the trader about trades, stops and problems, and gives a heads-up when the price comes near a waiting trade (ADR-0050, ADR-0152). It also says when a new strategy's trial ends or goes on (ADR-0157).
 
 **Finding strategies.** A found strategy "passed every check" only when its result is better than the best of all tried combinations would reach by luck (ADR-0150).
 
