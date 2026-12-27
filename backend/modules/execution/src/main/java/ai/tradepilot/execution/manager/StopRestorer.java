@@ -173,15 +173,13 @@ public class StopRestorer {
       return;
     }
     BigDecimal stop = plan.map(TradeManagement::stopNow).orElse(t.stopPrice());
-    BigDecimal onExchange =
-        frame.exchangeStop(t, stop, exchange.getInstrument(t.symbol()).tickSize());
     List<ExchangeOrder> stops = stopsOf(t, book);
     if (stops.isEmpty()) {
       if (missing.add(t.id())) {
         log.warn("Trade {} {}: stop-loss missing on Delta; looking again", t.id(), t.symbol());
         return;
       }
-      putBack(t, contracts, stop, onExchange, true, book);
+      putBack(t, contracts, stop, true, book);
       return;
     }
     missing.remove(t.id());
@@ -198,11 +196,11 @@ public class StopRestorer {
     if (first.isPresent()) {
       log.warn("Trade {} {}: the first stop is back; keeping only that one", t.id(), t.symbol());
       // Only one of the two may have followed the trade, so set the one that stays first.
-      exchange.editStopPrice(t.symbol(), first.get().exchangeOrderId(), onExchange);
+      exchange.editStopPrice(t.symbol(), first.get().exchangeOrderId(), onExchange(t, stop));
       cancel(own.get(), book);
     } else if (own.get().size() != contracts && cancel(own.get(), book)) {
       log.info("Trade {} {}: new stop for {} contracts", t.id(), t.symbol(), contracts);
-      putBack(t, contracts, stop, onExchange, false, book);
+      putBack(t, contracts, stop, false, book);
     }
   }
 
@@ -212,12 +210,7 @@ public class StopRestorer {
    * @param tell whether the trader hears about it; not when a put-back stop only changes its size
    */
   private void putBack(
-      ManagedTrade t,
-      long contracts,
-      BigDecimal stop,
-      BigDecimal onExchange,
-      boolean tell,
-      List<ExchangeOrder> book) {
+      ManagedTrade t, long contracts, BigDecimal stop, boolean tell, List<ExchangeOrder> book) {
     // Orders first, then positions: a position still open after its stop was not on the book means
     // the stop did not just fire in between.
     List<ExchangeOrder> now = stopsOf(t, exchange.getOpenOrders());
@@ -229,6 +222,7 @@ public class StopRestorer {
       log.info("Trade {} {}: position changed; no stop put back", t.id(), t.symbol());
       return;
     }
+    BigDecimal onExchange = onExchange(t, stop);
     BigDecimal price = triggerPrice(t.symbol());
     if (price.subtract(onExchange).signum() * t.direction().sign() <= 0) {
       closeNow(t, price, onExchange);
@@ -277,6 +271,11 @@ public class StopRestorer {
     if (tell) {
       record(t, what);
     }
+  }
+
+  /** Where a trade's stop sits on the exchange: a little further out on the testnet (ADR-0113). */
+  private BigDecimal onExchange(ManagedTrade t, BigDecimal stop) {
+    return frame.exchangeStop(t, stop, exchange.getInstrument(t.symbol()).tickSize());
   }
 
   /** Closes a trade at market because the price is already past its missing stop. */

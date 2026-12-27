@@ -12,6 +12,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.common.domain.Direction;
@@ -144,11 +145,11 @@ class StopRestorerTest {
     open(Direction.LONG);
     put(stop(888, null, OrderSide.SELL, 4));
 
-    pass();
-    pass();
+    List<ExchangeOrder> book = openOrders();
+    restorer.keep(USER, trades.findLive(), positions, book);
+    restorer.keep(USER, trades.findLive(), positions, book);
 
-    verify(exchange, never()).placeStopLoss(any(), any(), anyLong(), any(), any());
-    verify(exchange, never()).cancelOrder(any(), anyLong());
+    verifyNoInteractions(exchange); // The usual pass costs no extra call to Delta.
   }
 
   @Test
