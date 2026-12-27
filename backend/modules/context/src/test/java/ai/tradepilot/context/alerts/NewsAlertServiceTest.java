@@ -3,10 +3,14 @@ package ai.tradepilot.context.alerts;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ai.tradepilot.context.http.ContextHttp;
+import ai.tradepilot.context.impact.NewsImpactService;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -35,6 +39,7 @@ class NewsAlertServiceTest {
       """;
 
   private final ContextHttp http = mock(ContextHttp.class);
+  private final WeekCalendarStore store = mock(WeekCalendarStore.class);
   private NewsAlertService service;
 
   @BeforeEach
@@ -51,16 +56,24 @@ class NewsAlertServiceTest {
                 Duration.ofMinutes(45),
                 Duration.ofHours(6)),
             JsonMapper.builder().build(),
+            store,
+            new NewsImpactService(),
             Clock.fixed(Instant.parse("2026-12-11T13:20:00Z"), ZoneOffset.UTC));
     when(http.get(anyString(), anyMap())).thenReturn(WEEK.getBytes(StandardCharsets.UTF_8));
     service.refresh();
   }
 
   @Test
-  void keepsOnlyTheChosenCountriesAndImpacts() {
+  void keepsOnlyTheChosenCountries() {
     assertThat(service.parse(WEEK.getBytes(StandardCharsets.UTF_8)))
         .extracting(WeekEvent::title)
-        .containsExactly("CPI m/m", "Retail Sales m/m", "Fed Chair Speaks");
+        .containsExactly("Bank Holiday", "CPI m/m", "Retail Sales m/m", "Fed Chair Speaks");
+  }
+
+  @Test
+  void theCalendarGetsTheWholeWeek() {
+    verify(store)
+        .save(argThat(week -> week.size() == 4), eq(Instant.parse("2026-12-11T13:20:00Z")));
   }
 
   @Test
@@ -70,7 +83,8 @@ class NewsAlertServiceTest {
     assertThat(lines.get(0))
         .startsWith(
             "- HIGH-IMPACT NEWS ALERT: USD CPI m/m (forecast 0.3%, previous 0.2%) in 10 min");
-    assertThat(lines.get(1))
+    assertThat(lines.get(1)).startsWith("- past effect of US inflation (CPI) here");
+    assertThat(lines.get(2))
         .isEqualTo(
             "- high-impact releases later (UTC): Fri 15:00 USD Retail Sales m/m (previous 0.4%)");
   }

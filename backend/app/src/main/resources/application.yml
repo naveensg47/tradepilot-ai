@@ -704,8 +704,8 @@ tradepilot:
       refresh-every: 1h
       symbols: [BTCUSD]
     # Economic calendar by financecalendar.com. Free key (10 calls a day, 100 a month): set
-    # FINANCECALENDAR_API_KEY in the repo-root .env (docs/setup/credentials.md). Without it only
-    # manually entered events are used.
+    # FINANCECALENDAR_API_KEY in the repo-root .env (docs/setup/credentials.md). Without it the
+    # calendar is filled from ForexFactory's week, the same file as news-alerts below (ADR-0167).
     calendar-feed:
       api-key: ${FINANCECALENDAR_API_KEY:}
       countries: [US]
