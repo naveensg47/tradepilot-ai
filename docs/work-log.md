@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Coming news with what the same news did before (ADR-0167, no migration), open
+- Claude: Coming news with what the same news did before (ADR-0167, no migration), open (PR #306)
 
 ## Done (newest first)
 
