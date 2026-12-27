@@ -16,7 +16,7 @@ import {
   VERDICT_CLASS,
   VERDICT_LABELS,
 } from '../lib/research'
-import { ADOPTED_KEY } from '../lib/strategyKeys'
+import { ADOPTED_KEY, LIVE_KEY } from '../lib/strategyKeys'
 import type { FoundStrategy } from '../lib/strategySlots'
 import { AdoptReview } from './AdoptReview'
 import { StrategyDetails } from './StrategyDetails'
@@ -41,7 +41,11 @@ export function StrategyRow({ found, searchId, candidates, window, riskPct }: St
     mutationFn: async () => {
       await (single ? adoptStrategy(searchId, item.id) : adoptPlaybook(searchId, item.id))
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ADOPTED_KEY }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ADOPTED_KEY }),
+        queryClient.invalidateQueries({ queryKey: LIVE_KEY }),
+      ]),
   })
   const { unseen } = item
   const afterPicking = afterPickingFact(item)

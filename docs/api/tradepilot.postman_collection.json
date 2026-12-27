@@ -2604,7 +2604,29 @@
                 "live"
               ]
             },
-            "description": "ADR-0136. Newest check and real trades after fees, one row per strategy in use."
+            "description": "ADR-0136. Newest check and real trades after fees, one row per strategy in use. ADR-0148: `trial` says how a new strategy's trial is going."
+          }
+        },
+        {
+          "name": "Start a strategy before its trial is over",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/adopted-strategies/live/1/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "adopted-strategies",
+                "live",
+                "1",
+                "start"
+              ]
+            },
+            "description": "ADR-0148. The strategy, or its whole playbook, trades from its next signal. 404 when it is not on trial."
           }
         },
         {

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { SearchResult, StrategyLive, StrategySearch } from '../api/researchTypes'
-import { foundFor, liveLine, newestSearchFor, type Slot, slotAdvice } from './strategySlots'
+import {
+  foundFor,
+  liveLine,
+  newestSearchFor,
+  practiceLine,
+  type Slot,
+  slotAdvice,
+} from './strategySlots'
 
 const GOLD_SWING: Slot = { symbol: 'XAUTUSD', style: 'SWING' }
 
@@ -108,5 +115,16 @@ describe('strategy slots', () => {
     ])
     expect(listed[0].playbook?.id).toBe('p')
     expect(foundFor(null, GOLD_SWING)).toEqual([])
+  })
+})
+
+describe('practiceLine', () => {
+  it('counts the practice trades of a strategy on trial', () => {
+    const none = { open: 0, closed: 0, wins: 0, totalR: 0 }
+    expect(practiceLine(none)).toBe('no trades yet.')
+    expect(practiceLine({ ...none, open: 1 })).toBe('the first trade is running now.')
+    expect(practiceLine({ open: 1, closed: 3, wins: 2, totalR: 1.5 })).toBe(
+      '2 of 3 trades won, +1.5R after costs. 1 running now.',
+    )
   })
 })

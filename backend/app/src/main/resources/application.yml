@@ -860,6 +860,12 @@ tradepilot:
       min-trades: 8
       auto-adapt: ${TRADEPILOT_STRATEGY_AUTO_ADAPT:true}
       search-years: 1
+    # Trial of a newly adopted strategy (ADR-0148): it practises for `days` before it places orders,
+    # and longer while its finished practice trades lost max-loss-r or more (R = the amount risked on
+    # one trade). A strategy that traded here before is not new. 0 days = no trials.
+    trial:
+      days: ${TRADEPILOT_STRATEGY_TRIAL_DAYS:3}
+      max-loss-r: 2
     # Stops and targets in price points per instrument. Scalp matches the trader's targets
     # (gold 8-10 points, BTC at least 200). Add an instrument here to search it.
     styles:

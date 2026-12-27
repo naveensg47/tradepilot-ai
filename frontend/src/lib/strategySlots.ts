@@ -1,14 +1,17 @@
 import type {
   CandidateResult,
   PlaybookResult,
+  Practice,
   SearchResult,
   StrategyLive,
   StrategyRecord,
   StrategySearch,
+  StrategyTrial,
   TradingStyle,
   Verdict,
 } from '../api/researchTypes'
 import { signedDollars } from './backtest'
+import { formatClock } from './discipline'
 import { formatNumber } from './format'
 import { FAMILY_LABELS, orderByOlderMonths } from './research'
 
@@ -123,6 +126,33 @@ export function liveLine(rows: readonly StrategyLive[]): string {
     `${wonLine({ trades: closed, wins: sum((r) => r.wins) })}, ` +
     `${signedDollars(sum((r) => r.pnl))} after fees.${running}`
   )
+}
+
+/**
+ * What a new strategy's practice trades came to, for example "1 of 3 trades won, -0.4R after
+ * costs."
+ *
+ * @param p its practice trades
+ */
+export function practiceLine(p: Practice): string {
+  const running = p.open > 0 ? ` ${p.open} running now.` : ''
+  if (p.closed === 0) {
+    return p.open > 0 ? 'the first trade is running now.' : 'no trades yet.'
+  }
+  const won = `${p.wins} of ${p.closed} ${p.closed === 1 ? 'trade' : 'trades'} won`
+  return `${won}, ${p.totalR > 0 ? '+' : ''}${formatNumber(p.totalR, 1)}R after costs.${running}`
+}
+
+/**
+ * What happens next with a strategy on trial, and how little the trial proves.
+ *
+ * @param t its trial
+ */
+export function trialNote(t: StrategyTrial): string {
+  return t.extended
+    ? 'Practice lost too much, so it keeps practising. It starts by itself if it wins enough of that back.'
+    : `No orders until ${formatClock(t.endsAt)}. Then it starts by itself, unless practice goes badly. ` +
+        'A few days can show that something is wrong, not that the strategy is good.'
 }
 
 /** A strategy or playbook as listed on the page, with its own name (ADR-0139). */

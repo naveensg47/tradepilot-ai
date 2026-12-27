@@ -51,7 +51,8 @@ public class StrategiesLead {
   }
 
   /**
-   * The markets where a strategy is in use. A failed lookup counts as none, so the AI then keeps
+   * The markets where a strategy is in use and may trade. A strategy on trial places no orders, so
+   * it does not slow the AI down (ADR-0148). A failed lookup counts as none, so the AI then keeps
    * its usual pace.
    *
    * @param symbols the markets to look at
@@ -70,11 +71,19 @@ public class StrategiesLead {
       return symbols.stream()
           .filter(symbol ->
               Arrays.stream(TradingStyle.values())
-                  .anyMatch(style -> strategies.forSignals(symbol, style).isPresent()))
+                  .anyMatch(style -> trades(strategies, symbol, style)))
           .collect(Collectors.toUnmodifiableSet());
     } catch (RuntimeException e) {
       log.warn("Could not look up the strategies in use; the AI keeps its usual pace", e);
       return Set.of();
     }
+  }
+
+  /** Whether the strategy of one market and style, if any, may place orders. */
+  private static boolean trades(AdoptedStrategies strategies, String symbol, TradingStyle style) {
+    return strategies
+        .forSignals(symbol, style)
+        .filter(s -> s.parts().stream().noneMatch(p -> strategies.onTrial(p.id())))
+        .isPresent();
   }
 }

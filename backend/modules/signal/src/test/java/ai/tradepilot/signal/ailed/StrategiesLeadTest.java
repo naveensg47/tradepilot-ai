@@ -6,11 +6,17 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.common.strategy.AdoptedStrategies;
+import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.SetupFamily;
 import ai.tradepilot.common.strategy.StrategyInForce;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +27,21 @@ class StrategiesLeadTest {
 
   private static final List<String> BOTH = List.of("XAUTUSD", "BTCUSD");
 
+  private static final AdoptedStrategy STRATEGY =
+      new AdoptedStrategy(
+          5,
+          "XAUTUSD",
+          TradingStyle.SWING,
+          SetupFamily.BREAKOUT,
+          Timeframe.H1,
+          Map.of(),
+          BigDecimal.ONE,
+          BigDecimal.TEN,
+          BigDecimal.ZERO,
+          24,
+          "gold",
+          Instant.EPOCH);
+
   private final AdoptedStrategies adopted = mock(AdoptedStrategies.class);
   private final ExchangeGateway exchange = mock(ExchangeGateway.class);
 
@@ -28,13 +49,19 @@ class StrategiesLeadTest {
   void aSwingStrategyOnGoldOnTheTestnet() {
     when(adopted.forSignals(any(), any())).thenReturn(Optional.empty());
     when(adopted.forSignals(eq("XAUTUSD"), eq(TradingStyle.SWING)))
-        .thenReturn(Optional.of(mock(StrategyInForce.class)));
+        .thenReturn(Optional.of(StrategyInForce.single(STRATEGY)));
     when(exchange.isTestnet()).thenReturn(true);
   }
 
   @Test
   void onlyAMarketWithAStrategyInUseIsLed() {
     assertThat(lead(true).among(BOTH)).containsExactly("XAUTUSD");
+  }
+
+  @Test
+  void aStrategyOnTrialDoesNotSlowTheAiDown() {
+    when(adopted.onTrial(5L)).thenReturn(true);
+    assertThat(lead(true).among(BOTH)).isEmpty();
   }
 
   @Test

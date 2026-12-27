@@ -33,7 +33,8 @@ public final class CloseTraceAssembler {
           "PLAYBOOK_STANDS_ASIDE",
           "INSTRUMENT_UNAVAILABLE",
           "LATE_CLOSE",
-          "MARKET_TAKEN");
+          "MARKET_TAKEN",
+          "ON_TRIAL");
 
   /** Skip reason of a read that got no AI answer. */
   static final String READ_FAILED = "AI_UNAVAILABLE";

@@ -1,6 +1,7 @@
 package ai.tradepilot.api.research;
 
 import ai.tradepilot.backtest.research.adopt.AdoptionService;
+import ai.tradepilot.backtest.research.adopt.StrategyTrialService;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.signal.adopted.AdoptedStrategyRunner;
@@ -9,11 +10,15 @@ import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -28,19 +33,23 @@ public class StrategySlotsController {
   private final AdoptionService adoptions;
   private final ObjectProvider<AdoptedStrategyRunner> runner;
   private final StrategyTrades trades;
+  private final StrategyTrialService trials;
 
   /**
    * @param adoptions strategies in use
    * @param runner runs them; absent while market data is switched off
    * @param trades results of their real trades
+   * @param trials trials of new strategies
    */
   public StrategySlotsController(
       AdoptionService adoptions,
       ObjectProvider<AdoptedStrategyRunner> runner,
-      StrategyTrades trades) {
+      StrategyTrades trades,
+      StrategyTrialService trials) {
     this.adoptions = adoptions;
     this.runner = runner;
     this.trades = trades;
+    this.trials = trials;
   }
 
   /**
@@ -56,6 +65,7 @@ public class StrategySlotsController {
    * @param closed finished trades
    * @param wins finished trades with a profit after fees
    * @param pnl profit or loss of the finished trades after fees, in dollars
+   * @param trial how its trial is going, or {@code null} when it is not on trial
    */
   public record LiveView(
       long adoptedStrategyId,
@@ -66,7 +76,8 @@ public class StrategySlotsController {
       int open,
       int closed,
       int wins,
-      BigDecimal pnl) {}
+      BigDecimal pnl,
+      StrategyTrialService.Progress trial) {}
 
   /**
    * How every strategy in use is doing.
@@ -76,19 +87,38 @@ public class StrategySlotsController {
    */
   @GetMapping
   public List<LiveView> live(Principal principal) {
-    List<AdoptedStrategy> inUse = adoptions.active(user(principal));
+    UUID user = user(principal);
+    List<AdoptedStrategy> inUse = adoptions.active(user);
     AdoptedStrategyRunner running = runner.getIfAvailable();
     List<AdoptedStrategyRunner.Check> checks = running == null ? List.of() : running.checks();
     List<StrategyTrades.Result> results =
         trades.results(inUse.stream().map(AdoptedStrategy::id).toList());
-    return inUse.stream().map(a -> view(a, checks, results)).toList();
+    Map<Long, StrategyTrialService.Progress> onTrial = trials.progress(user);
+    return inUse.stream().map(a -> view(a, checks, results, onTrial.get(a.id()))).toList();
+  }
+
+  /**
+   * Ends a trial early: the strategy, or its whole playbook, trades from its next signal
+   * (ADR-0148).
+   *
+   * @param principal signed-in user
+   * @param id adoption id
+   * @throws ResponseStatusException 404 when it is not on trial
+   */
+  @PostMapping("/{id}/start")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void startNow(Principal principal, @PathVariable long id) {
+    if (!trials.startNow(user(principal), id)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "This strategy is not on trial");
+    }
   }
 
   /** Joins one adoption with its slot's newest check and its own results. */
   private static LiveView view(
       AdoptedStrategy a,
       List<AdoptedStrategyRunner.Check> checks,
-      List<StrategyTrades.Result> results) {
+      List<StrategyTrades.Result> results,
+      StrategyTrialService.Progress trial) {
     AdoptedStrategyRunner.Check check =
         checks.stream()
             .filter(c -> c.symbol().equals(a.symbol()) && c.style() == a.style())
@@ -110,7 +140,8 @@ public class StrategySlotsController {
         result.open(),
         result.closed(),
         result.wins(),
-        result.pnl());
+        result.pnl(),
+        trial);
   }
 
   /** The signed-in user's id. */

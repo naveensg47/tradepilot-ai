@@ -30,6 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
  * adopting another replaces it, and the old one is kept with the time it was replaced. A strategy
  * that failed on unseen months cannot be adopted: the point of the search is to stop trading what
  * only worked in the past.
+ *
+ * <p>A strategy that is new to its place starts on trial: it practises for some days before it may
+ * place orders (ADR-0148).
  */
 @Service
 public class AdoptionService implements AdoptedStrategies {
@@ -39,22 +42,30 @@ public class AdoptionService implements AdoptedStrategies {
   private final AdoptedStrategyRepository adopted;
   private final StrategySearchRepository searches;
   private final AdoptionRecordRepository records;
+  private final StrategyTrialRepository trials;
+  private final TrialSettings trial;
   private final Clock clock;
 
   /**
    * @param adopted adoption storage
    * @param searches stored searches
    * @param records the permanent adoption record (R14)
+   * @param trials trials of new strategies
+   * @param trial how long a trial lasts
    * @param clock time source
    */
   public AdoptionService(
       AdoptedStrategyRepository adopted,
       StrategySearchRepository searches,
       AdoptionRecordRepository records,
+      StrategyTrialRepository trials,
+      TrialSettings trial,
       Clock clock) {
     this.adopted = adopted;
     this.searches = searches;
     this.records = records;
+    this.trials = trials;
+    this.trial = trial;
     this.clock = clock;
   }
 
@@ -107,6 +118,7 @@ public class AdoptionService implements AdoptedStrategies {
     int replaced = adopted.retireActive(userId, candidate.symbol(), candidate.style(), now);
     AdoptedStrategy saved = adopted.save(userId, searchId, candidate, null, now);
     recordAdopted(userId, saved, searchId, rules, actor, reason, now);
+    startTrial(userId, List.of(saved), now);
     log.info(
         "Adopted strategy {} for {} {}: {} {} {} stop {} target {}{}",
         candidate.id(),
@@ -177,6 +189,7 @@ public class AdoptionService implements AdoptedStrategies {
       recordAdopted(userId, one, searchId, rules, actor, reason, now);
       saved.add(one);
     }
+    startTrial(userId, saved, now);
     log.info(
         "Adopted playbook {} for {} {} on {} candles: trending {}, sideways {}{}",
         playbook.id(),
@@ -187,6 +200,23 @@ public class AdoptionService implements AdoptedStrategies {
         playbook.ranging() == null ? "stand aside" : describe(playbook.ranging()),
         replaced > 0 ? " (replaced what was in use)" : "");
     return saved;
+  }
+
+  /**
+   * Puts a new strategy, or every part of a new playbook, on trial. One that already traded in this
+   * place before is not new and trades at once.
+   */
+  private void startTrial(UUID userId, List<AdoptedStrategy> parts, Instant now) {
+    if (!trial.enabled() || parts.stream().allMatch(p -> trials.tradedBefore(userId, p))) {
+      return;
+    }
+    Instant ends = now.plus(trial.length());
+    parts.forEach(p -> trials.start(p.id(), now, ends));
+    log.info(
+        "{} {} strategy is on trial until {}",
+        parts.getFirst().symbol(),
+        parts.getFirst().style(),
+        ends);
   }
 
   /** A short description of a part for the log. */
@@ -348,6 +378,12 @@ public class AdoptionService implements AdoptedStrategies {
           e.getMessage());
       return Optional.empty();
     }
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public boolean onTrial(long adoptedStrategyId) {
+    return trials.onTrial(adoptedStrategyId);
   }
 
   /**
