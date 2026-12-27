@@ -138,7 +138,9 @@ public class ExchangeTradeLedger implements TradeLedger {
             "SELECT t.symbol, t.closed_at, t.pnl, t.risk_pct / COALESCE(c.results_share, 1) AS risk_pct"
                 + " FROM trade t JOIN pre_trade_check c ON c.id = t.pre_trade_check_id"
                 + " WHERE t.user_id = :user AND t.venue = :venue AND t.status = 'CLOSED'"
-                + " AND t.pnl IS NOT NULL ORDER BY t.closed_at DESC, t.id DESC LIMIT :limit")
+                + " AND t.pnl IS NOT NULL AND NOT EXISTS (SELECT 1 FROM signal s"
+                + " WHERE s.analysis_run_id = t.decision_id AND s.setup_type = 'RANGE_TRIAL')"
+                + " ORDER BY t.closed_at DESC, t.id DESC LIMIT :limit")
         .param("user", userId)
         .param("venue", venues.current().name())
         .param("limit", limit)
@@ -159,7 +161,7 @@ public class ExchangeTradeLedger implements TradeLedger {
                 + " JOIN signal s ON s.analysis_run_id = t.decision_id"
                 + " WHERE t.user_id = :user AND t.venue = :venue AND t.symbol = :symbol"
                 + " AND t.status = 'CLOSED' AND t.pnl IS NOT NULL AND t.risk_amount > 0"
-                + " AND s.setup_type <> 'MULTI_DAY_BREAKOUT'"
+                + " AND s.setup_type NOT IN ('MULTI_DAY_BREAKOUT', 'RANGE_TRIAL')"
                 + " ORDER BY t.closed_at DESC, t.id DESC LIMIT :limit")
         .param("user", userId)
         .param("venue", venues.current().name())
@@ -183,11 +185,19 @@ public class ExchangeTradeLedger implements TradeLedger {
         .list();
   }
 
-  /** {@inheritDoc} */
+  /**
+   * {@inheritDoc} Trades being placed, waiting for entry or open. A sideways trial trade counts
+   * with the little it really risks, not the risk it was allowed (ADR-0146), so it leaves room for
+   * the other market.
+   */
   @Override
   public List<OpenTrade> openTrades(UUID userId) {
     return jdbc.sql(
-            "SELECT symbol, direction, risk_pct FROM trade WHERE user_id = :user AND venue = :venue AND status IN ("
+            "SELECT t.symbol, t.direction, CASE WHEN EXISTS (SELECT 1 FROM signal s"
+                + " WHERE s.analysis_run_id = t.decision_id AND s.setup_type = 'RANGE_TRIAL')"
+                + " THEN COALESCE(t.risk_amount * 100 / NULLIF(t.equity_at_entry, 0), t.risk_pct)"
+                + " ELSE t.risk_pct END AS risk_pct FROM trade t"
+                + " WHERE t.user_id = :user AND t.venue = :venue AND t.status IN ("
                 + OPEN
                 + ")")
         .param("user", userId)

@@ -31,6 +31,8 @@ ChatGPT · chore/forward-effectiveness-review · #250–252 companion report and
 
 | Item | Next free |
 | --- | --- |
+| ADR | 0147 |
+| Flyway migration | V79 |
 | ADR | 0146 |
 | Flyway migration | V78 |
 
@@ -46,6 +48,7 @@ _0117 is claimed by PR #255 (date filters), 0118 by claude/autopilot-stop-costs,
 
 ## In progress
 
+Claude · claude/project-thread-hgs21l · Sideways strategy on trial on the testnet · ADR-0146, V78 · open (PR #286).
 _Nothing from Claude._
 
 ## Done (newest first)

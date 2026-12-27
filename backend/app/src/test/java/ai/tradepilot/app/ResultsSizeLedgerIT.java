@@ -7,6 +7,8 @@ import ai.tradepilot.execution.ledger.ExchangeTradeLedger;
 import ai.tradepilot.execution.precheck.PaperTradeLedger;
 import ai.tradepilot.risk.results.TradeResult;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +38,7 @@ class ResultsSizeLedgerIT {
     closedTrade(user, 9701, "BREAKOUT", null, "-2", "4", null, 3);
     closedTrade(user, 9702, "BREAKOUT", "SWING", "3", "2", "0.5", 2);
     closedTrade(user, 9703, "MULTI_DAY_BREAKOUT", null, "-9", "3", "1", 1);
+    closedTrade(user, 9704, "RANGE_TRIAL", "INTRADAY", "-1", "1", "1", 1);
 
     assertThat(exchange.recentResults(user, "XAUTUSD", 10))
         .extracting(TradeResult::style)
@@ -54,6 +57,35 @@ class ResultsSizeLedgerIT {
     closedTrade(user, 9711, "BREAKOUT", "SCALP", "-1", "2", "0.5", 1);
 
     assertThat(exchange.recentClosed(user, 1).getFirst().riskPct()).isEqualByComparingTo("1.5");
+  }
+
+  /**
+   * ADR-0146: a one-contract trial trade neither makes nor ends a losing streak, but is counted.
+   */
+  @Test
+  void theSidewaysTrialStaysOutOfTheLosingStreakButNotOutOfTheMoney() {
+    UUID user = user();
+    closedTrade(user, 9721, "BREAKOUT", "SCALP", "-1", "2", null, 3);
+    closedTrade(user, 9722, "RANGE_TRIAL", "INTRADAY", "0.5", "1", null, 1);
+
+    assertThat(exchange.recentClosed(user, 5))
+        .extracting(t -> t.pnl().doubleValue())
+        .containsExactly(-1.0);
+    assertThat(exchange.realizedPnlSince(user, Instant.now().minus(Duration.ofDays(1))))
+        .isEqualByComparingTo("-0.5");
+  }
+
+  /** ADR-0146: the shared risk cap sees the little an open trial trade really risks. */
+  @Test
+  void anOpenTrialTradeCountsWithItsRealRisk() {
+    UUID user = user();
+    closedTrade(user, 9731, "RANGE_TRIAL", "INTRADAY", "1", "2", null, 1);
+    jdbc.update(
+        "UPDATE trade SET status = 'OPEN', closed_at = NULL, pnl = NULL, equity_at_entry = 1000"
+            + " WHERE user_id = ?",
+        user);
+
+    assertThat(exchange.openTrades(user).getFirst().riskPct()).isEqualByComparingTo("0.2");
   }
 
   /** An account of its own. */

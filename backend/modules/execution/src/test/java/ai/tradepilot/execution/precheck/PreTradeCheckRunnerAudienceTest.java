@@ -110,6 +110,16 @@ class PreTradeCheckRunnerAudienceTest {
     verify(gate, never()).check(any(), any());
   }
 
+  /** ADR-0146: only real testnet orders count for the sideways trial. */
+  @Test
+  void theSidewaysTrialMakesNoPaperTrades() {
+    runner(id -> Optional.empty())
+        .onSignalCreated(new SignalCreatedEvent(signal(10L, SetupType.RANGE_TRIAL)));
+
+    verify(gate, never()).check(any(), any());
+    verify(checks, never()).save(any());
+  }
+
   /** The runner with mocks, a real entry lock and the given audience. */
   private PreTradeCheckRunner runner(DecisionAudience audience) {
     return new PreTradeCheckRunner(
@@ -128,6 +138,11 @@ class PreTradeCheckRunnerAudienceTest {
 
   /** A long gold signal on the 5m candle. */
   private static Decision signal(long id) {
+    return signal(id, SetupType.TREND_PULLBACK);
+  }
+
+  /** The same signal of another kind of setup. */
+  private static Decision signal(long id, SetupType setup) {
     TradeLevels levels =
         new TradeLevels(
             new BigDecimal("100"),
@@ -141,7 +156,7 @@ class PreTradeCheckRunnerAudienceTest {
     TradeSignal signal =
         new TradeSignal(
             Direction.LONG,
-            SetupType.TREND_PULLBACK,
+            setup,
             4,
             levels,
             null,

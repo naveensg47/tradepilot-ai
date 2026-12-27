@@ -39,6 +39,7 @@ import { whenText } from '../lib/dateFilter'
 import { positionQuote, positionDistances } from '../lib/positionQuote'
 import { isRealMoney } from '../lib/venue'
 import { MultiDayCard } from '../components/MultiDayCard'
+import { RangeTrialCard } from '../components/RangeTrialCard'
 import { SetupGradeBadge } from '../components/SetupGradeBadge'
 import { TradeLadder } from '../components/TradeLadder'
 import { TradeTypeBadge } from '../components/TradeTypeBadge'
@@ -82,6 +83,7 @@ export function PositionsPage() {
       <TradesSection />
       <TradeLessonsCard />
       <MultiDayCard />
+      <RangeTrialCard />
       <OnDeltaSection />
     </div>
   )
