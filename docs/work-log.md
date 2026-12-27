@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0154 (0151 was set aside and not used; it stays unused) |
+| ADR | 0155 (0151 was set aside and not used; it stays unused) |
 | Flyway migration | V80 |
 
-_Checked on 2026-12-27: ADRs up to 0153 and migration V79 are in use. Keep one row per item: change
+_Checked on 2026-12-27: ADRs up to 0154 and migration V79 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -35,6 +35,10 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
+
+| Date | Who | What | Numbers | Status |
+| --- | --- | --- | --- | --- |
+| 2026-12-27 | Claude | Correct wrong trade results from Delta's own fills | ADR-0154, no migration | open |
 
 ## Done (newest first)
 

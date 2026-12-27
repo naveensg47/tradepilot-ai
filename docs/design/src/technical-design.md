@@ -10,7 +10,7 @@ date: "Version 1.3 · 27 December 2026"
 | Field | Value |
 |---|---|
 | Document | Technical Design (low-level design) |
-| Version | 1.3 (code as of 27 December 2026, up to ADR-0153 and migration V79). The module sections keep the design of the phase they name; "Trade sources since December" lists what was added after them |
+| Version | 1.3 (code as of 27 December 2026, up to ADR-0154 and migration V79). The module sections keep the design of the phase they name; "Trade sources since December" lists what was added after them |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; ADRs in `docs/adr/`; learning notes in `docs/learning/`; credentials guide `docs/setup/credentials.md` |
@@ -264,6 +264,7 @@ The `risk` module adds `PositionSizer` (fixed-fractional: `risk-pct` of equity a
 | `TradeManagement`, `TradeManagementRepository` / `JdbcTradeManagementRepository` | The `trade_management` row per open trade (stage, stop now, contracts open and taken off, best price, time-stop deadline, pending order); seeded from the signal (target 1, candle size, `atr14`) |
 | `TradeLock` (`execution.trade`) | One fair lock shared by a reconciliation pass and each manager action, so a partial exit never shows up as a size mismatch |
 | `TradeReconciler` (changes) | Compares Delta's size with the contracts still open; averages every exit fill; takes the reason from the last exit, refined by the manager (`TIME_STOP`, `EARLY_EXIT`, `MANUAL`, `BREAK_EVEN`, `TRAILING_STOP`) |
+| `ResultChecker`, `FillAudit` | Check each closed trade once more against Delta's own fills, 20 every 5 minutes; a wrong result is corrected only when the fills prove it, and the old one stays in the trade's history as `RESULT_CORRECTED` (ADR-0154) |
 
 # Module design: `backtest` (Phase 3a, ADR-0027)
 
