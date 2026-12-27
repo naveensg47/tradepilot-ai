@@ -1206,6 +1206,10 @@ describe('App', () => {
     const user = userEvent.setup()
     const bitcoin = await screen.findByRole('region', { name: 'Bitcoin' })
     expect(await within(bitcoin).findByText(/1 passed every check\./)).toBeVisible()
+    // ADR-0147: the label comes with what such picks did afterwards; scalps have no record yet.
+    expect(within(bitcoin).getByRole('complementary', { name: 'After picking' })).toHaveTextContent(
+      /is not proof.*Nobody has measured yet/,
+    )
     // ADR-0139: every strategy has its own name; one that lost is folded away.
     const falcon = within(bitcoin).getByRole('listitem', { name: 'Copper Falcon' })
     expect(within(falcon).getByText('+11.3R')).toBeVisible()
