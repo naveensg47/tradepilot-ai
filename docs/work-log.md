@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: "My own trades", analysis of Delta's history files (ADR-0160, V80), open
+- Claude: "My own trades", analysis of Delta's history files (ADR-0160, V80), open (PR #298)
 
 ## Done (newest first)
 
