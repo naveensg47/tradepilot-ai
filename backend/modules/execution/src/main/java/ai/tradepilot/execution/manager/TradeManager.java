@@ -106,10 +106,14 @@ public class TradeManager {
   /** Client order id prefix of a closing order. */
   public static final String EXIT_PREFIX = "tmx-";
 
-  /** The client order ids above: a prefix, the trade's id and, for a repeated close, the try. */
+  /** Client order id prefix of a stop-loss put back on the exchange (ADR-0155). */
+  public static final String STOP_PREFIX = "tps-";
+
+  /** The client order ids above: a prefix, the trade's id and, for a repeated order, the try. */
   private static final Pattern OWN_ORDER =
       Pattern.compile(
-          "(?:%s|%s|%s)(\\d+)(?:-\\d+)?".formatted(PARTIAL_PREFIX, PARTIAL2_PREFIX, EXIT_PREFIX));
+          "(?:%s|%s|%s|%s)(\\d+)(?:-\\d+)?"
+              .formatted(PARTIAL_PREFIX, PARTIAL2_PREFIX, EXIT_PREFIX, STOP_PREFIX));
 
   private final ExchangeGateway exchange;
   private final TradeRepository trades;
@@ -239,7 +243,7 @@ public class TradeManager {
   }
 
   /**
-   * The trade a partial or closing order was sent for.
+   * The trade a partial exit, closing order or put-back stop was sent for.
    *
    * @param clientOrderId an order's client order id, may be {@code null}
    * @return the trade's id, or empty when the manager did not send the order
@@ -258,7 +262,8 @@ public class TradeManager {
    * @return {@code true} for a partial exit
    */
   public static boolean isPartialExit(String clientOrderId) {
-    return tradeOf(clientOrderId).isPresent() && !clientOrderId.startsWith(EXIT_PREFIX);
+    return tradeOf(clientOrderId).isPresent()
+        && (clientOrderId.startsWith(PARTIAL_PREFIX) || clientOrderId.startsWith(PARTIAL2_PREFIX));
   }
 
   /**
@@ -386,6 +391,33 @@ public class TradeManager {
     });
   }
 
+  /**
+   * Closes a trade whose stop-loss is missing on the exchange while the price is already past it
+   * (ADR-0155): a new stop would trigger at once, so this does what the missing stop would have
+   * done. The caller holds the {@link TradeLock}.
+   *
+   * @param t the open trade
+   * @param why what happened, in plain words
+   * @return {@code false} when closing it was already given up
+   */
+  boolean closeWithoutStop(ManagedTrade t, String why) {
+    TradeManagement m = planFor(t);
+    if (m.exitAttempts() >= settings.maxExitAttempts()) {
+      return false;
+    }
+    exit(t, m, stopReason(m), why);
+    return true;
+  }
+
+  /** Why a trade closes when the price reaches its stop: depends on where the stop was moved. */
+  private static ExitReason stopReason(TradeManagement m) {
+    return switch (m.stage()) {
+      case BREAK_EVEN -> ExitReason.BREAK_EVEN;
+      case TRAILING, SECURED -> ExitReason.TRAILING_STOP;
+      default -> ExitReason.STOP_LOSS;
+    };
+  }
+
   /** Applies the rules to one open trade. */
   void manage(ManagedTrade t) {
     TradeManagement m = planFor(t);
@@ -475,16 +507,10 @@ public class TradeManager {
   private boolean exitOnRealMarket(ManagedTrade t, TradeManagement m, BigDecimal price) {
     Direction dir = t.direction();
     if (price.subtract(m.stopNow()).signum() * dir.sign() <= 0) {
-      ExitReason reason =
-          switch (m.stage()) {
-            case BREAK_EVEN -> ExitReason.BREAK_EVEN;
-            case TRAILING, SECURED -> ExitReason.TRAILING_STOP;
-            default -> ExitReason.STOP_LOSS;
-          };
       exit(
           t,
           m,
-          reason,
+          stopReason(m),
           "The real market reached the stop %s (at %s)."
               .formatted(m.stopNow().toPlainString(), price.toPlainString()));
       return true;
@@ -1019,12 +1045,12 @@ public class TradeManager {
     }
   }
 
-  /** Stops trying to close; the stop-loss on the exchange still protects the trade. */
+  /** Stops trying to close; only the stop-loss on the exchange protects the trade from here. */
   private void giveUpExit(ManagedTrade t, TradeManagement m) {
     Instant now = clock.instant();
     plans.save(m.exitAbandoned(now));
     String why =
-        "Could not close the trade on Delta after %d tries; its stop-loss on Delta still protects it."
+        "Could not close the trade on Delta after %d tries. Check it on Delta: its stop-loss there is what protects it now."
             .formatted(m.exitAttempts());
     trades.appendEvent(t.id(), TradeEventType.EXIT_SENT, why, now);
     log.error("Trade {} {}: {}", t.id(), t.symbol(), why);

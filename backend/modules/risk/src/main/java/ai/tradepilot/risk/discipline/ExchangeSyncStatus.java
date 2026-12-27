@@ -12,6 +12,11 @@ import java.util.UUID;
 public interface ExchangeSyncStatus {
 
   /**
+   * Words every problem about a missing stop-loss contains, so an alert never claims there is one.
+   */
+  String NO_STOP = "no stop-loss on Delta";
+
+  /**
    * The current mismatch of one account, in plain words.
    *
    * @param userId account owner
