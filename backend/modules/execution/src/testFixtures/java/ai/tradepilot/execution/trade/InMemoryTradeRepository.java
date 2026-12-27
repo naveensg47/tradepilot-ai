@@ -61,6 +61,19 @@ public class InMemoryTradeRepository implements TradeRepository {
 
   /** {@inheritDoc} Every trade here is a testnet one. */
   @Override
+  public List<ManagedTrade> closedUncorrected(
+      UUID userId, ExchangeVenue venue, Instant closedBefore) {
+    return trades.values().stream()
+        .filter(t -> t.userId().equals(userId) && venue == ExchangeVenue.TESTNET)
+        .filter(t -> t.status() == TradeStatus.CLOSED && t.closedAt().isBefore(closedBefore))
+        .filter(t ->
+            events(t.id()).stream().noneMatch(e -> e.type() == TradeEventType.RESULT_CORRECTED))
+        .sorted(Comparator.comparing(ManagedTrade::closedAt).reversed())
+        .toList();
+  }
+
+  /** {@inheritDoc} Every trade here is a testnet one. */
+  @Override
   public List<ManagedTrade> recent(UUID userId, ExchangeVenue venue, TimeRange range, int limit) {
     return trades.values().stream()
         .filter(t -> t.userId().equals(userId))

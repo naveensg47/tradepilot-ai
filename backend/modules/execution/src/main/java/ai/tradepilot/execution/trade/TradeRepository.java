@@ -48,6 +48,16 @@ public interface TradeRepository {
   List<ManagedTrade> findLive();
 
   /**
+   * Closed trades of one account whose result was never corrected, newest first (ADR-0154).
+   *
+   * @param userId owner
+   * @param venue the Delta account they were made on
+   * @param closedBefore only trades closed before this moment
+   * @return the trades
+   */
+  List<ManagedTrade> closedUncorrected(UUID userId, ExchangeVenue venue, Instant closedBefore);
+
+  /**
    * The newest trades of one account.
    *
    * @param userId account

@@ -8,7 +8,10 @@ import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.common.exchange.ExchangeVenueSource;
 import ai.tradepilot.execution.ledger.ExchangeTradeLedger;
+import ai.tradepilot.execution.trade.ExitReason;
 import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.execution.trade.TradeEvent;
+import ai.tradepilot.execution.trade.TradeEventType;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.journal.execution.ExecutionSource;
 import ai.tradepilot.journal.funnel.FunnelSource;
@@ -149,6 +152,38 @@ class SeparateAccountsIT {
     assertThat(trades.recent(user, ExchangeVenue.TESTNET, TimeRange.ANY, 50))
         .extracting(ManagedTrade::id)
         .containsExactlyInAnyOrder(demo, real);
+  }
+
+  /** ADR-0154: only this account's results are checked, and a corrected one keeps its old value. */
+  @Test
+  void aCorrectedResultKeepsItsDayAndTheOldValueAndIsNotCheckedAgain() {
+    UUID user = user();
+    long demo = trade(user, 9951, ExchangeVenue.TESTNET, "5", 3);
+    trade(user, 9952, ExchangeVenue.LIVE, "-2", 2);
+    Instant now = Instant.now();
+
+    ManagedTrade found =
+        trades.closedUncorrected(user, ExchangeVenue.TESTNET, now).stream()
+            .reduce((a, b) -> null)
+            .orElseThrow();
+    assertThat(found.id()).isEqualTo(demo);
+    trades.updateWithEvent(
+        found.corrected(
+            found.entryPrice(),
+            new BigDecimal("0.1"),
+            new BigDecimal("-3"),
+            ExitReason.STOP_LOSS,
+            "Result corrected",
+            now),
+        TradeEventType.RESULT_CORRECTED,
+        "Before: 5",
+        now);
+
+    ManagedTrade after = trades.find(demo).orElseThrow();
+    assertThat(after.pnl()).isEqualByComparingTo("-3");
+    assertThat(after.closedAt()).isEqualTo(found.closedAt());
+    assertThat(trades.events(demo)).last().extracting(TradeEvent::detail).isEqualTo("Before: 5");
+    assertThat(trades.closedUncorrected(user, ExchangeVenue.TESTNET, now)).isEmpty();
   }
 
   /** The stop-out reader while one Delta account is in use. */
