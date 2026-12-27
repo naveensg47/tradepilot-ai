@@ -2950,6 +2950,55 @@
               "raw": "{\n  \"enabled\": false\n}"
             }
           }
+        },
+        {
+          "name": "Sideways trial",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/range-trial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "range-trial"
+              ]
+            },
+            "description": "The switch, the trial's own results and what the newest check of each market found."
+          }
+        },
+        {
+          "name": "Switch the sideways trial",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/range-trial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "range-trial"
+              ]
+            },
+            "description": "false parks it; a running trade keeps its stop, target and time limit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}"
+            }
+          }
         }
       ]
     },

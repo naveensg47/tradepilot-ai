@@ -77,7 +77,10 @@ public interface TradeLedger {
   int entriesSince(UUID userId, Instant since);
 
   /**
-   * The newest closed trades, newest first.
+   * The newest closed trades, newest first, for the losing streak and the size after a loss. The
+   * sideways trial's trades are left out (ADR-0146): they are the smallest order the exchange
+   * takes, so a loss there must not pause the other strategies, and a win there must not end their
+   * losing streak. In money they count like any other trade ({@link #realizedPnlSince}).
    *
    * @param userId account owner
    * @param limit maximum rows
