@@ -1017,6 +1017,19 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: '15m' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('lists the running trade on the Markets page chart, asking only for running trades', async () => {
+    renderAt('/markets', true)
+    const trade = await screen.findByLabelText('Live trade')
+    expect(within(trade).getByText('Buy')).toBeInTheDocument()
+    expect(within(trade).getByText(/Bitcoin · 4 contracts/)).toBeInTheDocument()
+    expect(within(trade).getByText(/^Entry \(buy\)/)).toBeInTheDocument()
+    // the quote in this test is days old, so no profit or loss is made up from it
+    expect(within(trade).getByText('No live price')).toBeInTheDocument()
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toContain(
+      '/api/v1/autopilot/trades?limit=200&from=2100-01-01T00%3A00%3A00Z',
+    )
+  })
+
   it('opens the charts side by side with one candle size for all of them', async () => {
     renderAt('/markets', true)
     const user = userEvent.setup()

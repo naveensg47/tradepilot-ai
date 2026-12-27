@@ -4,6 +4,7 @@ import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
+import ai.tradepilot.common.domain.OrderFill;
 import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.OrderSide;
 import ai.tradepilot.common.domain.Position;
@@ -22,6 +23,9 @@ import java.util.Optional;
  * signal failures with {@link ExchangeException} subtypes.
  */
 public interface ExchangeGateway {
+
+  /** Error code of a history read that would have returned only a part. */
+  String TOO_MANY_ROWS = "too_many_rows";
 
   /** Returns a short identifier of the venue, for example {@code delta-india}. */
   String exchangeId();
@@ -142,6 +146,30 @@ public interface ExchangeGateway {
    * @return finished orders, at most one page
    */
   List<ExchangeOrder> getOrderHistory(String symbol, Instant since);
+
+  /**
+   * Lists all finished orders of one instrument between two moments, for checking a trade that is
+   * long over (ADR-0154). Unlike {@link #getOrderHistory(String, Instant)} it never returns a part
+   * of them.
+   *
+   * @param symbol instrument symbol
+   * @param from start of the window
+   * @param to end of the window
+   * @return every finished order in the window
+   * @throws ExchangeException with code {@link #TOO_MANY_ROWS} when they may not fit on one page
+   */
+  List<ExchangeOrder> getOrderHistory(String symbol, Instant from, Instant to);
+
+  /**
+   * Lists all fills of one instrument between two moments (ADR-0154).
+   *
+   * @param symbol instrument symbol
+   * @param from start of the window
+   * @param to end of the window
+   * @return every fill in the window
+   * @throws ExchangeException with code {@link #TOO_MANY_ROWS} when they may not fit on one page
+   */
+  List<OrderFill> getFills(String symbol, Instant from, Instant to);
 
   /**
    * Total wallet balance of one asset, including margin in use (Phase 2c: the equity that real

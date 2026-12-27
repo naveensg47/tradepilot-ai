@@ -23,6 +23,8 @@ public enum TradeEventType {
   CANCELLED,
   /** The position closed. */
   CLOSED,
+  /** The recorded result was wrong and now follows Delta's fills; the text keeps the old one. */
+  RESULT_CORRECTED,
   /** Target 1 reached: part of the position was taken off. */
   PARTIAL_EXIT,
   /** The trade manager moved the stop-loss on the exchange. */

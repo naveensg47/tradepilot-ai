@@ -10,7 +10,7 @@ date: "Version 1.3 · 27 December 2026"
 | Field | Value |
 |---|---|
 | Document | UI sitemap, navigation flows and page wireframes |
-| Version | 1.3 (pages as built on 27 December 2026, up to ADR-0153) |
+| Version | 1.3 (pages as built on 27 December 2026, up to ADR-0160) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation), ADR-0014 (autonomous trading), ADR-0015 (regime, tilt, debrief, shadow mode) and ADR-0020 (checklist score, latency watchdog, panic button, sleep mode, what-if report) in `docs/adr/` |

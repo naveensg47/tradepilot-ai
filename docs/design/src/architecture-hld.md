@@ -10,7 +10,7 @@ date: "Version 1.3 · 27 December 2026"
 | Field | Value |
 |---|---|
 | Document | Architecture and High-Level Design (HLD) |
-| Version | 1.3 (as built on 27 December 2026, up to ADR-0153 and migration V79) |
+| Version | 1.3 (as built on 27 December 2026, up to ADR-0160 and migration V80) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Technical Design (low-level design): `TradePilot-Technical-Design.docx`; UI sitemap and wireframes: `TradePilot-UI-Sitemap-Wireframes.docx`; Business Requirements (BRD) and original Technical Design Document (TDD) v1.0 in the project workspace; decisions in `docs/adr/` |
@@ -556,6 +556,7 @@ Going live starts at a quarter of the normal risk per trade for the first two we
 | 0150 | "Passed every check" also needs a result that the best of all combinations tried would rarely reach by luck |
 | 0152 | Telegram heads-up when the price comes near a waiting trade, at most one an hour and 6 a day per market |
 | 0153 | Testnet and real results are kept apart everywhere; one account at a time |
+| 0154 | Closed trades are checked once more against Delta's fills; only a proven result replaces a wrong one, and the old one is kept |
 
 Each ADR in `docs/adr/` records the context, the alternatives and the consequences.
 

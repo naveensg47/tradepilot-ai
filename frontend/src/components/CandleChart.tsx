@@ -31,6 +31,13 @@ import {
 import { formatWhen, formatNumber, tickDecimals } from '../lib/format'
 import type { ChartPlan } from '../lib/aiPlan'
 import type { ChartSync, SyncedChart } from '../lib/chartSync'
+import {
+  liveResultText,
+  liveResultTone,
+  liveTradeName,
+  type LiveTradeResult,
+} from '../lib/liveTrade'
+import { OffViewLevelsPrimitive } from './offViewLevels'
 import { PLAN_BARS, PlanPathsPrimitive } from './planPaths'
 import { PlanZonesPrimitive } from './planZones'
 
@@ -49,6 +56,11 @@ export interface CandleChartProps {
   zone?: PlanZone | null
   /** The AI's plan, drawn right of the newest candle (ADR-0124). */
   plan?: ChartPlan | null
+  /**
+   * The running trades, named in the corner with their profit or loss now (ADR-0159). Their lines
+   * come in `levels`; any of those out of view are named at the bottom left.
+   */
+  trades?: readonly LiveTradeResult[]
   /** Changing this (for example symbol + timeframe) re-fits the view to the data. */
   resetKey: string
   /** CSS height class of the chart area. */
@@ -134,6 +146,7 @@ export function CandleChart({
   levels = [],
   zone = null,
   plan = null,
+  trades = [],
   resetKey,
   heightClass = 'h-[clamp(26rem,62vh,44rem)]',
   title,
@@ -158,6 +171,7 @@ export function CandleChart({
   const levelRefs = useRef<IPriceLine[]>([])
   const zonesRef = useRef<PlanZonesPrimitive | null>(null)
   const pathsRef = useRef<PlanPathsPrimitive | null>(null)
+  const offViewRef = useRef<OffViewLevelsPrimitive | null>(null)
   const planRef = useRef<ChartPlan | null>(plan)
   const drawnRef = useRef<readonly Bar[]>([])
   const pendingFitRef = useRef(true)
@@ -167,6 +181,7 @@ export function CandleChart({
 
   const labelled = levels.length > 0
   const planned = plan !== null
+  const running = trades.length > 0
 
   // Create the chart once: candles in pane 0, volume in pane 1, one line per EMA period.
   useEffect(() => {
@@ -237,6 +252,9 @@ export function CandleChart({
     const paths = new PlanPathsPrimitive()
     candlesRef.current.attachPrimitive(paths)
     pathsRef.current = paths
+    const offView = new OffViewLevelsPrimitive()
+    candlesRef.current.attachPrimitive(offView)
+    offViewRef.current = offView
     chartRef.current = chart
 
     // Hover: the candle under the pointer for the legend, and a line near the pointer for its note.
@@ -294,6 +312,7 @@ export function CandleChart({
       markersRef.current = null
       zonesRef.current = null
       pathsRef.current = null
+      offViewRef.current = null
       emaSeries.clear()
       levelRefs.current = []
       drawnRef.current = []
@@ -430,6 +449,11 @@ export function CandleChart({
     )
   }, [levels])
 
+  // Lines of the running trades that are out of view are named at the bottom left.
+  useEffect(() => {
+    offViewRef.current?.setLevels(running ? levels.filter((l) => TRADE_LINES.has(l.kind)) : [])
+  }, [levels, running])
+
   // The shaded plan, drawn by a chart plug-in under the candles.
   useEffect(() => {
     zonesRef.current?.setZone(zone)
@@ -485,7 +509,13 @@ export function CandleChart({
           className={`h-full w-full ${onPickPrice ? 'cursor-crosshair' : ''}`}
           data-testid="candle-chart"
         />
-        <OhlcLegend title={title} bar={shown} decimals={decimals} marker={hover?.marker ?? null} />
+        <OhlcLegend
+          title={title}
+          bar={shown}
+          decimals={decimals}
+          marker={hover?.marker ?? null}
+          trades={trades}
+        />
         {hover?.line && <LineNote hovered={hover.line} />}
       </div>
     </>
@@ -605,18 +635,21 @@ interface OhlcValues {
 
 /**
  * TradingView-style legend at the top left: name, then O H L C and the change of the candle under
- * the pointer, green when it closed up and red when down.
+ * the pointer, green when it closed up and red when down. Under it, the running trades with their
+ * profit or loss now.
  */
 function OhlcLegend({
   title,
   bar,
   decimals,
   marker,
+  trades,
 }: {
   title?: string
   bar: OhlcValues | null
   decimals: number
   marker: string | null
+  trades: readonly LiveTradeResult[]
 }) {
   const up = bar ? bar.close >= bar.open : true
   const change = bar ? bar.close - bar.open : 0
@@ -652,6 +685,17 @@ function OhlcLegend({
           </>
         )}
       </div>
+      {trades.map(({ trade, pnl }) => (
+        <div
+          key={trade.id}
+          className="w-fit rounded bg-slate-900/85 px-1.5 py-0.5 font-semibold tabular-nums"
+        >
+          <span className={trade.direction === 'SHORT' ? 'text-rose-300' : 'text-emerald-300'}>
+            {liveTradeName(trade, trades.length > 1)}
+          </span>{' '}
+          <span className={liveResultTone(pnl)}>{liveResultText(trade, pnl)}</span>
+        </div>
+      ))}
       {marker && <div className="text-amber-200">{marker}</div>}
     </div>
   )

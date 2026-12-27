@@ -56,3 +56,16 @@ No trading rule is loosened; each fix removes a way a trade the AI already chose
 - The lag guard reacts later (2.5 s instead of 1 s) to a slow feed.
 - Watch in the log: "Ready trade #… FIRED", "Using the balance read at …", "margin held by open
   trades", "kept for the … market open(s) still ahead".
+
+## Amendment 1 (2026-12-27): the day opens again too
+
+Point 5 gave the trade back, but the day stayed closed. When the last trade of the day was only an
+entry waiting for its price, the app wrote "All 4 trades for today are used" and kept the day locked
+until midnight, even after that entry ended without filling. A run against a stand-in for Delta showed
+it with an order that never reached the exchange.
+
+- **A day locked for its trades follows the count.** When an entry ends without filling, the next trade
+  may use its place. There are never more real trades than the limit.
+- **A reached loss limit and a protected good day still hold until midnight**, whatever happens later.
+  The loss limit now also looks at the lowest point of the day, so it holds when it was reached while
+  the day was already locked for its trades.

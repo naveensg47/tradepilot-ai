@@ -14,6 +14,7 @@ import { CloseTraceSection } from '../components/CloseTraceSection'
 import { ExecutionQualitySection } from '../components/ExecutionQualitySection'
 import { MapReplaySection } from '../components/MapReplaySection'
 import { OpportunityFunnelSection } from '../components/OpportunityFunnelSection'
+import { ResultCurve } from '../components/ResultCurve'
 import { WhatIfSection } from '../components/WhatIfSection'
 import { useAccountChoice } from '../hooks/useAccountChoice'
 import { formatSignedUsd, moneyTone } from '../lib/money'
@@ -24,8 +25,6 @@ import {
   provenanceLine,
   sideLabel,
   sampleWarning,
-  periodDrawdown,
-  equityPath,
   headline,
   profitFactorLabel,
   streakLabel,
@@ -180,7 +179,9 @@ function Performance({ report }: { report: PerformanceReport }) {
         />
       </section>
       <FeeWaterfall report={report} />
-      {report.equityCurve.length > 1 && <EquityCurve report={report} />}
+      {report.equityCurve.length > 1 && (
+        <ResultCurve points={report.equityCurve} up={report.netPnl >= 0} />
+      )}
       {report.bySymbol.length > 0 && <BySymbol report={report} />}
       {report.trades > 0 && report.bySide && (
         <GroupTable
@@ -262,82 +263,6 @@ function Tile({
       <p className={`mt-1 text-xl font-semibold ${tone}`}>{value}</p>
       <p className="mt-1 text-xs text-slate-500">{note}</p>
     </div>
-  )
-}
-
-/** The running result, trade by trade. */
-function EquityCurve({ report }: { report: PerformanceReport }) {
-  const width = 800
-  const height = 160
-  const [drawdown, setDrawdown] = useState(false)
-  const [selected, setSelected] = useState<number | null>(null)
-  const points = drawdown ? periodDrawdown(report.equityCurve) : report.equityCurve
-  const last = points.length - 1
-  const index = Math.min(selected ?? last, last)
-  const point = points[index]
-  const x = (width * (index + 1)) / points.length
-  const { path, zeroY } = equityPath(points, width, height)
-  const up = !drawdown && report.netPnl >= 0
-  const caption =
-    index === -1
-      ? 'Period open · $0.00'
-      : 'Trade #' +
-        point.tradeId +
-        ' · ' +
-        new Date(point.at).toLocaleString() +
-        ' · ' +
-        formatSignedUsd(point.cumulativePnl)
-  return (
-    <section aria-label="Running result" className="surface curve-panel">
-      <div className="workspace-title">
-        <h2>Running result, trade by trade</h2>
-        <div className="segments">
-          <button aria-pressed={!drawdown} onClick={() => setDrawdown(false)}>
-            Net P&amp;L
-          </button>
-          <button aria-pressed={drawdown} onClick={() => setDrawdown(true)}>
-            Drawdown
-          </button>
-        </div>
-      </div>
-      <p className="text-xs text-slate-400">
-        {drawdown
-          ? 'Below the highest cumulative result in this period, starting at $0.'
-          : 'Cumulative result after fees.'}
-      </p>
-      <output>{caption}</output>
-      <svg
-        aria-hidden
-        viewBox={`0 0 ${width} ${height}`}
-        className="h-40 w-full"
-        preserveAspectRatio="none"
-        onPointerMove={(e) => {
-          const box = e.currentTarget.getBoundingClientRect()
-          setSelected(
-            Math.max(-1, Math.round(((e.clientX - box.left) / box.width) * points.length) - 1),
-          )
-        }}
-      >
-        <line x1={x} x2={x} y1={0} y2={height} stroke="#aabaff" />
-        <line x1={0} x2={width} y1={zeroY} y2={zeroY} stroke="#475569" strokeDasharray="4 4" />
-        <path
-          d={path}
-          fill="none"
-          stroke={up ? '#34d399' : '#fb7185'}
-          strokeWidth={2}
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      <input
-        type="range"
-        aria-label="Inspect closed trade"
-        aria-valuetext={caption}
-        min={-1}
-        max={last}
-        value={index}
-        onChange={(e) => setSelected(Number(e.target.value))}
-      />
-    </section>
   )
 }
 

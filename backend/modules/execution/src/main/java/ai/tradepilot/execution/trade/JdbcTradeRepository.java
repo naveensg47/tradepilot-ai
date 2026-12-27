@@ -201,6 +201,22 @@ public class JdbcTradeRepository implements TradeRepository {
 
   /** {@inheritDoc} */
   @Override
+  public List<ManagedTrade> closedUncorrected(
+      UUID userId, ExchangeVenue venue, Instant closedBefore) {
+    return jdbc.sql(
+            "SELECT * FROM trade t WHERE user_id = :user AND venue = :venue AND status = 'CLOSED'"
+                + " AND closed_at < :before AND NOT EXISTS (SELECT 1 FROM trade_event e"
+                + " WHERE e.trade_id = t.id AND e.event_type = 'RESULT_CORRECTED')"
+                + " ORDER BY closed_at DESC, id DESC")
+        .param("user", userId)
+        .param("venue", venue.name())
+        .param("before", utc(closedBefore))
+        .query(JdbcTradeRepository::map)
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
   public List<ManagedTrade> recent(UUID userId, ExchangeVenue venue, TimeRange range, int limit) {
     List<String> finished = new ArrayList<>();
     Map<String, Object> params = new HashMap<>(Map.of("user", userId, "limit", limit));

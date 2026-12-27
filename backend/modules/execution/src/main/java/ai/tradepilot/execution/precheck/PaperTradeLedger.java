@@ -93,6 +93,21 @@ public class PaperTradeLedger implements TradeLedger {
         .single();
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public BigDecimal lowestRealizedPnlSince(UUID userId, Instant since) {
+    return jdbc.sql(
+            "SELECT LEAST(COALESCE(MIN(running), 0), 0) FROM (SELECT SUM("
+                + PNL
+                + ") OVER (ORDER BY s.closed_at, c.id) AS running"
+                + CLOSED
+                + " AND s.closed_at >= :since) t")
+        .param("user", userId)
+        .param("since", utc(since))
+        .query(BigDecimal.class)
+        .single();
+  }
+
   /** {@inheritDoc} Closed paper trades in close order (ADR-0110). */
   @Override
   public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {

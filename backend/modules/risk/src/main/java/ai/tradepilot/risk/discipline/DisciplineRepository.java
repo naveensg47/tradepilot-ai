@@ -140,9 +140,10 @@ public interface DisciplineRepository {
    * @param userId account owner
    * @param state state entered
    * @param since lower bound
+   * @param exceptWhy changes whose explanation ends with this text do not count
    * @return {@code true} if such an event exists
    */
-  boolean enteredStateSince(UUID userId, DisciplineState state, Instant since);
+  boolean enteredStateSince(UUID userId, DisciplineState state, Instant since, String exceptWhy);
 
   /**
    * Tells whether an account logged an event of one type since {@code since} (ADR-0072).

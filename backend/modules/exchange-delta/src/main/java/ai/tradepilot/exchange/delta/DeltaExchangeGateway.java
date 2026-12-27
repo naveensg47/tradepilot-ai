@@ -4,6 +4,7 @@ import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
+import ai.tradepilot.common.domain.OrderFill;
 import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.OrderSide;
 import ai.tradepilot.common.domain.Position;
@@ -16,6 +17,7 @@ import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.exchange.delta.dto.DeltaCancelOrderBody;
 import ai.tradepilot.exchange.delta.dto.DeltaCandleDto;
 import ai.tradepilot.exchange.delta.dto.DeltaEditStopBody;
+import ai.tradepilot.exchange.delta.dto.DeltaFillDto;
 import ai.tradepilot.exchange.delta.dto.DeltaLeverageBody;
 import ai.tradepilot.exchange.delta.dto.DeltaOrderDto;
 import ai.tradepilot.exchange.delta.dto.DeltaPositionDto;
@@ -373,6 +375,46 @@ public class DeltaExchangeGateway implements ExchangeGateway {
             .stream().map(DeltaMapper::toOrder).toList();
     log.debug("{} finished {} order(s) since {}", orders.size(), symbol, since);
     return orders;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>The same call as the open-ended history, with an {@code end_time}.
+   */
+  @Override
+  public List<ExchangeOrder> getOrderHistory(String symbol, Instant from, Instant to) {
+    return window("/v2/orders/history", symbol, from, to, DeltaOrderDto.class).stream()
+        .map(DeltaMapper::toOrder)
+        .toList();
+  }
+
+  /** {@inheritDoc} Signed {@code GET /v2/fills}. */
+  @Override
+  public List<OrderFill> getFills(String symbol, Instant from, Instant to) {
+    return window("/v2/fills", symbol, from, to, DeltaFillDto.class).stream()
+        .map(DeltaMapper::toFill)
+        .toList();
+  }
+
+  /**
+   * Reads one page of an account history between two moments and refuses a full page, because rows
+   * may be missing from it.
+   */
+  private <T> List<T> window(String path, String symbol, Instant from, Instant to, Class<T> type) {
+    Map<String, String> query = new LinkedHashMap<>();
+    query.put("product_ids", Long.toString(getInstrument(symbol).exchangeId()));
+    query.put("start_time", Long.toString(from.getEpochSecond() * 1_000_000L));
+    query.put("end_time", Long.toString(to.getEpochSecond() * 1_000_000L));
+    query.put("page_size", Integer.toString(HISTORY_PAGE_SIZE));
+    List<T> page = client.get(path, query, true, client.listOf(type));
+    List<T> rows = page == null ? List.of() : page;
+    log.debug("{} row(s) from {} for {} between {} and {}", rows.size(), path, symbol, from, to);
+    if (rows.size() >= HISTORY_PAGE_SIZE) {
+      throw new ExchangeException(
+          "Delta has more rows for this time than fit on one page", TOO_MANY_ROWS, false, null);
+    }
+    return rows;
   }
 
   /** {@inheritDoc} Signed {@code GET /v2/wallet/balances}, picking the asset's row. */

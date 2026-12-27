@@ -444,7 +444,7 @@ public class TradeReconciler {
           trade.id(),
           exitPrice);
     }
-    reason = managedReason(trade, reason);
+    reason = managedReason(plans.find(trade.id()), reason);
     BigDecimal value =
         trade.contractValue() != null
             ? trade.contractValue()
@@ -510,9 +510,12 @@ public class TradeReconciler {
   /**
    * Refines the reason with the trade manager's state: a close it sent carries its own reason, and
    * a stop-loss fill after it moved the stop was a break-even or trailing stop.
+   *
+   * @param m the trade manager's state of the trade, if it has one
+   * @param fromFills the reason the exit order itself gives
+   * @return the reason to record
    */
-  private ExitReason managedReason(ManagedTrade trade, ExitReason fromFills) {
-    Optional<TradeManagement> m = plans.find(trade.id());
+  static ExitReason managedReason(Optional<TradeManagement> m, ExitReason fromFills) {
     if (m.isEmpty()) {
       return fromFills;
     }
@@ -530,7 +533,7 @@ public class TradeReconciler {
   }
 
   /** Works out what an exit order was. */
-  private static ExitReason reasonOf(ExchangeOrder o) {
+  static ExitReason reasonOf(ExchangeOrder o) {
     if (o.stopKind() == StopKind.STOP_LOSS) {
       return ExitReason.STOP_LOSS;
     }
@@ -634,7 +637,7 @@ public class TradeReconciler {
   }
 
   /** Formats an amount as dollars with a sign, for example {@code -$12.34}. */
-  private static String money(BigDecimal amount) {
+  static String money(BigDecimal amount) {
     BigDecimal v = amount.setScale(2, RoundingMode.HALF_UP);
     return (v.signum() < 0 ? "-$" : "$") + v.abs().toPlainString();
   }

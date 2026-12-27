@@ -10,6 +10,7 @@ import ai.tradepilot.execution.precheck.PaperTradeLedger;
 import ai.tradepilot.risk.discipline.DisciplineEvent;
 import ai.tradepilot.risk.discipline.DisciplineEventType;
 import ai.tradepilot.risk.discipline.DisciplineRepository;
+import ai.tradepilot.risk.discipline.DisciplineState;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -62,6 +63,42 @@ class GoodDayPersistenceIT {
     // The paper ledger's query runs too (no paper trades here, so zero).
     assertThat(paper.peakRealizedPnlSince(user, since)).isEqualByComparingTo("0");
     jdbc.update("UPDATE refresh_token SET revoked_at = now() WHERE user_id = ?", user);
+  }
+
+  /** ADR-0053 am. 1: a reached loss limit stays known, a day locked for its trades does not. */
+  @Test
+  void theLowestPointAndTheReasonOfALockAreRead() throws Exception {
+    UUID user = me(signUp("day-low@example.com"));
+    Instant since = Instant.now().minus(3, ChronoUnit.HOURS);
+    closedTrade(user, 9711, "-120", 150);
+    closedTrade(user, 9712, "300", 100);
+
+    assertThat(exchange.lowestRealizedPnlSince(user, since)).isEqualByComparingTo("-120");
+    assertThat(paper.lowestRealizedPnlSince(user, since)).isEqualByComparingTo("0");
+
+    String tradesUsed = "trades for today are used.";
+    lock(user, "All 4 " + tradesUsed);
+    assertThat(locked(user, since, tradesUsed)).isFalse();
+    lock(user, "Today's loss reached your limit.");
+    assertThat(locked(user, since, tradesUsed)).isTrue();
+    jdbc.update("UPDATE refresh_token SET revoked_at = now() WHERE user_id = ?", user);
+  }
+
+  /** Writes a change to "locked for the day" with its explanation. */
+  private void lock(UUID user, String why) {
+    repository.append(
+        new DisciplineEvent(
+            null,
+            user,
+            DisciplineEventType.STATE_CHANGED,
+            DisciplineState.LOCKED_FOR_DAY.name(),
+            why,
+            Instant.now()));
+  }
+
+  /** Whether the day was locked for a reason that does not end with the given text. */
+  private boolean locked(UUID user, Instant since, String except) {
+    return repository.enteredStateSince(user, DisciplineState.LOCKED_FOR_DAY, since, except);
   }
 
   @Test

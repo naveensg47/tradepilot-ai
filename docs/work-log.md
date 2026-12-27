@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0158 (0154 may be held by other open work; 0156 was not used; 0151 was set aside and not used; it stays unused) |
-| Flyway migration | V80 |
+| ADR | 0161 (0151, 0156 and 0158 were not used; they stay unused) |
+| Flyway migration | V81 |
 
-_Checked on 2026-12-27: ADRs up to 0153 and migration V79 are in use. Keep one row per item: change
+_Checked on 2026-12-27: ADRs up to 0160 and migration V80 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -36,13 +36,17 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude, 2026-12-27: a stop-loss missing on Delta is put back (ADR-0155, no migration), open (PR #296).
-- Claude: Telegram message when a new strategy's trial ends or goes on (ADR-0157, no migration), open (PR #294)
+(nothing open)
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-27 | Claude | Correct wrong trade results from Delta's own fills (ADR-0154); give the day's last trade back when its entry never fills (ADR-0053 am. 1) | #297 |
+| 2026-12-27 | Claude | "My own trades": analysis of Delta's history files (ADR-0160, V80) | #298 |
+| 2026-12-27 | Claude | Running trades on every main chart (ADR-0159) | #295 |
+| 2026-12-27 | Claude | A stop-loss missing on Delta is put back (ADR-0155) | #296 |
+| 2026-12-27 | Claude | Telegram message when a new strategy's trial ends or goes on (ADR-0157) | #294 |
 | 2026-12-27 | Claude | The right result when a trade closes; whole app run through a market reopening; design documents and this log brought up to date | #293 |
 | 2026-12-27 | Claude | A strategy passes only when it beats luck, counted over every try (ADR-0150) | #292 |
 | 2026-12-27 | Claude | Testnet and real results apart (ADR-0153) | #291 |
