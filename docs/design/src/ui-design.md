@@ -61,7 +61,7 @@ This table is the current menu, in its order. The page inventory below it is the
 | Strategies | `/strategies` | One tab each for Scalp, Intraday and Swing: the strategy in use per market, its trial, its own trade record, found strategies and how earlier picks did afterwards (ADR-0136, ADR-0139, ADR-0147, ADR-0148); "Test the AI" (ADR-0137) |
 | Reports | `/reports` | Results after fees, go-live check, what-if report |
 | Replay a day | `/replay` | Any past day on the chart (ADR-0066) |
-| Settings | `/settings/*` | Discipline with trading moods, Signals, Alerts, Sleep, Quiet markets, Delta account, Security |
+| Settings | `/settings/*` | Discipline with trading moods and the standard value next to each limit (ADR-0163), Signals, Alerts, Sleep, Quiet markets, Delta account, Security |
 | Panic button | `/panic` | Close everything from the phone (ADR-0051) |
 
 Reports, Trades and Strategies have a Testnet / Real money choice, which starts on the account in use (ADR-0153).

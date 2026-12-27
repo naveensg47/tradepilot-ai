@@ -209,6 +209,8 @@ export interface DisciplineSettingRow {
   offAtZero?: boolean
   /** Only whole numbers are allowed (counts and minutes). Absent on older servers. */
   whole?: boolean
+  /** The app's own value, to compare the trader's choice with (ADR-0163). Absent on older servers. */
+  standard?: string
 }
 
 /** GET/PUT /api/v1/discipline. */

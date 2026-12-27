@@ -61,7 +61,8 @@ class DisciplineFlowIT {
         .andExpect(status().isAccepted())
         .andExpect(jsonPath("$.settings[1].value").value("4"))
         .andExpect(jsonPath("$.settings[1].pendingValue").value("6"))
-        .andExpect(jsonPath("$.settings[1].whole").value(true));
+        .andExpect(jsonPath("$.settings[1].whole").value(true))
+        .andExpect(jsonPath("$.settings[1].standard").value("4"));
     // R04: tightening another limit keeps the waiting change; a fractional count is refused.
     mvc.perform(
             put("/api/v1/discipline")

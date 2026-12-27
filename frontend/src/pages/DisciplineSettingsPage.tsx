@@ -9,9 +9,13 @@ import {
   fetchDisciplineSettings,
   updateDisciplineSettings,
 } from '../api/autopilotApi'
-import type { CalendarEvent, DisciplineSettingsResponse } from '../api/autopilotTypes'
+import type {
+  CalendarEvent,
+  DisciplineSettingRow,
+  DisciplineSettingsResponse,
+} from '../api/autopilotTypes'
 import { ApiError } from '../api/http'
-import { MOOD_KEY } from '../api/moodApi'
+import { fetchTradingMoods, MOOD_KEY } from '../api/moodApi'
 import { SettingsTabs } from '../components/SettingsTabs'
 import { TradingMoodPicker } from '../components/TradingMoodPicker'
 import { useNow } from '../hooks/useNow'
@@ -21,6 +25,9 @@ import {
   configuredValues,
   formatClock,
   hasEdits,
+  looseLimits,
+  looseLimitsTitle,
+  looseness,
   rowChange,
   settingsVersion,
 } from '../lib/discipline'
@@ -44,9 +51,9 @@ const LABELS: Readonly<Record<string, string>> = {
 
 /** Help lines that say more than the allowed range. */
 const HINTS: Readonly<Record<string, string>> = {
-  goodDayPct: '0 to 50; 0 turns it off. Counts profit already banked today.',
+  goodDayPct: '0 turns it off. Counts profit already banked today.',
   goodDayStop: 'Half size keeps trading but risks less; stop waits for midnight.',
-  drawdownBrakePct: '0 to 50; 0 turns it off. Trades risk half until half of the fall is won back.',
+  drawdownBrakePct: '0 turns it off. Trades risk half until half of the fall is won back.',
 }
 const EVENTS_KEY = ['discipline', 'events'] as const
 
@@ -76,6 +83,20 @@ export function DisciplineSettingsPage() {
       <NewsCalendar />
     </div>
   )
+}
+
+/**
+ * The small line under a limit's name: its standard value, the range and any extra help.
+ *
+ * @param row the limit as the server sent it
+ */
+function helpText(row: DisciplineSettingRow): string {
+  if (CHOICES[row.key]) {
+    return HINTS[row.key] ?? ''
+  }
+  const range = `${row.min} to ${row.max}`
+  const values = row.standard ? `Standard ${row.standard} · you can set ${range}` : range
+  return HINTS[row.key] ? `${values}. ${HINTS[row.key]}` : values
 }
 
 /** Error text from a failed call: the server's explanation when it gave one. */
@@ -153,6 +174,10 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
     },
   })
 
+  // The server never risks more than its own cap, whatever the limit says (ADR-0127, ADR-0132).
+  const risk = useQuery({ queryKey: MOOD_KEY, queryFn: fetchTradingMoods }).data?.risk
+  const riskCap = risk && Number(risk.limit) > Number(risk.bestSetup) ? risk.bestSetup : null
+
   const effects = data.settings.map((r) => ({
     row: r,
     effect: rowChange(r, inputs[r.key] ?? configuredValue(r)),
@@ -191,14 +216,18 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
           {invalid && '· Fix invalid values before saving'}
         </div>
       )}
+      <LooseLimitsNote rows={data.settings} />
       <div className="divide-y divide-slate-800 rounded-xl border border-slate-800">
         {effects.map(({ row, effect }) => (
           <div key={row.key} className="flex flex-wrap items-center gap-3 p-3">
             <label htmlFor={row.key} className="min-w-56 flex-1 text-sm text-slate-200">
               {LABELS[row.key] ?? row.label}
-              <span className="block text-xs text-slate-500">
-                {HINTS[row.key] ?? `${row.min} to ${row.max}`}
-              </span>
+              <span className="block text-xs text-slate-500">{helpText(row)}</span>
+              {row.key === 'riskPct' && riskCap && (
+                <span className="block text-xs text-amber-200">
+                  Above {riskCap} changes little: no trade risks more than {riskCap}% today.
+                </span>
+              )}
             </label>
             {CHOICES[row.key] ? (
               <select
@@ -222,7 +251,8 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
                 className="w-24 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-right text-sm"
               />
             )}
-            <span className="w-56 text-xs">
+            <span className="flex w-56 flex-col gap-1.5 text-xs max-sm:empty:hidden">
+              <LooseMark row={row} value={inputs[row.key] ?? configuredValue(row)} />
               {effect === 'now' && (
                 <span className="text-emerald-300">
                   Stricter than {shown(row.key, row.value)}: applies now
@@ -263,6 +293,47 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
         )}
       </div>
     </form>
+  )
+}
+
+/**
+ * Says once that some limits in force are much looser than the app's standard (ADR-0163). It is a
+ * reminder, not a barrier: nothing is blocked and nothing has to be confirmed.
+ */
+function LooseLimitsNote({ rows }: { rows: readonly DisciplineSettingRow[] }) {
+  const loose = looseLimits(rows)
+  if (loose.length === 0) {
+    return null
+  }
+  const dailyLoss = loose.find((r) => r.key === 'dailyLossPct')
+  return (
+    <div
+      role="status"
+      aria-label="Loose limits"
+      className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100"
+    >
+      <p className="font-semibold">{looseLimitsTitle(loose.length)}</p>
+      <p className="mt-0.5 text-xs text-amber-200/90">
+        {dailyLoss && `The day stops only after losing ${dailyLoss.value}% of the balance. `}
+        That is your choice, and nothing is blocked; this only keeps it in sight.
+      </p>
+    </div>
+  )
+}
+
+/** The mark next to one limit: how much looser than the standard the typed value is. */
+function LooseMark({ row, value }: { row: DisciplineSettingRow; value: string }) {
+  const loose = looseness(row, value)
+  return (
+    loose && (
+      <span
+        className={`w-fit rounded-full px-2.5 py-1 font-medium ${
+          loose === 'much' ? 'bg-amber-500/15 text-amber-200' : 'bg-slate-800 text-slate-300'
+        }`}
+      >
+        {loose === 'much' ? 'Much looser than standard' : 'A little looser'}
+      </span>
+    )
   )
 }
 
