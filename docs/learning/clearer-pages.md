@@ -38,3 +38,20 @@ screen with an old server still works, and the other way round.
 
 **Try it:** what should `looseness` say for a limit whose standard is 0? Read the test, then the
 code, and decide whether you agree.
+
+## 3. One win rate ([ADR-0164](../adr/0164-one-win-rate.md))
+
+| Step | Where | What to look at |
+|---|---|---|
+| 1 | `frontend/src/lib/money.ts` | `wonShare`, `wonCount`: small, but the only place that divides |
+| 2 | `frontend/src/pages/HomePage.tsx` | The week query: same range and account as Trades |
+| 3 | `PerformanceService.Period` (+ `PerformancePeriodTest`) | Whole days in India instead of hours |
+
+**A number needs its question.** 31% and 50% were both correct. A percentage without "of what, and
+since when" invites a wrong comparison, so the count and the period travel with it.
+
+**Hours or days?** "7 days" as 168 hours moves its start every second; as calendar days it moves at
+midnight. Both are fine, mixing them is not. The test checks the minute where India and UTC are on
+different dates, because that is where such code breaks.
+
+**Try it:** in `PerformancePeriodTest`, change `INDIA` to UTC in the code and see which lines fail.

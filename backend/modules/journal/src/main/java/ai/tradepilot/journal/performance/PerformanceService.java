@@ -2,8 +2,9 @@ package ai.tradepilot.journal.performance;
 
 import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,31 +16,41 @@ public class PerformanceService {
 
   private static final Logger log = LoggerFactory.getLogger(PerformanceService.class);
 
-  /** The report periods the Reports page offers. */
+  /**
+   * The report periods the Reports page offers. A period is a number of whole calendar days in
+   * India, today included, the same days as the date filters of the lists (ADR-0117). It used to be
+   * a rolling number of hours, so "7 days" on Reports and on Trades could count different trades
+   * (ADR-0164).
+   */
   public enum Period {
-    /** Last 7 days. */
-    WEEK(Duration.ofDays(7)),
-    /** Last 30 days. */
-    MONTH(Duration.ofDays(30)),
-    /** Last 90 days. */
-    QUARTER(Duration.ofDays(90)),
+    /** Today and the 6 days before. */
+    WEEK(7),
+    /** Today and the 29 days before. */
+    MONTH(30),
+    /** Today and the 89 days before. */
+    QUARTER(90),
     /** Since the first trade. */
     ALL(null);
 
-    private final Duration length;
+    /** The trader's calendar day, as in the date filters and the day replay. */
+    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
-    Period(Duration length) {
-      this.length = length;
+    private final Integer days;
+
+    Period(Integer days) {
+      this.days = days;
     }
 
     /**
      * Returns the start of the period ending at {@code now}, or null for all time.
      *
      * @param now the end of the period
-     * @return the start, or {@code null}
+     * @return midnight in India at the start of its first day, or {@code null}
      */
     public Instant since(Instant now) {
-      return length == null ? null : now.minus(length);
+      return days == null
+          ? null
+          : LocalDate.ofInstant(now, INDIA).minusDays(days - 1L).atStartOfDay(INDIA).toInstant();
     }
   }
 

@@ -1,7 +1,4 @@
 import type { ExchangeAccount } from '../api/autopilotTypes'
-import type { ScoreLine } from '../api/insightsTypes'
-import { assetName } from './decisions'
-import { signedPoints } from './scorecard'
 
 /**
  * The open trades' live result (U02): the sum of the trades with a live price, and how many were
@@ -37,18 +34,4 @@ export function balanceView(
     return { value: null, hint: account.error ? `Unknown: ${account.error}` : 'Unknown' }
   }
   return { value: n, hint: account.testnet ? 'Delta testnet (test money)' : 'Delta' }
-}
-
-/**
- * The AI's points per market (U02, U08): gold and Bitcoin points are never added together,
- * because a point of gold and a point of Bitcoin are different sizes.
- *
- * @param lines the scorecard lines, the ALL line included or not
- * @returns for example "Gold +12.5 pts · Bitcoin −300 pts"
- */
-export function pointsByMarket(lines: ScoreLine[]): string {
-  return lines
-    .filter((l) => l.symbol !== 'ALL' && l.calls > 0)
-    .map((l) => `${assetName(l.symbol)} ${signedPoints(l.netPoints)}`)
-    .join(' · ')
 }

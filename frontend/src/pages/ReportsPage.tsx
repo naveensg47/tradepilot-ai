@@ -17,7 +17,7 @@ import { OpportunityFunnelSection } from '../components/OpportunityFunnelSection
 import { ResultCurve } from '../components/ResultCurve'
 import { WhatIfSection } from '../components/WhatIfSection'
 import { useAccountChoice } from '../hooks/useAccountChoice'
-import { formatSignedUsd, moneyTone } from '../lib/money'
+import { formatSignedUsd, moneyTone, wonCount, wonShare } from '../lib/money'
 import {
   feeWaterfall,
   groupsReconcile,
@@ -30,12 +30,12 @@ import {
   streakLabel,
 } from '../lib/reports'
 
-/** The period tabs. */
-const PERIODS: { value: ReportPeriod; label: string }[] = [
-  { value: 'week', label: '7 days' },
-  { value: 'month', label: '30 days' },
-  { value: 'quarter', label: '90 days' },
-  { value: 'all', label: 'All time' },
+/** The period tabs, and how each reads inside a sentence. */
+const PERIODS: { value: ReportPeriod; label: string; phrase: string }[] = [
+  { value: 'week', label: '7 days', phrase: 'in the last 7 days' },
+  { value: 'month', label: '30 days', phrase: 'in the last 30 days' },
+  { value: 'quarter', label: '90 days', phrase: 'in the last 90 days' },
+  { value: 'all', label: 'All time', phrase: 'since the first trade' },
 ]
 
 /**
@@ -89,7 +89,12 @@ export function ReportsPage() {
       <AccountPicker choice={choice} />
       {report.isPending && <p className="text-slate-400">Loading…</p>}
       {report.error && <p className="text-rose-300">Could not load the report.</p>}
-      {report.data && <Performance report={report.data} />}
+      {report.data && (
+        <Performance
+          report={report.data}
+          period={PERIODS.find((p) => p.value === period)!.phrase}
+        />
+      )}
       {goLive.data && <GoLive readiness={goLive.data} />}
       {choice.ready && <OpportunityFunnelSection period={period} venue={account} />}
       <CloseTraceSection />
@@ -102,13 +107,13 @@ export function ReportsPage() {
 }
 
 /** Headline, number tiles, curve, per-instrument table and discipline record. */
-function Performance({ report }: { report: PerformanceReport }) {
+function Performance({ report, period }: { report: PerformanceReport; period: string }) {
   return (
     <>
       {report.mode === 'PAPER' && (
         <p className="rounded-lg bg-sky-500/10 p-3 text-sm text-sky-200">
           You are in paper mode: these numbers are trades sent to Delta only. Paper results are in
-          Calls and results.
+          The AI's ideas on paper, on the Autopilot page.
         </p>
       )}
       <p className="text-xs text-slate-400" data-testid="report-provenance">
@@ -123,9 +128,9 @@ function Performance({ report }: { report: PerformanceReport }) {
       </p>
       <section aria-label="Key numbers" className="report-grid grid grid-cols-2 md:grid-cols-4">
         <Tile
-          label="Win rate"
-          value={report.winRatePct == null ? '–' : `${report.winRatePct.toFixed(1)}%`}
-          note={`${report.wins} won · ${report.losses} lost`}
+          label="Trades won"
+          value={wonShare({ count: report.trades, wins: report.wins })}
+          note={`${wonCount({ count: report.trades, wins: report.wins })}, ${period}`}
         />
         <Tile
           label="Average per trade"
@@ -279,7 +284,7 @@ function BySymbol({ report }: { report: PerformanceReport }) {
           <tr>
             <th className="py-1 font-normal">Instrument</th>
             <th className="py-1 text-right font-normal">Trades</th>
-            <th className="py-1 text-right font-normal">Win rate</th>
+            <th className="py-1 text-right font-normal">Trades won</th>
             <th className="py-1 text-right font-normal">Average</th>
             <th className="py-1 text-right font-normal">Total</th>
           </tr>
@@ -289,7 +294,7 @@ function BySymbol({ report }: { report: PerformanceReport }) {
             <tr key={s.symbol} className="border-t border-slate-800">
               <td className="py-1.5">{s.symbol}</td>
               <td className="py-1.5 text-right">{s.trades}</td>
-              <td className="py-1.5 text-right">{s.winRatePct.toFixed(1)}%</td>
+              <td className="py-1.5 text-right">{Math.round(s.winRatePct)}%</td>
               <td className={`py-1.5 text-right ${moneyTone(s.expectancy)}`}>
                 {formatSignedUsd(s.expectancy)}
               </td>
@@ -339,7 +344,7 @@ function GroupTable({
           <tr>
             <th className="py-1 font-normal">{column}</th>
             <th className="py-1 text-right font-normal">Trades</th>
-            <th className="py-1 text-right font-normal">Win rate</th>
+            <th className="py-1 text-right font-normal">Trades won</th>
             <th className="py-1 text-right font-normal">Average</th>
             <th className="py-1 text-right font-normal">Total</th>
           </tr>
@@ -350,7 +355,7 @@ function GroupTable({
               <td className="py-1.5">{label(line.key)}</td>
               <td className="py-1.5 text-right">{line.trades}</td>
               <td className="py-1.5 text-right">
-                {line.winRatePct == null ? '–' : `${line.winRatePct.toFixed(1)}%`}
+                {line.winRatePct == null ? '–' : `${Math.round(line.winRatePct)}%`}
               </td>
               <td className={`py-1.5 text-right ${moneyTone(line.expectancy)}`}>
                 {line.expectancy == null ? '–' : formatSignedUsd(line.expectancy)}

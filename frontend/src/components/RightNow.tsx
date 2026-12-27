@@ -60,6 +60,7 @@ export function RightNow({
   status,
   loading,
   trades,
+  together,
   pending,
   plans,
   alerts,
@@ -71,6 +72,8 @@ export function RightNow({
   loading: boolean
   /** Running trades, or null when the list is missing or too old to trust. */
   trades: RunningTrade[] | null
+  /** What several running trades make together at live prices; null with one or none. */
+  together: { usd: number | null; unpriced: number } | null
   /** True while an order has no answer yet. */
   pending: boolean
   /** Waiting ideas, or null when they are missing or too old to trust. */
@@ -103,6 +106,16 @@ export function RightNow({
       </div>
       <div className="grid divide-y divide-slate-800 border-t border-slate-800 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
         <Cell label="Now">
+          {together && together.usd !== null && (
+            <p className="mb-3 text-xs text-slate-400">
+              Together{' '}
+              <span className={`text-sm font-semibold tabular-nums ${moneyTone(together.usd)}`}>
+                {formatSignedUsd(together.usd)}
+              </span>{' '}
+              before fees
+              {together.unpriced > 0 && `; ${together.unpriced} without a live price left out`}
+            </p>
+          )}
           {trades === null ? (
             <p className="text-sm text-slate-400">Open trades not confirmed.</p>
           ) : trades.length === 0 ? (

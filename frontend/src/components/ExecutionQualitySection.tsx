@@ -51,7 +51,7 @@ function ExecutionBody({ report }: { report: ExecutionQualityReport }) {
     return (
       <p className="text-sm text-slate-400">
         Not applicable: in paper mode the autopilot sends no orders to Delta. Paper results are in
-        Calls and results.
+        The AI's ideas on paper, on the Autopilot page.
       </p>
     )
   }

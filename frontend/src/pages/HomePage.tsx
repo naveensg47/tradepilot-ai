@@ -5,8 +5,9 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { fetchDisciplineSettings, fetchExchangeAccount, fetchTrades } from '../api/autopilotApi'
 import type { Trade } from '../api/autopilotTypes'
-import { fetchReadyTrades, fetchScorecard } from '../api/insightsApi'
+import { fetchReadyTrades } from '../api/insightsApi'
 import { fetchSizeByResults } from '../api/sizeByResultsApi'
+import { fetchVenue, VENUE_KEY } from '../api/venueApi'
 import { MarketPulse } from '../components/MarketPulse'
 import { GamePlanCard } from '../components/GamePlanCard'
 import { RightNow, type Alert } from '../components/RightNow'
@@ -21,9 +22,16 @@ import { OpportunityQueue } from '../components/OpportunityQueue'
 import { assetName, formatUsd } from '../lib/decisions'
 import { looseLimits, looseLimitsTitle } from '../lib/discipline'
 import { formatAge } from '../lib/format'
-import { formatSignedUsd, livePnl, moneyTone } from '../lib/money'
-import { winRateText } from '../lib/scorecard'
-import { balanceView, openResult, pointsByMarket } from '../lib/home'
+import {
+  closedSummary,
+  formatSignedUsd,
+  livePnl,
+  moneyTone,
+  wonCount,
+  wonShare,
+} from '../lib/money'
+import { dayOf, filterRange } from '../lib/dateFilter'
+import { balanceView, openResult } from '../lib/home'
 import { smallerGroups } from '../lib/sizeByResults'
 import { statusAlerts } from '../lib/rightNow'
 import { positionQuote } from '../lib/positionQuote'
@@ -33,6 +41,8 @@ import { EXIT_REASON_LABELS } from '../lib/trades'
 const ACTIVE: ReadonlySet<Trade['status']> = new Set(['WAITING_FOR_ENTRY', 'OPEN'])
 /** Closed trades shown at the bottom. */
 const RECENT_CLOSED = 5
+/** The most trades the backend sends at once. */
+const MOST_TRADES = 200
 
 /**
  * Home (/, ADR-0042, ADR-0123, ADR-0162): "what is it doing, and how am I doing?" on one screen.
@@ -57,9 +67,14 @@ export function HomePage() {
     queryFn: fetchExchangeAccount,
     refetchInterval: 30_000,
   })
-  const scorecard = useQuery({
-    queryKey: ['insights', 'scorecard', 7],
-    queryFn: () => fetchScorecard(7),
+  const today = dayOf(now)
+  const venue = useQuery({ queryKey: VENUE_KEY, queryFn: fetchVenue, refetchInterval: 30_000 })
+  // The same trades as Trades › 7 days, so both pages show the same numbers (ADR-0164).
+  const week = useQuery({
+    queryKey: ['autopilot', 'trades', 'week', today, venue.data?.venue],
+    queryFn: () =>
+      fetchTrades(MOST_TRADES, filterRange({ preset: '7d' }, today), venue.data?.venue),
+    enabled: !venue.isPending,
     refetchInterval: 60_000,
   })
   const ready = useQuery({
@@ -90,8 +105,9 @@ export function HomePage() {
   )
   // U02: only priced trades are summed; the rest are counted, never taken as zero.
   const open = openResult(pnls.map((p) => p?.usd))
-  const openUsd = open.usd
-  const week = scorecard.data?.lines.find((l) => l.symbol === 'ALL') ?? scorecard.data?.lines[0]
+  const won = week.data && closedSummary(week.data)
+  // More trades than one answer holds: say so instead of showing a part as the whole.
+  const partial = (week.data?.length ?? 0) >= MOST_TRADES ? `newest ${MOST_TRADES}, ` : ''
   const balance = balanceView(account.data, account.isError)
 
   const riskUnknown = status.isError || !status.data || now - status.dataUpdatedAt > 30000
@@ -168,6 +184,7 @@ export function HomePage() {
         status={riskUnknown ? null : (status.data ?? null)}
         loading={status.isPending}
         trades={running}
+        together={!exposureUnknown && active.length > 1 ? open : null}
         pending={pending}
         plans={planUnknown ? null : observations}
         alerts={alerts}
@@ -185,48 +202,26 @@ export function HomePage() {
           }
         />
         <Kpi
-          label="Open trades now"
-          value={
-            exposureUnknown
-              ? '–'
-              : active.length === 0
-                ? pending
-                  ? 'Pending'
-                  : 'None'
-                : openUsd === null
-                  ? 'Unknown'
-                  : formatSignedUsd(openUsd)
-          }
-          tone={moneyTone(openUsd)}
+          label="Last 7 days"
+          value={won ? formatSignedUsd(won.net) : '–'}
+          tone={moneyTone(won?.net)}
           hint={
-            exposureUnknown
-              ? undefined
-              : active.length === 0
-                ? pending
-                  ? 'Verify orders'
-                  : 'Nothing running'
-                : open.unpriced > 0
-                  ? `${active.length} running; ${open.unpriced} without a live price yet, left out`
-                  : `${active.length} running, at live prices, before fees`
+            won
+              ? `${partial}${won.count} trade${won.count === 1 ? '' : 's'}, after fees`
+              : undefined
           }
+          to="/positions?dates=7d"
+        />
+        <Kpi
+          label="Trades won, 7 days"
+          value={won ? wonShare(won) : '–'}
+          hint={won && `${partial}${wonCount(won)}, after fees`}
+          to="/positions?dates=7d"
         />
         <Kpi
           label="Balance"
           value={balance.value === null ? '–' : formatUsd(balance.value)}
           hint={balance.hint}
-        />
-        <Kpi
-          label="AI win rate, 7 days"
-          value={week ? winRateText(week) : '–'}
-          tone=""
-          // Gold and Bitcoin points are different sizes, so they are shown apart, never summed.
-          hint={
-            week
-              ? [`${week.calls} calls`, pointsByMarket(scorecard.data?.lines ?? [])]
-                  .filter(Boolean)
-                  .join(' · ')
-              : undefined
-          }
         />
       </dl>
 
@@ -285,20 +280,28 @@ function Kpi({
   value,
   hint,
   tone = '',
-  extraTone = '',
+  to,
 }: {
   label: string
   value: string
   hint?: string
   tone?: string
-  /** Colour of the hint, for example green when the points are up. */
-  extraTone?: string
+  /** The page with the trades behind the number. */
+  to?: string
 }) {
   return (
     <div className="metric">
-      <dt className="text-xs text-slate-400">{label}</dt>
+      <dt className="text-xs text-slate-400">
+        {to ? (
+          <Link to={to} className="hover:underline">
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
       <dd className={`mt-1 text-2xl font-semibold tabular-nums ${tone}`}>{value}</dd>
-      {hint && <dd className={`mt-0.5 text-xs ${extraTone || 'text-slate-500'}`}>{hint}</dd>}
+      {hint && <dd className="mt-0.5 text-xs text-slate-500">{hint}</dd>}
     </div>
   )
 }

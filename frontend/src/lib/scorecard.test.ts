@@ -63,7 +63,7 @@ describe('scorecard words', () => {
       pointsLost: -18,
       netPoints: 42,
     }
-    expect(lineHeadline(line)).toBe('Gold: 12 calls, 7 won, 3 lost (70% win), +42 pts')
+    expect(lineHeadline(line)).toBe('Gold: 12 calls, 7 right, 3 wrong (70% right), +42 pts')
     expect(lineHeadline({ ...line, symbol: 'ALL', calls: 0 })).toBe('All markets: no calls yet')
   })
 })

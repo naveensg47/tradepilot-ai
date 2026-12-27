@@ -64,7 +64,7 @@ This table is the current menu, in its order. The page inventory below it is the
 | Settings | `/settings/*` | Discipline with trading moods and the standard value next to each limit (ADR-0163), Signals, Alerts, Sleep, Quiet markets, Delta account, Security |
 | Panic button | `/panic` | Close everything from the phone (ADR-0051) |
 
-Reports, Trades and Strategies have a Testnet / Real money choice, which starts on the account in use (ADR-0153).
+Reports, Trades and Strategies have a Testnet / Real money choice, which starts on the account in use (ADR-0153). "Trades won" means the same on every page: placed trades that made money after fees, with the count and the period (ADR-0164).
 
 A manual Trade page, the tilt pause and shadow mode were left out on Naveen's decision of 14 December 2026: trades are only taken by the autopilot.
 

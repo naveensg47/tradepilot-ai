@@ -18,7 +18,15 @@ import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { assetName, formatUsd } from '../lib/decisions'
 import { TONE_CLASS } from '../lib/discipline'
 import { formatAge, formatPrice, formatPriceToTick } from '../lib/format'
-import { closedPoints, closedSummary, formatSignedUsd, livePnl, moneyTone } from '../lib/money'
+import {
+  closedPoints,
+  closedSummary,
+  formatSignedUsd,
+  livePnl,
+  moneyTone,
+  wonCount,
+  wonShare,
+} from '../lib/money'
 import { pointsTone, signedPoints } from '../lib/scorecard'
 import {
   canClose,
@@ -162,7 +170,13 @@ function TradesSection() {
         </p>
       )}
       {/* No totals while the account is unknown: they would add demo and real money together. */}
-      {all.length > 0 && choice.account && <Totals trades={all} running={running.length} />}
+      {all.length > 0 && choice.account && (
+        <Totals
+          trades={all}
+          running={running.length}
+          period={dates.active ? dates.phrase : `newest ${LATEST_TRADES}`}
+        />
+      )}
       {every.length > 0 && choice.account && type === 'ALL' && (
         <ByTradeType trades={every} onPick={setType} />
       )}
@@ -266,7 +280,7 @@ function ByTradeType({
           </span>
           <span className="block text-xs text-slate-400">
             {summary.count > 0
-              ? `${summary.wins} won / ${summary.losses} lost · ${Math.round((summary.wins / summary.count) * 100)}% won`
+              ? `${wonShare(summary)} won · ${wonCount(summary)}`
               : 'no closed trades yet'}
           </span>
         </button>
@@ -275,22 +289,26 @@ function ByTradeType({
   )
 }
 
-/** Big numbers for the trades on this page: result after fees, won and lost, fees, running. */
-function Totals({ trades, running }: { trades: readonly Trade[]; running: number }) {
+/** Big numbers for the trades on this page: result after fees, how many won, fees, running. */
+function Totals({
+  trades,
+  running,
+  period,
+}: {
+  trades: readonly Trade[]
+  running: number
+  /** Which trades these are, for example "in the last 7 days". */
+  period: string
+}) {
   const s = closedSummary(trades)
   const tiles = [
     {
       label: `Result of ${s.count} closed trade${s.count === 1 ? '' : 's'}`,
       value: formatSignedUsd(s.net),
       tone: moneyTone(s.net),
-      hint: 'after fees',
+      hint: `after fees, ${period}`,
     },
-    {
-      label: 'Won / lost',
-      value: `${s.wins} / ${s.losses}`,
-      tone: '',
-      hint: s.count > 0 ? `${Math.round((s.wins / s.count) * 100)}% won` : 'no closed trades yet',
-    },
+    { label: 'Trades won', value: wonShare(s), tone: '', hint: `${wonCount(s)}, ${period}` },
     { label: 'Fees paid', value: formatUsd(s.fees), tone: '', hint: 'to Delta' },
     {
       label: 'Running now',
