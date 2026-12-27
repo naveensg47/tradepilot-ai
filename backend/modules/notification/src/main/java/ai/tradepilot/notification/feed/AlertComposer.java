@@ -59,6 +59,9 @@ public class AlertComposer {
     return switch (step.type()) {
       case "FILLED" -> Optional.of(opened(step, head));
       case "PARTIAL_EXIT" -> targetHit(step, head);
+      case "STOP_RESTORED" ->
+          Optional.of(
+              new Alert(AlertType.OUTAGE, "🛡 Stop-loss put back: " + head + "\n" + step.detail()));
       case "CLOSED" -> Optional.of(closed(step, head));
       default -> Optional.empty();
     };

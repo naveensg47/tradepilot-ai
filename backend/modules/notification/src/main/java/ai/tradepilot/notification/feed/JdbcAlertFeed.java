@@ -87,7 +87,7 @@ public class JdbcAlertFeed implements AlertFeed {
                 LEFT JOIN signal s ON s.analysis_run_id = t.decision_id
                 LEFT JOIN analysis_run a ON a.id = t.decision_id
                 WHERE e.id > :after
-                  AND (e.event_type IN ('PARTIAL_EXIT', 'CLOSED')
+                  AND (e.event_type IN ('PARTIAL_EXIT', 'STOP_RESTORED', 'CLOSED')
                        OR (e.event_type = 'FILLED' AND NOT EXISTS (
                              SELECT 1 FROM trade_event f
                              WHERE f.trade_id = e.trade_id AND f.event_type = 'FILLED'

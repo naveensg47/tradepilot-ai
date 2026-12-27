@@ -265,6 +265,7 @@ export const TRADE_STEP_LABELS: Readonly<Record<string, string>> = {
   CLOSED: 'Closed',
   PARTIAL_EXIT: 'Target 1',
   STOP_MOVED: 'Stop moved',
+  STOP_RESTORED: 'Stop put back',
   SWING_RUNNER: 'Runs on as a swing',
   EXIT_SENT: 'Closing',
   MISMATCH: 'Delta and the app disagree',
