@@ -38,7 +38,7 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | Numbers | Status |
 | --- | --- | --- | --- | --- |
-| 2026-12-27 | Claude | Correct wrong trade results from Delta's own fills | ADR-0154, no migration | open |
+| 2026-12-27 | Claude | Correct wrong trade results from Delta's own fills | ADR-0154, no migration | open (PR #297) |
 
 ## Done (newest first)
 
