@@ -1,5 +1,6 @@
 package ai.tradepilot.signal.adopted;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
@@ -31,7 +32,8 @@ public interface StrategyTrades {
    * before.
    *
    * @param adoptedStrategyIds adoption ids
+   * @param venue which Delta account's trades (ADR-0153)
    * @return one entry per adoption that has traded
    */
-  List<Result> results(Collection<Long> adoptedStrategyIds);
+  List<Result> results(Collection<Long> adoptedStrategyIds, ExchangeVenue venue);
 }

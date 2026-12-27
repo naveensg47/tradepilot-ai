@@ -11,6 +11,7 @@ import { fetchSizeByResults } from '../api/sizeByResultsApi'
 import { MarketPulse } from '../components/MarketPulse'
 import { MarketClosedNote } from '../components/MarketClosedNote'
 import { GamePlanCard } from '../components/GamePlanCard'
+import { RealMoneyBadge } from '../components/RealMoneyBadge'
 import { SideBadge } from '../components/SideBadge'
 import { StrategyLine } from '../components/StrategyLine'
 import { TradeLadder } from '../components/TradeLadder'
@@ -334,6 +335,7 @@ export function HomePage() {
                   <li key={t.id} className="flex items-center gap-3 py-2">
                     <SideBadge sell={t.direction === 'SHORT'} />
                     <span className="font-medium">{assetName(t.symbol)}</span>
+                    <RealMoneyBadge venue={t.venue} />
                     {t.exitReason && (
                       <span className="hidden truncate text-xs text-slate-400 sm:inline">
                         {EXIT_REASON_LABELS[t.exitReason]}

@@ -19,7 +19,13 @@ import {
   type InUseItem,
 } from '../lib/research'
 import { ADOPTED_KEY, LIVE_KEY } from '../lib/strategyKeys'
-import { type FoundStrategy, liveLine, practiceLine, trialNote } from '../lib/strategySlots'
+import {
+  type FoundStrategy,
+  liveLine,
+  practiceLine,
+  tradesLabel,
+  trialNote,
+} from '../lib/strategySlots'
 import { StrategyDetails } from './StrategyDetails'
 
 /** What a playbook trades in one kind of market. */
@@ -117,7 +123,9 @@ export function StrategyInUse({
           )}
         </div>
       ) : (
-        <p className="font-medium text-slate-100">Real trades: {liveLine(live)}</p>
+        <p className="font-medium text-slate-100">
+          {tradesLabel(live)}: {liveLine(live)}
+        </p>
       )}
       <p className="text-slate-400">
         {item.single

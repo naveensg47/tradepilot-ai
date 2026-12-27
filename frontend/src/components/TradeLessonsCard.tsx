@@ -4,6 +4,7 @@ import { useNow } from '../hooks/useNow'
 import { assetName } from '../lib/decisions'
 import { formatAge } from '../lib/format'
 import { formatSignedUsd, moneyTone } from '../lib/money'
+import { RealMoneyBadge } from './RealMoneyBadge'
 import { SectionHeader } from './SectionHeader'
 import { SideBadge } from './SideBadge'
 import { TradeReviewNote } from './TradeReviewNote'
@@ -66,6 +67,7 @@ export function TradeLessonsCard() {
               <p className="flex flex-wrap items-center gap-2 text-sm">
                 <SideBadge sell={r.direction === 'SHORT'} />
                 <span className="font-medium">{assetName(r.symbol)}</span>
+                <RealMoneyBadge venue={r.venue} />
                 <span className={`font-semibold tabular-nums ${moneyTone(Number(r.pnl))}`}>
                   {formatSignedUsd(Number(r.pnl))}
                 </span>

@@ -15,6 +15,7 @@ import { DailyStrategyTest } from '../components/DailyStrategyTest'
 import { MarketStrategies } from '../components/MarketStrategies'
 import { OwnTradeRecord } from '../components/OwnTradeRecord'
 import { StrategySearchBar } from '../components/StrategySearchBar'
+import { useAccountChoice } from '../hooks/useAccountChoice'
 import { STYLE_HINTS } from '../lib/research'
 import { ADOPTED_KEY, HEALTH_KEY, LIVE_KEY, RECORDS_KEY, SEARCHES_KEY } from '../lib/strategyKeys'
 import { newestSearchFor } from '../lib/strategySlots'
@@ -37,9 +38,11 @@ export function StyleStrategies({ style }: { style: TradingStyle }) {
     refetchInterval: 60_000,
     enabled: anyInUse,
   })
+  const choice = useAccountChoice()
   const records = useQuery({
-    queryKey: RECORDS_KEY,
-    queryFn: fetchStrategyRecords,
+    queryKey: [...RECORDS_KEY, choice.account],
+    queryFn: () => fetchStrategyRecords(choice.account),
+    enabled: choice.ready,
     refetchInterval: 60_000,
   })
   const symbols = instruments.data?.map((i) => i.symbol) ?? []
@@ -94,7 +97,7 @@ export function StyleStrategies({ style }: { style: TradingStyle }) {
           Could not load all of your strategies. Reload the page to try again.
         </p>
       )}
-      {records.data && <OwnTradeRecord style={style} records={records.data} />}
+      {records.data && <OwnTradeRecord style={style} records={records.data} choice={choice} />}
       {adopted.data && (
         <div className="grid items-start gap-6 xl:grid-cols-2">
           {symbols.map((symbol) => (

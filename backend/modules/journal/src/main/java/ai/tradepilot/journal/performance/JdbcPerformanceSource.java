@@ -1,5 +1,6 @@
 package ai.tradepilot.journal.performance;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -34,17 +35,19 @@ public class JdbcPerformanceSource implements PerformanceSource {
 
   /** {@inheritDoc} */
   @Override
-  public List<ClosedTrade> closedTrades(UUID userId, Instant since) {
+  public List<ClosedTrade> closedTrades(UUID userId, ExchangeVenue venue, Instant since) {
     return jdbc.sql(
             // The market kind comes from the read that decided the trade (ADR-0055 am. 1). A
             // LEFT JOIN, so a trade is never dropped from the report for lack of one.
             "SELECT t.id, t.symbol, t.direction, t.opened_at, t.closed_at, t.pnl, t.fees,"
                 + " t.risk_amount, t.equity_at_entry, r.regime FROM trade t"
                 + " LEFT JOIN analysis_run r ON r.id = t.decision_id"
-                + " WHERE t.user_id = :user AND t.status = 'CLOSED' AND t.pnl IS NOT NULL"
+                + " WHERE t.user_id = :user AND t.venue = :venue AND t.status = 'CLOSED'"
+                + " AND t.pnl IS NOT NULL"
                 + " AND t.opened_at IS NOT NULL AND t.closed_at >= :since"
                 + " ORDER BY t.closed_at, t.id")
         .param("user", userId)
+        .param("venue", venue.name())
         .param("since", from(since))
         .query(JdbcPerformanceSource::mapRow)
         .list();
@@ -52,7 +55,7 @@ public class JdbcPerformanceSource implements PerformanceSource {
 
   /** {@inheritDoc} */
   @Override
-  public DisciplineRecord discipline(UUID userId, Instant since) {
+  public DisciplineRecord discipline(UUID userId, ExchangeVenue venue, Instant since) {
     OffsetDateTime start = from(since);
     int blocked =
         count(
@@ -61,9 +64,11 @@ public class JdbcPerformanceSource implements PerformanceSource {
             userId,
             start);
     int bypassed =
-        count(
+        countOn(
+            venue,
             "SELECT count(*) FROM trade t JOIN pre_trade_check c ON c.id = t.pre_trade_check_id"
-                + " WHERE t.user_id = :user AND NOT c.allowed AND t.created_at >= :since",
+                + " WHERE t.user_id = :user AND t.venue = :venue AND NOT c.allowed"
+                + " AND t.created_at >= :since",
             userId,
             start);
     int stops =
@@ -74,9 +79,10 @@ public class JdbcPerformanceSource implements PerformanceSource {
             userId,
             start);
     int mismatches =
-        count(
+        countOn(
+            venue,
             "SELECT count(*) FROM trade_event e JOIN trade t ON t.id = e.trade_id"
-                + " WHERE t.user_id = :user AND e.event_type = 'MISMATCH'"
+                + " WHERE t.user_id = :user AND t.venue = :venue AND e.event_type = 'MISMATCH'"
                 + " AND e.at >= :since",
             userId,
             start);
@@ -85,9 +91,10 @@ public class JdbcPerformanceSource implements PerformanceSource {
 
   /** {@inheritDoc} */
   @Override
-  public Optional<Instant> firstTradeOpenedAt(UUID userId) {
-    return jdbc.sql("SELECT min(opened_at) FROM trade WHERE user_id = :user")
+  public Optional<Instant> firstTradeOpenedAt(UUID userId, ExchangeVenue venue) {
+    return jdbc.sql("SELECT min(opened_at) FROM trade WHERE user_id = :user AND venue = :venue")
         .param("user", userId)
+        .param("venue", venue.name())
         .query((rs, n) -> rs.getObject(1, OffsetDateTime.class))
         .optional()
         .map(OffsetDateTime::toInstant);
@@ -106,6 +113,16 @@ public class JdbcPerformanceSource implements PerformanceSource {
   /** Runs a count query for one account and period. */
   private int count(String sql, UUID userId, OffsetDateTime since) {
     return jdbc.sql(sql).param("user", userId).param("since", since).query(Integer.class).single();
+  }
+
+  /** Runs a count query over the trades of one Delta account. */
+  private int countOn(ExchangeVenue venue, String sql, UUID userId, OffsetDateTime since) {
+    return jdbc.sql(sql)
+        .param("user", userId)
+        .param("venue", venue.name())
+        .param("since", since)
+        .query(Integer.class)
+        .single();
   }
 
   /** Converts the period start for the driver; null means all time. */

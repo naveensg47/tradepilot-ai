@@ -3,6 +3,8 @@ package ai.tradepilot.api.research;
 import ai.tradepilot.backtest.research.adopt.AdoptionService;
 import ai.tradepilot.backtest.research.adopt.StrategyTrialService;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.exchange.ExchangeVenue;
+import ai.tradepilot.common.exchange.ExchangeVenueSource;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.signal.adopted.AdoptedStrategyRunner;
 import ai.tradepilot.signal.adopted.StrategyTrades;
@@ -34,22 +36,26 @@ public class StrategySlotsController {
   private final ObjectProvider<AdoptedStrategyRunner> runner;
   private final StrategyTrades trades;
   private final StrategyTrialService trials;
+  private final ExchangeVenueSource venues;
 
   /**
    * @param adoptions strategies in use
    * @param runner runs them; absent while market data is switched off
    * @param trades results of their real trades
    * @param trials trials of new strategies
+   * @param venues which Delta account is in use; only its trades count (ADR-0153)
    */
   public StrategySlotsController(
       AdoptionService adoptions,
       ObjectProvider<AdoptedStrategyRunner> runner,
       StrategyTrades trades,
-      StrategyTrialService trials) {
+      StrategyTrialService trials,
+      ExchangeVenueSource venues) {
     this.adoptions = adoptions;
     this.runner = runner;
     this.trades = trades;
     this.trials = trials;
+    this.venues = venues;
   }
 
   /**
@@ -61,6 +67,7 @@ public class StrategySlotsController {
    * @param checkedAt when it was last checked, or {@code null} before the first check since the app
    *     started
    * @param note what that check found, or {@code null}
+   * @param venue the Delta account the trades below were on: the one in use (ADR-0153)
    * @param open trades entering or running now
    * @param closed finished trades
    * @param wins finished trades with a profit after fees
@@ -73,6 +80,7 @@ public class StrategySlotsController {
       TradingStyle style,
       Instant checkedAt,
       String note,
+      ExchangeVenue venue,
       int open,
       int closed,
       int wins,
@@ -91,10 +99,11 @@ public class StrategySlotsController {
     List<AdoptedStrategy> inUse = adoptions.active(user);
     AdoptedStrategyRunner running = runner.getIfAvailable();
     List<AdoptedStrategyRunner.Check> checks = running == null ? List.of() : running.checks();
+    ExchangeVenue venue = venues.current();
     List<StrategyTrades.Result> results =
-        trades.results(inUse.stream().map(AdoptedStrategy::id).toList());
+        trades.results(inUse.stream().map(AdoptedStrategy::id).toList(), venue);
     Map<Long, StrategyTrialService.Progress> onTrial = trials.progress(user);
-    return inUse.stream().map(a -> view(a, checks, results, onTrial.get(a.id()))).toList();
+    return inUse.stream().map(a -> view(a, checks, venue, results, onTrial.get(a.id()))).toList();
   }
 
   /**
@@ -117,6 +126,7 @@ public class StrategySlotsController {
   private static LiveView view(
       AdoptedStrategy a,
       List<AdoptedStrategyRunner.Check> checks,
+      ExchangeVenue venue,
       List<StrategyTrades.Result> results,
       StrategyTrialService.Progress trial) {
     AdoptedStrategyRunner.Check check =
@@ -137,6 +147,7 @@ public class StrategySlotsController {
         a.style(),
         check == null ? null : check.at(),
         check == null ? null : check.note(),
+        venue,
         result.open(),
         result.closed(),
         result.wins(),

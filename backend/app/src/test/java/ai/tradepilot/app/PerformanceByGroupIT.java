@@ -2,6 +2,7 @@ package ai.tradepilot.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.journal.performance.ClosedTrade;
 import ai.tradepilot.journal.performance.JdbcPerformanceSource;
 import java.util.List;
@@ -39,7 +40,7 @@ class PerformanceByGroupIT {
     trade(check(9881, user), 9881, user, "LONG", "12.5");
     trade(check(9882, user), 9882, user, "SHORT", "-4");
 
-    List<ClosedTrade> trades = source.closedTrades(user, null);
+    List<ClosedTrade> trades = source.closedTrades(user, ExchangeVenue.TESTNET, null);
 
     assertThat(trades).extracting(ClosedTrade::direction).containsExactly("LONG", "SHORT");
     assertThat(trades)

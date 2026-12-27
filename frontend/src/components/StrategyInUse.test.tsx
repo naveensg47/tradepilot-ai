@@ -47,6 +47,7 @@ function show(trial: StrategyTrial | null) {
     style: 'SWING',
     checkedAt: null,
     note: null,
+    venue: 'TESTNET',
     open: 0,
     closed: 0,
     wins: 0,
@@ -76,7 +77,7 @@ describe('StrategyInUse', () => {
     expect(screen.getByText('On trial, day 2 of 3')).toBeVisible()
     expect(screen.getByText(/^Practice: 0 of 1 trade won, -1\.\d+R after costs\.$/)).toBeVisible()
     expect(screen.getByText(/not that the strategy is good/)).toBeVisible()
-    expect(screen.queryByText(/Real trades/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/trades: /)).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Start trading now' }))
     expect(vi.mocked(startStrategyNow).mock.calls[0]?.[0]).toBe(7)
@@ -91,7 +92,7 @@ describe('StrategyInUse', () => {
   it('shows real trades once it is not on trial', () => {
     show(null)
     expect(screen.getByText('In use')).toBeVisible()
-    expect(screen.getByText('Real trades: none yet.')).toBeVisible()
+    expect(screen.getByText('Testnet trades: none yet.')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Start trading now' })).not.toBeInTheDocument()
   })
 })

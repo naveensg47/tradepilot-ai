@@ -148,6 +148,8 @@ public class TradesController {
    * @param principal signed-in user
    * @param from only from this moment on, inclusive (optional, ADR-0117)
    * @param to only before this moment (optional)
+   * @param venue finished trades of this Delta account only, {@code TESTNET} or {@code LIVE}; both
+   *     when left out (ADR-0153)
    * @param limit maximum rows, 1 to 200
    * @return trades, newest first
    */
@@ -158,13 +160,14 @@ public class TradesController {
           Instant from,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
           Instant to,
+      @RequestParam(required = false) ExchangeVenue venue,
       @RequestParam(defaultValue = "50") int limit) {
     if (limit < 1 || limit > MAX_TRADES) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "limit must be between 1 and " + MAX_TRADES);
     }
     List<ManagedTrade> recent =
-        trades.recent(Accounts.of(principal), TimeRanges.of(from, to), limit);
+        trades.recent(Accounts.of(principal), venue, TimeRanges.of(from, to), limit);
     Map<Long, ExchangeVenue> venues =
         trades.venuesOf(recent.stream().map(ManagedTrade::id).toList());
     List<Long> decisions = recent.stream().map(ManagedTrade::decisionId).distinct().toList();
