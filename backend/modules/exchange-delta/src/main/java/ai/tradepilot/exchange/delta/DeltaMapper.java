@@ -4,6 +4,7 @@ import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
+import ai.tradepilot.common.domain.OrderFill;
 import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.OrderSide;
 import ai.tradepilot.common.domain.OrderState;
@@ -13,6 +14,7 @@ import ai.tradepilot.common.domain.StopKind;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.exchange.delta.dto.DeltaCandleDto;
+import ai.tradepilot.exchange.delta.dto.DeltaFillDto;
 import ai.tradepilot.exchange.delta.dto.DeltaOrderDto;
 import ai.tradepilot.exchange.delta.dto.DeltaPlaceOrderBody;
 import ai.tradepilot.exchange.delta.dto.DeltaPositionDto;
@@ -159,6 +161,22 @@ final class DeltaMapper {
         plain(request.stopLossPrice()),
         plain(request.takeProfitPrice()),
         request.hasBracket() ? stopTriggerMethod : null);
+  }
+
+  /**
+   * Maps a fill.
+   *
+   * @param dto Delta's fill
+   * @return the fill
+   */
+  static OrderFill toFill(DeltaFillDto dto) {
+    return new OrderFill(
+        Long.parseLong(dto.orderId()),
+        dto.productSymbol(),
+        "sell".equalsIgnoreCase(dto.side()) ? OrderSide.SELL : OrderSide.BUY,
+        dto.size(),
+        dto.price(),
+        parseTimestamp(dto.createdAt()));
   }
 
   /** Delta "closed" means fully filled unless contracts remain unfilled. */

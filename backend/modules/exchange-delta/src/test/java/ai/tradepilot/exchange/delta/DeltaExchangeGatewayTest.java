@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
+import ai.tradepilot.common.domain.OrderFill;
 import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.OrderSide;
 import ai.tradepilot.common.domain.OrderState;
@@ -27,6 +28,7 @@ import ai.tradepilot.common.domain.OrderType;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.exchange.ExchangeAuthException;
+import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.common.exchange.ExchangeRejectedException;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
@@ -38,6 +40,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -384,6 +387,61 @@ class DeltaExchangeGatewayTest {
     assertThat(request.getUrl())
         .isEqualTo("/v2/orders/history?product_ids=27&start_time=1700000000000000&page_size=50");
     assertThat(request.containsHeader("signature")).isTrue();
+  }
+
+  /** ADR-0154: fills of a closed trade's time, order id sent as text. */
+  @Test
+  void readsFillsBetweenTwoMoments() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    DELTA.stubFor(
+        get(urlPathEqualTo("/v2/fills"))
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":[{"id":5,"order_id":"12","product_symbol":"BTCUSD",
+                     "side":"sell","size":2,"price":"95000","role":"taker","commission":"0.11",
+                     "created_at":"1700000100000000"}]}
+                    """)));
+
+    var fills =
+        gateway.getFills(
+            "BTCUSD", Instant.ofEpochSecond(1_700_000_000L), Instant.ofEpochSecond(1_700_000_200L));
+
+    assertThat(fills)
+        .containsExactly(
+            new OrderFill(
+                12,
+                "BTCUSD",
+                OrderSide.SELL,
+                2,
+                new BigDecimal("95000"),
+                Instant.ofEpochSecond(1_700_000_100L)));
+    assertThat(DELTA.getAllServeEvents())
+        .anyMatch(e ->
+            e.getRequest()
+                .getUrl()
+                .equals(
+                    "/v2/fills?product_ids=27&start_time=1700000000000000"
+                        + "&end_time=1700000200000000&page_size=50"));
+  }
+
+  /** A full page may hide rows, so it is an error and never a part of the truth. */
+  @Test
+  void aFullPageOfFillsIsRefused() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    String row = "{\"order_id\":\"12\",\"product_symbol\":\"BTCUSD\",\"side\":\"sell\",\"size\":1}";
+    DELTA.stubFor(
+        get(urlPathEqualTo("/v2/fills"))
+            .willReturn(
+                okJson(
+                    "{\"success\":true,\"result\":["
+                        + String.join(",", Collections.nCopies(50, row))
+                        + "]}")));
+
+    assertThatThrownBy(() -> gateway.getFills("BTCUSD", Instant.EPOCH, Instant.now()))
+        .isInstanceOfSatisfying(
+            ExchangeException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ExchangeGateway.TOO_MANY_ROWS));
   }
 
   @Test
