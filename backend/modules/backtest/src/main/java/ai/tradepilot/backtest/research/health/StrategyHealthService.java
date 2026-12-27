@@ -8,6 +8,7 @@ import ai.tradepilot.backtest.research.engine.SliceStats;
 import ai.tradepilot.backtest.research.search.CandidateResult;
 import ai.tradepilot.backtest.research.search.PlaybookResult;
 import ai.tradepilot.backtest.research.search.ResearchInputs;
+import ai.tradepilot.backtest.research.search.RobustnessReport;
 import ai.tradepilot.backtest.research.search.SearchBusyException;
 import ai.tradepilot.backtest.research.search.SearchRequest;
 import ai.tradepilot.backtest.research.search.StrategyReplay;
@@ -265,7 +266,8 @@ public class StrategyHealthService {
           null,
           null);
     }
-    Optional<Pick> pick = search.result() == null ? Optional.empty() : best(search, lastAvgR);
+    Optional<Pick> pick =
+        search.result() == null ? Optional.empty() : best(search, lastAvgR, false);
     if (adoption.chosenByTrader(userId, adoptionId)) {
       log.info("Strategy health: {} {} was picked by the trader; only suggesting", symbol, style);
       return new Adaptation(
@@ -319,6 +321,15 @@ public class StrategyHealthService {
           newId,
           search.id());
     }
+    if (search.result() != null && best(search, lastAvgR, true).isPresent()) {
+      // Before ADR-0150 the app would have switched to this one. The stricter search must not turn
+      // that switch into a stop, so the strategy in use simply stays.
+      return new Adaptation(
+          HealthAction.NONE,
+          "Kept for now: a strategy that did better lately was found, but that could be luck.",
+          null,
+          search.id());
+    }
     if (status == HealthStatus.BROKEN && settings.autoAdapt()) {
       adoption.retire(
           userId,
@@ -353,11 +364,15 @@ public class StrategyHealthService {
   /**
    * The best strategy or playbook of the search that passed every check and did better than the old
    * one over the last 90 days.
+   *
+   * @param search the focused search
+   * @param lastAvgR result per trade of the strategy in use over the last 90 days
+   * @param luckAllowed also accept one that passed every check but the comparison with luck
    */
-  static Optional<Pick> best(StrategySearchRun search, double lastAvgR) {
+  static Optional<Pick> best(StrategySearchRun search, double lastAvgR, boolean luckAllowed) {
     List<Pick> picks = new ArrayList<>();
     for (CandidateResult c : search.result().candidates()) {
-      if (c.verdict() == Verdict.HELD_UP
+      if (goodEnough(c.verdict(), c.robustness(), luckAllowed)
           && c.recent().trades() >= 3
           && c.recent().avgR() > lastAvgR + MIN_IMPROVEMENT_R) {
         picks.add(
@@ -378,7 +393,7 @@ public class StrategyHealthService {
     List<PlaybookResult> playbooks =
         search.result().playbooks() == null ? List.of() : search.result().playbooks();
     for (PlaybookResult p : playbooks) {
-      if (p.verdict() == Verdict.HELD_UP
+      if (goodEnough(p.verdict(), p.robustness(), luckAllowed)
           && p.recent().trades() >= 3
           && p.recent().avgR() > lastAvgR + MIN_IMPROVEMENT_R) {
         picks.add(
@@ -392,6 +407,12 @@ public class StrategyHealthService {
       }
     }
     return picks.stream().max(Comparator.comparingDouble(Pick::score));
+  }
+
+  /** Passed every check, or every check but luck when that is allowed (ADR-0150). */
+  private static boolean goodEnough(Verdict verdict, RobustnessReport checks, boolean luckAllowed) {
+    return verdict == Verdict.HELD_UP
+        || (luckAllowed && checks != null && checks.allPassedButLuck());
   }
 
   private static double score(double avgR, int trades) {

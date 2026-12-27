@@ -21,6 +21,7 @@ import ai.tradepilot.backtest.research.engine.SliceStats;
 import ai.tradepilot.backtest.research.engine.TradingRules;
 import ai.tradepilot.backtest.research.search.CandidateResult;
 import ai.tradepilot.backtest.research.search.ResearchInputs;
+import ai.tradepilot.backtest.research.search.RobustnessReport;
 import ai.tradepilot.backtest.research.search.SearchResult;
 import ai.tradepilot.backtest.research.search.StrategySearchRun;
 import ai.tradepilot.backtest.research.search.StrategySearchService;
@@ -162,6 +163,38 @@ class StrategyHealthServiceTest {
     assertThat(saved.getValue().report().outcome()).contains("AI keeps reading the market");
   }
 
+  @Test
+  void aBrokenStrategyIsNotStoppedOnlyBecauseItsReplacementCouldBeLuck() {
+    AdoptedStrategy a = strategy(SetupFamily.EMA_CROSS, "1", "100");
+    when(adopted.active(USER)).thenReturn(List.of(a));
+    when(inputs.labelled(anyString(), any(), anyInt(), any())).thenReturn(history(CANDLES));
+    RobustnessReport couldBeLuck =
+        new RobustnessReport(
+            3,
+            3,
+            0.1,
+            1.5,
+            0.3,
+            90,
+            0.1,
+            4,
+            0.1,
+            60.0,
+            List.of(
+                new RobustnessReport.Check("CONFIDENT_EDGE", true, "fine"),
+                new RobustnessReport.Check(RobustnessReport.BEATS_LUCK, false, "could be luck")));
+    StrategySearchRun found = search(Verdict.PROMISING, couldBeLuck);
+    when(searches.runNow(eq(USER), any())).thenReturn(found);
+
+    StrategyHealth h = service.check(USER).getFirst();
+
+    assertThat(h.status()).isEqualTo(HealthStatus.BROKEN);
+    assertThat(h.action()).isEqualTo(HealthAction.NONE);
+    assertThat(h.report().outcome()).contains("could be luck");
+    verify(adoption, never()).adopt(any(), anyLong(), anyString(), any(), anyString());
+    verify(adoption, never()).retire(any(), anyLong(), any(), anyString());
+  }
+
   /** A market that swings 40 points up and down every 20 candles. */
   private static ResearchInputs.Labelled history(int n) {
     double[][] rows = new double[n][];
@@ -195,6 +228,11 @@ class StrategyHealthServiceTest {
 
   /** A focused search with one strategy of the given verdict that did well lately. */
   private static StrategySearchRun search(Verdict verdict) {
+    return search(verdict, null);
+  }
+
+  /** The same with its checks. */
+  private static StrategySearchRun search(Verdict verdict, RobustnessReport robustness) {
     SliceStats good = new SliceStats(20, 12, 60, 8, 0.4, 2.0, 2, 2, 8, 2);
     CandidateResult c =
         new CandidateResult(
@@ -218,7 +256,7 @@ class StrategyHealthServiceTest {
             null,
             false,
             List.of(),
-            null);
+            robustness);
     StrategySearchRun run = mock(StrategySearchRun.class);
     SearchResult result = mock(SearchResult.class);
     when(result.candidates()).thenReturn(List.of(c));

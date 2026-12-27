@@ -31,6 +31,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param stressFactor costs are multiplied by this in the "survives higher costs" check
  * @param minEdgeConfidencePct share of bootstrap resamples of the unseen trades that must be
  *     positive for a "held up" verdict
+ * @param maxLuckPct a "held up" verdict allows at most this chance, percent, that the best of all
+ *     tries looks as strong by luck alone (ADR-0150)
  * @param costs per-instrument costs beyond the backtest's shared fees: own fee rates, spread,
  *     fast-market slippage, target fill rule and funding (ADR-0067)
  */
@@ -48,6 +50,7 @@ public record ResearchSettings(
     @DefaultValue("3") int trainingFolds,
     @DefaultValue("1.5") double stressFactor,
     @DefaultValue("70") double minEdgeConfidencePct,
+    @DefaultValue("5") double maxLuckPct,
     Map<String, SymbolCosts> costs) {
 
   /** Validates the settings at startup; the constructor Spring binds to. */
@@ -77,6 +80,9 @@ public record ResearchSettings(
     if (minEdgeConfidencePct < 50 || minEdgeConfidencePct > 99) {
       throw new IllegalArgumentException(
           "tradepilot.research.min-edge-confidence-pct must be 50-99");
+    }
+    if (maxLuckPct <= 0 || maxLuckPct > 50) {
+      throw new IllegalArgumentException("tradepilot.research.max-luck-pct must be 0-50, not 0");
     }
     costs = costs == null || costs.isEmpty() ? defaultCosts() : Map.copyOf(costs);
   }
@@ -117,6 +123,7 @@ public record ResearchSettings(
         3,
         1.5,
         70,
+        5,
         null);
   }
 
@@ -219,7 +226,7 @@ public record ResearchSettings(
    */
   public static ResearchSettings defaults() {
     return new ResearchSettings(
-        2, 30, 30, 15, 2, 20, 3, List.of("XAUTUSD"), null, 3, 1.5, 70, null);
+        2, 30, 30, 15, 2, 20, 3, List.of("XAUTUSD"), null, 3, 1.5, 70, 5, null);
   }
 
   /** Point grids sized to the trader's targets: gold 8-10 points, BTC at least 200 points. */

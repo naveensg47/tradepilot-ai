@@ -1,5 +1,6 @@
-import type { TradingStyle, Verdict } from '../api/researchTypes'
+import type { RobustnessReport, TradingStyle, Verdict } from '../api/researchTypes'
 import { assetName } from './decisions'
+import { beatsLuck } from './luck'
 
 /**
  * What strategies that had passed every check did after they were picked (ADR-0147). Money is per
@@ -72,18 +73,23 @@ export function afterPickingText(symbol: string, style: TradingStyle): AfterPick
     }
   }
   return {
-    summary: `Earlier ${assetName(symbol)} picks that passed showed ${signed(record.shown)} a trade in tests, then averaged ${signed(record.after)} in the next three months (per $100 risked, after costs).`,
+    summary: `Earlier ${assetName(symbol)} picks that passed the older checks showed ${signed(record.shown)} a trade in tests, then averaged ${signed(record.after)} in the next three months (per $100 risked, after costs).`,
     detail: `Measured on ${AFTER_PICKING_MEASURED} with ${record.prices}. It covers ${record.picks} intraday and swing picks, ${record.different} of them different strategies. It is an average, so one strategy can do better or worse.`,
   }
 }
 
-/** The line for the review before adopting, or null when the strategy did not pass every check. */
+/**
+ * The line for the review before adopting, or null when the strategy did not pass every check. The
+ * record is about the checks before the comparison with luck (ADR-0150), so a strategy that beat
+ * luck does not get it.
+ */
 export function afterPickingFact(item: {
   symbol: string
   style: TradingStyle
   verdict: Verdict
+  robustness?: RobustnessReport | null
 }): string | null {
-  return item.verdict === 'HELD_UP'
+  return item.verdict === 'HELD_UP' && beatsLuck(item) === null
     ? (afterPickingText(item.symbol, item.style)?.summary ?? null)
     : null
 }
