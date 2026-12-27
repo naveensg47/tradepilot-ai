@@ -296,6 +296,28 @@
 .segments button:hover {
   color: white;
 }
+/* The parts of one area, each with its own address (ADR-0165). */
+.page-tabs {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line);
+}
+.page-tabs a {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  font-weight: 550;
+  color: #a3b1cd;
+}
+.page-tabs a:hover {
+  color: #fff;
+}
+.page-tabs a[aria-current='page'] {
+  border-bottom-color: #aabaff;
+  color: #fff;
+}
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

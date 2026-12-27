@@ -167,3 +167,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0162](0162-one-answer-on-home.md) | Home starts with one answer: the true state, what runs now, what comes next and what needs a look; the top bar says "Closed until Mon 04:30" instead of "Ready to trade" while every market is closed | Accepted |
 | [0163](0163-standard-next-to-each-limit.md) | Each limit shows the app's standard value and a mark when it is much looser, with one line on Home; it only describes, nothing is blocked | Accepted |
 | [0164](0164-one-win-rate.md) | One win rate: placed trades that made money after fees, with the count and the period, the same on Home, Trades, Reports and Strategies; report periods are whole days in India; the AI's paper ideas get other words | Accepted |
+| [0165](0165-autopilot-in-three-parts.md) | The Autopilot page in three parts, Now, Ideas and Setup, each with its own address | Accepted |

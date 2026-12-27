@@ -1098,8 +1098,27 @@ describe('App', () => {
       'aria-valuenow',
       '100',
     )
+  })
+
+  it('splits the Autopilot page into Now, Ideas and Setup, each with its own address', async () => {
+    renderAt('/autopilot', true)
+    const user = userEvent.setup()
+    const parts = await screen.findByRole('navigation', { name: 'Autopilot' })
+    expect(within(parts).getByRole('link', { name: 'Now' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('region', { name: 'Why no trades' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Real orders on Delta/ })).not.toBeInTheDocument()
+
+    await user.click(within(parts).getByRole('link', { name: 'Ideas' }))
     expect(await screen.findByText('Score 55 is below your minimum of 60.')).toBeInTheDocument()
     expect(screen.getByText('Blocked by your limits')).toBeInTheDocument()
+    expect(within(parts).getByRole('link', { name: 'Now' })).not.toHaveAttribute('aria-current')
+
+    await user.click(within(parts).getByRole('link', { name: 'Setup' }))
+    expect(await screen.findByRole('radio', { name: /Real orders on Delta/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Where trades go/ })).toHaveAttribute(
+      'href',
+      '/autopilot/setup',
+    )
   })
 
   it('says why the autopilot has been quiet and what to fix first', async () => {
@@ -1123,7 +1142,7 @@ describe('App', () => {
   })
 
   it('asks once more before sending testnet orders', async () => {
-    renderAt('/autopilot', true)
+    renderAt('/autopilot/setup', true)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('radio', { name: /Real orders on Delta/ }))
     expect(screen.getByRole('alert')).toHaveTextContent('sent to the Delta testnet at once')
