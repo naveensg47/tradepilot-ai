@@ -65,6 +65,9 @@ export function timeUntil(iso: string, nowMillis = Date.now()): string {
     return `in ${minutes} min`
   }
   const hours = Math.floor(minutes / 60)
+  if (hours >= 48) {
+    return `in ${Math.floor(hours / 24)} days`
+  }
   const rest = minutes % 60
   return rest === 0 ? `in ${hours} h` : `in ${hours} h ${rest} min`
 }
@@ -74,10 +77,10 @@ export function eventSourceLabel(source: CalendarEvent['source']): string {
   return source === 'FEED' ? 'Automatic' : 'Added by you'
 }
 
-/** Credit the calendar provider asks to show with its data. */
+/** Where the automatic news calendar comes from. */
 export const CALENDAR_ATTRIBUTION = {
-  text: 'Calendar data: FinanceCalendar',
-  url: 'https://www.financecalendar.com',
+  text: 'Calendar: Forex Factory',
+  url: 'https://www.forexfactory.com/calendar',
 } as const
 
 /** Shown when there is nothing to tell, so an empty panel is not mistaken for an error. */

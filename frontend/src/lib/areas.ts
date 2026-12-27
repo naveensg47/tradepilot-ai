@@ -22,6 +22,7 @@ export const CHARTS_TABS: readonly PageTab[] = [
 export const AUTOPILOT_TABS: readonly PageTab[] = [
   { to: '/autopilot', label: 'Now' },
   { to: '/autopilot/ideas', label: 'Ideas' },
+  { to: '/autopilot/news', label: 'News' },
   { to: '/insights', label: 'AI Insights' },
   { to: '/review/missed', label: 'Missed' },
   { to: '/autopilot/setup', label: 'Setup' },

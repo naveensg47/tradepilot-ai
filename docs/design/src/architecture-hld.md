@@ -80,7 +80,7 @@ The context view shows TradePilot AI as one box and everything it talks to. User
 | Delta Exchange India | Market data and order execution | REST `/v2` (HMAC-SHA256 signed for private calls) and WebSocket full ticker + best bid/ask + trades channels (names with fallbacks), merged into one ticker (ADR-0021) | Phase 0 (REST), Phase 1 (WebSocket), Phase 2 (fast channels) |
 | Delta Exchange India (derivatives data) | Funding rate and open interest as market context | Part of the `v2/ticker` payload and REST tickers already used | Phase 2 |
 | Claude API | Judge the setup (direction, conviction, invalidation) and explain it, including for open trades | HTTPS, JSON output validated against a schema | Phase 2 |
-| News, sentiment and calendar feeds | Headlines from public RSS feeds (CoinDesk, Cointelegraph, Google News for gold), the alternative.me crypto Fear and Greed Index, high-impact US events from financecalendar.com | HTTPS polled on a schedule, kept in memory (ADR-0028) | Built in 3b |
+| News, sentiment and calendar feeds | Headlines from public RSS feeds (CoinDesk, Cointelegraph, Google News for gold), the alternative.me crypto Fear and Greed Index, this week's US news from Forex Factory, or financecalendar.com with a key | HTTPS polled on a schedule, kept in memory (ADR-0028) | Built in 3b |
 | Economic calendar | High-impact events (CPI, FOMC, jobs data) for trading blackouts | Phase 2: events entered by the owner; Phase 3: automatic feed behind an `EventCalendar` port | Phase 2 manual, Phase 3 feed |
 | Telegram Bot API | Trade and lockout alerts, kill switch command, optional approve/reject buttons | HTTPS Bot API | Phase 4 |
 | Zerodha Kite | Indian equities and F&O (future) | Another adapter behind the same port | Later |

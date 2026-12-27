@@ -26,6 +26,11 @@ describe('timeUntil', () => {
     expect(timeUntil('2026-12-09T12:25:00Z', now)).toBe('in 25 min')
   })
 
+  it('counts in days from two days on', () => {
+    expect(timeUntil('2026-12-11T11:00:00Z', now)).toBe('in 47 h')
+    expect(timeUntil('2026-12-12T15:00:00Z', now)).toBe('in 3 days')
+  })
+
   it('says now once the time has come', () => {
     expect(timeUntil('2026-12-09T11:59:00Z', now)).toBe('now')
   })

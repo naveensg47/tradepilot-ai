@@ -310,6 +310,7 @@ How a trade ends is stored as its exit plan (`trade_management.exit_plan`): `STA
 |---|---|
 | `LatencyWatchdog` | Feed lag from every `TickerUpdatedEvent` (timer `tradepilot.feed.lag`); `HEALTHY` or `DEGRADED` when p95 lag over the window > `max-lag-p95`, no tick for `max-silence`, exchange time ahead of ours by > `max-clock-ahead`, or too many slow order acks per hour; healthy again only after `recover-after`; publishes `FeedHealthChangedEvent` |
 | `ChecklistScorer` | Nine weighted checks (trend 20, reward-to-risk 15, AI conviction 15, volume, RSI room, funding, open interest, event clear 10 each, news n/a until Phase 3); score = passed weight / applicable weight x 100, rounded down |
+| `WeekCalendarStore` (`context.alerts`), `NewsImpactService`, `NewsKind` (`context.impact`) | This week's Forex Factory releases into `economic_event` without a key; HIGH, which pauses new trades, only for news that was a big mover in the past or was never measured and is marked high. The past moves are two files in the module's resources, made by `tools/news-impact` (ADR-0167) |
 | `EventCalendar` / `JdbcEventCalendar` (`context.calendar`) | Manual economic events; the port an automatic provider implements in Phase 3 |
 
 # Module design: `api`
@@ -374,6 +375,7 @@ All need a signed-in user.
 | POST | `/api/v1/autopilot/trades/{id}/close` | Close by hand: market close of an open trade, or cancel of a waiting entry; `202` with a plain message, `404`, `409` when already finished, `502` when Delta is unreachable |
 | GET | `/api/v1/autopilot/exchange` | Live from Delta: wallet balance, positions, open orders including bracket legs; `error` in plain words when unreadable |
 | GET / PUT | `/api/v1/discipline` | Settings, limits and pending changes. PUT answers `200` (applied now) or `202` (looser, applies at reset); `400` outside the bounds |
+| GET | `/api/v1/calendar/impact` | What each kind of US news did to bitcoin and gold since 2024, in percent (ADR-0167) |
 | GET / POST | `/api/v1/calendar/events` | Upcoming events; add one (title, time, impact) |
 | DELETE | `/api/v1/calendar/events/{id}` | Removes an event; `409` while its blackout is running |
 

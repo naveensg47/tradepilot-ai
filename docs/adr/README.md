@@ -169,3 +169,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0164](0164-one-win-rate.md) | One win rate: placed trades that made money after fees, with the count and the period, the same on Home, Trades, Reports and Strategies; report periods are whole days in India; the AI's paper ideas get other words | Accepted |
 | [0165](0165-autopilot-in-three-parts.md) | The Autopilot page in three parts, Now, Ideas and Setup, each with its own address | Accepted |
 | [0166](0166-shorter-menu-and-bottom-bar.md) | Seven menu entries instead of twelve, the other pages as tabs of their area, and a bottom bar on the phone; risk center removed, old addresses keep working | Accepted |
+| [0167](0167-what-past-news-did.md) | Coming news from Forex Factory without a key, each with how far the same news moved bitcoin and gold since 2024; only news that was a big mover (Fed, CPI, jobs) or was never measured and is marked high pauses new trades | Accepted |

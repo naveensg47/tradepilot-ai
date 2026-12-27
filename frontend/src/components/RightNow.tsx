@@ -215,7 +215,9 @@ function Next({
         !closedUntil && <p>No trade planned yet.</p>
       )}
       {!closedUntil && news && (
-        <p className="text-xs text-slate-400">No new trades around {news}.</p>
+        <Link to="/autopilot/news" className="block text-xs text-slate-400 hover:underline">
+          No new trades around {news}. What it did before →
+        </Link>
       )}
     </div>
   )

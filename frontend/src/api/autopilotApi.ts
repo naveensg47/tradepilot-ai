@@ -4,6 +4,7 @@ import { getAuthJson, requestJson } from './http'
 import type {
   AutopilotStatus,
   CalendarEvent,
+  NewsImpact,
   CloseTradeResult,
   DisciplineSettingsResponse,
   ExchangeAccount,
@@ -75,6 +76,11 @@ export function updateDisciplineSettings(
  */
 export function fetchCalendarEvents(days = 14): Promise<CalendarEvent[]> {
   return getAuthJson<CalendarEvent[]>(`${CALENDAR_API}?days=${days}`)
+}
+
+/** What each kind of US news did to bitcoin and gold since 2024, the biggest mover first. */
+export function fetchNewsImpact(): Promise<NewsImpact[]> {
+  return getAuthJson<NewsImpact[]>('/api/v1/calendar/impact')
 }
 
 /**

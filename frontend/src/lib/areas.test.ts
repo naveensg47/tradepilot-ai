@@ -9,6 +9,7 @@ describe('areaOf', () => {
     ['/markets/BTCUSD', 'Charts'],
     ['/replay', 'Charts'],
     ['/insights/42', 'Autopilot'],
+    ['/autopilot/news', 'Autopilot'],
     ['/review/missed', 'Autopilot'],
     ['/review/lab', 'Strategies'],
     ['/review/decisions', 'Strategies'],
