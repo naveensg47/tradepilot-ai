@@ -52,7 +52,7 @@ This table is the current menu, in its order. The page inventory below it is the
 
 | Menu | Route | What it shows today |
 |---|---|---|
-| Home | `/` | Today's numbers, open trades at live prices, limits, waiting trades, the morning plan and what needs a look (ADR-0042, ADR-0123) |
+| Home | `/` | One panel first: the true state, what runs now, what comes next, what needs a look; then today's numbers, prices, waiting trades, last trades and the morning plan (ADR-0042, ADR-0123, ADR-0162) |
 | Review desk | `/review` | Decisions and evidence to look back on, in plain words |
 | Trades | `/positions` | Open and finished trades by type, each with its strategy, reason, result and what the AI learned; cards for the multi-day trades and the sideways trial with a switch each (ADR-0114, ADR-0129, ADR-0135, ADR-0145, ADR-0146) |
 | Markets & charts | `/markets`, `/markets/:symbol`, `/markets/side-by-side` | Live prices; the chart with trades, levels, the AI's plan and "Ask the AI"; Bitcoin and gold side by side (ADR-0124 to ADR-0126) |
