@@ -841,6 +841,9 @@ tradepilot:
     training-folds: 3
     stress-factor: 1.5
     min-edge-confidence-pct: 70
+    # Better than luck (ADR-0150): "held up" allows at most this chance, percent, that the best of
+    # all combinations tried looks as strong without any skill.
+    max-luck-pct: 5
     # Per-instrument costs (ADR-0067). Fee rates as Delta India lists them (/v2/products,
     # 2026-12-15); spread is the full bid-ask spread in points (each market fill pays half);
     # stop-slip-atr adds stop slippage as a share of the average true range; a target fills only

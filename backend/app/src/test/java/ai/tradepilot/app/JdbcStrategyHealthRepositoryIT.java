@@ -142,6 +142,6 @@ class JdbcStrategyHealthRepositoryIT {
         null,
         false,
         List.of(),
-        new RobustnessReport(2, 3, 0.1, 1.5, 0.12, 85, 0.02, 6.5, 0.1, List.of()));
+        new RobustnessReport(2, 3, 0.1, 1.5, 0.12, 85, 0.02, 6.5, 0.1, null, List.of()));
   }
 }

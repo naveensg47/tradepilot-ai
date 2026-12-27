@@ -51,4 +51,27 @@ public record PlaybookResult(
   public List<CandidateResult> parts() {
     return Stream.of(trending, ranging).filter(Objects::nonNull).toList();
   }
+
+  /** The same playbook after the comparison with luck (ADR-0150), its parts judged too. */
+  PlaybookResult withLuck(
+      CandidateResult newTrending,
+      CandidateResult newRanging,
+      Verdict newVerdict,
+      RobustnessReport report) {
+    return new PlaybookResult(
+        id,
+        symbol,
+        style,
+        timeframe,
+        newTrending,
+        newRanging,
+        training,
+        unseen,
+        recent,
+        profitableQuarters,
+        quarters,
+        newVerdict,
+        curve,
+        report);
+  }
 }

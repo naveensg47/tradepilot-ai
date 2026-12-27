@@ -55,7 +55,7 @@ class StrategySearchTest {
       assertThat(c.robustness()).isNotNull();
       assertThat(c.robustness().checks())
           .extracting(RobustnessReport.Check::code)
-          .contains("UNSEEN_PROFIT", "SURVIVES_HIGHER_COSTS", "CONFIDENT_EDGE");
+          .contains("UNSEEN_PROFIT", "SURVIVES_HIGHER_COSTS", "CONFIDENT_EDGE", "BEATS_LUCK");
       assertThat(c.verdict() == Verdict.HELD_UP).isEqualTo(c.robustness().allPassed());
     }
   }
@@ -79,6 +79,34 @@ class StrategySearchTest {
             .collect(Collectors.toMap(CandidateResult::id, java.util.function.Function.identity()));
     for (CandidateResult c : second.candidates()) {
       assertThat(c.training()).isEqualTo(before.get(c.id()).training());
+    }
+  }
+
+  @Test
+  void aStrategyThatCouldBeLuckIsOnlyPromising() {
+    // Random prices with a slow drift: whatever looks good here must also beat the best of all
+    // tries without skill, or it is not "held up" (ADR-0150).
+    Map<Timeframe, Bars> history = history(365, 7, Long.MAX_VALUE, 0);
+    StrategySearch.Outcome outcome =
+        searchWith(
+            ResearchSettings.defaults(), history, labels(history), List.of(TradingStyle.INTRADAY));
+
+    assertThat(outcome.candidates()).isNotEmpty();
+    for (CandidateResult c : outcome.candidates()) {
+      Double pct = c.robustness().luckPct();
+      assertThat(c.robustness().checks())
+          .filteredOn(k -> k.code().equals(RobustnessReport.BEATS_LUCK))
+          .singleElement()
+          .satisfies(k -> assertThat(k.passed()).isEqualTo(pct != null && pct <= 5));
+      if (c.robustness().allPassedButLuck() && !c.robustness().allPassed()) {
+        assertThat(c.verdict()).isEqualTo(Verdict.PROMISING);
+      }
+    }
+    for (PlaybookResult p : outcome.playbooks()) {
+      assertThat(p.robustness().checks())
+          .extracting(RobustnessReport.Check::code)
+          .contains(RobustnessReport.BEATS_LUCK);
+      assertThat(p.verdict() == Verdict.HELD_UP).isEqualTo(p.robustness().allPassed());
     }
   }
 
