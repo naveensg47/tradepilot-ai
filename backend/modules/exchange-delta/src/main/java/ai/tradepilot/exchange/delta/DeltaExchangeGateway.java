@@ -5,6 +5,7 @@ import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.OrderRequest;
+import ai.tradepilot.common.domain.OrderSide;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
@@ -225,6 +226,39 @@ public class DeltaExchangeGateway implements ExchangeGateway {
         order.exchangeOrderId(),
         order.clientOrderId(),
         order.state());
+    return order;
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Signed {@code POST /v2/orders} with {@code stop_order_type} and {@code reduce_only}; the
+   * trigger watches the same price as the brackets.
+   */
+  @Override
+  public ExchangeOrder placeStopLoss(
+      String symbol, OrderSide side, long size, BigDecimal stopPrice, String clientOrderId) {
+    Instrument instrument = getInstrument(symbol);
+    log.info(
+        "Placing stop-loss {} {} x{} at {} (clientOrderId={})",
+        side,
+        instrument.symbol(),
+        size,
+        stopPrice,
+        clientOrderId);
+    DeltaOrderDto dto =
+        client.post(
+            "/v2/orders",
+            DeltaMapper.toStopLossBody(
+                instrument,
+                side,
+                size,
+                stopPrice,
+                clientOrderId,
+                properties.bracketStopTriggerMethod()),
+            client.typeOf(DeltaOrderDto.class));
+    ExchangeOrder order = DeltaMapper.toOrder(dto);
+    log.info("Stop-loss accepted: id={} state={}", order.exchangeOrderId(), order.state());
     return order;
   }
 

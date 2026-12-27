@@ -5,6 +5,7 @@ import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
 import ai.tradepilot.common.domain.OrderRequest;
+import ai.tradepilot.common.domain.OrderSide;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
@@ -91,6 +92,21 @@ public interface ExchangeGateway {
    * @return the order after the change
    */
   ExchangeOrder editStopPrice(String symbol, long exchangeOrderId, BigDecimal stopPrice);
+
+  /**
+   * Places a stop-loss order on its own, for an open position whose stop is missing (ADR-0155). It
+   * closes at market when the trigger price is reached and can only reduce the position, so it
+   * never opens one. Like {@link #placeOrder}, not retried automatically.
+   *
+   * @param symbol instrument symbol
+   * @param side side that closes the position
+   * @param size contracts to close
+   * @param stopPrice trigger price
+   * @param clientOrderId idempotency key
+   * @return the waiting stop order
+   */
+  ExchangeOrder placeStopLoss(
+      String symbol, OrderSide side, long size, BigDecimal stopPrice, String clientOrderId);
 
   /**
    * Lists the account's open orders on every instrument, including untriggered stop and take-profit
