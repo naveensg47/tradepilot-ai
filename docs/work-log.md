@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0167 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0168 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V81 |
 
-_Checked on 2026-12-27: ADRs up to 0166 and migration V80 are in use. Keep one row per item: change
+_Checked on 2026-12-27: ADRs up to 0167 and migration V80 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -36,16 +36,17 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Home starts with one answer (ADR-0162, frontend only), open (PR #300)
-- Claude: The standard value next to each limit (ADR-0163, no migration), open (PR #301)
-- Claude: One win rate from placed trades (ADR-0164, no migration), open (PR #302)
-- Claude: The Autopilot page in three parts (ADR-0165, frontend only), open (PR #303)
-- Claude: Seven menu entries and a bottom bar on the phone (ADR-0166, frontend only), open (PR #304)
+- Claude: Coming news with what the same news did before (ADR-0167, no migration), open
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-27 | Claude | Seven menu entries and a bottom bar on the phone (ADR-0166) | #304 |
+| 2026-12-27 | Claude | The Autopilot page in three parts (ADR-0165) | #303 |
+| 2026-12-27 | Claude | One win rate from placed trades (ADR-0164) | #302 |
+| 2026-12-27 | Claude | The standard value next to each limit (ADR-0163) | #301 |
+| 2026-12-27 | Claude | Home starts with one answer (ADR-0162) | #300 |
 | 2026-12-27 | Claude | "My own trades" with the app's rules kept (ADR-0161) | #299 |
 | 2026-12-27 | Claude | Correct wrong trade results from Delta's own fills (ADR-0154); give the day's last trade back when its entry never fills (ADR-0053 am. 1) | #297 |
 | 2026-12-27 | Claude | "My own trades": analysis of Delta's history files (ADR-0160, V80) | #298 |

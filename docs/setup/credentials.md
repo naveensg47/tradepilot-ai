@@ -186,10 +186,14 @@ once you choose **Real orders on Delta** on the Autopilot page with the **Delta 
 the testnet. No new key is needed. Keep `DELTA_BASE_URL` on the testnet host; your real account
 has its own settings (section 10). Test steps: [testnet-trading.md](testnet-trading.md).
 
-## 6. Economic calendar key (Phase 3b, automatic event blackout)
+## 6. Economic calendar key (optional)
+
+**Not needed since ADR-0167.** This week's US news comes from Forex Factory without a key, and the pause
+around big news works by itself. A key switches to financecalendar.com instead, which also knows next
+week's news from Friday on, but pauses for everything it marks high.
 
 News headlines (public RSS feeds) and the crypto Fear and Greed Index (alternative.me) need **no
-key**. The automatic economic calendar uses a free key from financecalendar.com:
+key**. To use financecalendar.com for the calendar instead:
 
 1. Go to https://www.financecalendar.com, open its **API** page and request a **Free** key (approval
    can take a day). The free plan allows 10 calls a day and 100 a month and is for personal use,
@@ -203,8 +207,8 @@ key**. The automatic economic calendar uses a free key from financecalendar.com:
    Autopilot › Event calendar marked "Automatic". The app syncs at most every 12 hours (about 85
    calls a month) and remembers the last sync in the database, so restarts do not use calls.
 
-Without the key the log says nothing at INFO level (DEBUG: "Calendar feed off") and manually
-entered events keep working exactly as before.
+Without the key the log says nothing at INFO level (DEBUG: "Calendar feed off") and Forex Factory's
+week is used.
 
 **If the log says `HTTP 401` or `HTTP 403`:** the key is wrong or not approved yet. **`HTTP 429`:**
 the daily or monthly allowance is used up; the next sync after it resets fills the gap.
