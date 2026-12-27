@@ -726,6 +726,15 @@ function api(url: string, init?: RequestInit): Response {
   if (url === '/api/v1/autopilot/exchange') return ok(EXCHANGE)
   if (url === '/api/v1/autopilot/kill') return ok(KILLED)
   if (url === '/api/v1/discipline') return ok(SETTINGS)
+  // the limit is far above what a trade reaches; a strategy trade risks 1.5%
+  if (url === '/api/v1/discipline/mood')
+    return ok({
+      current: null,
+      waiting: false,
+      risk: { limit: '30', bestSetup: '3', otherSetups: '1.5' },
+      moods: [],
+      nextReset: '2026-12-11T18:30:00Z',
+    })
   if (url.startsWith('/api/v1/backtests/live-strategy')) return ok(LIVE_STRATEGY)
   if (url === '/api/v1/backtests' && init?.method === 'POST') {
     const body = JSON.parse(String(init.body)) as { overrides?: { trailAtrMultiple?: number } }
@@ -1323,6 +1332,8 @@ describe('App', () => {
     expect(within(bitcoin).getByText('1 lost money on new data')).toBeVisible()
     await user.click(within(falcon).getByText('Copper Falcon'))
     expect(within(falcon).getByText(/dips to the 9-candle average/)).toBeVisible()
+    // the result at what a strategy trade really risks, not at the limit in Settings
+    expect(within(falcon).getByText(/of the balance at 1\.5% risk per trade/)).toBeInTheDocument()
     await user.click(within(falcon).getByRole('button', { name: 'Review and adopt' }))
     // U07: adopting needs a review step; the review names the never-seen sample.
     expect(screen.getByRole('region', { name: 'Review before adopting' })).toHaveTextContent(
