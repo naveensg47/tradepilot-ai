@@ -28,10 +28,28 @@ public enum ExitPlan {
    * are off (ADR-0116): the sideways trial was tested that way, and it must not hold a market that
    * another strategy may want (ADR-0146).
    */
-  RANGE_TRIAL;
+  RANGE_TRIAL,
+  /** As {@link #RANGE_TRIAL}, closed after {@link #NEWS_LIMIT}: a news trade (ADR-0168). */
+  NEWS_FIRST_MOVE;
 
   /** Longest a sideways trial trade runs. */
   static final Duration RANGE_TRIAL_LIMIT = Duration.ofHours(24);
+
+  /** Longest a news trade runs. */
+  static final Duration NEWS_LIMIT = Duration.ofHours(2);
+
+  /**
+   * How long a trade may run at most, also while time stops are off (ADR-0116).
+   *
+   * @return the limit, or {@code null} when the plan has none of its own
+   */
+  Duration ownLimit() {
+    return switch (this) {
+      case RANGE_TRIAL -> RANGE_TRIAL_LIMIT;
+      case NEWS_FIRST_MOVE -> NEWS_LIMIT;
+      default -> null;
+    };
+  }
 
   /** Returns {@code true} when the stop and target stay as placed, apart from break-even. */
   public boolean fixed() {

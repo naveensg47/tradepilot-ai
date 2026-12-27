@@ -2,6 +2,7 @@ package ai.tradepilot.execution.precheck;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -118,6 +119,19 @@ class PreTradeCheckRunnerAudienceTest {
 
     verify(gate, never()).check(any(), any());
     verify(checks, never()).save(any());
+  }
+
+  /** ADR-0168: a news trade may pass the news pause, and risks at most 1%. */
+  @Test
+  void aNewsTradeIsMarkedAndKeptSmall() {
+    when(accounts.modeOf(any())).thenReturn(TradingMode.EXCHANGE);
+    runner(id -> Optional.empty())
+        .onSignalCreated(new SignalCreatedEvent(signal(11L, SetupType.NEWS_FIRST_MOVE)));
+
+    verify(gate)
+        .check(
+            eq(OWNER),
+            argThat(r -> r.newsTrade() && r.requestedRiskPct().compareTo(BigDecimal.ONE) == 0));
   }
 
   /** The runner with mocks, a real entry lock and the given audience. */

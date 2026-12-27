@@ -133,7 +133,7 @@ public class PreTradeGate {
     Instant now = clock.instant();
     List<Veto> vetoes = new ArrayList<>();
 
-    if (!status.active()) {
+    if (!mayTrade(status, request)) {
       vetoes.add(new Veto(VetoCode.of(status.state()), status.reasons().getFirst()));
     }
     List<String> open = ledger.openSymbols(userId);
@@ -270,6 +270,17 @@ public class PreTradeGate {
         : results.of(userId, request.symbol(), request.style(), safety.share());
   }
 
+  /**
+   * Whether the account's state lets this trade through: nothing is paused, or the only thing in
+   * the way is the pause around the very news the trade is made on (ADR-0168).
+   */
+  private static boolean mayTrade(DisciplineStatus status, PreTradeRequest request) {
+    return status.active()
+        || (request.newsTrade()
+            && status.state() == DisciplineState.BLACKOUT
+            && status.reasons().size() == 1);
+  }
+
   /** Why the trade is smaller than usual, in plain words, or {@code null} when it is not. */
   private static String cutWhy(SizeCut safety, ResultsSize recent) {
     List<String> why = new ArrayList<>();
@@ -335,7 +346,7 @@ public class PreTradeGate {
    */
   public Optional<String> fence(UUID userId, PreTradeRequest request, BigDecimal approvedRiskPct) {
     DisciplineStatus status = engine.evaluate(userId);
-    if (!status.active()) {
+    if (!mayTrade(status, request)) {
       return Optional.of(
           "Your limits changed before the order was sent: " + status.reasons().getFirst());
     }

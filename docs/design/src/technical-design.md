@@ -293,6 +293,7 @@ Every source stores a `Decision` and publishes `SignalCreatedEvent`. From there 
 | `backtest.research.adopt` | `StrategyTrialService` | Works out the practice trades every hour from real candles, and ends the trial after 3 days unless they lost 2R or more (ADR-0148) |
 | `signal.multiday` | `MultiDayBreakouts`, `MultiDayRule` | The multi-day trend rule on 1 hour candles, testnet only (ADR-0145) |
 | `signal.rangetrial` | `RangeTrial`, `RangeTrialRule` | The sideways trial on 15 minute candles, one contract, parks itself at -3R (ADR-0146) |
+| `signal.newsmove` | `NewsMoveTrader`, `NewsMoveRule` | Gold's first move after big news, on a timer thread of its own; passes only the news pause (ADR-0168) |
 | `signal.ailed` | `ReadyTradeFirer`, `StrategiesLead` | Enters the AI's waiting trades when the price reaches them; slows the AI's own reads on markets with a strategy in use (ADR-0144) |
 | `signal.ailed`, `notification` | `ReadyTradeNearWatcher`, `ReadyNearAlert` | The phone heads-up near a waiting trade; nothing that trades listens to it (ADR-0152) |
 | `backtest` | `LuckTest` | Compares every combination a search tries with 1,000 worlds without skill (`BEATS_LUCK`, ADR-0150) |
@@ -376,6 +377,7 @@ All need a signed-in user.
 | GET | `/api/v1/autopilot/exchange` | Live from Delta: wallet balance, positions, open orders including bracket legs; `error` in plain words when unreadable |
 | GET / PUT | `/api/v1/discipline` | Settings, limits and pending changes. PUT answers `200` (applied now) or `202` (looser, applies at reset); `400` outside the bounds |
 | GET | `/api/v1/calendar/impact` | What each kind of US news did to bitcoin and gold since 2024, in percent (ADR-0167) |
+| GET / PUT | `/api/v1/autopilot/news-move` | News trades: the switch, results and what was seen at the newest releases (ADR-0168) |
 | GET / POST | `/api/v1/calendar/events` | Upcoming events; add one (title, time, impact) |
 | DELETE | `/api/v1/calendar/events/{id}` | Removes an event; `409` while its blackout is running |
 
@@ -468,6 +470,7 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | V78 | `range_trial_switch` | The switch of the sideways trial (ADR-0146). |
 | V79 | `strategy_trial` | The practice time of a new strategy (ADR-0148). |
 | V80 | `own_trade_file` | Delta history files the trader uploaded to analyse their own trades (ADR-0160). Never read by trading code. |
+| V81 | `news_move_switch`, `news_move_reading` | The switch of the news trades, and gold's first move at each big release with what was done (ADR-0168). |
 
 **Migration rules.** V37 to V40, V47 to V59 and V68 were never used and must stay unused. Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 
@@ -506,6 +509,7 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.signal.adopted.ai-must-agree-on-testnet` (ADR-0143) | false | `TRADEPILOT_STRATEGIES_NEED_AI` |
 | `tradepilot.signal.strategies-lead.enabled` (ADR-0144) | on | `TRADEPILOT_STRATEGIES_LEAD` |
 | `tradepilot.range-trial.enabled` (ADR-0146) | on | `TRADEPILOT_RANGE_TRIAL_ENABLED` |
+| `tradepilot.news-move.enabled` (ADR-0168) | on | `TRADEPILOT_NEWS_MOVE_ENABLED` |
 | `tradepilot.research.trial.days` (ADR-0148) | 3 (0 switches trials off) | `TRADEPILOT_STRATEGY_TRIAL_DAYS` |
 | `tradepilot.discipline.results-size.enabled` (ADR-0138) | on | `TRADEPILOT_SIZE_BY_RESULTS` |
 | `tradepilot.keep-awake.enabled` (ADR-0133) | on | `TRADEPILOT_KEEP_AWAKE_ENABLED` |

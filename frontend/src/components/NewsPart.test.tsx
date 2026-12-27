@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api/autopilotApi'
+import * as newsMoveApi from '../api/newsMoveApi'
 import type { NewsImpact } from '../api/autopilotTypes'
 import { LivePricesContext } from '../hooks/livePricesContext'
 import type { LivePrices } from '../hooks/useLivePrices'
@@ -38,6 +39,8 @@ const CPI: NewsImpact = {
 
 /** Renders the tab with bitcoin at 50,000. */
 function renderTab() {
+  // The news trades have tests of their own.
+  vi.spyOn(newsMoveApi, 'fetchNewsMove').mockReturnValue(new Promise(() => {}))
   const prices = {
     book: { BTCUSD: { ticker: { lastPrice: '50000' } } },
   } as unknown as LivePrices
@@ -76,7 +79,7 @@ describe('NewsPart', () => {
     expect(coming.getByText('Higher an hour later 21 of 35 times.')).toBeInTheDocument()
     expect(coming.getByText('then down 250 points')).toBeInTheDocument()
     expect(coming.getByText('No past moves measured for this news.')).toBeInTheDocument()
-    expect(coming.getAllByText('The autopilot opens no new trades around it.')).toHaveLength(2)
+    expect(coming.getAllByText(/New trades wait until it is over/)).toHaveLength(2)
   })
 
   it('says when the next news appears if nothing is left this week', async () => {

@@ -794,6 +794,15 @@ tradepilot:
     max-open: 1
     park-at-r: 3
     review-after: 10
+  # News trades (ADR-0168): 5 seconds after a Fed, inflation or jobs release a fixed rule trades gold
+  # in the direction of the first move, without the AI. Testnet only, at most 1% risk. It parks itself
+  # after losing park-at-r times what a trade risks. The switch on the News page overrides "enabled".
+  news-move:
+    enabled: ${TRADEPILOT_NEWS_MOVE_ENABLED:true}
+    symbol: XAUTUSD
+    look-every: 20s
+    park-at-r: 3
+    review-after: 10
   # Replay any past day on the chart (ADR-0066): days run midnight to midnight in this zone; the
   # first replay of a day fetches its real-market 1-minute candles (as the map replay does).
   day-replay:

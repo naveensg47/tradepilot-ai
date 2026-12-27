@@ -18,6 +18,7 @@ import ai.tradepilot.signal.SignalSettings;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.newsmove.NewsMoveRule;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -147,6 +148,7 @@ public class PreTradeCheckRunner {
     TradeSignal s = d.signal();
     Integer score = s.checklist() == null ? null : s.checklist().score();
     boolean fixedRule = s.setupType() != null && s.setupType().byFixedRule();
+    boolean newsTrade = s.setupType() == SetupType.NEWS_FIRST_MOVE;
     // A fixed rule has no conviction or score to grade, and was tested at one size (ADR-0130).
     SetupQuality graded =
         fixedRule
@@ -162,10 +164,11 @@ public class PreTradeCheckRunner {
             s.direction(),
             score,
             d.candleOpenTime().plus(d.timeframe().duration()),
-            signals.riskPct(),
+            newsTrade ? signals.riskPct().min(NewsMoveRule.MAX_RISK_PCT) : signals.riskPct(),
             graded,
             fixedRule,
-            s.horizon() == null ? null : s.horizon().style());
+            s.horizon() == null ? null : s.horizon().style(),
+            newsTrade);
     Optional<UUID> onlyFor = audience.onlyFor(d.id());
     onlyFor.ifPresent(
         u -> log.info("Decision {} {} is a re-entry for user {} only", d.id(), d.symbol(), u));
@@ -217,9 +220,12 @@ public class PreTradeCheckRunner {
   /** Runs and stores one account's check, and sends the order when allowed in exchange mode. */
   private void check(Decision d, PreTradeRequest request, DisciplineProfile account) {
     TradingMode mode = accounts.modeOf(account.userId());
-    if (mode == TradingMode.PAPER && d.signal().setupType() == SetupType.RANGE_TRIAL) {
-      // The trial is judged on real testnet orders, and a paper trade would have the usual size.
-      log.info("Decision {} {}: the sideways trial makes no paper trades", d.id(), d.symbol());
+    SetupType setup = d.signal().setupType();
+    if (mode == TradingMode.PAPER
+        && (setup == SetupType.RANGE_TRIAL || setup == SetupType.NEWS_FIRST_MOVE)) {
+      // Both are judged on real testnet orders: a paper trade has the usual size, and it cannot
+      // show how fast an order fills right after news.
+      log.info("Decision {} {}: {} makes no paper trades", d.id(), d.symbol(), setup);
       return;
     }
     PreTradeVerdict v =

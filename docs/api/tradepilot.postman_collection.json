@@ -3021,6 +3021,55 @@
               "raw": "{\n  \"enabled\": false\n}"
             }
           }
+        },
+        {
+          "name": "News trades",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/news-move",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "news-move"
+              ]
+            },
+            "description": "The switch, the results and gold's first move at the newest releases."
+          }
+        },
+        {
+          "name": "Switch news trades",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/news-move",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "news-move"
+              ]
+            },
+            "description": "true starts news trades (gold, testnet only); false parks them.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": true\n}"
+            }
+          }
         }
       ]
     },
