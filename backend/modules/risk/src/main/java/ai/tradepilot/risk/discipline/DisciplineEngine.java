@@ -38,7 +38,9 @@ import org.springframework.stereotype.Service;
  *   <li><b>KILLED</b>: kill switch pressed; ends only at the reset after a resume is requested;
  *   <li><b>LOCKED_FOR_DAY</b>: today's realised loss reached the limit, the day's trades are used
  *       up, or today's gain reached the good-day level and the trader chose to stop then
- *       (ADR-0072); once entered, it holds until the next daily reset even if the numbers change;
+ *       (ADR-0072); a reached loss limit or good day holds until the next daily reset even if the
+ *       numbers change, while the day's trades count again when an entry ends without filling
+ *       (ADR-0053);
  *   <li><b>PAUSED</b>: the latency watchdog reports late, missing or untrustworthy prices;
  *   <li><b>BLACKOUT</b>: a high-impact event is within the configured window;
  *   <li><b>COOLDOWN</b>: the newest closed trades are a losing streak and the break has not ended.
@@ -58,6 +60,12 @@ import org.springframework.stereotype.Service;
 public class DisciplineEngine {
 
   private static final Logger log = LoggerFactory.getLogger(DisciplineEngine.class);
+
+  /**
+   * Ends the explanation of a day locked only because its trades are used. The stored event is
+   * recognised by it, because such a lock opens again when one of those entries never fills.
+   */
+  static final String TRADES_USED = "trades for today are used. Trading restarts at midnight.";
 
   private final DisciplineRepository repository;
   private final TradeLedger ledger;
@@ -259,18 +267,21 @@ public class DisciplineEngine {
               profile.resumeAt()));
     }
     boolean lossHit = DisciplineRules.lossLimitHit(pnlToday, lossLimit);
+    // Stays locked: the loss limit was reached at some moment today, or the day was locked for
+    // another reason than its number of trades. The lowest point is read as well, because a loss
+    // limit reached while the day was already locked for its trades writes no event of its own.
+    boolean lockedEarlier =
+        DisciplineRules.lossLimitHit(ledger.lowestRealizedPnlSince(user, lastReset), lossLimit)
+            || repository.enteredStateSince(
+                user, DisciplineState.LOCKED_FOR_DAY, lastReset, TRADES_USED);
     boolean tradesUsed = DisciplineRules.tradesUsed(tradesToday, s);
-    if (lossHit
-        || tradesUsed
-        || goodDayStop
-        || repository.enteredStateSince(user, DisciplineState.LOCKED_FOR_DAY, lastReset)) {
+    if (lossHit || tradesUsed || goodDayStop || lockedEarlier) {
       String why =
           lossHit
               ? "Today's loss reached your limit of %s. Trading restarts at midnight."
                   .formatted(money(lossLimit))
               : tradesUsed
-                  ? "All %d trades for today are used. Trading restarts at midnight."
-                      .formatted(s.maxTradesPerDay())
+                  ? "All %d %s".formatted(s.maxTradesPerDay(), TRADES_USED)
                   : goodDayStop
                       ? ("Good day protected: today's gain passed %s, and you chose to stop after"
                               + " a good day. New trades wait until midnight.")

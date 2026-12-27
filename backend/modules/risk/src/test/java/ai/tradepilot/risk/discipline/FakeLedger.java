@@ -60,6 +60,22 @@ final class FakeLedger implements TradeLedger {
     return peak;
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public BigDecimal lowestRealizedPnlSince(UUID userId, Instant since) {
+    BigDecimal running = BigDecimal.ZERO;
+    BigDecimal lowest = BigDecimal.ZERO;
+    for (ClosedTrade t :
+        closed.stream()
+            .filter(t -> !t.closedAt().isBefore(since))
+            .sorted(Comparator.comparing(ClosedTrade::closedAt))
+            .toList()) {
+      running = running.add(t.pnl());
+      lowest = lowest.min(running);
+    }
+    return lowest;
+  }
+
   @Override
   public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
     return closed.stream()

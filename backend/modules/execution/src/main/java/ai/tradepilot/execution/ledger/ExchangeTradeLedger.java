@@ -103,6 +103,20 @@ public class ExchangeTradeLedger implements TradeLedger {
         .single();
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public BigDecimal lowestRealizedPnlSince(UUID userId, Instant since) {
+    return jdbc.sql(
+            "SELECT LEAST(COALESCE(MIN(running), 0), 0) FROM (SELECT SUM(pnl) OVER (ORDER BY"
+                + " closed_at, id) AS running FROM trade WHERE user_id = :user AND venue = :venue AND status ="
+                + " 'CLOSED' AND pnl IS NOT NULL AND closed_at >= :since) t")
+        .param("user", userId)
+        .param("venue", venues.current().name())
+        .param("since", utc(since))
+        .query(BigDecimal.class)
+        .single();
+  }
+
   /** {@inheritDoc} Closed real trades in close order (ADR-0110). */
   @Override
   public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {

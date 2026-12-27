@@ -61,6 +61,39 @@ class DisciplineEngineTest extends DisciplineFixture {
     assertThat(status.reasons().getFirst()).contains("All 4 trades");
   }
 
+  /** ADR-0053: the fourth entry never filled, so the day's last trade is free again. */
+  @Test
+  void anEntryThatNeverFilledGivesTheLastTradeOfTheDayBack() {
+    for (int i = 0; i < 4; i++) {
+      ledger.entries.add(NOW.minus(Duration.ofHours(i + 1)));
+    }
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.LOCKED_FOR_DAY);
+
+    ledger.entries.removeLast();
+
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.ACTIVE);
+    ledger.entries.add(NOW);
+    assertThat(engine.evaluate(USER).state()).isEqualTo(DisciplineState.LOCKED_FOR_DAY);
+  }
+
+  /** A loss limit reached while the trades were used up still ends the day. */
+  @Test
+  void theLossLimitHoldsEvenWhenTheDayWasLockedForItsTradesFirst() {
+    for (int i = 0; i < 4; i++) {
+      ledger.entries.add(NOW.minus(Duration.ofHours(i + 1)));
+    }
+    engine.evaluate(USER);
+    ledger.close("-320", NOW.minus(Duration.ofMinutes(20)));
+    engine.evaluate(USER);
+    ledger.close("200", NOW.minus(Duration.ofMinutes(10)));
+    ledger.entries.removeLast();
+
+    DisciplineStatus status = engine.evaluate(USER);
+
+    assertThat(status.state()).isEqualTo(DisciplineState.LOCKED_FOR_DAY);
+    assertThat(status.reasons().getFirst()).contains("reached earlier");
+  }
+
   @Test
   void twoLossesInARowStartASixtyMinuteBreak() {
     ledger.close("-50", NOW.minus(Duration.ofMinutes(50)));

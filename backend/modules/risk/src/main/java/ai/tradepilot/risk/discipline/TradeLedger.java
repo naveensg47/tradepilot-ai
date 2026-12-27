@@ -54,6 +54,19 @@ public interface TradeLedger {
   }
 
   /**
+   * The lowest running total of profit realised since {@code since}, the mirror of {@link
+   * #peakRealizedPnlSince}: a daily loss limit that was reached stays reached, even when a trade
+   * that was still open wins some of it back (ADR-0053 amendment).
+   *
+   * @param userId account owner
+   * @param since lower bound, typically the daily reset
+   * @return the lowest running profit, zero or less
+   */
+  default BigDecimal lowestRealizedPnlSince(UUID userId, Instant since) {
+    return realizedPnlSince(userId, since).min(BigDecimal.ZERO);
+  }
+
+  /**
    * Realised profit of each trade closed since {@code since}, in the order they closed, for the
    * drawdown brake (ADR-0110). Like {@link #realizedPnlSince}, a ledger that covers paper and real
    * trades counts only the account's current mode.
