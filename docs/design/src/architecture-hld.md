@@ -248,7 +248,7 @@ Every decision with a plan gets a checklist that any trader can read at a glance
 | Volume | Signal candle volume ≥ its 20-candle average | 10 |
 | Momentum room | Long: RSI(14) < 70; short: RSI(14) > 30 | 10 |
 | Funding | Our side is not crowded (\|funding\| < 0.03% per 8 h, or funding pays our side) | 10 |
-| Open interest | OI rose over the last 4 candles with price moving our way | 10 |
+| Open interest | OI on the real market rose over 6 hours with price moving our way over the last 4 candles; n/a when the change is zero or unknown (ADR-0169) | 10 |
 | Event clear | No high-impact event within 2 hours | 10 |
 | News | Sentiment not against the trade (stays n/a: from 3b the AI weighs the news inside its verdict, ADR-0028) | 10 |
 
