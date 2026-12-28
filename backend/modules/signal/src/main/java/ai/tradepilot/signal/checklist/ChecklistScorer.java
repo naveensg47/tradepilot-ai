@@ -164,11 +164,15 @@ public class ChecklistScorer {
 
   /**
    * Open interest: rising open interest (Delta's 6-hour change) together with price moving our way
-   * over the last four candles means new money backs the move.
+   * over the last four candles means new money backs the move. A change of exactly zero means the
+   * exchange does not measure it, as on the testnet, so the item is left out (ADR-0169).
    */
   private static ChecklistEntry openInterest(ChecklistInputs in) {
     DerivativesStats stats = in.derivatives();
-    if (stats == null || stats.openInterestChangeUsd6h() == null || in.closeBefore() == null) {
+    if (stats == null
+        || stats.openInterestChangeUsd6h() == null
+        || stats.openInterestChangeUsd6h().signum() == 0
+        || in.closeBefore() == null) {
       return entry(ChecklistItem.OPEN_INTEREST, CheckStatus.NA, "Open interest unknown");
     }
     int priceMove = in.closeNow().compareTo(in.closeBefore());

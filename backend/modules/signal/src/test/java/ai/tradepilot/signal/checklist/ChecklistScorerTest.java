@@ -67,6 +67,15 @@ class ChecklistScorerTest {
   }
 
   @Test
+  void anOpenInterestChangeOfZeroIsUnmeasuredAndLeftOut() {
+    Checklist c = scorer.score(longInputs("1.7", 3, stats("0.01", "0.0000"), "95000", null));
+
+    assertThat(status(c, ChecklistItem.OPEN_INTEREST)).isEqualTo(CheckStatus.NA);
+    // Applicable 90 (no OI, news); 7.5 lost on R:R and 15 on the AI: floor(67.5 / 90 x 100) = 75.
+    assertThat(c.score()).isEqualTo(75);
+  }
+
+  @Test
   void counterTrendAndUpcomingEventFail() {
     ChecklistInputs in =
         new ChecklistInputs(
