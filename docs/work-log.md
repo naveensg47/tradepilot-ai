@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Funding and open interest from the real market (ADR-0169), open
+- Claude: Funding and open interest from the real market (ADR-0169), open (PR #309)
 
 ## Done (newest first)
 
