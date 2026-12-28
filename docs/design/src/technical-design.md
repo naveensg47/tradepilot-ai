@@ -183,7 +183,7 @@ A price older than `stale-after` (30 s) is marked `stale` for every reader, and 
 
 | Class | Responsibility |
 |---|---|
-| `MarketContextService` | `derivatives(symbol)`: funding rate and open interest from `ExchangeGateway`, cached for one minute; an exchange error returns empty so a decision runs without them instead of failing |
+| `MarketContextService` | `derivatives(symbol)`: funding rate and open interest of the real market from `RealMarketStatsSource` (ADR-0169), cached for one minute; an error returns empty so a decision runs without them instead of failing |
 
 | `MarketContextService.news(symbol)` | The news for one instrument from memory; never fails (an error means no news) |
 | `http.ContextHttp` | JDK `HttpClient` GET with a 10 s timeout for every feed; errors name the host only, never a query or key |

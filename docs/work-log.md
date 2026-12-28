@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0169 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0170 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V82 |
 
-_Checked on 2026-12-27: ADRs up to 0168 and migration V81 are in use. Keep one row per item: change
+_Checked on 2026-12-28: ADRs up to 0169 and migration V81 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -36,12 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Trade gold's first move after big news (ADR-0168, V81), open (PR #307)
+- Claude: Funding and open interest from the real market (ADR-0169), open
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-28 | Claude | Trade gold's first move after big news (ADR-0168, V81) | #307 |
 | 2026-12-27 | Claude | Coming news with what the same news did before (ADR-0167) | #306 |
 | 2026-12-27 | Claude | Strategy results in percent at what a trade really risks | #305 |
 | 2026-12-27 | Claude | Seven menu entries and a bottom bar on the phone (ADR-0166) | #304 |
