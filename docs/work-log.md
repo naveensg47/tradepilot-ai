@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: India time on the charts (ADR-0172), open
+- Claude: India time on the charts (ADR-0172), open (PR #313)
 
 ## Done (newest first)
 
