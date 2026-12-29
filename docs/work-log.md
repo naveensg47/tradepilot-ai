@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: the sideways trial makes way for other trades (ADR-0173), open (PR #PRNUM)
+- Claude: the sideways trial makes way for other trades (ADR-0173), open (PR #314)
 
 ## Done (newest first)
 
