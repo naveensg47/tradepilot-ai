@@ -14,6 +14,9 @@ import org.springframework.stereotype.Repository;
 /**
  * Reads, never writes, table {@code trade} (owned by execution) for {@link StopOuts}. A read model
  * here keeps the signal module free of a dependency on execution, as {@code JdbcTakenCalls} does.
+ *
+ * <p>A testnet trade's stop is stored in the testnet's prices. It is moved back by the trade's
+ * shift (ADR-0113) here, because the re-entry rule compares it with real-market candles.
  */
 @Repository
 public class JdbcStopOuts implements StopOuts {
@@ -37,7 +40,8 @@ public class JdbcStopOuts implements StopOuts {
     ExchangeVenue venue = source == null ? ExchangeVenue.TESTNET : source.current();
     return jdbc.sql(
             """
-            SELECT t.id, t.decision_id, t.symbol, t.direction, t.stop_price, t.closed_at
+            SELECT t.id, t.decision_id, t.symbol, t.direction,
+                   t.stop_price - COALESCE(t.price_shift, 0) AS stop, t.closed_at
             FROM trade t
             WHERE t.symbol = :symbol AND t.venue = :venue AND t.status = 'CLOSED'
               AND t.exit_reason = 'STOP_LOSS' AND t.closed_at >= :since
@@ -59,7 +63,7 @@ public class JdbcStopOuts implements StopOuts {
                 rs.getLong("decision_id"),
                 rs.getString("symbol"),
                 Direction.valueOf(rs.getString("direction")),
-                rs.getDouble("stop_price"),
+                rs.getDouble("stop"),
                 rs.getObject("closed_at", OffsetDateTime.class).toInstant()))
         .list();
   }

@@ -71,3 +71,19 @@ and the day replay showed every account's re-entry plans to everyone. Now:
   shared plans stay shared.
 
 No migration; re-entry rules, limits and the one-per-stopped-trade rule are unchanged.
+
+## Amendment 2 (2026-12-29): the stop is compared in the real market's prices
+
+A testnet trade stores its stop in the testnet's prices, several points from the real market
+(`trade.price_shift`, ADR-0113). `ReEntryRule` compared that stop with **real-market** candles, so
+both the depth of the wick and the close back past the stop were wrong by the shift: some good second
+tries were refused and some bad ones allowed. `JdbcStopOuts` now takes the shift off, as the trade
+reviews already did (ADR-0135). Trades on the real account have no shift and do not change.
+
+Measured on 2026-12-29: testnet gold trades a steady 4.4 points under the real market, while a 5 minute
+gold candle spans about 2.8. A replay of the 11 stopped trades that have a shift gave 4 second tries as
+stored (the same 4 the app made) and 8 when corrected. All 4 new ones are gold sells, which could
+hardly ever qualify before.
+
+The rule and its limits are unchanged; no migration. The price checks and the discipline layer still
+decide whether a second try trades.
