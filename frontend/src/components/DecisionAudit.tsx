@@ -1,3 +1,7 @@
+import { AccountPicker } from './AccountPicker'
+import { useAccountChoice } from '../hooks/useAccountChoice'
+import { tradePath } from '../lib/trades'
+import { wonCount, wonShare } from '../lib/money'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -58,8 +62,8 @@ export function DecisionAudit() {
               value={days}
               onChange={(e) => setDays(Number(e.target.value))}
             >
-              <option value={1}>24 hours</option>
-              <option value={7}>7 days</option>
+              <option value={1}>Today · IST</option>
+              <option value={7}>7 days · IST</option>
             </select>
           </>
         ) : (
@@ -71,10 +75,25 @@ export function DecisionAudit() {
   )
 }
 function AuditPanel({ symbol, days }: { symbol: string; days: number }) {
+  const choice = useAccountChoice()
+  return (
+    <>
+      <AccountPicker choice={choice} />
+      {choice.account ? (
+        <VenueAudit key={choice.account} account={choice.account} days={days} symbol={symbol} />
+      ) : (
+        <p>{choice.ready ? 'Choose an account to review.' : 'Checking account…'}</p>
+      )}
+    </>
+  )
+}
+function VenueAudit({ symbol, days, account }: { symbol: string; days: number; account: string }) {
   const report = useQuery({
-    queryKey: ['decision-audit', symbol, days],
+    queryKey: ['decision-audit', symbol, days, account],
     queryFn: () =>
-      getAuthJson<Audit>('/api/v1/reports/decision-audit?symbol=' + symbol + '&days=' + days),
+      getAuthJson<Audit>(
+        '/api/v1/reports/decision-audit?symbol=' + symbol + '&days=' + days + '&venue=' + account,
+      ),
     refetchInterval: 60000,
     retry: false,
   })
@@ -111,7 +130,7 @@ function AuditPanel({ symbol, days }: { symbol: string; days: number }) {
                       : 'Reads current'}
         </strong>
         <span>
-          {s?.mode} ·{' '}
+          Current autopilot {s?.mode} ·{' '}
           {s?.reasons.join(' · ') || s?.latency.reason || state[c.latest?.state ?? 'PENDING']}
         </span>
         <span>
@@ -159,8 +178,8 @@ function Timeline({ data }: { data: Audit }) {
     <>
       <p>
         {c.due - c.good} missing or late slots. The newest unresolved close has one interval to
-        arrive. Coverage counts scheduled five-minute reads, excluding plan triggers. Gaps do not
-        establish their cause.
+        arrive. Coverage counts scheduled five-minute reads, excluding plan triggers. AI calls may
+        intentionally run less often. Gaps do not establish their cause.
       </p>
       <div className="da-scroll">
         {c.gaps.toReversed().map((g) => (
@@ -396,7 +415,7 @@ function Outcomes({ fills }: { fills: Fill[] }) {
           <thead>
             <tr>
               {[
-                'Venue · setup',
+                'Venue · strategy',
                 'Wins',
                 'Net',
                 'Fees',
@@ -415,7 +434,8 @@ function Outcomes({ fills }: { fills: Fill[] }) {
               <tr key={g.key}>
                 <td>{words(g.key)}</td>
                 <td>
-                  {g.wins}/{g.n}
+                  {wonShare({ wins: g.wins, count: g.n })} ·{' '}
+                  {wonCount({ wins: g.wins, count: g.n })}
                 </td>
                 <td className={tone(g.net)}>{num(g.net)}</td>
                 <td>{num(g.fees)}</td>
@@ -459,7 +479,11 @@ function Outcomes({ fills }: { fills: Fill[] }) {
           <tbody>
             {fills.toReversed().map((f) => (
               <tr key={f.id}>
-                <td>{when(f.opened)}</td>
+                <td>
+                  <Link to={tradePath(f.id)}>
+                    #{f.id} · {when(f.opened)}
+                  </Link>
+                </td>
                 <td>{f.venue}</td>
                 <td>{f.side}</td>
                 <td>{num(f.delay)}s</td>

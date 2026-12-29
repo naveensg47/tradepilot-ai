@@ -12,6 +12,9 @@ import {
   type Trial,
   type Audit,
 } from '../lib/decisionAudit'
+vi.mock('../hooks/useAccountChoice', () => ({
+  useAccountChoice: () => ({ account: 'TESTNET', ready: true, setAccount: vi.fn() }),
+}))
 vi.mock('../api/http', () => ({ getAuthJson: vi.fn() }))
 vi.mock('../hooks/useAutopilotStatus', () => ({ useAutopilotStatus: () => ({ isError: true }) }))
 const fill: Fill = {
@@ -131,6 +134,7 @@ describe('Decision audit', () => {
     expect(screen.getByText(/3 missing or late/)).toBeVisible()
     fireEvent.click(screen.getByText('Trade outcomes'))
     expect(screen.getByText('testnet · sweep')).toBeVisible()
+    expect(getAuthJson).toHaveBeenCalledWith(expect.stringContaining('venue=TESTNET'))
     expect(screen.getByText('1.24')).toBeVisible()
     expect(screen.getByText('-14.56')).toBeVisible()
   })
