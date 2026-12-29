@@ -217,7 +217,7 @@ START = datetime(2026, 12, 31, tzinfo=IST).timestamp()
 
 def prepared(plan, bars, asof):
     """An existing trigger is approaching within half its frozen ATR. Never enter on this alert."""
-    if not plan['atr'] or plan['atr'] <= 0:
+    if plan['created'] >= asof or not plan['atr'] or plan['atr'] <= 0:
         return None
     until = min(asof, plan['ended'] or asof, plan['expiry'])
     previous = None
@@ -259,6 +259,64 @@ def alerts(plans, bars, asof, since=0):
     return alerts_by_id
 
 
+def verdict(records, missing):
+    """Require breadth, activity, positive after-fee results and improvement across days."""
+    days = defaultdict(float)
+    for day, pnl, keep in records:
+        days[day] += 0 if keep else -pnl
+    kept = sum(keep for _, _, keep in records)
+    baseline = sum(x for _, x, _ in records)
+    candidate = sum(x for _, x, keep in records if keep)
+    sufficient = (not missing and len(days) >= 20 and kept >= 30 and len(records) - kept >= 10)
+    review = sufficient and candidate > max(0, baseline) and stats.median(days.values()) > 0
+    return (len(days), len(records), kept, round(baseline, 3), round(candidate, 3),
+            'REVIEW ONLY' if review else 'HOLD')
+
+
+def forward(rows, bars, alerts_by_id, asof):
+    """Pair future closed testnet fills with skip-only challengers. Never authorize execution."""
+    cutoff = datetime.fromtimestamp(asof, IST).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    pair = defaultdict(list)
+    missing = 0
+    alternatives = defaultdict(list)
+    for r in rows:
+        if not START <= r['decided'] < cutoff or not r['allowed'] or r['opened'] is None:
+            continue
+        ctx = context(r, bars)
+        if (not ctx or r['actual'] is None or not r['closed']
+                or not r['decided'] <= r['opened'] <= r['closed'] < cutoff):
+            missing += 1
+            continue
+        day = int((r['decided'] - START) // 86400)
+        start = (int(r['decided'] // 300) + 1) * 300
+        path = window(bars, start, 12)
+        if path and start + 3600 <= cutoff:
+            base = net(r, start, path, ctx[0])
+            if base is not None:
+                for kind in ('confirm', 'pullback'):
+                    i = later(r, path, kind)
+                    if i is None:
+                        normal = adverse = 0
+                    else:
+                        normal = net(r, start + i * 300, path[i:], ctx[0]) or 0
+                        adverse = net(r, start + i * 300, path[i:], ctx[0], 1.5) or 0
+                    alternatives[kind, ctx[1]].append((r['actual'], base, normal, adverse))
+        tests = {'cost': affordable(r, ctx[0])}
+        if r['plan']:
+            tests['prepared plans'] = alerts_by_id.get(r['plan_id'], math.inf) < r['decided']
+        for policy, keep in tests.items():
+            pair[policy].append((day, r['actual'], keep))
+    print('A6 incomplete or missing context', missing)
+    for policy in ('cost', 'prepared plans'):
+        records = pair[policy]
+        print('A6', policy, 'days / fills / retained / actual / alternative points',
+              *verdict(records, missing))
+    for label, values in sorted(alternatives.items()):
+        print('A6 timing', label, 'paired count / actual / simulated immediate / later / stressed later',
+              len(values), [round(stats.mean(v), 3) for v in zip(*values)], 'SIMULATION ONLY')
+    return pair
+
+
 def report(lines, details=False):
     """Keep retrospective results frozen at registration and prospective results separate."""
     now, prices, signals, plans = load(lines)
@@ -268,7 +326,18 @@ def report(lines, details=False):
         past = [r for r in rows if r['decided'] < START and (not r['opened'] or r['opened'] < START)]
         latency(past, details)
         study(past, bars, min(START, now))
-        alerts(plans[symbol], bars, min(START, now))
+        ready = alerts(plans[symbol], bars, min(START, now))
+        cutoff = datetime.fromtimestamp(now, IST).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        if cutoff > START:
+            print('Future gate diagnostics including unfilled ideas, venue unknown for skips')
+            future = [r for r in rows if START <= r['decided'] < cutoff]
+            study(future, bars, cutoff)
+            print('New testnet fills only')
+            ready = alerts(plans[symbol], bars, cutoff, START)
+            fills = [r for r in future if r['opened'] is not None and r['opened'] < cutoff]
+            latency(fills, details)
+            study(fills, bars, cutoff)
+        forward(rows, bars, ready, now)
 
 
 if __name__ == '__main__':

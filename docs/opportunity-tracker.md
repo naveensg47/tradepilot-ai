@@ -346,3 +346,7 @@ Paper tracking and target maturity now respect the selected holding chart. Entry
 ## A2, A5, A4, A3 and A1 · ADR 0176
 
 [Private study](../tools/decision-study/entry-evidence.md) implemented and run. Hold all rule changes. Recorded latency warranted a conditional timing comparison. Score-only vetoes were too sparse, delayed entries skipped many opportunities, and the stressed payoff filter could eliminate an entire market. Keep alerts observational. A6 requires fresh testnet days.
+
+## A6 · forward comparison · HOLD
+
+Read-only comparison implemented in the [entry study](../tools/decision-study/entry-evidence.md). First eligible India day 2026-12-31. No prospective results at registration. Separate actual testnet skip comparisons from hypothetical entry paths and rejected ideas. Manual re-evaluation and independent review are required. No deployment authority.
