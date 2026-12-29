@@ -5,7 +5,9 @@ import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -84,6 +86,16 @@ public class InMemoryTradeRepository implements TradeRepository {
         .sorted(Comparator.comparing(ManagedTrade::createdAt).reversed())
         .limit(limit)
         .toList();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Map<Long, ManagedTrade> byDecisions(UUID userId, Collection<Long> decisionIds) {
+    Map<Long, ManagedTrade> out = new HashMap<>();
+    trades.values().stream()
+        .filter(t -> t.userId().equals(userId) && decisionIds.contains(t.decisionId()))
+        .forEach(t -> out.put(t.decisionId(), t));
+    return out;
   }
 
   /** {@inheritDoc} */

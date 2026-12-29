@@ -247,6 +247,22 @@ public class JdbcTradeRepository implements TradeRepository {
 
   /** {@inheritDoc} */
   @Override
+  public Map<Long, ManagedTrade> byDecisions(UUID userId, Collection<Long> decisionIds) {
+    Map<Long, ManagedTrade> out = new HashMap<>();
+    if (decisionIds.isEmpty()) {
+      return out;
+    }
+    jdbc.sql("SELECT * FROM trade WHERE user_id = :user AND decision_id IN (:decisions)")
+        .param("user", userId)
+        .param("decisions", List.copyOf(decisionIds))
+        .query(JdbcTradeRepository::map)
+        .list()
+        .forEach(t -> out.put(t.decisionId(), t));
+    return out;
+  }
+
+  /** {@inheritDoc} */
+  @Override
   public void appendEvent(long tradeId, TradeEventType type, String detail, Instant at) {
     jdbc.sql(
             "INSERT INTO trade_event (trade_id, event_type, detail, at)"

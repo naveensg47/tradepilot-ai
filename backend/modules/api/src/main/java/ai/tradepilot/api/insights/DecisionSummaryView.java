@@ -42,6 +42,8 @@ import java.time.Instant;
  * @param aiLatencyMillis positive AI call duration, null for missing or ambiguous timing
  * @param strategy the strategy a signal, or an idea a rule stopped, is based on (ADR-0129); null
  *     when the AI suggested no trade
+ * @param paperExit price the signal's paper trade ended at; null while it runs or without a fill
+ * @param trade the signed-in account's own order from this signal; null when there was none
  */
 public record DecisionSummaryView(
     long id,
@@ -70,7 +72,9 @@ public record DecisionSummaryView(
     String bigPicture,
     String bigPictureDetail,
     Long aiLatencyMillis,
-    StrategyBasis strategy) {
+    StrategyBasis strategy,
+    String paperExit,
+    DecisionTradeView trade) {
 
   /**
    * Converts a decision.
@@ -78,9 +82,10 @@ public record DecisionSummaryView(
    * @param d the decision
    * @param basis what its signal is based on; {@code null} for a skip, where the AI's own
    *     suggestion is named when it made one
+   * @param trade the signed-in account's own order from it, or {@code null}
    * @return the row
    */
-  public static DecisionSummaryView from(Decision d, StrategyBasis basis) {
+  public static DecisionSummaryView from(Decision d, StrategyBasis basis, DecisionTradeView trade) {
     TradeSignal s = d.signal();
     String headline =
         d.judgement() != null && (s != null || d.skipDetail() == null)
@@ -113,7 +118,9 @@ public record DecisionSummaryView(
         d.bigPicture() == null ? null : d.bigPicture().overall().name(),
         d.bigPicture() == null ? null : d.bigPicture().plain(),
         d.aiCall() == null || d.aiCall().latencyMillis() <= 0 ? null : d.aiCall().latencyMillis(),
-        basis != null ? basis : StrategyBasis.suggested(d.judgement()));
+        basis != null ? basis : StrategyBasis.suggested(d.judgement()),
+        s == null ? null : Decimals.text(s.tracking().exitPrice()),
+        trade);
   }
 
   /**

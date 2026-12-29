@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DecisionSummary } from '../api/insightsTypes'
-import type { Trade } from '../api/autopilotTypes'
-import {
-  accountVerdict,
-  distinct,
-  filterDecisions,
-  NO_FILTERS,
-  noTradeKind,
-} from './decisionFilters'
+import { distinct, filterDecisions, NO_FILTERS, noTradeKind } from './decisionFilters'
 
 /** A read with only the fields the filters look at. */
 function read(over: Partial<DecisionSummary>): DecisionSummary {
@@ -69,16 +62,5 @@ describe('filterDecisions', () => {
   it('lists only values that are loaded', () => {
     expect(distinct(list, (d) => d.timeframe)).toEqual(['15m', '5m'])
     expect(distinct(list, (d) => d.skipReason)).toEqual(['AI_UNAVAILABLE', 'LOW_CONVICTION'])
-  })
-})
-
-describe('accountVerdict', () => {
-  const trade = { id: 9, decisionId: 2 } as Trade
-
-  it('finds the trade, and says "not known" rather than "not traded" when unsure', () => {
-    expect(accountVerdict(2, [trade], false)).toEqual({ kind: 'TRADED', trade })
-    expect(accountVerdict(3, [trade], true)).toEqual({ kind: 'NOT_TRADED' })
-    expect(accountVerdict(3, [trade], false)).toEqual({ kind: 'UNKNOWN' })
-    expect(accountVerdict(3, undefined, true)).toEqual({ kind: 'UNKNOWN' })
   })
 })

@@ -44,3 +44,18 @@ the exact inputs.
 - Each call costs roughly 30 more output tokens.
 - The model can still slip a technical word into `summary`. The prompt forbids it and gives an
   example. A code-side word filter can be added later if it happens in practice.
+
+## Amendment 1 (2026-12-29): the closing price, and whose trade it was
+
+AI Insights showed how an idea ended but never at what price, and it did not say that the result was
+the idea followed on paper. Now:
+
+- `DecisionSummaryView` carries `paperExit` (where the paper trade ended) and `trade` (the signed-in
+  account's own order: entry, closing price, reason, result after fees). A decision has at most one
+  trade per account, so it is looked up by decision id and is found however old it is.
+- The list shows one ending. Your own trade wins once its entry filled ("Your trade: in at ...,
+  closed at ..."); otherwise it is the paper one ("On paper: closed at ...").
+- The open idea shows both, apart: your trade under "Your account", the paper one under the plan.
+- *Rejected: matching the newest 200 trades in the browser.* That is what "Your account" did, and it
+  had to say "not known" for older ideas.
+- Testnet fills can differ from the idea's real-market prices, and the page says so.

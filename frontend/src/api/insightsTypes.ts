@@ -1,3 +1,4 @@
+import type { Trade } from './autopilotTypes'
 import type { TradeType } from './autopilotTypes'
 
 /**
@@ -60,7 +61,31 @@ export interface DecisionSummary {
   bigPicture?: BigPictureTrend | null
   /** Each bigger candle size's trend, for example "1h up, 4h down". */
   bigPictureDetail?: string | null
+  /** Price the paper trade ended at; null while it runs or when it never got in. */
+  paperExit?: string | null
+  /** Your own account's order from this signal; null when there was none. */
+  trade?: DecisionTrade | null
 }
+
+/**
+ * Your own order made from a signal, with the prices Delta really filled it at (DecisionTradeView).
+ * Never mix it up with the paper result of the same signal.
+ */
+export type DecisionTrade = Pick<
+  Trade,
+  | 'id'
+  | 'status'
+  | 'contracts'
+  | 'filledContracts'
+  | 'entryPrice'
+  | 'exitPrice'
+  | 'fees'
+  | 'pnl'
+  | 'exitReason'
+  | 'note'
+  | 'closedAt'
+  | 'venue'
+>
 
 /** Which way the bigger trend goes (ADR-0033). */
 export type BigPictureTrend = 'UP' | 'DOWN' | 'MIXED'

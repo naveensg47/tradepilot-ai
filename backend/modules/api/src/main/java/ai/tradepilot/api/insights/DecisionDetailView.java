@@ -59,13 +59,18 @@ public record DecisionDetailView(
    *
    * @param d the decision
    * @param basis what its signal is based on, or {@code null}
+   * @param trade the signed-in account's own order from it, or {@code null}
    * @param events its signal's tracker steps
    * @param news news the AI was shown, or {@code null}
    */
   public static DecisionDetailView from(
-      Decision d, StrategyBasis basis, List<SignalEvent> events, MarketNews news) {
+      Decision d,
+      StrategyBasis basis,
+      DecisionTradeView trade,
+      List<SignalEvent> events,
+      MarketNews news) {
     return new DecisionDetailView(
-        DecisionSummaryView.from(d, basis),
+        DecisionSummaryView.from(d, basis, trade),
         d.regimeReason(),
         d.skipDetail(),
         Decimals.text(d.closePrice()),

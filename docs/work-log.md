@@ -38,12 +38,14 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
+- Claude: the closing price in AI Insights (ADR-0020 amendment 1, no migration), open (PR #317)
 - ChatGPT · backend/decision-audit · schedule-aware coverage, reviewed recovery and private execution timing · ADR 0174, no migration · open (PR #315).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-29 | Claude | The sideways trial makes way for other trades (ADR-0173) | #314 |
 | 2026-12-29 | Claude | Sideways trial makes way for other trades (ADR 0173) | #314 |
 | 2026-12-29 | Claude | India time on the charts (ADR-0172) | #313 |
 | 2026-12-29 | Claude | A page for every trade, opened by clicking it anywhere (ADR-0171) | #312 |

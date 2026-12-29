@@ -654,7 +654,7 @@
                 }
               ]
             },
-            "description": "Newest decisions first. Filters are optional; untick a query param to drop it. The test saves the newest id as `decisionId` for the next request. 400 for an unknown outcome or a limit outside 1 to 500."
+            "description": "Newest decisions first. For a signal, `trade` is your own order from it with its entry and closing price (null when there was none) and `paperExit` is where the same idea closed on paper. Filters are optional; untick a query param to drop it. The test saves the newest id as `decisionId` for the next request. 400 for an unknown outcome or a limit outside 1 to 500."
           },
           "event": [
             {
