@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0174 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0175 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V83 |
 
 _Checked on 2026-12-29: ADRs up to 0173 and migration V82 are in use. Keep one row per item: change
@@ -36,12 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: the sideways trial makes way for other trades (ADR-0173), open (PR #314)
+- ChatGPT · backend/decision-audit · schedule-aware coverage, reviewed recovery and private execution timing · ADR 0174, no migration · open (PR #315).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-29 | Claude | Sideways trial makes way for other trades (ADR 0173) | #314 |
 | 2026-12-29 | Claude | India time on the charts (ADR-0172) | #313 |
 | 2026-12-29 | Claude | A page for every trade, opened by clicking it anywhere (ADR-0171) | #312 |
 | 2026-12-29 | Claude | Second try after a stop-out and chart levels on real prices (ADR-0060, ADR-0111 amendments) | #311 |
