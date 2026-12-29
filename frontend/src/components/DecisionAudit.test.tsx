@@ -91,7 +91,7 @@ function desk() {
 }
 describe('Decision audit', () => {
   it('groups gaps by cause and excludes the pending slot', () => {
-    expect(coverage(data.slots)).toMatchObject({
+    expect(coverage([...data.slots, { ...data.slots[0]!, state: 'NOT_SCHEDULED' }])).toMatchObject({
       due: 4,
       good: 1,
       gaps: [
@@ -121,7 +121,7 @@ describe('Decision audit', () => {
     })
   })
   it('links simultaneous plan and direct reads separately and opens the execution view', async () => {
-    vi.mocked(getAuthJson).mockResolvedValue(data)
+    vi.mocked(getAuthJson).mockResolvedValueOnce(['BTCUSD']).mockResolvedValue(data)
     desk()
     expect(await screen.findByRole('link', { name: 'Read #32' })).toHaveAttribute(
       'href',
@@ -137,6 +137,27 @@ describe('Decision audit', () => {
     expect(getAuthJson).toHaveBeenCalledWith(expect.stringContaining('venue=TESTNET'))
     expect(screen.getByText('1.24')).toBeVisible()
     expect(screen.getByText('-14.56')).toBeVisible()
+  })
+  it('explains a rejected target and offers manual refresh for a week', async () => {
+    vi.mocked(getAuthJson)
+      .mockResolvedValueOnce(['BTCUSD'])
+      .mockResolvedValue({
+        ...data,
+        trials: [
+          {
+            ...trial,
+            state: 'COST_OR_LATE',
+            watch: { ...trial.watch, target: 200 },
+            net: null,
+            stressed: null,
+          },
+        ],
+      })
+    desk()
+    expect(await screen.findByText(/200-point target/)).toBeVisible()
+    expect(screen.queryByText('Gold')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Audit window'), { target: { value: '7' } })
+    expect(await screen.findByText('Refresh seven days')).toBeVisible()
   })
   it('shows a failed request instead of stale readiness', async () => {
     vi.mocked(getAuthJson).mockRejectedValueOnce(new Error('offline'))

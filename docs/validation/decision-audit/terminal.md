@@ -15,3 +15,7 @@ From frontend run `npm run format:check`, `npm run lint`, `npm test -- --maxWork
 ## Automated results
 
 Format and lint passed. Four App tests timed out during concurrent Gradle work. The single-worker run passed all 609 tests in 121 files and the production build passed. Browser acceptance checks remain pending.
+
+## Claude review follow-up
+
+610 frontend tests passed with two workers, along with formatting, lint and production build. Tests cover configured market choices, an excluded five-minute slot, the Bitcoin target explanation and the seven-day refresh control. A full week still transfers all candle paths on request. Periodic, focus and reconnect refreshes are disabled for that window. Today retains minute updates.

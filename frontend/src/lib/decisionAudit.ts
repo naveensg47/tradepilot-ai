@@ -58,8 +58,9 @@ export interface Audit {
   unavailable: number
   exposed: number
 }
+/** Exclude pending and unscheduled slots from missing checks. */
 export function coverage(slots: Slot[]) {
-  const due = slots.filter((x) => x.state !== 'PENDING')
+  const due = slots.filter((x) => x.state !== 'PENDING' && x.state !== 'NOT_SCHEDULED')
   const good = due.filter((x) => x.state === 'RECORDED')
   const gaps: { start: number; end: number; state: string; count: number }[] = []
   for (const s of due) {
@@ -81,10 +82,12 @@ export function coverage(slots: Slot[]) {
     latest: due.at(-1),
   }
 }
+/** Average only known results. */
 export function mean(values: (number | null)[]) {
   const valid = values.filter((v): v is number => v !== null && Number.isFinite(v))
   return valid.length ? valid.reduce((a, b) => a + b, 0) / valid.length : null
 }
+/** Measure each account and strategy from its own running peak. */
 export function performance(fills: Fill[], detail: boolean) {
   const groups = new Map<string, Fill[]>()
   for (const f of [...fills].sort((a, b) => a.closed - b.closed || a.id - b.id)) {
@@ -122,6 +125,7 @@ export function performance(fills: Fill[], detail: boolean) {
     })
     .sort((a, b) => a.expectancy - b.expectancy)
 }
+/** Exclude unresolved paths from both comparison averages. */
 export function comparison(trials: Trial[]) {
   const rows = trials.filter((t) => t.state === 'SCORED' && t.net !== null && t.stressed !== null)
   return {

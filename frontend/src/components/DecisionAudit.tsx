@@ -32,14 +32,25 @@ const side = (n: number) => (n === 1 ? 'Long' : n === -1 ? 'Short' : 'Flat')
 const tone = (n: number | null) => (n === null || n === 0 ? '' : n > 0 ? 'da-up' : 'da-down')
 const state: Record<string, string> = {
   NO_BAR: 'Missing candle',
+  NOT_SCHEDULED: 'No scheduled check confirmed',
   NO_READ: 'Missing decision',
   LATE: 'Late read',
   RECORDED: 'Recorded',
   PENDING: 'Awaiting read',
 }
+/** Load configured markets only when the trader opens the review. */
 export function DecisionAudit() {
   const [open, setOpen] = useState(false)
-  const [symbol, setSymbol] = useState('BTCUSD')
+  const [selected, setSymbol] = useState('')
+  const markets = useQuery({
+    queryKey: ['decision-audit-markets'],
+    queryFn: () => getAuthJson<string[]>('/api/v1/reports/decision-audit/markets'),
+    enabled: open,
+    retry: false,
+    staleTime: 60000,
+  })
+  const options = markets.data ?? []
+  const symbol = options.includes(selected) ? selected : (options[0] ?? '')
   const [days, setDays] = useState(1)
   return (
     <section className="surface da" aria-label="Decision audit">
@@ -54,8 +65,11 @@ export function DecisionAudit() {
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}
             >
-              <option value="BTCUSD">Bitcoin</option>
-              <option value="XAUTUSD">Gold</option>
+              {options.map((m) => (
+                <option key={m} value={m}>
+                  {m === 'BTCUSD' ? 'Bitcoin' : m === 'XAUTUSD' ? 'Gold' : m}
+                </option>
+              ))}
             </select>
             <select
               aria-label="Audit window"
@@ -67,13 +81,23 @@ export function DecisionAudit() {
             </select>
           </>
         ) : (
-          <span>Coverage · Shadow replay · Trade outcomes</span>
+          <span>Coverage · What if we had not skipped? · Trade outcomes</span>
         )}
       </div>
-      {open && <AuditPanel key={symbol + days} symbol={symbol} days={days} />}
+      {open &&
+        (markets.isError ? (
+          <p role="alert">
+            Markets unavailable. <button onClick={() => void markets.refetch()}>Retry</button>
+          </p>
+        ) : !symbol ? (
+          <p>{markets.isPending ? 'Loading markets…' : 'No markets configured.'}</p>
+        ) : (
+          <AuditPanel key={symbol + days} symbol={symbol} days={days} />
+        ))}
     </section>
   )
 }
+/** Keep each report scoped to the selected account. */
 function AuditPanel({ symbol, days }: { symbol: string; days: number }) {
   const choice = useAccountChoice()
   return (
@@ -87,6 +111,7 @@ function AuditPanel({ symbol, days }: { symbol: string; days: number }) {
     </>
   )
 }
+/** Refresh today automatically and leave large historical requests under manual control. */
 function VenueAudit({ symbol, days, account }: { symbol: string; days: number; account: string }) {
   const report = useQuery({
     queryKey: ['decision-audit', symbol, days, account],
@@ -94,11 +119,13 @@ function VenueAudit({ symbol, days, account }: { symbol: string; days: number; a
       getAuthJson<Audit>(
         '/api/v1/reports/decision-audit?symbol=' + symbol + '&days=' + days + '&venue=' + account,
       ),
-    refetchInterval: 60000,
+    refetchInterval: days === 1 ? 60000 : false,
+    refetchOnWindowFocus: days === 1,
+    refetchOnReconnect: days === 1,
     retry: false,
   })
   const status = useAutopilotStatus()
-  const [view, setView] = useState('Shadow replay')
+  const [view, setView] = useState('What if we had not skipped?')
   if (report.isError)
     return (
       <p role="alert">
@@ -113,6 +140,11 @@ function VenueAudit({ symbol, days, account }: { symbol: string; days: number; a
   const tick = s?.latency.lastTickAgeMs[symbol]
   return (
     <>
+      {days === 7 && (
+        <button disabled={report.isFetching} onClick={() => void report.refetch()}>
+          Refresh seven days
+        </button>
+      )}
       <div className="da-health">
         <strong>
           {!s
@@ -123,11 +155,15 @@ function VenueAudit({ symbol, days, account }: { symbol: string; days: number; a
                 ? 'Price feed paused'
                 : tick == null
                   ? 'No price tick'
-                  : c.latest?.gate === 'AI_UNAVAILABLE'
-                    ? 'AI unavailable'
-                    : c.latest?.state !== 'RECORDED'
-                      ? 'Analysis degraded'
-                      : 'Reads current'}
+                  : a.slots.filter((x) => x.state !== 'PENDING').at(-1)?.state === 'NOT_SCHEDULED'
+                    ? 'No scheduled five-minute check confirmed'
+                    : !c.latest
+                      ? 'Waiting for a check'
+                      : c.latest?.gate === 'AI_UNAVAILABLE'
+                        ? 'AI unavailable'
+                        : c.latest?.state !== 'RECORDED'
+                          ? 'Missing or late decision'
+                          : 'Reads current'}
         </strong>
         <span>
           Current autopilot {s?.mode} ·{' '}
@@ -152,17 +188,17 @@ function VenueAudit({ symbol, days, account }: { symbol: string; days: number; a
           Last timely read <b>{when(c.last?.decided)}</b>
         </span>
         <span>
-          Next grid close <b>{when(a.nextClose)}</b>
+          Next five-minute close <b>{when(a.nextClose)}</b>
         </span>
       </div>
       <nav className="da-nav" aria-label="Audit views">
-        {['Shadow replay', 'Decision timeline', 'Trade outcomes'].map((v) => (
+        {['What if we had not skipped?', 'Decision timeline', 'Trade outcomes'].map((v) => (
           <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>
             {v}
           </button>
         ))}
       </nav>
-      {view === 'Shadow replay' ? (
+      {view === 'What if we had not skipped?' ? (
         <Replay data={a} />
       ) : view === 'Trade outcomes' ? (
         <Outcomes fills={a.fills} />
@@ -172,6 +208,7 @@ function VenueAudit({ symbol, days, account }: { symbol: string; days: number; a
     </>
   )
 }
+/** Separate gaps from unscheduled checks. */
 function Timeline({ data }: { data: Audit }) {
   const c = coverage(data.slots)
   return (
@@ -179,7 +216,8 @@ function Timeline({ data }: { data: Audit }) {
       <p>
         {c.due - c.good} missing or late slots. The newest unresolved close has one interval to
         arrive. Coverage counts scheduled five-minute reads, excluding plan triggers. AI calls may
-        intentionally run less often. Gaps do not establish their cause.
+        intentionally run less often. Slower styles and periods without a known schedule do not
+        count as missing checks.
       </p>
       <div className="da-scroll">
         {c.gaps.toReversed().map((g) => (
@@ -195,7 +233,7 @@ function Timeline({ data }: { data: Audit }) {
               <th>Close IST</th>
               <th>Read</th>
               <th>AI</th>
-              <th>Gate</th>
+              <th>Reason</th>
               <th>Delay</th>
             </tr>
           </thead>
@@ -217,6 +255,7 @@ function Timeline({ data }: { data: Audit }) {
     </>
   )
 }
+/** Compare skipped trades with hypothetical entries on the same candles. */
 function Replay({ data: a }: { data: Audit }) {
   const [filter, setFilter] = useState('ALL')
   const [selected, setSelected] = useState<number>()
@@ -229,11 +268,13 @@ function Replay({ data: a }: { data: Audit }) {
   const trials = cohort.filter((t) => filter === 'ALL' || t.state === filter)
   const trial = trials.find((t) => t.watch.decisionId === selected) ?? trials[0]
   const result = comparison(cohort)
+  const rejected = cohort.filter((t) => t.state === 'COST_OR_LATE')
+  const targets = [...new Set(rejected.map((t) => t.watch.target))]
   return (
     <>
       <p>
-        {a.eligible} eligible skips · {a.exposed} excluded for open exposure · {a.unavailable}{' '}
-        without usable inputs · {a.trials.length} reviewed
+        {a.eligible} skips we could check · {a.exposed} excluded because a trade was open ·{' '}
+        {a.unavailable} without usable inputs · {a.trials.length} reviewed
       </p>
       <div className="da-nav">
         {['Direct', 'Plans'].map((r) => (
@@ -257,21 +298,30 @@ function Replay({ data: a }: { data: Audit }) {
         </span>
       </div>
       <p>
-        Cohort mean in points · Original skip {result.n ? '0.00' : '—'} · Recovery{' '}
+        {rejected.length > 0 && (
+          <>
+            For {rejected.length} {a.symbol === 'BTCUSD' ? 'Bitcoin' : ''} setups, the{' '}
+            {targets.length === 1 ? targets[0] + '-point ' : ''}target left too little room after
+            costs and stop risk at entry. These setups could not be scored.
+          </>
+        )}
+      </p>
+      <p>
+        Average result in points · Skipping {result.n ? '0.00' : '—'} · Entering{' '}
         <b className={tone(result.net)}>{num(result.net)}</b> · 1.5× costs {num(result.stress)} ·{' '}
         {result.wins}/{result.n} positive. Scored entries only. Overlapping simulations, no orders.
       </p>
       <div className="da-body">
         <div>
           <select
-            aria-label="Replay regime"
+            aria-label="Kind of market"
             value={regime}
             onChange={(e) => {
               setRegime(e.target.value)
               setFilter('ALL')
             }}
           >
-            <option value="ALL">All regimes</option>
+            <option value="ALL">All market conditions</option>
             {[
               ...new Set([
                 ...routeTrials.map((t) => t.watch.regime),
@@ -319,18 +369,18 @@ function Replay({ data: a }: { data: Audit }) {
               </strong>{' '}
               ·{' '}
               {trial.watch.prior * trial.side < 0 && trial.entry !== null
-                ? 'Original direction invalidated in shadow'
+                ? 'The simulation reversed direction'
                 : words(trial.watch.gate)}
             </p>
             {trial.state === 'GAP' ? <p>Incomplete path. No score.</p> : <PathChart t={trial} />}
             <p>
               <Link to={'/insights/' + trial.watch.decisionId}>Read #{trial.watch.decisionId}</Link>{' '}
-              · Anchor {when(trial.watch.source)} · Break {when(trial.trigger)} · Entry{' '}
+              · Start {when(trial.watch.source)} · Break {when(trial.trigger)} · Entry{' '}
               {when(trial.entry)}
             </p>
             <p>
               Level {num(trial.level || null)} · Entry {num(trial.price)} · Stop {num(trial.stop)} ·
-              Target distance from break {trial.watch.target} · Net {num(trial.net)} · Stress{' '}
+              Target distance from break {trial.watch.target} · Net {num(trial.net)} · At 1.5× costs{' '}
               {num(trial.stressed)}
             </p>
           </div>
@@ -339,14 +389,15 @@ function Replay({ data: a }: { data: Audit }) {
         )}
       </div>
       <p>
-        Shadow only. Blocked triggers use the first grid close after the veto. Direct reads use
-        their own candle close. Three candles define the range. A close outside must hold for
-        another bar. The study rejects spent moves and requires stressed reward to cover risk. It
-        never changes a pending plan.
+        This simulation places no orders. For a blocked plan, we start at the next five-minute
+        close. For other skips, we start at the decision candle’s close. Price must close outside
+        the previous three candles’ range and stay outside for another candle. We skip moves that
+        have already reached the target or cannot cover the risk at higher costs.
       </p>
     </>
   )
 }
+/** Draw the recorded prices and simulated levels. */
 function PathChart({ t }: { t: Trial }) {
   const bars = t.bars
   if (!bars.length) return null
@@ -397,6 +448,7 @@ function PathChart({ t }: { t: Trial }) {
     </svg>
   )
 }
+/** Group closed trades using their reported net results. */
 function Outcomes({ fills }: { fills: Fill[] }) {
   const [detail, setDetail] = useState(false)
   if (!fills.length) return <p>No closed trades with valid timing in this window.</p>
@@ -408,22 +460,22 @@ function Outcomes({ fills }: { fills: Fill[] }) {
       </p>
       <label>
         <input type="checkbox" checked={detail} onChange={(e) => setDetail(e.target.checked)} />{' '}
-        Split by regime, style and side
+        Split by market conditions, style and side
       </label>
       <div className="da-scroll">
         <table>
           <thead>
             <tr>
               {[
-                'Venue · strategy',
+                'Account · strategy',
                 'Wins',
                 'Net',
                 'Fees',
-                'Mean / trade',
-                'Mean win',
-                'Mean loss',
-                'Max DD',
-                'Mean delay',
+                'Average / trade',
+                'Average win',
+                'Average loss',
+                'Largest drop',
+                'Average delay',
               ].map((h) => (
                 <th key={h}>{h}</th>
               ))}
@@ -461,7 +513,7 @@ function Outcomes({ fills }: { fills: Fill[] }) {
             <tr>
               {[
                 'Opened IST',
-                'Venue',
+                'Account',
                 'Side',
                 'Delay',
                 'Entry drift',
