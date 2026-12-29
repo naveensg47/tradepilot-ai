@@ -36,12 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/entry-evidence · A2/A5 acceptance timing and style-specific outcomes, A4/A3/A1/A6 offline evaluation · ADR 0176, no migration · open (PR #319).
+- ChatGPT · backend/entry-forward · A6 fixed-window random-skip comparison under ADR 0176, no migration · open (PR #320).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-30 | ChatGPT | Entry evidence: delay, rejected ideas, costs and timing (ADR-0176) | #319 |
 | 2026-12-30 | Claude | Closing price and fixed-rule AI opinions | #317, #318 |
 | 2026-12-30 | ChatGPT | Decision audit and Insights | #315, #316 |
 | 2026-12-29 | Claude | The sideways trial makes way for other trades (ADR-0173) | #314 |

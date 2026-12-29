@@ -4,6 +4,7 @@ import statistics as stats
 import sys
 from datetime import datetime, timezone, timedelta
 import math
+import random
 import argparse
 from collections import defaultdict
 
@@ -274,10 +275,18 @@ IST = timezone(timedelta(hours=5, minutes=30))
 START = datetime(2026, 12, 31, tzinfo=IST).timestamp()
 
 
+END = START + 60 * 86400
+EVALUATE = END + 7 * 86400
+UNKNOWN = object()
+POLICIES = ('plain cost', 'stressed risk', 'prepared plans')
+
+
 def prepared(plan, bars, asof):
     """An existing trigger is approaching within half its frozen ATR. Never enter on this alert."""
-    if not plan['atr'] or plan['atr'] <= 0:
+    if plan['created'] >= asof:
         return None
+    if not plan['atr'] or plan['atr'] <= 0:
+        return UNKNOWN
     until = min(asof, plan['ended'] or asof, plan['expiry'])
     previous = None
     first = math.ceil(plan['created'] / 300) * 300
@@ -285,7 +294,7 @@ def prepared(plan, bars, asof):
         if ts + 300 >= until:
             break
         if ts not in bars:
-            return None
+            return UNKNOWN
         op, high, low, close = bars[ts]
         if low <= plan['trigger'] <= high:
             break
@@ -299,13 +308,16 @@ def prepared(plan, bars, asof):
 def alerts(plans, bars, asof, since=0):
     """Include expired and cancelled plans to avoid conditioning alerts on a future fill."""
     alerts_by_id = {}
+    unknown = 0
     finished = fired = warned = hits = 0
     leads = []
     for p in plans:
         alert = prepared(p, bars, asof)
-        if alert is not None:
-            alerts_by_id[p['watch']] = alert
+        alerts_by_id[p['watch']] = alert
         if p['ended'] is None or not since <= p['ended'] < asof:
+            continue
+        if alert is UNKNOWN:
+            unknown += 1
             continue
         finished += 1
         fired += p['fired']
@@ -315,7 +327,153 @@ def alerts(plans, bars, asof, since=0):
             leads.append((p['ended'] - alert) / 60)
     print('A1 ended / fired / alerts / fired after alert / median lead minutes',
           finished, fired, warned, hits, round(stats.median(leads), 2) if leads else None)
+    print('A1 unknown preparation', unknown)
     return alerts_by_id
+
+
+def shuffle_probability(records, observed):
+    """One-sided random-skip comparison preserving the number skipped in each style."""
+    groups = defaultdict(list)
+    skipped = defaultdict(int)
+    for day, pnl, keep, kind in records:
+        groups[kind].append(pnl)
+        skipped[kind] += int(not keep)
+    rng = random.Random(176)
+    draws = 9999
+    exceed = 0
+    for _ in range(draws):
+        gain = -math.fsum(x for k, values in groups.items()
+                          for x in rng.sample(values, skipped[k]))
+        exceed += gain >= observed - 1e-9
+        # Stop only when even zero further exceedances cannot qualify. No estimated p on failure.
+        if (1 + exceed) / (draws + 1) > .05 / (len(POLICIES) * len(PROFILES)):
+            return None
+    return (1 + exceed) / (draws + 1)
+
+
+def day_probability(records, penalty):
+    """One-sided check that keeps each day whole, so trades that win and lose together count once.
+
+    A day scores how far its kept trades beat, and its skipped trades trailed, their style average.
+    Without skill a day is as likely to help as to hurt, so signs are flipped by whole day. The
+    penalty for unknown results lowers the observed total only.
+    """
+    pnl, kept = defaultdict(list), defaultdict(list)
+    for _, x, keep, kind in records:
+        pnl[kind].append(x)
+        kept[kind].append(int(keep))
+    average = {k: stats.mean(v) for k, v in pnl.items()}
+    share = {k: stats.mean(v) for k, v in kept.items()}
+    scores = defaultdict(float)
+    for day, x, keep, kind in records:
+        scores[day] += (keep - share[kind]) * (x - average[kind])
+    observed = math.fsum(scores.values()) - penalty
+    rng = random.Random(320)
+    draws = 9999
+    exceed = 0
+    for _ in range(draws):
+        bits = rng.getrandbits(len(scores))
+        total = math.fsum(v if bits >> i & 1 else -v for i, v in enumerate(scores.values()))
+        exceed += total >= observed - 1e-9
+        # Same early stop as shuffle_probability: passing is already impossible.
+        if (1 + exceed) / (draws + 1) > .05 / (len(POLICIES) * len(PROFILES)):
+            return None
+    return (1 + exceed) / (draws + 1)
+
+
+def verdict(records, missing_days, asof):
+    """One fixed comparison. Charge each unknown the largest absolute observed outcome."""
+    if asof < EVALUATE:
+        return 'HOLD until 2027-03-08 IST'
+    if len(missing_days) > .05 * (len(records) + len(missing_days)):
+        return 'HOLD too many missing outcomes or inputs'
+    active = {r[0] for r in records}
+    # Only days the filter changed. Unchanged days would hold back any filter that skips rarely.
+    days = defaultdict(float)
+    for day, pnl, keep, _ in records:
+        if not keep:
+            days[day] -= pnl
+    kept = sum(keep for _, _, keep, _ in records)
+    if kept < 30:
+        return 'HOLD too few kept trades to judge'
+    if len(records) - kept < 10:
+        return 'HOLD too few skipped trades to judge'
+    if len(active) < 20:
+        return 'HOLD too few active days'
+    penalty = max(abs(r[1]) for r in records)
+    for day in missing_days:
+        days[day] -= penalty
+    baseline = math.fsum(r[1] for r in records)
+    improvement = math.fsum(days.values())
+    if improvement <= 0 or baseline + improvement <= 0 or stats.median(days.values()) <= 0:
+        return 'HOLD insufficient net or daily improvement'
+    p = shuffle_probability(records, improvement)
+    if p is None:
+        return 'HOLD random skips competitive'
+    whole = day_probability(records, penalty * len(missing_days))
+    if whole is None:
+        return 'HOLD no steady gain across whole days'
+    return f'REVIEW ONLY (p={p:.4f}, whole days p={whole:.4f})'
+
+
+def forward(rows, bars, alerts_by_id, asof):
+    """Keep incomplete cases local to the policies that actually depend on them."""
+    cutoff = min(EVALUATE, datetime.fromtimestamp(asof, IST).replace(
+        hour=0, minute=0, second=0, microsecond=0).timestamp())
+    pair, missing, pending = defaultdict(list), defaultdict(list), defaultdict(int)
+    alternatives = defaultdict(list)
+    for r in rows:
+        if (not START <= r['decided'] < min(cutoff, END) or not r['allowed']
+                or r['opened'] is None or r['opened'] >= cutoff):
+            continue
+        day = int((r['decided'] - START) // 86400)
+        ctx = context(r, bars)
+        tests = {'plain cost': payoff(r, 0, 1)[0] > 0,
+                 'stressed risk': affordable(r, ctx[0]) if ctx else UNKNOWN}
+        if r['plan']:
+            alert = alerts_by_id.get(r['plan_id'], UNKNOWN)
+            tests['prepared plans'] = (UNKNOWN if alert is UNKNOWN else
+                                       alert is not None and alert < r['decided'])
+        unfinished = not r['closed'] or r['closed'] >= cutoff
+        invalid = (unfinished or r['actual'] is None or
+                   not r['decided'] <= r['opened'] <= r['closed'])
+        for policy, keep in tests.items():
+            if unfinished and asof < EVALUATE:
+                pending[policy] += 1
+            elif invalid or keep is UNKNOWN:
+                missing[policy].append(day)
+            else:
+                pair[policy].append((day, r['actual'], keep, style(r)))
+        if invalid or not ctx:
+            continue
+        start, count = horizon(r)
+        path = window(bars, start, count)
+        if not path or start + 300 * count > cutoff:
+            continue
+        base = net(r, start, path, ctx[0])
+        if base is None:
+            continue
+        for kind in ('confirm', 'pullback'):
+            i = later(r, path, kind)
+            normal = adverse = 0
+            if i is not None:
+                normal = net(r, start + i * 300, path[i:], ctx[0]) or 0
+                adverse = net(r, start + i * 300, path[i:], ctx[0], 1.5) or 0
+            alternatives[style(r), kind, ctx[1]].append((r['actual'], base, normal, adverse))
+    for policy in POLICIES:
+        records = pair[policy]
+        print('A6', policy, 'complete / kept / pending / unknown', len(records),
+              sum(r[2] for r in records), pending[policy], len(missing[policy]),
+              verdict(records, missing[policy], asof))
+        if asof >= EVALUATE and records:
+            print('known actual / retained / penalty points',
+                  round(sum(r[1] for r in records), 3),
+                  round(sum(r[1] for r in records if r[2]), 3),
+                  round(len(missing[policy]) * max(abs(r[1]) for r in records), 3))
+    for label, values in sorted(alternatives.items()):
+        print('A6 timing', label, 'paired count / actual / simulated immediate / later / stressed later',
+              len(values), [round(stats.mean(v), 3) for v in zip(*values)], 'SIMULATION ONLY')
+    return pair
 
 
 def report(lines, details=False):
@@ -327,7 +485,19 @@ def report(lines, details=False):
         past = [r for r in rows if r['decided'] < START and (not r['opened'] or r['opened'] < START)]
         latency(past, details)
         study(past, bars, min(START, now))
-        alerts(plans[symbol], bars, min(START, now))
+        ready = alerts(plans[symbol], bars, min(START, now))
+        cutoff = datetime.fromtimestamp(now, IST).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        cutoff = min(cutoff, END)
+        if cutoff > START:
+            print('Future gate diagnostics including unfilled ideas, venue unknown for skips')
+            future = [r for r in rows if START <= r['decided'] < cutoff]
+            study(future, bars, cutoff)
+            print('New testnet fills only')
+            ready = alerts(plans[symbol], bars, cutoff, START)
+            fills = [r for r in future if r['opened'] is not None and r['opened'] < cutoff]
+            latency(fills, details)
+            study(fills, bars, cutoff)
+        forward(rows, bars, ready, now)
 
 
 if __name__ == '__main__':
