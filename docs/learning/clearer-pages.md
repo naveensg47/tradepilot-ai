@@ -92,3 +92,20 @@ at `/review/journal` but belongs to Trades, so the area has to be looked up.
 messages. Change where a page is shown, keep where it lives, and redirect what is gone.
 
 **Try it:** add a tab to two areas at once and run the tests. Which one fails, and why is that good?
+
+## 6. Open a trade by clicking it ([ADR-0171](../adr/0171-a-page-for-every-trade.md))
+
+| Step | Where (under `frontend/src/`) | What to look at |
+|---|---|---|
+| 1 | `App.tsx` | `positions/:tradeId`: the part after the colon becomes a parameter |
+| 2 | `pages/TradePage.tsx` | One request by number; polling only while the trade runs |
+| 3 | `hooks/useOpenOnClick.ts` | One rule for every clickable row |
+| 4 | `components/RunningTradeCard.tsx` | The same card in the list and alone on the page |
+
+**Event bubbling.** A click on a button inside a row also reaches the row. The hook asks where the
+click started (`closest('a, button, …')`) and leaves those alone, so "Close trade" never opens a page.
+
+**Why also a real link?** A row with only `onClick` cannot be reached with the Tab key and is not
+announced as something to open.
+
+**Try it:** remove `button` from `OWN_CLICK` and run `useOpenOnClick.test.tsx`.

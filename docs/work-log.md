@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0171 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0172 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V83 |
 
-_Checked on 2026-12-29: ADRs up to 0170 and migration V82 are in use. Keep one row per item: change
+_Checked on 2026-12-29: ADRs up to 0171 and migration V82 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -36,12 +36,14 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Score ideas on the real market, also across time the app was off (ADR-0170, V82), open (PR #310)
+- Claude: A page for every trade, opened by clicking it anywhere (ADR-0171), open
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-29 | Claude | Second try after a stop-out and chart levels on real prices (ADR-0060, ADR-0111 amendments) | #311 |
+| 2026-12-29 | Claude | Score ideas on the real market, also across time the app was off (ADR-0170, V82) | #310 |
 | 2026-12-28 | Claude | Funding and open interest from the real market (ADR-0169) | #309 |
 | 2026-12-28 | Claude | Correct the news trade's start test (ADR-0168) | #308 |
 | 2026-12-28 | Claude | Trade gold's first move after big news (ADR-0168, V81) | #307 |
