@@ -5,7 +5,7 @@ import entry_evidence as e
 
 class EntryStudy(unittest.TestCase):
     def setUp(self):
-        self.r = dict(symbol='XAUTUSD', direction='LONG', reference=100, target=110,
+        self.r = dict(acceptance='immediate', symbol='XAUTUSD', direction='LONG', reference=100, target=110,
                       entry=100, stop=95, plan=False, opened=325, fill=103,
                       tf='5m', candle=0, decided=320)
 
@@ -64,3 +64,16 @@ class EntryStudy(unittest.TestCase):
         self.assertIsNone(e.prepared(p, bars, 600))
         self.assertIsNone(e.prepared(p, {300: bars[300]}, 900))
         self.assertIsNone(e.prepared(p, bars | {300: [105, 111, 104, 109]}, 900))
+
+    def test_limit_wait_is_never_ai_delay(self):
+        row = dict(self.r, acceptance='resting', opened=920)
+        self.assertEqual(e.decision_time(row), 20)
+        self.assertIsNone(e.elapsed(row))
+        self.assertIsNone(e.timing(row))
+
+    def test_last_check_and_style_horizons(self):
+        row = dict(self.r, plan=True, triggered=310, look_entry=101, price_after=102, look_target=111)
+        self.assertEqual(e.decision_time(row), 10)
+        self.assertEqual(e.second_move(row), (1, 10))
+        for frame, count in [('5m', 23), ('15m', 71), ('1h', 287)]:
+            self.assertEqual(e.horizon(dict(row, hold_frame=frame)), (600, count))

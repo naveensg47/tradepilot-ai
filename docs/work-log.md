@@ -37,7 +37,7 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - ChatGPT · backend/entry-forward · A6 paired testnet review under ADR 0176, no migration · open (PR #320).
-- ChatGPT · backend/entry-evidence · A2/A5 timing and net outcomes, A4/A3/A1/A6 offline evaluation · ADR 0176, no migration · open (PR #319).
+- ChatGPT · backend/entry-evidence · A2/A5 acceptance timing and style-specific outcomes, A4/A3/A1/A6 offline evaluation · ADR 0176, no migration · open (PR #319).
 
 ## Done (newest first)
 
