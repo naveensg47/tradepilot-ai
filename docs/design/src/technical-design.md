@@ -297,7 +297,8 @@ Every source stores a `Decision` and publishes `SignalCreatedEvent`. From there 
 | `signal.ailed` | `ReadyTradeFirer`, `StrategiesLead` | Enters the AI's waiting trades when the price reaches them; slows the AI's own reads on markets with a strategy in use (ADR-0144) |
 | `signal.ailed`, `notification` | `ReadyTradeNearWatcher`, `ReadyNearAlert` | The phone heads-up near a waiting trade; nothing that trades listens to it (ADR-0152) |
 | `backtest` | `LuckTest` | Compares every combination a search tries with 1,000 worlds without skill (`BEATS_LUCK`, ADR-0150) |
-| `signal.reentry` | `ReEntryWatcher` | One second try after a wick took a stop (ADR-0060) |
+| `signal.reentry` | `ReEntryWatcher`, `JdbcStopOuts` | One second try after a wick took a stop, with the stop moved back to the real market's prices (ADR-0060) |
+| `signal.mylevels` | `UserLevelWatcher` | The trader's chart levels, checked on the real market's price (ADR-0111) |
 | `execution.autopilot` | `RealMarketFrame` | Keeps the shift between the testnet and the real price per trade, and puts Delta's own stop a little further out (ADR-0113) |
 | `risk.results` | `ResultsSizeRule` | Half size for a market and trade type that lost lately (ADR-0138) |
 
