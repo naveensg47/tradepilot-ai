@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import ai.tradepilot.backtest.forward.DecisionAudit;
 import ai.tradepilot.backtest.forward.ForwardSettings;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -23,13 +24,19 @@ class DecisionAuditControllerTest {
                 new DecisionAuditController(service, new ForwardSettings(true, List.of("XAUTUSD"))))
             .build();
     var user = UUID.randomUUID();
-    mvc.perform(get("/api/v1/reports/decision-audit?symbol=BTCUSD").principal(user::toString))
+    mvc.perform(
+            get("/api/v1/reports/decision-audit?venue=TESTNET&symbol=BTCUSD")
+                .principal(user::toString))
         .andExpect(status().isBadRequest());
     var all =
         MockMvcBuilders.standaloneSetup(new DecisionAuditController(service, SETTINGS)).build();
-    mvc.perform(get("/api/v1/reports/decision-audit?symbol=ETHUSD").principal(user::toString))
+    mvc.perform(
+            get("/api/v1/reports/decision-audit?venue=TESTNET&symbol=ETHUSD")
+                .principal(user::toString))
         .andExpect(status().isBadRequest());
-    all.perform(get("/api/v1/reports/decision-audit?symbol=ETHUSD").principal(user::toString))
+    all.perform(
+            get("/api/v1/reports/decision-audit?venue=TESTNET&symbol=ETHUSD")
+                .principal(user::toString))
         .andExpect(status().isBadRequest());
     verifyNoInteractions(service);
   }
@@ -40,12 +47,12 @@ class DecisionAuditControllerTest {
     var mvc =
         MockMvcBuilders.standaloneSetup(new DecisionAuditController(service, SETTINGS)).build();
     var user = UUID.randomUUID();
-    String url = "/api/v1/reports/decision-audit?symbol=XAUTUSD";
+    String url = "/api/v1/reports/decision-audit?venue=TESTNET&symbol=XAUTUSD";
     mvc.perform(get(url)).andExpect(status().isUnauthorized());
     mvc.perform(get(url + "&days=500").principal(user::toString))
         .andExpect(status().isBadRequest());
     verifyNoInteractions(service);
-    when(service.report(user, "XAUTUSD", 7))
+    when(service.report(user, "XAUTUSD", 7, ExchangeVenue.TESTNET))
         .thenReturn(
             new DecisionAudit.Report(
                 "XAUTUSD", 300, 600, List.of(), List.of(), List.of(), 0, 0, 0));
@@ -55,6 +62,6 @@ class DecisionAuditControllerTest {
         .andExpect(jsonPath("$.slots").isArray())
         .andExpect(jsonPath("$.trials").isArray())
         .andExpect(jsonPath("$.fills").isArray());
-    verify(service).report(user, "XAUTUSD", 7);
+    verify(service).report(user, "XAUTUSD", 7, ExchangeVenue.TESTNET);
   }
 }

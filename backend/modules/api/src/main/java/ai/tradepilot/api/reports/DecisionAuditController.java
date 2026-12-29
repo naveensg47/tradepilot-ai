@@ -2,6 +2,7 @@ package ai.tradepilot.api.reports;
 
 import ai.tradepilot.backtest.forward.DecisionAudit;
 import ai.tradepilot.backtest.forward.ForwardSettings;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
@@ -14,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * The signed-in trader's decision audit (ADR-0127): read-only, never cached, scoped to the caller's
+ * The signed-in trader's decision audit (ADR-0174): read-only, never cached, scoped to the caller's
  * own checks. Accepts only configured instruments and 1 or 7 days.
  */
 @RestController
@@ -36,13 +37,15 @@ public class DecisionAuditController {
    *
    * @param principal the signed-in user (their id is the principal name)
    * @param symbol a configured instrument, for example "XAUTUSD"
-   * @param days 1 or 7
+   * @param venue one explicit Delta account
+   * @param days 1 or 7 India calendar days
    * @return the report; 401 without a valid user, 400 for another instrument or window
    */
   @GetMapping("/api/v1/reports/decision-audit")
   public ResponseEntity<DecisionAudit.Report> audit(
       Principal principal,
       @RequestParam String symbol,
+      @RequestParam ExchangeVenue venue,
       @RequestParam(defaultValue = "7") int days) {
     UUID user;
     if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
@@ -55,6 +58,6 @@ public class DecisionAuditController {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
-        .body(reports.report(user, symbol, days));
+        .body(reports.report(user, symbol, days, venue));
   }
 }

@@ -1,0 +1,9 @@
+# Decision audit verification
+
+Base master `81500e4abe6d0481d84e3d9d6b616417a2d8ce45` (#314).
+
+From backend, run `./gradlew test spotlessCheck --continue`. Inspect RecoveryReplayTest for break timing, execution assumptions and incomplete evidence, DecisionAuditControllerTest for the authenticated contract, ForwardEvidenceIT for replay and PerformanceByGroupIT for trade scope. These tests use fixtures.
+
+For private reproduction, call DecisionAudit.report in a read-only repeatable-read transaction with the local owner, TESTNET, seven India calendar days, one instrument at a time and a clock fixed at 2026-12-29T16:30:00Z. Group trials by PLAN_ prefix and state. Average only non-null net and stressed points against zero for a skipped entry. An empty group has no estimate. Reproduction requires the same database history and settings.
+
+This check ran locally with rollback. Results did not support promotion. No private account rows or credentials are included. Historical replay cannot validate future returns, broker fills or continuous uptime.

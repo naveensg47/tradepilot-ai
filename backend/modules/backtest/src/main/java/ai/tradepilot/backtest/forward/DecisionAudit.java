@@ -3,6 +3,7 @@ package ai.tradepilot.backtest.forward;
 import ai.tradepilot.backtest.forward.RecoveryReplay.Bar;
 import ai.tradepilot.backtest.forward.RecoveryReplay.Trial;
 import ai.tradepilot.backtest.forward.RecoveryReplay.Watch;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -69,8 +70,16 @@ public class DecisionAudit {
 
   /** Builds a single consistent snapshot. This is never called by execution. */
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-  public Report report(UUID user, String symbol, int days) {
-    long now = clock.instant().getEpochSecond(), end = now / 300 * 300, from = end - days * 86400L;
+  public Report report(UUID user, String symbol, int days, ExchangeVenue venue) {
+    long now = clock.instant().getEpochSecond(),
+        end = now / 300 * 300,
+        from =
+            Instant.ofEpochSecond(now)
+                .atZone(java.time.ZoneId.of("Asia/Kolkata"))
+                .toLocalDate()
+                .minusDays(days - 1L)
+                .atStartOfDay(java.time.ZoneId.of("Asia/Kolkata"))
+                .toEpochSecond();
     var bars = new TreeMap<Long, Bar>();
     db.sql(
             """
@@ -136,10 +145,10 @@ public class DecisionAudit {
     var positions =
         db.sql(
                 """
-                SELECT opened_at,closed_at FROM trade WHERE user_id=? AND symbol=? AND opened_at IS NOT NULL
+                SELECT opened_at,closed_at FROM trade WHERE user_id=? AND symbol=? AND venue=? AND opened_at IS NOT NULL
                 AND opened_at<=? AND (closed_at IS NULL OR closed_at>=?)
                 """)
-            .params(user, symbol, stamp(now), stamp(from))
+            .params(user, symbol, venue.name(), stamp(now), stamp(from))
             .query((r, i) ->
                 new Position(
                     r.getTimestamp(1).toInstant().getEpochSecond(),
@@ -240,7 +249,7 @@ public class DecisionAudit {
         end + 300,
         slots,
         trials,
-        fills(user, symbol, from, now),
+        fills(user, symbol, from, now, venue),
         eligible,
         eligible - exposed - trials.size(),
         exposed);
@@ -254,10 +263,10 @@ public class DecisionAudit {
         };
   }
 
-  private List<Fill> fills(UUID user, String symbol, long from, long now) {
+  private List<Fill> fills(UUID user, String symbol, long from, long now, ExchangeVenue venue) {
     return db.sql(
             """
-            SELECT t.id,t.venue,coalesce(s.setup_type,'UNKNOWN'),coalesce(a.regime,'UNKNOWN'),
+            SELECT t.id,t.venue,coalesce(s.strategy_candidate,s.setup_type,'UNKNOWN'),coalesce(a.regime,'UNKNOWN'),
             coalesce(s.trading_style,'UNASSIGNED'),t.direction,t.opened_at,t.closed_at,
             extract(epoch from t.opened_at-a.decided_at),t.pnl,t.fees,t.exit_reason,
             CASE WHEN t.direction='LONG' THEN x.hi-s.entry_price ELSE s.entry_price-x.lo END::float8,
@@ -280,11 +289,11 @@ public class DecisionAudit {
             AND c.open_time<t.closed_at
             HAVING count(*)>0 AND count(*)=floor(extract(epoch from t.closed_at)/300)-ceil(extract(epoch from t.opened_at)/300)
             ) x ON true
-            WHERE t.user_id=? AND t.symbol=? AND t.status='CLOSED' AND t.pnl IS NOT NULL
+            WHERE t.user_id=? AND t.symbol=? AND t.venue=? AND t.status='CLOSED' AND t.pnl IS NOT NULL
             AND t.opened_at>=a.decided_at AND t.closed_at>=t.opened_at AND t.closed_at>=? AND t.closed_at<=?
             ORDER BY t.closed_at,t.id
             """)
-        .params(stamp(now), user, symbol, stamp(from), stamp(now))
+        .params(stamp(now), user, symbol, venue.name(), stamp(from), stamp(now))
         .query((r, i) ->
             new Fill(
                 r.getLong(1),

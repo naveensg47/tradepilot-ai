@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ai.tradepilot.backtest.forward.ForwardCollector;
 import ai.tradepilot.backtest.forward.ForwardReports;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -50,7 +51,7 @@ class ForwardEvidenceIT {
             """)
         .params(Timestamp.from(close), Timestamp.from(close), close.getEpochSecond() + 300)
         .update();
-    var report = audit.report(UUID.randomUUID(), "XAUTUSD", 1);
+    var report = audit.report(UUID.randomUUID(), "XAUTUSD", 7, ExchangeVenue.TESTNET);
     assertThat(report.eligible()).isOne();
     assertThat(report.trials()).hasSize(1);
     var json = new tools.jackson.databind.json.JsonMapper().valueToTree(report);
@@ -69,7 +70,7 @@ class ForwardEvidenceIT {
             """)
         .params(Timestamp.from(close), Timestamp.from(close))
         .update();
-    var withPlan = audit.report(UUID.randomUUID(), "XAUTUSD", 1);
+    var withPlan = audit.report(UUID.randomUUID(), "XAUTUSD", 7, ExchangeVenue.TESTNET);
     assertThat(withPlan.slots()).filteredOn(slot -> slot.id() != null).hasSize(1);
     assertThat(withPlan.trials()).hasSize(2);
     var plan = new tools.jackson.databind.json.JsonMapper().valueToTree(withPlan).at("/trials/1");
@@ -81,7 +82,7 @@ class ForwardEvidenceIT {
         .update();
     assertThat(
             new tools.jackson.databind.json.JsonMapper()
-                .valueToTree(audit.report(UUID.randomUUID(), "XAUTUSD", 1))
+                .valueToTree(audit.report(UUID.randomUUID(), "XAUTUSD", 7, ExchangeVenue.TESTNET))
                 .at("/trials/0/state")
                 .asString())
         .isEqualTo("GAP");
