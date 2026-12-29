@@ -19,6 +19,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -134,6 +135,13 @@ class TradeFlowIT {
     mvc.perform(get("/api/v1/autopilot/trades/" + saved.id()).header("Authorization", bearer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.events[0].type").value("FILLED"));
+
+    // AI Insights finds the trade by its decision, for its own account only.
+    assertThat(trades.byDecisions(user, List.of(9001L, 1L)))
+        .hasSize(1)
+        .hasEntrySatisfying(9001L, t -> assertThat(t.exitPrice()).isEqualByComparingTo("94990"));
+    assertThat(trades.byDecisions(UUID.randomUUID(), List.of(9001L))).isEmpty();
+    assertThat(trades.byDecisions(user, List.of())).isEmpty();
 
     // ADR-0117: a finished trade is found by the moment it ended (now + 60 s), not when it started.
     Instant ended = now.plusSeconds(60);

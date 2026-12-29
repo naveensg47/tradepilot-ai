@@ -10,18 +10,31 @@ import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
+import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.exchange.ExchangeVenue;
+import ai.tradepilot.execution.trade.ExitReason;
+import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.execution.trade.TradeRepository;
+import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.signal.basis.StrategyBasisReader;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
+import ai.tradepilot.signal.decision.SignalStatus;
+import ai.tradepilot.signal.decision.SignalTracking;
 import ai.tradepilot.signal.decision.SkipReason;
+import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.levels.TradeLevels;
 import ai.tradepilot.tracker.SignalTrackingRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -33,8 +46,10 @@ class InsightsControllerTest {
   private final DecisionRepository repository = mock(DecisionRepository.class);
   private final SignalTrackingRepository tracking = mock(SignalTrackingRepository.class);
   private final StrategyBasisReader strategies = mock(StrategyBasisReader.class);
+  private final TradeRepository trades = mock(TradeRepository.class);
   private final MockMvc mvc =
-      MockMvcBuilders.standaloneSetup(new InsightsController(repository, tracking, strategies))
+      MockMvcBuilders.standaloneSetup(
+              new InsightsController(repository, tracking, strategies, trades))
           .build();
 
   private static final Instant FROM = Instant.parse("2026-12-20T18:30:00Z");
@@ -107,6 +122,121 @@ class InsightsControllerTest {
         .andExpect(jsonPath("$[1].aiLatencyMillis").doesNotExist())
         .andExpect(jsonPath("$[2].aiLatencyMillis").doesNotExist())
         .andExpect(jsonPath("$[3].aiLatencyMillis").doesNotExist());
+  }
+
+  @Test
+  void aSignalCarriesTheOwnTradesClosingPriceApartFromThePaperOne() throws Exception {
+    UUID user = UUID.randomUUID();
+    when(repository.findRecentReads(null, null, TimeRange.ANY, 100))
+        .thenReturn(List.of(signal(), noSetup()));
+    when(repository.findById(7)).thenReturn(Optional.of(signal()));
+    when(trades.byDecisions(user, List.of(7L))).thenReturn(Map.of(7L, closedTrade(user)));
+    when(trades.venuesOf(List.of(45L))).thenReturn(Map.of(45L, ExchangeVenue.LIVE));
+
+    mvc.perform(get("/api/v1/insights/decisions").principal(user::toString))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].paperExit").value("95400"))
+        .andExpect(jsonPath("$[0].trade.id").value(45))
+        .andExpect(jsonPath("$[0].trade.venue").value("LIVE"))
+        .andExpect(jsonPath("$[0].trade.entryPrice").value("96010"))
+        .andExpect(jsonPath("$[0].trade.exitPrice").value("96420.5"))
+        .andExpect(jsonPath("$[0].trade.exitReason").value("TRAILING_STOP"))
+        .andExpect(jsonPath("$[1].trade").doesNotExist());
+    mvc.perform(get("/api/v1/insights/decisions/7").principal(user::toString))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.summary.trade.exitPrice").value("96420.5"));
+
+    UUID other = UUID.randomUUID();
+    mvc.perform(get("/api/v1/insights/decisions/7").principal(other::toString))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.summary.trade").doesNotExist());
+  }
+
+  /** Trade 45 of decision 7: in at 96,010 and out at 96,420.5 on a trailing stop. */
+  private static ManagedTrade closedTrade(UUID user) {
+    return new ManagedTrade(
+        45L,
+        1,
+        7,
+        user,
+        "BTCUSD",
+        Direction.LONG,
+        TradeStatus.CLOSED,
+        "tp-1",
+        777L,
+        5,
+        5,
+        new BigDecimal("0.001"),
+        new BigDecimal("96000"),
+        new BigDecimal("95400"),
+        new BigDecimal("97800"),
+        new BigDecimal("96010"),
+        new BigDecimal("96420.5"),
+        new BigDecimal("0.4"),
+        new BigDecimal("1.65"),
+        new BigDecimal("0.5"),
+        new BigDecimal("3"),
+        new BigDecimal("1000"),
+        ExitReason.TRAILING_STOP,
+        null,
+        OPEN.plusSeconds(7200),
+        OPEN.plusSeconds(3605),
+        OPEN.plusSeconds(3700),
+        OPEN.plusSeconds(9000),
+        OPEN.plusSeconds(9000));
+  }
+
+  /** Decision 7: a long signal whose paper trade was stopped out at 95,400. */
+  private static Decision signal() {
+    TradeSignal plan =
+        new TradeSignal(
+            Direction.LONG,
+            SetupType.TREND_PULLBACK,
+            4,
+            new TradeLevels(
+                new BigDecimal("96000"),
+                new BigDecimal("95400"),
+                new BigDecimal("96600"),
+                new BigDecimal("97200"),
+                new BigDecimal("97800"),
+                new BigDecimal("600"),
+                new BigDecimal("3.0"),
+                null),
+            new PositionSize(
+                83,
+                new BigDecimal("49.80"),
+                new BigDecimal("7968.00"),
+                new BigDecimal("0.80"),
+                false),
+            new BigDecimal("10000"),
+            new SignalTracking(
+                SignalStatus.STOPPED,
+                0,
+                OPEN.plusSeconds(3700),
+                OPEN.plusSeconds(8000),
+                new BigDecimal("95400"),
+                new BigDecimal("-1.00"),
+                BigDecimal.ZERO,
+                new BigDecimal("-1")),
+            null);
+    return new Decision(
+        7L,
+        "BTCUSD",
+        Timeframe.H1,
+        OPEN,
+        OPEN.plusSeconds(3605),
+        new BigDecimal("96000"),
+        MarketRegime.TRENDING_UP,
+        "ADX 31",
+        null,
+        null,
+        DecisionOutcome.SIGNAL,
+        null,
+        null,
+        null,
+        null,
+        "setup-judge-v1",
+        plan);
   }
 
   private static Decision noSetup() {
