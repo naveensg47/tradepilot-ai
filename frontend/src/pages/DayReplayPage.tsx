@@ -3,6 +3,7 @@ import { PageTabs } from '../components/PageTabs'
 import { CHARTS_TABS } from '../lib/areas'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import type { DayReplay, ReplayPlanView } from '../api/dayReplayTypes'
 import { fetchDayReplay } from '../api/reportsApi'
 import { AsOfSnapshot } from '../components/AsOfSnapshot'
@@ -24,6 +25,7 @@ import {
   yesterday,
 } from '../lib/dayReplay'
 import { instrumentName } from '../lib/instruments'
+import { tradePath } from '../lib/trades'
 import { formatR, rTone } from '../lib/whatIf'
 
 /** Instruments offered when the instrument list has not loaded. */
@@ -263,6 +265,14 @@ function Timeline({
                   </span>
                   <span className="mt-0.5 block text-xs leading-snug">{e.text}</span>
                 </button>
+                {e.tradeId != null && (
+                  <Link
+                    to={tradePath(e.tradeId)}
+                    className="mt-1 inline-block text-xs text-sky-300 hover:underline"
+                  >
+                    Open the trade
+                  </Link>
+                )}
               </li>
             )
           })}

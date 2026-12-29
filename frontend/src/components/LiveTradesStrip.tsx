@@ -7,7 +7,8 @@ import {
   liveTradeLevels,
   type LiveTradeResult,
 } from '../lib/liveTrade'
-import { contractsLine, planLine } from '../lib/trades'
+import { useOpenOnClick } from '../hooks/useOpenOnClick'
+import { contractsLine, planLine, tradePath } from '../lib/trades'
 import { RealMoneyBadge } from './RealMoneyBadge'
 import { SideBadge } from './SideBadge'
 import { TradeTypeBadge } from './TradeTypeBadge'
@@ -26,6 +27,7 @@ export function LiveTradesStrip({
   tickSize?: string
   now: number
 }) {
+  const openOnClick = useOpenOnClick()
   if (results.length === 0) {
     return null
   }
@@ -38,13 +40,17 @@ export function LiveTradesStrip({
       {results.map(({ trade: t, pnl }) => {
         const plan = planLine(t, now)
         return (
-          <li key={t.id} className="space-y-1 py-2">
+          <li
+            key={t.id}
+            className="-mx-3 cursor-pointer space-y-1 rounded px-3 py-2 hover:bg-sky-500/10"
+            {...openOnClick(tradePath(t.id))}
+          >
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <SideBadge sell={t.direction === 'SHORT'} />
-              <span className="font-semibold">
+              <Link to={tradePath(t.id)} className="font-semibold hover:underline">
                 {results.length > 1 && `#${t.id} `}
                 {assetName(t.symbol)} · {contractsLine(t)}
-              </span>
+              </Link>
               <TradeTypeBadge type={t.tradeType} inferred={t.tradeTypeInferred} />
               <RealMoneyBadge venue={t.venue} />
               <span
@@ -64,7 +70,7 @@ export function LiveTradesStrip({
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sky-100/80">
               {t.strategy && <span title={t.strategy.meaning}>Strategy: {t.strategy.name}</span>}
               {plan && <span>{plan}</span>}
-              <Link to="/positions" className="underline">
+              <Link to={tradePath(t.id)} className="underline">
                 Manage
               </Link>
               <Link to={`/insights/${t.decisionId}`} className="underline">

@@ -19,6 +19,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import {
   ema,
   EMA_LINES,
@@ -37,6 +38,7 @@ import {
   liveTradeName,
   type LiveTradeResult,
 } from '../lib/liveTrade'
+import { tradePath } from '../lib/trades'
 import { OffViewLevelsPrimitive } from './offViewLevels'
 import { PLAN_BARS, PlanPathsPrimitive } from './planPaths'
 import { PlanZonesPrimitive } from './planZones'
@@ -686,15 +688,17 @@ function OhlcLegend({
         )}
       </div>
       {trades.map(({ trade, pnl }) => (
-        <div
+        <Link
           key={trade.id}
-          className="w-fit rounded bg-slate-900/85 px-1.5 py-0.5 font-semibold tabular-nums"
+          to={tradePath(trade.id)}
+          title="Open this trade"
+          className="pointer-events-auto block w-fit rounded bg-slate-900/85 px-1.5 py-0.5 font-semibold tabular-nums hover:bg-slate-800"
         >
           <span className={trade.direction === 'SHORT' ? 'text-rose-300' : 'text-emerald-300'}>
             {liveTradeName(trade, trades.length > 1)}
           </span>{' '}
           <span className={liveResultTone(pnl)}>{liveResultText(trade, pnl)}</span>
-        </div>
+        </Link>
       ))}
       {marker && <div className="text-amber-200">{marker}</div>}
     </div>

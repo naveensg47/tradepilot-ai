@@ -2,7 +2,7 @@ import { WorkspaceTitle, DeskLink } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { fetchPreTradeChecks, requestResume } from '../api/autopilotApi'
+import { fetchPreTradeChecks, fetchTrades, requestResume } from '../api/autopilotApi'
 import type { AutopilotStatus, PreTradeCheck } from '../api/autopilotTypes'
 import { AfterNewsCard } from '../components/AfterNewsCard'
 import { DeltaAccountCard } from '../components/DeltaAccountCard'
@@ -28,6 +28,7 @@ import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useDateFilter } from '../hooks/useDateFilter'
 import { whenText } from '../lib/dateFilter'
 import { useNow } from '../hooks/useNow'
+import { tradePath } from '../lib/trades'
 import { assetName, formatUsd } from '../lib/decisions'
 import {
   EVENT_LABELS,
@@ -369,6 +370,9 @@ function AwakeChip({ status }: { status: AutopilotStatus }) {
   )
 }
 
+/** The most trades the backend sends at once. */
+const MOST_TRADES = 200
+
 /** Signals listed until the trader asks for all of them; fifty made the page very long on a phone. */
 const SIGNALS_SHOWN = 10
 
@@ -383,6 +387,12 @@ function DecisionFeed() {
     queryFn: () => fetchPreTradeChecks(limit, dates.range),
     refetchInterval: 30_000,
   })
+  // The check does not carry the trade's number, so it is found by the idea both came from.
+  const trades = useQuery({
+    queryKey: ['autopilot', 'trades', MOST_TRADES],
+    queryFn: () => fetchTrades(MOST_TRADES),
+  })
+  const tradeOf = (decisionId: number) => trades.data?.find((t) => t.decisionId === decisionId)?.id
   return (
     <section aria-label="Signals" className="surface space-y-3 p-5">
       <SectionHeader
@@ -410,7 +420,7 @@ function DecisionFeed() {
       )}
       <ul className="divide-y divide-slate-800/80">
         {checks.data?.slice(0, showAll ? undefined : SIGNALS_SHOWN).map((c) => (
-          <CheckRow key={`${c.decisionId}`} check={c} now={now} />
+          <CheckRow key={`${c.decisionId}`} check={c} tradeId={tradeOf(c.decisionId)} now={now} />
         ))}
       </ul>
       {!showAll && (checks.data?.length ?? 0) > SIGNALS_SHOWN && (
@@ -427,7 +437,16 @@ function DecisionFeed() {
 }
 
 /** One signal: taken, or blocked with the reasons. */
-function CheckRow({ check, now }: { check: PreTradeCheck; now: number }) {
+function CheckRow({
+  check,
+  tradeId,
+  now,
+}: {
+  check: PreTradeCheck
+  /** The trade it became; undefined when there is none, or it is not among the newest. */
+  tradeId: number | undefined
+  now: number
+}) {
   return (
     <li className="py-3 text-sm first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-2">
@@ -472,7 +491,10 @@ function CheckRow({ check, now }: { check: PreTradeCheck; now: number }) {
           {check.mode === 'EXCHANGE' && (
             <>
               {' '}
-              <Link to="/positions" className="text-sky-300 hover:underline">
+              <Link
+                to={tradeId === undefined ? '/positions' : tradePath(tradeId)}
+                className="text-sky-300 hover:underline"
+              >
                 See the trade
               </Link>
             </>

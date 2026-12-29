@@ -186,7 +186,7 @@ function Performance({ report, period }: { report: PerformanceReport; period: st
       </section>
       <FeeWaterfall report={report} />
       {report.equityCurve.length > 1 && (
-        <ResultCurve points={report.equityCurve} up={report.netPnl >= 0} />
+        <ResultCurve points={report.equityCurve} up={report.netPnl >= 0} opens />
       )}
       {report.bySymbol.length > 0 && <BySymbol report={report} />}
       {report.trades > 0 && report.bySide && (
