@@ -73,6 +73,7 @@ export const EXIT_REASON_LABELS: Readonly<Record<ExitReason, string>> = {
   TIME_STOP: 'Closed: target 1 did not come in time',
   EARLY_EXIT: 'Closed early: the AI turned the other way',
   WEEKEND_CLOSE: 'Closed before the weekend',
+  MADE_WAY: 'Closed to make room for another trade',
   MANUAL: 'Closed by you',
   OTHER: 'Closed on Delta',
 }
@@ -82,6 +83,7 @@ const CLOSING_BECAUSE: Partial<Record<ExitReason, string>> = {
   TIME_STOP: 'target 1 did not come in time',
   EARLY_EXIT: 'the AI now sees a setup the other way',
   WEEKEND_CLOSE: 'gold closes for the weekend soon and this trade was not in profit',
+  MADE_WAY: 'another trade is ready on this market',
   MANUAL: 'you asked to close it',
 }
 
