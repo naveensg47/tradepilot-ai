@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/decision-audit · shadow recovery, cycle coverage and private execution timing · ADR 0174, no migration · in progress.
+- ChatGPT · backend/decision-audit · shadow recovery, cycle coverage and private execution timing · ADR 0174, no migration · open (PR #315).
 
 ## Done (newest first)
 

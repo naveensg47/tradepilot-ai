@@ -7,3 +7,5 @@ From backend, run `./gradlew test spotlessCheck --continue`. Inspect RecoveryRep
 For private reproduction, call DecisionAudit.report in a read-only repeatable-read transaction with the local owner, TESTNET, seven India calendar days, one instrument at a time and a clock fixed at 2026-12-29T16:30:00Z. Group trials by PLAN_ prefix and state. Average only non-null net and stressed points against zero for a skipped entry. An empty group has no estimate. Reproduction requires the same database history and settings.
 
 This check ran locally with rollback. Results did not support promotion. No private account rows or credentials are included. Historical replay cannot validate future returns, broker fills or continuous uptime.
+
+Gradle test and spotlessCheck succeeded on the feature branch. JUnit XML recorded 1,846 tests in 343 suites with no failures, errors or skips.
