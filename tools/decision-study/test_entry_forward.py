@@ -30,6 +30,19 @@ class ForwardComparison(unittest.TestCase):
                  for day, pnl, keep, _ in self.pairs]
         self.assertIn('random skips competitive', e.verdict(pairs, [], e.EVALUATE))
 
+    def test_flawless_selective_filter_can_pass(self):
+        # One trade a day. Every loss is skipped and every win kept, so most days are unchanged.
+        pairs = [(d, 10, True, 'SCALP') if d % 5 > 1 else (d, -10, False, 'SCALP') for d in range(60)]
+        self.assertIn('REVIEW ONLY', e.verdict(pairs, [], e.EVALUATE))
+
+    def test_gain_from_a_few_whole_days_is_not_steady(self):
+        # Three skipped days on which all five trades lost carry the whole gain. The other days are mixed.
+        pairs = [(d, -10 if d < 3 else (2 if d % 2 else -1), d >= 12, 'SCALP')
+                 for d in range(40) for _ in range(5)]
+        gain = -sum(x for _, x, keep, _ in pairs if not keep)
+        self.assertIsNotNone(e.shuffle_probability(pairs, gain))
+        self.assertIn('no steady gain', e.verdict(pairs, [], e.EVALUATE))
+
     def test_small_missing_share_is_penalized(self):
         self.assertIn('REVIEW ONLY', e.verdict(self.pairs, [0], e.EVALUATE))
         self.assertIn('too many missing', e.verdict(self.pairs, [1,2,3], e.EVALUATE))

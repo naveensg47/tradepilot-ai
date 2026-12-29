@@ -351,21 +351,54 @@ def shuffle_probability(records, observed):
     return (1 + exceed) / (draws + 1)
 
 
+def day_probability(records, penalty):
+    """One-sided check that keeps each day whole, so trades that win and lose together count once.
+
+    A day scores how far its kept trades beat, and its skipped trades trailed, their style average.
+    Without skill a day is as likely to help as to hurt, so signs are flipped by whole day. The
+    penalty for unknown results lowers the observed total only.
+    """
+    pnl, kept = defaultdict(list), defaultdict(list)
+    for _, x, keep, kind in records:
+        pnl[kind].append(x)
+        kept[kind].append(int(keep))
+    average = {k: stats.mean(v) for k, v in pnl.items()}
+    share = {k: stats.mean(v) for k, v in kept.items()}
+    scores = defaultdict(float)
+    for day, x, keep, kind in records:
+        scores[day] += (keep - share[kind]) * (x - average[kind])
+    observed = math.fsum(scores.values()) - penalty
+    rng = random.Random(320)
+    draws = 9999
+    exceed = 0
+    for _ in range(draws):
+        bits = rng.getrandbits(len(scores))
+        total = math.fsum(v if bits >> i & 1 else -v for i, v in enumerate(scores.values()))
+        exceed += total >= observed - 1e-9
+        # Same early stop as shuffle_probability: passing is already impossible.
+        if (1 + exceed) / (draws + 1) > .05 / (len(POLICIES) * len(PROFILES)):
+            return None
+    return (1 + exceed) / (draws + 1)
+
+
 def verdict(records, missing_days, asof):
     """One fixed comparison. Charge each unknown the largest absolute observed outcome."""
     if asof < EVALUATE:
         return 'HOLD until 2027-03-08 IST'
     if len(missing_days) > .05 * (len(records) + len(missing_days)):
         return 'HOLD too many missing outcomes or inputs'
+    active = {r[0] for r in records}
+    # Only days the filter changed. Unchanged days would hold back any filter that skips rarely.
     days = defaultdict(float)
-    for day, pnl, keep, kind in records:
-        days[day] += 0 if keep else -pnl
+    for day, pnl, keep, _ in records:
+        if not keep:
+            days[day] -= pnl
     kept = sum(keep for _, _, keep, _ in records)
     if kept < 30:
         return 'HOLD too few kept trades to judge'
     if len(records) - kept < 10:
         return 'HOLD too few skipped trades to judge'
-    if len(days) < 20:
+    if len(active) < 20:
         return 'HOLD too few active days'
     penalty = max(abs(r[1]) for r in records)
     for day in missing_days:
@@ -377,7 +410,10 @@ def verdict(records, missing_days, asof):
     p = shuffle_probability(records, improvement)
     if p is None:
         return 'HOLD random skips competitive'
-    return f'REVIEW ONLY (p={p:.4f})'
+    whole = day_probability(records, penalty * len(missing_days))
+    if whole is None:
+        return 'HOLD no steady gain across whole days'
+    return f'REVIEW ONLY (p={p:.4f}, whole days p={whole:.4f})'
 
 
 def forward(rows, bars, alerts_by_id, asof):
