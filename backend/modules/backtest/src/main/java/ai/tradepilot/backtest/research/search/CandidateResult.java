@@ -66,4 +66,30 @@ public record CandidateResult(
   public CandidateResult {
     withTrendOnly = Boolean.TRUE.equals(withTrendOnly);
   }
+
+  /** The same strategy after the comparison with luck (ADR-0150). */
+  CandidateResult withLuck(Verdict newVerdict, RobustnessReport report) {
+    return new CandidateResult(
+        id,
+        symbol,
+        style,
+        family,
+        params,
+        timeframe,
+        stopPoints,
+        targetPoints,
+        breakEvenAtR,
+        timeStopBars,
+        training,
+        unseen,
+        recent,
+        profitableQuarters,
+        quarters,
+        newVerdict,
+        curve,
+        regime,
+        withTrendOnly,
+        byRegime,
+        report);
+  }
 }

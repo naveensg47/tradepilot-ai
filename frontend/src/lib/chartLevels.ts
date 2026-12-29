@@ -105,7 +105,9 @@ export function readyTradeNote(
   const targets = readyTargets(t).map(format).join(' / ')
   const side = t.direction === 'SHORT' ? 'Sell' : 'Buy'
   const type = t.tradeType ? `${TRADE_TYPE_LABELS[t.tradeType]}: ` : ''
-  return `${type}${side} at ${format(t.triggerPrice)} · stop ${format(t.stopPrice)} · targets ${targets}. ${t.reason}`
+  return `${type}${side} at ${format(t.triggerPrice)} · stop ${format(t.stopPrice)} · targets ${targets}. ${
+    t.strategy ? `Strategy: ${t.strategy.name}. ` : ''
+  }${t.reason}`
 }
 
 /**

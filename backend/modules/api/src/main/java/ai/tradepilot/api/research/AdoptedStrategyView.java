@@ -4,6 +4,7 @@ import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.common.strategy.PlaybookRegime;
 import ai.tradepilot.common.strategy.SetupFamily;
+import ai.tradepilot.common.strategy.StrategyNickname;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
@@ -12,6 +13,7 @@ import java.util.Map;
  * A strategy in use for one instrument and style.
  *
  * @param id adoption id
+ * @param name its own name (ADR-0139); the parts of a playbook share the playbook's
  * @param symbol instrument
  * @param style trading style
  * @param family setup family
@@ -29,6 +31,7 @@ import java.util.Map;
  */
 public record AdoptedStrategyView(
     long id,
+    String name,
     String symbol,
     TradingStyle style,
     SetupFamily family,
@@ -53,6 +56,7 @@ public record AdoptedStrategyView(
   public static AdoptedStrategyView from(AdoptedStrategy a) {
     return new AdoptedStrategyView(
         a.id(),
+        StrategyNickname.of(a),
         a.symbol(),
         a.style(),
         a.family(),

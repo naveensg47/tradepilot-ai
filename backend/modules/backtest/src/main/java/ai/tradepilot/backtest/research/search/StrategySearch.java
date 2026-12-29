@@ -7,6 +7,7 @@ import ai.tradepilot.analysis.setup.SetupRules;
 import ai.tradepilot.backtest.research.engine.CostModel;
 import ai.tradepilot.backtest.research.engine.ExitPlan;
 import ai.tradepilot.backtest.research.engine.FastSimulator;
+import ai.tradepilot.backtest.research.engine.LuckTest;
 import ai.tradepilot.backtest.research.engine.Robustness;
 import ai.tradepilot.backtest.research.engine.SimulatedTrade;
 import ai.tradepilot.backtest.research.engine.SliceStats;
@@ -63,6 +64,11 @@ import java.util.function.Consumer;
  * lucky setting ranks low) and by how many consecutive parts of the training months it made money
  * in. A "held up" verdict also needs the unseen months to stay positive with costs made {@code
  * stressFactor} times worse, and a bootstrap of the unseen trades to be confident of the edge.
+ *
+ * <p><b>Better than luck (ADR-0150).</b> The unseen months play no part in choosing the finalists,
+ * but the winners among the finalists are picked on them, so the lucky ones win. So every try of an
+ * instrument, over the whole history, also goes into a {@link LuckTest}; "held up" needs a result
+ * that the best of all those tries would rarely reach without any skill.
  */
 public final class StrategySearch {
 
@@ -70,9 +76,10 @@ public final class StrategySearch {
    * Version of the research rules a result was found under (R12), stored with each search so old
    * and new results are not compared as equals. {@code research-v2}: training results count only
    * trades closed by the training cutoff, and the daily loss limit counts the day's net result like
-   * the live discipline layer (wins offset losses). Earlier searches (no version) were v1.
+   * the live discipline layer (wins offset losses). Earlier searches (no version) were v1. {@code
+   * research-v3}: "held up" also needs a result that beats the luck of all tries (ADR-0150).
    */
-  public static final String RULES_VERSION = "research-v2";
+  public static final String RULES_VERSION = "research-v3";
 
   /** Candles skipped at the start so the slowest indicator (EMA 200) has settled. */
   public static final int WARM_UP = 600;
@@ -204,6 +211,9 @@ public final class StrategySearch {
               Instant.ofEpochSecond(split),
               Instant.ofEpochSecond(to)));
       Span span = new Span(from, split, to);
+      Luck luck = new Luck(new LuckTest(from, to), new HashMap<>());
+      int firstCandidate = candidates.size();
+      int firstPlaybook = playbooks.size();
       for (TradingStyle style : styles) {
         StyleGrid grid = settings.styles().get(style);
         PointGrid points = grid == null ? null : grid.points().get(in.symbol());
@@ -260,6 +270,7 @@ public final class StrategySearch {
                       Slot slot = e.getKey();
                       List<SimulatedTrade> trades = replay.run(e.getValue(), exit, in.costs());
                       tested[0]++;
+                      luck.test().add(trades);
                       SliceStats training = SliceStats.of(trades, from, split, riskPct, split);
                       int minTrades =
                           slot == Slot.ALL ? settings.minTrainingTrades() : minPartTrades();
@@ -305,7 +316,8 @@ public final class StrategySearch {
             });
           }
           if (parts) {
-            PlaybookResult playbook = bestPlaybook(in, tf, replay, partPool, span, riskPct, tested);
+            PlaybookResult playbook =
+                bestPlaybook(in, tf, replay, partPool, span, riskPct, tested, luck);
             if (playbook != null) {
               stylePlaybooks.add(playbook);
             }
@@ -313,7 +325,7 @@ public final class StrategySearch {
         }
         List<CandidateResult> styleResults = new ArrayList<>();
         for (Scored s : kept) {
-          styleResults.add(judge(in, s, replays.get(s.timeframe()), span, riskPct));
+          styleResults.add(judge(in, s, replays.get(s.timeframe()), span, riskPct, luck));
         }
         styleResults.sort(
             Comparator.comparing(CandidateResult::verdict)
@@ -326,8 +338,55 @@ public final class StrategySearch {
                     p -> -p.unseen().avgR() * Math.sqrt(Math.max(1, p.unseen().trades()))));
         playbooks.addAll(stylePlaybooks);
       }
+      // Only now is every try of this instrument counted, whatever its style.
+      candidates.subList(firstCandidate, candidates.size()).replaceAll(c -> withLuck(c, luck));
+      playbooks.subList(firstPlaybook, playbooks.size()).replaceAll(p -> withLuck(p, luck));
     }
     return new Outcome(windows, tested[0], candidates, playbooks);
+  }
+
+  /**
+   * The comparison with luck of one instrument's search (ADR-0150).
+   *
+   * @param test has seen every try
+   * @param trades trades of the finalists by id, to be compared once every try is counted
+   */
+  private record Luck(LuckTest test, Map<String, List<SimulatedTrade>> trades) {}
+
+  /** Adds the "better than luck" check to a strategy and lowers its verdict when it fails. */
+  private CandidateResult withLuck(CandidateResult c, Luck luck) {
+    RobustnessReport report = luckChecked(c.robustness(), luck, c.id());
+    return c.withLuck(afterLuck(c.verdict(), report), report);
+  }
+
+  /** The same for a playbook and its parts. */
+  private PlaybookResult withLuck(PlaybookResult p, Luck luck) {
+    RobustnessReport report = luckChecked(p.robustness(), luck, p.id());
+    return p.withLuck(
+        p.trending() == null ? null : withLuck(p.trending(), luck),
+        p.ranging() == null ? null : withLuck(p.ranging(), luck),
+        afterLuck(p.verdict(), report),
+        report);
+  }
+
+  /** A strategy that passed everything else but could be luck is only promising. */
+  private static Verdict afterLuck(Verdict before, RobustnessReport report) {
+    return before == Verdict.HELD_UP && !report.allPassed() ? Verdict.PROMISING : before;
+  }
+
+  /** The checks with the comparison with luck added, in plain words. */
+  private RobustnessReport luckChecked(RobustnessReport report, Luck luck, String id) {
+    Double pct = luck.test().luckPct(luck.trades().get(id));
+    boolean passed = pct != null && pct <= settings.maxLuckPct();
+    String detail =
+        pct == null
+            ? "Too few trades to tell it from luck (needs %d, in %d different half-months)"
+                .formatted(LuckTest.MIN_TRADES, LuckTest.MIN_BLOCKS)
+            : ("By luck alone, the best of %,d tries would look this good %.0f%% of the time"
+                    + " (allowed: %.0f%%)")
+                .formatted(luck.test().tried(), pct, settings.maxLuckPct());
+    return report.withLuck(
+        pct == null ? null : round(pct), new Check(RobustnessReport.BEATS_LUCK, passed, detail));
   }
 
   /** Training, split and end of one instrument's history, epoch seconds. */
@@ -352,7 +411,8 @@ public final class StrategySearch {
       Map<Slot, List<Scored>> pool,
       Span span,
       double riskPct,
-      int[] tested) {
+      int[] tested,
+      Luck luck) {
     List<Scored> trending = new ArrayList<>();
     pool.forEach((slot, list) -> {
       if (slot.regime() == PlaybookRegime.TRENDING) {
@@ -392,6 +452,7 @@ public final class StrategySearch {
         ExitPlan[] exits = {t != null ? t.exit() : r.exit(), r != null ? r.exit() : t.exit()};
         List<SimulatedTrade> trades = replay.run(combined, exits, in.costs());
         tested[0]++;
+        luck.test().add(trades);
         SliceStats training =
             SliceStats.of(trades, span.from(), span.split(), riskPct, span.split());
         if (training.trades() < settings.minTrainingTrades() || training.avgR() <= 0) {
@@ -411,14 +472,18 @@ public final class StrategySearch {
     if (best == null) {
       return null;
     }
-    CandidateResult trendPart = best[0] == null ? null : judge(in, best[0], replay, span, riskPct);
-    CandidateResult rangePart = best[1] == null ? null : judge(in, best[1], replay, span, riskPct);
+    CandidateResult trendPart =
+        best[0] == null ? null : judge(in, best[0], replay, span, riskPct, luck);
+    CandidateResult rangePart =
+        best[1] == null ? null : judge(in, best[1], replay, span, riskPct, luck);
     List<SimulatedTrade> stressed =
         replay.run(bestSignals, bestExits, in.costs().stressed(settings.stressFactor()));
     int[] folds = folds(bestTrades, span, riskPct);
     Judged judged = judgeTrades(bestTrades, stressed, span, riskPct, null, folds[0], folds[1]);
+    String id = playbookId(in.symbol(), trendPart, rangePart);
+    luck.trades().put(id, bestTrades);
     return new PlaybookResult(
-        playbookId(in.symbol(), trendPart, rangePart),
+        id,
         in.symbol(),
         (best[0] != null ? best[0] : best[1]).style(),
         tf.code(),
@@ -605,6 +670,7 @@ public final class StrategySearch {
             round(edge.lowAvgR()),
             round(worstDrawdown),
             round(avgCost),
+            null,
             checks);
 
     Verdict verdict;
@@ -703,7 +769,7 @@ public final class StrategySearch {
 
   /** Judges a chosen strategy on the unseen months, across quarters and with the checks. */
   private CandidateResult judge(
-      SymbolInput in, Scored s, Replay replay, Span span, double riskPct) {
+      SymbolInput in, Scored s, Replay replay, Span span, double riskPct, Luck luck) {
     List<SimulatedTrade> stressed =
         replay.run(
             s.signals(), new ExitPlan[] {s.exit()}, in.costs().stressed(settings.stressFactor()));
@@ -713,8 +779,10 @@ public final class StrategySearch {
             : folds(s.trades(), span, riskPct);
     Judged j =
         judgeTrades(s.trades(), stressed, span, riskPct, s.neighbourAvgR(), folds[0], folds[1]);
+    String id = id(in.symbol(), s);
+    luck.trades().put(id, s.trades());
     return new CandidateResult(
-        id(in.symbol(), s),
+        id,
         in.symbol(),
         s.style(),
         s.family(),

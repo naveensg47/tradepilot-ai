@@ -23,32 +23,88 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0128 |
-| Flyway migration | V71 |
+| ADR | 0175 (0151, 0156 and 0158 were not used; they stay unused) |
+| Flyway migration | V83 |
 
-_Checked against 03dafb01 through ADR 0126 and V70. ADR 0127 reserved below._
+_Checked on 2026-12-29: ADRs up to 0173 and migration V82 are in use. Keep one row per item: change
+the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
 migration fails on existing databases.
 
 ## In progress
 
-ChatGPT · backend/decision-audit · P0–P2 shadow recovery, coverage, execution review · ADR 0127, no migration · in progress.
+One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
+
+- ChatGPT · backend/decision-audit · shadow recovery, cycle coverage and private execution timing · ADR 0174, no migration · in progress.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
-| 2026-12-23 | Claude and ChatGPT | Reviews, chart plan, comparison and questions | #259–260, #263–264 |
+| 2026-12-29 | Claude | Sideways trial makes way for other trades (ADR 0173) | #314 |
+| 2026-12-29 | Claude | India time on the charts (ADR-0172) | #313 |
+| 2026-12-29 | Claude | A page for every trade, opened by clicking it anywhere (ADR-0171) | #312 |
+| 2026-12-29 | Claude | Second try after a stop-out and chart levels on real prices (ADR-0060, ADR-0111 amendments) | #311 |
+| 2026-12-29 | Claude | Score ideas on the real market, also across time the app was off (ADR-0170, V82) | #310 |
+| 2026-12-28 | Claude | Funding and open interest from the real market (ADR-0169) | #309 |
+| 2026-12-28 | Claude | Correct the news trade's start test (ADR-0168) | #308 |
+| 2026-12-28 | Claude | Trade gold's first move after big news (ADR-0168, V81) | #307 |
+| 2026-12-27 | Claude | Coming news with what the same news did before (ADR-0167) | #306 |
+| 2026-12-27 | Claude | Strategy results in percent at what a trade really risks | #305 |
+| 2026-12-27 | Claude | Seven menu entries and a bottom bar on the phone (ADR-0166) | #304 |
+| 2026-12-27 | Claude | The Autopilot page in three parts (ADR-0165) | #303 |
+| 2026-12-27 | Claude | One win rate from placed trades (ADR-0164) | #302 |
+| 2026-12-27 | Claude | The standard value next to each limit (ADR-0163) | #301 |
+| 2026-12-27 | Claude | Home starts with one answer (ADR-0162) | #300 |
+| 2026-12-27 | Claude | "My own trades" with the app's rules kept (ADR-0161) | #299 |
+| 2026-12-27 | Claude | Correct wrong trade results from Delta's own fills (ADR-0154); give the day's last trade back when its entry never fills (ADR-0053 am. 1) | #297 |
+| 2026-12-27 | Claude | "My own trades": analysis of Delta's history files (ADR-0160, V80) | #298 |
+| 2026-12-27 | Claude | Running trades on every main chart (ADR-0159) | #295 |
+| 2026-12-27 | Claude | A stop-loss missing on Delta is put back (ADR-0155) | #296 |
+| 2026-12-27 | Claude | Telegram message when a new strategy's trial ends or goes on (ADR-0157) | #294 |
+| 2026-12-27 | Claude | The right result when a trade closes; whole app run through a market reopening; design documents and this log brought up to date | #293 |
+| 2026-12-27 | Claude | A strategy passes only when it beats luck, counted over every try (ADR-0150) | #292 |
+| 2026-12-27 | Claude | Testnet and real results apart (ADR-0153) | #291 |
+| 2026-12-27 | Claude | A small AI loss no longer halves the next trend trade (ADR-0149) | #290 |
+| 2026-12-27 | Claude | Phone heads-up near a waiting trade; four trading ideas tested and not built (ADR-0152) | #289 |
+| 2026-12-27 | Claude | New strategies practise three days before they place orders (ADR-0148, V79) | #288 |
+| 2026-12-27 | Claude | How picked strategies did afterwards, next to "Passed every check" (ADR-0147) | #287 |
+| 2026-12-27 | Claude | The Strategies page says when the AI must agree | #285 |
+| 2026-12-27 | Claude | Sideways strategy on trial on the testnet, one contract (ADR-0146, V78) | #286 |
+| 2026-12-26 | Claude | Multi-day trades go with the trend and aim further (ADR-0145) | #284 |
+| 2026-12-26 | Claude | Where a strategy is in use, the AI looks for its own trades less often (ADR-0144) | #283 |
+| 2026-12-26 | Claude | How often each strategy won in our own trades (ADR-0139 am. 1) | #281 |
+| 2026-12-26 | Claude | Strategies trade on the testnet without the AI's yes (ADR-0143) | #282 |
+| 2026-12-26 | Claude | Keep what the AI was shown, test it with other markets, test its veto on strategies (ADR-0140 to ADR-0142) | #280 |
+| 2026-12-26 | Claude | A name for every strategy, one tab per trade type (ADR-0139) | #279 |
+| 2026-12-26 | Claude | The market-closed note on Home | #278 |
+| 2026-12-26 | Claude | Test the AI on past markets (ADR-0137, V74) | #277 |
+| 2026-12-26 | Claude | Half size for markets and trade types that lost lately (ADR-0138, V75) | #276 |
+| 2026-12-26 | Claude | Scalp, intraday and swing strategy per market, beside the AI (ADR-0136) | #275 |
+| 2026-12-26 | Claude | One note instead of closed-market candles in AI Insights (ADR-0119 amendment 1) | #274 |
+| 2026-12-26 | Claude | Learn from every closed trade (ADR-0135, V73) | #273 |
+| 2026-12-25 | Claude | Second look before entering a waiting trade (ADR-0134, V72) | #272 |
+| 2026-12-25 | Claude | Keep the Mac awake while the autopilot is on (ADR-0133) | #271 |
+| 2026-12-25 | Claude | A live dollar price for the AI (ADR-0131) | #270 |
+| 2026-12-24 | Claude | Trading moods: Calm, Balanced, Bold (ADR-0132) | #269 |
+| 2026-12-24 | Claude | Multi-day breakouts on testnet (ADR-0130, V71) | #268 |
+| 2026-12-24 | Claude | The strategy behind every trade, on every screen and in Telegram (ADR-0129) | #267 |
+| 2026-12-23 | Claude | The AI's reads last all day; daily AI cap $10 (ADR-0128) | #266 |
+| 2026-12-23 | Claude | Safety modes cut the trade itself (ADR-0127) | #265 |
+| 2026-12-22 | Claude | Ask the AI about the plan on the chart (ADR-0125, V70) | #264 |
+| 2026-12-22 | Claude | Bitcoin and gold charts side by side (ADR-0126) | #263 |
 | 2026-12-22 | Claude | The AI's plan drawn on the chart (ADR-0124) | #262 |
 | 2026-12-22 | Claude | Calmer, more consistent look; numbers first (ADR-0123) | #261 |
 | 2026-12-22 | Claude | Holiday guard, weekend gap prep, scalp to swing (ADR-0119 to 0121, V69) | #258 |
 | 2026-12-22 | Claude | AI judges support, resistance and fake breakouts (ADR-0122, prompt v16) | #257 |
+| 2026-12-22 | ChatGPT | Simulation timing, stale paper events and running order visibility; read-only effectiveness report on #250–#252 | #259, #260 |
 | 2026-12-22 | Claude | Stops with room for a pullback and the costs, AI plan on code setups (ADR-0118, prompt v15) | #256 |
 | 2026-12-22 | Claude | Date filters on Trades, AI Insights, Autopilot and the Review desk (ADR-0117) | #255 |
 | 2026-12-21 | Claude | No time stops, one-sided trade map, scalps read on 5m/15m/1h (ADR-0116, V67) | #254 |
 | 2026-12-21 | Claude | Reports buys vs sells and market kind tables, settings and sign-in re-check (ADR-0055 am. 1, ADR-0018 am. 1) | #253 |
 | 2026-12-21 | Claude | AI picks scalp, intraday or swing per trade; Trades page and chart by type (ADR-0114, V66) | #251 |
+| 2026-12-21 | ChatGPT | Cost feasibility, AI effectiveness and evidence checks | #252 |
 | 2026-12-21 | ChatGPT | Provider request guard (ADR-0115) | #250 |
 | 2026-12-21 | Claude | Testnet trades judged on the real market, costs in the size (ADR-0113, V65) | #245 |
 | 2026-12-21 | ChatGPT | Selection attribution, sealed study, preparation and adaptive replay | #246–#249 |
@@ -278,7 +334,3 @@ Local integration of #199–202 at c85943e3574598d31ea8f2b6e29e0168d1ac04ee from
 ### Fallback preparation and combined verification
 
 PRs #187–189 tested locally at 544bfdb5e660470c02acb82d2d0f05cd8bda68bc from master 92295e3f60748f4bc14fa3368e0c5dfe181d212e before this documentation update. Offline Gradle build reran 113 tasks. JUnit XML recorded 1,100 tests with no errors, failures or skips. Frontend check passed 318 tests and production build. Two Python AI diagnostics tests passed. The paired replay reproduced metrics, costs, delays, halfway, excursions, matched controls, direction, reclaim and range-only rows byte for byte. Browser preview used synthetic quotes in a 360px panel. No live or testnet orders, performance claims or measured provider savings.
-
-## In progress · Forward diagnostics
-
-ChatGPT · chore/opportunity-validation · cost feasibility, AI effectiveness and evidence checks · no new ADR or migration · open (PR #252).

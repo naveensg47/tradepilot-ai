@@ -80,7 +80,7 @@ describe('ScorecardCard', () => {
     )
 
     expect(
-      await screen.findByText('All markets: 2 calls, 1 won, 1 lost (50% win), +4 pts'),
+      await screen.findByText('All markets: 2 calls, 1 right, 1 wrong (50% right), +4 pts'),
     ).toBeInTheDocument()
     expect(screen.getByText('Stop 3,694 · TP 3,710 / 3,715 / 3,720')).toBeInTheDocument()
     expect(screen.getAllByText('50%').length).toBeGreaterThan(0)
@@ -95,7 +95,7 @@ describe('ScorecardCard', () => {
     vi.spyOn(api, 'fetchScorecard').mockResolvedValue({
       ...card,
       truncated: true,
-      assumptionsVersion: 'paper-v1',
+      assumptionsVersion: 'paper-v2',
       assumptions: ['No trading fees or funding are taken off paper results.'],
     })
     render(
@@ -111,7 +111,7 @@ describe('ScorecardCard', () => {
     expect(
       screen.getByText('No trading fees or funding are taken off paper results.'),
     ).toBeInTheDocument()
-    expect(screen.getByText('Rules version paper-v1')).toBeInTheDocument()
+    expect(screen.getByText('Rules version paper-v2')).toBeInTheDocument()
   })
 
   it('shows no warning for a complete period', async () => {
@@ -124,7 +124,7 @@ describe('ScorecardCard', () => {
       </QueryClientProvider>,
     )
 
-    await screen.findByText('All markets: 2 calls, 1 won, 1 lost (50% win), +4 pts')
+    await screen.findByText('All markets: 2 calls, 1 right, 1 wrong (50% right), +4 pts')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 })

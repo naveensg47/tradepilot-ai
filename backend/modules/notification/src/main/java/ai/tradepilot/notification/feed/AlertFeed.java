@@ -74,6 +74,42 @@ public interface AlertFeed {
   List<StrategyHealthRow> strategyActions(Cursor after, int limit);
 
   /**
+   * The AI's reviews of trades that closed shortly before (ADR-0135). One written much later, after
+   * the app was off or the AI budget was used up, is left to the Trades page.
+   *
+   * @param after cursor
+   * @param limit maximum rows
+   * @return rows, oldest first
+   */
+  List<TradeReviewRow> tradeReviews(Cursor after, int limit);
+
+  /**
+   * Trials of new strategies that ended by themselves (ADR-0157); not those the trader ended in the
+   * app. A playbook gives one row.
+   *
+   * @param after cursor (by time ended, then id)
+   * @param limit maximum rows
+   * @return rows, oldest first
+   */
+  List<TrialRow> trialsPassed(Cursor after, int limit);
+
+  /**
+   * Trials that go on after their planned end and were not marked with {@link #markTrialExtended}
+   * (ADR-0157). A playbook gives one row.
+   *
+   * @param limit maximum rows
+   * @return rows, oldest first
+   */
+  List<TrialRow> trialsExtended(int limit);
+
+  /**
+   * Remembers for good that a trial's extension was handled, so it is told once.
+   *
+   * @param id the row's id
+   */
+  void markTrialExtended(long id);
+
+  /**
    * The stored cursor of a source.
    *
    * @param source the source

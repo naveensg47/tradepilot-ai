@@ -20,6 +20,7 @@ import ai.tradepilot.context.MarketContextService;
 import ai.tradepilot.marketdata.CandleRepository;
 import ai.tradepilot.marketdata.InstrumentCatalog;
 import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.basis.StrategyName;
 import ai.tradepilot.signal.candidate.DetectedSetup;
 import ai.tradepilot.signal.candidate.SetupDetector;
 import ai.tradepilot.signal.decision.Evaluation;
@@ -407,7 +408,8 @@ public class LiveAnalysisService {
           ai,
           aiUnavailable,
           bigPicture,
-          priceAction);
+          priceAction,
+          setup == null || direction == null ? null : StrategyName.of(setup.setupType()));
     }
   }
 }

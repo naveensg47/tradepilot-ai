@@ -1,6 +1,8 @@
 import type { ChartTimeframe } from '../api/types'
 import type { Trade, TradeStep } from '../api/autopilotTypes'
 import { bucketStart, type ChartLevel, type ChartMarker, type PlanZone } from './candles'
+import { formatSignedUsd, moneyTone, type LivePnl } from './money'
+import { signedPoints } from './scorecard'
 import { currentStop, finalTarget } from './trades'
 import { TRADE_TYPE_HINTS, TRADE_TYPE_LABELS } from './tradeTypes'
 
@@ -14,16 +16,6 @@ import { TRADE_TYPE_HINTS, TRADE_TYPE_LABELS } from './tradeTypes'
 const LIVE: ReadonlySet<Trade['status']> = new Set(['WAITING_FOR_ENTRY', 'OPEN'])
 
 /**
- * The newest trade on this instrument that is waiting or open, or undefined.
- *
- * @param trades recent trades, any order
- * @param symbol instrument symbol
- */
-export function liveTradeOn(trades: readonly Trade[], symbol: string): Trade | undefined {
-  return liveTradesOn(trades, symbol)[0]
-}
-
-/**
  * Every trade on this instrument that is waiting or open, newest first: a scalp and a swing can run
  * at the same time, and each belongs on the chart (ADR-0114).
  *
@@ -34,6 +26,53 @@ export function liveTradesOn(trades: readonly Trade[], symbol: string): Trade[] 
   return trades
     .filter((t) => t.symbol === symbol && LIVE.has(t.status))
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+}
+
+/**
+ * The trade that gets the shaded boxes and the step notes: the newest open one, because money is at
+ * risk there, else the newest waiting one.
+ *
+ * @param trades the instrument's running trades, newest first
+ */
+export function mainTrade(trades: readonly Trade[]): Trade | undefined {
+  return trades.find((t) => t.status === 'OPEN') ?? trades[0]
+}
+
+/** A running trade with its profit or loss at the live price; null while that is not known. */
+export interface LiveTradeResult {
+  trade: Trade
+  pnl: LivePnl | null
+}
+
+/**
+ * How a running trade stands now, for example "+$4.20 (+84 pts)". An open trade without a fresh price
+ * says so; it is never shown as zero.
+ *
+ * @param trade the trade
+ * @param pnl its result at the live price, or null
+ */
+export function liveResultText(trade: Trade, pnl: LivePnl | null): string {
+  if (trade.status !== 'OPEN') return 'Waiting for entry'
+  if (!pnl) return 'No live price'
+  const points = signedPoints(pnl.points)
+  return pnl.usd === null ? points : `${formatSignedUsd(pnl.usd)} (${points})`
+}
+
+/** Text colour of {@link liveResultText}: green when up, red when down, grey when unknown. */
+export function liveResultTone(pnl: LivePnl | null): string {
+  return moneyTone(pnl ? (pnl.usd ?? pnl.points) : null)
+}
+
+/**
+ * Names a running trade in the corner of the chart: "Buy", "Buy · Swing" or "Buy · Swing #13".
+ *
+ * @param trade the trade
+ * @param withId whether to add its number, as on its lines
+ */
+export function liveTradeName(trade: Trade, withId: boolean): string {
+  const side = trade.direction === 'SHORT' ? 'Sell' : 'Buy'
+  const rest = prefixOf(trade, { withId }).trim()
+  return rest ? `${side} · ${rest}` : side
 }
 
 /** The stop line's title for where the trade manager has the trade. */
@@ -94,8 +133,9 @@ export function liveTradeLevels(trade: Trade, label: LiveTradeLabel = {}): Chart
     note
       ? { price, title: `${prefix}${title}`, kind, note }
       : { price, title: `${prefix}${title}`, kind }
+  const side = trade.direction === 'SHORT' ? 'sell' : 'buy'
   const levels: ChartLevel[] = [
-    line(entryOf(trade), waiting ? 'Entry (waiting)' : 'Entry', 'entry'),
+    line(entryOf(trade), `Entry (${side}${waiting ? ', waiting' : ''})`, 'entry'),
     line(Number(currentStop(trade)), stopTitle(trade), 'stop'),
   ]
   const plan = trade.plan
@@ -169,6 +209,8 @@ export function noteText(step: TradeStep): string | null {
       if (step.detail.startsWith('Trailing stop moved')) return 'Stop trailed'
       if (step.detail.startsWith('Strategy moved the stop to the entry')) return 'Stop to entry'
       return 'Stop moved'
+    case 'STOP_RESTORED':
+      return 'Stop put back on Delta'
     case 'SWING_RUNNER':
       return 'Runs on as a swing'
     case 'EXIT_SENT':

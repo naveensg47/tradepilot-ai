@@ -6,6 +6,7 @@
 
 import type { SetupGrade } from '../lib/setupGrade'
 import type { Venue } from './venueApi'
+import type { StrategyBasis } from './strategyTypes'
 
 /** Discipline state of the account (HLD "Discipline states"). Only ACTIVE opens new trades. */
 export type DisciplineState =
@@ -68,6 +69,16 @@ export interface AutopilotStatus {
   recovery?: RecoveryStatus
   /** The market holiday running now (ADR-0119); null on a normal day, absent on older servers. */
   holiday?: HolidayStatus | null
+  /** Whether the app keeps the Mac awake (ADR-0133); absent on older servers. */
+  keepAwake?: KeepAwakeStatus
+}
+
+/** Whether the app keeps the Mac awake, and when it last slept (ADR-0133). */
+export interface KeepAwakeStatus {
+  /** NOT_NEEDED: the autopilot is stopped. NOT_SUPPORTED: the app does not run on a Mac. */
+  state: 'ON' | 'NOT_NEEDED' | 'SWITCHED_OFF' | 'NOT_SUPPORTED' | 'FAILED'
+  /** The latest sleep since the app started; null when it has not slept. */
+  lastSleep: { from: string; to: string; seconds: number } | null
 }
 
 /** A market holiday and what the autopilot does on it (ADR-0119). */
@@ -95,7 +106,7 @@ export interface RecoveryStatus {
   fallPct: number | null
   /** Balance at which Recovery mode ends; null when not recovering. */
   recoverAt: number | null
-  /** Risk per trade in force now, percent of balance. */
+  /** The most a new trade risks now, percent of balance. */
   riskPct: number | null
 }
 
@@ -109,7 +120,7 @@ export interface GoodDayStatus {
   protectedNow: boolean
   /** What protection does. */
   action: 'HALF_SIZE' | 'STOP'
-  /** Risk per trade in force now, percent of balance. */
+  /** The most a new trade risks now, percent of balance. */
   riskPct: number | null
 }
 
@@ -178,6 +189,8 @@ export interface PreTradeCheck {
   mode: TradingMode
   /** A_PLUS or STANDARD (ADR-0064); the size used is riskPct. Absent on older checks and when grading was off. */
   setupGrade?: SetupGrade | null
+  /** The strategy it is based on and why (ADR-0129); absent from older servers and when unknown. */
+  strategy?: StrategyBasis | null
 }
 
 /** One discipline limit (GET /api/v1/discipline). Numbers are decimal strings. */
@@ -196,6 +209,8 @@ export interface DisciplineSettingRow {
   offAtZero?: boolean
   /** Only whole numbers are allowed (counts and minutes). Absent on older servers. */
   whole?: boolean
+  /** The app's own value, to compare the trader's choice with (ADR-0163). Absent on older servers. */
+  standard?: string
 }
 
 /** GET/PUT /api/v1/discipline. */
@@ -213,6 +228,50 @@ export interface CalendarEvent {
   eventTime: string
   impact: 'HIGH' | 'MEDIUM' | 'LOW'
   source: 'MANUAL' | 'FEED'
+  /** The kind of news with a known past, matching NewsImpact.kind; null when never measured. */
+  kind?: string | null
+}
+
+/** How much a kind of news moved prices in the past, against an ordinary day (ADR-0167). */
+export type ImpactLevel = 'BIG' | 'SOME' | 'LITTLE'
+
+/** One market after one past release; moves in percent of the price just before it. */
+export interface PastRelease {
+  time: string
+  symbol: string
+  /** Furthest distance either way within 15 minutes. */
+  max15: number
+  /** Furthest distance either way within the first hour. */
+  max60: number
+  /** Where the price stood after an hour, negative for lower. */
+  end60: number
+  /** Where the price stood after four hours. */
+  end240: number
+}
+
+/** What one kind of news usually did to one market; moves in percent. */
+export interface MarketImpact {
+  symbol: string
+  count: number
+  first15: number
+  hour: number
+  normalHour: number
+  /** One release in five moved at least this far in the first hour. */
+  strongHour: number
+  largest: PastRelease
+  /** Releases after which the price stood higher an hour later. */
+  upAfterHour: number
+  level: ImpactLevel
+}
+
+/** GET /api/v1/calendar/impact: one kind of US news and everything measured about it. */
+export interface NewsImpact {
+  kind: string
+  label: string
+  level: ImpactLevel
+  markets: MarketImpact[]
+  /** Newest first, one row per market. */
+  releases: PastRelease[]
 }
 
 /** Where the autopilot sends trades the rules allowed (Phase 2c, ADR-0024). */
@@ -250,6 +309,7 @@ export type ExitReason =
   | 'TIME_STOP'
   | 'EARLY_EXIT'
   | 'WEEKEND_CLOSE'
+  | 'MADE_WAY'
   | 'MANUAL'
   | 'OTHER'
 
@@ -260,9 +320,12 @@ export type ManagementStage = 'INITIAL' | 'BREAK_EVEN' | 'SECURED' | 'TRAILING' 
  * Which exits the trade manager follows (ADR-0031): STANDARD for the trading style's own trades;
  * FIXED or FIXED_BREAK_EVEN for an adopted strategy's trade, whose stop and target stay as placed
  * and which closes at its time limit (FIXED_BREAK_EVEN also moves the stop to the entry once, at
- * target1).
+ * target1); MULTI_DAY for a multi-day breakout, which only its stop or target ends (ADR-0130);
+ * RANGE_TRIAL for the sideways trial, closed after a day at the latest (ADR-0146); NEWS_FIRST_MOVE
+ * for a news trade, closed after two hours at the latest (ADR-0168).
  */
-export type ExitPlan = 'STANDARD' | 'FIXED' | 'FIXED_BREAK_EVEN'
+export type ExitPlan =
+  'STANDARD' | 'FIXED' | 'FIXED_BREAK_EVEN' | 'MULTI_DAY' | 'RANGE_TRIAL' | 'NEWS_FIRST_MOVE'
 
 /** The trade manager's plan for an open trade. Prices are decimal strings. */
 export interface TradePlan {
@@ -334,6 +397,8 @@ export interface Trade {
   target1?: string | null
   target2?: string | null
   target3?: string | null
+  /** The strategy it is based on and why (ADR-0129); absent from older servers and when unknown. */
+  strategy?: StrategyBasis | null
 }
 
 /** The kind of trade (ADR-0114): a quick scalp, an intraday trade or a swing. */

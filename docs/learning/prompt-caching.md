@@ -7,7 +7,7 @@ first read they cost 5% of the normal price. The $5 daily cap therefore covers m
 
 ## How it works
 ```
-system prompt  ──▶ text block + cache_control {ephemeral, ttl 1h}   (usual model only)
+system prompt  ──▶ text block + cache_control {ephemeral, ttl 1h}   (each model its own)
 user message   ──▶ fresh market picture (never cached, comes after the breakpoint)
 
 answer.usage
@@ -29,14 +29,14 @@ analysis_run.ai_input_tokens  ──▶ DailyAiBudget prices it with the normal 
   the gap between calls, or the cache is always cold.
 - **Write premium:** writing costs more than a normal read (2x for one hour), so caching only pays
   when the prefix is read back several times.
-- **Per-model caches:** a cache built on one model is not used by another, which is why the rarely
-  used stronger model is left uncached.
+- **Per-model caches:** a cache built on one model is not used by another. The stronger model has its
+  own cache since ADR-0128, because its calls come in clusters.
 
 ## How to explore
 - Look at `ClaudeSetupJudge.systemBlock` and `call()` in
   `backend/modules/analysis/.../judge/claude/`.
 - Run `ClaudeSetupJudgeTest`; `cacheTokensArePricedAsInputEquivalents` shows the arithmetic.
 - In the app log, the "Claude judged ..." line lists the uncached, cache write and cache read
-  input tokens. Two reads in a row should show a cache read near 2,300; if it stays 0, something
+  input tokens. Two reads in a row should show a cache read near 8,000; if it stays 0, something
   in the system prompt is changing between calls.
 - Settings: `tradepilot.analysis.ai.cache.*` in `application.yml`.

@@ -1,6 +1,7 @@
 package ai.tradepilot.signal.ailed;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -60,6 +61,43 @@ class AiLedReadTest {
   }
 
   @Test
+  void whereStrategiesLeadItReadsLessOftenAndABigCandleIsNotEnough() {
+    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("1"));
+    java.math.BigDecimal usual = read.costOfRestToday(QUIET, (s, t) -> true);
+    StrategiesLead lead = mock(StrategiesLead.class);
+    when(lead.slower()).thenReturn(4);
+    when(lead.among(any())).thenReturn(java.util.Set.of("XAUTUSD"));
+    read.useStrategiesLead(lead);
+
+    // 20:30 is due at the usual 30 minutes, but not at two hours; 22:00 is.
+    assertThat(read.notNow("XAUTUSD", QUIET.plusSeconds(900)))
+        .get()
+        .asString()
+        .contains("every 120 minutes", "your strategies lead here");
+    assertThat(read.notNow("XAUTUSD", QUIET, 13, 8)).as("a big candle").isPresent();
+    assertThat(read.notNow("XAUTUSD", Instant.parse("2026-12-11T22:00:00Z"))).isEmpty();
+    assertThat(read.costOfRestToday(QUIET, (s, t) -> true)).isLessThan(usual);
+  }
+
+  @Test
+  void theReadsStillAheadTodayLeaveOutClosedMarkets() {
+    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("1"));
+
+    java.math.BigDecimal rest = read.costOfRestToday(QUIET.plusSeconds(1), (s, t) -> true);
+    assertThat(rest).isPositive();
+    // Closed from 22:00: only the reads at 20:30, 21:00 and 21:30 are left, of 7 until midnight.
+    Instant ten = Instant.parse("2026-12-11T22:00:00Z");
+    assertThat(read.costOfRestToday(QUIET.plusSeconds(1), (s, t) -> t.isBefore(ten)))
+        .isEqualByComparingTo(
+            rest.multiply(new BigDecimal(3))
+                .divide(new BigDecimal(7), java.math.MathContext.DECIMAL64)
+                .setScale(rest.scale(), java.math.RoundingMode.HALF_UP));
+    assertThat(read.costOfRestToday(QUIET, (s, t) -> false)).isZero();
+    assertThat(read.costOfRestToday(Instant.parse("2026-12-11T23:58:00Z"), (s, t) -> true))
+        .isZero();
+  }
+
+  @Test
   void anOpeningBellSetupReadsAtOnceAndLeadsTheBrief() {
     OpeningBell bell = mock(OpeningBell.class);
     Instant close = QUIET.plusSeconds(300);
@@ -95,38 +133,33 @@ class AiLedReadTest {
   }
 
   @Test
-  void countsTheMarketOpensStillAheadOnTheBudgetDay() {
-    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("0"));
+  void quietReadsComeFurtherApartInsteadOfStopping() {
+    // Thursday 10 Dec 2026, 05:30 UTC, with $4.50 for own reads: both market opens are ahead, so
+    // $1.40 cannot pay for a read every 30 minutes now and every 5 minutes in the opens.
+    Instant early = Instant.parse("2026-12-10T05:30:00Z");
+    AiLedRead lean = new AiLedRead(AiLedSettings.defaults(), () -> spent("3.1"));
 
-    // Thursday 10 Dec 2026: London opens 07:00 UTC, New York 13:00 UTC.
-    assertThat(read.windowsAheadToday(Instant.parse("2026-12-10T05:00:00Z"))).isEqualTo(2);
-    assertThat(read.windowsAheadToday(Instant.parse("2026-12-10T10:00:00Z"))).isEqualTo(1);
-    assertThat(read.windowsAheadToday(QUIET)).isZero();
-    assertThat(read.windowsAheadToday(Instant.parse("2026-12-12T05:00:00Z")))
-        .as("Saturday")
-        .isZero();
+    assertThat(lean.notNow("XAUTUSD", early)).get().asString().contains("AI budget lasts");
+    assertThat(lean.notNow("XAUTUSD", Instant.parse("2026-12-10T06:00:00Z"))).isEmpty();
+    assertThat(new AiLedRead(AiLedSettings.defaults(), () -> spent("0.1")).notNow("XAUTUSD", early))
+        .as("enough money: the usual pace")
+        .isEmpty();
   }
 
   @Test
-  void quietReadsKeepADollarForEachMarketOpenAhead() {
-    Instant early = Instant.parse("2026-12-10T05:00:00Z");
+  void aBigCandleIsReadOnlyWhileTheRegularReadsAreStillPaidFor() {
+    Instant early = Instant.parse("2026-12-10T05:05:00Z");
 
-    // $4.50 for own reads, $2 kept for the two opens ahead: quiet reads stop at $2.50.
-    assertThat(new AiLedRead(AiLedSettings.defaults(), () -> spent("2.4")).notNow("XAUTUSD", early))
+    assertThat(
+            new AiLedRead(AiLedSettings.defaults(), () -> spent("1"))
+                .notNow("XAUTUSD", early, 13, 8))
         .isEmpty();
-    assertThat(new AiLedRead(AiLedSettings.defaults(), () -> spent("2.6")).notNow("XAUTUSD", early))
+    assertThat(
+            new AiLedRead(AiLedSettings.defaults(), () -> spent("4.2"))
+                .notNow("XAUTUSD", early, 13, 8))
         .get()
         .asString()
-        .contains("kept for the market opens");
-    assertThat(
-            new AiLedRead(AiLedSettings.defaults(), () -> spent("2.6"))
-                .notNow("XAUTUSD", early, 13, 8))
-        .as("a big candle is still read")
-        .isEmpty();
-    assertThat(
-            new AiLedRead(AiLedSettings.defaults(), () -> spent("2.6")).notNow("XAUTUSD", QUARTER))
-        .as("inside the New York open the whole share is there")
-        .isEmpty();
+        .contains("kept for the regular reads");
   }
 
   @Test
@@ -146,8 +179,7 @@ class AiLedReadTest {
             d.minFirstTargetPoints(),
             d.costPoints(),
             d.tp1CostMultiple(),
-            Map.of("BTCUSD", java.time.Duration.ofHours(1)),
-            d.openReserveDollars());
+            Map.of("BTCUSD", java.time.Duration.ofHours(1)));
     AiLedRead read = new AiLedRead(both, () -> spent("1"));
 
     assertThat(read.notNow("XAUTUSD", QUARTER)).isEmpty();

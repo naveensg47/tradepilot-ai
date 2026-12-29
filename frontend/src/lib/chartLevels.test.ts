@@ -82,5 +82,18 @@ describe('ready trades', () => {
     expect(readyTradeNote(buy, (p) => Number(p).toLocaleString('en-US'))).toContain(
       'Buy at 3,711 · stop 3,703',
     )
+    expect(
+      readyTradeNote({
+        ...buy,
+        strategy: {
+          code: 'BREAK_RETEST',
+          name: 'Break and retest',
+          meaning: '',
+          origin: 'AI_PLAN',
+          originText: '',
+          reason: null,
+        },
+      }),
+    ).toContain('Strategy: Break and retest. Break above yesterday high.')
   })
 })

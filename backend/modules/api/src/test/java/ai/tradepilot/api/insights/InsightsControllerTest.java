@@ -12,6 +12,7 @@ import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.signal.basis.StrategyBasisReader;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
@@ -31,15 +32,17 @@ class InsightsControllerTest {
   private static final Instant OPEN = Instant.parse("2026-12-07T09:00:00Z");
   private final DecisionRepository repository = mock(DecisionRepository.class);
   private final SignalTrackingRepository tracking = mock(SignalTrackingRepository.class);
+  private final StrategyBasisReader strategies = mock(StrategyBasisReader.class);
   private final MockMvc mvc =
-      MockMvcBuilders.standaloneSetup(new InsightsController(repository, tracking)).build();
+      MockMvcBuilders.standaloneSetup(new InsightsController(repository, tracking, strategies))
+          .build();
 
   private static final Instant FROM = Instant.parse("2026-12-20T18:30:00Z");
   private static final Instant TO = Instant.parse("2026-12-21T18:30:00Z");
 
   @Test
   void listsTheDecisionsOfADay() throws Exception {
-    when(repository.findRecent(null, null, new TimeRange(FROM, TO), 100))
+    when(repository.findRecentReads(null, null, new TimeRange(FROM, TO), 100))
         .thenReturn(List.of(noSetup()));
 
     mvc.perform(get("/api/v1/insights/decisions?from=2026-12-20T18:30:00Z&to=2026-12-21T18:30:00Z"))
@@ -51,7 +54,7 @@ class InsightsControllerTest {
 
   @Test
   void listsSkippedDecisionsWithTheirReason() throws Exception {
-    when(repository.findRecent("BTCUSD", DecisionOutcome.SKIPPED, TimeRange.ANY, 20))
+    when(repository.findRecentReads("BTCUSD", DecisionOutcome.SKIPPED, TimeRange.ANY, 20))
         .thenReturn(List.of(noSetup()));
 
     mvc.perform(get("/api/v1/insights/decisions?symbol=btcusd&outcome=skipped&limit=20"))
@@ -61,6 +64,7 @@ class InsightsControllerTest {
         .andExpect(jsonPath("$[0].headline").value("Price is extended."))
         .andExpect(jsonPath("$[0].aiSummary").value("Staying out: the price already ran too far."))
         .andExpect(jsonPath("$[0].resultUsd").doesNotExist())
+        .andExpect(jsonPath("$[0].strategy").doesNotExist())
         .andExpect(jsonPath("$[0].regime").value("RANGING"));
   }
 
@@ -89,7 +93,7 @@ class InsightsControllerTest {
 
   @Test
   void onlyReportedDurationsAppearOnTheList() throws Exception {
-    when(repository.findRecent("BTCUSD", DecisionOutcome.SKIPPED, TimeRange.ANY, 20))
+    when(repository.findRecentReads("BTCUSD", DecisionOutcome.SKIPPED, TimeRange.ANY, 20))
         .thenReturn(
             List.of(
                 noSetup(new AiCallInfo("model", 1, 2, 9100)),

@@ -45,6 +45,12 @@ export const SKIP_LABELS: Readonly<Record<string, string>> = {
     'The other side was pushing hard right then (most of the last 3 minutes of trading went their way), so the entry waited.',
   LATE_CLOSE:
     'This candle came in late (after a restart or a slow feed), so its prices were old. It was not read; the next candle is.',
+  REASON_GONE:
+    'The price reached this waiting trade, but the AI looked again and the reason for the trade was gone.',
+  MARKET_TAKEN:
+    'One of your strategies signalled, but another trade was already running on this market.',
+  ON_TRIAL:
+    'One of your new strategies signalled. It is still on trial, so this was practice, without an order.',
 }
 
 /**

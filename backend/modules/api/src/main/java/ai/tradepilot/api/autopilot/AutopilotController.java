@@ -2,14 +2,21 @@ package ai.tradepilot.api.autopilot;
 
 import ai.tradepilot.api.market.TimeRanges;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
+import ai.tradepilot.execution.awake.KeepAwakeService;
+import ai.tradepilot.execution.awake.SleepMonitor;
+import ai.tradepilot.execution.precheck.PreTradeCheck;
 import ai.tradepilot.execution.precheck.PreTradeCheckRepository;
 import ai.tradepilot.risk.discipline.DisciplineEngine;
 import ai.tradepilot.risk.discipline.DisciplineRepository;
 import ai.tradepilot.risk.discipline.KillSummary;
 import ai.tradepilot.risk.discipline.KillSwitch;
+import ai.tradepilot.signal.SignalSettings;
+import ai.tradepilot.signal.basis.StrategyBasis;
+import ai.tradepilot.signal.basis.StrategyBasisReader;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -38,6 +45,10 @@ public class AutopilotController {
   private final KillSwitch killSwitch;
   private final PreTradeCheckRepository checks;
   private final TradingAccountService accounts;
+  private final SignalSettings signals;
+  private final StrategyBasisReader strategies;
+  private final KeepAwakeService keepAwake;
+  private final SleepMonitor sleep;
 
   /**
    * @param engine discipline state
@@ -45,18 +56,30 @@ public class AutopilotController {
    * @param killSwitch the panic button
    * @param checks pre-trade verdicts
    * @param accounts trading modes
+   * @param signals the risk each signal asks for
+   * @param strategies the strategy each signal is based on (ADR-0129)
+   * @param keepAwake whether this computer is kept awake (ADR-0133)
+   * @param sleep when this computer last slept
    */
   public AutopilotController(
       DisciplineEngine engine,
       DisciplineRepository discipline,
       KillSwitch killSwitch,
       PreTradeCheckRepository checks,
-      TradingAccountService accounts) {
+      TradingAccountService accounts,
+      SignalSettings signals,
+      StrategyBasisReader strategies,
+      KeepAwakeService keepAwake,
+      SleepMonitor sleep) {
     this.engine = engine;
     this.discipline = discipline;
     this.killSwitch = killSwitch;
     this.checks = checks;
     this.accounts = accounts;
+    this.signals = signals;
+    this.strategies = strategies;
+    this.keepAwake = keepAwake;
+    this.sleep = sleep;
   }
 
   /**
@@ -69,7 +92,11 @@ public class AutopilotController {
   public AutopilotStatusView status(Principal principal) {
     UUID user = Accounts.of(principal);
     return AutopilotStatusView.from(
-        engine.evaluate(user), discipline.recentEvents(user, EVENTS_SHOWN), accounts.modeOf(user));
+        engine.evaluate(user),
+        discipline.recentEvents(user, EVENTS_SHOWN),
+        accounts.modeOf(user),
+        signals.riskPct(),
+        KeepAwakeView.from(keepAwake.state(), sleep.lastSleep()));
   }
 
   /**
@@ -99,7 +126,9 @@ public class AutopilotController {
       return AutopilotStatusView.from(
           killSwitch.requestResume(user),
           discipline.recentEvents(user, EVENTS_SHOWN),
-          accounts.modeOf(user));
+          accounts.modeOf(user),
+          signals.riskPct(),
+          KeepAwakeView.from(keepAwake.state(), sleep.lastSleep()));
     } catch (IllegalStateException e) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
     }
@@ -126,8 +155,10 @@ public class AutopilotController {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "limit must be between 1 and " + MAX_CHECKS);
     }
-    return checks.recent(Accounts.of(principal), TimeRanges.of(from, to), limit).stream()
-        .map(PreTradeCheckView::from)
-        .toList();
+    List<PreTradeCheck> recent =
+        checks.recent(Accounts.of(principal), TimeRanges.of(from, to), limit);
+    Map<Long, StrategyBasis> bases =
+        strategies.byDecision(recent.stream().map(PreTradeCheck::decisionId).distinct().toList());
+    return recent.stream().map(c -> PreTradeCheckView.from(c, bases.get(c.decisionId()))).toList();
   }
 }

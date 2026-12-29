@@ -23,6 +23,13 @@ public enum AlertType {
       "Ready trade waiting",
       "When the AI sets a trade to enter at a trigger price. Can be several an hour.",
       false),
+  /** The price came near a waiting trade's trigger (ADR-0152). */
+  READY_NEAR(
+      "readyNear",
+      "Price near a waiting trade",
+      "A heads-up shortly before a waiting trade may start. At most once an hour and 6 a day for"
+          + " each market.",
+      true),
   /** A ready trade's trigger traded and the entry was sent. */
   READY_FIRED(
       "readyFired", "Ready trade fired", "When a waiting trade's trigger is reached.", true),
@@ -52,17 +59,25 @@ public enum AlertType {
       "Safety stops",
       "Kill switch, daily limit reached, a break after losses, and when trading is allowed again.",
       true),
-  /** Delta cannot be reached or disagrees, or live prices stopped, for longer than a minute. */
+  /**
+   * Delta cannot be reached or disagrees, or live prices stopped, for longer than a minute; the
+   * computer slept (ADR-0133); or a missing stop-loss was put back (ADR-0155).
+   */
   OUTAGE(
       "outage",
       "Delta or price problems",
-      "When new trades pause because Delta or live prices have a problem, and when it clears.",
+      "When new trades pause because Delta or live prices have a problem, when it clears,"
+          + " when a missing stop-loss is put back, and after your Mac slept.",
       true),
-  /** The daily check replaced or stopped an adopted strategy that stopped working (ADR-0067). */
+  /**
+   * The daily check replaced or stopped an adopted strategy that stopped working (ADR-0067), or a
+   * new strategy's trial ended or goes on (ADR-0157).
+   */
   STRATEGY_HEALTH(
       "strategyHealth",
       "Strategy check",
-      "When the morning check replaces or stops an adopted strategy that stopped working.",
+      "When the morning check replaces or stops a strategy that stopped working, and when a new"
+          + " strategy's trial ends or has to go on.",
       true);
 
   private final String key;

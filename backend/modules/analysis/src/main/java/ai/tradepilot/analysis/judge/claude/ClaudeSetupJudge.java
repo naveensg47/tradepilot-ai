@@ -283,12 +283,13 @@ public class ClaudeSetupJudge implements SetupJudge {
   }
 
   /**
-   * The fixed system prompt as one block, marked for caching on the usual model (ADR-0059). The
-   * stronger model is used a few times a day, so a cache write there would cost more than it saves.
+   * The fixed system prompt as one block, marked for caching (ADR-0059). Caches are per model. The
+   * stronger model's calls come in clusters within the hour, so it caches too (ADR-0128).
    */
   private BetaTextBlockParam systemBlock(boolean useStrong) {
     BetaTextBlockParam.Builder block = BetaTextBlockParam.builder().text(prompts.systemPrompt());
-    if (!useStrong && cache.enabled()) {
+    PromptCacheSettings cache = cacheFor(useStrong);
+    if (cache.enabled()) {
       block.cacheControl(
           BetaCacheControlEphemeral.builder()
               .ttl(
@@ -302,7 +303,7 @@ public class ClaudeSetupJudge implements SetupJudge {
 
   /** The cache prices that apply to an answer from the usual or the stronger model. */
   private PromptCacheSettings cacheFor(boolean useStrong) {
-    return useStrong ? PromptCacheSettings.off() : cache;
+    return useStrong ? cache.forStrongModel() : cache;
   }
 
   /** Maps the configured effort name to the SDK value. */

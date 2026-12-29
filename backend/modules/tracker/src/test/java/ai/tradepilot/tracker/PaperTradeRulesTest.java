@@ -125,7 +125,8 @@ class PaperTradeRulesTest {
   @Test
   void candleReplayAssumesTheStopCameFirstWhenBothWereTouched() {
     var replay =
-        PaperTradeRules.onCandle(longSignal(), candle(0, "101", "131", "89", "120"), SETTINGS);
+        PaperTradeRules.onCandle(
+            longSignal(), candle(0, "101", "131", "89", "120"), at(60), SETTINGS);
     assertThat(replay.events())
         .extracting(SignalEvent::type)
         .containsExactly(SignalEventType.ACTIVATED, SignalEventType.STOPPED);
@@ -136,7 +137,8 @@ class PaperTradeRulesTest {
   @Test
   void candleReplayReachesTargetsWhenTheStopHolds() {
     var replay =
-        PaperTradeRules.onCandle(longSignal(), candle(0, "101", "121", "99", "118"), SETTINGS);
+        PaperTradeRules.onCandle(
+            longSignal(), candle(0, "101", "121", "99", "118"), at(60), SETTINGS);
     assertThat(replay.events())
         .extracting(SignalEvent::type)
         .containsExactly(

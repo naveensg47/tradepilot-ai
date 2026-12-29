@@ -1,18 +1,28 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import type { Venue } from '../api/venueApi'
 import { fetchExecution } from '../api/reportsApi'
 import type { ExecutionLine, ExecutionQualityReport, ReportPeriod } from '../api/reportsTypes'
+import { OPENS_CLASS, useOpenOnClick } from '../hooks/useOpenOnClick'
 import { formatSignedUsd } from '../lib/money'
 import { formatPct, formatSeconds, formatSlippage, labelOf, slippageTone } from '../lib/opportunity'
+import { tradePath } from '../lib/trades'
 import { formatR } from '../lib/whatIf'
 
 /**
  * Reports › Order quality (ADR-0063): how close fills landed to the planned entry, how fast
  * orders went out and filled, and how many entries never filled.
  */
-export function ExecutionQualitySection({ period }: { period: ReportPeriod }) {
+export function ExecutionQualitySection({
+  period,
+  venue,
+}: {
+  period: ReportPeriod
+  venue: Venue | undefined
+}) {
   const report = useQuery({
-    queryKey: ['reports', 'execution', period],
-    queryFn: () => fetchExecution(period),
+    queryKey: ['reports', 'execution', period, venue],
+    queryFn: () => fetchExecution(period, venue),
     refetchInterval: 60_000,
   })
   return (
@@ -40,11 +50,12 @@ function earlierText(count: number): string {
 
 /** Tiles, tables and reasons. */
 function ExecutionBody({ report }: { report: ExecutionQualityReport }) {
+  const openOnClick = useOpenOnClick()
   if (report.ordersApplicable === false) {
     return (
       <p className="text-sm text-slate-400">
         Not applicable: in paper mode the autopilot sends no orders to Delta. Paper results are in
-        Calls and results.
+        The AI's ideas on paper, on the Autopilot page.
       </p>
     )
   }
@@ -119,8 +130,16 @@ function ExecutionBody({ report }: { report: ExecutionQualityReport }) {
             </thead>
             <tbody>
               {report.recent.map((o) => (
-                <tr key={o.tradeId} className="border-t border-slate-800">
-                  <td className="py-1.5">{labelOf(o.symbol)}</td>
+                <tr
+                  key={o.tradeId}
+                  className={`border-t border-slate-800 ${OPENS_CLASS}`}
+                  {...openOnClick(tradePath(o.tradeId))}
+                >
+                  <td className="py-1.5">
+                    <Link to={tradePath(o.tradeId)} className="hover:underline">
+                      {labelOf(o.symbol)}
+                    </Link>
+                  </td>
                   <td className="py-1.5 text-slate-400">{labelOf(o.status)}</td>
                   <td className="py-1.5 text-right">{o.plannedEntry}</td>
                   <td className="py-1.5 text-right">{o.entryPrice ?? '–'}</td>

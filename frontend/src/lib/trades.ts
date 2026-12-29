@@ -73,6 +73,7 @@ export const EXIT_REASON_LABELS: Readonly<Record<ExitReason, string>> = {
   TIME_STOP: 'Closed: target 1 did not come in time',
   EARLY_EXIT: 'Closed early: the AI turned the other way',
   WEEKEND_CLOSE: 'Closed before the weekend',
+  MADE_WAY: 'Closed to make room for another trade',
   MANUAL: 'Closed by you',
   OTHER: 'Closed on Delta',
 }
@@ -82,6 +83,7 @@ const CLOSING_BECAUSE: Partial<Record<ExitReason, string>> = {
   TIME_STOP: 'target 1 did not come in time',
   EARLY_EXIT: 'the AI now sees a setup the other way',
   WEEKEND_CLOSE: 'gold closes for the weekend soon and this trade was not in profit',
+  MADE_WAY: 'another trade is ready on this market',
   MANUAL: 'you asked to close it',
 }
 
@@ -214,6 +216,24 @@ export function tradeHeadline(trade: Trade): string {
   return `${side} ${assetName(trade.symbol)} · ${size} ${unit}`
 }
 
+/** Statuses that are still running: waiting for the entry, or open. */
+const RUNNING: ReadonlySet<Trade['status']> = new Set([
+  'WAITING_FOR_ENTRY',
+  'OPEN',
+  'PLACING',
+  'UNCONFIRMED',
+])
+
+/** True while a trade is open or its entry can still fill. */
+export function isRunning(trade: Trade): boolean {
+  return RUNNING.has(trade.status)
+}
+
+/** The address of a trade's own page (ADR-0171); every place that shows a trade links there. */
+export function tradePath(id: number): string {
+  return `/positions/${id}`
+}
+
 /** How a trade turned out: text and colour. */
 export interface TradeResult {
   text: string
@@ -263,8 +283,10 @@ export const TRADE_STEP_LABELS: Readonly<Record<string, string>> = {
   EXPIRED: 'Entry not filled in time',
   CANCELLED: 'Entry cancelled',
   CLOSED: 'Closed',
+  RESULT_CORRECTED: 'Result corrected',
   PARTIAL_EXIT: 'Target 1',
   STOP_MOVED: 'Stop moved',
+  STOP_RESTORED: 'Stop put back',
   SWING_RUNNER: 'Runs on as a swing',
   EXIT_SENT: 'Closing',
   MISMATCH: 'Delta and the app disagree',

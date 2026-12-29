@@ -1,6 +1,9 @@
+import { PageTabs } from '../components/PageTabs'
+import { STRATEGIES_TABS } from '../lib/areas'
 import { WorkspaceTitle, DeskLink } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
 import { fetchBacktest, fetchBacktests, fetchLiveStrategy, runBacktest } from '../api/backtestApi'
 import type { BacktestDetail, BacktestSource, BacktestSummary } from '../api/backtestTypes'
 import { ApiError } from '../api/http'
@@ -29,8 +32,9 @@ import {
 import { assetName } from '../lib/decisions'
 import { formatClock } from '../lib/discipline'
 import { STYLE_LABELS, STYLES, TIMEFRAME_LABELS } from '../lib/signals'
+import { AiTestTab } from './AiTestTab'
 import { StrategyComparison } from './StrategyComparison'
-import { StrategyFinder } from './StrategyFinder'
+import { StyleStrategies } from './StyleStrategies'
 
 /** Query key of the past runs. */
 const RUNS_KEY = ['backtests'] as const
@@ -46,70 +50,70 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && !(error instanceof ApiError) ? error.message : fallback
 }
 
-/** The page's research tabs. */
-type Tab = 'find' | 'test' | 'compare'
+/** The page's tabs: one per trade type, then the research tools. */
+type Tab = TradingStyle | 'test' | 'compare' | 'ai'
+
+/** The research tools, after the trade types. */
+const TOOLS: ReadonlyArray<{ tab: Tab; label: string }> = [
+  { tab: 'test', label: 'Test my rules' },
+  { tab: 'compare', label: 'Compare' },
+  { tab: 'ai', label: 'Test the AI' },
+]
+
+/** Scrolls the chosen tab into sight: on a phone the row is wider than the screen. */
+function showTab(button: HTMLButtonElement | null) {
+  // Optional call: the test browser has no scrolling.
+  button?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+}
 
 /**
- * Strategies & Backtest (/strategies). "Find strategies" (Phase 3c, ADR-0030) searches one to two
- * years of prices for strategies that held up on months they never saw, and adopts one per
- * instrument and style. "Test my rules" (Phase 3a, ADR-0027) replays past prices through the
- * autopilot's own rules with fees and "what if" changes. Neither calls the AI or changes a live
+ * Strategies (/strategies). Scalp, Intraday and Swing each show only their own strategies
+ * (ADR-0139): the one in use per market and those found in one to two years of prices (ADR-0030).
+ * "Test my rules" (Phase 3a, ADR-0027) replays past prices through the autopilot's own rules with
+ * fees and "what if" changes. "Test the AI" (ADR-0137) asks the AI about past moments and compares it
+ * with guessing; only this one costs money, shown before it starts. Nothing here changes a live
  * setting on its own.
  */
 export function StrategiesPage() {
-  const [tab, setTab] = useState<Tab>('find')
-  const tabClass = (t: Tab) =>
-    `rounded-md px-3 py-1.5 text-sm font-medium ${
-      tab === t ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'
-    }`
+  // The tab is in the address, so a reload or a link opens the same one.
+  const [params, setParams] = useSearchParams()
+  const asked = params.get('tab')?.toUpperCase()
+  const tab: Tab =
+    STYLES.find((s) => s === asked) ??
+    TOOLS.find((t) => t.tab.toUpperCase() === asked)?.tab ??
+    'SCALP'
+  const setTab = (t: Tab) => setParams({ tab: t.toLowerCase() }, { replace: true })
+  const button = (t: Tab, label: string) => (
+    <button
+      key={t}
+      ref={tab === t ? showTab : undefined}
+      type="button"
+      role="tab"
+      aria-selected={tab === t}
+      onClick={() => setTab(t)}
+    >
+      {label}
+    </button>
+  )
   return (
     <div className="space-y-6">
-      <div>
-        <WorkspaceTitle title="Strategies &amp; Backtest" area="Research">
-          <DeskLink to="/review/lab">Strategy lab</DeskLink>
-          <DeskLink to="/reports">Performance</DeskLink>
-        </WorkspaceTitle>
-        <p className="mt-1 max-w-3xl text-sm text-slate-300">
-          Find strategies that worked on BTC and gold over the last one to two years, or replay your
-          own rules. Both use Delta&apos;s fees, cost nothing, use no AI and never change your live
-          settings unless you adopt a strategy.
-        </p>
+      <WorkspaceTitle title="Strategies" area="Research">
+        <DeskLink to="/reports">Performance</DeskLink>
+      </WorkspaceTitle>
+      <PageTabs label="Areas of Strategies" tabs={STRATEGIES_TABS} />
+      <div role="tablist" aria-label="Strategies" className="strategy-tabs">
+        {STYLES.map((style) => button(style, STYLE_LABELS[style]))}
+        <span aria-hidden className="strategy-tabs-gap" />
+        {TOOLS.map((t) => button(t.tab, t.label))}
       </div>
-      <div role="tablist" className="strategy-modes">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'find'}
-          onClick={() => setTab('find')}
-          className={tabClass('find')}
-        >
-          Find strategies<small aria-hidden>Explore historical results</small>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'test'}
-          onClick={() => setTab('test')}
-          className={tabClass('test')}
-        >
-          Test my rules<small aria-hidden>Replay a custom setup</small>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'compare'}
-          onClick={() => setTab('compare')}
-          className={tabClass('compare')}
-        >
-          Compare strategies<small aria-hidden>Review differences</small>
-        </button>
-      </div>
-      {tab === 'find' ? (
-        <StrategyFinder />
+      {tab === 'test' ? (
+        <BacktestTab />
       ) : tab === 'compare' ? (
         <StrategyComparison />
+      ) : tab === 'ai' ? (
+        <AiTestTab />
       ) : (
-        <BacktestTab />
+        <StyleStrategies key={tab} style={tab} />
       )}
     </div>
   )
@@ -449,7 +453,7 @@ function Results({ detail }: { detail: BacktestDetail }) {
           tone={m.averageR != null && m.averageR < 0 ? 'text-rose-300' : 'text-emerald-300'}
         />
         <Tile
-          label="Win rate"
+          label="Won in this test"
           value={percent(m.winRatePct)}
           hint={`${m.wins} won, ${m.losses} lost`}
         />

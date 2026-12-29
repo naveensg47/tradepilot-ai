@@ -141,12 +141,12 @@ class ClaudeSetupJudgeTest {
   }
 
   @Test
-  void systemPromptIsCachedForAnHourOnTheUsualModelOnly() {
+  void systemPromptIsCachedForAnHourOnBothModels() {
     var judge =
         new ClaudeSetupJudge(
             settings("test-key"),
             StrongModelSettings.off(),
-            new PromptCacheSettings(true, true, new BigDecimal("0.05")),
+            new PromptCacheSettings(true, true, new BigDecimal("0.05"), new BigDecimal("0.025")),
             new SetupPromptBuilder(),
             budget(settings("test-key")),
             CLOCK);
@@ -173,20 +173,29 @@ class ClaudeSetupJudgeTest {
           assertThat(b.cacheControl().orElseThrow().ttl())
               .contains(com.anthropic.models.beta.messages.BetaCacheControlEphemeral.Ttl.TTL_1H);
         });
-    assertThat(strong).singleElement().satisfies(b -> assertThat(b.cacheControl()).isEmpty());
+    assertThat(strong)
+        .singleElement()
+        .satisfies(b ->
+            assertThat(b.cacheControl().orElseThrow().ttl())
+                .contains(com.anthropic.models.beta.messages.BetaCacheControlEphemeral.Ttl.TTL_1H));
     judge.close();
   }
 
   @Test
   void cacheTokensArePricedAsInputEquivalents() {
-    PromptCacheSettings hour = new PromptCacheSettings(true, true, new BigDecimal("0.05"));
-    PromptCacheSettings fiveMinutes = new PromptCacheSettings(true, false, new BigDecimal("0.1"));
+    PromptCacheSettings hour =
+        new PromptCacheSettings(true, true, new BigDecimal("0.05"), new BigDecimal("0.025"));
+    PromptCacheSettings fiveMinutes =
+        new PromptCacheSettings(true, false, new BigDecimal("0.1"), BigDecimal.ZERO);
 
     // 5,700 plain + 2,300 written at 2x + 0 read.
     assertThat(hour.inputEquivalent(5_700, 2_300, 0)).isEqualTo(10_300);
     // 5,700 plain + 2,300 read at 0.05x = 115.
     assertThat(hour.inputEquivalent(5_700, 0, 2_300)).isEqualTo(5_815);
     assertThat(fiveMinutes.inputEquivalent(0, 1_000, 1_000)).isEqualTo(1_350);
+    // The stronger model reads its own cache at its own price share.
+    assertThat(hour.forStrongModel().inputEquivalent(5_700, 0, 8_000)).isEqualTo(5_900);
+    assertThat(fiveMinutes.forStrongModel().enabled()).as("0 turns it off").isFalse();
   }
 
   @Test

@@ -230,7 +230,7 @@ WITH sources AS (
  ON r.source_decision_id=s.decision_id AND r.symbol=s.symbol
  WHERE r.re_entry_of_trade IS NULL AND r.fired_decision_id IS NOT NULL
 ), checks AS (
- SELECT l.route,c.trading_mode,c.id,c.allowed,l.decided_at,c.checked_at,
+ SELECT l.route,CASE WHEN bool_or(t.venue='LIVE') THEN 'LIVE' ELSE c.trading_mode END trading_mode,c.id,c.allowed,l.decided_at,c.checked_at,
  CASE WHEN c.allowed THEN min(coalesce(t.opened_at,s.activated_at)) END AS filled,
  bool_or(coalesce(t.status,s.status)='EXPIRED') expired,
  max(s.result_r) FILTER(WHERE c.allowed AND s.activated_at>=c.checked_at AND s.closed_at BETWEEN s.activated_at AND ?
@@ -289,7 +289,8 @@ FROM checks GROUP BY 1,2,3 ORDER BY 1,2,3;
              ON r.source_decision_id=s.decision_id AND r.symbol=? AND r.re_entry_of_trade IS NULL
              WHERE r.fired_decision_id IS NOT NULL
             )
-            SELECT l.verdict,l.route,c.trading_mode,count(distinct c.id),
+            SELECT l.verdict,l.route,CASE WHEN t.venue='LIVE' THEN 'LIVE' ELSE c.trading_mode END,
+             count(distinct c.id),
              count(distinct c.id) FILTER(WHERE c.allowed),
              count(distinct c.id) FILTER(WHERE t.opened_at IS NOT NULL),
              count(distinct c.id) FILTER(WHERE t.status='CLOSED')

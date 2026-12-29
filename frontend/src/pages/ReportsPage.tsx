@@ -1,3 +1,6 @@
+import { PageTabs } from '../components/PageTabs'
+import { RESULTS_TABS } from '../lib/areas'
+import { WorkspaceTitle } from '../components/Workspace'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchGoLive, fetchPerformance } from '../api/reportsApi'
@@ -8,13 +11,16 @@ import type {
   PerformanceReport,
   ReportPeriod,
 } from '../api/reportsTypes'
+import { AccountPicker } from '../components/AccountPicker'
 import { AiBaselineSection } from '../components/AiBaselineSection'
 import { CloseTraceSection } from '../components/CloseTraceSection'
 import { ExecutionQualitySection } from '../components/ExecutionQualitySection'
 import { MapReplaySection } from '../components/MapReplaySection'
 import { OpportunityFunnelSection } from '../components/OpportunityFunnelSection'
+import { ResultCurve } from '../components/ResultCurve'
 import { WhatIfSection } from '../components/WhatIfSection'
-import { formatSignedUsd, moneyTone } from '../lib/money'
+import { useAccountChoice } from '../hooks/useAccountChoice'
+import { formatSignedUsd, moneyTone, wonCount, wonShare } from '../lib/money'
 import {
   feeWaterfall,
   groupsReconcile,
@@ -22,19 +28,17 @@ import {
   provenanceLine,
   sideLabel,
   sampleWarning,
-  periodDrawdown,
-  equityPath,
   headline,
   profitFactorLabel,
   streakLabel,
 } from '../lib/reports'
 
-/** The period tabs. */
-const PERIODS: { value: ReportPeriod; label: string }[] = [
-  { value: 'week', label: '7 days' },
-  { value: 'month', label: '30 days' },
-  { value: 'quarter', label: '90 days' },
-  { value: 'all', label: 'All time' },
+/** The period tabs, and how each reads inside a sentence. */
+const PERIODS: { value: ReportPeriod; label: string; phrase: string }[] = [
+  { value: 'week', label: '7 days', phrase: 'in the last 7 days' },
+  { value: 'month', label: '30 days', phrase: 'in the last 30 days' },
+  { value: 'quarter', label: '90 days', phrase: 'in the last 90 days' },
+  { value: 'all', label: 'All time', phrase: 'since the first trade' },
 ]
 
 /**
@@ -44,9 +48,12 @@ const PERIODS: { value: ReportPeriod; label: string }[] = [
  */
 export function ReportsPage() {
   const [period, setPeriod] = useState<ReportPeriod>('month')
+  const choice = useAccountChoice()
+  const account = choice.account
   const report = useQuery({
-    queryKey: ['reports', 'performance', period],
-    queryFn: () => fetchPerformance(period),
+    queryKey: ['reports', 'performance', period, account],
+    queryFn: () => fetchPerformance(period, account),
+    enabled: choice.ready,
     refetchInterval: 60_000,
   })
   const goLive = useQuery({
@@ -56,12 +63,10 @@ export function ReportsPage() {
   })
   return (
     <div className="max-w-5xl space-y-6">
+      <WorkspaceTitle area="Results" title="Reports" />
+      <PageTabs label="Results" tabs={RESULTS_TABS} />
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="eyebrow">Results</p>
-          <h1>Reports</h1>
-          <p className="text-sm text-slate-400">The autopilot's closed trades, after fees.</p>
-        </div>
+        <p className="text-sm text-slate-400">The autopilot's closed trades, after fees.</p>
         <div
           role="tablist"
           aria-label="Period"
@@ -82,14 +87,20 @@ export function ReportsPage() {
           ))}
         </div>
       </div>
+      <AccountPicker choice={choice} />
       {report.isPending && <p className="text-slate-400">Loading…</p>}
       {report.error && <p className="text-rose-300">Could not load the report.</p>}
-      {report.data && <Performance report={report.data} />}
+      {report.data && (
+        <Performance
+          report={report.data}
+          period={PERIODS.find((p) => p.value === period)!.phrase}
+        />
+      )}
       {goLive.data && <GoLive readiness={goLive.data} />}
-      <OpportunityFunnelSection period={period} />
+      {choice.ready && <OpportunityFunnelSection period={period} venue={account} />}
       <CloseTraceSection />
       <AiBaselineSection />
-      <ExecutionQualitySection period={period} />
+      {choice.ready && <ExecutionQualitySection period={period} venue={account} />}
       <MapReplaySection />
       <WhatIfSection />
     </div>
@@ -97,13 +108,13 @@ export function ReportsPage() {
 }
 
 /** Headline, number tiles, curve, per-instrument table and discipline record. */
-function Performance({ report }: { report: PerformanceReport }) {
+function Performance({ report, period }: { report: PerformanceReport; period: string }) {
   return (
     <>
       {report.mode === 'PAPER' && (
         <p className="rounded-lg bg-sky-500/10 p-3 text-sm text-sky-200">
           You are in paper mode: these numbers are trades sent to Delta only. Paper results are in
-          Calls and results.
+          The AI's ideas on paper, on the Autopilot page.
         </p>
       )}
       <p className="text-xs text-slate-400" data-testid="report-provenance">
@@ -118,9 +129,9 @@ function Performance({ report }: { report: PerformanceReport }) {
       </p>
       <section aria-label="Key numbers" className="report-grid grid grid-cols-2 md:grid-cols-4">
         <Tile
-          label="Win rate"
-          value={report.winRatePct == null ? '–' : `${report.winRatePct.toFixed(1)}%`}
-          note={`${report.wins} won · ${report.losses} lost`}
+          label="Trades won"
+          value={wonShare({ count: report.trades, wins: report.wins })}
+          note={`${wonCount({ count: report.trades, wins: report.wins })}, ${period}`}
         />
         <Tile
           label="Average per trade"
@@ -174,7 +185,9 @@ function Performance({ report }: { report: PerformanceReport }) {
         />
       </section>
       <FeeWaterfall report={report} />
-      {report.equityCurve.length > 1 && <EquityCurve report={report} />}
+      {report.equityCurve.length > 1 && (
+        <ResultCurve points={report.equityCurve} up={report.netPnl >= 0} opens />
+      )}
       {report.bySymbol.length > 0 && <BySymbol report={report} />}
       {report.trades > 0 && report.bySide && (
         <GroupTable
@@ -259,82 +272,6 @@ function Tile({
   )
 }
 
-/** The running result, trade by trade. */
-function EquityCurve({ report }: { report: PerformanceReport }) {
-  const width = 800
-  const height = 160
-  const [drawdown, setDrawdown] = useState(false)
-  const [selected, setSelected] = useState<number | null>(null)
-  const points = drawdown ? periodDrawdown(report.equityCurve) : report.equityCurve
-  const last = points.length - 1
-  const index = Math.min(selected ?? last, last)
-  const point = points[index]
-  const x = (width * (index + 1)) / points.length
-  const { path, zeroY } = equityPath(points, width, height)
-  const up = !drawdown && report.netPnl >= 0
-  const caption =
-    index === -1
-      ? 'Period open · $0.00'
-      : 'Trade #' +
-        point.tradeId +
-        ' · ' +
-        new Date(point.at).toLocaleString() +
-        ' · ' +
-        formatSignedUsd(point.cumulativePnl)
-  return (
-    <section aria-label="Running result" className="surface curve-panel">
-      <div className="workspace-title">
-        <h2>Running result, trade by trade</h2>
-        <div className="segments">
-          <button aria-pressed={!drawdown} onClick={() => setDrawdown(false)}>
-            Net P&amp;L
-          </button>
-          <button aria-pressed={drawdown} onClick={() => setDrawdown(true)}>
-            Drawdown
-          </button>
-        </div>
-      </div>
-      <p className="text-xs text-slate-400">
-        {drawdown
-          ? 'Below the highest cumulative result in this period, starting at $0.'
-          : 'Cumulative result after fees.'}
-      </p>
-      <output>{caption}</output>
-      <svg
-        aria-hidden
-        viewBox={`0 0 ${width} ${height}`}
-        className="h-40 w-full"
-        preserveAspectRatio="none"
-        onPointerMove={(e) => {
-          const box = e.currentTarget.getBoundingClientRect()
-          setSelected(
-            Math.max(-1, Math.round(((e.clientX - box.left) / box.width) * points.length) - 1),
-          )
-        }}
-      >
-        <line x1={x} x2={x} y1={0} y2={height} stroke="#aabaff" />
-        <line x1={0} x2={width} y1={zeroY} y2={zeroY} stroke="#475569" strokeDasharray="4 4" />
-        <path
-          d={path}
-          fill="none"
-          stroke={up ? '#34d399' : '#fb7185'}
-          strokeWidth={2}
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      <input
-        type="range"
-        aria-label="Inspect closed trade"
-        aria-valuetext={caption}
-        min={-1}
-        max={last}
-        value={index}
-        onChange={(e) => setSelected(Number(e.target.value))}
-      />
-    </section>
-  )
-}
-
 /** The same numbers per instrument. */
 function BySymbol({ report }: { report: PerformanceReport }) {
   return (
@@ -348,7 +285,7 @@ function BySymbol({ report }: { report: PerformanceReport }) {
           <tr>
             <th className="py-1 font-normal">Instrument</th>
             <th className="py-1 text-right font-normal">Trades</th>
-            <th className="py-1 text-right font-normal">Win rate</th>
+            <th className="py-1 text-right font-normal">Trades won</th>
             <th className="py-1 text-right font-normal">Average</th>
             <th className="py-1 text-right font-normal">Total</th>
           </tr>
@@ -358,7 +295,7 @@ function BySymbol({ report }: { report: PerformanceReport }) {
             <tr key={s.symbol} className="border-t border-slate-800">
               <td className="py-1.5">{s.symbol}</td>
               <td className="py-1.5 text-right">{s.trades}</td>
-              <td className="py-1.5 text-right">{s.winRatePct.toFixed(1)}%</td>
+              <td className="py-1.5 text-right">{Math.round(s.winRatePct)}%</td>
               <td className={`py-1.5 text-right ${moneyTone(s.expectancy)}`}>
                 {formatSignedUsd(s.expectancy)}
               </td>
@@ -408,7 +345,7 @@ function GroupTable({
           <tr>
             <th className="py-1 font-normal">{column}</th>
             <th className="py-1 text-right font-normal">Trades</th>
-            <th className="py-1 text-right font-normal">Win rate</th>
+            <th className="py-1 text-right font-normal">Trades won</th>
             <th className="py-1 text-right font-normal">Average</th>
             <th className="py-1 text-right font-normal">Total</th>
           </tr>
@@ -419,7 +356,7 @@ function GroupTable({
               <td className="py-1.5">{label(line.key)}</td>
               <td className="py-1.5 text-right">{line.trades}</td>
               <td className="py-1.5 text-right">
-                {line.winRatePct == null ? '–' : `${line.winRatePct.toFixed(1)}%`}
+                {line.winRatePct == null ? '–' : `${Math.round(line.winRatePct)}%`}
               </td>
               <td className={`py-1.5 text-right ${moneyTone(line.expectancy)}`}>
                 {line.expectancy == null ? '–' : formatSignedUsd(line.expectancy)}
@@ -456,10 +393,10 @@ function Discipline({ report }: { report: PerformanceReport }) {
             : `! ${d.mismatches} times Delta showed something unexpected`}
         </li>
         <li className="text-slate-300">
-          {d.blockedByRules} ideas blocked by the rules (score, news, limits)
+          {d.blockedByRules} ideas blocked by the rules (score, news, limits), both accounts
         </li>
         <li className="text-slate-300">
-          {d.safetyStops} safety stops (kill switch, daily limit, break after losses)
+          {d.safetyStops} safety stops (kill switch, daily limit, break after losses), both accounts
         </li>
       </ul>
     </section>
@@ -482,8 +419,8 @@ function GoLive({ readiness }: { readiness: GoLiveReadiness }) {
           {readiness.ready ? '✅ Ready for real money' : 'Not ready for real money yet'}
         </h2>
         <p className="text-sm text-slate-400">
-          Measured on all testnet trades. Real money stays off until every check passes, and then
-          starts at a quarter of the normal risk.
+          Measured on testnet trades only; real-money trades never count here. Real money stays off
+          until every check passes, and then starts at a quarter of the normal risk.
         </p>
       </div>
       <ul className="space-y-2">

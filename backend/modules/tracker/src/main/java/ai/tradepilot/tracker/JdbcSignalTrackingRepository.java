@@ -40,6 +40,32 @@ public class JdbcSignalTrackingRepository implements SignalTrackingRepository {
       ORDER BY s.created_at
       """;
 
+  private static final String SELECT_TO_RECHECK =
+      """
+      SELECT s.analysis_run_id, s.symbol, s.timeframe, COALESCE(s.style_timeframe,s.timeframe) AS hold_frame, r.candle_open_time, s.direction,
+        s.entry_price, s.stop_price, s.target1_price, s.target2_price, s.target3_price,
+        s.risk_per_unit, s.reward_to_risk, s.opposing_level, s.status, s.best_target,
+        s.activated_at, s.closed_at, s.exit_price, s.result_r, s.max_favourable_r, s.max_adverse_r,
+        r.decided_at AS checked_until
+      FROM signal_recheck c JOIN signal s ON s.id = c.signal_id
+        JOIN analysis_run r ON r.id = s.analysis_run_id
+      WHERE c.rechecked_at IS NULL AND s.status NOT IN ('NEW', 'ACTIVE')
+      ORDER BY s.id LIMIT :limit
+      """;
+
+  /** Keeps the tracking columns and steps as they are now, before a correction. */
+  private static final String KEEP_FIRST_RESULT =
+      """
+      UPDATE signal_recheck c SET rechecked_at = :at, first_result = jsonb_build_object(
+          'status', s.status, 'best_target', s.best_target, 'activated_at', s.activated_at,
+          'closed_at', s.closed_at, 'exit_price', s.exit_price, 'result_r', s.result_r,
+          'max_favourable_r', s.max_favourable_r, 'max_adverse_r', s.max_adverse_r,
+          'events', (SELECT jsonb_agg(jsonb_build_object('type', e.event_type, 'price', e.price,
+              'at', e.occurred_at, 'source', e.source) ORDER BY e.id)
+            FROM signal_event e WHERE e.signal_id = s.id))
+      FROM signal s WHERE s.id = c.signal_id AND s.analysis_run_id = :decisionId
+      """;
+
   private static final String UPDATE =
       """
       UPDATE signal SET status = :status, best_target = :best, activated_at = :activatedAt,
@@ -122,7 +148,55 @@ public class JdbcSignalTrackingRepository implements SignalTrackingRepository {
                 PriceSource.valueOf(rs.getString("source"))));
   }
 
-  /** Maps one open signal row. */
+  /** {@inheritDoc} */
+  @Override
+  public List<Recheck> findToRecheck(int limit) {
+    return jdbc.query(
+        SELECT_TO_RECHECK,
+        new MapSqlParameterSource("limit", limit),
+        (rs, i) -> {
+          TrackedSignal row = map(rs, i);
+          SignalTracking stored =
+              new SignalTracking(
+                  row.tracking().status(),
+                  row.tracking().bestTarget(),
+                  row.tracking().activatedAt(),
+                  instant(rs, "closed_at"),
+                  rs.getBigDecimal("exit_price"),
+                  rs.getBigDecimal("result_r"),
+                  row.tracking().maxFavourableR(),
+                  row.tracking().maxAdverseR());
+          return new Recheck(row.with(SignalTracking.created(), row.checkedUntil()), stored);
+        });
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void markRechecked(long decisionId, Instant at) {
+    jdbc.update(
+        """
+        UPDATE signal_recheck c SET rechecked_at = :at
+        FROM signal s WHERE s.id = c.signal_id AND s.analysis_run_id = :decisionId
+        """,
+        new MapSqlParameterSource("decisionId", decisionId).addValue("at", utc(at)));
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  @Transactional
+  public void correct(PaperTradeRules.Progress progress, Instant at) {
+    MapSqlParameterSource key =
+        new MapSqlParameterSource("decisionId", progress.signal().decisionId())
+            .addValue("at", utc(at));
+    jdbc.update(KEEP_FIRST_RESULT, key);
+    jdbc.update(
+        "DELETE FROM signal_event e USING signal s"
+            + " WHERE s.id = e.signal_id AND s.analysis_run_id = :decisionId",
+        key);
+    save(progress);
+  }
+
+  /** Maps one signal row, without how it ended. */
   private TrackedSignal map(ResultSet rs, int rowNum) throws SQLException {
     TradeLevels levels =
         new TradeLevels(

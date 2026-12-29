@@ -5,6 +5,7 @@ import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.risk.quality.SetupGrade;
+import ai.tradepilot.signal.basis.StrategyBasis;
 import ai.tradepilot.signal.style.SignalTypes;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -47,6 +48,7 @@ import java.time.Instant;
  * @param target1 TP1 as planned, moved like the entry (testnet price alignment); null when unknown
  * @param target2 TP2 as planned, or null
  * @param target3 TP3 (the final target) as planned, or null
+ * @param strategy the strategy the trade is based on and why (ADR-0129); null when unknown
  */
 public record TradeView(
     long id,
@@ -79,7 +81,8 @@ public record TradeView(
     String tradeTypeChart,
     String target1,
     String target2,
-    String target3) {
+    String target3,
+    StrategyBasis strategy) {
 
   /**
    * Converts a stored trade the manager has no state for.
@@ -88,7 +91,7 @@ public record TradeView(
    * @return the view without a plan
    */
   static TradeView from(ManagedTrade t) {
-    return from(t, null, null, ExchangeVenue.TESTNET, null);
+    return from(t, null, null, ExchangeVenue.TESTNET, null, null);
   }
 
   /**
@@ -99,6 +102,7 @@ public record TradeView(
    * @param grade the setup grade the trade was sized by, {@code null} when unknown
    * @param venue the Delta account it went to
    * @param type the trade type and planned targets of its signal, {@code null} when unknown
+   * @param strategy what the trade is based on, {@code null} when unknown
    * @return the view
    */
   static TradeView from(
@@ -106,7 +110,8 @@ public record TradeView(
       TradeManagement m,
       SetupGrade grade,
       ExchangeVenue venue,
-      SignalTypes.SignalType type) {
+      SignalTypes.SignalType type,
+      StrategyBasis strategy) {
     // Targets move with the entry when the plan was shifted to the testnet price (ADR-0034).
     BigDecimal shift =
         type == null || type.entry() == null || t.plannedEntry() == null
@@ -143,7 +148,8 @@ public record TradeView(
         type == null ? null : type.timeframe().code(),
         type == null ? null : shifted(type.target1(), shift),
         type == null ? null : shifted(type.target2(), shift),
-        type == null ? null : shifted(type.target3(), shift));
+        type == null ? null : shifted(type.target3(), shift),
+        strategy);
   }
 
   /** A planned price moved by the entry's shift, as text; {@code null} stays {@code null}. */

@@ -19,6 +19,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * @param bracketStopLossPrice optional bracket stop-loss trigger price
  * @param bracketTakeProfitPrice optional bracket take-profit trigger price
  * @param bracketStopTriggerMethod price source for bracket triggers, omitted without bracket
+ * @param stopOrderType {@code stop_loss_order} for a stop placed on its own, else omitted
+ * @param stopPrice trigger price of that stop
+ * @param stopTriggerMethod price source of that stop's trigger
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record DeltaPlaceOrderBody(
@@ -33,4 +36,7 @@ public record DeltaPlaceOrderBody(
     @JsonProperty("reduce_only") Boolean reduceOnly,
     @JsonProperty("bracket_stop_loss_price") String bracketStopLossPrice,
     @JsonProperty("bracket_take_profit_price") String bracketTakeProfitPrice,
-    @JsonProperty("bracket_stop_trigger_method") String bracketStopTriggerMethod) {}
+    @JsonProperty("bracket_stop_trigger_method") String bracketStopTriggerMethod,
+    @JsonProperty("stop_order_type") String stopOrderType,
+    @JsonProperty("stop_price") String stopPrice,
+    @JsonProperty("stop_trigger_method") String stopTriggerMethod) {}

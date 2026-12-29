@@ -2,7 +2,7 @@
 title: "TradePilot AI"
 subtitle: "UI Sitemap, Navigation and Wireframes"
 author: "Naveen (owner) · prepared with Claude"
-date: "Version 1.1 · 7 December 2026"
+date: "Version 1.3 · 27 December 2026"
 ---
 
 # Document control
@@ -10,7 +10,7 @@ date: "Version 1.1 · 7 December 2026"
 | Field | Value |
 |---|---|
 | Document | UI sitemap, navigation flows and page wireframes |
-| Version | 1.2 (Markets built in Phase 1; pages re-planned for the autopilot, ADR-0014, ADR-0015, ADR-0020) |
+| Version | 1.3 (pages as built on 27 December 2026, up to ADR-0160) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation), ADR-0014 (autonomous trading), ADR-0015 (regime, tilt, debrief, shadow mode) and ADR-0020 (checklist score, latency watchdog, panic button, sleep mode, what-if report) in `docs/adr/` |
@@ -45,6 +45,26 @@ In scope: the list of pages and their routes, the app shell (top bar and sidebar
 # Sitemap
 
 ![UI sitemap with the phase each page lands in](../diagrams/12-ui-sitemap.png){width=100%}
+
+## Pages as built (December 2026)
+
+This table is the current menu, in its order. The page inventory below it is the first plan and is kept for the reasons behind it; where the two differ, this table is right.
+
+| Menu | Route | What it shows today |
+|---|---|---|
+| Home | `/` | One panel first: the true state, what runs now, what comes next, what needs a look; then today's numbers, prices, waiting trades, last trades and the morning plan (ADR-0042, ADR-0123, ADR-0162) |
+| Trades | `/positions`, `/review/journal` | Open and finished trades by type, each with its strategy, reason, result and what the AI learned; cards for the multi-day trades and the sideways trial with a switch each. Journal: every closed trade in full (ADR-0114, ADR-0129, ADR-0135, ADR-0145, ADR-0146) |
+| Charts | `/markets`, `/markets/:symbol`, `/markets/side-by-side`, `/replay` | Live prices; the chart with trades, levels, the AI's plan and "Ask the AI"; Bitcoin and gold side by side; any past day played again (ADR-0066, ADR-0124 to ADR-0126) |
+| Autopilot | `/autopilot`, `/autopilot/ideas`, `/autopilot/news`, `/insights`, `/review/missed`, `/autopilot/setup` | Now: status, limits used, "Why no trades?", morning report. Ideas: the AI's ideas on paper and what the rules said. News: this week's US news, each with how far the same news moved bitcoin and gold before (ADR-0167), and the news trades with their switch (ADR-0168). AI Insights: every decision with its reason. Missed: plans that were not taken. Setup: test account or real money, where orders go, second looks (ADR-0134, ADR-0165) |
+| Strategies | `/strategies`, `/review/decisions`, `/review/lab` | One tab each for Scalp, Intraday and Swing: the strategy in use per market, its trial, its own trade record, found strategies and how earlier picks did afterwards (ADR-0136, ADR-0139, ADR-0147, ADR-0148); "Test the AI" (ADR-0137). Practice record: AI calls next to paper results. Strategy lab: past comparisons |
+| Results | `/reports`, `/my-trades` | Reports: results after fees, go-live check, what-if report. My own trades: the trader's own trades from Delta's history files (ADR-0160, ADR-0161) |
+| Settings | `/settings/*` | Discipline with trading moods and the standard value next to each limit (ADR-0163), Signals, Alerts, Sleep, Quiet markets, Delta account, Security |
+
+The pages inside an area are tabs on it, and its menu entry stays lit on all of them. Below 1024 px the menu is a bar at the bottom with Home, Trades, Charts, Autopilot and More, which opens the rest (ADR-0166). `/panic` closes everything from the phone (ADR-0051); it is not in the menu, because "Stop everything" on every page does the same.
+
+Reports, Trades and Strategies have a Testnet / Real money choice, which starts on the account in use (ADR-0153). "Trades won" means the same on every page: placed trades that made money after fees, with the count and the period (ADR-0164).
+
+A manual Trade page, the tilt pause and shadow mode were left out on Naveen's decision of 14 December 2026: trades are only taken by the autopilot.
 
 ## Page inventory
 
@@ -209,6 +229,7 @@ Wireframes are grey boxes on purpose: they fix what is on each page and where, n
 ![Settings: discipline limits, pending changes and today's state](../wireframes/10-settings.png){width=100%}
 
 - Discipline (Phase 2): trading mode, daily loss limit, maximum trades per day, risk per trade (hard cap 1%), maximum open positions, cooldown after losses, event blackout window. A stricter value saves at once; a looser one is shown as pending until the next daily reset and can be cancelled. "No size increase after a loss", "stop on the exchange" and the latency watchdog are always on.
+- Trading mood (ADR-0132, built): Calm, Balanced or Bold at the top of Discipline sets risk per trade, trades per day, minimum score, good-day protection and Recovery mode together. A tap previews each change and when it starts; nothing is saved until confirmed. Home shows the current mood.
 - Minimum checklist score (Phase 2b, default 60): signals below it are skipped. Raising it is immediate; lowering it waits for the reset.
 - Sleep mode (Phase 4): a schedule (default 23:30-07:00 IST) or "away until". While it runs, risk is halved, one position at most and the minimum score is 15 higher; Telegram reports only unusual events. It ends at its planned end, not earlier. The Today panel shows the feed lag.
 - Signals, trading style (ADR-0029, built): replaces the candle-size choice. Per instrument the user picks Scalp (5-minute candles, first target in points: BTC 200, gold 10), Intraday (15 minutes) or Swing (1 hour). The target check below stays.

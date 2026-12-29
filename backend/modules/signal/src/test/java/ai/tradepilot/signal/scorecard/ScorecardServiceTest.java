@@ -102,7 +102,7 @@ class ScorecardServiceTest {
     Scorecard card = service.lastDays(1);
 
     assertThat(card.truncated()).isFalse();
-    assertThat(card.assumptionsVersion()).isEqualTo("paper-v1");
+    assertThat(card.assumptionsVersion()).isEqualTo("paper-v2");
     assertThat(card.assumptions()).anyMatch(a -> a.contains("No trading fees"));
   }
 

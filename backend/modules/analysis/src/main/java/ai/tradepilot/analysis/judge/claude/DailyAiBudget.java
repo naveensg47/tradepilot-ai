@@ -29,12 +29,18 @@ import org.springframework.stereotype.Component;
  *
  * <p>The stronger model for key moments (ADR-0045) is priced at its own rates and may use at most
  * its share of the cap ({@link StrongModelSettings#maxShare()}), so routine reads keep the rest.
+ *
+ * <p>Tests on past markets (ADR-0137) count towards the same cap. Their cost is read from {@link
+ * AiSpendHistory} each time, because it is stored before a group of questions is sent.
  */
 @Component
 public class DailyAiBudget {
 
   private static final Logger log = LoggerFactory.getLogger(DailyAiBudget.class);
   private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
+
+  /** How many calls the configured estimate counts as in the expected cost of a read. */
+  private static final int ESTIMATE_WEIGHT = 10;
 
   private final ClaudeSettings settings;
   private final StrongModelSettings strong;
@@ -47,6 +53,7 @@ public class DailyAiBudget {
   private BigDecimal strongSpent = BigDecimal.ZERO;
   private BigDecimal strongReserved = BigDecimal.ZERO;
   private long strongCalls;
+  private BigDecimal pastTests = BigDecimal.ZERO;
 
   /**
    * @param settings caps and prices
@@ -203,9 +210,24 @@ public class DailyAiBudget {
             : spent.divide(BigDecimal.valueOf(calls), MathContext.DECIMAL64);
     return new AiBudgetStatus(
         settings.maxDollarsPerDay(),
-        spent.setScale(2, RoundingMode.HALF_UP),
+        spent.add(pastTestsToday()).setScale(2, RoundingMode.HALF_UP),
         calls,
-        average.setScale(4, RoundingMode.HALF_UP));
+        average.setScale(4, RoundingMode.HALF_UP),
+        steadyReadCost().setScale(4, RoundingMode.HALF_UP));
+  }
+
+  /**
+   * Expected cost of an ordinary read: the usual model's average today, blended with the configured
+   * estimate as if {@value #ESTIMATE_WEIGHT} calls had cost that, so one dear first call (it writes
+   * the prompt cache) does not slow the whole day down (ADR-0128).
+   */
+  private BigDecimal steadyReadCost() {
+    BigDecimal weight = BigDecimal.valueOf(ESTIMATE_WEIGHT);
+    return settings
+        .estimatedDollarsPerCall()
+        .multiply(weight)
+        .add(spent.subtract(strongSpent))
+        .divide(weight.add(BigDecimal.valueOf(calls - strongCalls)), MathContext.DECIMAL64);
   }
 
   /** Why a call of the given expected cost may not go ahead, if it may not. */
@@ -213,15 +235,29 @@ public class DailyAiBudget {
     if (calls >= settings.maxCallsPerDay()) {
       return Optional.of("Daily limit of %d AI calls reached".formatted(settings.maxCallsPerDay()));
     }
-    if (spent.add(reserved).add(strongReserved).add(expected).compareTo(settings.maxDollarsPerDay())
+    BigDecimal used = spent.add(pastTestsToday());
+    if (used.add(reserved).add(strongReserved).add(expected).compareTo(settings.maxDollarsPerDay())
         > 0) {
       return Optional.of(
           "Daily AI budget of $%s used up ($%s spent)"
               .formatted(
                   settings.maxDollarsPerDay().toPlainString(),
-                  spent.setScale(2, RoundingMode.HALF_UP).toPlainString()));
+                  used.setScale(2, RoundingMode.HALF_UP).toPlainString()));
     }
     return Optional.empty();
+  }
+
+  /**
+   * What tests on past markets cost today. When the store does not answer, the last known amount is
+   * used, so a hiccup there never stops a live read.
+   */
+  private BigDecimal pastTestsToday() {
+    try {
+      pastTests = history.pastTestDollarsSince(day.atStartOfDay(ZoneOffset.UTC).toInstant());
+    } catch (RuntimeException e) {
+      log.warn("Cost of tests on past markets unknown, using ${}: {}", pastTests, e.getMessage());
+    }
+    return pastTests;
   }
 
   /** Expected cost of the next usual call: today's usual average, or the configured estimate. */
@@ -274,6 +310,7 @@ public class DailyAiBudget {
     calls = used.calls();
     reserved = BigDecimal.ZERO;
     strongReserved = BigDecimal.ZERO;
+    pastTests = BigDecimal.ZERO;
     log.info(
         "AI budget for {}: ${} already spent over {} call(s) ({} on {}), cap ${}",
         today,

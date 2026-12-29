@@ -184,8 +184,12 @@ public class ReadyTradeBook {
   /**
    * The one side a read's map holds: the trade it takes now, else its strongest idea (the first on
    * a tie), or {@code null} when the read has neither.
+   *
+   * @param ideas the read's new ready trades
+   * @param takenNow the side of the trade it takes now, or {@code null}
+   * @return the side, or {@code null}
    */
-  static Direction side(List<ReadyTrade> ideas, Direction takenNow) {
+  public static Direction side(List<ReadyTrade> ideas, Direction takenNow) {
     if (takenNow != null) {
       return takenNow;
     }

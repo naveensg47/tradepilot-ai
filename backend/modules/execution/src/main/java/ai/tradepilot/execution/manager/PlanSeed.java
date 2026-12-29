@@ -16,6 +16,9 @@ import java.math.BigDecimal;
  * @param signalEntry the signal's entry on the analysed market, {@code null} when unknown; when the
  *     order was moved to the exchange's price (ADR-0034) target 1 moves by the same amount
  * @param target2 the signal's second target, {@code null} when unknown (ADR-0041)
+ * @param fixedRulePlan the exit plan of a fixed rule's trade ({@link ExitPlan#MULTI_DAY}, ADR-0130,
+ *     or {@link ExitPlan#RANGE_TRIAL}, ADR-0146, or {@link ExitPlan#NEWS_FIRST_MOVE}, ADR-0168),
+ *     {@code null} for every other trade
  */
 public record PlanSeed(
     Timeframe timeframe,
@@ -24,7 +27,30 @@ public record PlanSeed(
     BigDecimal breakEvenAtR,
     Integer timeStopBars,
     BigDecimal signalEntry,
-    BigDecimal target2) {
+    BigDecimal target2,
+    ExitPlan fixedRulePlan) {
+
+  /**
+   * A seed of any trade but a fixed rule's.
+   *
+   * @param timeframe candle size of the signal
+   * @param target1 first target
+   * @param atr ATR of the signal candle, or {@code null}
+   * @param breakEvenAtR an adopted strategy's break-even trigger, or {@code null}
+   * @param timeStopBars an adopted strategy's time limit, or {@code null}
+   * @param signalEntry the signal's entry, or {@code null}
+   * @param target2 the signal's second target, or {@code null}
+   */
+  public PlanSeed(
+      Timeframe timeframe,
+      BigDecimal target1,
+      BigDecimal atr,
+      BigDecimal breakEvenAtR,
+      Integer timeStopBars,
+      BigDecimal signalEntry,
+      BigDecimal target2) {
+    this(timeframe, target1, atr, breakEvenAtR, timeStopBars, signalEntry, target2, null);
+  }
 
   /**
    * A seed without a second target.

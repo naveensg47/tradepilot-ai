@@ -22,6 +22,7 @@ import ai.tradepilot.signal.scorecard.Prediction;
 import ai.tradepilot.signal.scorecard.ScoreLine;
 import ai.tradepilot.signal.scorecard.Scorecard;
 import ai.tradepilot.signal.scorecard.ScorecardService;
+import ai.tradepilot.signal.tradereview.TradeLessons;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -52,6 +53,7 @@ class DailyReviewServiceTest {
   private final ReviewWriter writer = mock(ReviewWriter.class);
   private final StubRepository reviews = new StubRepository();
   private final CallFeedbackService feedback = mock(CallFeedbackService.class);
+  private final TradeLessons closedTrades = mock(TradeLessons.class);
   private DailyReviewService service;
 
   @BeforeEach
@@ -67,6 +69,7 @@ class DailyReviewServiceTest {
             (user, from, to) ->
                 List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
             () -> List.of("Conviction 4-5 only averaged +0.40 R a call over 9 calls."),
+            closedTrades,
             Clock.fixed(NOW, ZoneOffset.UTC),
             ExchangeOwner.of(OWNER));
     List<Prediction> calls =
@@ -90,6 +93,8 @@ class DailyReviewServiceTest {
                 List.of("Longs above 3,700 worked.", "Shorts into support failed."),
                 new AiCallInfo("claude-opus-5-5", 3000, 400, 5000),
                 null));
+
+    when(closedTrades.linesBetween(any(), any(), any())).thenReturn(List.of("BTCUSD Dec 11: x"));
 
     DailyReview r = service.reviewYesterdayIfMissing();
 
@@ -117,6 +122,7 @@ class DailyReviewServiceTest {
         .contains("15:30 XAUTUSD LONG")
         .contains("journal notes on trades")
         .contains("- BTCUSD LONG closed -12.40: stopped by the CPI spike [news]")
+        .contains("trades that closed that day (UTC times):\n- BTCUSD Dec 11: x")
         .contains("Patterns over the last two weeks")
         .contains("- Conviction 4-5 only averaged +0.40 R a call over 9 calls.");
   }
@@ -134,6 +140,7 @@ class DailyReviewServiceTest {
             (user, from, to) ->
                 List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
             () -> List.of("Conviction 4-5 only averaged +0.40 R a call over 9 calls."),
+            closedTrades,
             Clock.fixed(NOW, ZoneOffset.UTC),
             ExchangeOwner.none());
     when(writer.write(anyString())).thenReturn(ReviewNotes.unavailable("off", null));
@@ -218,6 +225,7 @@ class DailyReviewServiceTest {
             (user, from, to) ->
                 List.of("BTCUSD LONG closed -12.40: stopped by the CPI spike [news]"),
             () -> List.of("Conviction 4-5 only averaged +0.40 R a call over 9 calls."),
+            closedTrades,
             Clock.fixed(NOW, ZoneOffset.UTC),
             ExchangeOwner.of(OWNER));
     assertThat(off.latestForReads()).isEmpty();

@@ -4,6 +4,7 @@ import { getAuthJson, requestJson } from './http'
 import type {
   AutopilotStatus,
   CalendarEvent,
+  NewsImpact,
   CloseTradeResult,
   DisciplineSettingsResponse,
   ExchangeAccount,
@@ -16,6 +17,7 @@ import type {
   TradingModeInfo,
   WhyNoTrades,
 } from './autopilotTypes'
+import { venueParam, type Venue } from './venueApi'
 
 const AUTOPILOT_API = '/api/v1/autopilot'
 const DISCIPLINE_API = '/api/v1/discipline'
@@ -76,6 +78,11 @@ export function fetchCalendarEvents(days = 14): Promise<CalendarEvent[]> {
   return getAuthJson<CalendarEvent[]>(`${CALENDAR_API}?days=${days}`)
 }
 
+/** What each kind of US news did to bitcoin and gold since 2024, the biggest mover first. */
+export function fetchNewsImpact(): Promise<NewsImpact[]> {
+  return getAuthJson<NewsImpact[]>('/api/v1/calendar/impact')
+}
+
 /**
  * Adds a big news event; the autopilot pauses around high-impact ones.
  *
@@ -122,10 +129,23 @@ export function setTradingMode(mode: TradingMode): Promise<TradingModeInfo> {
  *
  * @param limit newest rows, at most 200
  * @param range only trades that finished in this range, plus every trade still running
+ * @param venue only finished trades of this Delta account; both when left out
  */
-export function fetchTrades(limit = 50, range: TimeRange = {}): Promise<Trade[]> {
+export function fetchTrades(limit = 50, range: TimeRange = {}, venue?: Venue): Promise<Trade[]> {
   const query = withRange(new URLSearchParams({ limit: String(limit) }), range)
-  return getAuthJson<Trade[]>(`${AUTOPILOT_API}/trades?${query}`)
+  return getAuthJson<Trade[]>(`${AUTOPILOT_API}/trades?${query}${venueParam(venue)}`)
+}
+
+/** A moment no trade can have finished after. */
+const FAR_AHEAD = '2100-01-01T00:00:00Z'
+
+/**
+ * Only the trades that are running, newest first. The list endpoint always adds running trades to a
+ * range, so a range in which nothing finished leaves just those. Asking for "the newest 20" instead
+ * would lose a multi-day trade as soon as 20 newer orders exist.
+ */
+export function fetchRunningTrades(): Promise<Trade[]> {
+  return fetchTrades(200, { from: FAR_AHEAD })
 }
 
 /**

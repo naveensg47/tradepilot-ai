@@ -3,61 +3,61 @@ import { observePlan } from '../lib/planObservation'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { fetchExchangeAccount, fetchTrades } from '../api/autopilotApi'
-import type { AutopilotStatus, Trade } from '../api/autopilotTypes'
-import { fetchReadyTrades, fetchScorecard } from '../api/insightsApi'
+import { fetchDisciplineSettings, fetchExchangeAccount, fetchTrades } from '../api/autopilotApi'
+import type { Trade } from '../api/autopilotTypes'
+import { fetchReadyTrades } from '../api/insightsApi'
+import { fetchSizeByResults } from '../api/sizeByResultsApi'
+import { fetchVenue, VENUE_KEY } from '../api/venueApi'
 import { MarketPulse } from '../components/MarketPulse'
 import { GamePlanCard } from '../components/GamePlanCard'
+import { RightNow, type Alert } from '../components/RightNow'
+import { RealMoneyBadge } from '../components/RealMoneyBadge'
 import { SideBadge } from '../components/SideBadge'
-import { TradeLadder } from '../components/TradeLadder'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useInstruments } from '../hooks/useInstruments'
+import { useMarketHours } from '../hooks/useMarketHours'
+import { OPENS_CLASS, useOpenOnClick } from '../hooks/useOpenOnClick'
 import { useNow } from '../hooks/useNow'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { OpportunityQueue } from '../components/OpportunityQueue'
 import { assetName, formatUsd } from '../lib/decisions'
+import { looseLimits, looseLimitsTitle } from '../lib/discipline'
+import { formatAge } from '../lib/format'
 import {
-  lossToday,
-  meterFraction,
-  recoveryLine,
-  STATE_LABELS,
-  stateTone,
-  TONE_CLASS,
-} from '../lib/discipline'
-import { formatAge, formatPriceToTick } from '../lib/format'
-import { formatSignedUsd, livePnl, moneyTone } from '../lib/money'
-import {
-  pointsTone,
-  RESULT_LABELS,
-  RESULT_TONES,
-  shortName,
-  signedPoints,
-  winRateText,
-} from '../lib/scorecard'
-import { balanceView, openResult, pointsByMarket } from '../lib/home'
-import { holidayLine } from '../lib/quietMarkets'
+  closedSummary,
+  formatSignedUsd,
+  livePnl,
+  moneyTone,
+  wonCount,
+  wonShare,
+} from '../lib/money'
+import { dayOf, filterRange } from '../lib/dateFilter'
+import { balanceView, openResult } from '../lib/home'
+import { smallerGroups } from '../lib/sizeByResults'
+import { statusAlerts } from '../lib/rightNow'
 import { positionQuote } from '../lib/positionQuote'
-import { EXIT_REASON_LABELS, finalTarget } from '../lib/trades'
+import { EXIT_REASON_LABELS, tradePath } from '../lib/trades'
 
 /** Statuses that count as "on now": waiting for the entry, or open. */
 const ACTIVE: ReadonlySet<Trade['status']> = new Set(['WAITING_FOR_ENTRY', 'OPEN'])
 /** Closed trades shown at the bottom. */
 const RECENT_CLOSED = 5
-/** Latest calls shown. */
-const RECENT_CALLS = 5
+/** The most trades the backend sends at once. */
+const MOST_TRADES = 200
 
 /**
- * Home (/, ADR-0042, reordered in ADR-0123): "how am I doing right now?" on one screen. Anything
- * that needs a look comes first and is left out when all is well; then four big numbers (today's
- * result, open trades' live result, balance, the AI's win rate this week), live prices, the open
- * trades with their profit or loss at the live price, today's limits, the AI's waiting trades and
- * latest calls, and recently closed trades. Every block links to the page with the full detail.
+ * Home (/, ADR-0042, ADR-0123, ADR-0162): "what is it doing, and how am I doing?" on one screen.
+ * The "Right now" panel answers the first: the true state, what is running, what comes next and
+ * what needs a look. Then four big numbers, live prices, the AI's waiting trades when there are
+ * any, the last trades and today's plan. Every block links to the page with the full detail.
  */
 export function HomePage() {
   const now = useNow(1_000)
   const live = useSharedLivePrices()
   const { book } = live
   const instruments = useInstruments()
+  const openOnClick = useOpenOnClick()
+  const hours = useMarketHours()
   const status = useAutopilotStatus()
   const trades = useQuery({
     queryKey: ['autopilot', 'trades', 'home'],
@@ -69,9 +69,14 @@ export function HomePage() {
     queryFn: fetchExchangeAccount,
     refetchInterval: 30_000,
   })
-  const scorecard = useQuery({
-    queryKey: ['insights', 'scorecard', 7],
-    queryFn: () => fetchScorecard(7),
+  const today = dayOf(now)
+  const venue = useQuery({ queryKey: VENUE_KEY, queryFn: fetchVenue, refetchInterval: 30_000 })
+  // The same trades as Trades › 7 days, so both pages show the same numbers (ADR-0164).
+  const week = useQuery({
+    queryKey: ['autopilot', 'trades', 'week', today, venue.data?.venue],
+    queryFn: () =>
+      fetchTrades(MOST_TRADES, filterRange({ preset: '7d' }, today), venue.data?.venue),
+    enabled: !venue.isPending,
     refetchInterval: 60_000,
   })
   const ready = useQuery({
@@ -79,9 +84,19 @@ export function HomePage() {
     queryFn: () => fetchReadyTrades(),
     refetchInterval: 30_000,
   })
+  const sizes = useQuery({
+    queryKey: ['autopilot', 'size-by-results'],
+    queryFn: fetchSizeByResults,
+    refetchInterval: 60_000,
+  })
+  const limits = useQuery({
+    queryKey: ['discipline', 'settings'],
+    queryFn: fetchDisciplineSettings,
+  })
 
   const all = trades.data ?? []
-  const pending = all.some((t) => t.status === 'UNCONFIRMED' || t.status === 'PLACING')
+  const unconfirmed = all.find((t) => t.status === 'UNCONFIRMED' || t.status === 'PLACING')
+  const pending = unconfirmed !== undefined
   const active = all.filter((t) => ACTIVE.has(t.status))
   const closed = all.filter((t) => t.status === 'CLOSED').slice(0, RECENT_CLOSED)
   const priceOf = (symbol: string) => {
@@ -93,8 +108,9 @@ export function HomePage() {
   )
   // U02: only priced trades are summed; the rest are counted, never taken as zero.
   const open = openResult(pnls.map((p) => p?.usd))
-  const openUsd = open.usd
-  const week = scorecard.data?.lines.find((l) => l.symbol === 'ALL') ?? scorecard.data?.lines[0]
+  const won = week.data && closedSummary(week.data)
+  // More trades than one answer holds: say so instead of showing a part as the whole.
+  const partial = (week.data?.length ?? 0) >= MOST_TRADES ? `newest ${MOST_TRADES}, ` : ''
   const balance = balanceView(account.data, account.isError)
 
   const riskUnknown = status.isError || !status.data || now - status.dataUpdatedAt > 30000
@@ -107,20 +123,19 @@ export function HomePage() {
   const plans = planUnknown ? [] : (ready.data ?? [])
   const observations = plans.map((t) => ({ trade: t, watch: observePlan(t, live, now) }))
   const attention = observations.find((x) => x.watch.warning || x.watch.expired)
+  const running = exposureUnknown
+    ? null
+    : active.map((trade, i) => ({
+        trade,
+        pnl: pnls[i],
+        fresh:
+          trade.status === 'OPEN' ? positionQuote(live, trade.symbol, now, trade.openedAt) : null,
+        tickSize: instruments[trade.symbol]?.tickSize,
+      }))
   // Only what needs a look is listed; a page that is still loading is not a problem yet.
-  const alerts: { title: string; text: string; to: string }[] = []
-  if (riskUnknown && !status.isPending) {
-    alerts.push({
-      title: 'Autopilot status not confirmed',
-      text: 'Its limits could not be read just now.',
-      to: '/review/risk',
-    })
-  } else if (status.data && status.data.state !== 'ACTIVE') {
-    alerts.push({
-      title: STATE_LABELS[status.data.state],
-      text: status.data.reasons[0] ?? 'No new trades for now.',
-      to: '/autopilot',
-    })
+  const alerts: Alert[] = []
+  if (status.data && !riskUnknown) {
+    alerts.push(...statusAlerts(status.data, hours))
   }
   if (exposureUnknown && !trades.isPending) {
     alerts.push({
@@ -128,11 +143,11 @@ export function HomePage() {
       text: 'The list may be out of date. Check your positions on Delta.',
       to: '/positions',
     })
-  } else if (pending) {
+  } else if (unconfirmed) {
     alerts.push({
       title: 'An order is not confirmed yet',
-      text: 'Check it on the Trades page.',
-      to: '/positions',
+      text: 'Open the trade to check it.',
+      to: tradePath(unconfirmed.id),
     })
   }
   if (attention) {
@@ -140,6 +155,19 @@ export function HomePage() {
       title: `${assetName(attention.trade.symbol)} trade idea`,
       text: attention.watch.message,
       to: `/markets/${attention.trade.symbol}`,
+    })
+  }
+  for (const group of smallerGroups(sizes.data)) {
+    alerts.push({ title: group.title, text: group.text, to: '/positions' })
+  }
+  const loose = looseLimitsTitle(looseLimits(limits.data?.settings).length)
+  if (loose) {
+    alerts.push({
+      title: loose,
+      text: status.data
+        ? `The day stops only after losing ${formatUsd(status.data.meters.lossLimit)}.`
+        : 'Your choice; see how far each one is from the standard.',
+      to: '/settings/discipline',
     })
   }
   return (
@@ -155,16 +183,16 @@ export function HomePage() {
         </time>
       </WorkspaceTitle>
 
-      {alerts.length > 0 && (
-        <nav aria-label="Needs a look" className="attention-list">
-          {alerts.map((alert) => (
-            <Link key={alert.title} to={alert.to}>
-              <b className="font-semibold">{alert.title}</b>
-              <span>{alert.text}</span>
-            </Link>
-          ))}
-        </nav>
-      )}
+      <RightNow
+        status={riskUnknown ? null : (status.data ?? null)}
+        loading={status.isPending}
+        trades={running}
+        together={!exposureUnknown && active.length > 1 ? open : null}
+        pending={pending}
+        plans={planUnknown ? null : observations}
+        alerts={alerts}
+        now={now}
+      />
       <dl className="surface metric-strip grid grid-cols-2 lg:grid-cols-4">
         <Kpi
           label="Today"
@@ -172,181 +200,85 @@ export function HomePage() {
           tone={moneyTone(status.data?.meters.pnlToday)}
           hint={
             status.data
-              ? `${status.data.meters.tradesToday} trade${status.data.meters.tradesToday === 1 ? '' : 's'} today, after fees`
+              ? `${status.data.meters.tradesToday} of ${status.data.meters.maxTrades} trades, after fees`
               : undefined
           }
         />
         <Kpi
-          label="Open trades now"
-          value={
-            exposureUnknown
-              ? '–'
-              : active.length === 0
-                ? pending
-                  ? 'Pending'
-                  : 'None'
-                : openUsd === null
-                  ? 'Unknown'
-                  : formatSignedUsd(openUsd)
-          }
-          tone={moneyTone(openUsd)}
+          label="Last 7 days"
+          value={won ? formatSignedUsd(won.net) : '–'}
+          tone={moneyTone(won?.net)}
           hint={
-            exposureUnknown
-              ? undefined
-              : active.length === 0
-                ? pending
-                  ? 'Verify orders'
-                  : 'Nothing running'
-                : open.unpriced > 0
-                  ? `${active.length} running; ${open.unpriced} without a live price yet, left out`
-                  : `${active.length} running, at live prices, before fees`
+            won
+              ? `${partial}${won.count} trade${won.count === 1 ? '' : 's'}, after fees`
+              : undefined
           }
+          to="/positions?dates=7d"
+        />
+        <Kpi
+          label="Trades won, 7 days"
+          value={won ? wonShare(won) : '–'}
+          hint={won && `${partial}${wonCount(won)}, after fees`}
+          to="/positions?dates=7d"
         />
         <Kpi
           label="Balance"
           value={balance.value === null ? '–' : formatUsd(balance.value)}
           hint={balance.hint}
         />
-        <Kpi
-          label="AI win rate, 7 days"
-          value={week ? winRateText(week) : '–'}
-          tone=""
-          // Gold and Bitcoin points are different sizes, so they are shown apart, never summed.
-          hint={
-            week
-              ? [`${week.calls} calls`, pointsByMarket(scorecard.data?.lines ?? [])]
-                  .filter(Boolean)
-                  .join(' · ')
-              : undefined
-          }
-        />
       </dl>
 
       <MarketPulse now={now} />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
-        <div className="grid min-w-0 grid-cols-1 gap-4">
-          <Card title="Open trades" link={{ to: '/positions', label: 'All trades' }}>
-            {exposureUnknown ? (
-              <p className="text-sm text-slate-400">
-                {trades.isError || trades.data
-                  ? 'Verify positions · data unavailable or out of date'
-                  : 'Loading positions…'}
-              </p>
-            ) : active.length === 0 ? (
-              pending ? (
-                <Link className="text-sm text-amber-300" to="/positions">
-                  Execution pending · verify orders
-                </Link>
-              ) : (
-                <p className="text-sm text-slate-400">
-                  No open trades or orders waiting for entry.
-                </p>
-              )
-            ) : (
-              <ul className="divide-y divide-slate-800/80">
-                {active.map((t, i) => (
-                  <OpenTradeRow
-                    key={t.id}
-                    trade={t}
-                    pnl={pnls[i]}
-                    price={priceOf(t.symbol)}
-                    fresh={
-                      t.status === 'OPEN' ? positionQuote(live, t.symbol, now, t.openedAt) : null
-                    }
-                    tickSize={instruments[t.symbol]?.tickSize}
-                  />
-                ))}
-              </ul>
-            )}
-          </Card>
-          <Card title="AI waiting trades" link={{ to: '/markets', label: 'See on chart' }}>
-            {ready.isPending ? (
-              <p>Loading plans…</p>
-            ) : ready.isError ? (
-              <p role="alert" className="text-amber-300">
-                Waiting plans unavailable
-              </p>
-            ) : now - ready.dataUpdatedAt > 60000 || ready.dataUpdatedAt > now + 1000 ? (
-              <p className="text-amber-300">Waiting plans out of date</p>
-            ) : !ready.data?.length ? (
-              <p className="text-sm text-slate-400">No waiting plans in the latest update.</p>
-            ) : (
-              <OpportunityQueue
-                plans={ready.data}
-                live={live}
-                updatedAt={ready.dataUpdatedAt}
-                instruments={instruments}
-              />
-            )}
-          </Card>
-        </div>
-        <div className="grid min-w-0 grid-cols-1 gap-4">
-          {status.data && <LimitsCard status={status.data} />}
-          <Card title="Latest AI calls" link={{ to: '/autopilot', label: 'All calls' }}>
-            {(scorecard.data?.predictions ?? []).length === 0 ? (
-              <p className="text-sm text-slate-400">No calls in the last 7 days yet.</p>
-            ) : (
-              <ul className="divide-y divide-slate-800/80 text-sm">
-                {scorecard.data!.predictions.slice(0, RECENT_CALLS).map((p) => (
-                  <li
-                    key={p.decisionId}
-                    className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2"
-                  >
-                    <SideBadge sell={p.direction === 'SHORT'} />
-                    <span className="font-medium whitespace-nowrap">
-                      {shortName(p.symbol)} at {p.entry.toLocaleString('en-US')}
+      {plans.length > 0 && (
+        <Card title="AI waiting trades" link={{ to: '/markets', label: 'See on chart' }}>
+          <OpportunityQueue
+            plans={plans}
+            live={live}
+            updatedAt={ready.dataUpdatedAt}
+            instruments={instruments}
+          />
+        </Card>
+      )}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card title="Last trades" link={{ to: '/positions', label: 'All trades' }}>
+          {closed.length === 0 ? (
+            <p className="text-sm text-slate-400">No closed trades yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-800/80 text-sm">
+              {closed.map((t) => (
+                <li
+                  key={t.id}
+                  className={`-mx-2 flex items-center gap-3 rounded px-2 py-2 ${OPENS_CLASS}`}
+                  {...openOnClick(tradePath(t.id))}
+                >
+                  <SideBadge sell={t.direction === 'SHORT'} />
+                  <Link to={tradePath(t.id)} className="font-medium hover:underline">
+                    {assetName(t.symbol)}
+                  </Link>
+                  <RealMoneyBadge venue={t.venue} />
+                  {t.exitReason && (
+                    <span className="hidden truncate text-xs text-slate-400 sm:inline">
+                      {EXIT_REASON_LABELS[t.exitReason]}
                     </span>
-                    <span className="ml-auto flex items-center gap-2">
-                      <span
-                        className={`font-semibold whitespace-nowrap tabular-nums ${pointsTone(p.points)}`}
-                      >
-                        {p.points === null ? '' : signedPoints(p.points)}
-                      </span>
-                      <span className={`rounded px-1.5 py-0.5 text-xs ${RESULT_TONES[p.result]}`}>
-                        {RESULT_LABELS[p.result]}
-                      </span>
-                      <span className="w-13 text-right text-xs whitespace-nowrap text-slate-500">
-                        {formatAge(p.madeAt, now)}
-                      </span>
+                  )}
+                  <span className="ml-auto flex items-center gap-3">
+                    <span
+                      className={`font-semibold whitespace-nowrap tabular-nums ${moneyTone(Number(t.pnl))}`}
+                    >
+                      {t.pnl == null ? '' : formatSignedUsd(Number(t.pnl))}
                     </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-          <Card title="Recently closed" link={{ to: '/positions', label: 'All trades' }}>
-            {closed.length === 0 ? (
-              <p className="text-sm text-slate-400">No closed trades yet.</p>
-            ) : (
-              <ul className="divide-y divide-slate-800/80 text-sm">
-                {closed.map((t) => (
-                  <li key={t.id} className="flex items-center gap-3 py-2">
-                    <SideBadge sell={t.direction === 'SHORT'} />
-                    <span className="font-medium">{assetName(t.symbol)}</span>
-                    {t.exitReason && (
-                      <span className="hidden truncate text-xs text-slate-400 sm:inline">
-                        {EXIT_REASON_LABELS[t.exitReason]}
-                      </span>
-                    )}
-                    <span className="ml-auto flex items-center gap-3">
-                      <span
-                        className={`font-semibold whitespace-nowrap tabular-nums ${moneyTone(Number(t.pnl))}`}
-                      >
-                        {t.pnl == null ? '' : formatSignedUsd(Number(t.pnl))}
-                      </span>
-                      <span className="w-13 text-right text-xs whitespace-nowrap text-slate-500">
-                        {formatAge(t.closedAt, now)}
-                      </span>
+                    <span className="w-13 text-right text-xs whitespace-nowrap text-slate-500">
+                      {formatAge(t.closedAt, now)}
                     </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </div>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <GamePlanCard />
       </div>
-      <GamePlanCard />
     </div>
   )
 }
@@ -357,20 +289,28 @@ function Kpi({
   value,
   hint,
   tone = '',
-  extraTone = '',
+  to,
 }: {
   label: string
   value: string
   hint?: string
   tone?: string
-  /** Colour of the hint, for example green when the points are up. */
-  extraTone?: string
+  /** The page with the trades behind the number. */
+  to?: string
 }) {
   return (
     <div className="metric">
-      <dt className="text-xs text-slate-400">{label}</dt>
+      <dt className="text-xs text-slate-400">
+        {to ? (
+          <Link to={to} className="hover:underline">
+            {label}
+          </Link>
+        ) : (
+          label
+        )}
+      </dt>
       <dd className={`mt-1 text-2xl font-semibold tabular-nums ${tone}`}>{value}</dd>
-      {hint && <dd className={`mt-0.5 text-xs ${extraTone || 'text-slate-500'}`}>{hint}</dd>}
+      {hint && <dd className="mt-0.5 text-xs text-slate-500">{hint}</dd>}
     </div>
   )
 }
@@ -399,154 +339,5 @@ function Card({
       </div>
       {children}
     </section>
-  )
-}
-
-/** An open or waiting trade with its result at the live price. */
-function OpenTradeRow({
-  trade: t,
-  pnl,
-  price,
-  fresh,
-  tickSize,
-}: {
-  trade: Trade
-  pnl: ReturnType<typeof livePnl>
-  price: number | null
-  /** The price when it is new enough to place on the trade's line, else null. */
-  fresh: number | null
-  tickSize?: string
-}) {
-  const fmt = (v: string | number | null) =>
-    formatPriceToTick(v == null ? null : String(v), tickSize)
-  const stop = t.plan?.stopNow ?? t.stopPrice
-  return (
-    <li className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 py-3 text-sm">
-      <span className="col-start-1 self-start pt-px">
-        <SideBadge sell={t.direction === 'SHORT'} />
-      </span>
-      <Link to={`/markets/${t.symbol}`} className="font-medium hover:underline">
-        {assetName(t.symbol)} · {t.filledContracts || t.contracts} contracts
-      </Link>
-      <span className="text-right">
-        {pnl ? (
-          <span className={`font-semibold tabular-nums ${moneyTone(pnl.usd ?? pnl.points)}`}>
-            {pnl.usd != null ? formatSignedUsd(pnl.usd) : ''} ({signedPoints(pnl.points)})
-          </span>
-        ) : (
-          <span className="text-xs text-slate-400">Waiting for entry</span>
-        )}
-      </span>
-      <span className="col-span-2 col-start-2 text-xs text-slate-400 tabular-nums">
-        Entry {fmt(t.entryPrice ?? t.plannedEntry)} · Now {fmt(price)} · Stop {fmt(stop)} · TP{' '}
-        {fmt(finalTarget(t))}
-      </span>
-      <div className="col-span-2 col-start-2">
-        <TradeLadder trade={t} last={fresh} />
-      </div>
-    </li>
-  )
-}
-
-/** Can it trade, and how much of today's limits is used. */
-function LimitsCard({ status }: { status: AutopilotStatus }) {
-  const m = status.meters
-  const loss = lossToday(m.pnlToday)
-  const rows = [
-    {
-      label: 'Loss today',
-      used: loss,
-      limit: m.lossLimit,
-      text: `${formatUsd(loss)} of ${formatUsd(m.lossLimit)}`,
-    },
-    {
-      label: 'Trades today',
-      used: m.tradesToday,
-      limit: m.maxTrades,
-      text: `${m.tradesToday} of ${m.maxTrades}`,
-    },
-    {
-      label: 'Open trades',
-      used: m.openPositions,
-      limit: m.maxOpenPositions,
-      text: `${m.openPositions} of ${m.maxOpenPositions}`,
-    },
-    {
-      label: 'Losses in a row',
-      used: m.lossStreak,
-      limit: m.lossStreakLimit,
-      text: `${m.lossStreak} of ${m.lossStreakLimit}`,
-    },
-  ]
-  return (
-    <Card title="Autopilot" link={{ to: '/autopilot', label: 'Details' }}>
-      <p
-        className={`rounded-lg border px-3 py-2 text-sm font-semibold ${TONE_CLASS[stateTone(status.state)]}`}
-      >
-        {STATE_LABELS[status.state]}
-        <span className="ml-2 font-normal opacity-80">
-          {status.mode === 'EXCHANGE' ? 'Orders go to Delta' : 'Practice only'}
-        </span>
-      </p>
-      <HolidayBanner status={status} />
-      <RecoveryBanner status={status} />
-      <ul className="mt-3 space-y-2.5 text-sm">
-        {rows.map((r) => {
-          const f = meterFraction(r.used, r.limit)
-          const colour = f >= 1 ? 'bg-rose-500' : f >= 0.5 ? 'bg-amber-400' : 'bg-emerald-500'
-          return (
-            <li key={r.label}>
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-400">{r.label}</span>
-                <span className="text-slate-200 tabular-nums">{r.text}</span>
-              </div>
-              <div className="mt-1 h-1.5 rounded-full bg-slate-800" aria-hidden>
-                <div className={`h-1.5 rounded-full ${colour}`} style={{ width: `${f * 100}%` }} />
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-    </Card>
-  )
-}
-
-/** The holiday guard (ADR-0119): why trades are smaller or paused today. Hidden otherwise. */
-function HolidayBanner({ status }: { status: AutopilotStatus }) {
-  const line = holidayLine(status.holiday)
-  if (!line) {
-    return null
-  }
-  return (
-    <p
-      role="status"
-      aria-label="Holiday"
-      className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-100"
-    >
-      {line}
-    </p>
-  )
-}
-
-/**
- * "Recovery mode" (ADR-0110): shown on Home only while the drawdown brake halves the size, so the
- * trader sees at a glance why trades are smaller and when full size comes back.
- */
-function RecoveryBanner({ status }: { status: AutopilotStatus }) {
-  const line = recoveryLine(status.recovery, formatUsd)
-  if (!line?.recovering) {
-    return null
-  }
-  return (
-    <div
-      role="status"
-      aria-label="Recovery mode"
-      className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-100"
-    >
-      <p className="font-semibold">Recovery mode · half size</p>
-      <p className="mt-0.5 text-xs text-amber-200/90">
-        {line.text.replace(/^Recovery mode: the/, 'The')}
-      </p>
-    </div>
   )
 }

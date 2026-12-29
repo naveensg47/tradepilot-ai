@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/http'
 import * as api from '../api/reportsApi'
+import * as venueApi from '../api/venueApi'
 import type {
   ExecutionQualityReport,
   GoLiveReadiness,
@@ -218,11 +219,26 @@ const whatIf: WhatIfReport = {
   ],
 }
 
+/** The app trading on one Delta account. */
+function onAccount(venue: venueApi.Venue): venueApi.VenueInfo {
+  return {
+    venue,
+    testnet: venue === 'TESTNET',
+    testnetKey: true,
+    liveKey: true,
+    liveAllowed: true,
+    openTrades: 0,
+    blocker: null,
+    balance: null,
+  }
+}
+
 describe('ReportsPage', () => {
   beforeEach(() => {
     vi.spyOn(api, 'fetchExecution').mockResolvedValue(execution)
     vi.spyOn(api, 'fetchFunnel').mockResolvedValue(funnel)
     vi.spyOn(api, 'fetchCloseTrace').mockResolvedValue([])
+    vi.spyOn(venueApi, 'fetchVenue').mockResolvedValue(onAccount('TESTNET'))
   })
   afterEach(() => vi.restoreAllMocks())
 
@@ -299,7 +315,7 @@ describe('ReportsPage', () => {
     vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
     renderPage()
 
-    expect(await screen.findByText('40.0%')).toBeTruthy()
+    expect(await screen.findByText('40%')).toBeTruthy()
     expect(screen.getByText('1.67')).toBeTruthy()
     expect(screen.getByText('Healthy')).toBeTruthy()
     expect(screen.getByText('2 losses in a row')).toBeTruthy()
@@ -317,7 +333,7 @@ describe('ReportsPage', () => {
     const sides = await screen.findByRole('region', { name: 'Buys vs sells' })
     expect(within(sides).getByText('Buys')).toBeTruthy()
     expect(within(sides).getByText('Sells')).toBeTruthy()
-    expect(within(sides).getByText('66.7%')).toBeTruthy()
+    expect(within(sides).getByText('67%')).toBeTruthy()
     const kinds = screen.getByRole('region', { name: 'By kind of market' })
     expect(within(kinds).getByText('Trending up')).toBeTruthy()
     expect(within(kinds).getByText('Sideways')).toBeTruthy()
@@ -340,6 +356,25 @@ describe('ReportsPage', () => {
     expect(screen.queryByRole('region', { name: 'By kind of market' })).toBeNull()
   })
 
+  it('starts with the account in use and never asks for both (ADR-0153)', async () => {
+    vi.spyOn(venueApi, 'fetchVenue').mockResolvedValue(onAccount('LIVE'))
+    const fetch = vi.spyOn(api, 'fetchPerformance').mockResolvedValue(report)
+    vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
+    vi.spyOn(api, 'fetchWhatIf').mockResolvedValue(whatIf)
+    renderPage()
+
+    expect(await screen.findByText(/real-money trades never count here/)).toBeTruthy()
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('month', 'LIVE'))
+    await userEvent.click(screen.getByRole('button', { name: 'Testnet' }))
+
+    await waitFor(() => expect(api.fetchFunnel).toHaveBeenLastCalledWith('month', 'TESTNET'))
+    expect(api.fetchExecution).toHaveBeenLastCalledWith('month', 'TESTNET')
+    expect(fetch.mock.calls).toEqual([
+      ['month', 'LIVE'],
+      ['month', 'TESTNET'],
+    ])
+  })
+
   it('switches the period', async () => {
     const fetch = vi.spyOn(api, 'fetchPerformance').mockResolvedValue(report)
     vi.spyOn(api, 'fetchGoLive').mockResolvedValue(notReady)
@@ -348,8 +383,8 @@ describe('ReportsPage', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: 'All time' }))
 
-    expect(fetch).toHaveBeenCalledWith('month')
-    expect(fetch).toHaveBeenCalledWith('all')
+    expect(fetch).toHaveBeenCalledWith('month', 'TESTNET')
+    expect(fetch).toHaveBeenCalledWith('all', 'TESTNET')
   })
 
   it('says paper mode sends no orders and keeps unknown fees unknown (R10)', async () => {

@@ -39,6 +39,8 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -103,6 +105,15 @@ public class TradeManager {
 
   /** Client order id prefix of a closing order. */
   public static final String EXIT_PREFIX = "tmx-";
+
+  /** Client order id prefix of a stop-loss put back on the exchange (ADR-0155). */
+  public static final String STOP_PREFIX = "tps-";
+
+  /** The client order ids above: a prefix, the trade's id and, for a repeated order, the try. */
+  private static final Pattern OWN_ORDER =
+      Pattern.compile(
+          "(?:%s|%s|%s|%s)(\\d+)(?:-\\d+)?"
+              .formatted(PARTIAL_PREFIX, PARTIAL2_PREFIX, EXIT_PREFIX, STOP_PREFIX));
 
   private final ExchangeGateway exchange;
   private final TradeRepository trades;
@@ -232,6 +243,30 @@ public class TradeManager {
   }
 
   /**
+   * The trade a partial exit, closing order or put-back stop was sent for.
+   *
+   * @param clientOrderId an order's client order id, may be {@code null}
+   * @return the trade's id, or empty when the manager did not send the order
+   */
+  public static Optional<Long> tradeOf(String clientOrderId) {
+    return Optional.ofNullable(clientOrderId)
+        .map(OWN_ORDER::matcher)
+        .filter(Matcher::matches)
+        .map(m -> Long.valueOf(m.group(1)));
+  }
+
+  /**
+   * Whether an order took a part of a trade off at target 1 or 2, so the trade went on after it.
+   *
+   * @param clientOrderId an order's client order id, may be {@code null}
+   * @return {@code true} for a partial exit
+   */
+  public static boolean isPartialExit(String clientOrderId) {
+    return tradeOf(clientOrderId).isPresent()
+        && (clientOrderId.startsWith(PARTIAL_PREFIX) || clientOrderId.startsWith(PARTIAL2_PREFIX));
+  }
+
+  /**
    * Notes a closed candle for the trailing stop; returns at once.
    *
    * @param event the candle close
@@ -356,6 +391,86 @@ public class TradeManager {
     });
   }
 
+  /**
+   * Ends the sideways trial's trade on a market, so another trade can start there (ADR-0173): an
+   * open position is closed at market, a waiting entry is cancelled. Any other trade is left alone.
+   * Safe to repeat: a close that is already under way is not sent again; the usual loop retries a
+   * refused one.
+   *
+   * @param userId the account that wants the market
+   * @param symbol the market
+   * @return {@code true} when a trial trade held the market and is now being ended
+   */
+  boolean endTrialTrade(UUID userId, String symbol) {
+    return lock.call(() -> {
+      Optional<ManagedTrade> held =
+          trades.findLive().stream()
+              .filter(t -> t.symbol().equals(symbol) && t.userId().equals(userId))
+              .filter(t -> owner.is(userId) && isTrial(t))
+              .findFirst();
+      if (held.isEmpty()) {
+        return false;
+      }
+      ManagedTrade t = held.get();
+      if (t.status() == TradeStatus.WAITING_FOR_ENTRY && t.exchangeOrderId() != null) {
+        exchange.cancelOrder(t.symbol(), t.exchangeOrderId());
+        trades.appendEvent(
+            t.id(),
+            TradeEventType.CANCELLED,
+            "Entry order cancelled: another trade is ready on this market.",
+            clock.instant());
+        log.info("Trade {} {}: waiting trial entry cancelled to make room", t.id(), symbol);
+        return true;
+      }
+      if (t.status() != TradeStatus.OPEN) {
+        return false;
+      }
+      TradeManagement m = planFor(t);
+      if (m.exitAttempts() >= settings.maxExitAttempts()) {
+        return false;
+      }
+      if (m.stage() != ManagementStage.EXITING && !m.hasPending()) {
+        exit(t, m, ExitReason.MADE_WAY, "Another trade is ready on this market.");
+      }
+      return true;
+    });
+  }
+
+  /** Whether a trade belongs to the sideways trial (ADR-0146). */
+  private boolean isTrial(ManagedTrade t) {
+    return plans
+        .seed(t.decisionId())
+        .filter(s -> s.fixedRulePlan() == ExitPlan.RANGE_TRIAL)
+        .isPresent();
+  }
+
+  /**
+   * Closes a trade whose stop-loss is missing on the exchange while the price is already past it
+   * (ADR-0155): a new stop would trigger at once, so this does what the missing stop would have
+   * done. The caller holds the {@link TradeLock}.
+   *
+   * @param t the open trade
+   * @param why what happened, in plain words
+   * @return {@code false} when closing it was already given up
+   */
+  boolean closeWithoutStop(ManagedTrade t, String why) {
+    TradeManagement m = planFor(t);
+    if (m.exitAttempts() >= settings.maxExitAttempts()) {
+      return false;
+    }
+    exit(t, m, stopReason(m), why);
+    return true;
+  }
+
+  /** Why a trade closes when the price reaches its stop: depends on where the stop was moved. */
+  private static ExitReason stopReason(TradeManagement m) {
+    return switch (m.stage()) {
+      case BREAK_EVEN -> ExitReason.BREAK_EVEN;
+      case TRAILING, SECURED -> ExitReason.TRAILING_STOP;
+      default -> ExitReason.STOP_LOSS;
+    };
+  }
+
   /** Applies the rules to one open trade. */
   void manage(ManagedTrade t) {
     TradeManagement m = planFor(t);
@@ -386,7 +501,9 @@ public class TradeManager {
     if (realMarket.judgedOnRealMarket(t) && exitOnRealMarket(t, m, price)) {
       return;
     }
-    if (weekendPrep != null && prepareForWeekend(t, m, price, now)) {
+    if (weekendPrep != null
+        && m.plan() != ExitPlan.MULTI_DAY
+        && prepareForWeekend(t, m, price, now)) {
       return;
     }
     if (m.plan().fixed()) {
@@ -443,16 +560,10 @@ public class TradeManager {
   private boolean exitOnRealMarket(ManagedTrade t, TradeManagement m, BigDecimal price) {
     Direction dir = t.direction();
     if (price.subtract(m.stopNow()).signum() * dir.sign() <= 0) {
-      ExitReason reason =
-          switch (m.stage()) {
-            case BREAK_EVEN -> ExitReason.BREAK_EVEN;
-            case TRAILING, SECURED -> ExitReason.TRAILING_STOP;
-            default -> ExitReason.STOP_LOSS;
-          };
       exit(
           t,
           m,
-          reason,
+          stopReason(m),
           "The real market reached the stop %s (at %s)."
               .formatted(m.stopNow().toPlainString(), price.toPlainString()));
       return true;
@@ -987,12 +1098,12 @@ public class TradeManager {
     }
   }
 
-  /** Stops trying to close; the stop-loss on the exchange still protects the trade. */
+  /** Stops trying to close; only the stop-loss on the exchange protects the trade from here. */
   private void giveUpExit(ManagedTrade t, TradeManagement m) {
     Instant now = clock.instant();
     plans.save(m.exitAbandoned(now));
     String why =
-        "Could not close the trade on Delta after %d tries; its stop-loss on Delta still protects it."
+        "Could not close the trade on Delta after %d tries. Check it on Delta: its stop-loss there is what protects it now."
             .formatted(m.exitAttempts());
     trades.appendEvent(t.id(), TradeEventType.EXIT_SENT, why, now);
     log.error("Trade {} {}: {}", t.id(), t.symbol(), why);
@@ -1059,7 +1170,10 @@ public class TradeManager {
     BigDecimal target1 = seed.target1For(t.plannedEntry());
     BigDecimal target2 = beyond(t.direction(), seed.target2For(t.plannedEntry()), target1);
     int timeStopBars = settings.timeStopBars();
-    if (seed.fromStrategy()) {
+    if (seed.fixedRulePlan() != null) {
+      plan = seed.fixedRulePlan();
+      target2 = null; // One target; the trade exits the way the rule was tested (ADR-0130).
+    } else if (seed.fromStrategy()) {
       if (settings.timeStopsOn()) {
         timeStopBars = seed.timeStopBars();
       }
@@ -1089,9 +1203,7 @@ public class TradeManager {
             0,
             null,
             null,
-            settings.timeStopsOn()
-                ? opened.plus(seed.timeframe().duration().multipliedBy(timeStopBars))
-                : null,
+            timeStopAt(plan, opened, seed.timeframe().duration().multipliedBy(timeStopBars)),
             null,
             null,
             null,
@@ -1113,13 +1225,25 @@ public class TradeManager {
     return m;
   }
 
+  /** When a trade's time is up, or {@code null} when only its stop and targets end it. */
+  private Instant timeStopAt(ExitPlan plan, Instant opened, Duration usual) {
+    return switch (plan) {
+      case RANGE_TRIAL, NEWS_FIRST_MOVE -> opened.plus(plan.ownLimit());
+      case MULTI_DAY -> null;
+      default -> settings.timeStopsOn() ? opened.plus(usual) : null;
+    };
+  }
+
   /**
    * Whether a trade's time limit has passed. Off by default (ADR-0116): a trade is never closed
-   * only because time went by; its stop and targets decide. A trade opened while time stops were on
-   * keeps its stored time but is not closed by it while they are off.
+   * only because time went by; its stop and targets decide. Only the sideways trial (ADR-0146) and
+   * news trades (ADR-0168) always keep their limit. A trade opened while time stops were on keeps
+   * its stored time but is not closed by it while they are off.
    */
   private boolean timeStopReached(TradeManagement m, Instant now) {
-    return settings.timeStopsOn() && m.timeStopAt() != null && !now.isBefore(m.timeStopAt());
+    return (settings.timeStopsOn() || m.plan().ownLimit() != null)
+        && m.timeStopAt() != null
+        && !now.isBefore(m.timeStopAt());
   }
 
   /** A reduce-only market order that takes contracts off the trade's position. */

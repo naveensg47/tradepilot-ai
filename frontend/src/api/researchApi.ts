@@ -4,8 +4,11 @@ import type {
   SearchRequest,
   StrategyHealth,
   StrategyHealthOverview,
+  StrategyLive,
+  StrategyRecord,
   StrategySearch,
 } from './researchTypes'
+import { venueParam, type Venue } from './venueApi'
 
 const SEARCHES_API = '/api/v1/strategy-searches'
 const ADOPTED_API = '/api/v1/adopted-strategies'
@@ -38,6 +41,20 @@ export function fetchSearch(id: number): Promise<StrategySearch> {
 /** Strategies in use, one per instrument and style at most. */
 export function fetchAdopted(): Promise<AdoptedStrategy[]> {
   return getAuthJson<AdoptedStrategy[]>(ADOPTED_API)
+}
+
+/** What each strategy in use did live: newest check and real trades (ADR-0136). */
+export function fetchStrategyLive(): Promise<StrategyLive[]> {
+  return getAuthJson<StrategyLive[]>(`${ADOPTED_API}/live`)
+}
+
+/**
+ * How often each strategy won in our own closed trades, the AI's own ideas included.
+ *
+ * @param venue which Delta account; the one in use when left out
+ */
+export function fetchStrategyRecords(venue?: Venue): Promise<StrategyRecord[]> {
+  return getAuthJson<StrategyRecord[]>(`/api/v1/strategy-records${venueParam(venue, '?')}`)
 }
 
 /**
@@ -76,6 +93,15 @@ export function adoptPlaybook(searchId: number, playbookId: string): Promise<Ado
  */
 export function retireStrategy(id: number): Promise<void> {
   return requestJson<void>(`${ADOPTED_API}/${id}`, { method: 'DELETE', auth: true })
+}
+
+/**
+ * Ends the trial of a new strategy early, so it trades from its next signal (ADR-0148).
+ *
+ * @param id adoption id; for a playbook part, the whole playbook starts
+ */
+export function startStrategyNow(id: number): Promise<void> {
+  return requestJson<void>(`${ADOPTED_API}/live/${id}/start`, { method: 'POST', auth: true })
 }
 
 /** Newest health check of each adopted strategy and what the checks did (ADR-0067). */

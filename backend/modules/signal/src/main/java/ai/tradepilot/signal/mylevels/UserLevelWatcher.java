@@ -1,8 +1,6 @@
 package ai.tradepilot.signal.mylevels;
 
-import ai.tradepilot.common.domain.Ticker;
-import ai.tradepilot.marketdata.live.TickerUpdatedEvent;
-import java.math.BigDecimal;
+import ai.tradepilot.marketdata.live.RealMarketPriceEvent;
 import java.time.Clock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,9 +10,12 @@ import org.springframework.stereotype.Component;
 
 /**
  * Watches every live price for the trader's chart levels (ADR-0111) and publishes {@link
- * UserLevelReachedEvent} when one is reached. Uses the same price as the ready-trade watcher (mark
- * price, else last trade) and only looks at the in-memory book, so the feed is never held up; the
- * alert and the database write happen on other threads.
+ * UserLevelReachedEvent} when one is reached. It only looks at the in-memory book, so the feed is
+ * never held up; the alert and the database write happen on other threads.
+ *
+ * <p>Uses the same price as the ready-trade watcher: the real market's (ADR-0113). The trader draws
+ * levels on the real market's chart and the AI reads the distance to them next to real-market
+ * candles, so the testnet's own price would be several points off for both.
  */
 @Component
 public class UserLevelWatcher {
@@ -42,19 +43,17 @@ public class UserLevelWatcher {
    * @param event the price update
    */
   @EventListener
-  public void onTicker(TickerUpdatedEvent event) {
-    Ticker t = event.ticker();
-    BigDecimal price = t.markPrice() != null ? t.markPrice() : t.lastPrice();
-    if (t.symbol() == null || price == null) {
+  public void onPrice(RealMarketPriceEvent event) {
+    if (event.symbol() == null || event.price() == null) {
       return;
     }
     for (UserLevelReachedEvent reached :
-        book.onPrice(t.symbol(), price.doubleValue(), clock.instant())) {
+        book.onPrice(event.symbol(), event.price().doubleValue(), clock.instant())) {
       log.info(
           "Your level {} {} reached at {} ({})",
           reached.level().symbol(),
           reached.level().price().toPlainString(),
-          price.toPlainString(),
+          event.price().toPlainString(),
           reached.fromBelow() ? "from below" : "from above");
       events.publishEvent(reached);
     }

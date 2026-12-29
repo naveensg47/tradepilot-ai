@@ -15,6 +15,9 @@ tradepilot:
   trading:
     # Reconciliation never runs on its own in tests; tests drive it directly.
     reconcile-initial-delay: 1h
+  keep-awake:
+    # Tests never hold the developer's Mac awake.
+    enabled: false
   alerts:
     # Tests never send Telegram messages; the poller and outage watcher are driven directly.
     enabled: false

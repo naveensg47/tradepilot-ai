@@ -7,12 +7,18 @@ import type { ReadyTrade } from '../api/insightsTypes'
 import type { InstrumentInfo } from '../api/types'
 import type { LivePrices } from '../hooks/useLivePrices'
 import { useNow } from '../hooks/useNow'
+import { OPENS_CLASS, useOpenOnClick } from '../hooks/useOpenOnClick'
 import { assetName } from '../lib/decisions'
 import { formatAge, formatTimeLeft, formatPriceToTick } from '../lib/format'
 import { observePlan } from '../lib/planObservation'
 import { PlanDetails, PlanSnapshot } from './PlanWatch'
 import { SideBadge } from './SideBadge'
+import { StrategyLine } from './StrategyLine'
 
+/**
+ * The AI's waiting trades. A click on one opens its chart, where its lines are drawn: it has no page of
+ * its own before an order is sent (ADR-0171).
+ */
 export function OpportunityQueue({
   plans,
   live,
@@ -25,6 +31,7 @@ export function OpportunityQueue({
   instruments: Readonly<Record<string, InstrumentInfo>>
 }) {
   const now = useNow()
+  const openOnClick = useOpenOnClick()
   const [compact, setCompact] = useState(false)
   const [selected, setSelected] = useState<number | null>(null)
   const [order, setOrder] = useState('original')
@@ -115,7 +122,11 @@ export function OpportunityQueue({
       )}
       <ul aria-label="Waiting plans" className="@container mt-3 divide-y divide-slate-800">
         {rows.map(({ trade: r, observation, math, preparation }) => (
-          <li key={r.id} className="py-3 text-sm">
+          <li
+            key={r.id}
+            className={`-mx-2 rounded px-2 py-3 text-sm ${OPENS_CLASS}`}
+            {...openOnClick(`/markets/${r.symbol}`)}
+          >
             <div className="flex flex-wrap items-center gap-2">
               <SideBadge sell={r.direction === 'SHORT'} />
               <Link className="font-semibold hover:underline" to={`/markets/${r.symbol}`}>
@@ -125,6 +136,7 @@ export function OpportunityQueue({
                 Confidence {r.conviction}/5
               </span>
             </div>
+            <StrategyLine strategy={r.strategy} small className="mt-1" />
             {order === 'prepare' && (
               <div className="my-2 rounded-lg bg-slate-950 p-3 text-xs tabular-nums">
                 {preparation ? (

@@ -1,6 +1,7 @@
 import type { WhyNoTrades } from '../api/autopilotTypes'
-import type { DecisionSummary } from '../api/insightsTypes'
+import type { DecisionSummary, MarketClosure } from '../api/insightsTypes'
 import { assetName } from './decisions'
+import { closureLines } from './quietMarkets'
 
 /** Short plain label of each candle-close result (SkipReason, or SIGNAL). */
 export const RESULT_LABELS: Readonly<Record<string, string>> = {
@@ -22,6 +23,9 @@ export const RESULT_LABELS: Readonly<Record<string, string>> = {
   PLAYBOOK_STANDS_ASIDE: 'Playbook has nothing for this market (AI not asked)',
   ORDER_FLOW_AGAINST: 'The other side was in control of trading',
   LATE_CLOSE: 'Candle came in late, prices too old to read',
+  REASON_GONE: 'Waiting trade skipped: its reason was gone when the price came',
+  MARKET_TAKEN: 'Your strategy signalled while another trade was running',
+  ON_TRIAL: 'Your new strategy is on trial (practice only)',
 }
 
 /** Short plain label of each discipline veto (VetoCode), plus ALLOWED. */
@@ -75,10 +79,18 @@ export function firstBlocker(view: WhyNoTrades): string | null {
     .filter((o) => o.result === 'SIGNAL')
     .reduce((n, o) => n + o.count, 0)
   if (signals > 0 && allowed === 0) {
-    const top = Object.entries(view.checks).sort((a, b) => b[1] - a[1])[0]
-    return top
-      ? `Trade ideas were found but the safety checks stopped them: ${CHECK_LABELS[top[0]] ?? top[0]}.`
-      : null
+    const most = Math.max(0, ...Object.values(view.checks))
+    const top = Object.entries(view.checks).filter(([, count]) => count === most)
+    if (top.length === 0) {
+      return null
+    }
+    const found = signals === 1 ? '1 trade idea was found' : `${signals} trade ideas were found`
+    const why = top.map(([code]) => CHECK_LABELS[code] ?? code).join('; ')
+    const hint =
+      view.checks.LOW_SCORE === most
+        ? ' Your minimum signal score is under Settings › Discipline.'
+        : ''
+    return `${found}, but the safety checks stopped ${signals === 1 ? 'it' : 'them'}: ${why}.${hint}`
   }
   if (allowed > 0 && view.tradingMode === 'PAPER') {
     return 'Trades passed every check but went to practice mode. Choose "Delta testnet" under Where trades go to send real testnet orders.'
@@ -108,21 +120,26 @@ export function headline(view: WhyNoTrades, symbol: string): string {
 }
 
 /** Skip reasons that describe the market right now rather than one candle's chart. */
-const NOW_REASONS: ReadonlySet<string> = new Set([
-  'MARKET_QUIET',
-  'MARKET_CLOSED',
-  'BIG_PICTURE_DISAGREES',
-])
+const NOW_REASONS: ReadonlySet<string> = new Set(['MARKET_QUIET', 'BIG_PICTURE_DISAGREES'])
 
 /**
- * What holds a market back right now, from its newest decision, or null when nothing does
+ * What holds a market back right now: it is closed, or its newest decision says so, or null when nothing does
  * (ADR-0033). For example "Market is quiet right now (outside London and New York hours). Scalps
  * wait for busy hours; London opens in 5 h".
  *
  * @param decisions recent decisions, newest first
  * @param symbol instrument symbol
+ * @param closures the markets closed now
  */
-export function rightNow(decisions: readonly DecisionSummary[], symbol: string): string | null {
+export function rightNow(
+  decisions: readonly DecisionSummary[],
+  symbol: string,
+  closures: readonly MarketClosure[] = [],
+): string | null {
+  const closed = closures.filter((c) => c.symbol === symbol)
+  if (closed.length > 0) {
+    return closureLines(closed)[0]
+  }
   const latest = decisions.find((d) => d.symbol === symbol)
   if (!latest?.skipReason || !NOW_REASONS.has(latest.skipReason)) {
     return null

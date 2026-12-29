@@ -2,6 +2,7 @@ package ai.tradepilot.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.journal.execution.ExecutionSource;
 import ai.tradepilot.journal.performance.PerformanceSource;
 import java.time.Instant;
@@ -52,9 +53,11 @@ class ModeAwareReportsIT {
     // Sent and filled before the period: not linked.
     trade(user, 9803, NOW.minus(3, ChronoUnit.DAYS), NOW.minus(2, ChronoUnit.DAYS));
 
-    assertThat(execution.filledFromEarlier(user, since)).isEqualTo(1);
-    assertThat(execution.trades(user, since)).extracting(t -> t.id()).hasSize(1);
-    assertThat(execution.filledFromEarlier(user, null)).isZero();
+    assertThat(execution.filledFromEarlier(user, ExchangeVenue.TESTNET, since)).isEqualTo(1);
+    assertThat(execution.trades(user, ExchangeVenue.TESTNET, since))
+        .extracting(t -> t.id())
+        .hasSize(1);
+    assertThat(execution.filledFromEarlier(user, ExchangeVenue.TESTNET, null)).isZero();
   }
 
   /** A user row. */

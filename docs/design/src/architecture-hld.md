@@ -2,7 +2,7 @@
 title: "TradePilot AI"
 subtitle: "Architecture and High-Level Design (HLD)"
 author: "Naveen (owner) · prepared with Claude"
-date: "Version 1.1 · 7 December 2026"
+date: "Version 1.3 · 27 December 2026"
 ---
 
 # Document control
@@ -10,13 +10,15 @@ date: "Version 1.1 · 7 December 2026"
 | Field | Value |
 |---|---|
 | Document | Architecture and High-Level Design (HLD) |
-| Version | 1.2 (Phases 0 to 2 built, Phase 3a backtest built; roadmap re-sequenced for autonomous trading, ADR-0014, ADR-0015 and ADR-0020) |
+| Version | 1.3 (as built on 27 December 2026, up to ADR-0160 and migration V80) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Technical Design (low-level design): `TradePilot-Technical-Design.docx`; UI sitemap and wireframes: `TradePilot-UI-Sitemap-Wireframes.docx`; Business Requirements (BRD) and original Technical Design Document (TDD) v1.0 in the project workspace; decisions in `docs/adr/` |
 | Diagram sources | `docs/design/diagrams/*.mmd` (Mermaid). Regenerate with `docs/design/tools/build-docs.sh` |
 
 **How to read this document.** The HLD answers *what the system is made of and how the parts work together*. It stays above class level. The Technical Design document answers *how each part is built* (classes, configuration, protocols, tests). Every diagram is drawn from a text source in the repository, so diagrams change in the same pull request as the code they describe.
+
+**Where to start.** "The autopilot today" describes what runs now. The sections after it keep the design of each phase as it was built; where the two differ, "The autopilot today" is right.
 
 **Legend used in all diagrams.** Dark blue boxes are built. Dashed grey boxes are planned for a later phase. Orange marks the shared core (`common`).
 
@@ -78,7 +80,7 @@ The context view shows TradePilot AI as one box and everything it talks to. User
 | Delta Exchange India | Market data and order execution | REST `/v2` (HMAC-SHA256 signed for private calls) and WebSocket full ticker + best bid/ask + trades channels (names with fallbacks), merged into one ticker (ADR-0021) | Phase 0 (REST), Phase 1 (WebSocket), Phase 2 (fast channels) |
 | Delta Exchange India (derivatives data) | Funding rate and open interest as market context | Part of the `v2/ticker` payload and REST tickers already used | Phase 2 |
 | Claude API | Judge the setup (direction, conviction, invalidation) and explain it, including for open trades | HTTPS, JSON output validated against a schema | Phase 2 |
-| News, sentiment and calendar feeds | Headlines from public RSS feeds (CoinDesk, Cointelegraph, Google News for gold), the alternative.me crypto Fear and Greed Index, high-impact US events from financecalendar.com | HTTPS polled on a schedule, kept in memory (ADR-0028) | Built in 3b |
+| News, sentiment and calendar feeds | Headlines from public RSS feeds (CoinDesk, Cointelegraph, Google News for gold), the alternative.me crypto Fear and Greed Index, this week's US news from Forex Factory, or financecalendar.com with a key | HTTPS polled on a schedule, kept in memory (ADR-0028) | Built in 3b |
 | Economic calendar | High-impact events (CPI, FOMC, jobs data) for trading blackouts | Phase 2: events entered by the owner; Phase 3: automatic feed behind an `EventCalendar` port | Phase 2 manual, Phase 3 feed |
 | Telegram Bot API | Trade and lockout alerts, kill switch command, optional approve/reject buttons | HTTPS Bot API | Phase 4 |
 | Zerodha Kite | Indian equities and F&O (future) | Another adapter behind the same port | Later |
@@ -123,7 +125,7 @@ Modules publish domain events such as `CandleClosedEvent`, `TickerUpdatedEvent` 
 | `context` | Market context for each decision: funding rate and open interest (Phase 2), news, sentiment and the economic calendar behind swappable ports (Phase 3) | Funding and OI built (2a); news, Fear and Greed and the calendar feed built (3b) |
 | `analysis` | Indicators (ta4j), market regime classifier, market snapshot plus context, Claude call, output validation; also re-judges open trades at each candle close; regime playbooks (Phase 3) | Built (2a); trade re-judging by opposite signal in 2c (ADR-0026), playbooks 3 |
 | `signal` | Entry, stop-loss and targets by code, reward-to-risk filter, confidence, signal creation; stores skipped setups with the reason | Built (2a) |
-| `tracker` | Follows each signal as a paper trade on live prices (entry window, targets, stop, time stop), results in R, candle replay after downtime (ADR-0019) | Built (2a) |
+| `tracker` | Follows each signal as a paper trade on real-market prices (entry window, targets, stop, time stop), results in R, 1-minute candle replay after any gap (ADR-0019, ADR-0170) | Built (2a) |
 | `risk` | Discipline layer (daily loss lockout, trade caps, cooldown, no size-up after a loss, event blackout, delayed loosening), pre-trade checks, position sizing, kill switch; tilt detector for manual trades (Phase 4) | Position sizing built (2a); rest 2b |
 | `execution` | Autopilot: fan-out by trading mode, bracket orders, idempotent client order ids; trade manager (partial exit, break-even, ATR trailing stop, time stop, early exit); optional approvals | Bracket orders, trading modes and audit log built in 2c (ADR-0024); trade manager built in 2c (ADR-0026); approvals Phase 4 |
 | `reconciliation` | Syncs orders and positions with the exchange at startup and every 20 seconds (fills, expiries, exits with fees); a mismatch pauses the account | Built in 2c (ADR-0024) |
@@ -149,6 +151,38 @@ At startup the backend seeds prices over REST, then opens one WebSocket to Delta
 
 ![Live price flow](../diagrams/05-live-price-sequence.png){width=100%}
 
+## The autopilot today (December 2026)
+
+This section is the short, current picture. It replaces older details below, which are kept to show how the design grew.
+
+![Where trades come from and what every trade passes](../diagrams/17-trade-sources.png){width=100%}
+
+**Where trades come from.** Every source sends the same kind of signal, so every trade passes the same safety checks. The first trade to reach the account holds the market until it closes, because Delta adds all orders of one market into one position.
+
+| Source | When it acts | Is the AI asked? | How the trade ends |
+|---|---|---|---|
+| Adopted strategies: one scalp, one intraday and one swing place per market (ADR-0136) | At each close of the strategy's own candle size | Not on the testnet (ADR-0143). With real money the AI must agree | As tested: fixed stop and target, the strategy's own time limit |
+| New strategies on trial (ADR-0148) | Same, for the first 3 days in a place | No | No order is sent; its trades are worked out from real prices. It keeps practising while those lost 2R or more |
+| Multi-day trend trades (ADR-0130, ADR-0145) | An hourly close beyond the 5-day high or low, on the side of the 50-day average | No, testnet only | Stop 1 average day range away, target twice as far, nothing else |
+| Sideways trial (ADR-0146) | A 15-minute close at the edge of a 4-day range in a quiet market | No, testnet only, always one contract | Stop, target, 24 hours, or when another trade is ready on its market (ADR-0173). Switches itself off after losing 3R |
+| Trade the news (ADR-0168) | 5 seconds after a Fed, CPI or jobs release, when gold moved 0.1% or more | No, testnet only, at most 1% risk, off until switched on | Stop and target 0.8% away, or 2 hours. Switches itself off after losing 3R |
+| The AI's own plans and waiting trades (ADR-0037, ADR-0039, ADR-0061, ADR-0114) | On a schedule, at market opens and at big news; four times less often on a market with a strategy in use (ADR-0144) | It writes the plan; code checks it. A quick second look comes right before a waiting trade is entered (ADR-0134) | Parts are taken at targets 1 and 2, then the stop follows the price |
+| One second try after a stop hunt (ADR-0060) | When the price comes back after a wick took the stop | No | Like the trade before it |
+
+**What every trade passes.** One entry at a time per account; one live trade per account and market, enforced by the database (ADR-0075); the discipline layer; weekend and holiday pauses (ADR-0048, ADR-0119); then the size. The size starts at the risk per trade and can only shrink: weaker setups, a market that lost lately (ADR-0138), Sleep mode, Recovery mode and thin holidays (ADR-0110, ADR-0127), Bitcoin and gold moving together (ADR-0062). After a loss the next trade may not risk more than the lost one; a trend trade is held to the last trend trade only (ADR-0149). The approval is checked once more right before the order is sent (ADR-0077).
+
+**How a trade is protected.** The entry goes to Delta with its stop-loss and take-profit attached. On the testnet, prices can drift away from the real market, so the app watches the real price and closes the trade at the planned stop or target itself; the orders on Delta sit slightly further out and act as a backstop if the app stops (ADR-0113). Stops only ever tighten. Every 20 seconds the app compares its trades with Delta and pauses new trades on any difference.
+
+**No closing because of time (ADR-0116).** The exceptions are an adopted strategy's own tested time limit, the 24 hours of the sideways trial, and losing or flat gold trades in the last hour before the weekend (ADR-0120).
+
+**Phone.** Telegram tells the trader about trades, stops and problems, and gives a heads-up when the price comes near a waiting trade (ADR-0050, ADR-0152). It also says when a new strategy's trial ends or goes on (ADR-0157).
+
+**Finding strategies.** A found strategy "passed every check" only when its result is better than the best of all tried combinations would reach by luck (ADR-0150).
+
+**Learning.** After every closed trade the AI writes a short review whose lessons go into later reads (ADR-0135). "Test the AI" measures its forecasts on past markets against chance (ADR-0137, ADR-0140 to ADR-0142). Neither blocks a trade.
+
+**Testnet and real money.** One stored choice decides which Delta account is used (ADR-0109). Results are never added up over both: reports, trades and strategy records show one account at a time (ADR-0153). The multi-day trades, the sideways trial and trading without the AI's yes only run on the testnet.
+
 ## Autopilot decision pipeline (Phase 2)
 
 One analysis runs per instrument per candle close and is shared by every account. It first labels the market regime; a chaotic market is skipped without an AI call, so AI cost stays flat as users grow. A valid setup becomes a signal with code-computed levels. Each account then handles the signal according to its trading mode; in `AUTOPILOT` the discipline layer and the pre-trade risk checks run with the live price, and only then is a bracket order placed. Every branch, including "no setup", "R:R too low" and every veto, is written to the database with its reason, so any outcome can be explained on the AI Insights and Autopilot pages.
@@ -172,7 +206,7 @@ The discipline layer is a small state machine per account, evaluated before ever
 | Maximum open positions | 2 (one per instrument) | New entries wait |
 | Cooldown after consecutive losses | 2 losses, then 60 minutes | No new trades until the cooldown ends |
 | No size increase after a loss | Next trade risk ≤ previous trade risk until a winning day | Size is capped, never raised |
-| Risk per trade | 0.5% of equity (hard cap 1%) | Size is computed from the stop distance |
+| Risk per trade | 3% of equity; the trader may set up to 50% (ADR-0038) | Size is computed from the stop distance |
 | Leverage cap | 5x | Size is reduced to fit |
 | Event blackout | 30 minutes before to 30 minutes after a high-impact event | No new entries in the window |
 | Minimum checklist score | 60 of 100 (ADR-0020) | The signal is skipped with its score line |
@@ -214,7 +248,7 @@ Every decision with a plan gets a checklist that any trader can read at a glance
 | Volume | Signal candle volume ≥ its 20-candle average | 10 |
 | Momentum room | Long: RSI(14) < 70; short: RSI(14) > 30 | 10 |
 | Funding | Our side is not crowded (\|funding\| < 0.03% per 8 h, or funding pays our side) | 10 |
-| Open interest | OI rose over the last 4 candles with price moving our way | 10 |
+| Open interest | OI on the real market rose over 6 hours with price moving our way over the last 4 candles; n/a when the change is zero or unknown (ADR-0169) | 10 |
 | Event clear | No high-impact event within 2 hours | 10 |
 | News | Sentiment not against the trade (stays n/a: from 3b the AI weighs the news inside its verdict, ADR-0028) | 10 |
 
@@ -345,10 +379,11 @@ The roadmap was re-sequenced on 7 December 2026 for autonomous trading (ADR-0014
 | 5: Journal, reports and go-live gate | Trade journal with notes, P&L, performance scorecard (expectancy, win rate, profit factor, maximum drawdown, discipline record), go-live readiness check; **shadow mode** (AI's simulated twin compared with the user's own trades). UI: Portfolio / Reports with a You vs AI tab. | Performance report and go-live readiness check built (ADR-0055); trade journal notes built (ADR-0056); the rest planned |
 | 6: Deploy and go live | AWS ap-south-1 (EC2, RDS, Secrets Manager/KMS, static IP), monitoring and alerting, paper autopilot around the clock, then live trading at reduced size once the gate passes. | Planned |
 | Later | Zerodha adapter, more instruments and indexes, visual strategy builder, splitting services if load demands. | Later |
-| End of development (agreed 2026-12-14) | Stop-hunt-proof stops (buffer beyond swings and round numbers by wick size, one re-entry after a wick stop-out); BTC and gold treated as one bet when the same driver (for example the dollar) moves both, with a shared risk cap; "Ask the AI" box on the chart (free-text question answered from the live read, zones drawn). | Stop-hunt-proof stops and one re-entry built (ADR-0060); shared BTC and gold risk cap built (ADR-0062); "Ask the AI" parked until the end |
+| End of development (agreed 2026-12-14) | Stop-hunt-proof stops (buffer beyond swings and round numbers by wick size, one re-entry after a wick stop-out); BTC and gold treated as one bet when the same driver (for example the dollar) moves both, with a shared risk cap; "Ask the AI" box on the chart (free-text question answered from the live read, zones drawn). | Stop-hunt-proof stops and one re-entry built (ADR-0060); shared BTC and gold risk cap built (ADR-0062); "Ask the AI" built (ADR-0125) |
 | Opportunity pipeline (agreed 2026-12-14, ADR-0063) | A measure: execution quality, opportunity funnel, replay of stored trade maps on real-market 1m candles. B execution reliability. C 1m event detection and one opportunity ledger. D shadow sources promoted by evidence. E missed-entry re-arm on retest. F calibration. Each later phase needs its own ADR and agreement. | A in progress (reports only, no trading change); B-F proposed |
 | Daily ideas of 2026-12-15 (approved by Naveen) | Size by setup quality (A+ full risk, weaker half); chart picture with Telegram trade alerts (entry, stop, TP1-3, exit, the AI's reason); replay any past day on the chart at 10x with plans, triggers, entries and exits. | Built (ADR-0064, ADR-0065, ADR-0066) |
 | Daily ideas of 2026-12-16 (approved by Naveen) | Opening-bell setup (15-minute opening range at the London and New York opens; a breakout or fake-out makes the AI read at once); protect a good day (half size, or stop, once the day is up 2%); trail the stop under each new 5-minute swing point after target 1. | Built (ADR-0074, ADR-0072, ADR-0073) |
+| Built from 18 to 27 December | Testnet or real account switch; Recovery mode; chart levels drawn by the trader; the AI picks the trade type; level calls; Ask the AI; holiday guard and weekend preparation; trading moods; second look; trade reviews; three strategy places per market; multi-day trend trades; sideways trial; trial for new strategies. | Built (ADR-0109 to ADR-0153) |
 | Daily ideas of 2026-12-17 (approved by Naveen) | After-the-news setup (once the first 5-minute spike after big news settles, the AI reads at once for the follow-through or the reversal); buyers vs sellers meter from the real market's trades (no entry while the other side is in control); morning game plan before the London open (lean, key prices, news times and opens) on Home and Telegram. | Built (ADR-0078, ADR-0079, ADR-0080) |
 
 ## Go-live gate
@@ -401,6 +436,128 @@ Going live starts at a quarter of the normal risk per trade for the first two we
 | 0030 | Strategy lab: two years of real-market public candles, a code-only search chosen on older months and judged on unseen months, adopt per instrument and style |
 | 0031 | The autopilot trades an adopted strategy as tested: shared entry rules, fixed stop and target, AI still confirms, break-even and time limit |
 | 0032 | Regime playbooks: strategies searched per kind of market, combined and judged as one account; the live regime picks the part or stands aside |
+| 0022 | Real-time prices: merge Delta `l1_orderbook` and `all_trades` onto `v2/ticker`; trading reacts to the in-process event, the UI stream conflates |
+| 0033 | Entry filters for scalps: only with the 1h and 4h trend ("Big picture"), only in London and New York hours, decided by code before the AI; the open trade drawn live on the chart |
+| 0034 | Analyse real-market candles (chart a trader sees), keep orders on the testnet moved to its live price with the same point distances |
+| 0035 | Price action reader: structure, key levels, candle shapes |
+| 0036 | Prediction scorecard: every call (direction, entry, stop, TP1-3) against what happened, win rate and points per instrument, from the signal tracker |
+| 0037 | The AI reads the market itself every 15 minutes when code finds no setup and plans its own stop and TP1-TP3 |
+| 0038 | Default risk per trade 3%; every limit the trader sets may go up to 50 (risk, daily loss, leverage, trades) |
+| 0039 | Top-down 4h/1h/15m/5m read: up to two ready trades per read, entered by code the moment the live price reaches the trigger |
+| 0040 | Trading-terminal chart (zoomed-in 15m, O/H/L/C legend, key levels, AI waiting trades with hover notes, remembered timeframe) and a scannable Autopilot page |
+| 0041 | Smarter exits: at target 2 bank a second part, lock the stop at target 1 or better, then trail 1 ATR toward target 3 |
+| 0042 | Home dashboard (today, open trades at live prices, balance, AI win rate, limits, waiting trades, calls), menu ordered by use with icons, one signed-dollar format |
+| 0043 | Nightly review at 06:30: the AI writes yesterday's lessons (fed into every read) and a morning report |
+| 0044 | Every plan's TP1 is at least twice the round-trip costs (gold 6 points) |
+| 0045 | Stronger model (claude-fable-5-2, high effort) only at key moments |
+| 0046 | Thumbs up or down plus a note on any AI read: fed into the next reads on that instrument and into the nightly review |
+| 0047 | Live market inputs at every read: order book liquidity and walls, dollar index, US 10-year yield, crude, high-impact news alerts with forecasts (free sources, fail soft) |
+| 0048 | Weekend pause for every instrument (Friday 17:00 to Sunday 18:00 New York), on by default, switch in Settings |
+| 0049 | Modern Autopilot page (status hero, ring gauges, one card look) and "how this call played out" chart instead of a static one |
+| 0050 | Telegram alerts (free Bot API) for trades, targets, closes, ready trades, morning report, safety stops and outages |
+| 0051 | Panic from the phone: Telegram /status and /panic (60-second one-time confirm button, only the trader's private chat), and a phone Panic page with a 2-second hold, both using the same kill switch |
+| 0052 | Sleep mode: a schedule or "away until" applies safer limits (half risk, one trade, score +15, longer break), cannot be ended early, and only unusual alerts go out, with one wake-up summary |
+| 0053 | More trades from the same reads: breakout ready trades no longer dropped, balance read retried, orders sized to free margin, 2.5 s lag limit, unfilled entries not counted, Bitcoin read hourly, budget kept for the market opens |
+| 0054 | Two-step sign-in: password then a six-digit authenticator app code (TOTP), secret AES-GCM encrypted with TRADEPILOT_2FA_KEY (now TRADEPILOT_ENCRYPTION_KEY), each code once, 10 one-time recovery codes |
+| 0055 | Performance report (win rate, expectancy, profit factor, drawdown, streaks, per instrument, discipline record) and a go-live readiness check computed by code from the testnet trades |
+| 0056 | Trade journal: a note and tags on any trade (trade_note, V32), read by the nightly review so the trader's observations become lessons for the AI |
+| 0057 | Delta key in Settings: saved AES-GCM encrypted (exchange_api_key, V33) with TRADEPILOT_ENCRYPTION_KEY (was TRADEPILOT_2FA_KEY), checked with Delta on save and rolled back if refused, used without a restart, .env as fallback |
+| 0058 | Weekly "what if" report: the AI's finished calls replayed in R under other rules (traded or not, conviction, instrument, side, session, exit at Target 1 or 2), findings only with 8+ calls a side |
+| 0059 | Prompt caching: the AI's fixed instructions are cached for an hour on the usual model (reads cost 5% of input), cache tokens counted in the $5 budget as input-token equivalents |
+| 0060 | Stop-hunt-proof stops: the AI's stop moves past nearby swings and round numbers by a buffer from the market's wicks (only if the trade still passes every check), and one re-entry after a wick stop-out (ready_trade.re_entry_of_trade, V34) behind the discipline layer |
+| 0061 | Trade map: the AI plans up to four ready trades at levels that persist across reads (cancel by number), code enters at the trigger and never chases |
+| 0062 | Shared risk cap: open trades on markets whose hourly moves correlate 0.5+ and point the same way are one bet, risking together at most 1.5x the per-trade risk |
+| 0063 | Opportunity pipeline, measure first: execution quality report, opportunity funnel and replay of stored trade maps on real-market 1m candles (as lived and to expiry, after fees) |
+| 0064 | Size by setup quality: A+ setups (AI conviction 4+, checklist 75+, 1h/4h trend agreeing) risk the full per-trade risk, weaker setups half |
+| 0065 | Telegram trade charts: "trade opened" and "trade closed" alerts carry a PNG (candles, entry, stop, TP1-3, exit, risk/reward zones) drawn with Java2D, with TP1-3 and the AI's one-line reason in the text |
+| 0066 | Day replay: any past day (IST, up to 30 days back) on the chart at 10x or faster, with the AI's plans, triggers, entries, targets and exits from the stored tables, real-market 1m candles and each plan's to-expiry what-if from the map replay |
+| 0067 | Realistic strategy backtests: per-instrument fees, spread, fast-market stop slippage, trade-through targets and real funding |
+| 0068 | Designated exchange owner: one configured account may act on the shared Delta key (orders, manual close, wallet, key changes, panic) |
+| 0069 | Emergency closure verification: the panic result lists only what a final exchange check confirms, symbol by symbol |
+| 0070 | One identity per browser session: a generation counter drops late refreshes and retries, a fresh query cache per account, tabs follow each other's sign-in and sign-out, refreshes take turns across tabs |
+| 0071 | Private review inputs only from the exchange owner |
+| 0072 | Protect a good day: once today's realised profit reaches goodDayPct of the balance (default 2%, 0 = off), the rest of the day risks half as much, or stops until midnight if goodDayStop = 1 |
+| 0073 | Swing trail: after target 1 the stop follows each new 5m swing low (high on a short) minus 0.1 ATR, only ever tightening |
+| 0074 | Opening bell: 15-minute opening range at London 08:00 and New York 09:30 |
+| 0075 | One entry at a time per account (EntryLock around check, record and order) and one live trade per market (V42 partial unique index) |
+| 0076 | Discipline profit per mode (Naveen's choice): daily loss and good day read only the current mode's profit against its own balance |
+| 0077 | Final admission fence: right before an exchange order is sized and sent, the approval is checked again (state, signal age, risk now vs approved) and a stale approval is rejected, never resized up |
+| 0078 | After the news: once the first 5m candle after a high-impact release (the spike, at least 1.5 usual candles) closes, a strong close beyond it (follow-through) or back past its start (reversal) within 60 minutes makes the AI read at once (NEWS_FOLLOW_THROUGH / NEWS_REVERSAL, prompt v11) |
+| 0079 | Buyers vs sellers meter: taker share of the real market's last 3 minutes of trades (Delta public tape, polled every 3 s) |
+| 0080 | Morning game plan: at 07:00 London the AI writes each market's lean, key prices and if-up / if-down plan next to today's news times and opens |
+| 0081 | Late candle closes: a close seen more than 90 s after the candle ended (restart, outage, slow exchange) is stored as a LATE_CLOSE skip with no AI read, ready trade or re-entry |
+| 0082 | Close trace: each candle close and every trade-map idea it armed end in one named stage (not read, passed, read failed, waiting, expired, replaced, not checked, paper, vetoed, send failed, sent, not filled, filled) with reason and seconds from the close |
+| 0083 | Policy parity: one matrix of how search, backtest, map replay, paper and exchange treat good day, swing trail, opening bell, exits, costs, fills and data |
+| 0084 | Stored alert receipts (V44: delivered parts and tries per retried feed row, no text or secret) so a restart never resends a chart or resets tries |
+| 0085 | Strategy adoption record (V45, append-only, trigger refuses update/delete) |
+| 0086 | Market radar: 1m and 5m closed candles plus 3m bars built from complete UTC-aligned minutes, read by the price action reader per instrument |
+| 0087 | Bounded AI: enter/wait/reject, invalid or late answers cannot trade, the AI holds no risk or size field (pinned by test), budget, prompt versions and latency in one table |
+| 0088 | Day replay as of a moment (no later candle, ending or hypothetical result), actual against hypothetical per plan, and private versioned learning proposals (V46, words never edited, decided by the trader, never applied by the app) |
+| 0089 | Trigger direction, estimated net R and closed five-minute range context |
+| 0090 | Day replay evidence after a recorded chase veto |
+| 0091 | Decision attribution and regime-qualified offline challengers |
+| 0092 | Frozen strategy comparison in research: Added by ChatGPT; research and evidence only, no trading rule changed |
+| 0093 | Can prior evidence select a better playbook? Added by ChatGPT; research and evidence only, no trading rule changed |
+| 0094 | Bound price excursions and measure fixed target economics |
+| 0095 | Direction quality and trend reclaim: Added by ChatGPT; research and evidence only, no trading rule changed |
+| 0096 | Instrument-specific eligibility in offline replay |
+| 0097 | Separate preparation, simulated missed entries and time exits |
+| 0098 | Measure technical selection before portfolio limits |
+| 0099 | Can a one-bar watch anticipate a sweep? Added by ChatGPT; research and evidence only, no trading rule changed |
+| 0100 | Movement capacity, higher frames and loss of structure |
+| 0101 | Opportunity generation quality: Added by ChatGPT; research and evidence only, no trading rule changed |
+| 0102 | Prospective observations independent of execution (V60) |
+| 0103 | Is the original opportunity still available? Added by ChatGPT; research and evidence only, no trading rule changed |
+| 0104 | Structural opportunities and chronological selection |
+| 0105 | Recorded AI contribution and reassessment: Added by ChatGPT; research and evidence only, no trading rule changed |
+| 0106 | Prospective comparison and review journal: Added by ChatGPT; research and evidence only, no trading rule changed |
+| 0107 | In-application rolling review: Added by ChatGPT; research and evidence only, no trading rule changed |
+| 0108 | Prospective shadow selection and paper filter (V61) |
+| 0109 | Testnet or real Delta account chosen in the app (V62) |
+| 0110 | Drawdown brake: when the realised balance falls drawdownBrakePct below its best in 90 days (default 5%, 0 = off), Recovery mode halves the risk per trade until half the fall is won back |
+| 0111 | Trader-drawn chart levels (V64, owner only, 10 per instrument) |
+| 0112 | 1m and 3m chart candles from the analysis feed (Delta builds 3m), no future bars, GET /api/v1/market/candle-source names the candle source |
+| 0113 | Testnet trades judged on the real market: second public socket to Delta India feeds ready-trade triggers and the trade manager |
+| 0114 | The AI picks scalp, intraday or swing per trade (prompt v13) |
+| 0115 | Validate Claude requests, scope repeated rejection pauses and preserve budget controls |
+| 0116 | No time stops for any trade (time-stop-bars 0, V67 lets time_stop_at be NULL) |
+| 0117 | Date filters on every list of past activity: Latest, Today, Yesterday, 7 days, 30 days or picked dates, as Indian calendar days, filtered in SQL through optional `from` and `to`; a finished trade counts on the day it ended and running trades always show |
+| 0118 | No stop is closer than a normal pullback (1.25 average 15m ranges) or 3 times the round-trip costs |
+| 0119 | Holiday guard: dates worked out by rule for any year |
+| 0120 | Weekend gap prep, gold only: in the last hour before the weekend close no new trade, losing or flat trades closed, winners' stops tightened once |
+| 0121 | Scalp to swing: at target 2, when the 1h and 4h charts agree, the last part keeps its break-even stop, gets a further take-profit and trails on the 1h chart |
+| 0122 | The AI judges the next support and resistance before any trade |
+| 0123 | One calmer look: shared design tokens, one font, live prices in the top bar, Home starts with the numbers and only shows what needs a look, a stop-to-target line for each trade, chart names beside the candles |
+| 0124 | The AI's plan drawn right of the newest candle |
+| 0125 | Ask the AI under the chart: one small AI call per question from the same facts as the reads, $0.50 a day for questions inside the $5 cap, explains only and never trades, stored with its cost (V70) |
+| 0126 | Bitcoin and gold charts side by side on their own page |
+| 0127 | Sleep mode, Recovery mode, a good day and thin holidays cut the trade itself to a share of its usual size, whatever the risk setting |
+| 0128 | The AI's reads last all day: they come further apart when money runs short instead of stopping (quiet hours first), the stronger model's instructions are cached too, and the daily AI cap goes from $5 to $10 (`TRADEPILOT_AI_DOLLARS_PER_DAY`) |
+| 0129 | Every trade names its strategy: a plain name, where the idea came from (AI market read, AI plan made in advance, second try, your adopted strategy) and the AI's reason, worked out from stored facts for old trades too, on every screen and in Telegram |
+| 0130 | Multi-day breakouts on Delta testnet beside the AI's trades |
+| 0131 | A live dollar price for the AI: euro/dollar beside the dollar index, which Yahoo sends about 30 minutes late, and the age of any late price |
+| 0132 | Trading moods: Calm, Balanced or Bold set risk per trade, trades per day, the minimum signal score, good-day protection and Recovery mode together |
+| 0133 | Keep the Mac awake while the autopilot is on, with macOS's own `caffeinate` (lid open) |
+| 0134 | A second look before entering: when the price reaches a waiting trade the AI checks within ten seconds whether its reason is still there |
+| 0135 | Learn from every closed trade: the AI says what went right, what went wrong, the main cause and one lesson |
+| 0136 | Up to three adopted strategies per market (scalp, intraday, swing), all running on their own candles beside the AI's reads instead of replacing them |
+| 0137 | Test the AI on past markets: random moments after its training data ends, only what was known then, direction and trades each against their own chance, strict about luck, versions of the instructions compared on the same moments |
+| 0138 | Size by recent results: a market and trade type whose last 10 closed trades averaged below -0.1R after fees trades at half size until they average +0.1R; never blocks, never sizes up, at most down to a quarter with safety modes |
+| 0139 | Every strategy has its own two-word name made from its fingerprint (the animal shows the trade type), shown with its kind on trades, in Telegram and on every screen |
+| 0140 | Every live AI read keeps everything the AI was shown (charts, news, order book, dollar, limits) in its own table, so other instructions can later be tested on the same facts |
+| 0141 | Test the AI with funding, open interest, the dollar, yields and crude as they were known at past moments |
+| 0142 | Test on past signals whether the AI's veto on strategy trades keeps the better ones |
+| 0143 | On the testnet, adopted strategies trade without the AI's yes, because its veto blocked 88% of 200 past trades with no sign of keeping the better ones |
+| 0144 | On the testnet, where an adopted strategy is in use, the AI looks for its own trades four times less often and a tall candle alone does not start a read, because its own trades lost money in the past tests |
+| 0145 | Multi-day trades go with the 50-day trend, stop 1 day range, target twice as far, one on each market |
+| 0146 | A sideways strategy on trial, on the testnet: a fixed rule back into a 4-day range, always one contract, closed after a day, one at a time, kept out of the losing streak |
+| 0147 | The Strategies page says next to "Passed every check" how earlier picks did in the three months after picking, because on past prices the search's results did not carry on |
+| 0148 | A strategy that is new to its place practises for three days without orders, whoever adopted it |
+| 0149 | A small loss of the AI no longer halves the next multi-day trend trade; a fixed rule is held to its own last loss |
+| 0150 | "Passed every check" also needs a result that the best of all combinations tried would rarely reach by luck |
+| 0152 | Telegram heads-up when the price comes near a waiting trade, at most one an hour and 6 a day per market |
+| 0153 | Testnet and real results are kept apart everywhere; one account at a time |
+| 0154 | Closed trades are checked once more against Delta's fills; only a proven result replaces a wrong one, and the old one is kept |
 
 Each ADR in `docs/adr/` records the context, the alternatives and the consequences.
 

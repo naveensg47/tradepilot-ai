@@ -1,20 +1,25 @@
-import { DeskLink, WorkspaceTitle } from '../components/Workspace'
-import { useState } from 'react'
+import { PageTabs } from '../components/PageTabs'
+import { CHARTS_TABS } from '../lib/areas'
+import { WorkspaceTitle } from '../components/Workspace'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { BuyersSellersMeter } from '../components/BuyersSellersMeter'
 import { MarketRadarCard } from '../components/MarketRadarCard'
 import { CandleChart } from '../components/CandleChart'
+import { LiveTradesStrip } from '../components/LiveTradesStrip'
 import { PriceCard } from '../components/PriceCard'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
+import { useLiveTrades } from '../hooks/useLiveTrades'
 import { useNow } from '../hooks/useNow'
 import { instrumentName } from '../lib/instruments'
+import { liveTradesLevels, liveTradeZone } from '../lib/liveTrade'
 
 /**
  * Markets (/markets): live price cards for every followed instrument and a 5-minute candle chart
  * of the selected one. The chart opens with the last day of candles and then moves with live
- * prices; "Open chart" leads to Instrument detail with the full tools.
+ * prices, with every running trade of that instrument on it (ADR-0159); "Open chart" leads to Instrument detail with the full tools.
  */
 export function MarketsPage() {
   const { book, status, loadError } = useSharedLivePrices()
@@ -26,9 +31,8 @@ export function MarketsPage() {
 
   return (
     <div className="space-y-6">
-      <WorkspaceTitle area="Prices and charts" title="Markets">
-        <DeskLink to="/markets/side-by-side">Charts side by side</DeskLink>
-      </WorkspaceTitle>
+      <WorkspaceTitle area="Prices and charts" title="Markets" />
+      <PageTabs label="Charts" tabs={CHARTS_TABS} />
 
       {loadError && symbols.length === 0 && (
         <p className="rounded-lg border border-rose-800 bg-rose-950/40 p-4 text-rose-200">
@@ -59,10 +63,16 @@ export function MarketsPage() {
   )
 }
 
-/** The Markets page chart: last 288 five-minute candles (one day) plus the live candle. */
+/**
+ * The Markets page chart: last 288 five-minute candles (one day) plus the live candle, and the
+ * running trades with their entry, stop, targets and result now.
+ */
 function MiniChart({ symbol, tickSize }: { symbol: string; tickSize?: string }) {
   const { book } = useSharedLivePrices()
   const { bars, error } = useChartBars(symbol, '5m', book[symbol]?.ticker, 288)
+  const live = useLiveTrades(symbol)
+  const levels = useMemo(() => liveTradesLevels(live.trades), [live.trades])
+  const zone = useMemo(() => (live.main ? liveTradeZone(live.main, '5m') : null), [live.main])
   return (
     <section className="surface p-4">
       <div className="mb-2 flex items-center justify-between">
@@ -75,7 +85,25 @@ function MiniChart({ symbol, tickSize }: { symbol: string; tickSize?: string }) 
         </Link>
       </div>
       {error && <p className="text-sm text-rose-300">Could not load candles: {error.message}</p>}
-      <CandleChart bars={bars} tickSize={tickSize} resetKey={symbol} heightClass="h-72" />
+      {live.unavailable && (
+        <p role="alert" className="mb-2 text-sm text-amber-300">
+          Position update unavailable · trade lines hidden. Verify on Delta.
+        </p>
+      )}
+      <CandleChart
+        bars={bars}
+        tickSize={tickSize}
+        levels={levels}
+        zone={zone}
+        trades={live.results}
+        resetKey={symbol}
+        heightClass={live.trades.length > 0 ? 'h-[26rem]' : 'h-72'}
+      />
+      {live.trades.length > 0 && (
+        <div className="mt-3">
+          <LiveTradesStrip results={live.results} tickSize={tickSize} now={live.now} />
+        </div>
+      )}
     </section>
   )
 }

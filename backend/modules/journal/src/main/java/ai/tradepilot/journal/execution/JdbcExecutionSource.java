@@ -1,5 +1,6 @@
 package ai.tradepilot.journal.execution;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -32,7 +33,7 @@ public class JdbcExecutionSource implements ExecutionSource {
 
   /** {@inheritDoc} */
   @Override
-  public List<ExecutionTrade> trades(UUID userId, Instant since) {
+  public List<ExecutionTrade> trades(UUID userId, ExchangeVenue venue, Instant since) {
     return jdbc.sql(
             """
             SELECT t.id, t.symbol, t.direction, t.status, a.decided_at, t.created_at, t.opened_at,
@@ -41,10 +42,11 @@ public class JdbcExecutionSource implements ExecutionSource {
                    EXISTS (SELECT 1 FROM ready_trade r WHERE r.fired_decision_id = t.decision_id)
                      AS from_ready
               FROM trade t JOIN analysis_run a ON a.id = t.decision_id
-             WHERE t.user_id = :user AND t.created_at >= :since
+             WHERE t.user_id = :user AND t.venue = :venue AND t.created_at >= :since
              ORDER BY t.created_at, t.id
             """)
         .param("user", userId)
+        .param("venue", venue.name())
         .param("since", since == null ? BEGINNING : since.atOffset(ZoneOffset.UTC))
         .query(JdbcExecutionSource::mapRow)
         .list();
@@ -62,15 +64,16 @@ public class JdbcExecutionSource implements ExecutionSource {
 
   /** {@inheritDoc} */
   @Override
-  public int filledFromEarlier(UUID userId, Instant since) {
+  public int filledFromEarlier(UUID userId, ExchangeVenue venue, Instant since) {
     if (since == null) {
       return 0;
     }
     OffsetDateTime start = since.atOffset(ZoneOffset.UTC);
     return jdbc.sql(
-            "SELECT count(*) FROM trade WHERE user_id = :user AND created_at < :since"
-                + " AND opened_at >= :since")
+            "SELECT count(*) FROM trade WHERE user_id = :user AND venue = :venue"
+                + " AND created_at < :since AND opened_at >= :since")
         .param("user", userId)
+        .param("venue", venue.name())
         .param("since", start)
         .query(Integer.class)
         .single();

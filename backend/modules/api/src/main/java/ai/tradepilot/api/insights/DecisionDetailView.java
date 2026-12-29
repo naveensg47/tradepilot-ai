@@ -7,6 +7,7 @@ import ai.tradepilot.api.market.Decimals;
 import ai.tradepilot.api.market.MarketContextView;
 import ai.tradepilot.api.market.NewsView;
 import ai.tradepilot.common.domain.MarketNews;
+import ai.tradepilot.signal.basis.StrategyBasis;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.SignalTracking;
 import ai.tradepilot.signal.decision.TradeSignal;
@@ -57,12 +58,14 @@ public record DecisionDetailView(
    * Converts a decision.
    *
    * @param d the decision
+   * @param basis what its signal is based on, or {@code null}
    * @param events its signal's tracker steps
    * @param news news the AI was shown, or {@code null}
    */
-  public static DecisionDetailView from(Decision d, List<SignalEvent> events, MarketNews news) {
+  public static DecisionDetailView from(
+      Decision d, StrategyBasis basis, List<SignalEvent> events, MarketNews news) {
     return new DecisionDetailView(
-        DecisionSummaryView.from(d),
+        DecisionSummaryView.from(d, basis),
         d.regimeReason(),
         d.skipDetail(),
         Decimals.text(d.closePrice()),

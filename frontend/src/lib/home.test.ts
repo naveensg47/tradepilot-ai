@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ExchangeAccount } from '../api/autopilotTypes'
-import type { ScoreLine } from '../api/insightsTypes'
-import { balanceView, openResult, pointsByMarket } from './home'
+import { balanceView, openResult } from './home'
 
 const account = (over: Partial<ExchangeAccount>): ExchangeAccount => ({
   fetchedAt: '2026-12-17T10:00:00Z',
@@ -12,22 +11,6 @@ const account = (over: Partial<ExchangeAccount>): ExchangeAccount => ({
   orders: [],
   error: null,
   ...over,
-})
-
-const line = (symbol: string, calls: number, netPoints: number): ScoreLine => ({
-  symbol,
-  calls,
-  waitingOrLive: 0,
-  missed: 0,
-  wins: 0,
-  losses: 0,
-  winRatePct: null,
-  tp1Hits: 0,
-  tp2Hits: 0,
-  tp3Hits: 0,
-  pointsWon: 0,
-  pointsLost: 0,
-  netPoints,
 })
 
 describe('home numbers', () => {
@@ -45,16 +28,5 @@ describe('home numbers', () => {
     expect(balanceView(undefined, true).value).toBeNull()
     expect(balanceView(account({ balance: '0' }), false).value).toBe(0)
     expect(balanceView(account({ testnet: false }), false).hint).toBe('Delta')
-  })
-
-  it('keeps gold and Bitcoin points apart', () => {
-    const text = pointsByMarket([
-      line('ALL', 5, 312.5),
-      line('XAUTUSD', 3, 12.5),
-      line('BTCUSD', 2, 300),
-    ])
-    expect(text).toMatch(/Gold .*12\.5/)
-    expect(text).toMatch(/Bitcoin .*300/)
-    expect(text).not.toMatch(/312/)
   })
 })

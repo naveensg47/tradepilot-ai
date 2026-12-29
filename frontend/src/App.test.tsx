@@ -1,6 +1,6 @@
 import { ExecutionStrip } from './components/ExecutionStrip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -623,6 +623,7 @@ const SEARCH: StrategySearch = {
   error: null,
   startedAt: '2026-12-10T04:00:00Z',
   finishedAt: '2026-12-10T04:03:00Z',
+  names: { aaaa000000000001: 'Copper Falcon', aaaa000000000002: 'Misty Wren' },
   result: {
     coverage: [],
     windows: [
@@ -711,9 +712,29 @@ function api(url: string, init?: RequestInit): Response {
       events: [{ at: TRADES[0].closedAt, type: 'CLOSED', detail: 'Journal close' }],
     })
   if (url.startsWith('/api/v1/autopilot/trades')) return ok(TRADES)
+  if (url === '/api/v1/autopilot/venue')
+    return ok({
+      venue: 'TESTNET',
+      testnet: true,
+      testnetKey: true,
+      liveKey: false,
+      liveAllowed: true,
+      openTrades: 0,
+      blocker: null,
+      balance: null,
+    })
   if (url === '/api/v1/autopilot/exchange') return ok(EXCHANGE)
   if (url === '/api/v1/autopilot/kill') return ok(KILLED)
   if (url === '/api/v1/discipline') return ok(SETTINGS)
+  // the limit is far above what a trade reaches; a strategy trade risks 1.5%
+  if (url === '/api/v1/discipline/mood')
+    return ok({
+      current: null,
+      waiting: false,
+      risk: { limit: '30', bestSetup: '3', otherSetups: '1.5' },
+      moods: [],
+      nextReset: '2026-12-11T18:30:00Z',
+    })
   if (url.startsWith('/api/v1/backtests/live-strategy')) return ok(LIVE_STRATEGY)
   if (url === '/api/v1/backtests' && init?.method === 'POST') {
     const body = JSON.parse(String(init.body)) as { overrides?: { trailAtrMultiple?: number } }
@@ -730,6 +751,7 @@ function api(url: string, init?: RequestInit): Response {
     adoptedNow = [
       {
         id: 1,
+        name: 'Copper Falcon',
         symbol: 'BTCUSD',
         style: 'SCALP',
         family: 'TREND_PULLBACK',
@@ -746,6 +768,21 @@ function api(url: string, init?: RequestInit): Response {
     return new Response(JSON.stringify(adoptedNow[0]), { status: 201 })
   }
   if (url === '/api/v1/adopted-strategies') return ok(adoptedNow)
+  if (url.startsWith('/api/v1/strategy-records')) return ok([])
+  if (url === '/api/v1/adopted-strategies/live')
+    return ok([
+      {
+        adoptedStrategyId: 1,
+        symbol: 'BTCUSD',
+        style: 'SCALP',
+        checkedAt: '2026-12-10T05:00:00Z',
+        note: 'No signal on the last 15m candle.',
+        open: 0,
+        closed: 4,
+        wins: 3,
+        pnl: 6.4,
+      },
+    ])
   if (url === '/api/v1/signals/styles') return ok(STYLES)
   if (url === '/api/v1/signals/policy') {
     return ok({
@@ -787,6 +824,15 @@ function api(url: string, init?: RequestInit): Response {
   if (url === '/api/v1/signals/analyse/BTCUSD') return ok(ANALYSIS)
   if (url.startsWith('/api/v1/signals/target-check')) return ok(TARGET_CHECK)
   if (url.startsWith('/api/v1/calendar/events')) return ok([])
+  if (url === '/api/v1/insights/closures')
+    return ok([
+      {
+        symbol: 'XAUTUSD',
+        reason: 'Weekend pause',
+        holiday: null,
+        reopensAt: '2026-12-13T23:00:00Z',
+      },
+    ])
   if (url.startsWith('/api/v1/insights/decisions/7')) return ok(DETAIL)
   if (url.startsWith('/api/v1/insights/decisions')) return ok([SIGNAL, SKIPPED])
   if (url.startsWith('/api/v1/market/instruments'))
@@ -850,16 +896,46 @@ describe('App', () => {
     vi.unstubAllGlobals()
   })
 
-  it('navigates from review to the risk center without acting', async () => {
+  it('has seven menu entries, and keeps the entry of an area lit on every page inside it', async () => {
+    renderAt('/review/journal', true)
+    const menu = await screen.findByRole('navigation', { name: 'Main' })
+    const names = within(menu)
+      .getAllByRole('link')
+      .map((link) => link.textContent)
+    expect(names).toEqual([
+      'Home',
+      'Trades',
+      'Charts',
+      'Autopilot',
+      'Strategies',
+      'Results',
+      'Settings',
+    ])
+    expect(within(menu).getByRole('link', { current: 'page' })).toHaveTextContent('Trades')
+    const parts = await screen.findByRole('navigation', { name: 'Trades' })
+    expect(within(parts).getByRole('link', { name: 'Journal' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+  it('opens the rest of the menu from More in the bottom bar, and Escape closes it', async () => {
+    renderAt('/', true)
+    const bar = await screen.findByRole('navigation', { name: 'Quick menu' })
+    expect(within(bar).getAllByRole('link')).toHaveLength(4)
+    const more = within(bar).getByRole('button', { name: 'More' })
+    fireEvent.click(more)
+    expect(more).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(more, { key: 'Escape' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(more).toHaveFocus()
+  })
+  it('opens the practice record from the old Review desk address', async () => {
     renderAt('/review', true)
     expect(await screen.findByLabelText('Review instrument', {}, { timeout: 3000 })).toBeVisible()
-    fireEvent.click(screen.getByRole('link', { name: 'Risk center' }))
-    expect(await screen.findByText('Score 55 is below your minimum of 60.')).toBeVisible()
-    expect(screen.getByText(/Exposure unknown/)).toBeVisible()
-    expect(screen.getByRole('link', { name: /Emergency controls/ })).toHaveAttribute(
-      'href',
-      '/panic',
-    )
+  })
+  it('opens Autopilot from the old risk center address', async () => {
+    renderAt('/review/risk', true)
+    expect(await screen.findByRole('heading', { name: 'Autopilot' })).toBeVisible()
   })
   it('opens the missed cohort without inferring an outcome', async () => {
     renderAt('/review/missed', true)
@@ -888,6 +964,9 @@ describe('App', () => {
 
     expect(await screen.findByRole('heading', { name: 'AI Insights' })).toBeInTheDocument()
     expect(await screen.findByText('Buy')).toBeInTheDocument()
+    expect(await screen.findByRole('status', { name: 'Market closed' })).toHaveTextContent(
+      /closed for the weekend\. The AI does not look for trades until/,
+    )
     expect(
       screen.getByText(
         'Buy Bitcoin at 67,000.5. Stop-loss 66,500.5. Take profit 67,500.0 to 68,500.0.',
@@ -946,16 +1025,53 @@ describe('App', () => {
     expect(screen.getByText('rebuilt from candles')).toBeInTheDocument()
   })
 
-  it('opens Home with today, open trades, limits and links to the detail pages', async () => {
+  it('opens Home with one answer, then now, next and what needs a look', async () => {
     renderAt('/', true)
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
-    expect(await screen.findByText('−$310.00')).toBeInTheDocument()
-    expect(screen.getByRole('navigation', { name: 'Needs a look' })).toHaveTextContent(
-      'Done for today' + "Today's loss reached your limit of $300.00.",
+    const panel = await screen.findByRole('region', { name: 'Right now' })
+    expect(await within(panel).findByText('Done for today')).toBeInTheDocument()
+    expect(within(panel).getByRole('status', { name: 'State' })).toHaveTextContent(
+      "Today's loss reached your limit of $300.00.",
     )
-    expect(screen.getByRole('region', { name: 'Open trades' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Details →' })).toHaveAttribute('href', '/autopilot')
-    expect(screen.getByRole('link', { name: /Home/ })).toHaveAttribute('aria-current', 'page')
+    const nowCell = within(panel).getByRole('region', { name: 'Now' })
+    expect(await within(nowCell).findByRole('link', { name: 'Bitcoin' })).toBeInTheDocument()
+    expect(within(panel).getByRole('region', { name: 'Next' })).toBeInTheDocument()
+    expect(await within(panel).findByText('Nothing right now.')).toBeInTheDocument()
+    expect(await screen.findByText('−$310.00')).toBeInTheDocument()
+    // the win rate counts placed trades, the same ones as Trades with "7 days" (ADR-0164)
+    expect(await screen.findByText('0 of 1 trade, after fees')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Trades won, 7 days' })).toHaveAttribute(
+      'href',
+      '/positions?dates=7d',
+    )
+    const menu = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(menu).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('says the markets are closed instead of ready to trade, on Home and in the top bar', async () => {
+    const closed = ['BTCUSD', 'XAUTUSD'].map((symbol) => ({
+      symbol,
+      reason: 'Weekend pause',
+      holiday: null,
+      reopensAt: new Date(Date.now() + 86_400_000).toISOString(),
+    }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url === '/api/v1/autopilot/status')
+          return new Response(JSON.stringify({ ...STATUS, state: 'ACTIVE', reasons: [] }))
+        if (url === '/api/v1/insights/closures') return new Response(JSON.stringify(closed))
+        return api(url, init)
+      }),
+    )
+    renderAt('/', true)
+    expect(await screen.findByText('Closed for the weekend')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Closed until/ })).toHaveAttribute(
+      'href',
+      '/autopilot',
+    )
+    expect(screen.queryByText('Ready to trade')).not.toBeInTheDocument()
   })
 
   it('shows the instrument page with price, funding and recent decisions', async () => {
@@ -974,10 +1090,23 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: '15m' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('lists the running trade on the Markets page chart, asking only for running trades', async () => {
+    renderAt('/markets', true)
+    const trade = await screen.findByLabelText('Live trade')
+    expect(within(trade).getByText('Buy')).toBeInTheDocument()
+    expect(within(trade).getByText(/Bitcoin · 4 contracts/)).toBeInTheDocument()
+    expect(within(trade).getByText(/^Entry \(buy\)/)).toBeInTheDocument()
+    // the quote in this test is days old, so no profit or loss is made up from it
+    expect(within(trade).getByText('No live price')).toBeInTheDocument()
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toContain(
+      '/api/v1/autopilot/trades?limit=200&from=2100-01-01T00%3A00%3A00Z',
+    )
+  })
+
   it('opens the charts side by side with one candle size for all of them', async () => {
     renderAt('/markets', true)
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('link', { name: /Charts side by side/ }))
+    await user.click(await screen.findByRole('link', { name: 'Side by side' }))
     expect(await screen.findByRole('heading', { name: 'Side by side' })).toBeInTheDocument()
     const bitcoin = await screen.findByRole('region', { name: 'Bitcoin' })
     expect(within(bitcoin).getByTestId('candle-chart')).toBeInTheDocument()
@@ -1000,7 +1129,7 @@ describe('App', () => {
     renderAt('/autopilot', true)
     expect(await screen.findByRole('heading', { name: 'Autopilot' })).toBeInTheDocument()
     // in the top bar and on the status card
-    expect(await screen.findAllByText('Done for today')).toHaveLength(2)
+    await waitFor(() => expect(screen.getAllByText('Done for today')).toHaveLength(2))
     expect(
       screen.getByText("Today's loss reached your limit of $300.00. Trading restarts at midnight."),
     ).toBeInTheDocument()
@@ -1009,8 +1138,27 @@ describe('App', () => {
       'aria-valuenow',
       '100',
     )
+  })
+
+  it('splits the Autopilot page into Now, Ideas and Setup, each with its own address', async () => {
+    renderAt('/autopilot', true)
+    const user = userEvent.setup()
+    const parts = await screen.findByRole('navigation', { name: 'Autopilot' })
+    expect(within(parts).getByRole('link', { name: 'Now' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('region', { name: 'Why no trades' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Real orders on Delta/ })).not.toBeInTheDocument()
+
+    await user.click(within(parts).getByRole('link', { name: 'Ideas' }))
     expect(await screen.findByText('Score 55 is below your minimum of 60.')).toBeInTheDocument()
     expect(screen.getByText('Blocked by your limits')).toBeInTheDocument()
+    expect(within(parts).getByRole('link', { name: 'Now' })).not.toHaveAttribute('aria-current')
+
+    await user.click(within(parts).getByRole('link', { name: 'Setup' }))
+    expect(await screen.findByRole('radio', { name: /Real orders on Delta/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Where trades go/ })).toHaveAttribute(
+      'href',
+      '/autopilot/setup',
+    )
   })
 
   it('says why the autopilot has been quiet and what to fix first', async () => {
@@ -1034,7 +1182,7 @@ describe('App', () => {
   })
 
   it('asks once more before sending testnet orders', async () => {
-    renderAt('/autopilot', true)
+    renderAt('/autopilot/setup', true)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('radio', { name: /Real orders on Delta/ }))
     expect(screen.getByRole('alert')).toHaveTextContent('sent to the Delta testnet at once')
@@ -1075,8 +1223,7 @@ describe('App', () => {
 
   it('shows real trades with the result after fees and what Delta holds', async () => {
     renderAt('/positions', true)
-    const finished = await screen.findByRole('table')
-    expect(within(finished).getByText('Stop-loss hit')).toBeInTheDocument()
+    const finished = (await screen.findByText('Stop-loss hit')).closest('table')!
     expect(within(finished).getAllByText('−$25.75').length).toBeGreaterThan(0)
     expect(screen.getByText('$0.50')).toBeInTheDocument() // fees paid
     expect(await screen.findByText('$4,974.25')).toBeInTheDocument()
@@ -1172,31 +1319,52 @@ describe('App', () => {
     adoptedNow = []
     renderAt('/strategies', true)
     const user = userEvent.setup()
-    expect(
-      await screen.findByText(
-        'On the last 7 months, which it never saw: 48 trades, won 54%, +11.3R after fees.',
-      ),
-    ).toBeVisible()
-    expect(screen.getByText('Held up on new data')).toBeVisible()
-    expect(screen.getByText('Did not hold up')).toBeVisible()
-    expect(screen.getByText(/dips to the 9-candle average/)).toBeVisible()
-    expect(screen.getByText(/never move one up the list/)).toBeVisible()
-    const adopt = screen.getAllByRole('button', { name: 'Review and adopt' })
-    expect(adopt[1]).toBeDisabled()
-    await user.click(adopt[0])
+    const bitcoin = await screen.findByRole('region', { name: 'Bitcoin' })
+    expect(await within(bitcoin).findByText(/1 passed every check\./)).toBeVisible()
+    // ADR-0147: the label comes with what such picks did afterwards; scalps have no record yet.
+    expect(within(bitcoin).getByRole('complementary', { name: 'After picking' })).toHaveTextContent(
+      /is not proof.*Nobody has measured yet/,
+    )
+    // ADR-0139: every strategy has its own name; one that lost is folded away.
+    const falcon = within(bitcoin).getByRole('listitem', { name: 'Copper Falcon' })
+    expect(within(falcon).getByText('+11.3R')).toBeVisible()
+    expect(within(falcon).getByText('48 trades, 54% won')).toBeVisible()
+    expect(within(bitcoin).getByText('1 lost money on new data')).toBeVisible()
+    await user.click(within(falcon).getByText('Copper Falcon'))
+    expect(within(falcon).getByText(/dips to the 9-candle average/)).toBeVisible()
+    // the result at what a strategy trade really risks, not at the limit in Settings
+    expect(within(falcon).getByText(/of the balance at 1\.5% risk per trade/)).toBeInTheDocument()
+    await user.click(within(falcon).getByRole('button', { name: 'Review and adopt' }))
     // U07: adopting needs a review step; the review names the never-seen sample.
     expect(screen.getByRole('region', { name: 'Review before adopting' })).toHaveTextContent(
       /trades in the never-seen months/,
     )
     await user.click(screen.getByRole('button', { name: 'Adopt now' }))
-    expect(await screen.findByRole('button', { name: 'Stop using' })).toBeVisible()
-    expect(screen.getByText('In use', { selector: 'span' })).toBeVisible()
+    const inUse = await screen.findByRole('region', { name: 'Copper Falcon in use' })
+    expect(within(inUse).getByRole('button', { name: 'Stop using' })).toBeVisible()
+    expect(
+      await within(inUse).findByText(/75% won \(3 of 4 trades\), \+\$6\.40 after fees\./),
+    ).toBeVisible()
+    expect(within(inUse).getByText(/No signal on the last 15m candle/)).toBeVisible()
+    expect(screen.queryByRole('listitem', { name: 'Copper Falcon' })).not.toBeInTheDocument()
+  })
+
+  it('shows only swing strategies under Swing', async () => {
+    adoptedNow = []
+    renderAt('/strategies', true)
+    const user = userEvent.setup()
+    await screen.findByRole('listitem', { name: 'Copper Falcon' })
+    await user.click(screen.getByRole('tab', { name: 'Swing' }))
+    const bitcoin = await screen.findByRole('region', { name: 'Bitcoin' })
+    expect(await within(bitcoin).findByText(/Not searched yet/)).toBeVisible()
+    expect(screen.queryByText('Copper Falcon')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Find new swing strategies' })).toBeEnabled()
   })
 
   it('runs a what-if backtest and shows the result after fees', async () => {
     renderAt('/strategies', true)
     const user = userEvent.setup()
-    expect(await screen.findByRole('heading', { name: 'Strategies & Backtest' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Strategies' })).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Test my rules' }))
     expect(await screen.findByText('No runs yet. Your first one appears here.')).toBeVisible()
     await user.click(await screen.findByText(/What if/))

@@ -1,16 +1,24 @@
 import { useQuery } from '@tanstack/react-query'
+import type { Venue } from '../api/venueApi'
 import { fetchFunnel } from '../api/reportsApi'
 import type { FunnelCount, OpportunityFunnel, ReportPeriod } from '../api/reportsTypes'
+import { RESULT_LABELS } from '../lib/venue'
 import { biggestDrop, formatPct, keptFromPrevious, labelOf } from '../lib/opportunity'
 
 /**
  * Reports › From idea to profit (ADR-0063): how many AI reads became ideas, triggers, orders,
  * fills and wins, and why the rest stopped.
  */
-export function OpportunityFunnelSection({ period }: { period: ReportPeriod }) {
+export function OpportunityFunnelSection({
+  period,
+  venue,
+}: {
+  period: ReportPeriod
+  venue?: Venue
+}) {
   const funnel = useQuery({
-    queryKey: ['reports', 'funnel', period],
-    queryFn: () => fetchFunnel(period),
+    queryKey: ['reports', 'funnel', period, venue],
+    queryFn: () => fetchFunnel(period, venue),
     refetchInterval: 60_000,
   })
   return (
@@ -22,6 +30,9 @@ export function OpportunityFunnelSection({ period }: { period: ReportPeriod }) {
         <h2 className="text-lg font-semibold">🪜 From idea to profit</h2>
         <p className="text-sm text-slate-400">
           Each step counts what got through. The biggest drop is where trades are being lost.
+          Orders, fills and profits are{' '}
+          {venue ? RESULT_LABELS[venue].toLowerCase() : 'from the account in use'} only; the steps
+          before them count both accounts.
         </p>
       </div>
       {funnel.isPending && <p className="text-slate-400">Loading…</p>}

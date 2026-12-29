@@ -56,13 +56,15 @@ class AlertComposerTest {
                 new BigDecimal("2330"),
                 "Sellers rejected 2350 twice;\n the dollar is firm. " + "x".repeat(300),
                 AT,
-                null));
+                null,
+                "Failed stop hunt (AI market read)"));
 
     String text = composer.tradeStep(withPlan).orElseThrow().text();
 
     assertThat(text)
         .contains("Targets 2340 / 2335 / 2330")
-        .contains("\nWhy: Sellers rejected 2350 twice; the dollar is firm.")
+        .contains(
+            "\nStrategy: Failed stop hunt (AI market read)\nWhy: Sellers rejected 2350 twice; the dollar is firm.")
         .doesNotContain("Final target");
     String why = text.substring(text.indexOf("Why: ") + 5);
     assertThat(why).hasSizeLessThanOrEqualTo(AlertComposer.REASON_LENGTH).endsWith("…");
@@ -158,17 +160,46 @@ class AlertComposerTest {
             new BigDecimal("97400"),
             new BigDecimal("98200"),
             Instant.parse("2026-12-14T09:00:00Z"),
-            AT);
+            AT,
+            "Break and retest",
+            "Buyers held the old\n ceiling.",
+            null);
 
     assertThat(composer.readyArmed(ready).text())
         .startsWith("⏳ Ready trade waiting: Buy Bitcoin if the price reaches 97000")
-        .contains("Stop 96700 · Target 1 97400 · Final 98200", "Waits until 14:30 IST");
-    assertThat(composer.readyFired(ready).text()).startsWith("⚡ Ready trade fired: Buy Bitcoin");
+        .contains("Stop 96700 · Target 1 97400 · Final 98200", "Waits until 14:30 IST")
+        .contains("\nStrategy: Break and retest\nWhy: Buyers held the old ceiling.\n");
+    assertThat(composer.readyFired(ready).text())
+        .startsWith("⚡ Ready trade fired: Buy Bitcoin")
+        .endsWith("\nStrategy: Break and retest");
     assertThat(
             composer
                 .morningReport(new ReviewRow(3, LocalDate.of(2026, 12, 13), "  Two wins. "))
                 .text())
         .isEqualTo("☀️ Morning report for Sun 13 Dec\n\nTwo wins.");
+  }
+
+  @Test
+  void aWaitingTradeThatWasNotTakenSaysWhy() {
+    ReadyTradeRow left =
+        new ReadyTradeRow(
+            7,
+            "XAUTUSD",
+            "LONG",
+            new BigDecimal("3600.0"),
+            new BigDecimal("3594"),
+            new BigDecimal("3608"),
+            new BigDecimal("3620"),
+            Instant.parse("2026-12-14T09:00:00Z"),
+            AT,
+            "Break and retest",
+            "Buyers held 3598.",
+            "Price closed below 3598,\n the level this buy leaned on.");
+
+    assertThat(composer.readyFired(left).text())
+        .isEqualTo(
+            "✋ Waiting trade not taken: Buy Gold at 3600\n"
+                + "Why: Price closed below 3598, the level this buy leaned on.");
   }
 
   @Test
@@ -183,6 +214,20 @@ class AlertComposerTest {
         });
     assertThat(off)
         .hasValueSatisfying(a -> assertThat(a.text()).startsWith("✅ Recovery mode off."));
+  }
+
+  /** ADR-0155: the trader hears that a stop was missing and is back. */
+  @Test
+  void aPutBackStopIsReported() {
+    Alert alert =
+        composer
+            .tradeStep(step("STOP_RESTORED", "The app put it back at 2352.", null, null, null))
+            .orElseThrow();
+
+    assertThat(alert.type()).isEqualTo(AlertType.OUTAGE);
+    assertThat(alert.text())
+        .startsWith("🛡 Stop-loss put back: Gold")
+        .endsWith("The app put it back at 2352.");
   }
 
   private static TradeStep step(
@@ -207,5 +252,27 @@ class AlertComposerTest {
 
   private static DisciplineStep discipline(String type, String reason, String previous) {
     return new DisciplineStep(1, type, reason, "Daily loss limit reached.", previous, AT);
+  }
+
+  @Test
+  void aTradeReviewSaysWhatWentRightAndWrongAndTheLesson() {
+    Alert alert =
+        composer.tradeReview(
+            new TradeReviewRow(
+                1,
+                "XAUTUSD",
+                "SHORT",
+                new BigDecimal("-2.104"),
+                "It ran 5 points your way.",
+                "The stop sat inside normal swings.",
+                "Put the stop above the last high."));
+
+    assertThat(alert.type()).isEqualTo(AlertType.TRADE_CLOSED);
+    assertThat(alert.text())
+        .isEqualTo(
+            "📝 What I learned: Gold Sell, -$2.10\n"
+                + "Right: It ran 5 points your way.\n"
+                + "Wrong: The stop sat inside normal swings.\n"
+                + "Next time: Put the stop above the last high.");
   }
 }

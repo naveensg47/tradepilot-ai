@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.autopilot;
 
+import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
@@ -198,6 +199,32 @@ public class BracketOrderPlacer {
       BigDecimal riskPct,
       BigDecimal maxLeverage,
       EntryFence fence) {
+    return place(decision, checkId, userId, riskPct, riskPct, null, maxLeverage, fence);
+  }
+
+  /**
+   * Places the bracket order for one allowed signal and account, sized as a share of its usual size
+   * while a safety mode is on (ADR-0127) or its market lost lately (ADR-0138).
+   *
+   * @param decision the stored decision carrying the signal
+   * @param checkId the discipline check that allowed it
+   * @param userId account
+   * @param riskPct risk the check allowed, percent of equity
+   * @param usualRiskPct risk without those cuts; equal to {@code riskPct} when there is none
+   * @param cutWhy why the trade is smaller than usual, or {@code null} when it is not
+   * @param maxLeverage the account's leverage cap
+   * @param fence the final admission fence; a blocker rejects the trade with its reason
+   * @return the trade as it stands after the attempt, or empty when this check already had a trade
+   */
+  public Optional<ManagedTrade> place(
+      Decision decision,
+      long checkId,
+      UUID userId,
+      BigDecimal riskPct,
+      BigDecimal usualRiskPct,
+      String cutWhy,
+      BigDecimal maxLeverage,
+      EntryFence fence) {
     if (!owner.is(userId)) {
       log.warn("Exchange placement refused for non-owner {}", userId);
       return Optional.empty();
@@ -209,7 +236,18 @@ public class BracketOrderPlacer {
     AtomicReference<Optional<ManagedTrade>> result = new AtomicReference<>(Optional.empty());
     boolean sent =
         guard.runIfNotKilled(
-            userId, () -> result.set(send(decision, checkId, userId, riskPct, maxLeverage, fence)));
+            userId,
+            () ->
+                result.set(
+                    send(
+                        decision,
+                        checkId,
+                        userId,
+                        riskPct,
+                        usualRiskPct,
+                        cutWhy,
+                        maxLeverage,
+                        fence)));
     if (!sent) {
       log.warn(
           "Kill switch is on for user {}: entry for decision {} not sent", userId, decision.id());
@@ -223,6 +261,8 @@ public class BracketOrderPlacer {
       long checkId,
       UUID userId,
       BigDecimal riskPct,
+      BigDecimal usualRiskPct,
+      String cutWhy,
       BigDecimal maxLeverage,
       EntryFence fence) {
     TradeSignal signal = decision.signal();
@@ -301,7 +341,14 @@ public class BracketOrderPlacer {
                       : "real-market candles"),
           now);
     }
-    return Optional.of(send(saved.get(), maxLeverage, fence));
+    return Optional.of(
+        send(
+            saved.get(),
+            usualRiskPct,
+            cutWhy,
+            maxLeverage,
+            fence,
+            signal.setupType() == SetupType.RANGE_TRIAL));
   }
 
   /**
@@ -369,8 +416,19 @@ public class BracketOrderPlacer {
    */
   record Alignment(BigDecimal shift, String problem, boolean fromLivePrice) {}
 
-  /** Runs the last checks, sizes and sends the order, and records the outcome. */
-  private ManagedTrade send(ManagedTrade trade, BigDecimal maxLeverage, EntryFence fence) {
+  /**
+   * Runs the last checks, sizes and sends the order, and records the outcome.
+   *
+   * @param smallest {@code true} for a strategy on trial (ADR-0146): when the risk allows a trade
+   *     at all, it is one contract
+   */
+  private ManagedTrade send(
+      ManagedTrade trade,
+      BigDecimal usualRiskPct,
+      String cutWhy,
+      BigDecimal maxLeverage,
+      EntryFence fence,
+      boolean smallest) {
     Optional<String> blocker = lastCheck(trade);
     if (blocker.isEmpty()) {
       blocker = fenceBlocker(trade, fence);
@@ -391,19 +449,30 @@ public class BracketOrderPlacer {
     // Fees and the usual stop slippage come on top of the stop distance (ADR-0113), so they are
     // part of the risk the size is worked out from: a stopped-out trade loses about the plan.
     BigDecimal costPoints = costs.lossCostPoints(trade.symbol(), trade.plannedEntry());
-    PositionSize size =
-        sizer.size(
+    PositionSizer.CutSize sized =
+        sizer.sizeWithCut(
             trade.plannedEntry(),
             trade.stopPrice(),
             instrument.contractValue(),
             equity,
             trade.riskPct(),
+            usualRiskPct,
             maxLeverage,
             freeMargin,
             costPoints);
+    PositionSize size = sized.traded();
     Instant now = clock.instant();
+    boolean shrunk = smallest && size.contracts() > 1;
     trade =
-        trade.sized(size.contracts(), instrument.contractValue(), size.riskAmount(), equity, now);
+        smallest && size.contracts() > 0
+            ? trade.sized(
+                1,
+                instrument.contractValue(),
+                oneContractRisk(trade, instrument.contractValue(), costPoints),
+                equity,
+                now)
+            : trade.sized(
+                size.contracts(), instrument.contractValue(), size.riskAmount(), equity, now);
     if (size.contracts() <= 0) {
       return reject(
           trade,
@@ -446,7 +515,7 @@ public class BracketOrderPlacer {
     trades.appendEvent(
         trade.id(),
         TradeEventType.SENT,
-        "%s %d contracts of %s at %s, stop %s, target %s (%s%% risk of %s%s)%s"
+        "%s %d contracts of %s at %s, stop %s, target %s (%s%% risk of %s%s)%s%s"
             .formatted(
                 trade.direction() == Direction.LONG ? "Buy" : "Sell",
                 trade.contracts(),
@@ -460,6 +529,9 @@ public class BracketOrderPlacer {
                     ? ", counting about %s points of fees and slippage"
                         .formatted(costPoints.setScale(2, RoundingMode.HALF_UP).toPlainString())
                     : "",
+                shrunk
+                    ? ". Smallest size, because this strategy is on trial"
+                    : cutNote(sized, cutWhy),
                 judged
                     ? ". Stop and target are watched on the real market; Delta's own sit at %s and %s as a backstop."
                         .formatted(exchangeStop.toPlainString(), exchangeTarget.toPlainString())
@@ -489,6 +561,30 @@ public class BracketOrderPlacer {
       return unconfirmed;
     }
     return accepted(trade, order);
+  }
+
+  /**
+   * What one contract loses at the stop, costs included (ADR-0146). Kept to a hundredth of a cent:
+   * one gold contract risks a few cents, and the trial's results are measured against this.
+   */
+  private static BigDecimal oneContractRisk(
+      ManagedTrade trade, BigDecimal contractValue, BigDecimal costPoints) {
+    return trade
+        .plannedEntry()
+        .subtract(trade.stopPrice())
+        .abs()
+        .add(costPoints)
+        .multiply(contractValue)
+        .setScale(4, RoundingMode.HALF_UP);
+  }
+
+  /** Says in the trade's history why it is smaller than usual (ADR-0127, ADR-0138), or nothing. */
+  private static String cutNote(PositionSizer.CutSize sized, String why) {
+    long usual = sized.usual().contracts();
+    return usual > sized.traded().contracts()
+        ? ". Smaller trade: %d contracts instead of the usual %d%s"
+            .formatted(sized.traded().contracts(), usual, why == null ? "" : ", because " + why)
+        : "";
   }
 
   /** Records an accepted order: resting on the book, or already filled. */

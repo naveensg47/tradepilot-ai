@@ -1,6 +1,7 @@
 package ai.tradepilot.api.insights;
 
 import ai.tradepilot.api.market.Decimals;
+import ai.tradepilot.signal.basis.StrategyBasis;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.TradeSignal;
 import java.math.BigDecimal;
@@ -39,6 +40,8 @@ import java.time.Instant;
  * @param bigPicture the bigger trend at the time, UP, DOWN or MIXED (ADR-0033); null when not read
  * @param bigPictureDetail each bigger candle size's trend, for example "1h up, 4h down"
  * @param aiLatencyMillis positive AI call duration, null for missing or ambiguous timing
+ * @param strategy the strategy a signal, or an idea a rule stopped, is based on (ADR-0129); null
+ *     when the AI suggested no trade
  */
 public record DecisionSummaryView(
     long id,
@@ -66,10 +69,18 @@ public record DecisionSummaryView(
     String checklistLine,
     String bigPicture,
     String bigPictureDetail,
-    Long aiLatencyMillis) {
+    Long aiLatencyMillis,
+    StrategyBasis strategy) {
 
-  /** Converts a decision. */
-  public static DecisionSummaryView from(Decision d) {
+  /**
+   * Converts a decision.
+   *
+   * @param d the decision
+   * @param basis what its signal is based on; {@code null} for a skip, where the AI's own
+   *     suggestion is named when it made one
+   * @return the row
+   */
+  public static DecisionSummaryView from(Decision d, StrategyBasis basis) {
     TradeSignal s = d.signal();
     String headline =
         d.judgement() != null && (s != null || d.skipDetail() == null)
@@ -101,7 +112,8 @@ public record DecisionSummaryView(
         s == null || s.checklist() == null ? null : s.checklist().line(),
         d.bigPicture() == null ? null : d.bigPicture().overall().name(),
         d.bigPicture() == null ? null : d.bigPicture().plain(),
-        d.aiCall() == null || d.aiCall().latencyMillis() <= 0 ? null : d.aiCall().latencyMillis());
+        d.aiCall() == null || d.aiCall().latencyMillis() <= 0 ? null : d.aiCall().latencyMillis(),
+        basis != null ? basis : StrategyBasis.suggested(d.judgement()));
   }
 
   /**

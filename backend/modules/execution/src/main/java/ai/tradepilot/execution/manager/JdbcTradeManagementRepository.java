@@ -1,5 +1,6 @@
 package ai.tradepilot.execution.manager;
 
+import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.execution.trade.ExitReason;
 import java.sql.ResultSet;
@@ -97,6 +98,7 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
     return jdbc.sql(
             "SELECT COALESCE(s.style_timeframe, s.timeframe) AS timeframe, s.target1_price,"
                 + " s.target2_price, s.break_even_at_r, s.time_stop_bars, s.entry_price,"
+                + " s.setup_type,"
                 + " COALESCE(s.style_atr, (r.indicators ->> 'atr14')::numeric) AS atr"
                 + " FROM signal s JOIN analysis_run r ON r.id = s.analysis_run_id"
                 + " WHERE s.analysis_run_id = :id")
@@ -109,8 +111,19 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
                 rs.getBigDecimal("break_even_at_r"),
                 rs.getObject("time_stop_bars", Integer.class),
                 rs.getBigDecimal("entry_price"),
-                rs.getBigDecimal("target2_price")))
+                rs.getBigDecimal("target2_price"),
+                fixedRulePlan(SetupType.valueOf(rs.getString("setup_type")))))
         .optional();
+  }
+
+  /** The exit plan of a fixed rule's trade, or {@code null} when no fixed rule made it. */
+  private static ExitPlan fixedRulePlan(SetupType type) {
+    return switch (type) {
+      case MULTI_DAY_BREAKOUT -> ExitPlan.MULTI_DAY;
+      case RANGE_TRIAL -> ExitPlan.RANGE_TRIAL;
+      case NEWS_FIRST_MOVE -> ExitPlan.NEWS_FIRST_MOVE;
+      default -> null;
+    };
   }
 
   /** Maps one row. */

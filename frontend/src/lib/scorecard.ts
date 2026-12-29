@@ -86,17 +86,17 @@ export function outcomeLine(p: Prediction): string {
 }
 
 /**
- * The headline of a totals line: "Gold: 12 calls, 8 won 4 lost (67%), +42 pts".
+ * The headline of a totals line: "Gold: 12 calls, 8 right, 4 wrong (67% right), +42 pts".
  *
  * @param line totals
  */
 export function lineHeadline(line: ScoreLine): string {
   const name = line.symbol === 'ALL' ? 'All markets' : shortName(line.symbol)
   if (line.calls === 0) return `${name}: no calls yet`
-  const rate = line.winRatePct === null ? 'no results yet' : `${Math.round(line.winRatePct)}% win`
+  const rate = line.winRatePct === null ? 'no results yet' : `${Math.round(line.winRatePct)}% right`
   return (
-    `${name}: ${line.calls} call${line.calls === 1 ? '' : 's'}, ${line.wins} won, ` +
-    `${line.losses} lost (${rate}), ${signedPoints(line.netPoints)}`
+    `${name}: ${line.calls} call${line.calls === 1 ? '' : 's'}, ${line.wins} right, ` +
+    `${line.losses} wrong (${rate}), ${signedPoints(line.netPoints)}`
   )
 }
 
@@ -111,7 +111,7 @@ export function levelsLine(p: Prediction): string {
 }
 
 /**
- * Win rate as a whole percentage, or "–" before any call has a result.
+ * The share of ideas that were right, as a whole percentage, or "–" before any call has a result.
  *
  * @param line totals
  */
