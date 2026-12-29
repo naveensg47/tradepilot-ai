@@ -1,3 +1,4 @@
+import { DecisionAudit } from '../components/DecisionAudit'
 import { PageTabs } from '../components/PageTabs'
 import { AUTOPILOT_TABS } from '../lib/areas'
 import { WorkspaceTitle, DeskLink, MixBar } from '../components/Workspace'
@@ -104,6 +105,7 @@ export function InsightsPage() {
       </WorkspaceTitle>
       <PageTabs label="Autopilot" tabs={AUTOPILOT_TABS} />
       <MarketClosedNote closures={closures} />
+      <DecisionAudit />
       <DateFilterBar label="Read dates" state={dates} />
       {dates.active && list.length >= MOST_READS && (
         <p className="text-xs text-amber-300">
