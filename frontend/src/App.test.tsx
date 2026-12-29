@@ -101,6 +101,21 @@ const SIGNAL: DecisionSummary = {
   resultUsd: '-50.00',
   checklistScore: 78,
   checklistLine: 'Score 78 · trend ✓ R:R ✓ AI ✓ volume ✓ RSI ✓ funding ✓ OI ✗ event ✓ news n/a',
+  paperExit: '66500.5',
+  trade: {
+    id: 1,
+    status: 'CLOSED',
+    contracts: 25,
+    filledContracts: 25,
+    entryPrice: '67010',
+    exitPrice: '67320.5',
+    fees: '0.50',
+    pnl: '7.20',
+    exitReason: 'TRAILING_STOP',
+    note: null,
+    closedAt: '2026-12-07T12:30:00Z',
+    venue: 'TESTNET',
+  },
 }
 
 const SKIPPED: DecisionSummary = {
@@ -117,6 +132,8 @@ const SKIPPED: DecisionSummary = {
   resultR: null,
   checklistScore: null,
   checklistLine: null,
+  paperExit: null,
+  trade: null,
 }
 
 const DETAIL: DecisionDetail = {
@@ -972,7 +989,10 @@ describe('App', () => {
         'Buy Bitcoin at 67,000.5. Stop-loss 66,500.5. Take profit 67,500.0 to 68,500.0.',
       ),
     ).toBeInTheDocument()
-    expect(screen.getByText('Stop-loss hit · lost $50.00')).toBeInTheDocument()
+    // your own trade's closing price, not the paper one
+    expect(
+      screen.getByText(/^Your trade: in at 67,010\.0, closed at 67,320\.5/),
+    ).toBeInTheDocument()
     expect(
       screen.getByText('The market is too jumpy right now, so it stayed out.'),
     ).toBeInTheDocument()
@@ -1006,7 +1026,17 @@ describe('App', () => {
     expect(
       screen.getAllByText('Buying: the price dipped in a steady uptrend and buyers are back.'),
     ).not.toHaveLength(0)
-    expect(await screen.findByText('Result: Stop-loss hit · lost $50.00')).toBeInTheDocument()
+    expect(
+      await screen.findByText('On paper: closed at 66,500.5 · Stop-loss hit · lost $50.00'),
+    ).toBeInTheDocument()
+    // The real trade's own closing price, in the list and in the panel, apart from the paper one.
+    expect(
+      screen.getByText(
+        'Your trade: in at 67,010.0, closed at 67,320.5 · Trailing stop hit · won $7.20 after $0.50 fees',
+      ),
+    ).toBeInTheDocument()
+    const account = screen.getByRole('region', { name: 'Your account' })
+    expect(within(account).getByText('67,320.5')).toBeInTheDocument()
     expect(screen.getByText('AI confidence: High')).toBeInTheDocument()
     // The technical record is still there, folded under Details.
     expect(screen.getByText(/Details for learning/)).toBeInTheDocument()

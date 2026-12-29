@@ -1,16 +1,22 @@
 package ai.tradepilot.api.insights;
 
 import ai.tradepilot.api.market.TimeRanges;
+import ai.tradepilot.common.exchange.ExchangeVenue;
+import ai.tradepilot.execution.trade.ManagedTrade;
+import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.signal.basis.StrategyBasis;
 import ai.tradepilot.signal.basis.StrategyBasisReader;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
 import ai.tradepilot.tracker.SignalTrackingRepository;
+import java.security.Principal;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,25 +39,30 @@ public class InsightsController {
   private final DecisionRepository decisions;
   private final SignalTrackingRepository tracking;
   private final StrategyBasisReader strategies;
+  private final TradeRepository trades;
 
   /**
    * @param decisions decision store
    * @param tracking tracker steps of each signal
    * @param strategies the strategy each signal is based on (ADR-0129)
+   * @param trades the orders placed from signals
    */
   public InsightsController(
       DecisionRepository decisions,
       SignalTrackingRepository tracking,
-      StrategyBasisReader strategies) {
+      StrategyBasisReader strategies,
+      TradeRepository trades) {
     this.decisions = decisions;
     this.tracking = tracking;
     this.strategies = strategies;
+    this.trades = trades;
   }
 
   /**
    * Lists the newest decisions, without the candles skipped because the market was closed: the AI
    * was never asked about those (ADR-0119, amendment 1).
    *
+   * @param principal signed-in user, whose own orders are shown with the signals
    * @param symbol only this instrument (optional)
    * @param outcome only SIGNAL or SKIPPED (optional)
    * @param from only from this moment on, inclusive (optional, ADR-0117)
@@ -61,6 +72,7 @@ public class InsightsController {
    */
   @GetMapping("/decisions")
   public List<DecisionSummaryView> decisions(
+      Principal principal,
       @RequestParam(required = false) String symbol,
       @RequestParam(required = false) String outcome,
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
@@ -84,29 +96,58 @@ public class InsightsController {
     String normalised = symbol == null || symbol.isBlank() ? null : symbol.toUpperCase(Locale.ROOT);
     List<Decision> found =
         decisions.findRecentReads(normalised, filter, TimeRanges.of(from, to), limit);
-    Map<Long, StrategyBasis> bases =
-        strategies.byDecision(
-            found.stream().filter(d -> d.signal() != null).map(Decision::id).toList());
-    return found.stream().map(d -> DecisionSummaryView.from(d, bases.get(d.id()))).toList();
+    List<Long> signals = found.stream().filter(d -> d.signal() != null).map(Decision::id).toList();
+    Map<Long, StrategyBasis> bases = strategies.byDecision(signals);
+    Map<Long, DecisionTradeView> own = ownTrades(principal, signals);
+    return found.stream()
+        .map(d -> DecisionSummaryView.from(d, bases.get(d.id()), own.get(d.id())))
+        .toList();
   }
 
   /**
    * One decision with all its inputs and the plan.
    *
+   * @param principal signed-in user, whose own order is shown with the signal
    * @param id decision id
    * @return the decision
    * @throws ResponseStatusException 404 when it does not exist
    */
   @GetMapping("/decisions/{id}")
-  public DecisionDetailView decision(@PathVariable long id) {
+  public DecisionDetailView decision(Principal principal, @PathVariable long id) {
     return decisions
         .findById(id)
         .map(d ->
             DecisionDetailView.from(
                 d,
                 d.signal() == null ? null : strategies.byDecision(List.of(id)).get(id),
+                d.signal() == null ? null : ownTrades(principal, List.of(id)).get(id),
                 d.signal() == null ? List.of() : tracking.findEvents(id),
                 decisions.findNews(id).orElse(null)))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No decision " + id));
+  }
+
+  /** The signed-in account's own orders from these signals, by decision id. */
+  private Map<Long, DecisionTradeView> ownTrades(Principal principal, List<Long> signals) {
+    if (signals.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, ManagedTrade> found = trades.byDecisions(userOf(principal), signals);
+    Map<Long, ExchangeVenue> venues =
+        trades.venuesOf(found.values().stream().map(ManagedTrade::id).toList());
+    Map<Long, DecisionTradeView> out = new HashMap<>();
+    found.forEach((decision, t) ->
+        out.put(
+            decision,
+            DecisionTradeView.from(t, venues.getOrDefault(t.id(), ExchangeVenue.TESTNET))));
+    return out;
+  }
+
+  /** The signed-in account's id; 401 without a valid one. */
+  private static UUID userOf(Principal principal) {
+    try {
+      return UUID.fromString(principal.getName());
+    } catch (RuntimeException e) {
+      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in again");
+    }
   }
 }

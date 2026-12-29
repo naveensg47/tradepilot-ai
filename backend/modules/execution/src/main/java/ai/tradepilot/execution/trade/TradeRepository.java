@@ -95,6 +95,16 @@ public interface TradeRepository {
   List<ManagedTrade> recent(UUID userId, ExchangeVenue venue, TimeRange range, int limit);
 
   /**
+   * One account's trades made from the given decisions, however old they are. A decision leads to
+   * at most one trade per account, because it is checked once per account.
+   *
+   * @param userId account
+   * @param decisionIds the decisions
+   * @return the trade per decision id; decisions without a trade are absent
+   */
+  Map<Long, ManagedTrade> byDecisions(UUID userId, Collection<Long> decisionIds);
+
+  /**
    * Appends a step to a trade's audit log.
    *
    * @param tradeId the trade
