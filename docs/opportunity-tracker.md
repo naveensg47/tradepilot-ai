@@ -342,3 +342,7 @@ Paper tracking and target maturity now respect the selected holding chart. Entry
 - P1.1–5 — Use instrument-specific distances and costs, multi-close watches, strategy and regime breakdowns, signal-to-fill drift, excursions and the next three full bars after exit. Historical grouping does not change strategy routing.
 - P2.1–5 — Compare the same market path with the recorded skip. The companion Insights change presents candle paths, decision timing, closed-trade costs, expectancy, drawdown and coverage. Coverage alone cannot certify execution readiness.
 - Reuses the existing plan triggers, second look, slower model schedule, account separation and trade pages. No second scheduler for model calls, retries or orders. See [validation](validation/decision-audit/README.md).
+
+## A2, A5, A4, A3 and A1 · ADR 0176
+
+[Private study](../tools/decision-study/entry-evidence.md) implemented and run. Hold all rule changes. Recorded latency warranted a conditional timing comparison. Score-only vetoes were too sparse, delayed entries skipped many opportunities, and the stressed payoff filter could eliminate an entire market. Keep alerts observational. A6 requires fresh testnet days.

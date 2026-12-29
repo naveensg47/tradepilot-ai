@@ -1,0 +1,277 @@
+"""Private, offline evaluation. Input is the JSON-lines output of entry_evidence.sql."""
+import json
+import statistics as stats
+import sys
+from datetime import datetime, timezone, timedelta
+import math
+import argparse
+from collections import defaultdict
+
+
+def load(lines):
+    """Keep market rows and account facts in memory, never print identifiers."""
+    bars, ideas = defaultdict(dict), defaultdict(list)
+    plans = defaultdict(list)
+    asof = json.loads(next(lines))['asof']
+    for line in lines:
+        row = json.loads(line)
+        if isinstance(row, list):
+            market, timestamp, *prices = row
+            if timestamp in bars[market]:
+                raise ValueError("duplicate candle")
+            op, high, low, close = prices
+            if timestamp % 300 or not (0 < low <= min(op, close) <= max(op, close) <= high):
+                raise ValueError("invalid candle")
+            bars[market][int(timestamp)] = prices
+        elif 'watch' in row:
+            plans[row['symbol']].append(row)
+        else:
+            ideas[row['symbol']].append(row)
+    return asof, bars, ideas, plans
+
+
+def direction(row):
+    return {'LONG': 1, 'SHORT': -1}[row['direction']]
+
+
+def timing(row):
+    """Separate model wall time from decision-to-fill time and signed target consumption."""
+    if row['opened'] is None or row['fill'] is None or row['reference'] is None:
+        return None
+    d = direction(row)
+    width = d * (row['target'] - row['reference'])
+    delay = row['opened'] - row['decided']
+    if width <= 0 or delay < 0:
+        return None
+    move = d * (row['fill'] - row['reference'])
+    return (delay, move, 100 * move / width)
+
+
+def elapsed(row):
+    """Direct candle close to fill, including model and pipeline work. No inferred plan close."""
+    size = {'5m': 300, '15m': 900, '1h': 3600}.get(row['tf'])
+    if row['plan'] or not size or row['candle'] % size or row['opened'] is None:
+        return None
+    close = row['candle'] + size
+    if not close <= row['decided'] <= row['opened']:
+        return None
+    return row['opened'] - close
+
+
+def latency(rows, details=False):
+    """Direct closes and fired plans have different reference prices."""
+    for plan in (False, True):
+        group = [r for r in rows if r['plan'] == plan]
+        filled = [r for r in group if r['opened'] is not None]
+        paired = [v for r in filled if (v := timing(r))]
+        times = [v for r in filled if (v := elapsed(r)) is not None]
+        if times:
+            print('direct close-to-fill count / median seconds', len(times), round(stats.median(times), 3))
+        if details:
+            for r in filled:
+                print('local fill IST',datetime.fromtimestamp(r['opened'],IST).isoformat(),
+                      'model ms',r['ms'],'close-to-fill seconds',elapsed(r),
+                      'post-decision seconds / points / %',timing(r))
+        ms = [r['ms'] for r in group if r['ms'] is not None]
+        print('plan' if plan else 'direct', len(group), 'AI ms median',
+              stats.median(ms) if ms else None, 'fills', len(filled), 'paired', len(paired),
+              'median seconds after decision / points / % consumed',
+              [round(stats.median(col), 3) for col in zip(*paired)],
+              'at least 25%', sum(v[2] >= 25 for v in paired))
+
+
+# ForwardModel profiles under ADR 0067. Tick doubles as market slippage.
+PROFILES = {'BTCUSD': (.0002, .0005, .5, 1), 'XAUTUSD': (.0001, .0001, .01, .1)}
+
+
+def costs(symbol, factor):
+    """Taxed maker and taker rates, market loss and penetration required for a limit."""
+    maker, taker, tick, spread = PROFILES[symbol]
+    return maker * 1.18 * factor, taker * 1.18 * factor, (tick + spread / 2) * factor, tick
+
+
+def window(bars, start, count):
+    """Never bridge a missing candle."""
+    keys = range(start, start + count * 300, 300)
+    return [bars[k] for k in keys] if all(k in bars for k in keys) else None
+
+
+def context(row, bars):
+    """Only use complete candles available at the decision. Keep unknown history explicit."""
+    end = int(row['decided'] // 300) * 300
+    past = window(bars, end - 15 * 300, 15)
+    if not past:
+        return None
+    atr = stats.mean(max(b[1], a[3]) - min(b[2], a[3]) for a, b in zip(past, past[1:]))
+    if atr <= 0:
+        return None
+    # Last fifty completed UTC daily closes, excluding the current partial day.
+    midnight = end // 86400 * 86400
+    closes = [bars.get(midnight - 300 - i * 86400) for i in range(50)]
+    trend = 'unknown'
+    if all(closes):
+        trend = 'with' if direction(row) * (past[-1][3] - stats.mean(c[3] for c in closes)) > 0 else 'against'
+    return atr, trend
+
+
+def net(row, start, path, atr, factor=1):
+    """One unit, unchanged first target and stop. Stops win ties and gap through at the open."""
+    d = direction(row)
+    maker, taker, loss, tick = costs(row['symbol'], factor)
+    target, stop = row['target'], row['stop']
+    price = path[0][0]
+    if not d * (target - price) > 0 or not d * (price - stop) > 0:
+        return None
+    fill = price + d * loss
+    exit_price, rate = path[-1][3] - d * loss, taker
+    for i, (op, high, low, _) in enumerate(path, 1):
+        best, worst = (high, low) if d > 0 else (low, high)
+        if d * (worst - stop) <= 0:
+            exit_price = (op if d * (op - stop) < 0 else stop) - d * (loss + .05 * atr * factor)
+            break
+        if d * (best - target) >= tick:
+            exit_price, rate = target, maker
+            break
+    settlements = (start + i * 300) // 28800 - start // 28800
+    return d * (exit_price - fill) - taker * fill - rate * exit_price - settlements * .0001 * factor * fill
+
+
+def group(row):
+    """A score veto combined with other rules is never a score-only rejection."""
+    if row['allowed']:
+        return 'allowed'
+    if row['low']:
+        return 'score only' if row['vetoes'] == 1 else 'score plus other'
+    return 'other blocks'
+
+
+def payoff(row, atr):
+    """At decision time compare one stressed target payoff with one stressed stop loss."""
+    d = direction(row)
+    maker, taker, loss, tick = costs(row['symbol'], 1.5)
+    entry = row['entry'] + d * loss
+    target = row['target']
+    stop = row['stop'] - d * (loss + .075 * atr)
+    win = d * (target - entry) - taker * entry - maker * target
+    risk = d * (entry - stop) + taker * (entry + stop)
+    return win, risk
+
+
+def affordable(row, atr):
+    """Avoid counting a positive target alone as a profitable strategy."""
+    win, risk = payoff(row, atr)
+    return win >= risk > 0
+
+
+def later(row, path, kind):
+    """Return the next executable bar after confirmation or a completed pullback and reclaim."""
+    d, level = direction(row), path[0][0]
+    for i, (_, high, low, close) in enumerate(path[:3]):
+        best, worst = (high, low) if d > 0 else (low, high)
+        if d * (best - row['target']) >= 0 or d * (worst - row['stop']) <= 0:
+            return None
+        if d * (close - level) > 0 and (kind == 'confirm' or d * (worst - level) < 0):
+            return i + 1
+    return None
+
+
+def study(rows, bars, asof):
+    """Compare policies using identical decision sets and end times, including abstentions."""
+    gates, timing_pairs, costs_by_group = defaultdict(list), defaultdict(list), defaultdict(list)
+    excluded = defaultdict(int)
+    stressed_wins = []
+    for row in rows:
+        start = (int(row['decided'] // 300) + 1) * 300
+        ctx = context(row, bars)
+        path = window(bars, start, 12)
+        if not ctx or not path or start + 3600 > asof:
+            excluded['missing or immature'] += 1
+            continue
+        atr, trend = ctx
+        base = net(row, start, path, atr)
+        if base is None:
+            excluded['outside stop or target'] += 1
+            continue
+        stress = net(row, start, path, atr, 1.5)
+        gates[group(row)].append((base, stress))
+        costs_by_group[group(row), affordable(row, atr)].append((base, stress))
+        if row['allowed']:
+            stressed_wins.append(payoff(row, atr)[0])
+            for kind in ('confirm', 'pullback'):
+                i = later(row, path, kind)
+                alt = None if i is None else net(row, start + i * 300, path[i:], atr)
+                adverse = net(row, start + i * 300, path[i:], atr, 1.5) if alt is not None else 0
+                timing_pairs[trend, kind].append((base, alt or 0, int(alt is not None), stress, adverse))
+    print('A5 excluded', dict(excluded))
+    print('A4 allowed targets with nonpositive net payoff / total',
+          sum(w <= 0 for w in stressed_wins), len(stressed_wins))
+    for label, groups in [('A5', gates), ('A4', costs_by_group), ('A3', timing_pairs)]:
+        for key, pairs in sorted(groups.items()):
+            print(label, key, len(pairs), [round(stats.mean(c), 3) for c in zip(*pairs)])
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+# First complete India day after registration. Do not roll this forward between runs.
+START = datetime(2026, 12, 31, tzinfo=IST).timestamp()
+
+
+def prepared(plan, bars, asof):
+    """An existing trigger is approaching within half its frozen ATR. Never enter on this alert."""
+    if not plan['atr'] or plan['atr'] <= 0:
+        return None
+    until = min(asof, plan['ended'] or asof, plan['expiry'])
+    previous = None
+    first = math.ceil(plan['created'] / 300) * 300
+    for ts in range(first, int(until), 300):
+        if ts + 300 >= until:
+            break
+        if ts not in bars:
+            return None
+        op, high, low, close = bars[ts]
+        if low <= plan['trigger'] <= high:
+            break
+        distance = abs(close - plan['trigger'])
+        if previous is not None and distance < previous and distance <= .5 * plan['atr']:
+            return ts + 300
+        previous = distance
+    return None
+
+
+def alerts(plans, bars, asof, since=0):
+    """Include expired and cancelled plans to avoid conditioning alerts on a future fill."""
+    alerts_by_id = {}
+    finished = fired = warned = hits = 0
+    leads = []
+    for p in plans:
+        alert = prepared(p, bars, asof)
+        if alert is not None:
+            alerts_by_id[p['watch']] = alert
+        if p['ended'] is None or not since <= p['ended'] < asof:
+            continue
+        finished += 1
+        fired += p['fired']
+        warned += alert is not None
+        if p['fired'] and alert is not None:
+            hits += 1
+            leads.append((p['ended'] - alert) / 60)
+    print('A1 ended / fired / alerts / fired after alert / median lead minutes',
+          finished, fired, warned, hits, round(stats.median(leads), 2) if leads else None)
+    return alerts_by_id
+
+
+def report(lines, details=False):
+    """Keep retrospective results frozen at registration and prospective results separate."""
+    now, prices, signals, plans = load(lines)
+    for symbol in PROFILES:
+        rows, bars = signals[symbol], prices[symbol]
+        print(symbol)
+        past = [r for r in rows if r['decided'] < START and (not r['opened'] or r['opened'] < START)]
+        latency(past, details)
+        study(past, bars, min(START, now))
+        alerts(plans[symbol], bars, min(START, now))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--details', action='store_true', help='private per-fill timing, never publish')
+    report(sys.stdin, parser.parse_args().details)
