@@ -1,6 +1,7 @@
-import { AreaSeries, ColorType, createChart, type UTCTimestamp } from 'lightweight-charts'
+import { AreaSeries, ColorType, createChart } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 import type { EquityPoint } from '../api/backtestTypes'
+import { toChartTime } from '../lib/chartTime'
 
 /**
  * The balance after each simulated trade as an area chart (Lightweight Charts, ADR-0017). Points
@@ -35,7 +36,7 @@ export function EquityChart({ points }: { points: EquityPoint[] }) {
       points.map((p) => {
         const t = Math.max(Math.floor(Date.parse(p.at) / 1000), last + 1)
         last = t
-        return { time: t as UTCTimestamp, value: p.equity }
+        return { time: toChartTime(t), value: p.equity }
       }),
     )
     chart.timeScale().fitContent()

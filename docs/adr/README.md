@@ -174,3 +174,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0169](0169-funding-and-open-interest-from-the-real-market.md) | Funding and open interest from the real market instead of the testnet, whose open interest change is always zero and cost every trade idea 10 points | Accepted |
 | [0170](0170-score-ideas-on-the-real-market-without-gaps.md) | Ideas are scored on real-market prices, a gap while the app was off is replayed from 1-minute candles first, and older results are corrected once | Accepted |
 | [0171](0171-a-page-for-every-trade.md) | Every trade has its own page, and every place that shows a trade opens it with one click anywhere on the row | Accepted |
+| [0172](0172-india-time-on-the-charts.md) | Chart times and day lines in India time, by moving the times given to the chart library | Accepted |
