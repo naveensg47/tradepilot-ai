@@ -23,10 +23,8 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0176 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0177 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V84 |
-| ADR | 0175 (0151, 0156 and 0158 were not used; they stay unused) |
-| Flyway migration | V83 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
 the number, never add a second row._
@@ -36,20 +34,17 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · frontend/decision-audit · configured markets and manual weekly refresh, companion to ADR 0174, no migration · open (PR #316).
-
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: the AI's opinion on trades of a fixed rule (ADR-0175, V83), open (PR #318)
-- Claude: the closing price in AI Insights (ADR-0020 amendment 1, no migration), open (PR #317)
-- ChatGPT · backend/decision-audit · schedule-aware coverage, reviewed recovery and private execution timing · ADR 0174, no migration · open (PR #315).
+- ChatGPT · backend/entry-evidence · A2/A5 acceptance timing and style-specific outcomes, A4/A3/A1/A6 offline evaluation · ADR 0176, no migration · open (PR #319).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-30 | Claude | Closing price and fixed-rule AI opinions | #317, #318 |
+| 2026-12-30 | ChatGPT | Decision audit and Insights | #315, #316 |
 | 2026-12-29 | Claude | The sideways trial makes way for other trades (ADR-0173) | #314 |
-| 2026-12-29 | Claude | Sideways trial makes way for other trades (ADR 0173) | #314 |
 | 2026-12-29 | Claude | India time on the charts (ADR-0172) | #313 |
 | 2026-12-29 | Claude | A page for every trade, opened by clicking it anywhere (ADR-0171) | #312 |
 | 2026-12-29 | Claude | Second try after a stop-out and chart levels on real prices (ADR-0060, ADR-0111 amendments) | #311 |
