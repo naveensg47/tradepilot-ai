@@ -14,6 +14,7 @@ import ai.tradepilot.risk.discipline.TradeLedger.ClosedTrade;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -84,6 +85,20 @@ class AutopilotTradeLedgerTest {
   }
 
   @Test
+  void beforeTheFirstReadTheNewestTradesBalanceStandsIn() {
+    when(accounts.modeOf(USER)).thenReturn(TradingMode.EXCHANGE);
+    when(wallet.current()).thenThrow(new IllegalStateException("down"));
+    when(exchange.recordedBalance(USER)).thenReturn(Optional.of(new BigDecimal("173")));
+    when(exchange.realizedPnlSince(any(), any())).thenReturn(BigDecimal.ZERO);
+
+    assertThat(ledger.equityAt(USER, RESET)).isEqualByComparingTo("173");
+    assertThat(ledger.equityKnown(USER)).isFalse();
+
+    when(wallet.lastKnown()).thenReturn(new BigDecimal("170"));
+    assertThat(ledger.equityKnown(USER)).isTrue();
+  }
+
+  @Test
   void anUnreadableWalletFallsBackToTheLastBalance() {
     when(accounts.modeOf(USER)).thenReturn(TradingMode.EXCHANGE);
     when(wallet.current()).thenThrow(new IllegalStateException("down"));
@@ -102,5 +117,17 @@ class AutopilotTradeLedgerTest {
     when(exchange.recentClosed(any(), anyInt())).thenReturn(List.of(newer));
 
     assertThat(ledger.recentClosed(USER, 1)).containsExactly(newer);
+  }
+
+  @Test
+  void theNewestTrendTradeOfBothModesCounts() {
+    ClosedTrade older =
+        new ClosedTrade("BTCUSD", RESET.plusSeconds(60), BigDecimal.ONE, BigDecimal.ONE);
+    ClosedTrade newer =
+        new ClosedTrade("XAUTUSD", RESET.plusSeconds(120), BigDecimal.ONE, BigDecimal.ONE);
+    when(paper.lastTrendTrade(any())).thenReturn(Optional.of(newer));
+    when(exchange.lastTrendTrade(any())).thenReturn(Optional.of(older));
+
+    assertThat(ledger.lastTrendTrade(USER)).contains(newer);
   }
 }

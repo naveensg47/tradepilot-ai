@@ -30,6 +30,7 @@ const AutopilotPage = lazy(() =>
 const PositionsPage = lazy(() =>
   import('./pages/PositionsPage').then((m) => ({ default: m.PositionsPage })),
 )
+const TradePage = lazy(() => import('./pages/TradePage').then((m) => ({ default: m.TradePage })))
 const SignalSettingsPage = lazy(() =>
   import('./pages/SignalSettingsPage').then((m) => ({ default: m.SignalSettingsPage })),
 )
@@ -46,6 +47,9 @@ const QuietMarketsSettingsPage = lazy(() =>
 )
 const ReportsPage = lazy(() =>
   import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+)
+const OwnTradesPage = lazy(() =>
+  import('./pages/OwnTradesPage').then((m) => ({ default: m.OwnTradesPage })),
 )
 const DayReplayPage = lazy(() =>
   import('./pages/DayReplayPage').then((m) => ({ default: m.DayReplayPage })),
@@ -99,8 +103,9 @@ export default function App() {
         }
       >
         <Route index element={<HomePage />} />
-        <Route path="autopilot" element={<AutopilotPage />} />
+        <Route path="autopilot/:part?" element={<AutopilotPage />} />
         <Route path="positions" element={<PositionsPage />} />
+        <Route path="positions/:tradeId" element={<TradePage />} />
         <Route path="markets" element={<MarketsPage />} />
         <Route path="markets/side-by-side" element={<SideBySidePage />} />
         <Route path="markets/:symbol" element={<InstrumentDetailPage />} />
@@ -111,6 +116,7 @@ export default function App() {
         <Route path="strategies" element={<StrategiesPage />} />
         <Route path="review/:view?" element={<ReviewPage />} />
         <Route path="reports" element={<ReportsPage />} />
+        <Route path="my-trades" element={<OwnTradesPage />} />
         <Route path="replay" element={<DayReplayPage />} />
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
         <Route path="settings/signals" element={<SignalSettingsPage />} />

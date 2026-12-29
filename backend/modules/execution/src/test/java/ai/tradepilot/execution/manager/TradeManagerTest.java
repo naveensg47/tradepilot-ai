@@ -342,6 +342,57 @@ class TradeManagerTest {
     verify(exchange).cancelOrder("BTCUSD", 777);
   }
 
+  /** ADR-0173: the sideways trial's trade makes room, once. */
+  @Test
+  void theTrialsTradeIsClosedToMakeRoom() {
+    plans.seeds.put(9L, trialSeed());
+    ManagedTrade t = save(1);
+    price("96200");
+    when(exchange.placeOrder(any())).thenReturn(filled("tm1-" + t.id(), 1, "96200"));
+
+    assertThat(manager.endTrialTrade(USER, "BTCUSD")).isTrue();
+    assertThat(manager.endTrialTrade(USER, "BTCUSD")).as("already closing").isTrue();
+
+    verify(exchange, times(1))
+        .placeOrder(argThat(o -> o.side() == OrderSide.SELL && o.size() == 1));
+    assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.MADE_WAY);
+  }
+
+  @Test
+  void theTrialsWaitingEntryIsCancelledToMakeRoom() {
+    plans.seeds.put(9L, trialSeed());
+    ManagedTrade t = trades.insert(trade(TradeStatus.WAITING_FOR_ENTRY, 1)).orElseThrow();
+    trades.update(t.withExchangeOrderId(777, OPENED));
+
+    assertThat(manager.endTrialTrade(USER, "BTCUSD")).isTrue();
+
+    verify(exchange).cancelOrder("BTCUSD", 777);
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  @Test
+  void anyOtherTradeOrAccountOrMarketNeverMakesRoom() {
+    save(4);
+    assertThat(manager.endTrialTrade(USER, "BTCUSD")).as("not the trial's").isFalse();
+    plans.seeds.put(9L, trialSeed());
+    assertThat(manager.endTrialTrade(UUID.randomUUID(), "BTCUSD")).isFalse();
+    assertThat(manager.endTrialTrade(USER, "XAUTUSD")).isFalse();
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  /** The plan of a sideways trial trade. */
+  private static PlanSeed trialSeed() {
+    return new PlanSeed(
+        Timeframe.M15,
+        new BigDecimal("97000"),
+        new BigDecimal("400"),
+        null,
+        null,
+        new BigDecimal("96000"),
+        null,
+        ExitPlan.RANGE_TRIAL);
+  }
+
   @Test
   void onlyTheOwnerCanCloseAndOnlyLiveTrades() {
     ManagedTrade t = save(4);
@@ -428,6 +479,55 @@ class TradeManagerTest {
 
     assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.TIME_STOP);
     verify(exchange).placeOrder(argThat(o -> o.size() == 4 && o.reduceOnly()));
+  }
+
+  /** ADR-0146: time stops are off here, and the sideways trial still ends after a day. */
+  @Test
+  void aSidewaysTrialTradeIsLeftAloneAndClosedAfterADay() {
+    BigDecimal target = new BigDecimal("98000");
+    plans.seeds.put(
+        9L,
+        new PlanSeed(Timeframe.M15, target, null, null, null, null, target, ExitPlan.RANGE_TRIAL));
+    ManagedTrade t = save(1);
+    price("97900");
+    manager.manageAll();
+
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.plan()).isEqualTo(ExitPlan.RANGE_TRIAL);
+    assertThat(m.timeStopAt()).isEqualTo(OPENED.plus(Duration.ofHours(24)));
+    verify(exchange, never()).placeOrder(any());
+    verify(exchange, never()).editStopPrice(any(), anyLong(), any());
+
+    clock.set(OPENED.plus(Duration.ofHours(24)));
+    when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 1, "97900"));
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.TIME_STOP);
+  }
+
+  /** ADR-0168: a news trade ends after two hours, also while time stops are off. */
+  @Test
+  void aNewsTradeIsLeftAloneAndClosedAfterTwoHours() {
+    BigDecimal target = new BigDecimal("98000");
+    plans.seeds.put(
+        9L,
+        new PlanSeed(
+            Timeframe.M1, target, null, null, null, null, target, ExitPlan.NEWS_FIRST_MOVE));
+    ManagedTrade t = save(1);
+    price("97900");
+    manager.manageAll();
+
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.plan()).isEqualTo(ExitPlan.NEWS_FIRST_MOVE);
+    assertThat(m.timeStopAt()).isEqualTo(OPENED.plus(Duration.ofHours(2)));
+    verify(exchange, never()).placeOrder(any());
+    verify(exchange, never()).editStopPrice(any(), anyLong(), any());
+
+    clock.set(OPENED.plus(Duration.ofHours(2)));
+    when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 1, "97900"));
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.TIME_STOP);
   }
 
   @Test
@@ -1011,6 +1111,7 @@ class TradeManagerTest {
     when(state.active()).thenReturn(true);
     when(state.state()).thenReturn(DisciplineState.ACTIVE);
     when(state.settings()).thenReturn(DisciplineSettings.defaults());
+    when(state.sizeCut()).thenReturn(new SizeCut(BigDecimal.ONE, new BigDecimal("3")));
     var watchdog = mock(LatencyWatchdog.class);
     when(watchdog.lastTickAge("BTCUSD")).thenReturn(Duration.ZERO);
     var gate =

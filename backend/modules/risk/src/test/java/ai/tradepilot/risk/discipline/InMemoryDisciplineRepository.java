@@ -137,12 +137,14 @@ final class InMemoryDisciplineRepository implements DisciplineRepository {
   }
 
   @Override
-  public boolean enteredStateSince(UUID userId, DisciplineState state, Instant since) {
+  public boolean enteredStateSince(
+      UUID userId, DisciplineState state, Instant since, String exceptWhy) {
     return events.stream()
         .anyMatch(e ->
             userId.equals(e.userId())
                 && e.type() == DisciplineEventType.STATE_CHANGED
                 && state.name().equals(e.reason())
+                && !(e.detail() != null && e.detail().endsWith(exceptWhy))
                 && !e.occurredAt().isBefore(since));
   }
 

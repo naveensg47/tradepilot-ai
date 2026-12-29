@@ -1,13 +1,16 @@
 package ai.tradepilot.execution.precheck;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.risk.discipline.TradeLedger;
+import ai.tradepilot.risk.results.TradeResult;
 import ai.tradepilot.signal.SignalSettings;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -90,6 +93,21 @@ public class PaperTradeLedger implements TradeLedger {
         .single();
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public BigDecimal lowestRealizedPnlSince(UUID userId, Instant since) {
+    return jdbc.sql(
+            "SELECT LEAST(COALESCE(MIN(running), 0), 0) FROM (SELECT SUM("
+                + PNL
+                + ") OVER (ORDER BY s.closed_at, c.id) AS running"
+                + CLOSED
+                + " AND s.closed_at >= :since) t")
+        .param("user", userId)
+        .param("since", utc(since))
+        .query(BigDecimal.class)
+        .single();
+  }
+
   /** {@inheritDoc} Closed paper trades in close order (ADR-0110). */
   @Override
   public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
@@ -125,11 +143,27 @@ public class PaperTradeLedger implements TradeLedger {
   /** {@inheritDoc} */
   @Override
   public List<ClosedTrade> recentClosed(UUID userId, int limit) {
+    return closed(userId, "", limit);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<ClosedTrade> lastTrendTrade(UUID userId) {
+    return closed(userId, " AND s.setup_type = 'MULTI_DAY_BREAKOUT'", 1).stream().findFirst();
+  }
+
+  /**
+   * Newest closed trades, newest first.
+   *
+   * @param filter extra SQL condition; a constant of this class, never user input
+   */
+  private List<ClosedTrade> closed(UUID userId, String filter, int limit) {
     return jdbc.sql(
             "SELECT s.symbol, s.closed_at, "
                 + PNL
-                + " AS pnl, c.allowed_risk_pct"
+                + " AS pnl, c.allowed_risk_pct / COALESCE(c.results_share, 1) AS allowed_risk_pct"
                 + CLOSED
+                + filter
                 + " ORDER BY s.closed_at DESC, c.id DESC LIMIT :limit")
         .param("user", userId)
         .param("limit", limit)
@@ -138,7 +172,23 @@ public class PaperTradeLedger implements TradeLedger {
                 rs.getString("symbol"),
                 rs.getObject("closed_at", OffsetDateTime.class).toInstant(),
                 rs.getBigDecimal("pnl"),
-                rs.getBigDecimal("allowed_risk_pct")))
+                rs.getBigDecimal("allowed_risk_pct").stripTrailingZeros()))
+        .list();
+  }
+
+  /** {@inheritDoc} A paper trade's own result in multiples of its risk (ADR-0019). */
+  @Override
+  public List<TradeResult> recentResults(UUID userId, String symbol, int limit) {
+    return jdbc.sql(
+            "SELECT s.trading_style, s.result_r"
+                + CLOSED
+                + " AND s.symbol = :symbol AND s.setup_type NOT IN ('MULTI_DAY_BREAKOUT', 'RANGE_TRIAL', 'NEWS_FIRST_MOVE')"
+                + " ORDER BY s.closed_at DESC, c.id DESC LIMIT :limit")
+        .param("user", userId)
+        .param("symbol", symbol)
+        .param("limit", limit)
+        .query((rs, n) ->
+            new TradeResult(style(rs.getString("trading_style")), rs.getBigDecimal("result_r")))
         .list();
   }
 
@@ -165,6 +215,11 @@ public class PaperTradeLedger implements TradeLedger {
                 Direction.valueOf(rs.getString("direction")),
                 rs.getBigDecimal("allowed_risk_pct")))
         .list();
+  }
+
+  /** The trade type as stored; {@code null} for signals made before ADR-0114. */
+  private static TradingStyle style(String stored) {
+    return stored == null ? null : TradingStyle.valueOf(stored);
   }
 
   /** Converts an instant for TIMESTAMPTZ parameters. */

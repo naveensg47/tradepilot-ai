@@ -1,20 +1,32 @@
 package ai.tradepilot.risk.discipline;
 
+import ai.tradepilot.risk.results.TradeResult;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** {@link TradeLedger} for unit tests: one account, trades added by the test. */
 final class FakeLedger implements TradeLedger {
 
   BigDecimal startEquity = new BigDecimal("10000");
+
+  /** False while the balance is only an estimate, as right after a start. */
+  boolean equityKnown = true;
+
   final List<ClosedTrade> closed = new ArrayList<>();
   final List<Instant> entries = new ArrayList<>();
   final List<String> open = new ArrayList<>();
   final List<OpenTrade> openTrades = new ArrayList<>();
+
+  /** Recent results of every market, newest first (ADR-0138). */
+  final List<TradeResult> results = new ArrayList<>();
+
+  /** The newest closed trend trade (ADR-0149). */
+  ClosedTrade lastTrend;
 
   /** Adds a closed trade with the given profit, risking 0.5%. */
   void close(String pnl, Instant at) {
@@ -27,6 +39,11 @@ final class FakeLedger implements TradeLedger {
         .filter(t -> t.closedAt().isBefore(at))
         .map(ClosedTrade::pnl)
         .reduce(startEquity, BigDecimal::add);
+  }
+
+  @Override
+  public boolean equityKnown(UUID userId) {
+    return equityKnown;
   }
 
   @Override
@@ -52,6 +69,22 @@ final class FakeLedger implements TradeLedger {
     return peak;
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public BigDecimal lowestRealizedPnlSince(UUID userId, Instant since) {
+    BigDecimal running = BigDecimal.ZERO;
+    BigDecimal lowest = BigDecimal.ZERO;
+    for (ClosedTrade t :
+        closed.stream()
+            .filter(t -> !t.closedAt().isBefore(since))
+            .sorted(Comparator.comparing(ClosedTrade::closedAt))
+            .toList()) {
+      running = running.add(t.pnl());
+      lowest = lowest.min(running);
+    }
+    return lowest;
+  }
+
   @Override
   public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
     return closed.stream()
@@ -75,6 +108,11 @@ final class FakeLedger implements TradeLedger {
   }
 
   @Override
+  public Optional<ClosedTrade> lastTrendTrade(UUID userId) {
+    return Optional.ofNullable(lastTrend);
+  }
+
+  @Override
   public List<String> openSymbols(UUID userId) {
     return List.copyOf(open);
   }
@@ -82,5 +120,10 @@ final class FakeLedger implements TradeLedger {
   @Override
   public List<OpenTrade> openTrades(UUID userId) {
     return List.copyOf(openTrades);
+  }
+
+  @Override
+  public List<TradeResult> recentResults(UUID userId, String symbol, int limit) {
+    return results.stream().limit(limit).toList();
   }
 }

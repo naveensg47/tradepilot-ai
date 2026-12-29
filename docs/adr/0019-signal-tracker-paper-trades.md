@@ -69,3 +69,8 @@ Evidence: `PaperTradeRulesTest.keepsRToSixDecimalsSoPaperMoneyAndPointsDoNotDrif
 ## Typed signal timing after ADR 0114
 
 The decision candle still sets when a signal is known, its entry deadline and replay resolution. Count the configured holding bars on the stored style timeframe, including on reload and when checking target maturity. Fall back to the decision timeframe on legacy rows. This affects open simulations on restart. No previously closed outcomes are rewritten.
+
+## Amendment 2 (2026-12-29): real-market prices, and gaps replayed first (ADR-0170)
+
+The tracker follows the real market's price instead of the trading exchange's, and replays 1-minute
+candles after any gap, not stored 1h candles at startup only. See ADR-0170.

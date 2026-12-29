@@ -43,6 +43,7 @@ class AdoptionServiceTest {
 
   private final AdoptedStrategyRepository adopted = mock(AdoptedStrategyRepository.class);
   private final StrategySearchRepository searches = mock(StrategySearchRepository.class);
+  private final StrategyTrialRepository trials = mock(StrategyTrialRepository.class);
   private final List<AdoptionRecord> lines = new ArrayList<>();
   private final AdoptionRecordRepository records =
       new AdoptionRecordRepository() {
@@ -67,8 +68,18 @@ class AdoptionServiceTest {
               .findFirst();
         }
       };
-  private final AdoptionService service =
-      new AdoptionService(adopted, searches, records, Clock.fixed(NOW, ZoneOffset.UTC));
+  private final AdoptionService service = service(3);
+
+  /** The service with trials of some days. */
+  private AdoptionService service(int trialDays) {
+    return new AdoptionService(
+        adopted,
+        searches,
+        records,
+        trials,
+        new TrialSettings(trialDays, 2),
+        Clock.fixed(NOW, ZoneOffset.UTC));
+  }
 
   @BeforeEach
   void setUp() {
@@ -124,6 +135,32 @@ class AdoptionServiceTest {
           assertThat(l.actor()).isEqualTo(AdoptionActor.HEALTH_CHECK);
           assertThat(l.reason()).isEqualTo("Daily health check: broken.");
         });
+  }
+
+  @Test
+  void aNewStrategyStartsOnTrialWhoeverPickedIt() {
+    when(adopted.active(USER)).thenReturn(List.of());
+    when(adopted.save(eq(USER), eq(77L), any(), eq(null), eq(NOW)))
+        .thenReturn(strategy(9, "better", null), strategy(10, "better", null));
+
+    service.adopt(USER, 77L, "better");
+    service.adopt(USER, 77L, "better", AdoptionActor.HEALTH_CHECK, "Daily health check: broken.");
+
+    Instant ends = Instant.parse("2026-12-20T06:30:00Z");
+    verify(trials).start(9L, NOW, ends);
+    verify(trials).start(10L, NOW, ends);
+  }
+
+  @Test
+  void aStrategyThatTradedHereBeforeOrTrialsSwitchedOffMeansNoTrial() {
+    AdoptedStrategy known = strategy(9, "better", null);
+    when(adopted.active(USER)).thenReturn(List.of());
+    when(adopted.save(eq(USER), eq(77L), any(), eq(null), eq(NOW))).thenReturn(known);
+    service(0).adopt(USER, 77L, "better");
+    when(trials.tradedBefore(USER, known)).thenReturn(true);
+    service.adopt(USER, 77L, "better");
+
+    verify(trials, never()).start(anyLong(), any(), any());
   }
 
   @Test

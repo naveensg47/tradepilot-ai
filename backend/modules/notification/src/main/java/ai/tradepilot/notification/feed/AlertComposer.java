@@ -59,6 +59,9 @@ public class AlertComposer {
     return switch (step.type()) {
       case "FILLED" -> Optional.of(opened(step, head));
       case "PARTIAL_EXIT" -> targetHit(step, head);
+      case "STOP_RESTORED" ->
+          Optional.of(
+              new Alert(AlertType.OUTAGE, "🛡 Stop-loss put back: " + head + "\n" + step.detail()));
       case "CLOSED" -> Optional.of(closed(step, head));
       default -> Optional.empty();
     };
@@ -80,6 +83,7 @@ public class AlertComposer {
     if (s.riskAmount() != null) {
       text.append(" · Risk ").append(money(s.riskAmount().abs()));
     }
+    strategy(text, s.plan() == null ? null : s.plan().strategy());
     reason(s).ifPresent(r -> text.append("\nWhy: ").append(r));
     return new Alert(AlertType.TRADE_OPENED, text.toString());
   }
@@ -123,6 +127,7 @@ public class AlertComposer {
         text.append(" · Entry ").append(price(s.entryPrice()));
       }
     }
+    strategy(text, s.plan() == null ? null : s.plan().strategy());
     return new Alert(AlertType.TRADE_CLOSED, text.toString());
   }
 
@@ -185,40 +190,54 @@ public class AlertComposer {
    * @return the alert
    */
   public Alert readyArmed(ReadyTradeRow row) {
-    return new Alert(
-        AlertType.READY_ARMED,
-        "⏳ Ready trade waiting: "
-            + side(row.direction())
-            + " "
-            + name(row.symbol())
-            + " if the price reaches "
-            + price(row.triggerPrice())
-            + "\nStop "
-            + price(row.stopPrice())
-            + " · Target 1 "
-            + price(row.target1())
-            + " · Final "
-            + price(row.target3())
-            + "\nWaits until "
-            + at(row.expiresAt()));
+    StringBuilder text =
+        new StringBuilder("⏳ Ready trade waiting: ")
+            .append(side(row.direction()))
+            .append(" ")
+            .append(name(row.symbol()))
+            .append(" if the price reaches ")
+            .append(price(row.triggerPrice()))
+            .append("\nStop ")
+            .append(price(row.stopPrice()))
+            .append(" · Target 1 ")
+            .append(price(row.target1()))
+            .append(" · Final ")
+            .append(price(row.target3()));
+    strategy(text, row.strategy());
+    oneLine(row.reason()).ifPresent(r -> text.append("\nWhy: ").append(r));
+    text.append("\nWaits until ").append(at(row.expiresAt()));
+    return new Alert(AlertType.READY_ARMED, text.toString());
   }
 
   /**
-   * "Ready trade fired".
+   * "Ready trade fired", or "Waiting trade not taken" when its price came but the checks or the
+   * AI's second look left it out (ADR-0134).
    *
    * @param row the fired trade
    * @return the alert
    */
   public Alert readyFired(ReadyTradeRow row) {
-    return new Alert(
-        AlertType.READY_FIRED,
-        "⚡ Ready trade fired: "
-            + side(row.direction())
-            + " "
-            + name(row.symbol())
-            + " at the "
-            + price(row.triggerPrice())
-            + " trigger. The entry order is on its way.");
+    if (row.notTaken() != null) {
+      StringBuilder left =
+          new StringBuilder("✋ Waiting trade not taken: ")
+              .append(side(row.direction()))
+              .append(" ")
+              .append(name(row.symbol()))
+              .append(" at ")
+              .append(price(row.triggerPrice()));
+      oneLine(row.notTaken()).ifPresent(r -> left.append("\nWhy: ").append(r));
+      return new Alert(AlertType.READY_FIRED, left.toString());
+    }
+    StringBuilder text =
+        new StringBuilder("⚡ Ready trade fired: ")
+            .append(side(row.direction()))
+            .append(" ")
+            .append(name(row.symbol()))
+            .append(" at the ")
+            .append(price(row.triggerPrice()))
+            .append(" trigger. The entry order is on its way.");
+    strategy(text, row.strategy());
+    return new Alert(AlertType.READY_FIRED, text.toString());
   }
 
   /**
@@ -265,6 +284,28 @@ public class AlertComposer {
     return new Alert(AlertType.STRATEGY_HEALTH, text.toString());
   }
 
+  /**
+   * "What I learned" from a trade that just closed (ADR-0135). It follows the "Trade closed" alert
+   * and shares its switch.
+   *
+   * @param row the review
+   * @return the alert
+   */
+  public Alert tradeReview(TradeReviewRow row) {
+    StringBuilder text =
+        new StringBuilder("📝 What I learned: ")
+            .append(name(row.symbol()))
+            .append(' ')
+            .append(side(row.direction()));
+    if (row.pnl() != null) {
+      text.append(", ").append(signedMoney(row.pnl()));
+    }
+    text.append("\nRight: ").append(row.wentRight());
+    text.append("\nWrong: ").append(row.wentWrong());
+    text.append("\nNext time: ").append(row.lesson());
+    return new Alert(AlertType.TRADE_CLOSED, text.toString());
+  }
+
   /** Plain words for an exit reason. */
   private static String howItEnded(String reason) {
     if (reason == null) {
@@ -279,6 +320,7 @@ public class AlertComposer {
       case "TIME_STOP" -> "closed: Target 1 did not come in time";
       case "EARLY_EXIT" -> "closed early: the AI saw a setup the other way";
       case "WEEKEND_CLOSE" -> "closed before the weekend gap: it was losing or flat";
+      case "MADE_WAY" -> "closed to make room for another trade";
       case "MANUAL" -> "closed by hand";
       default -> "closed";
     };
@@ -311,10 +353,22 @@ public class AlertComposer {
    * @return the reason, or empty when the plan has none
    */
   public static Optional<String> reason(TradeStep s) {
-    if (s.plan() == null || s.plan().reason() == null || s.plan().reason().isBlank()) {
+    return s.plan() == null ? Optional.empty() : oneLine(s.plan().reason());
+  }
+
+  /** Adds the "Strategy:" line when the strategy is known (ADR-0129). */
+  private static void strategy(StringBuilder text, String strategy) {
+    if (strategy != null && !strategy.isBlank()) {
+      text.append("\nStrategy: ").append(strategy);
+    }
+  }
+
+  /** A reason on one line, cut to {@link #REASON_LENGTH} characters; empty when there is none. */
+  private static Optional<String> oneLine(String reason) {
+    if (reason == null || reason.isBlank()) {
       return Optional.empty();
     }
-    String line = s.plan().reason().replaceAll("\\s+", " ").strip();
+    String line = reason.replaceAll("\\s+", " ").strip();
     if (line.length() > REASON_LENGTH) {
       line = line.substring(0, REASON_LENGTH - 1).stripTrailing() + "…";
     }

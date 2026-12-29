@@ -212,13 +212,16 @@ public class JdbcDisciplineRepository implements DisciplineRepository {
 
   /** {@inheritDoc} */
   @Override
-  public boolean enteredStateSince(UUID userId, DisciplineState state, Instant since) {
+  public boolean enteredStateSince(
+      UUID userId, DisciplineState state, Instant since, String exceptWhy) {
     Integer count =
         jdbc.sql(
                 "SELECT count(*) FROM discipline_event WHERE user_id = :user"
                     + " AND event_type = 'STATE_CHANGED' AND reason = :state"
-                    + " AND occurred_at >= :since")
+                    + " AND occurred_at >= :since"
+                    + " AND right(COALESCE(detail, ''), length(:except)) <> :except")
             .param("user", userId)
+            .param("except", exceptWhy)
             .param("state", state.name())
             .param("since", utc(since))
             .query(Integer.class)

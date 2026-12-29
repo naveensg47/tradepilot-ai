@@ -1,7 +1,10 @@
 package ai.tradepilot.backtest.dayreplay;
 
+import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.backtest.mapreplay.ReplayIdea;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.signal.basis.StrategyName;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Instant;
 import java.util.Objects;
 
@@ -55,6 +58,21 @@ public record DayPlan(
     Objects.requireNonNull(expiresAt, "expiresAt");
     Objects.requireNonNull(status, "status");
     reason = reason == null ? "" : reason;
+  }
+
+  /**
+   * The plain name of the strategy behind the plan (ADR-0129), sent with the plan.
+   *
+   * @return the name, or {@code null} when the setup type is unknown
+   */
+  @JsonProperty("strategy")
+  public String strategy() {
+    try {
+      StrategyName words = setupType == null ? null : StrategyName.of(SetupType.valueOf(setupType));
+      return words == null ? null : words.name();
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
   }
 
   /**

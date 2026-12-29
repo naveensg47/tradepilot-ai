@@ -21,10 +21,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Keeps the latest dollar index, US 10-year yield and crude oil (ADR-0047), read every few minutes
- * on a schedule from Yahoo Finance's free chart endpoint (no key), never while a read waits. A
- * failed market keeps its last value; quotes older than the stale limit (weekend, holiday) are left
- * out of the read.
+ * Keeps the latest dollar index, euro/dollar, US 10-year yield and crude oil (ADR-0047, ADR-0131),
+ * read every few minutes on a schedule from Yahoo Finance's free chart endpoint (no key), never
+ * while a read waits. A failed market keeps its last value; quotes older than the stale limit
+ * (weekend, holiday) are left out of the read.
  */
 @Service
 @Order(20)
@@ -86,7 +86,7 @@ public class MacroService implements MarketInput {
   /** {@inheritDoc} */
   @Override
   public List<String> lines(String symbol, Instant now) {
-    return quotes(symbol, now).stream().map(MacroQuote::line).toList();
+    return quotes(symbol, now).stream().map(q -> q.line(now)).toList();
   }
 
   /**

@@ -102,3 +102,25 @@ export function closedPoints(trade: Trade): number | null {
   if (!Number.isFinite(entry) || !Number.isFinite(exit)) return null
   return trade.direction === 'SHORT' ? entry - exit : exit - entry
 }
+
+/**
+ * The share of placed trades that made money after fees, for example "53%", or "–" without any.
+ * Every page that shows a win rate uses this one and {@link wonCount}, so they cannot differ in
+ * what they count or how they round (ADR-0164).
+ *
+ * @param r closed trades and how many of them made money
+ */
+export function wonShare(r: { count: number; wins: number }): string {
+  return r.count > 0 ? `${Math.round((r.wins / r.count) * 100)}%` : '–'
+}
+
+/**
+ * The count behind {@link wonShare}, for example "9 of 17 trades"; never shown apart from it.
+ *
+ * @param r closed trades and how many of them made money
+ */
+export function wonCount(r: { count: number; wins: number }): string {
+  return r.count > 0
+    ? `${r.wins} of ${r.count} trade${r.count === 1 ? '' : 's'}`
+    : 'none closed yet'
+}

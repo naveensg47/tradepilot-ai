@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { fetchDayReplayCompare } from '../api/reportsApi'
 import { actualLine, gapR, hypotheticalLine } from '../lib/replayLearning'
+import { OPENS_CLASS, useOpenOnClick } from '../hooks/useOpenOnClick'
+import { tradePath } from '../lib/trades'
 import { formatR, rTone } from '../lib/whatIf'
 
 /**
@@ -9,6 +12,7 @@ import { formatR, rTone } from '../lib/whatIf'
  * fees, so it is a guide rather than the account result.
  */
 export function PlanComparisonSection({ symbol, date }: { symbol: string; date: string }) {
+  const openOnClick = useOpenOnClick()
   const rows = useQuery({
     queryKey: ['reports', 'day-replay', symbol, date, 'compare'],
     queryFn: () => fetchDayReplayCompare(symbol, date),
@@ -47,11 +51,23 @@ export function PlanComparisonSection({ symbol, date }: { symbol: string; date: 
           {rows.data.map((row) => {
             const gap = gapR(row)
             return (
-              <tr key={row.planId}>
+              <tr
+                key={row.planId}
+                className={row.tradeId == null ? '' : OPENS_CLASS}
+                {...(row.tradeId == null ? {} : openOnClick(tradePath(row.tradeId)))}
+              >
                 <td className="py-1">
                   {row.direction === 'LONG' ? 'Buy' : 'Sell'} #{row.planId}
                 </td>
-                <td className={`py-1 ${rTone(row.actualR)}`}>{actualLine(row)}</td>
+                <td className={`py-1 ${rTone(row.actualR)}`}>
+                  {row.tradeId == null ? (
+                    actualLine(row)
+                  ) : (
+                    <Link to={tradePath(row.tradeId)} className="hover:underline">
+                      {actualLine(row)}
+                    </Link>
+                  )}
+                </td>
                 <td className={`py-1 ${rTone(row.hypotheticalR)}`}>{hypotheticalLine(row)}</td>
                 <td className={`py-1 text-right ${rTone(gap)}`}>
                   {gap == null ? '–' : formatR(gap)}

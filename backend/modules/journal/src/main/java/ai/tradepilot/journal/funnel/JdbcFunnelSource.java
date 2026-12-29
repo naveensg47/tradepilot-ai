@@ -1,5 +1,6 @@
 package ai.tradepilot.journal.funnel;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.journal.funnel.OpportunityFunnel.Count;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -32,7 +33,8 @@ public class JdbcFunnelSource implements FunnelSource {
 
   /** {@inheritDoc} */
   @Override
-  public Map<String, Integer> countBySymbol(FunnelStep step, UUID userId, Instant since) {
+  public Map<String, Integer> countBySymbol(
+      FunnelStep step, UUID userId, ExchangeVenue venue, Instant since) {
     String sql =
         switch (step) {
           case READS ->
@@ -53,20 +55,23 @@ public class JdbcFunnelSource implements FunnelSource {
                   + " JOIN analysis_run a ON a.id = c.decision_id WHERE c.user_id = :user"
                   + " AND c.checked_at >= :since AND c.allowed GROUP BY a.symbol";
           case SENT ->
-              "SELECT symbol, count(*) AS n FROM trade WHERE user_id = :user"
+              "SELECT symbol, count(*) AS n FROM trade WHERE user_id = :user AND venue = :venue"
                   + " AND created_at >= :since AND status <> 'REJECTED' GROUP BY symbol";
           case FILLED ->
-              "SELECT symbol, count(*) AS n FROM trade WHERE user_id = :user"
+              "SELECT symbol, count(*) AS n FROM trade WHERE user_id = :user AND venue = :venue"
                   + " AND created_at >= :since AND opened_at IS NOT NULL AND filled_contracts > 0"
                   + " GROUP BY symbol";
           case WON ->
-              "SELECT symbol, count(*) AS n FROM trade WHERE user_id = :user"
+              "SELECT symbol, count(*) AS n FROM trade WHERE user_id = :user AND venue = :venue"
                   + " AND created_at >= :since AND status = 'CLOSED' AND pnl > 0 GROUP BY symbol";
         };
     Map<String, Integer> counts = new LinkedHashMap<>();
     var statement = jdbc.sql(sql).param("since", at(since));
     if (sql.contains(":user")) {
       statement = statement.param("user", userId);
+    }
+    if (sql.contains(":venue")) {
+      statement = statement.param("venue", venue.name());
     }
     statement.query((rs, n) -> counts.put(rs.getString("symbol"), rs.getInt("n"))).list();
     return counts;

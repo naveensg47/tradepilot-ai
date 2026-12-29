@@ -11,7 +11,7 @@ import {
   NO_TRADE_KIND_TEXT,
   noTradeKind,
 } from '../lib/decisionFilters'
-import { tradeHeadline } from '../lib/trades'
+import { tradeHeadline, tradePath } from '../lib/trades'
 import type {
   DecisionDetail,
   IndicatorSnapshot,
@@ -29,6 +29,7 @@ import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
 import { CallFeedbackButtons } from '../components/CallFeedbackButtons'
 import { DecisionPill } from '../components/DecisionPill'
+import { StrategyLine } from '../components/StrategyLine'
 import {
   assetName,
   confidenceLabel,
@@ -111,6 +112,7 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
       <section aria-label="In short" className="space-y-2">
         <p className="text-base text-slate-100">{plainHeadline(summary, price)}</p>
         {judgement?.summary && <p className="text-sm text-slate-300">{judgement.summary}</p>}
+        <StrategyLine strategy={summary.strategy} explain />
         {summary.outcome === 'SIGNAL' && confidence && (
           <p className="text-sm text-slate-400">AI confidence: {confidence}</p>
         )}
@@ -232,14 +234,14 @@ function AccountSection({ decisionId, decidedAt }: { decisionId: number; decided
       ) : verdict.kind === 'TRADED' ? (
         <p className="text-slate-200">
           The autopilot placed a real order: {tradeHeadline(verdict.trade)}.{' '}
-          <Link to="/positions" className="text-sky-300 hover:underline">
-            See it in Trades
+          <Link to={tradePath(verdict.trade.id)} className="text-sky-300 hover:underline">
+            Open the trade
           </Link>
         </p>
       ) : verdict.kind === 'NOT_TRADED' ? (
         <p className="text-slate-400">
           No order on your account from this idea (a limit, a pause or a newer read stopped it).{' '}
-          <Link to="/autopilot" className="text-sky-300 hover:underline">
+          <Link to="/autopilot/ideas" className="text-sky-300 hover:underline">
             See why on Autopilot
           </Link>
         </p>
@@ -344,9 +346,6 @@ function TechnicalDetails({
           )}
           <p className="mt-2 text-sm text-slate-400">
             Conviction {judgement.conviction}/5
-            {judgement.setupType
-              ? ` · ${judgement.setupType.replaceAll('_', ' ').toLowerCase()}`
-              : ''}
             {judgement.invalidation ? ` · Invalidation: ${judgement.invalidation}` : ''}
           </p>
         </section>

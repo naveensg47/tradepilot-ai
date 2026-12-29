@@ -29,6 +29,7 @@ import java.util.Map;
  * @param goodDay today against the good-day level (ADR-0072)
  * @param recovery the balance against its best, and whether Recovery mode halves size (ADR-0110)
  * @param holiday the market holiday running now (ADR-0119), or null on a normal day
+ * @param keepAwake whether the app keeps this computer awake, and when it last slept (ADR-0133)
  */
 public record AutopilotStatusView(
     String mode,
@@ -44,11 +45,25 @@ public record AutopilotStatusView(
     SleepView sleep,
     GoodDayView goodDay,
     RecoveryView recovery,
-    HolidayView holiday) {
+    HolidayView holiday,
+    KeepAwakeView keepAwake) {
 
-  /** Converts a status, the newest events and the trading mode. */
+  /**
+   * Converts a status, the newest events and the trading mode.
+   *
+   * @param s the discipline status
+   * @param events newest events
+   * @param mode the trading mode
+   * @param signalRiskPct risk each signal asks for, percent of balance
+   * @param keepAwake whether the computer is kept awake
+   */
   static AutopilotStatusView from(
-      DisciplineStatus s, List<DisciplineEvent> events, TradingMode mode) {
+      DisciplineStatus s,
+      List<DisciplineEvent> events,
+      TradingMode mode,
+      BigDecimal signalRiskPct,
+      KeepAwakeView keepAwake) {
+    BigDecimal tradeRisk = s.tradeRiskPct(signalRiskPct);
     return new AutopilotStatusView(
         mode.name(),
         s.state().name(),
@@ -63,9 +78,10 @@ public record AutopilotStatusView(
         s.sleep() == null
             ? new SleepView(false, null)
             : new SleepView(s.sleep().asleep(), s.sleep().until()),
-        GoodDayView.from(s),
-        RecoveryView.from(s),
-        HolidayView.from(s.holiday()));
+        GoodDayView.from(s, tradeRisk),
+        RecoveryView.from(s, tradeRisk),
+        HolidayView.from(s.holiday()),
+        keepAwake);
   }
 
   /**
@@ -97,7 +113,7 @@ public record AutopilotStatusView(
    * @param balance balance now; null when off
    * @param fallPct how far the balance is below its best now, in percent; null when off
    * @param recoverAt balance at which Recovery mode ends; null when not recovering
-   * @param riskPct risk per trade in force now, percent of balance
+   * @param riskPct the most a new trade risks now, percent of balance (ADR-0127)
    */
   public record RecoveryView(
       boolean on,
@@ -110,7 +126,7 @@ public record AutopilotStatusView(
       BigDecimal riskPct) {
 
     /** Converts the status's drawdown view. */
-    static RecoveryView from(DisciplineStatus s) {
+    static RecoveryView from(DisciplineStatus s, BigDecimal tradeRisk) {
       DrawdownBrake.Drawdown d = s.drawdown();
       return new RecoveryView(
           d.on(),
@@ -120,7 +136,7 @@ public record AutopilotStatusView(
           d.balance(),
           d.fallPct(),
           d.recoverAt(),
-          s.settings() == null ? null : s.settings().riskPct());
+          tradeRisk);
     }
   }
 
@@ -131,20 +147,16 @@ public record AutopilotStatusView(
    * @param target today's gain at which the day is protected, in money; null when off
    * @param protectedNow whether today reached it (holds until midnight)
    * @param action {@code HALF_SIZE} or {@code STOP}: what protection does
-   * @param riskPct risk per trade in force now, percent of balance
+   * @param riskPct the most a new trade risks now, percent of balance (ADR-0127)
    */
   public record GoodDayView(
       boolean on, BigDecimal target, boolean protectedNow, String action, BigDecimal riskPct) {
 
     /** Converts the status's good-day view. */
-    static GoodDayView from(DisciplineStatus s) {
+    static GoodDayView from(DisciplineStatus s, BigDecimal tradeRisk) {
       DisciplineStatus.GoodDay g = s.goodDay();
       return new GoodDayView(
-          g.on(),
-          g.target(),
-          g.protectedNow(),
-          g.stops() ? "STOP" : "HALF_SIZE",
-          s.settings() == null ? null : s.settings().riskPct());
+          g.on(), g.target(), g.protectedNow(), g.stops() ? "STOP" : "HALF_SIZE", tradeRisk);
     }
   }
 

@@ -1,5 +1,6 @@
 package ai.tradepilot.signal.decision;
 
+import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
@@ -62,6 +63,20 @@ public interface DecisionRepository {
   List<Decision> findRecent(String symbol, DecisionOutcome outcome, TimeRange range, int limit);
 
   /**
+   * Like {@link #findRecent(String, DecisionOutcome, TimeRange, int)}, without the candles that
+   * nobody read because the market was closed (ADR-0119, amendment 1). They are left out in the
+   * query, so a weekend of them cannot push the real reads out of the page.
+   *
+   * @param symbol only this instrument, or {@code null} for all
+   * @param outcome only this outcome, or {@code null} for both
+   * @param range when the decision was made
+   * @param limit maximum rows
+   * @return decisions made while the market was open, newest first
+   */
+  List<Decision> findRecentReads(
+      String symbol, DecisionOutcome outcome, TimeRange range, int limit);
+
+  /**
    * Loads every decision of one outcome made since a moment, newest first (R09). The period is
    * filtered in the query, so a busy instrument cannot push older calls of the period out of a
    * fixed-size page; the limit is only a safety cap the caller checks.
@@ -93,6 +108,25 @@ public interface DecisionRepository {
    * @return the news, or empty when none was stored
    */
   Optional<MarketNews> findNews(long decisionId);
+
+  /**
+   * Keeps everything the AI was shown for a decision (ADR-0140), so that other instructions can be
+   * tested on the same facts later. News and the order book of a moment cannot be fetched again.
+   *
+   * <p>A failure is logged and swallowed: a record for later tests must never stop a trade.
+   *
+   * @param decisionId stored decision id
+   * @param facts what the AI was shown
+   */
+  void attachFacts(long decisionId, SetupRequest facts);
+
+  /**
+   * Reads what the AI was shown for a decision.
+   *
+   * @param decisionId decision id
+   * @return the facts, or empty for decisions without an AI read or from before V76
+   */
+  Optional<SetupRequest> findFacts(long decisionId);
 
   /**
    * Counts decisions by instrument and result since a moment, for the "Why no trades?" report.

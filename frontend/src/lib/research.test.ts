@@ -12,17 +12,15 @@ import {
   byMarketLine,
   checksSummary,
   costSentence,
+  healthDetail,
   healthOf,
   durationWords,
   entryRule,
   exitRule,
-  groupCandidates,
   groupInUse,
   monthsBetween,
-  playbookHeadline,
   playbookVersusSingle,
   sliceSentence,
-  unseenHeadline,
 } from './research'
 
 const STATS: SliceStats = {
@@ -80,30 +78,15 @@ describe('research phrases', () => {
     expect(monthsBetween('2026-06-01T00:00:00Z', '2026-12-01T00:00:00Z')).toBe(6)
   })
 
-  it('leads with the result on unseen months', () => {
-    const w = {
-      symbol: 'BTCUSD',
-      from: '2025-01-01T00:00:00Z',
-      split: '2026-06-01T00:00:00Z',
-      to: '2026-12-01T00:00:00Z',
-    }
-    expect(unseenHeadline(candidate(), w)).toBe(
-      'On the last 6 months, which it never saw: 40 trades, won 55%, +9.5R after fees.',
+  it('says a stretch of months in one sentence', () => {
+    // 9.5R at 1.5% a trade; the stored returnPct (4.8) belongs to an older risk setting
+    expect(sliceSentence(STATS, 1.5)).toBe(
+      '40 trades, won 55%, about +14.3% of the balance at 1.5% risk per trade, after fees.',
     )
-    expect(sliceSentence(STATS, 0.5)).toBe(
-      '40 trades, won 55%, +4.8% on the balance at 0.5% risk per trade, after fees.',
+    expect(sliceSentence({ ...STATS, totalR: -4 }, 0.25)).toBe(
+      '40 trades, won 55%, about -1.0% of the balance at 0.25% risk per trade, after fees.',
     )
-  })
-
-  it('groups by instrument then style in order', () => {
-    const groups = groupCandidates([
-      candidate({ id: '1' }),
-      candidate({ id: '2', style: 'SWING' }),
-      candidate({ id: '3', symbol: 'XAUTUSD' }),
-      candidate({ id: '4' }),
-    ])
-    expect(groups.map((g) => g.symbol)).toEqual(['BTCUSD', 'XAUTUSD'])
-    expect(groups[0].styles.map((s) => s.items.map((c) => c.id))).toEqual([['1', '4'], ['2']])
+    expect(sliceSentence(STATS, null)).toBe('40 trades, won 55%, +9.50R after fees.')
   })
 })
 
@@ -133,18 +116,6 @@ describe('regime playbooks', () => {
     ).toBe('Trending: 40 trades, +12.3R · Sideways: 1 trade, -5.1R')
     expect(byMarketLine(undefined)).toBeNull()
     expect(byMarketLine([])).toBeNull()
-  })
-
-  it('heads a playbook with its unseen months', () => {
-    const w = {
-      symbol: 'BTCUSD',
-      from: '2025-01-01T00:00:00Z',
-      split: '2026-05-01T00:00:00Z',
-      to: '2026-12-01T00:00:00Z',
-    }
-    expect(playbookHeadline(playbook(9.5), w)).toBe(
-      'Switching by market on the last 7 months, which it never saw: 40 trades, won 55%, +9.5R after fees.',
-    )
   })
 
   it('compares a playbook with the best single strategy of its style', () => {
@@ -226,6 +197,7 @@ describe('robustness checks and strategy health (ADR-0067)', () => {
     const part = (id: number) => ({ id }) as AdoptedStrategy
     const item = {
       key: 'p1',
+      name: 'Copper Fox',
       symbol: 'XAUTUSD',
       style: 'INTRADAY' as const,
       timeframe: '15m',
@@ -261,5 +233,17 @@ describe('orderByOlderMonths (U07)', () => {
     const facts = adoptionFacts({ training: slice(0.2, 80), unseen: slice(0.2, 12) }, undefined)
     expect(facts[0]).toMatch(/Only 12 trades.*small sample/)
     expect(facts.at(-1)).toMatch(/not run/)
+  })
+})
+
+describe('healthDetail', () => {
+  it('drops the words the badge already says', () => {
+    expect(healthDetail('Working: 12 trades in 90 days; its search promised +0.16R.')).toBe(
+      '12 trades in 90 days; its search promised +0.16R.',
+    )
+    expect(healthDetail('Stopped working: loses clearly. 9 trades.')).toBe(
+      'Loses clearly. 9 trades.',
+    )
+    expect(healthDetail('No trades yet.')).toBe('No trades yet.')
   })
 })

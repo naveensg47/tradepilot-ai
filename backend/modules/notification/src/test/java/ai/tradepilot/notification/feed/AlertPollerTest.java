@@ -1,7 +1,10 @@
 package ai.tradepilot.notification.feed;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
+import ai.tradepilot.common.exchange.ExchangeGateway;
+import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.notification.AlertDeliveryException;
 import ai.tradepilot.notification.AlertService;
 import ai.tradepilot.notification.AlertType;
@@ -14,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -29,9 +33,16 @@ class AlertPollerTest {
           TestSettings.settings(),
           new QuietHours(() -> false),
           Clock.fixed(Instant.parse("2026-12-14T00:00:00Z"), ZoneOffset.UTC));
+  private final TrialAlertComposer trials =
+      new TrialAlertComposer(
+          TestSettings.settings(), mock(TradingAccountService.class), mock(ExchangeGateway.class));
   private final AlertPoller poller =
       new AlertPoller(
-          feed, new AlertComposer(TestSettings.settings()), service, TestSettings.settings());
+          feed,
+          new AlertComposer(TestSettings.settings()),
+          trials,
+          service,
+          TestSettings.settings());
 
   @BeforeEach
   void oldRowsExistBeforeTheFirstStart() {
@@ -119,11 +130,61 @@ class AlertPollerTest {
     assertThat(feed.cursors.get(FeedSource.REVIEWS).lastId()).isEqualTo(2);
   }
 
+  /** The trial of one gold strategy, ended or still running. */
+  private static TrialRow trial(long id, Instant endedAt) {
+    return new TrialRow(
+        id, UUID.randomUUID(), "XAUTUSD", "SWING", "abc", "BREAKOUT", 0, 3, 0, -2.4, endedAt);
+  }
+
+  @Test
+  void aTrialThatEndedIsToldOnceAlsoAfterARestart() {
+    InMemoryReceiptStore store = new InMemoryReceiptStore();
+    feed.trialsPassed.add(trial(1, Instant.EPOCH));
+    pollerWith(store).poll();
+    assertThat(channel.sent).as("ended before the first start").isEmpty();
+
+    feed.trialsPassed.add(trial(2, Instant.EPOCH));
+    pollerWith(store).poll();
+    pollerWith(store).poll();
+
+    assertThat(channel.sent).singleElement().asString().contains("Trial over");
+  }
+
+  @Test
+  void aLongerTrialIsToldOnceEvenWhenFoundOutOfOrder() {
+    feed.trialsExtended.add(trial(9, null));
+    channel.failures.add(new AlertDeliveryException("Telegram answered HTTP 502", true));
+    poller.poll();
+    assertThat(channel.sent).isEmpty();
+    poller.poll();
+    assertThat(channel.sent).as("tried again").hasSize(1);
+
+    feed.trialsExtended.add(trial(4, null));
+    poller.poll();
+    pollerWith(new InMemoryReceiptStore()).poll();
+
+    assertThat(channel.sent).hasSize(2).allMatch(t -> t.contains("Trial goes on"));
+  }
+
+  @Test
+  void trialMessagesFollowTheStrategyCheckSwitch() {
+    poller.poll();
+    service.update(Map.of(AlertType.STRATEGY_HEALTH, false));
+    feed.trialsPassed.add(trial(2, Instant.EPOCH));
+    feed.trialsExtended.add(trial(3, null));
+    poller.poll();
+    service.update(Map.of(AlertType.STRATEGY_HEALTH, true));
+    poller.poll();
+
+    assertThat(channel.sent).as("not sent later either").isEmpty();
+  }
+
   /** A poller that keeps its receipts in this store, as a restarted app reads them back. */
   private AlertPoller pollerWith(ReceiptStore store) {
     return new AlertPoller(
         feed,
         new AlertComposer(TestSettings.settings()),
+        trials,
         service,
         TestSettings.settings(),
         null,

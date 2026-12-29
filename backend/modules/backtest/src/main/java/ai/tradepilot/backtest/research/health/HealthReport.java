@@ -5,8 +5,8 @@ import ai.tradepilot.backtest.research.engine.SliceStats;
 /**
  * The numbers and words behind one health check (ADR-0067), stored as JSON.
  *
- * @param description the adopted rules in short, for example {@code TREND_DIP {level=35, trend=200}
- *     15m, stop 8, target 25}
+ * @param description the strategy's name and rules in short, for example "Copper Fox: shallow dip
+ *     in a trend on 15m candles, stop 8, target 25"; older rows have code words and no name
  * @param last30 replay results of the last 30 days, after costs
  * @param last90 replay results of the last 90 days, after costs
  * @param expectedAvgR what the search measured per trade on unseen months, or {@code null}

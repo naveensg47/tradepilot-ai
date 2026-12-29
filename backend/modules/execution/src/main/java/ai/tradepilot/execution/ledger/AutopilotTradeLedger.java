@@ -5,12 +5,15 @@ import ai.tradepilot.execution.autopilot.TradingMode;
 import ai.tradepilot.execution.autopilot.WalletEquity;
 import ai.tradepilot.execution.precheck.PaperTradeLedger;
 import ai.tradepilot.risk.discipline.TradeLedger;
+import ai.tradepilot.risk.results.TradeResult;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Primary;
@@ -31,7 +34,8 @@ import org.springframework.stereotype.Component;
  * <p>Equity depends on the mode: an account trading on the exchange uses its real wallet balance
  * (minus profit closed since {@code at}, to get the balance at that moment); a paper account uses
  * the paper equity. If the wallet cannot be read, the last balance read is used, and before any
- * read the paper equity, so the discipline engine never stops evaluating.
+ * read the balance recorded with the newest trade (ADR-0110 amendment), so the discipline engine
+ * never stops evaluating. Only an account that never traded there falls back to the paper equity.
  */
 @Component
 @Primary
@@ -72,15 +76,23 @@ public class AutopilotTradeLedger implements TradeLedger {
       balance = wallet.current();
     } catch (RuntimeException e) {
       balance = wallet.lastKnown();
-      log.warn(
-          "Wallet balance unavailable ({}); using {}",
-          e.getMessage(),
-          balance == null ? "paper equity" : "the last balance read");
+      String using = "the last balance read";
+      if (balance == null) {
+        balance = exchange.recordedBalance(userId).orElse(null);
+        using = balance == null ? "paper equity" : "the balance recorded with the newest trade";
+      }
+      log.warn("Wallet balance unavailable ({}); using {}", e.getMessage(), using);
       if (balance == null) {
         return paper.equityAt(userId, at);
       }
     }
     return balance.subtract(exchange.realizedPnlSince(userId, at));
+  }
+
+  /** {@inheritDoc} An exchange account's balance is known once the wallet was read. */
+  @Override
+  public boolean equityKnown(UUID userId) {
+    return accounts.modeOf(userId) != TradingMode.EXCHANGE || wallet.lastKnown() != null;
   }
 
   /** {@inheritDoc} The current mode's trades only (IR-17). */
@@ -95,10 +107,22 @@ public class AutopilotTradeLedger implements TradeLedger {
     return current(userId).peakRealizedPnlSince(userId, since);
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public BigDecimal lowestRealizedPnlSince(UUID userId, Instant since) {
+    return current(userId).lowestRealizedPnlSince(userId, since);
+  }
+
   /** {@inheritDoc} The current mode's trades only (IR-17), like the daily loss limit. */
   @Override
   public List<BigDecimal> closedPnlsSince(UUID userId, Instant since) {
     return current(userId).closedPnlsSince(userId, since);
+  }
+
+  /** {@inheritDoc} The current mode's trades only (IR-17). */
+  @Override
+  public List<TradeResult> recentResults(UUID userId, String symbol, int limit) {
+    return current(userId).recentResults(userId, symbol, limit);
   }
 
   /** The ledger of the account's current mode. */
@@ -119,6 +143,14 @@ public class AutopilotTradeLedger implements TradeLedger {
     all.addAll(exchange.recentClosed(userId, limit));
     all.sort(Comparator.comparing(ClosedTrade::closedAt).reversed());
     return all.size() > limit ? List.copyOf(all.subList(0, limit)) : List.copyOf(all);
+  }
+
+  /** {@inheritDoc} The newer one of both. */
+  @Override
+  public Optional<ClosedTrade> lastTrendTrade(UUID userId) {
+    return Stream.of(paper.lastTrendTrade(userId), exchange.lastTrendTrade(userId))
+        .flatMap(Optional::stream)
+        .max(Comparator.comparing(ClosedTrade::closedAt));
   }
 
   /** {@inheritDoc} */

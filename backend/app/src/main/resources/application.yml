@@ -168,10 +168,11 @@ tradepilot:
       timeout: 90s
       # Cost guard (ADR-0025): at most this many US dollars of Claude per UTC day, priced from the
       # tokens on each answer. Prices are claude-opus-5-5's; change them with the model.
-      max-dollars-per-day: 5
+      # $10 since ADR-0128 (Naveen, 2026-12-23: raise it if needed): a full day costs $9-11.
+      max-dollars-per-day: ${TRADEPILOT_AI_DOLLARS_PER_DAY:10}
       input-dollars-per-million: 4
       output-dollars-per-million: 20
-      estimated-dollars-per-call: 0.04
+      estimated-dollars-per-call: 0.05
       # Backstop against a runaway loop; the dollar cap is the real limit.
       max-calls-per-day: 300
       # Prompt caching (ADR-0059): the fixed instructions are cached for an hour on the model above,
@@ -182,9 +183,11 @@ tradepilot:
         enabled: true
         one-hour: true
         read-multiple: 0.05
+        # The stronger model's cache-read share (claude-fable-5-2: $0.20 of $8). 0 = not cached.
+        strong-read-multiple: 0.025
       # Stronger model for key moments (ADR-0045): a read within 30 minutes of a high-impact news
       # event, on a breakout setup or after a candle 1.5 average ranges tall goes to this model.
-      # It may use at most 40% of the daily dollar cap; routine reads stay on the model above.
+      # It may use at most 20% ($2) of the daily dollar cap; routine reads stay on the model above.
       # Prices are claude-fable-5-2's; change them with the model.
       strong:
         enabled: true
@@ -195,7 +198,7 @@ tradepilot:
         input-dollars-per-million: 8
         output-dollars-per-million: 40
         estimated-dollars-per-call: 0.15
-        max-share: 0.4
+        max-share: 0.2
         news-window: 30m
         big-candle-atr: 1.5
     regime:
@@ -203,6 +206,18 @@ tradepilot:
       adx-range: 20
       chaotic-atr-percentile: 95
   signal:
+    # Adopted strategies trade on the testnet without the AI's yes (ADR-0143): in the test of
+    # 2026-12-26 it turned down 176 of 200 trades that did about as well as those it agreed with.
+    # With the real account it must always agree. true = ask it on the testnet too.
+    adopted:
+      ai-must-agree-on-testnet: ${TRADEPILOT_STRATEGIES_NEED_AI:false}
+    # Strategies lead (ADR-0144): on the testnet, where an adopted strategy is in use, the AI looks
+    # for its own trades this many times less often (gold hourly instead of every 15 minutes, Bitcoin
+    # every 4 hours) and a tall candle alone does not start a read. In the tests of 2026-12-26 its own
+    # trades lost about 0.2 times the amount risked. false = the usual pace everywhere.
+    strategies-lead:
+      enabled: ${TRADEPILOT_STRATEGIES_LEAD:true}
+      slower: 4
     min-conviction: 3
     min-reward-to-risk: 1.5
     # Size shown on each signal until accounts trade with their own equity (Phase 2b/2c).
@@ -213,7 +228,7 @@ tradepilot:
     max-leverage: 5
     # Trading styles (ADR-0029), chosen per instrument in Settings > Signals. Each style sets the
     # candle size and the stop/target rules; risk limits are the same for all. Code looks for a
-    # setup first and only then asks the AI, so 5-minute candles still fit the $5 daily AI budget.
+    # setup first and only then asks the AI, so 5-minute candles still fit the daily AI budget.
     styles:
       default-style: SCALP
       profiles:
@@ -298,7 +313,7 @@ tradepilot:
       habits-every: 6h
       score-days: 7
     # "Ask the AI" on the chart (ADR-0125). Questions may cost at most this much per UTC day, inside
-    # the $5 daily AI cap, so the market reads keep the rest. Earlier questions of the last hour are
+    # the daily AI cap, so the market reads keep the rest. Earlier questions of the last hour are
     # sent along, so a follow-up makes sense.
     ask:
       enabled: ${TRADEPILOT_ASK_AI:true}
@@ -306,6 +321,20 @@ tradepilot:
       estimated-dollars-per-question: 0.03
       follow-up-for: 1h
       follow-ups: 3
+    # Second look before entering (ADR-0134): when the price reaches a waiting trade, the AI checks
+    # whether its reason is still there. Slower than max-wait, offline or out of budget: the trade is
+    # entered as planned. Every look is followed for up to follow-for to its first target or stop.
+    second-look:
+      enabled: ${TRADEPILOT_SECOND_LOOK:true}
+      max-wait: ${TRADEPILOT_SECOND_LOOK_MAX_WAIT:10s}
+      follow-for: 24h
+    # Heads-up on the phone when the price comes near a waiting trade (ADR-0152); switched on or off
+    # in Settings › Alerts. Near = within-ranges average candle ranges from the entry price, with at
+    # least half the way covered since the trade was set. Per market: one per quiet-for, max-per-day.
+    ready-near:
+      within-ranges: 1.0
+      quiet-for: 60m
+      max-per-day: 6
     # Stop-hunt-proof stops (ADR-0060): the AI's stop moves past a recent swing low/high or a round
     # number it sits right at, by the larger of half the average wick and 0.1 average ranges, at most
     # one average range further. Used only when the trade still passes every price check.
@@ -334,11 +363,11 @@ tradepilot:
     # to four ready trades that code enters the moment the live price reaches their trigger
     # (ADR-0061: they persist across reads; the AI cancels by number). Reads run every 10 min in the
     # London and New York opens (fast-windows), every 15 min otherwise, and at once after a candle
-    # big-candle-atr average ranges tall; within budget-share of the $5 daily AI budget.
+    # big-candle-atr average ranges tall; within budget-share of the daily AI budget.
     # Bitcoin too (ADR-0053): its code setups failed reward-to-risk 43 times in three days, so the
     # AI reads it itself, but hourly (every-by-symbol) and outside the fast windows, so gold keeps
-    # its 5-minute reads in the opens. Reads outside the opens keep open-reserve-dollars back for
-    # each open still ahead today, so the $5 budget is not gone before New York opens.
+    # its faster reads in the opens. When the money left cannot keep this pace up until 00:00 UTC,
+    # the reads come further apart (quiet hours first) instead of stopping (ADR-0128).
     # Trade types (ADR-0114): on its own read the AI picks scalp (5m), intraday (15m) or swing (1h)
     # for every trade; each is checked against its own chart's candle range (the style profiles
     # above) and managed on that chart. Off: every trade follows the instrument's style.
@@ -350,7 +379,6 @@ tradepilot:
       symbols: [XAUTUSD, BTCUSD]
       every-by-symbol:
         BTCUSD: 1h
-      open-reserve-dollars: 1
       every: 15m
       fast-every: 10m
       fast-windows:
@@ -465,6 +493,19 @@ tradepilot:
       min-score: 75
       need-big-picture: true
       weaker-share: 0.5
+    # Sizing by recent results (ADR-0138): a market and trade type whose last `window` closed trades
+    # averaged below cut-below-r (in multiples of the risk, after fees) gets `share` of its usual
+    # size until the average is back at restore-at-r. A type with fewer than min-trades is judged by
+    # all of its market's trades. Together with the safety modes never below `floor`. It never blocks
+    # a trade and never raises a size.
+    results-size:
+      enabled: ${TRADEPILOT_SIZE_BY_RESULTS:true}
+      window: 10
+      min-trades: 8
+      cut-below-r: -0.1
+      restore-at-r: 0.1
+      share: 0.5
+      floor: 0.25
   # Paper-trade tracking of every signal on live prices (ADR-0019).
   tracker:
     # Candles after the signal's close in which the price may reach the entry, else EXPIRED.
@@ -511,6 +552,14 @@ tradepilot:
       confirm-for: 60s
       # Commands older than this (sent while the app was off) are ignored.
       max-age: 2m
+  # Keep the Mac awake while the autopilot is on (ADR-0133). Uses macOS's own caffeinate; does
+  # nothing on other systems. Closing the lid still puts the Mac to sleep.
+  keep-awake:
+    enabled: ${TRADEPILOT_KEEP_AWAKE_ENABLED:true}
+    check-every: 30s
+    # Sleeps shorter than min-sleep are ignored; one is over after settle-for awake.
+    min-sleep: 60s
+    settle-for: 90s
   # Sleep mode (ADR-0052): safer limits while the trader is asleep or away (half risk, one open
   # trade, minimum score +15, break after losses +60 min) and only unusual alerts. The schedule is
   # set per account in Settings › Sleep mode and is off until switched on.
@@ -530,6 +579,15 @@ tradepilot:
     # IR-02: reviews written before provenance was recorded (Flyway V43) go to the current exchange
     # owner at the first start. Set false if the owner has changed, to keep them hidden.
     claim-legacy: ${TRADEPILOT_REVIEW_CLAIM_LEGACY:true}
+  # Review of every closed trade (ADR-0135): one AI call per trade, inside the daily AI budget.
+  # feed-lessons shows the lessons and repeating causes to the AI at every read. look-back: trades
+  # closed while the app was off still get a review. follow-for: how long the price is followed
+  # after the exit.
+  trade-review:
+    enabled: ${TRADEPILOT_TRADE_REVIEW:true}
+    feed-lessons: ${TRADEPILOT_TRADE_REVIEW_FEED_LESSONS:true}
+    look-back: 3d
+    follow-for: 4h
   # "What if" report (ADR-0058): the AI's finished calls replayed under other rules. A group needs
   # min-calls finished calls before a finding is drawn; the nightly review reads review-days.
   what-if:
@@ -545,6 +603,9 @@ tradepilot:
     settlement-asset: USD
     # Reconciliation pass: follows fills, exits and fees on Delta; pauses on a mismatch.
     reconcile-every: 20s
+    # Closed trades are checked once more against Delta's own fills (ADR-0154). A result that was
+    # recorded wrong is corrected; the old one stays in the trade's history. false = never.
+    check-results: ${TRADEPILOT_CHECK_RESULTS:true}
     # An order whose answer was lost is looked up after this, and given up after give-up-after.
     confirm-after: 30s
     give-up-after: 2m
@@ -643,8 +704,8 @@ tradepilot:
       refresh-every: 1h
       symbols: [BTCUSD]
     # Economic calendar by financecalendar.com. Free key (10 calls a day, 100 a month): set
-    # FINANCECALENDAR_API_KEY in the repo-root .env (docs/setup/credentials.md). Without it only
-    # manually entered events are used.
+    # FINANCECALENDAR_API_KEY in the repo-root .env (docs/setup/credentials.md). Without it the
+    # calendar is filled from ForexFactory's week, the same file as news-alerts below (ADR-0167).
     calendar-feed:
       api-key: ${FINANCECALENDAR_API_KEY:}
       countries: [US]
@@ -665,11 +726,14 @@ tradepilot:
       walls: 2
       wall-multiple: 3
       cache-for: 20s
-    # Dollar index, US 10-year yield and WTI crude from Yahoo Finance's free chart endpoint (no
-    # key), read every 5 minutes; quotes older than stale-after-minutes (weekends) are left out.
+    # Dollar index (about 30 min late), live euro/dollar, US 10-year yield and WTI crude from Yahoo
+    # Finance's free chart endpoint (no key), read every 5 minutes; quotes older than
+    # stale-after-minutes (weekends) are left out.
     macro:
       enabled: true
       url-template: https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=15m&range=2d
+      # Past hourly prices, only for "Test the AI" (ADR-0141).
+      history-url-template: https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=1h&period1={from}&period2={to}
       refresh-every: 5m
       applies-to: [XAUTUSD, BTCUSD]
       stale-after-minutes: 120
@@ -703,6 +767,42 @@ tradepilot:
   forward:
     enabled: ${TRADEPILOT_FORWARD_ENABLED:true}
     symbols: [XAUTUSD, BTCUSD]
+  # Multi-day breakouts (ADR-0130): a fixed rule on 1 hour candles, without the AI, through the same
+  # safety checks and orders as other trades. Testnet only. The numbers are the ones tested on past
+  # prices; the switch on the Trades page overrides "enabled" once used.
+  multi-day:
+    enabled: ${TRADEPILOT_MULTI_DAY_ENABLED:true}
+    symbols: [BTCUSD, XAUTUSD]
+    # Most open at once. 2 = one on each market; 1 keeps the other market free for other trades.
+    max-open: ${TRADEPILOT_MULTI_DAY_MAX_OPEN:2}
+    # Start: a 1 hour close beyond the high or low of the 5 days before it, and on the side of the
+    # 50-day average price (ADR-0145): buys above it, sells below it.
+    lookback-hours: 120
+    trend-days: 50
+    range-days: 14
+    # Stop 1 average day range away, target twice as far.
+    stop-ranges: 1
+    target-share: 2
+  # Sideways trial (ADR-0146): a fixed rule on 15 minute candles that trades back into a sideways
+  # range, without the AI. Testnet only and always one contract. On past prices it only about broke
+  # even, so it is a trial: it parks itself after losing park-at-r times what a trade risks, and the
+  # trader decides after review-after closed trades. The switch on the Trades page overrides "enabled".
+  range-trial:
+    enabled: ${TRADEPILOT_RANGE_TRIAL_ENABLED:true}
+    symbols: [BTCUSD, XAUTUSD]
+    # 1 always leaves the other market free for the other strategies.
+    max-open: 1
+    park-at-r: 3
+    review-after: 10
+  # News trades (ADR-0168): 5 seconds after a Fed, inflation or jobs release a fixed rule trades gold
+  # in the direction of the first move, without the AI. Testnet only, at most 1% risk. It parks itself
+  # after losing park-at-r times what a trade risks. The switch on the News page overrides "enabled".
+  news-move:
+    enabled: ${TRADEPILOT_NEWS_MOVE_ENABLED:true}
+    symbol: XAUTUSD
+    look-every: 20s
+    park-at-r: 3
+    review-after: 10
   # Replay any past day on the chart (ADR-0066): days run midnight to midnight in this zone; the
   # first replay of a day fetches its real-market 1-minute candles (as the map replay does).
   day-replay:
@@ -721,6 +821,26 @@ tradepilot:
     fallback-tick-sizes:
       XAUTUSD: 0.01
       BTCUSD: 0.5
+  # Test of the AI on past markets (ADR-0137): started by hand on the Strategies page, asked at half
+  # price inside the daily AI cap, scored against chance. No orders, no change to live reads.
+  ai-test:
+    enabled: ${TRADEPILOT_AI_TEST:true}
+    # First day after each model's training data ends (Anthropic's models overview, checked
+    # 2026-12-26). A model that is not listed cannot be tested: it may remember the prices.
+    clean-from:
+      claude-opus-5-5: 2026-07-01
+      claude-opus-5-6: 2026-11-01
+    sizes: [50, 100, 200, 400]
+    min-gap: 4h
+    group-size: 20
+    groups-at-once: 3
+    # Live reads still ahead today, times this, stay untouched.
+    live-reserve: 1.25
+    # Until 40 real answers are in; then their average is used.
+    estimated-dollars-per-read: 0.04
+    max-hold: 48h
+    random-entries: 40
+    random-within: 3d
   # Strategy search (ADR-0030): code-only, no AI calls. Chooses strategies on the older months and
   # judges them on the newest holdout-pct% of the history, which played no part in choosing.
   research:
@@ -740,6 +860,9 @@ tradepilot:
     training-folds: 3
     stress-factor: 1.5
     min-edge-confidence-pct: 70
+    # Better than luck (ADR-0150): "held up" allows at most this chance, percent, that the best of
+    # all combinations tried looks as strong without any skill.
+    max-luck-pct: 5
     # Per-instrument costs (ADR-0067). Fee rates as Delta India lists them (/v2/products,
     # 2026-12-15); spread is the full bid-ask spread in points (each market fill pays half);
     # stop-slip-atr adds stop slippage as a share of the average true range; a target fills only
@@ -759,6 +882,12 @@ tradepilot:
       min-trades: 8
       auto-adapt: ${TRADEPILOT_STRATEGY_AUTO_ADAPT:true}
       search-years: 1
+    # Trial of a newly adopted strategy (ADR-0148): it practises for `days` before it places orders,
+    # and longer while its finished practice trades lost max-loss-r or more (R = the amount risked on
+    # one trade). A strategy that traded here before is not new. 0 days = no trials.
+    trial:
+      days: ${TRADEPILOT_STRATEGY_TRIAL_DAYS:3}
+      max-loss-r: 2
     # Stops and targets in price points per instrument. Scalp matches the trader's targets
     # (gold 8-10 points, BTC at least 200). Add an instrument here to search it.
     styles:

@@ -133,7 +133,10 @@ export function GamePlanCard() {
         </dl>
       )}
       {plan && plan.skipped.length > 0 && (
-        <p className="text-xs text-slate-500">Left out: {plan.skipped.join('; ')}</p>
+        <p className="text-xs text-slate-500">
+          Left out because the market is closed:{' '}
+          {plan.skipped.map((s) => assetName(s.split(':')[0])).join(', ')}
+        </p>
       )}
       <p className="text-xs text-slate-500">
         A plan, not a promise: the autopilot still waits for the market to confirm, and every safety

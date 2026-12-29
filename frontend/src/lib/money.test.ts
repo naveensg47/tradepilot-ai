@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Trade } from '../api/autopilotTypes'
-import { closedPoints, closedSummary, formatSignedUsd, livePnl, moneyTone } from './money'
+import {
+  closedPoints,
+  closedSummary,
+  formatSignedUsd,
+  livePnl,
+  moneyTone,
+  wonCount,
+  wonShare,
+} from './money'
 
 const open = {
   id: 1,
@@ -48,5 +56,18 @@ describe('closed trades', () => {
     expect(closedPoints(closed('1', '0', '3712'))).toBe(12)
     expect(closedPoints({ ...closed('1', '0', '3712'), direction: 'SHORT' } as Trade)).toBe(-12)
     expect(closedPoints(open)).toBeNull()
+  })
+})
+
+describe('wonShare and wonCount (ADR-0164)', () => {
+  it('give the share as a whole percentage, with the count behind it', () => {
+    expect(wonShare({ count: 17, wins: 9 })).toBe('53%')
+    expect(wonCount({ count: 17, wins: 9 })).toBe('9 of 17 trades')
+    expect(wonCount({ count: 1, wins: 0 })).toBe('0 of 1 trade')
+  })
+
+  it('make up no percentage without trades', () => {
+    expect(wonShare({ count: 0, wins: 0 })).toBe('–')
+    expect(wonCount({ count: 0, wins: 0 })).toBe('none closed yet')
   })
 })

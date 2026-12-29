@@ -15,5 +15,14 @@ public enum FeedSource {
   /**
    * Adopted strategies replaced, stopped or with a suggested replacement ({@code strategy_health}).
    */
-  STRATEGY_HEALTH
+  STRATEGY_HEALTH,
+  /** Reviews of trades that just closed ({@code trade_review}). */
+  TRADE_REVIEWS,
+  /** Trials of new strategies that ended by themselves ({@code strategy_trial} by time ended). */
+  TRIALS_PASSED,
+  /**
+   * Trials that go on because practice lost too much. Each trial has its own mark instead of one
+   * cursor, because they are not found in a fixed order.
+   */
+  TRIALS_EXTENDED
 }

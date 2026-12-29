@@ -48,6 +48,16 @@ public interface TradeRepository {
   List<ManagedTrade> findLive();
 
   /**
+   * Closed trades of one account whose result was never corrected, newest first (ADR-0154).
+   *
+   * @param userId owner
+   * @param venue the Delta account they were made on
+   * @param closedBefore only trades closed before this moment
+   * @return the trades
+   */
+  List<ManagedTrade> closedUncorrected(UUID userId, ExchangeVenue venue, Instant closedBefore);
+
+  /**
    * The newest trades of one account.
    *
    * @param userId account
@@ -68,7 +78,21 @@ public interface TradeRepository {
    * @param limit maximum rows
    * @return trades, newest first
    */
-  List<ManagedTrade> recent(UUID userId, TimeRange range, int limit);
+  default List<ManagedTrade> recent(UUID userId, TimeRange range, int limit) {
+    return recent(userId, null, range, limit);
+  }
+
+  /**
+   * The same, for the finished trades of one Delta account only (ADR-0153). Trades still running
+   * are included whichever account they are on, so this filter cannot hide an open position either.
+   *
+   * @param userId account
+   * @param venue the Delta account, or {@code null} for both
+   * @param range when the trade finished
+   * @param limit maximum rows
+   * @return trades, newest first
+   */
+  List<ManagedTrade> recent(UUID userId, ExchangeVenue venue, TimeRange range, int limit);
 
   /**
    * Appends a step to a trade's audit log.

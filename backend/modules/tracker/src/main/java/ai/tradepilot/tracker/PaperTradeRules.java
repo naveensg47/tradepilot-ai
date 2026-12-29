@@ -77,22 +77,24 @@ public final class PaperTradeRules {
   }
 
   /**
-   * Replays one stored candle as four prices: open, the extreme against the trade, the extreme in
-   * its favour, then close. Testing the adverse extreme first is deliberately pessimistic: inside
-   * one candle we cannot know whether the stop or the target came first, so the tracker assumes the
+   * Replays one candle as four prices: open, the extreme against the trade, the extreme in its
+   * favour, then close. Testing the adverse extreme first is deliberately pessimistic: inside one
+   * candle we cannot know whether the stop or the target came first, so the tracker assumes the
    * stop did.
    *
    * @param signal current state
-   * @param candle a closed candle
+   * @param candle a candle, closed or still forming
+   * @param until when the candle was read; no step of a forming candle is dated later
    * @param settings entry window and time stop
    * @return the new state and the steps taken
    */
-  public static Progress onCandle(TrackedSignal signal, Candle candle, TrackerSettings settings) {
+  public static Progress onCandle(
+      TrackedSignal signal, Candle candle, Instant until, TrackerSettings settings) {
     boolean isLong = signal.direction() == Direction.LONG;
     Duration length = candle.timeframe().duration();
     Instant open = candle.openTime();
-    Instant middle = open.plus(length.dividedBy(2));
-    Instant last = open.plus(length).minusMillis(1);
+    Instant middle = earlier(open.plus(length.dividedBy(2)), until);
+    Instant last = earlier(open.plus(length).minusMillis(1), until);
     BigDecimal adverse = isLong ? candle.low() : candle.high();
     BigDecimal favourable = isLong ? candle.high() : candle.low();
     List<SignalEvent> events = new ArrayList<>();
@@ -102,6 +104,11 @@ public final class PaperTradeRules {
     next = apply(next, favourable, middle, PriceSource.CANDLE_REPLAY, settings, events);
     next = apply(next, candle.close(), last, PriceSource.CANDLE_REPLAY, settings, events);
     return new Progress(next, List.copyOf(events));
+  }
+
+  /** The earlier of two moments. */
+  private static Instant earlier(Instant a, Instant b) {
+    return a.isBefore(b) ? a : b;
   }
 
   /** Applies one price, adding any steps to {@code events}. */

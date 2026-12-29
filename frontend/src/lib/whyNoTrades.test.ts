@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { WhyNoTrades } from '../api/autopilotTypes'
 import type { DecisionSummary } from '../api/insightsTypes'
-import { CHECK_LABELS, rightNow } from './whyNoTrades'
+import { CHECK_LABELS, firstBlocker, rightNow } from './whyNoTrades'
 
 /** A skipped decision with a reason and its detail. */
 function skipped(symbol: string, skipReason: string, headline: string): DecisionSummary {
@@ -44,6 +45,46 @@ describe('rightNow', () => {
   it('stays silent when the newest decision was about the chart itself', () => {
     expect(rightNow([skipped('BTCUSD', 'NO_CODE_SETUP', 'No setup')], 'BTCUSD')).toBeNull()
     expect(rightNow([], 'XAUTUSD')).toBeNull()
+  })
+
+  it('says a closed market is closed, whatever the last read was', () => {
+    const closed = { symbol: 'BTCUSD', reason: '', holiday: 'Christmas Day', reopensAt: null }
+    const last = [skipped('BTCUSD', 'NO_CODE_SETUP', 'No setup')]
+    expect(rightNow(last, 'BTCUSD', [closed])).toContain('closed for Christmas Day')
+    expect(rightNow(last, 'XAUTUSD', [closed])).toBeNull()
+  })
+})
+
+describe('firstBlocker', () => {
+  /** A report with this many trade ideas and these check results. */
+  function report(ideas: number, checks: Record<string, number>): WhyNoTrades {
+    return {
+      since: '2026-12-25T04:15:00Z',
+      hours: 72,
+      outcomes: [{ symbol: 'XAUTUSD', result: 'SIGNAL', count: ideas, avgAiLatencyMs: null }],
+      checks,
+      tradingMode: 'EXCHANGE',
+      exchangeBlocker: null,
+      styles: {},
+      aiSpentToday: 0,
+      aiDollarsPerDay: 10,
+    }
+  }
+
+  it('names every reason that stopped the only idea, and where the score limit is', () => {
+    expect(firstBlocker(report(1, { LOW_SCORE: 1, PAUSED: 1 }))).toBe(
+      '1 trade idea was found, but the safety checks stopped it: Checklist score too low; Paused. Your minimum signal score is under Settings › Discipline.',
+    )
+  })
+
+  it('names only the most common reason of several ideas', () => {
+    expect(firstBlocker(report(3, { LOW_SCORE: 1, PAUSED: 2 }))).toBe(
+      '3 trade ideas were found, but the safety checks stopped them: Paused.',
+    )
+  })
+
+  it('stays silent once an idea passed', () => {
+    expect(firstBlocker(report(2, { LOW_SCORE: 1, ALLOWED: 1 }))).toBeNull()
   })
 })
 

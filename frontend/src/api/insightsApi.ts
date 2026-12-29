@@ -8,6 +8,7 @@ import type {
   DecisionOutcome,
   DecisionSummary,
   LevelCalls,
+  MarketClosure,
   ReadyTrade,
   Scorecard,
 } from './insightsTypes'
@@ -164,4 +165,19 @@ export function deleteCallFeedback(decisionId: number): Promise<void> {
  */
 export function fetchLevelCalls(symbol: string): Promise<LevelCalls> {
   return getAuthJson<LevelCalls>(`${INSIGHTS_API}/level-calls?symbol=${encodeURIComponent(symbol)}`)
+}
+
+/**
+ * Fetches the markets that are closed now, empty when all are open. A backend without the endpoint
+ * answers 404, read as "none closed".
+ */
+export async function fetchMarketClosures(): Promise<MarketClosure[]> {
+  try {
+    return await getAuthJson<MarketClosure[]>(`${INSIGHTS_API}/closures`)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return []
+    }
+    throw error
+  }
 }

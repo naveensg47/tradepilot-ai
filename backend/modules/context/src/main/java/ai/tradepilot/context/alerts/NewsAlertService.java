@@ -2,6 +2,7 @@ package ai.tradepilot.context.alerts;
 
 import ai.tradepilot.context.http.ContextHttp;
 import ai.tradepilot.context.http.FeedException;
+import ai.tradepilot.context.impact.NewsImpactService;
 import ai.tradepilot.context.inputs.MarketInput;
 import java.time.Clock;
 import java.time.Instant;
@@ -11,6 +12,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,7 +31,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * This week's high-impact releases with forecasts (ADR-0047): reads the free ForexFactory export
  * every 30 minutes, raises an alert in the log before and just after each release (once per release
- * and stage), and tells the AI at each read what is coming and what was just released.
+ * and stage), and tells the AI at each read what is coming, what was just released and how far the
+ * same news moved this market in the past. The whole week also goes into the event calendar
+ * (ADR-0167).
  */
 @Service
 @Order(30)
@@ -42,6 +46,8 @@ public class NewsAlertService implements MarketInput {
   private final ContextHttp http;
   private final NewsAlertSettings settings;
   private final JsonMapper json;
+  private final WeekCalendarStore store;
+  private final NewsImpactService impact;
   private final Clock clock;
   private final AtomicReference<List<WeekEvent>> week = new AtomicReference<>(List.of());
   private final Set<String> alerted = ConcurrentHashMap.newKeySet();
@@ -50,13 +56,22 @@ public class NewsAlertService implements MarketInput {
    * @param http feed access
    * @param settings feed, filters and windows
    * @param json JSON reader
+   * @param store puts the week into the event calendar
+   * @param impact what each kind of news did in the past
    * @param clock time source
    */
   public NewsAlertService(
-      ContextHttp http, NewsAlertSettings settings, JsonMapper json, Clock clock) {
+      ContextHttp http,
+      NewsAlertSettings settings,
+      JsonMapper json,
+      WeekCalendarStore store,
+      NewsImpactService impact,
+      Clock clock) {
     this.http = http;
     this.settings = settings;
     this.json = json;
+    this.store = store;
+    this.impact = impact;
     this.clock = clock;
   }
 
@@ -69,8 +84,11 @@ public class NewsAlertService implements MarketInput {
       return;
     }
     try {
-      List<WeekEvent> events = parse(http.get(settings.url(), Map.of()));
+      List<WeekEvent> all = parse(http.get(settings.url(), Map.of()));
+      List<WeekEvent> events =
+          all.stream().filter(e -> settings.impacts().contains(e.impact())).toList();
       week.set(events);
+      store.save(all, clock.instant());
       log.info("Economic calendar this week: {} high-impact release(s) kept", events.size());
     } catch (FeedException | IllegalArgumentException e) {
       log.warn("Economic calendar unavailable, keeping the last copy: {}", e.getMessage());
@@ -133,7 +151,15 @@ public class NewsAlertService implements MarketInput {
       return List.of();
     }
     List<String> lines = new ArrayList<>();
-    alerts(now).forEach(a -> lines.add(a.line()));
+    // One release often has several titles (CPI and core CPI), so its past is told once.
+    Set<String> past = new LinkedHashSet<>();
+    for (NewsAlert a : alerts(now)) {
+      lines.add(a.line());
+      if (a.event().country().equals("USD")) {
+        impact.line(a.event().title(), symbol).ifPresent(past::add);
+      }
+    }
+    lines.addAll(past);
     List<WeekEvent> later = later(now);
     if (!later.isEmpty()) {
       lines.add(
@@ -147,8 +173,7 @@ public class NewsAlertService implements MarketInput {
   /**
    * Parses the export: {@code [{"title":"CPI
    * m/m","country":"USD","date":"2026-12-10T08:30:00-05:00",
-   * "impact":"High","forecast":"0.3%","previous":"0.2%"}]}, keeping only the configured countries
-   * and impacts.
+   * "impact":"High","forecast":"0.3%","previous":"0.2%"}]}, keeping only the configured countries.
    *
    * @param body response body
    * @return the events, by time
@@ -163,7 +188,7 @@ public class NewsAlertService implements MarketInput {
     for (JsonNode n : root) {
       String country = n.path("country").asString("");
       String impact = n.path("impact").asString("");
-      if (!settings.countries().contains(country) || !settings.impacts().contains(impact)) {
+      if (!settings.countries().contains(country)) {
         continue;
       }
       try {

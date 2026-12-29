@@ -21,6 +21,11 @@ public enum ExitReason {
    * (ADR-0120).
    */
   WEEKEND_CLOSE,
+  /**
+   * The trade manager closed it: a sideways trial trade made room for a strategy or the AI, whose
+   * trade was ready on the same market (ADR-0173).
+   */
+  MADE_WAY,
   /** Closed by hand from the app. */
   MANUAL,
   /** Something else closed it, for example by hand on the exchange. */

@@ -38,7 +38,9 @@ import org.springframework.stereotype.Service;
  *   <li><b>KILLED</b>: kill switch pressed; ends only at the reset after a resume is requested;
  *   <li><b>LOCKED_FOR_DAY</b>: today's realised loss reached the limit, the day's trades are used
  *       up, or today's gain reached the good-day level and the trader chose to stop then
- *       (ADR-0072); once entered, it holds until the next daily reset even if the numbers change;
+ *       (ADR-0072); a reached loss limit or good day holds until the next daily reset even if the
+ *       numbers change, while the day's trades count again when an entry ends without filling
+ *       (ADR-0053);
  *   <li><b>PAUSED</b>: the latency watchdog reports late, missing or untrustworthy prices;
  *   <li><b>BLACKOUT</b>: a high-impact event is within the configured window;
  *   <li><b>COOLDOWN</b>: the newest closed trades are a losing streak and the break has not ended.
@@ -58,6 +60,12 @@ import org.springframework.stereotype.Service;
 public class DisciplineEngine {
 
   private static final Logger log = LoggerFactory.getLogger(DisciplineEngine.class);
+
+  /**
+   * Ends the explanation of a day locked only because its trades are used. The stored event is
+   * recognised by it, because such a lock opens again when one of those entries never fills.
+   */
+  static final String TRADES_USED = "trades for today are used. Trading restarts at midnight.";
 
   private final DisciplineRepository repository;
   private final TradeLedger ledger;
@@ -181,10 +189,16 @@ public class DisciplineEngine {
    */
   public DisciplineStatus evaluate(UUID userId) {
     DisciplineProfile profile = profile(userId);
+    // Asked before computing: a balance read meanwhile must not make an estimate look real.
+    boolean equityKnown = ledger.equityKnown(userId);
     DisciplineStatus status = compute(profile, clock.instant());
     record(profile, status);
-    noteGoodDay(profile.userId(), status);
-    noteRecovery(profile.userId(), status);
+    if (equityKnown) {
+      noteGoodDay(profile.userId(), status);
+      noteRecovery(profile.userId(), status);
+    } else {
+      log.debug("User {}: balance not read yet, good day and Recovery mode unchanged", userId);
+    }
     return status;
   }
 
@@ -259,18 +273,21 @@ public class DisciplineEngine {
               profile.resumeAt()));
     }
     boolean lossHit = DisciplineRules.lossLimitHit(pnlToday, lossLimit);
+    // Stays locked: the loss limit was reached at some moment today, or the day was locked for
+    // another reason than its number of trades. The lowest point is read as well, because a loss
+    // limit reached while the day was already locked for its trades writes no event of its own.
+    boolean lockedEarlier =
+        DisciplineRules.lossLimitHit(ledger.lowestRealizedPnlSince(user, lastReset), lossLimit)
+            || repository.enteredStateSince(
+                user, DisciplineState.LOCKED_FOR_DAY, lastReset, TRADES_USED);
     boolean tradesUsed = DisciplineRules.tradesUsed(tradesToday, s);
-    if (lossHit
-        || tradesUsed
-        || goodDayStop
-        || repository.enteredStateSince(user, DisciplineState.LOCKED_FOR_DAY, lastReset)) {
+    if (lossHit || tradesUsed || goodDayStop || lockedEarlier) {
       String why =
           lossHit
               ? "Today's loss reached your limit of %s. Trading restarts at midnight."
                   .formatted(money(lossLimit))
               : tradesUsed
-                  ? "All %d trades for today are used. Trading restarts at midnight."
-                      .formatted(s.maxTradesPerDay())
+                  ? "All %d %s".formatted(s.maxTradesPerDay(), TRADES_USED)
                   : goodDayStop
                       ? ("Good day protected: today's gain passed %s, and you chose to stop after"
                               + " a good day. New trades wait until midnight.")
@@ -311,12 +328,21 @@ public class DisciplineEngine {
     }
 
     // Recovery mode (ADR-0110) and a good day kept trading (ADR-0072) each halve the risk; both
-    // come
-    // after the sleep overlay, so the safer limits stack rather than replace each other.
+    // come after the sleep overlay, so the safer limits stack rather than replace each other.
     DisciplineSettings inForce = drawdown.recovering() ? DisciplineRules.halfSize(s) : s;
-    inForce = goodDay && !goodDayStop ? DisciplineRules.halfSize(inForce) : inForce;
+    boolean goodDayHalf = goodDay && !goodDayStop;
+    inForce = goodDayHalf ? DisciplineRules.halfSize(inForce) : inForce;
     HolidayStatus holiday = quiet == null ? null : quiet.holidayAt(now).orElse(null);
-    inForce = holiday != null && holiday.halfSize() ? DisciplineRules.halfSize(inForce) : inForce;
+    boolean holidayHalf = holiday != null && holiday.halfSize();
+    inForce = holidayHalf ? DisciplineRules.halfSize(inForce) : inForce;
+    // The same halves as a share, so they also shrink trades that risk less than the setting
+    // (ADR-0127).
+    int halvings =
+        (asleep.asleep() ? 1 : 0)
+            + (drawdown.recovering() ? 1 : 0)
+            + (goodDayHalf ? 1 : 0)
+            + (holidayHalf ? 1 : 0);
+    SizeCut sizeCut = SizeCut.halvedBy(halvings, profile.settings().riskPct());
     DisciplineState state =
         reasons.isEmpty() ? DisciplineState.ACTIVE : reasons.keySet().iterator().next();
     List<String> texts = new ArrayList<>();
@@ -349,7 +375,8 @@ public class DisciplineEngine {
         asleep,
         new DisciplineStatus.GoodDay(goodDayTarget, goodDay, s.goodDayStops()),
         drawdown,
-        holiday);
+        holiday,
+        sizeCut);
   }
 
   /**
@@ -433,10 +460,8 @@ public class DisciplineEngine {
     }
     Instant now = clock.instant();
     String detail =
-        "Today's gain passed %s: the rest of the day's trades risk half as much (%s%% each)."
-            .formatted(
-                money(status.goodDay().target()),
-                status.settings().riskPct().stripTrailingZeros().toPlainString());
+        "Today's gain passed %s: the rest of the day's trades risk half as much."
+            .formatted(money(status.goodDay().target()));
     if (!repository.appendOnceSince(
         event(user, DisciplineEventType.GOOD_DAY_PROTECTED, "GOOD_DAY", detail, now),
         status.lastReset())) {

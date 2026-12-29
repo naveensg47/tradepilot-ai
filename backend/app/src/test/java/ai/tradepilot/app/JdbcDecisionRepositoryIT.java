@@ -5,16 +5,26 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
 import ai.tradepilot.analysis.judge.AiCallInfo;
+import ai.tradepilot.analysis.judge.CodeCandidate;
 import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
+import ai.tradepilot.analysis.regime.RegimeAssessment;
+import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.FearGreed;
+import ai.tradepilot.common.domain.MarketNews;
+import ai.tradepilot.common.domain.NewsHeadline;
 import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.domain.UpcomingEvent;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
 import ai.tradepilot.risk.sizing.PositionSize;
+import ai.tradepilot.signal.basis.StrategyBasis;
+import ai.tradepilot.signal.basis.StrategyBasisReader;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.DecisionOutcome;
 import ai.tradepilot.signal.decision.DecisionRepository;
@@ -51,6 +61,7 @@ class JdbcDecisionRepositoryIT {
   @Autowired private DecisionRepository repository;
   @Autowired private JdbcClient jdbc;
   @Autowired private SignalTypes signalTypes;
+  @Autowired private StrategyBasisReader strategies;
   @Autowired private TradeManagementRepository managementPlans;
 
   @Test
@@ -69,6 +80,64 @@ class JdbcDecisionRepositoryIT {
     assertThat(loaded.signal().levels().stop()).isEqualByComparingTo("95400");
     assertThat(loaded.signal().size().contracts()).isEqualTo(83);
     assertThat(repository.exists("BTCUSD", Timeframe.H1, OPEN)).isTrue();
+  }
+
+  @Test
+  void keepsEverythingTheAiWasShown() {
+    Decision saved = repository.save(signal("BTCUSD", OPEN.minusSeconds(7200)));
+    SetupRequest facts = facts(saved);
+
+    repository.attachFacts(saved.id(), facts);
+
+    assertThat(repository.findFacts(saved.id())).contains(facts);
+  }
+
+  @Test
+  void factsThatCannotBeKeptNeverStopATrade() {
+    Decision saved = repository.save(signal("BTCUSD", OPEN.minusSeconds(10800)));
+
+    repository.attachFacts(-1, facts(saved));
+
+    assertThat(repository.findFacts(-1)).isEmpty();
+    assertThat(repository.findFacts(saved.id())).isEmpty();
+  }
+
+  /** What the AI could have been shown for a decision, with every part filled in. */
+  private static SetupRequest facts(Decision decision) {
+    Instant open = decision.candleOpenTime();
+    return new SetupRequest(
+        decision.symbol(),
+        decision.timeframe(),
+        open,
+        new RegimeAssessment(MarketRegime.TRENDING_UP, "ADX 30", 4),
+        decision.indicators(),
+        decision.derivatives(),
+        List.of(
+            new Candle(
+                decision.symbol(),
+                decision.timeframe(),
+                open,
+                bd("95900"),
+                bd("96100"),
+                bd("95800"),
+                bd("96000"),
+                bd("12.5"))),
+        new MarketNews(
+            List.of(new NewsHeadline("Fed holds rates", "Reuters", null, open)),
+            new FearGreed(30, "Fear", open),
+            List.of(new UpcomingEvent("US CPI", open.plusSeconds(3600)))),
+        new CodeCandidate(
+            "SWING",
+            Direction.LONG,
+            SetupType.TREND_PULLBACK,
+            "Dip in an uptrend",
+            bd("96000"),
+            bd("95400"),
+            bd("96600"),
+            bd("3.0")),
+        "Higher lows on 1h",
+        "Stop 300 to 900 points",
+        "Order book: buyers 1.4x sellers near the price");
   }
 
   @Test
@@ -135,6 +204,45 @@ class JdbcDecisionRepositoryIT {
         .containsExactly(inside.id());
     assertThat(repository.findRecent("BTCUSD", DecisionOutcome.SIGNAL, new TimeRange(day, null), 1))
         .hasSize(1);
+  }
+
+  @Test
+  void readsLeaveOutTheCandlesOfAClosedMarket() {
+    // Another quiet corner of time (ADR-0119, amendment 1).
+    Instant day = Instant.parse("2025-07-05T00:00:00Z");
+    Decision trade = repository.save(signal("BTCUSD", day));
+    Decision chaotic = repository.save(skip(day.plusSeconds(3600), SkipReason.REGIME_CHAOTIC));
+    Decision closed = repository.save(skip(day.plusSeconds(7200), SkipReason.MARKET_CLOSED));
+    var range = new TimeRange(day, day.plus(java.time.Duration.ofDays(1)));
+
+    assertThat(repository.findRecentReads(null, null, range, 2))
+        .extracting(Decision::id)
+        .containsExactly(chaotic.id(), trade.id());
+    assertThat(repository.findRecent(null, null, range, 1))
+        .extracting(Decision::id)
+        .containsExactly(closed.id());
+  }
+
+  /** A skipped Bitcoin candle. */
+  private static Decision skip(Instant open, SkipReason reason) {
+    return new Decision(
+        null,
+        "BTCUSD",
+        Timeframe.H1,
+        open,
+        open.plusSeconds(3605),
+        new BigDecimal("96000"),
+        null,
+        null,
+        null,
+        null,
+        DecisionOutcome.SKIPPED,
+        reason,
+        "test",
+        null,
+        null,
+        null,
+        null);
   }
 
   @Test
@@ -208,6 +316,59 @@ class JdbcDecisionRepositoryIT {
         });
     assertThat(managementPlans.seed(plain.id()))
         .hasValueSatisfying(seed -> assertThat(seed.timeframe()).isEqualTo(Timeframe.H1));
+  }
+
+  /**
+   * The strategy behind a trade (ADR-0129) is worked out from what was stored: the setup, a waiting
+   * plan that fired, or the adopted strategy's own kind.
+   */
+  @Test
+  void namesTheStrategyBehindEachSignal() {
+    UUID user = UUID.randomUUID();
+    jdbc.sql(
+            "INSERT INTO app_user (id, email, password_hash, role, status, created_at)"
+                + " VALUES (:id, :email, 'x', 'USER', 'ACTIVE', now())")
+        .param("id", user)
+        .param("email", user + "@example.com")
+        .update();
+    long adoptedId =
+        jdbc.sql(
+                "INSERT INTO adopted_strategy (user_id, symbol, style, candidate_id, strategy,"
+                    + " adopted_at) VALUES (:user, 'BTCUSD', 'INTRADAY', 'c2',"
+                    + " '{\"family\":\"EMA_CROSS\"}'::jsonb, now()) RETURNING id")
+            .param("user", user)
+            .query(Long.class)
+            .single();
+    Decision read = repository.save(signal("BTCUSD", OPEN.plusSeconds(20 * 3600), null));
+    Decision fired = repository.save(signal("BTCUSD", OPEN.plusSeconds(21 * 3600), null));
+    Decision adopted =
+        repository.save(
+            signal(
+                "BTCUSD",
+                OPEN.plusSeconds(22 * 3600),
+                new StrategyPlan(adoptedId, "c2", BigDecimal.ZERO, 24)));
+    jdbc.sql(
+            """
+            INSERT INTO ready_trade (symbol, source_decision_id, direction, setup_type, conviction,
+              trigger_price, stop_price, target1_price, target2_price, target3_price, atr,
+              price_at_arming, reason, created_at, expires_at, status, closed_at,
+              fired_decision_id)
+            VALUES ('BTCUSD', :source, 'LONG', 'TREND_PULLBACK', 4, 100, 90, 110, 0, 0, 5, 101,
+              'Buy the dip.', now(), now() + interval '1 hour', 'FIRED', now(), :fired)
+            """)
+        .param("source", read.id())
+        .param("fired", fired.id())
+        .update();
+
+    var bases = strategies.byDecision(List.of(read.id(), fired.id(), adopted.id(), -1L));
+
+    assertThat(bases).containsOnlyKeys(read.id(), fired.id(), adopted.id());
+    assertThat(bases.get(read.id()).origin()).isEqualTo(StrategyBasis.Origin.AI_READ);
+    assertThat(bases.get(read.id()).code()).isEqualTo(read.signal().setupType().name());
+    assertThat(bases.get(read.id()).reason()).isNotBlank();
+    assertThat(bases.get(fired.id()).origin()).isEqualTo(StrategyBasis.Origin.AI_PLAN);
+    assertThat(bases.get(adopted.id()).line())
+        .isEqualTo("Canyon Husky · Trend turn (Your adopted strategy)");
   }
 
   /** The same decision with another signal. */

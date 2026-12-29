@@ -46,6 +46,22 @@ class RecoveryModeTest extends DisciplineFixture {
   }
 
   @Test
+  void anEstimatedBalanceNeverSwitchesRecoveryModeOff() {
+    // 29 Dec 2026: right after a start the balance read $10,000 and Recovery mode went off.
+    ledger.startEquity = new BigDecimal("200");
+    ledger.close("-30", NOW.minus(Duration.ofDays(1)));
+    engine.evaluate(USER);
+
+    ledger.startEquity = new BigDecimal("10000");
+    ledger.equityKnown = false;
+    engine.evaluate(USER);
+    assertThat(repository.events)
+        .extracting(DisciplineEvent::type)
+        .containsOnlyOnce(DisciplineEventType.RECOVERY_MODE_ON)
+        .doesNotContain(DisciplineEventType.RECOVERY_MODE_OFF);
+  }
+
+  @Test
   void recoveryAndAGoodDayStack() {
     ledger.close("400", NOW.minus(Duration.ofDays(3)));
     ledger.close("-1200", NOW.minus(Duration.ofDays(2)));

@@ -2,7 +2,7 @@
 title: "TradePilot AI"
 subtitle: "Technical Design (Low-Level Design)"
 author: "Naveen (owner) · prepared with Claude"
-date: "Version 1.1 · 7 December 2026"
+date: "Version 1.3 · 27 December 2026"
 ---
 
 # Document control
@@ -10,7 +10,7 @@ date: "Version 1.1 · 7 December 2026"
 | Field | Value |
 |---|---|
 | Document | Technical Design (low-level design) |
-| Version | 1.2 (code as of Phase 3a; planned modules and API follow the autopilot roadmap, ADR-0014) |
+| Version | 1.3 (code as of 27 December 2026, up to ADR-0160 and migration V80). The module sections keep the design of the phase they name; "Trade sources since December" lists what was added after them |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; ADRs in `docs/adr/`; learning notes in `docs/learning/`; credentials guide `docs/setup/credentials.md` |
@@ -183,7 +183,7 @@ A price older than `stale-after` (30 s) is marked `stale` for every reader, and 
 
 | Class | Responsibility |
 |---|---|
-| `MarketContextService` | `derivatives(symbol)`: funding rate and open interest from `ExchangeGateway`, cached for one minute; an exchange error returns empty so a decision runs without them instead of failing |
+| `MarketContextService` | `derivatives(symbol)`: funding rate and open interest of the real market from `RealMarketStatsSource` (ADR-0169), cached for one minute; an error returns empty so a decision runs without them instead of failing |
 
 | `MarketContextService.news(symbol)` | The news for one instrument from memory; never fails (an error means no news) |
 | `http.ContextHttp` | JDK `HttpClient` GET with a 10 s timeout for every feed; errors name the host only, never a query or key |
@@ -264,6 +264,8 @@ The `risk` module adds `PositionSizer` (fixed-fractional: `risk-pct` of equity a
 | `TradeManagement`, `TradeManagementRepository` / `JdbcTradeManagementRepository` | The `trade_management` row per open trade (stage, stop now, contracts open and taken off, best price, time-stop deadline, pending order); seeded from the signal (target 1, candle size, `atr14`) |
 | `TradeLock` (`execution.trade`) | One fair lock shared by a reconciliation pass and each manager action, so a partial exit never shows up as a size mismatch |
 | `TradeReconciler` (changes) | Compares Delta's size with the contracts still open; averages every exit fill; takes the reason from the last exit, refined by the manager (`TIME_STOP`, `EARLY_EXIT`, `MANUAL`, `BREAK_EVEN`, `TRAILING_STOP`) |
+| `ResultChecker`, `FillAudit` | Check each closed trade once more against Delta's own fills, 20 every 5 minutes; a wrong result is corrected only when the fills prove it, and the old one stays in the trade's history as `RESULT_CORRECTED` (ADR-0154) |
+| `StopRestorer` | Called by `TradeReconciler` on each pass: puts a stop-loss that is missing on Delta back as a reduce-only stop order (`tps-<trade>-<n>`), cancels it when its trade ends, replaces it after a partial exit; closes the trade when the price is already past the stop (ADR-0155) |
 
 # Module design: `backtest` (Phase 3a, ADR-0027)
 
@@ -279,12 +281,38 @@ The `risk` module adds `PositionSizer` (fixed-fractional: `risk-pct` of equity a
 
 `IndicatorSeries` caches each bar's snapshot and the ATR% and band-width arrays the percentile ranks read, so a 90-day replay of 15-minute candles takes well under a second.
 
+# Module design: trade sources since December (ADR-0130 to ADR-0153)
+
+Every source stores a `Decision` and publishes `SignalCreatedEvent`. From there one path is shared: `PreTradeCheckRunner` (under `EntryLock`) → `PreTradeGate` → `BracketOrderPlacer` → `TradeManager` and `TradeReconciler`.
+
+| Package | Class | Responsibility |
+|---|---|---|
+| `marketdata` | `CandleCloseWatcher` | Stores every size first, then announces the closes, shortest candle first. A close seen more than 90 s late carries `late`, and no listener starts a trade from it (ADR-0081) |
+| `signal.pipeline` | `DecisionPipeline`, `MarketHours` | The AI's own reads and code setups; weekend and holiday pauses |
+| `signal.adopted` | `AdoptedStrategyRunner`, `StrategyTrades` | Checks up to three places per market on each strategy's own candle size (ADR-0136). Stores `MARKET_TAKEN` when a trade runs there and `ON_TRIAL` while a new strategy practises. The AI is asked only on the real account (ADR-0143) |
+| `backtest.research.adopt` | `StrategyTrialService` | Works out the practice trades every hour from real candles, and ends the trial after 3 days unless they lost 2R or more (ADR-0148) |
+| `signal.multiday` | `MultiDayBreakouts`, `MultiDayRule` | The multi-day trend rule on 1 hour candles, testnet only (ADR-0145) |
+| `signal.rangetrial` | `RangeTrial`, `RangeTrialRule` | The sideways trial on 15 minute candles, one contract, parks itself at -3R (ADR-0146). `execution.manager.TrialMakesWay` ends its trade when another one is ready on its market (ADR-0173) |
+| `signal.newsmove` | `NewsMoveTrader`, `NewsMoveRule` | Gold's first move after big news, on a timer thread of its own; passes only the news pause (ADR-0168) |
+| `signal.ailed` | `ReadyTradeFirer`, `StrategiesLead` | Enters the AI's waiting trades when the price reaches them; slows the AI's own reads on markets with a strategy in use (ADR-0144) |
+| `signal.ailed`, `notification` | `ReadyTradeNearWatcher`, `ReadyNearAlert` | The phone heads-up near a waiting trade; nothing that trades listens to it (ADR-0152) |
+| `backtest` | `LuckTest` | Compares every combination a search tries with 1,000 worlds without skill (`BEATS_LUCK`, ADR-0150) |
+| `signal.reentry` | `ReEntryWatcher`, `JdbcStopOuts` | One second try after a wick took a stop, with the stop moved back to the real market's prices (ADR-0060) |
+| `signal.mylevels` | `UserLevelWatcher` | The trader's chart levels, checked on the real market's price (ADR-0111) |
+| `execution.autopilot` | `RealMarketFrame` | Keeps the shift between the testnet and the real price per trade, and puts Delta's own stop a little further out (ADR-0113) |
+| `risk.results` | `ResultsSizeRule` | Half size for a market and trade type that lost lately (ADR-0138) |
+
+How a trade ends is stored as its exit plan (`trade_management.exit_plan`): `STANDARD` takes parts at targets 1 and 2 and then trails; `FIXED` and `FIXED_BREAK_EVEN` follow an adopted strategy as tested; `MULTI_DAY` leaves stop and target where they are, also over a weekend; `RANGE_TRIAL` closes after 24 hours.
+
+**Which exits belong to a trade.** When a position is flat, `TradeReconciler` adds up the closing fills in Delta's order history. An order counts only when Delta received it after the trade's own entry and it was not sent for another trade, so a market taken again within a minute cannot mix two results.
+
 # Module design: `marketdata.health` and `signal.checklist` (Phase 2b)
 
 | Class | Responsibility |
 |---|---|
 | `LatencyWatchdog` | Feed lag from every `TickerUpdatedEvent` (timer `tradepilot.feed.lag`); `HEALTHY` or `DEGRADED` when p95 lag over the window > `max-lag-p95`, no tick for `max-silence`, exchange time ahead of ours by > `max-clock-ahead`, or too many slow order acks per hour; healthy again only after `recover-after`; publishes `FeedHealthChangedEvent` |
 | `ChecklistScorer` | Nine weighted checks (trend 20, reward-to-risk 15, AI conviction 15, volume, RSI room, funding, open interest, event clear 10 each, news n/a until Phase 3); score = passed weight / applicable weight x 100, rounded down |
+| `WeekCalendarStore` (`context.alerts`), `NewsImpactService`, `NewsKind` (`context.impact`) | This week's Forex Factory releases into `economic_event` without a key; HIGH, which pauses new trades, only for news that was a big mover in the past or was never measured and is marked high. The past moves are two files in the module's resources, made by `tools/news-impact` (ADR-0167) |
 | `EventCalendar` / `JdbcEventCalendar` (`context.calendar`) | Manual economic events; the port an automatic provider implements in Phase 3 |
 
 # Module design: `api`
@@ -349,6 +377,8 @@ All need a signed-in user.
 | POST | `/api/v1/autopilot/trades/{id}/close` | Close by hand: market close of an open trade, or cancel of a waiting entry; `202` with a plain message, `404`, `409` when already finished, `502` when Delta is unreachable |
 | GET | `/api/v1/autopilot/exchange` | Live from Delta: wallet balance, positions, open orders including bracket legs; `error` in plain words when unreadable |
 | GET / PUT | `/api/v1/discipline` | Settings, limits and pending changes. PUT answers `200` (applied now) or `202` (looser, applies at reset); `400` outside the bounds |
+| GET | `/api/v1/calendar/impact` | What each kind of US news did to bitcoin and gold since 2024, in percent (ADR-0167) |
+| GET / PUT | `/api/v1/autopilot/news-move` | News trades: the switch, results and what was seen at the newest releases (ADR-0168) |
 | GET / POST | `/api/v1/calendar/events` | Upcoming events; add one (title, time, impact) |
 | DELETE | `/api/v1/calendar/events/{id}` | Removes an event; `409` while its blackout is running |
 
@@ -404,8 +434,46 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | `V13__create_trade_management.sql` | `trade_management` | The trade manager's state per open trade: stage, stop on the exchange now, contracts open and taken off, best price, time-stop deadline, an order whose answer is awaited and why it is closing. A table of its own so the manager and reconciliation never overwrite each other. |
 | `V14__create_backtest.sql` | `strategy_version`, `backtest_run` | One row per distinct set of trading rules (found by fingerprint), and each backtest with the rules, range, balance, metrics, trades and balance curve it produced, so results of different rules are never mixed up and a run can be reopened instead of re-run (ADR-0027). |
 | `V15__news_context_and_calendar_feed.sql` | `economic_event` (columns), `analysis_run.news` | The calendar feed's own event id (unique per source) and last sync time, so syncs update rows and restarts spend no calls; the news shown to the AI for each decision (ADR-0028). |
+| V16 | `trading_style` | The trading style chosen per market (ADR-0029). |
+| V17 | `research_candle`, `research_history`, `strategy_search`, `adopted_strategy` | Two years of real-market candles kept apart from live ones, the searches run on them, and the strategies in use (ADR-0030). |
+| V18, V19 | `signal`, `trade_management`, `adopted_strategy` (columns) | Which strategy made a signal and its exit rules (ADR-0031); parts of a playbook (ADR-0032). |
+| V20, V22 | `analysis_run` (columns) | The bigger charts and the price action reading behind a decision (ADR-0033, ADR-0035). |
+| V21 | `candle_feed` | Which source filled the stored candles, so a change of source reloads them (ADR-0034). |
+| V23 | `discipline_profile`, `pre_trade_check`, `trade` (checks) | Limits the trader sets may go up to 50 (ADR-0038). |
+| V24, V34 | `ready_trade` | The AI's waiting trades, kept over a restart; the second try after a stop hunt (ADR-0039, ADR-0060). |
+| V25 | `trade_management` (columns) | Target 2 and the second part taken there (ADR-0041). |
+| V26, V43 | `daily_review` | The nightly lessons and morning report, and whose private notes taught them (ADR-0043, ADR-0071). |
+| V27 | `call_feedback` | Thumbs up or down on the AI's reads (ADR-0046). |
+| V28 | `weekend_pause` | The weekend switch (ADR-0048). |
+| V29, V44 | `alert_preference`, `alert_cursor`, `alert_delivery_receipt` | Telegram choices, how far the feed was read, and what was delivered (ADR-0050, ADR-0084). |
+| V30 | `sleep_mode` | Schedule and "away until" (ADR-0052). |
+| V31 | `user_two_factor`, `user_recovery_code` | Two-step sign-in, secret encrypted (ADR-0054). |
+| V32 | `trade_note` | The trade journal (ADR-0056). |
+| V33 | `exchange_api_key` | Encrypted Delta keys per account (ADR-0057). |
+| V35, V75 | `pre_trade_check` (columns) | Setup grade and the share of the size left by recent results (ADR-0064, ADR-0138). |
+| V36 | `strategy_health` | The daily check of strategies in use (ADR-0067). |
+| V41, V63 | `discipline_profile`, `discipline_event` (columns) | Protecting a good day and Recovery mode (ADR-0072, ADR-0110). |
+| V42 | `trade` (unique index) | One live trade per account and market, enforced by the database (ADR-0075). |
+| V45 | `strategy_adoption_record` | Who adopted or stopped a strategy and when; rows cannot be changed (ADR-0085). |
+| V46 | `learning_proposal` | The trader's ideas from replaying a day; never applied by the app (ADR-0088). |
+| V60, V61 | `forward_evidence` | Predictions stored before the result is known, for research (ADR-0102, ADR-0108). |
+| V62 | `trading_account`, `trade`, `exchange_api_key` (venue) | Testnet or real account (ADR-0109). |
+| V64 | `user_level` | Price levels drawn by the trader (ADR-0111). |
+| V65 | `trade.price_shift` | Testnet price minus real price when the order was sent (ADR-0113). |
+| V66, V67 | `signal`, `ready_trade`, `trade_management` | Trade type per trade; time stops may be empty (ADR-0114, ADR-0116). |
+| V69 | `quiet_market` | Holiday guard, weekend preparation and scalp to swing (ADR-0119 to ADR-0121). |
+| V70 | `chart_question` | Questions to the AI and their cost (ADR-0125). |
+| V71 | `multi_day_switch` | The switch of the multi-day trades (ADR-0130). |
+| V72 | `second_look` | The AI's last check before a waiting trade, and what became of it (ADR-0134). |
+| V73 | `trade_review` | What went right and wrong in each closed trade (ADR-0135). |
+| V74, V77 | `ai_test`, `ai_test_batch`, `ai_test_answer` | Tests of the AI on past markets and past strategy signals (ADR-0137, ADR-0142). |
+| V76 | `ai_read_facts` | Everything the AI was shown at a live read (ADR-0140). |
+| V78 | `range_trial_switch` | The switch of the sideways trial (ADR-0146). |
+| V79 | `strategy_trial` | The practice time of a new strategy (ADR-0148). |
+| V80 | `own_trade_file` | Delta history files the trader uploaded to analyse their own trades (ADR-0160). Never read by trading code. |
+| V81 | `news_move_switch`, `news_move_reading` | The switch of the news trades, and gold's first move at each big release with what was done (ADR-0168). |
 
-**Migration rules.** Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
+**Migration rules.** V37 to V40, V47 to V59 and V68 were never used and must stay unused. Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 
 # Configuration reference
 
@@ -425,7 +493,7 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.marketdata.live.symbols` / `cache-ttl` / `stale-after` | same as `marketdata.symbols` / 10 min / 30 s | - |
 | `tradepilot.analysis.ai.api-key` | empty (AI off: decisions stored as `AI_UNAVAILABLE`) | `ANTHROPIC_API_KEY` |
 | `tradepilot.analysis.ai.model` / `effort` / `max-tokens` / `timeout` | claude-opus-5-5 / medium / 8000 / 90 s | `TRADEPILOT_AI_MODEL` |
-| `tradepilot.analysis.ai.max-dollars-per-day` / `input-dollars-per-million` / `output-dollars-per-million` / `estimated-dollars-per-call` / `max-calls-per-day` | 5 / 4 / 20 / 0.04 / 300 (prices of the model; change them with it) | - |
+| `tradepilot.analysis.ai.max-dollars-per-day` / `input-dollars-per-million` / `output-dollars-per-million` / `estimated-dollars-per-call` / `max-calls-per-day` | 10 / 4 / 20 / 0.05 / 300 (prices of the model; change them with it; ADR-0128) | `TRADEPILOT_AI_DOLLARS_PER_DAY` |
 | `tradepilot.analysis.indicators.*`, `tradepilot.analysis.regime.*` | see `application.yml` | - |
 | `tradepilot.tracker.entry-window-bars` / `max-hold-bars` | 1 / 24 | - |
 | `tradepilot.signal.min-conviction` / `min-reward-to-risk` / `reference-equity` / `risk-pct` / `max-leverage` | 3 / 1.5 / 10000 / 0.5 (max 1) / 5 (max 5) | - |
@@ -434,11 +502,21 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.analysis.indicators.pivot-bars` | 3 (candles each side of a swing point) | - |
 | `tradepilot.signal.target-check.points` / `days` / `max-hold-bars` | BTCUSD 200, XAUTUSD 8 / 90 / 24 | - |
 | `tradepilot.marketdata.health.max-lag-p95` / `window` / `max-silence` / `max-clock-ahead` / `slow-ack` / `max-slow-acks-per-hour` / `recover-after` | 2500 ms (ADR-0053) / 10 s / 5 s / 500 ms / 3 s / 3 / 30 s | - |
-| `tradepilot.trading.manager.enabled` / `every` / `partial-fraction` / `break-even-buffer-pct` / `trail-atr-multiple` / `min-stop-gap-atr` / `time-stop-bars` / `max-exit-attempts` / `pending-give-up-after` | true / 2 s / 0.5 / 0.1 % / 2.0 / 0.25 / 24 / 3 / 2 min | `TRADEPILOT_TRADING_MANAGER_ENABLED` |
+| `tradepilot.trading.manager.enabled` / `every` / `partial-fraction` / `break-even-buffer-pct` / `trail-atr-multiple` / `min-stop-gap-atr` / `time-stop-bars` / `max-exit-attempts` / `pending-give-up-after` | true / 2 s / 0.5 / 0.1 % / 2.0 / 0.25 / 0 (off, ADR-0116) / 3 / 2 min | `TRADEPILOT_TRADING_MANAGER_ENABLED` |
 | `tradepilot.backtest.maker-fee-pct` / `taker-fee-pct` / `fee-tax-pct` / `slippage-ticks` / `default-days` / `max-days` / `keep-runs` | 0.02 % / 0.05 % / 18 % / 1 / 90 / 365 / 50 | - |
 | `tradepilot.context.news.feeds` / `keywords` / `refresh-every` / `max-age` / `max-headlines` / `event-horizon` | CoinDesk, Cointelegraph, Google News gold / BTCUSD bitcoin, btc, crypto; XAUTUSD gold, bullion / 10 min / 12 h / 8 / 6 h | - |
 | `tradepilot.context.fear-greed.url` / `refresh-every` / `symbols` | alternative.me / 1 h / BTCUSD | - |
 | `tradepilot.context.calendar-feed.api-key` / `countries` / `impact` / `refresh-every` / `lock-before` | empty (feed off) / US / high / 12 h / 2 h | `FINANCECALENDAR_API_KEY` |
+| `tradepilot.signal.adopted.ai-must-agree-on-testnet` (ADR-0143) | false | `TRADEPILOT_STRATEGIES_NEED_AI` |
+| `tradepilot.signal.strategies-lead.enabled` (ADR-0144) | on | `TRADEPILOT_STRATEGIES_LEAD` |
+| `tradepilot.range-trial.enabled` (ADR-0146) | on | `TRADEPILOT_RANGE_TRIAL_ENABLED` |
+| `tradepilot.news-move.enabled` (ADR-0168) | on | `TRADEPILOT_NEWS_MOVE_ENABLED` |
+| `tradepilot.research.trial.days` (ADR-0148) | 3 (0 switches trials off) | `TRADEPILOT_STRATEGY_TRIAL_DAYS` |
+| `tradepilot.discipline.results-size.enabled` (ADR-0138) | on | `TRADEPILOT_SIZE_BY_RESULTS` |
+| `tradepilot.keep-awake.enabled` (ADR-0133) | on | `TRADEPILOT_KEEP_AWAKE_ENABLED` |
+| `tradepilot.research.max-luck-pct` (ADR-0150) | 5 | - |
+| `tradepilot.signal.ready-near.within-ranges` / `quiet-for` / `max-per-day` (ADR-0152) | 1.0 / 60 min / 6 | - |
+| `tradepilot.ai-test.enabled` (ADR-0137) | on | `TRADEPILOT_AI_TEST` |
 | `tradepilot.discipline.reset-zone` / `max-decision-age` / `max-tick-age` / `evaluate-every` | Asia/Kolkata / 60 s / 5 s / 15 s | - |
 
 **Profiles.** `local` turns on DEBUG logs for `ai.tradepilot`. `json-logs` switches console logs to structured ECS JSON for deployed environments.

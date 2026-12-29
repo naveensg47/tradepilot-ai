@@ -201,7 +201,23 @@ public class JdbcTradeRepository implements TradeRepository {
 
   /** {@inheritDoc} */
   @Override
-  public List<ManagedTrade> recent(UUID userId, TimeRange range, int limit) {
+  public List<ManagedTrade> closedUncorrected(
+      UUID userId, ExchangeVenue venue, Instant closedBefore) {
+    return jdbc.sql(
+            "SELECT * FROM trade t WHERE user_id = :user AND venue = :venue AND status = 'CLOSED'"
+                + " AND closed_at < :before AND NOT EXISTS (SELECT 1 FROM trade_event e"
+                + " WHERE e.trade_id = t.id AND e.event_type = 'RESULT_CORRECTED')"
+                + " ORDER BY closed_at DESC, id DESC")
+        .param("user", userId)
+        .param("venue", venue.name())
+        .param("before", utc(closedBefore))
+        .query(JdbcTradeRepository::map)
+        .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<ManagedTrade> recent(UUID userId, ExchangeVenue venue, TimeRange range, int limit) {
     List<String> finished = new ArrayList<>();
     Map<String, Object> params = new HashMap<>(Map.of("user", userId, "limit", limit));
     if (range.from() != null) {
@@ -212,13 +228,17 @@ public class JdbcTradeRepository implements TradeRepository {
       finished.add("COALESCE(closed_at, created_at) < :to");
       params.put("to", utc(range.to()));
     }
-    String inRange =
+    if (venue != null) {
+      finished.add("venue = :venue");
+      params.put("venue", venue.name());
+    }
+    String matching =
         finished.isEmpty()
             ? ""
             : " AND (status IN (" + LIVE + ") OR (" + String.join(" AND ", finished) + "))";
     return jdbc.sql(
             "SELECT * FROM trade WHERE user_id = :user"
-                + inRange
+                + matching
                 + " ORDER BY created_at DESC, id DESC LIMIT :limit")
         .params(params)
         .query(JdbcTradeRepository::map)

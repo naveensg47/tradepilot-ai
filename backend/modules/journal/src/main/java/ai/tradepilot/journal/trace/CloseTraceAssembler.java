@@ -32,7 +32,9 @@ public final class CloseTraceAssembler {
           "BIG_PICTURE_DISAGREES",
           "PLAYBOOK_STANDS_ASIDE",
           "INSTRUMENT_UNAVAILABLE",
-          "LATE_CLOSE");
+          "LATE_CLOSE",
+          "MARKET_TAKEN",
+          "ON_TRIAL");
 
   /** Skip reason of a read that got no AI answer. */
   static final String READ_FAILED = "AI_UNAVAILABLE";

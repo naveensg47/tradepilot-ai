@@ -35,6 +35,7 @@ public class AlertPoller {
 
   private final AlertFeed feed;
   private final AlertComposer composer;
+  private final TrialAlertComposer trials;
   private final AlertService alerts;
   private final AlertSettings settings;
   private final TradeChartAttacher charts;
@@ -49,17 +50,23 @@ public class AlertPoller {
   /**
    * @param feed new rows and cursors
    * @param composer turns rows into messages
+   * @param trials words the messages about trials of new strategies (ADR-0157)
    * @param alerts sends what the trader switched on
    * @param settings retry limit
    */
   public AlertPoller(
-      AlertFeed feed, AlertComposer composer, AlertService alerts, AlertSettings settings) {
-    this(feed, composer, alerts, settings, null, new InMemoryReceiptStore());
+      AlertFeed feed,
+      AlertComposer composer,
+      TrialAlertComposer trials,
+      AlertService alerts,
+      AlertSettings settings) {
+    this(feed, composer, trials, alerts, settings, null, new InMemoryReceiptStore());
   }
 
   /**
    * @param feed new rows and cursors
    * @param composer turns rows into messages
+   * @param trials words the messages about trials of new strategies (ADR-0157)
    * @param alerts sends what the trader switched on
    * @param settings retry limit
    * @param charts adds a chart picture to trade opened and closed alerts (ADR-0065), or {@code
@@ -70,12 +77,14 @@ public class AlertPoller {
   public AlertPoller(
       AlertFeed feed,
       AlertComposer composer,
+      TrialAlertComposer trials,
       AlertService alerts,
       AlertSettings settings,
       TradeChartAttacher charts,
       ReceiptStore receipts) {
     this.feed = feed;
     this.composer = composer;
+    this.trials = trials;
     this.alerts = alerts;
     this.settings = settings;
     this.charts = charts;
@@ -127,6 +136,30 @@ public class AlertPoller {
         c -> feed.strategyActions(c, BATCH),
         r -> new Cursor(r.id(), null),
         r -> Optional.of(composer.strategyHealth(r)));
+    follow(
+        FeedSource.TRADE_REVIEWS,
+        c -> feed.tradeReviews(c, BATCH),
+        r -> new Cursor(r.id(), null),
+        r -> Optional.of(composer.tradeReview(r)));
+    follow(
+        FeedSource.TRIALS_PASSED,
+        c -> feed.trialsPassed(c, BATCH),
+        r -> new Cursor(r.id(), r.endedAt()),
+        r -> Optional.of(trials.passed(r)));
+    tellExtendedTrials();
+  }
+
+  /**
+   * Tells once about each trial that goes on (ADR-0157). A trial can be found extended later than
+   * one with a later end, so a single cursor would skip it; each has its own stored mark.
+   */
+  private void tellExtendedTrials() {
+    for (TrialRow row : feed.trialsExtended(BATCH)) {
+      Cursor at = new Cursor(row.id(), null);
+      if (handle(FeedSource.TRIALS_EXTENDED, at, Optional.of(trials.extended(row)))) {
+        feed.markTrialExtended(row.id());
+      }
+    }
   }
 
   /** A trade step's alert, with its chart when one can be drawn. */

@@ -1,12 +1,7 @@
-import {
-  ColorType,
-  createChart,
-  LineSeries,
-  LineStyle,
-  type UTCTimestamp,
-} from 'lightweight-charts'
+import { ColorType, createChart, LineSeries, LineStyle } from 'lightweight-charts'
 import { useEffect, useRef } from 'react'
 import type { CurvePoint } from '../api/researchTypes'
+import { toChartTime } from '../lib/chartTime'
 
 /**
  * A strategy's running total in R after fees (Lightweight Charts, ADR-0017). The part before
@@ -30,12 +25,12 @@ export function RCurveChart({ points, split }: { points: CurvePoint[]; split: st
       timeScale: { borderColor: '#334155', timeVisible: false },
       rightPriceScale: { borderColor: '#334155' },
     })
-    const splitT = Math.floor(Date.parse(split) / 1000)
+    const splitT = toChartTime(Math.floor(Date.parse(split) / 1000))
     let last = 0
     const data = points.map((p) => {
       const t = Math.max(p.t, last + 1)
       last = t
-      return { time: t as UTCTimestamp, value: p.r }
+      return { time: toChartTime(t), value: p.r }
     })
     const before = data.filter((d) => d.time <= splitT)
     const after = data.filter((d) => d.time >= (before.at(-1)?.time ?? 0))

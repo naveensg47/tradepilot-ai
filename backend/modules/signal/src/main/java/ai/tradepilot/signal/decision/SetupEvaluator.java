@@ -229,20 +229,9 @@ public class SetupEvaluator {
       Instrument instrument,
       StyleProfile style,
       AdoptedStrategy strategy) {
-    if (!judgement.trade()) {
-      return new Evaluation.Rejected(SkipReason.NO_SETUP, judgement.reasoning());
-    }
-    if (judgement.direction() != signalled) {
-      return new Evaluation.Rejected(
-          SkipReason.NO_SETUP,
-          "The strategy signals %s but the AI sees %s: %s"
-              .formatted(signalled, judgement.direction(), judgement.reasoning()));
-    }
-    if (judgement.conviction() < style.minConviction()) {
-      return new Evaluation.Rejected(
-          SkipReason.LOW_CONVICTION,
-          "Conviction %d is below the minimum of %d"
-              .formatted(judgement.conviction(), style.minConviction()));
+    Optional<Evaluation.Rejected> veto = veto(judgement, signalled, style);
+    if (veto.isPresent()) {
+      return veto.get();
     }
     TradeLevels plan = fixedLevels(signalled, entry, instrument.tickSize(), strategy);
     BigDecimal contractValue =
@@ -763,6 +752,36 @@ public class SetupEvaluator {
   }
 
   /**
+   * Whether the AI turns a strategy's signal down.
+   *
+   * @param judgement the AI's verdict
+   * @param signalled the strategy's direction
+   * @param style the style, for its minimum conviction
+   * @return why, or empty when it agrees
+   */
+  public static Optional<Evaluation.Rejected> veto(
+      SetupJudgement judgement, Direction signalled, StyleProfile style) {
+    if (!judgement.trade()) {
+      return Optional.of(new Evaluation.Rejected(SkipReason.NO_SETUP, judgement.reasoning()));
+    }
+    if (judgement.direction() != signalled) {
+      return Optional.of(
+          new Evaluation.Rejected(
+              SkipReason.NO_SETUP,
+              "The strategy signals %s but the AI sees %s: %s"
+                  .formatted(signalled, judgement.direction(), judgement.reasoning())));
+    }
+    if (judgement.conviction() < style.minConviction()) {
+      return Optional.of(
+          new Evaluation.Rejected(
+              SkipReason.LOW_CONVICTION,
+              "Conviction %d is below the minimum of %d"
+                  .formatted(judgement.conviction(), style.minConviction())));
+    }
+    return Optional.empty();
+  }
+
+  /**
    * The strategy's fixed stop and target, rounded to the tick. Every target is the strategy's
    * target, so the bracket's take-profit closes the whole trade there.
    *
@@ -772,7 +791,7 @@ public class SetupEvaluator {
    * @param strategy the adopted strategy
    * @return the levels
    */
-  static TradeLevels fixedLevels(
+  public static TradeLevels fixedLevels(
       Direction direction, BigDecimal entry, BigDecimal tickSize, AdoptedStrategy strategy) {
     BigDecimal sign = BigDecimal.valueOf(direction.sign());
     BigDecimal stop =

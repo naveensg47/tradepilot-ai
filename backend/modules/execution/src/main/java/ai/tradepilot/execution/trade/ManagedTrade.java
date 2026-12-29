@@ -343,6 +343,58 @@ public record ManagedTrade(
   }
 
   /**
+   * Replaces a closed trade's recorded result (ADR-0154). When it closed stays as it was, so the
+   * result still counts on its own day.
+   *
+   * @param price average exit price
+   * @param paid fees of entry and exit
+   * @param profit result after fees
+   * @param reason why it closed
+   * @param newNote what the trades page says about the correction
+   * @param now time of the correction
+   * @return the corrected trade
+   */
+  public ManagedTrade corrected(
+      BigDecimal price,
+      BigDecimal paid,
+      BigDecimal profit,
+      ExitReason reason,
+      String newNote,
+      Instant now) {
+    ManagedTrade c = closed(price, paid, profit, reason, newNote, now);
+    return new ManagedTrade(
+        c.id,
+        c.preTradeCheckId,
+        c.decisionId,
+        c.userId,
+        c.symbol,
+        c.direction,
+        c.status,
+        c.clientOrderId,
+        c.exchangeOrderId,
+        c.contracts,
+        c.filledContracts,
+        c.contractValue,
+        c.plannedEntry,
+        c.stopPrice,
+        c.takeProfitPrice,
+        c.entryPrice,
+        c.exitPrice,
+        c.fees,
+        c.pnl,
+        c.riskPct,
+        c.riskAmount,
+        c.equityAtEntry,
+        c.exitReason,
+        c.note,
+        c.entryExpiresAt,
+        c.createdAt,
+        c.openedAt,
+        closedAt,
+        now);
+  }
+
+  /**
    * Returns a copy with the position closed.
    *
    * @param price average exit price

@@ -46,3 +46,13 @@ price", and no ping when price got there.
   restart is never a touch.
 - Testnet prices can differ from the real market the AI reads (ADR-0034); the watcher uses the same
   live price as ready trades, so alerts match what the autopilot would act on.
+
+## Amendment 1 (2026-12-29): levels are watched on the real market's price
+
+ADR-0113 moved the ready trades to the real market's live price, but this watcher stayed on
+`TickerUpdatedEvent`, which on the testnet is the testnet's own price. The chart a level is drawn on
+and the candles the AI reads are the real market's, so the alert could come early, late or not at
+all, and the AI was told a distance that was several points off.
+
+`UserLevelWatcher` now listens to `RealMarketPriceEvent`, like the ready trades. The testnet's price
+stands in only while the real market's feed is silent. On the real account nothing changes.

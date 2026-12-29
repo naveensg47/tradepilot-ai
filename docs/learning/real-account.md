@@ -36,6 +36,15 @@ Every trade insert: trade.venue = venue now;  just before sending: still the sam
   with the account in use just before sending. A switch that slips in between cancels the order
   instead of sending it to the wrong place.
 
+## Results of the two accounts (ADR-0153)
+- **A filter belongs in the query, not on the screen.** The list asks for the newest 50 trades *of one
+  account*. Filtering the newest 50 of both in the browser would silently miss older ones.
+- **Make the caller choose.** `PerformanceSource.closedTrades(user, venue, since)` has no version
+  without the account, so new code cannot mix the two by forgetting.
+- **One bug hid in a rule, not a report.** The drawdown brake's query was the only one in
+  `ExchangeTradeLedger` without `venue`. `SeparateAccountsIT` puts one trade on each account and
+  checks every reader.
+
 ## How to explore
 1. Settings › Exchange: save a real-account key. The log shows "Delta accepted the new LIVE
    exchange key".

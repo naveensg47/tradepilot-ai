@@ -1,5 +1,7 @@
 package ai.tradepilot.execution.manager;
 
+import java.time.Duration;
+
 /**
  * Which exit rules the manager follows for a trade (ADR-0026, ADR-0031).
  *
@@ -15,9 +17,41 @@ public enum ExitPlan {
   /** Stop and target stay as placed; closed at the strategy's time limit. */
   FIXED,
   /** As {@link #FIXED}, and the stop moves to the entry once target 1 (the trigger) is reached. */
-  FIXED_BREAK_EVEN;
+  FIXED_BREAK_EVEN,
+  /**
+   * As {@link #FIXED}, without a time limit, and held over the weekend: a multi-day breakout was
+   * tested that way and its stop is far away (ADR-0130).
+   */
+  MULTI_DAY,
+  /**
+   * As {@link #FIXED}, and always closed after {@link #RANGE_TRIAL_LIMIT}, also while time stops
+   * are off (ADR-0116): the sideways trial was tested that way, and it must not hold a market that
+   * another strategy may want (ADR-0146).
+   */
+  RANGE_TRIAL,
+  /** As {@link #RANGE_TRIAL}, closed after {@link #NEWS_LIMIT}: a news trade (ADR-0168). */
+  NEWS_FIRST_MOVE;
 
-  /** Returns {@code true} for the plans of adopted strategies. */
+  /** Longest a sideways trial trade runs. */
+  static final Duration RANGE_TRIAL_LIMIT = Duration.ofHours(24);
+
+  /** Longest a news trade runs. */
+  static final Duration NEWS_LIMIT = Duration.ofHours(2);
+
+  /**
+   * How long a trade may run at most, also while time stops are off (ADR-0116).
+   *
+   * @return the limit, or {@code null} when the plan has none of its own
+   */
+  Duration ownLimit() {
+    return switch (this) {
+      case RANGE_TRIAL -> RANGE_TRIAL_LIMIT;
+      case NEWS_FIRST_MOVE -> NEWS_LIMIT;
+      default -> null;
+    };
+  }
+
+  /** Returns {@code true} when the stop and target stay as placed, apart from break-even. */
   public boolean fixed() {
     return this != STANDARD;
   }

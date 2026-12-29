@@ -34,8 +34,7 @@ class SignalPolicyControllerTest {
             d.minFirstTargetPoints(),
             d.costPoints(),
             d.tp1CostMultiple(),
-            Map.of("BTCUSD", Duration.ofHours(1)),
-            d.openReserveDollars());
+            Map.of("BTCUSD", Duration.ofHours(1)));
     SetupQualitySettings quality =
         new SetupQualitySettings(true, 4, 75, false, new BigDecimal("0.35"));
 

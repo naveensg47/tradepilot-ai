@@ -1,28 +1,25 @@
 package ai.tradepilot.backtest.research.health;
 
-import ai.tradepilot.analysis.setup.Bars;
-import ai.tradepilot.analysis.setup.IndicatorCache;
-import ai.tradepilot.analysis.setup.SetupRules;
 import ai.tradepilot.backtest.research.adopt.AdoptedStrategyRepository;
 import ai.tradepilot.backtest.research.adopt.AdoptionActor;
 import ai.tradepilot.backtest.research.adopt.AdoptionService;
-import ai.tradepilot.backtest.research.engine.ExitPlan;
-import ai.tradepilot.backtest.research.engine.FastSimulator;
 import ai.tradepilot.backtest.research.engine.SimulatedTrade;
 import ai.tradepilot.backtest.research.engine.SliceStats;
-import ai.tradepilot.backtest.research.regime.RegimeLabels;
 import ai.tradepilot.backtest.research.search.CandidateResult;
 import ai.tradepilot.backtest.research.search.PlaybookResult;
 import ai.tradepilot.backtest.research.search.ResearchInputs;
+import ai.tradepilot.backtest.research.search.RobustnessReport;
 import ai.tradepilot.backtest.research.search.SearchBusyException;
 import ai.tradepilot.backtest.research.search.SearchRequest;
-import ai.tradepilot.backtest.research.search.StrategySearch;
+import ai.tradepilot.backtest.research.search.StrategyReplay;
 import ai.tradepilot.backtest.research.search.StrategySearchRun;
 import ai.tradepilot.backtest.research.search.StrategySearchService;
 import ai.tradepilot.backtest.research.search.Verdict;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
+import ai.tradepilot.common.strategy.StrategyNickname;
 import ai.tradepilot.risk.discipline.DisciplineSettings;
+import ai.tradepilot.signal.basis.StrategyName;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -30,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -268,7 +266,8 @@ public class StrategyHealthService {
           null,
           null);
     }
-    Optional<Pick> pick = search.result() == null ? Optional.empty() : best(search, lastAvgR);
+    Optional<Pick> pick =
+        search.result() == null ? Optional.empty() : best(search, lastAvgR, false);
     if (adoption.chosenByTrader(userId, adoptionId)) {
       log.info("Strategy health: {} {} was picked by the trader; only suggesting", symbol, style);
       return new Adaptation(
@@ -280,7 +279,7 @@ public class StrategyHealthService {
                       + ". Adopt it from the search if you want it.")
               .orElse(
                   "You picked this strategy yourself, so it keeps running although it looks "
-                      + status.name().toLowerCase(java.util.Locale.ROOT)
+                      + status.name().toLowerCase(Locale.ROOT)
                       + ". Stop it in the app if you agree."),
           null,
           search.id());
@@ -296,7 +295,7 @@ public class StrategyHealthService {
       }
       String why =
           "Daily health check: the strategy in use was "
-              + status.name().toLowerCase(java.util.Locale.ROOT)
+              + status.name().toLowerCase(Locale.ROOT)
               + " and this one passed every check: "
               + p.summary()
               + ".";
@@ -312,7 +311,24 @@ public class StrategyHealthService {
                   .id();
       log.info("Strategy health: {} {} replaced by {}", symbol, style, p.summary());
       return new Adaptation(
-          HealthAction.REPLACED, "Replaced by " + p.summary() + ".", newId, search.id());
+          HealthAction.REPLACED,
+          "Replaced by "
+              + p.summary()
+              + "."
+              + (adoption.onTrial(newId)
+                  ? " It is on trial first: it practises for some days before it places orders."
+                  : ""),
+          newId,
+          search.id());
+    }
+    if (search.result() != null && best(search, lastAvgR, true).isPresent()) {
+      // Before ADR-0150 the app would have switched to this one. The stricter search must not turn
+      // that switch into a stop, so the strategy in use simply stays.
+      return new Adaptation(
+          HealthAction.NONE,
+          "Kept for now: a strategy that did better lately was found, but that could be luck.",
+          null,
+          search.id());
     }
     if (status == HealthStatus.BROKEN && settings.autoAdapt()) {
       adoption.retire(
@@ -323,8 +339,8 @@ public class StrategyHealthService {
       log.info("Strategy health: {} {} stopped; no strategy passed every check", symbol, style);
       return new Adaptation(
           HealthAction.RETIRED,
-          "Stopped: no strategy passed every check on the newest months, so the AI reads the"
-              + " market on its own again.",
+          "Stopped: no strategy passed every check on the newest months, so this slot is"
+              + " empty now. The AI keeps reading the market as before.",
           null,
           search.id());
     }
@@ -348,11 +364,15 @@ public class StrategyHealthService {
   /**
    * The best strategy or playbook of the search that passed every check and did better than the old
    * one over the last 90 days.
+   *
+   * @param search the focused search
+   * @param lastAvgR result per trade of the strategy in use over the last 90 days
+   * @param luckAllowed also accept one that passed every check but the comparison with luck
    */
-  static Optional<Pick> best(StrategySearchRun search, double lastAvgR) {
+  static Optional<Pick> best(StrategySearchRun search, double lastAvgR, boolean luckAllowed) {
     List<Pick> picks = new ArrayList<>();
     for (CandidateResult c : search.result().candidates()) {
-      if (c.verdict() == Verdict.HELD_UP
+      if (goodEnough(c.verdict(), c.robustness(), luckAllowed)
           && c.recent().trades() >= 3
           && c.recent().avgR() > lastAvgR + MIN_IMPROVEMENT_R) {
         picks.add(
@@ -360,10 +380,10 @@ public class StrategyHealthService {
                 c.id(),
                 null,
                 score(c.unseen().avgR(), c.unseen().trades()),
-                "%s %s on %s candles, stop %s, target %s (%+.2fR a trade on unseen months)"
+                "%s (%s on %s candles, stop %s, target %s; %+.2fR a trade on unseen months)"
                     .formatted(
-                        c.family(),
-                        c.params(),
+                        StrategyNickname.of(c.style(), c.id()),
+                        StrategyName.of(c.family()).name().toLowerCase(Locale.ROOT),
                         c.timeframe(),
                         plain(c.stopPoints()),
                         plain(c.targetPoints()),
@@ -373,7 +393,7 @@ public class StrategyHealthService {
     List<PlaybookResult> playbooks =
         search.result().playbooks() == null ? List.of() : search.result().playbooks();
     for (PlaybookResult p : playbooks) {
-      if (p.verdict() == Verdict.HELD_UP
+      if (goodEnough(p.verdict(), p.robustness(), luckAllowed)
           && p.recent().trades() >= 3
           && p.recent().avgR() > lastAvgR + MIN_IMPROVEMENT_R) {
         picks.add(
@@ -381,11 +401,18 @@ public class StrategyHealthService {
                 null,
                 p.id(),
                 score(p.unseen().avgR(), p.unseen().trades()),
-                "a %s market playbook (%+.2fR a trade on unseen months)"
-                    .formatted(p.timeframe(), p.unseen().avgR())));
+                "%s (playbook on %s candles; %+.2fR a trade on unseen months)"
+                    .formatted(
+                        StrategyNickname.of(p.style(), p.id()), p.timeframe(), p.unseen().avgR())));
       }
     }
     return picks.stream().max(Comparator.comparingDouble(Pick::score));
+  }
+
+  /** Passed every check, or every check but luck when that is allowed (ADR-0150). */
+  private static boolean goodEnough(Verdict verdict, RobustnessReport checks, boolean luckAllowed) {
+    return verdict == Verdict.HELD_UP
+        || (luckAllowed && checks != null && checks.allPassedButLuck());
   }
 
   private static double score(double avgR, int trades) {
@@ -404,48 +431,24 @@ public class StrategyHealthService {
   private Replayed replay(AdoptedStrategy a, DisciplineSettings limits, Instant now) {
     Consumer<String> quiet = line -> log.debug("Strategy health: {}", line);
     int days = settings.days();
-    inputs.ensureHistory(a.symbol(), a.timeframe(), days, quiet);
-    ResearchInputs.Labelled history = inputs.labelled(a.symbol(), a.timeframe(), days, quiet);
-    Bars bars = history.bars();
     double riskPct = limits.riskPct().doubleValue();
     long to = now.getEpochSecond() + 1;
-    if (bars.size() <= StrategySearch.WARM_UP) {
-      SliceStats none = SliceStats.of(List.of(), 0, to, riskPct);
-      return new Replayed(none, none);
-    }
-    IndicatorCache ind = new IndicatorCache(bars);
-    byte[] raw = SetupRules.signals(a.family(), a.params(), ind);
-    byte[] signals =
-        a.isPlaybookPart()
-            ? RegimeLabels.mask(raw, history.labels(), a.regime(), a.withTrendOnly(), (byte) 1)
-            : RegimeLabels.calmOnly(raw, history.labels());
-    ExitPlan exit =
-        new ExitPlan(
-            a.stopPoints().doubleValue(),
-            a.targetPoints().doubleValue(),
-            a.breakEvenAtR().doubleValue(),
-            a.timeStopBars());
-    List<SimulatedTrade> trades =
-        FastSimulator.run(
-            bars,
-            signals,
-            new ExitPlan[] {exit},
-            inputs.costs(a.symbol(), days, quiet),
-            inputs.rules(a.symbol(), limits),
-            StrategySearch.WARM_UP,
-            ind.atr());
+    List<SimulatedTrade> trades = StrategyReplay.trades(inputs, a, limits, days, quiet);
     long from90 = now.minus(days, ChronoUnit.DAYS).getEpochSecond();
     long from30 = now.minus(30, ChronoUnit.DAYS).getEpochSecond();
     return new Replayed(
         SliceStats.of(trades, from30, to, riskPct), SliceStats.of(trades, from90, to, riskPct));
   }
 
-  /** The adopted rules in short. */
+  /**
+   * The strategy's name and rules in short, for example "Copper Bison: breakout on 1h candles, stop
+   * 35, target 40".
+   */
   static String describe(AdoptedStrategy a) {
-    return "%s %s %s, stop %s, target %s%s"
+    return "%s: %s on %s candles, stop %s, target %s%s"
         .formatted(
-            a.family(),
-            a.params(),
+            StrategyNickname.of(a),
+            StrategyName.of(a.family()).name().toLowerCase(Locale.ROOT),
             a.timeframe().code(),
             a.stopPoints().stripTrailingZeros().toPlainString(),
             a.targetPoints().stripTrailingZeros().toPlainString(),

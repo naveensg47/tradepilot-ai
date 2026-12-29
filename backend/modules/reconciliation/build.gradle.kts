@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":modules:execution"))
     implementation(libs.shedlock.spring)
     implementation("org.springframework.boot:spring-boot")
+    implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.springframework:spring-context")
     implementation("org.slf4j:slf4j-api")
     testImplementation(testFixtures(project(":modules:execution")))

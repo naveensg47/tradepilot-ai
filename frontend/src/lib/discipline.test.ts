@@ -6,6 +6,9 @@ import {
   configuredValue,
   configuredValues,
   hasEdits,
+  looseLimits,
+  looseLimitsTitle,
+  looseness,
   settingsVersion,
   formatClock,
   goodDayLine,
@@ -125,7 +128,7 @@ describe('goodDayLine', () => {
   it('says what changed once the day is protected', () => {
     const line = goodDayLine({ ...base, protectedNow: true, riskPct: 1.5 }, usd)
     expect(line?.protectedNow).toBe(true)
-    expect(line?.text).toMatch(/risk half \(1\.5% each\) until midnight/)
+    expect(line?.text).toMatch(/use a smaller size \(up to 1\.5% risk each\) until midnight/)
   })
 
   it('is hidden when off or on an older server', () => {
@@ -166,7 +169,9 @@ describe('recoveryLine (ADR-0110)', () => {
     )
     expect(line?.recovering).toBe(true)
     expect(line?.text).toContain('7.69% below its best ($10400.00)')
-    expect(line?.text).toContain('risk half (1.5% each) until it is back to $10000.00')
+    expect(line?.text).toContain(
+      'use a smaller size (up to 1.5% risk each) until it is back to $10000.00',
+    )
   })
 })
 
@@ -182,5 +187,59 @@ describe('form start and changes elsewhere (U10)', () => {
     expect(hasEdits({ a: '3.0' }, { a: '3' })).toBe(false)
     expect(hasEdits({ a: '2' }, { a: '3' })).toBe(true)
     expect(hasEdits({ a: '' }, { a: '3' })).toBe(true)
+  })
+})
+
+describe('looseness (ADR-0163)', () => {
+  /** A limit with its standard; lower is stricter unless said otherwise. */
+  const row = (
+    value: string,
+    standard: string,
+    over: Partial<DisciplineSettingRow> = {},
+  ): DisciplineSettingRow => ({
+    key: 'dailyLossPct',
+    label: 'Daily loss limit',
+    value,
+    min: '0',
+    max: '50',
+    stricter: 'LOWER',
+    pendingValue: null,
+    pendingAppliesAt: null,
+    standard,
+    ...over,
+  })
+
+  it('compares a limit with the standard in its own direction', () => {
+    expect(looseness(row('3', '3'))).toBeNull()
+    expect(looseness(row('2', '3'))).toBeNull()
+    expect(looseness(row('6', '3'))).toBe('a-little')
+    expect(looseness(row('50', '3'))).toBe('much')
+    expect(looseness(row('50', '60', { stricter: 'HIGHER' }))).toBe('a-little')
+    expect(looseness(row('15', '60', { stricter: 'HIGHER' }))).toBe('much')
+    expect(looseness(row('90', '60', { stricter: 'HIGHER' }))).toBeNull()
+  })
+
+  it('counts a rule that is switched off as much looser', () => {
+    expect(looseness(row('0', '5', { offAtZero: true }))).toBe('much')
+    expect(looseness(row('0', '30', { stricter: 'HIGHER' }))).toBe('much')
+    expect(looseness(row('0', '3'))).toBeNull()
+  })
+
+  it('judges a typed value, and says nothing it cannot know', () => {
+    expect(looseness(row('3', '3'), '20')).toBe('much')
+    expect(looseness(row('3', '3'), '')).toBeNull()
+    expect(looseness(row('3', '3'), 'abc')).toBeNull()
+    // an older server sends no standard; "after a good day" has 0, which has no "times looser"
+    expect(looseness({ ...row('50', '3'), standard: undefined })).toBeNull()
+    expect(looseness(row('1', '0'))).toBeNull()
+  })
+
+  it('counts only the much looser limits in force', () => {
+    const rows = [row('50', '3'), row('4', '3'), row('3', '3')]
+    expect(looseLimits(rows)).toHaveLength(1)
+    expect(looseLimits(undefined)).toEqual([])
+    expect(looseLimitsTitle(0)).toBeNull()
+    expect(looseLimitsTitle(1)).toBe('1 limit is much looser than standard')
+    expect(looseLimitsTitle(4)).toBe('4 limits are much looser than standard')
   })
 })

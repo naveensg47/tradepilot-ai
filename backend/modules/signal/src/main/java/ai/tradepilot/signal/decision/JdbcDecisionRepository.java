@@ -3,6 +3,7 @@ package ai.tradepilot.signal.decision;
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
 import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
 import ai.tradepilot.common.domain.DerivativesStats;
@@ -143,7 +144,26 @@ public class JdbcDecisionRepository implements DecisionRepository {
   @Override
   public List<Decision> findRecent(
       String symbol, DecisionOutcome outcome, TimeRange range, int limit) {
-    List<String> where = new ArrayList<>();
+    return find(symbol, outcome, range, limit, new ArrayList<>());
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<Decision> findRecentReads(
+      String symbol, DecisionOutcome outcome, TimeRange range, int limit) {
+    // IS DISTINCT FROM also keeps signals, whose skip reason is null.
+    return find(
+        symbol,
+        outcome,
+        range,
+        limit,
+        new ArrayList<>(
+            List.of("r.skip_reason IS DISTINCT FROM '" + SkipReason.MARKET_CLOSED.name() + "'")));
+  }
+
+  /** The newest decisions that match the filters and the given SQL conditions. */
+  private List<Decision> find(
+      String symbol, DecisionOutcome outcome, TimeRange range, int limit, List<String> where) {
     var params = new MapSqlParameterSource("limit", limit);
     if (symbol != null) {
       where.add("r.symbol = :symbol");
@@ -406,6 +426,30 @@ public class JdbcDecisionRepository implements DecisionRepository {
             new MapSqlParameterSource("id", decisionId),
             (rs, n) -> rs.getString("news"));
     return rows.stream().findFirst().map(text -> fromJson(text, MarketNews.class));
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void attachFacts(long decisionId, SetupRequest facts) {
+    try {
+      jdbc.update(
+          "INSERT INTO ai_read_facts (analysis_run_id, facts) VALUES (:id, CAST(:facts AS JSONB))",
+          new MapSqlParameterSource("id", decisionId).addValue("facts", toJson(facts)));
+    } catch (RuntimeException e) {
+      log.warn("The facts of decision {} were not kept for later tests", decisionId, e);
+    }
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<SetupRequest> findFacts(long decisionId) {
+    return jdbc
+        .query(
+            "SELECT facts::text AS facts FROM ai_read_facts WHERE analysis_run_id = :id",
+            new MapSqlParameterSource("id", decisionId),
+            (rs, n) -> fromJson(rs.getString("facts"), SetupRequest.class))
+        .stream()
+        .findFirst();
   }
 
   /** Reads a nullable TIMESTAMPTZ column as an instant. */

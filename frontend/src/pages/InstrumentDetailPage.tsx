@@ -8,7 +8,7 @@ import { useNow } from '../hooks/useNow'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { fetchTrade, fetchTrades } from '../api/autopilotApi'
+import { fetchTrade } from '../api/autopilotApi'
 import { fetchDecision, fetchDecisions, fetchReadyTrades } from '../api/insightsApi'
 import { ApiError } from '../api/http'
 import { fetchCandleSource, fetchMarketContext, fetchMarketNews } from '../api/marketApi'
@@ -56,14 +56,13 @@ import { keyLevelLines, readyTradeLines } from '../lib/chartLevels'
 import { instrumentName } from '../lib/instruments'
 import { framesLine } from '../lib/bigPicture'
 import { LiveTradesStrip } from '../components/LiveTradesStrip'
-import { liveTradeNotes, liveTradesLevels, liveTradesOn, liveTradeZone } from '../lib/liveTrade'
+import { LIVE_TRADES_POLL_MS, useLiveTrades } from '../hooks/useLiveTrades'
+import { liveTradeName, liveTradeNotes, liveTradesLevels, liveTradeZone } from '../lib/liveTrade'
 
 /** How many candles before the analysed one the green and red plan boxes start. */
 const ZONE_LEAD_CANDLES = 12
 /** Decisions are made once per candle close, so polling every minute is fresh enough until SSE. */
 const DECISION_POLL_MS = 60_000
-/** The trade manager moves stops within seconds, so an open trade is refreshed this often. */
-const LIVE_TRADE_POLL_MS = 5_000
 /** The AI rereads the market every few minutes and may replace its waiting trades. */
 const READY_TRADES_POLL_MS = 30_000
 /** Candles loaded for the chart: about five days of 15m, so scrolling back has history. */
@@ -148,29 +147,20 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
     refetchInterval: DECISION_POLL_MS,
   })
 
-  const trades = useQuery({
-    queryKey: ['autopilot', 'trades', 'live'],
-    queryFn: () => fetchTrades(20),
-    refetchInterval: LIVE_TRADE_POLL_MS,
-  })
-  const tradeClock = useNow(1000)
-  const staleTrade =
-    trades.isError ||
-    (trades.isSuccess &&
-      (tradeClock - trades.dataUpdatedAt > 2 * LIVE_TRADE_POLL_MS ||
-        trades.dataUpdatedAt > tradeClock + 1000))
   // Every waiting or open trade is drawn (a scalp and a swing can run together, ADR-0114); the
-  // newest one gets the shaded boxes and the step notes.
-  const liveTrades = useMemo(
-    () => (staleTrade ? [] : liveTradesOn(trades.data ?? [], symbol)),
-    [trades.data, symbol, staleTrade],
-  )
-  const liveTrade = liveTrades[0]
+  // main one gets the shaded boxes and the step notes.
+  const {
+    trades: liveTrades,
+    results: liveResults,
+    main: liveTrade,
+    unavailable: staleTrade,
+    now: tradeClock,
+  } = useLiveTrades(symbol)
   const liveTradeSteps = useQuery({
     queryKey: ['autopilot', 'trade', liveTrade?.id],
     queryFn: () => fetchTrade(liveTrade!.id),
     enabled: liveTrade !== undefined,
-    refetchInterval: LIVE_TRADE_POLL_MS,
+    refetchInterval: LIVE_TRADES_POLL_MS,
   })
 
   const list = useMemo(() => decisions.data ?? [], [decisions.data])
@@ -202,7 +192,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
   const recentSteps =
     !liveTradeSteps.isError &&
     liveTradeSteps.data?.trade?.id === liveTrade?.id &&
-    tradeClock - liveTradeSteps.dataUpdatedAt <= 2 * LIVE_TRADE_POLL_MS &&
+    tradeClock - liveTradeSteps.dataUpdatedAt <= 2 * LIVE_TRADES_POLL_MS &&
     liveTradeSteps.dataUpdatedAt <= tradeClock + 1000
       ? liveTradeSteps.data?.events
       : undefined
@@ -368,7 +358,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
           Position update unavailable · trade overlays hidden. Verify on Delta.
         </p>
       )}
-      <LiveTradesStrip trades={liveTrades} tickSize={tickSize} now={tradeClock} />
+      <LiveTradesStrip results={liveResults} tickSize={tickSize} now={tradeClock} />
 
       <div className={'chart-layout ' + (expanded ? 'full-chart' : '')}>
         <section className="min-w-0 overflow-hidden surface">
@@ -428,6 +418,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
           {liveTrade && (
             <ExecutionStrip
               trade={liveTrade}
+              name={liveTrades.length > 1 ? liveTradeName(liveTrade, true) : undefined}
               tick={tickSize}
               last={positionQuote(live, symbol, tradeClock, liveTrade.openedAt)}
             />
@@ -450,6 +441,7 @@ function MarketWorkspace({ symbol }: { symbol: string }) {
               levels={levels}
               zone={zone}
               plan={aiPlan}
+              trades={liveResults}
               title={`${instrumentName(symbol) ?? symbol} · ${timeframe === '1d' ? '1D' : timeframe}`}
               resetKey={`${symbol}:${timeframe}`}
               onPickPrice={picking ? (price) => pickLevel.mutate(price) : undefined}

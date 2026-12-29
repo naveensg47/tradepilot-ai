@@ -1,6 +1,6 @@
 # ADR-0045: A stronger AI model only at key moments (news and breakouts)
 
-**Status:** Accepted (2026-12-11; extends ADR-0025 cost guard and ADR-0037/0039 reads)
+**Status:** Accepted (2026-12-11; share now 20% of $10 and cached, ADR-0128; extends ADR-0025 cost guard and ADR-0037/0039 reads)
 
 ## Context
 Every read uses `claude-opus-5-5` at medium effort ($4 / $20 per million tokens, about 4 cents a

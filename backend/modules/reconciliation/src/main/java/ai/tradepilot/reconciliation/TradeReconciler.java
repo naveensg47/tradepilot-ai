@@ -7,20 +7,25 @@ import ai.tradepilot.common.exchange.ExchangeGateway;
 import ai.tradepilot.execution.autopilot.LivePriceBook;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingProperties;
+import ai.tradepilot.execution.manager.StopRestorer;
 import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
+import ai.tradepilot.execution.manager.TradeManager;
+import ai.tradepilot.execution.trade.ExchangeRecheck;
 import ai.tradepilot.execution.trade.ExitReason;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeEventType;
 import ai.tradepilot.execution.trade.TradeLock;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.risk.discipline.ExchangeSyncStatus;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -47,14 +52,15 @@ import org.springframework.stereotype.Component;
  *       cancelled (expired); a position that went flat closes the trade with its exit price, fees
  *       and profit, read from the order history;
  *   <li>compares the exchange with the trades: a position the app did not open, a size that
- *       differs, or an open trade without its stop-loss order pauses new trades until it clears.
+ *       differs, or an open trade without its stop-loss order pauses new trades until it clears. A
+ *       missing stop is put back by the {@link StopRestorer} (ADR-0155).
  * </ol>
  *
  * <p>If the exchange cannot be read three times in a row, new trades pause too: the autopilot does
  * not add risk while it cannot see its positions.
  */
 @Component
-public class TradeReconciler {
+public class TradeReconciler implements ExchangeRecheck {
 
   private static final Logger log = LoggerFactory.getLogger(TradeReconciler.class);
 
@@ -73,6 +79,7 @@ public class TradeReconciler {
   private final Clock clock;
   private final TradeManagementRepository plans;
   private final TradeLock lock;
+  private final StopRestorer stops;
   private int failedReads;
 
   /**
@@ -85,6 +92,7 @@ public class TradeReconciler {
    * @param clock time source
    * @param plans the trade manager's state (open size after a partial exit, why it closed)
    * @param lock lock shared with the trade manager
+   * @param stops puts a missing stop-loss back (ADR-0155)
    */
   public TradeReconciler(
       ExchangeGateway exchange,
@@ -95,7 +103,8 @@ public class TradeReconciler {
       TradingProperties properties,
       Clock clock,
       TradeManagementRepository plans,
-      TradeLock lock) {
+      TradeLock lock,
+      StopRestorer stops) {
     this.exchange = exchange;
     this.trades = trades;
     this.accounts = accounts;
@@ -105,6 +114,7 @@ public class TradeReconciler {
     this.clock = clock;
     this.plans = plans;
     this.lock = lock;
+    this.stops = stops;
   }
 
   /** Scheduled entry point; never throws, so the schedule keeps running. */
@@ -121,6 +131,7 @@ public class TradeReconciler {
   }
 
   /** One reconciliation pass, under the lock shared with the trade manager. */
+  @Override
   public synchronized void reconcile() {
     status.invalidate();
     lock.run(this::pass);
@@ -176,6 +187,9 @@ public class TradeReconciler {
       }
     }
     List<ManagedTrade> after = trades.findLive();
+    if (properties.requireExchangeStop()) {
+      openOrders = stops.keep(exchangeAccount.orElse(null), after, positions, openOrders);
+    }
     for (UUID user : users) {
       report(
           user,
@@ -358,8 +372,8 @@ public class TradeReconciler {
   /**
    * Closes a trade whose position went flat, from the order history: the exit fills (opposite side,
    * after the trade was created), their average price, the fees of entry and exit, and the reason.
-   * Only one trade per instrument can be open (a discipline rule), so every exit fill belongs to
-   * it.
+   * Only one trade per instrument can be open (a discipline rule), so every exit fill since its
+   * entry belongs to it.
    */
   private void close(ManagedTrade trade) {
     Instant now = clock.instant();
@@ -367,6 +381,7 @@ public class TradeReconciler {
         exchange.getOrderHistory(trade.symbol(), trade.createdAt().minus(HISTORY_SLACK));
     BigDecimal fees = BigDecimal.ZERO;
     List<ExchangeOrder> exits = new ArrayList<>();
+    Instant entered = entryPlacedAt(trade, history);
     for (ExchangeOrder o : distinct(history).reversed()) {
       if (o.symbol() != null && !o.symbol().equals(trade.symbol())) {
         continue; // The query is per instrument; this guards against a wider answer.
@@ -375,10 +390,15 @@ public class TradeReconciler {
         fees = fees.add(nz(o.commission()));
       } else if (o.side() == trade.direction().exitSide()
           && o.filledSize() > 0
-          && o.averageFillPrice() != null) {
+          && o.averageFillPrice() != null
+          && !ofEarlierTrade(o, trade, entered)) {
         exits.add(o);
       }
     }
+    // The bracket's stop and target are as old as the entry, so by age they come before the parts
+    // taken at target 1 and 2. The parts always came first: count them first, so each exit gets
+    // its own contracts and the last one, which gives the reason, is the one that closed the trade.
+    exits.sort(Comparator.comparing(o -> !TradeManager.isPartialExit(o.clientOrderId())));
     long remaining = trade.filledContracts();
     BigDecimal notional = BigDecimal.ZERO;
     long exited = 0;
@@ -426,7 +446,7 @@ public class TradeReconciler {
           trade.id(),
           exitPrice);
     }
-    reason = managedReason(trade, reason);
+    reason = managedReason(plans.find(trade.id()), reason);
     BigDecimal value =
         trade.contractValue() != null
             ? trade.contractValue()
@@ -455,11 +475,49 @@ public class TradeReconciler {
   }
 
   /**
+   * When Delta received the trade's entry order, by Delta's own clock.
+   *
+   * @param trade the trade
+   * @param history orders as Delta returned them
+   * @return the entry order's creation time, or {@code null} when it is not on the page
+   */
+  private static Instant entryPlacedAt(ManagedTrade trade, List<ExchangeOrder> history) {
+    return history.stream()
+        .filter(o -> Objects.equals(o.exchangeOrderId(), trade.exchangeOrderId()))
+        .map(ExchangeOrder::createdAt)
+        .filter(Objects::nonNull)
+        .findFirst()
+        .orElse(null);
+  }
+
+  /**
+   * Whether an exit closed the trade before this one. The history starts a minute early because the
+   * two clocks differ, so when a market is taken again within that minute, the last trade's exit is
+   * on the page too. Counted here, it would give this trade the other one's price, fees and reason.
+   *
+   * @param exit a filled order on the closing side
+   * @param trade the trade being closed
+   * @param entered when Delta received the trade's entry, or {@code null} when unknown
+   * @return {@code true} when the order cannot belong to this trade
+   */
+  private static boolean ofEarlierTrade(ExchangeOrder exit, ManagedTrade trade, Instant entered) {
+    if (entered != null && exit.createdAt() != null && exit.createdAt().isBefore(entered)) {
+      return true;
+    }
+    return TradeManager.tradeOf(exit.clientOrderId())
+        .filter(id -> !id.equals(trade.id()))
+        .isPresent();
+  }
+
+  /**
    * Refines the reason with the trade manager's state: a close it sent carries its own reason, and
    * a stop-loss fill after it moved the stop was a break-even or trailing stop.
+   *
+   * @param m the trade manager's state of the trade, if it has one
+   * @param fromFills the reason the exit order itself gives
+   * @return the reason to record
    */
-  private ExitReason managedReason(ManagedTrade trade, ExitReason fromFills) {
-    Optional<TradeManagement> m = plans.find(trade.id());
+  static ExitReason managedReason(Optional<TradeManagement> m, ExitReason fromFills) {
     if (m.isEmpty()) {
       return fromFills;
     }
@@ -477,7 +535,7 @@ public class TradeReconciler {
   }
 
   /** Works out what an exit order was. */
-  private static ExitReason reasonOf(ExchangeOrder o) {
+  static ExitReason reasonOf(ExchangeOrder o) {
     if (o.stopKind() == StopKind.STOP_LOSS) {
       return ExitReason.STOP_LOSS;
     }
@@ -530,7 +588,8 @@ public class TradeReconciler {
           && openOrders.stream().noneMatch(o -> o.symbol().equals(t.symbol()) && o.isStopLoss())) {
         // R05: contracts already held from a partly filled entry need the same stop as an open
         // trade, even while the rest of the entry still waits.
-        return "Your partly filled %s entry has no stop-loss on Delta.".formatted(t.symbol());
+        return "Your partly filled %s entry has %s."
+            .formatted(t.symbol(), ExchangeSyncStatus.NO_STOP);
       }
       if (!t.userId().equals(user) || t.status() != TradeStatus.OPEN) {
         continue;
@@ -549,7 +608,8 @@ public class TradeReconciler {
       boolean stopped =
           openOrders.stream().anyMatch(o -> o.symbol().equals(t.symbol()) && o.isStopLoss());
       if (properties.requireExchangeStop() && !stopped) {
-        return "Your %s trade has no stop-loss on Delta.".formatted(t.symbol());
+        return "Your %s trade has %s.%s"
+            .formatted(t.symbol(), ExchangeSyncStatus.NO_STOP, stops.trouble(t.id()));
       }
     }
     return null;
@@ -579,7 +639,7 @@ public class TradeReconciler {
   }
 
   /** Formats an amount as dollars with a sign, for example {@code -$12.34}. */
-  private static String money(BigDecimal amount) {
+  static String money(BigDecimal amount) {
     BigDecimal v = amount.setScale(2, RoundingMode.HALF_UP);
     return (v.signum() < 0 ? "-$" : "$") + v.abs().toPlainString();
   }

@@ -1,3 +1,4 @@
+import type { Venue } from './venueApi'
 import type { TradingStyle } from './signalsTypes'
 
 /** Trading styles, shared with the autopilot's style picker (ADR-0029). */
@@ -79,6 +80,7 @@ export type CheckCode =
   | 'NOT_A_LUCKY_SETTING'
   | 'SURVIVES_HIGHER_COSTS'
   | 'CONFIDENT_EDGE'
+  | 'BEATS_LUCK'
 
 /** One check with its plain sentence. */
 export interface RobustnessCheck {
@@ -100,6 +102,11 @@ export interface RobustnessReport {
   worstLikelyDrawdownR: number
   /** Mean cost per unseen trade (fees, spread, slippage, funding), R. */
   avgCostR: number
+  /**
+   * How often the best of all tries would look this good by luck alone, 0-100 (ADR-0150); null with
+   * too few trades, missing in older searches.
+   */
+  luckPct?: number | null
   checks: RobustnessCheck[]
 }
 
@@ -172,6 +179,8 @@ export interface StrategySearch {
   request: SearchRequest
   progress: string | null
   result: SearchResult | null
+  /** Each strategy's and playbook's own name by id (ADR-0139). */
+  names?: Record<string, string>
   error: string | null
   startedAt: string
   finishedAt: string | null
@@ -180,6 +189,8 @@ export interface StrategySearch {
 /** A strategy in use for one instrument and style. */
 export interface AdoptedStrategy {
   id: number
+  /** Its own name, for example "Copper Falcon"; a playbook's parts share one (ADR-0139). */
+  name?: string | null
   symbol: string
   style: TradingStyle
   family: SetupFamily
@@ -196,6 +207,64 @@ export interface AdoptedStrategy {
   withTrendOnly: boolean
   /** The playbook it is part of; null for a single strategy. */
   playbookId: string | null
+}
+
+/** Practice trades of a strategy on trial, after costs; for a playbook, all its parts together. */
+export interface Practice {
+  open: number
+  closed: number
+  wins: number
+  /** Finished trades only, in R (the amount risked on one trade). */
+  totalR: number
+}
+
+/** How the trial of a new strategy is going: it practises before it places orders (ADR-0148). */
+export interface StrategyTrial {
+  /** From 1 to {@link days}. */
+  day: number
+  days: number
+  /** When it may start trading at the earliest. */
+  endsAt: string
+  practice: Practice
+  /** The days are over, but practice lost too much, so it keeps practising. */
+  extended: boolean
+}
+
+/** What a strategy in use did live: its newest check and its real trades (ADR-0136). */
+export interface StrategyLive {
+  adoptedStrategyId: number
+  symbol: string
+  style: TradingStyle
+  /** Null before the first check since the app started. */
+  checkedAt: string | null
+  note: string | null
+  /** The Delta account the trades below were on: the one in use. Missing from an older server. */
+  venue?: Venue
+  /** Trades entering or running now. */
+  open: number
+  closed: number
+  wins: number
+  /** Dollars after fees, finished trades only. */
+  pnl: number
+  /** Null or missing when it is not on trial. */
+  trial?: StrategyTrial | null
+}
+
+/** Who found a trade: the AI itself, a strategy the trader adopted, or a fixed rule of the app. */
+export type RecordSource = 'AI' | 'ADOPTED' | 'FIXED_RULE'
+
+/** What one strategy's own closed trades came to on one market and trade type (ADR-0139). */
+export interface StrategyRecord {
+  name: string
+  source: RecordSource
+  symbol: string
+  /** Null for old trades whose type cannot be told. */
+  style: TradingStyle | null
+  /** Closed trades. */
+  trades: number
+  wins: number
+  /** Dollars after fees. */
+  pnl: number
 }
 
 /** How an adopted strategy is doing on the newest months (ADR-0067). */

@@ -31,3 +31,15 @@ it.
 1. In `ChartSync.followersOf`, drop the check for the leader. Which test fails, and why?
 2. Add a third followed instrument on the backend and open the page.
 3. Move `InstrumentDetailPage` to `useChartOverlays`. What does the hook still miss?
+
+## Running trades on every chart (ADR-0159)
+
+- **A limit is not a filter.** "The newest 20 trades, then keep the running ones" works until 20 newer
+  rows exist. Ask the server for what you mean (`fetchRunningTrades`), then no row count matters.
+- **One hook, three pages.** `hooks/useLiveTrades.ts` holds the query, the "too old to show" rule and
+  the result now. Pages that copy such rules drift apart; the Markets page had none of them.
+- **Fast and slow data apart.** Lines are drawn by the chart library and change when a trade changes
+  (`useMemo` keeps the list the same between refreshes). The result changes with every price, so
+  React draws it as HTML on top.
+- **Try it:** in `components/offViewLevels.ts`, drag the chart up and down and watch a line's name
+  appear at the bottom left when the line leaves the view.

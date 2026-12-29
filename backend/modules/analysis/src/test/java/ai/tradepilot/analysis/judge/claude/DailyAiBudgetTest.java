@@ -65,6 +65,37 @@ class DailyAiBudgetTest {
   }
 
   @Test
+  void testsOnPastMarketsCountInTheCapButNotInTheCostOfARead() {
+    AtomicReference<BigDecimal> tests = new AtomicReference<>(BigDecimal.ZERO);
+    AiSpendHistory history =
+        new AiSpendHistory() {
+          @Override
+          public AiUsage usedSince(Instant since) {
+            return AiUsage.NONE;
+          }
+
+          @Override
+          public BigDecimal pastTestDollarsSince(Instant since) {
+            if (tests.get() == null) {
+              throw new IllegalStateException("store down");
+            }
+            return tests.get();
+          }
+        };
+    DailyAiBudget budget = budget("5", 300, history);
+    BigDecimal readCost = budget.status().readCost();
+    assertThat(budget.tryReserve()).isEmpty();
+
+    tests.set(new BigDecimal("4.99"));
+    assertThat(budget.status().spentDollars()).isEqualByComparingTo("4.99");
+    assertThat(budget.status().readCost()).isEqualByComparingTo(readCost);
+    assertThat(budget.tryReserve()).isPresent();
+
+    tests.set(null); // the last known amount is kept
+    assertThat(budget.status().spentDollars()).isEqualByComparingTo("4.99");
+  }
+
+  @Test
   void aNewUtcDayStartsAgainAndFailedCallsCostNothing() {
     DailyAiBudget budget = budget("0.05", 300, since -> AiUsage.NONE);
     assertThat(budget.tryReserve()).isEmpty();
@@ -127,6 +158,20 @@ class DailyAiBudgetTest {
     assertThat(budget.status().spentDollars()).isEqualByComparingTo("2.20");
     assertThat(budget.tryReserveStrong()).isFalse();
     assertThat(budget.tryReserve()).isEmpty();
+  }
+
+  @Test
+  void theExpectedReadCostIgnoresTheStrongerModelAndOneDearFirstCall() {
+    DailyAiBudget budget = strongBudget(since -> AiUsage.NONE);
+    BigDecimal before = budget.status().readCost();
+    assertThat(budget.tryReserveStrong()).isTrue();
+    budget.settle(new AiCallInfo("claude-fable-5-2", 14_000, 3_000, 9000), true);
+    assertThat(budget.status().readCost()).isEqualByComparingTo(before);
+
+    // One usual call at $0.12 (it wrote the cache) moves the estimate by an eleventh of the gap.
+    assertThat(budget.tryReserve()).isEmpty();
+    budget.settle(new AiCallInfo("claude-opus-5-5", 25_000, 1_000, 9000));
+    assertThat(budget.status().readCost()).isLessThan(before.add(new BigDecimal("0.01")));
   }
 
   private DailyAiBudget strongBudget(AiSpendHistory history) {

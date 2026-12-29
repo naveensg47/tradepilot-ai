@@ -4,6 +4,7 @@ import ai.tradepilot.analysis.judge.ReadyTrade;
 import ai.tradepilot.signal.ailed.AiLedSettings;
 import ai.tradepilot.signal.ailed.ArmedTrade;
 import ai.tradepilot.signal.ailed.ShadowEntryWindow;
+import ai.tradepilot.signal.basis.StrategyBasis;
 import ai.tradepilot.signal.style.StyleProfile;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -28,6 +29,7 @@ import java.time.Instant;
  * @param context plain-language plan context
  * @param shadowWindow when the entry may come, estimated
  * @param tradeType SCALP, INTRADAY or SWING as the AI planned it (ADR-0114); null on older ideas
+ * @param strategy the strategy the plan is based on and why (ADR-0129)
  */
 public record ReadyTradeView(
     long id,
@@ -46,7 +48,8 @@ public record ReadyTradeView(
     long sourceDecisionId,
     PlanContext context,
     ShadowEntryWindow shadowWindow,
-    String tradeType) {
+    String tradeType,
+    StrategyBasis strategy) {
 
   /**
    * Builds the view.
@@ -73,7 +76,8 @@ public record ReadyTradeView(
         t.sourceDecisionId(),
         contextFor(t, settings),
         ShadowEntryWindow.estimate(t, settings, profile),
-        r.style() == null ? null : r.style().name());
+        r.style() == null ? null : r.style().name(),
+        StrategyBasis.of(r.setupType(), StrategyBasis.Origin.AI_PLAN, r.reason()));
   }
 
   /** Price points at the planned trigger. Estimates never authorize a trade. */

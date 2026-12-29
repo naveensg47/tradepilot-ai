@@ -1,8 +1,10 @@
+import { PageTabs } from '../components/PageTabs'
+import { CHARTS_TABS } from '../lib/areas'
 import { useState } from 'react'
 import { ChartPane } from '../components/ChartPane'
 import { LayerChip } from '../components/LayerChip'
 import { TimeframeTabs } from '../components/TimeframeTabs'
-import { DeskLink, WorkspaceTitle } from '../components/Workspace'
+import { WorkspaceTitle } from '../components/Workspace'
 import type { ChartLayers } from '../hooks/useChartOverlays'
 import { useChartTimeframe } from '../hooks/useChartTimeframe'
 import { useInstruments } from '../hooks/useInstruments'
@@ -33,9 +35,8 @@ export function SideBySidePage() {
 
   return (
     <div className="space-y-4">
-      <WorkspaceTitle area="Prices and charts" title="Side by side">
-        <DeskLink to="/markets">Markets</DeskLink>
-      </WorkspaceTitle>
+      <WorkspaceTitle area="Prices and charts" title="Side by side" />
+      <PageTabs label="Charts" tabs={CHARTS_TABS} />
       <div className="flex flex-wrap items-center justify-between gap-3 surface px-3 py-2">
         <TimeframeTabs value={timeframe} onChange={setTimeframe} />
         <div

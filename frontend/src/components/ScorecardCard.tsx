@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { fetchScorecard } from '../api/insightsApi'
 import type { Prediction, ScoreLine } from '../api/insightsTypes'
 import { useNow } from '../hooks/useNow'
@@ -28,11 +29,11 @@ const PERIODS = ['today', 'yesterday', '7d', '30d'] as const
 const SHOWN = 8
 
 /**
- * "Calls and results" (ADR-0036, laid out for scanning in ADR-0040): every prediction the autopilot
- * made in the period and what the market then did. Big numbers first (win rate, net points, calls,
+ * "The AI's ideas on paper" (ADR-0036, laid out for scanning in ADR-0040): every prediction the autopilot
+ * made in the period and what the market then did. Big numbers first (ideas right, net points, calls,
  * targets hit), then one row per market, then each call with a green Buy or red Sell, its levels,
  * its result and the points it kept. It scores the predictions themselves, filled on the exchange
- * or not, before fees.
+ * or not, before fees, so it never says "win rate": that is kept for placed trades (ADR-0164).
  */
 export function ScorecardCard() {
   const dates = useDateFilter('calls', '7d')
@@ -49,8 +50,8 @@ export function ScorecardCard() {
     <section aria-label="Your calls" className="surface space-y-5 p-5">
       <SectionHeader
         icon="target"
-        title="Calls and results"
-        subtitle="Every buy or sell call the AI made and how it ended"
+        title="The AI's ideas on paper"
+        subtitle="Every buy or sell call and how it would have ended, traded or not"
       >
         <DateFilterBar label="Period" state={dates} presets={PERIODS} />
       </SectionHeader>
@@ -86,7 +87,11 @@ export function ScorecardCard() {
             </button>
           )}
           <p className="text-xs text-slate-500">
-            Measured on live prices for every call, filled on the exchange or not; before fees.
+            Measured on live prices for every call, before fees. What your placed trades made is on{' '}
+            <Link to="/positions" className="text-sky-300 hover:underline">
+              Trades
+            </Link>
+            .
           </p>
           {data.assumptions && data.assumptions.length > 0 && (
             <details className="text-xs text-slate-500">
@@ -111,9 +116,9 @@ export function ScorecardCard() {
 function Tiles({ line }: { line: ScoreLine }) {
   const tiles = [
     {
-      label: 'Win rate',
+      label: 'Ideas right',
       value: winRateText(line),
-      hint: `${line.wins} won · ${line.losses} lost`,
+      hint: `${line.wins} right · ${line.losses} wrong`,
       tone: '',
     },
     {
@@ -157,9 +162,9 @@ function MarketTable({ lines }: { lines: readonly ScoreLine[] }) {
           <tr>
             <th className="py-1 font-normal">Market</th>
             <th className="py-1 text-right font-normal">Calls</th>
-            <th className="py-1 text-right font-normal">Won</th>
-            <th className="py-1 text-right font-normal">Lost</th>
-            <th className="py-1 text-right font-normal">Win rate</th>
+            <th className="py-1 text-right font-normal">Right</th>
+            <th className="py-1 text-right font-normal">Wrong</th>
+            <th className="py-1 text-right font-normal">Share right</th>
             <th className="py-1 text-right font-normal">Net</th>
             <th className="py-1 text-right font-normal">TP1 / TP2 / TP3</th>
           </tr>

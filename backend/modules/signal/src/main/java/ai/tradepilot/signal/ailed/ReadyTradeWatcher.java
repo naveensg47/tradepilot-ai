@@ -40,7 +40,7 @@ public class ReadyTradeWatcher {
     }
     double price = event.price().doubleValue();
     for (ArmedTrade fired : book.onPrice(event.symbol(), price)) {
-      firer.fireAsync(fired, price);
+      firer.fireWithSecondLookAsync(fired, price);
     }
   }
 }

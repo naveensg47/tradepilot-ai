@@ -1,10 +1,11 @@
 package ai.tradepilot.common.exchange;
 
 import ai.tradepilot.common.domain.Candle;
-import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.Instrument;
+import ai.tradepilot.common.domain.OrderFill;
 import ai.tradepilot.common.domain.OrderRequest;
+import ai.tradepilot.common.domain.OrderSide;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.Ticker;
 import ai.tradepilot.common.domain.Timeframe;
@@ -21,6 +22,9 @@ import java.util.Optional;
  * signal failures with {@link ExchangeException} subtypes.
  */
 public interface ExchangeGateway {
+
+  /** Error code of a history read that would have returned only a part. */
+  String TOO_MANY_ROWS = "too_many_rows";
 
   /** Returns a short identifier of the venue, for example {@code delta-india}. */
   String exchangeId();
@@ -41,14 +45,6 @@ public interface ExchangeGateway {
    * @return the latest ticker
    */
   Ticker getTicker(String symbol);
-
-  /**
-   * Fetches funding rate and open interest for one perpetual contract (Phase 2a market context).
-   *
-   * @param symbol instrument symbol
-   * @return the latest derivatives statistics; fields the exchange does not report are null
-   */
-  DerivativesStats getDerivativesStats(String symbol);
 
   /**
    * Fetches historical candles whose open time lies in {@code [from, to)}, oldest first.
@@ -93,6 +89,21 @@ public interface ExchangeGateway {
   ExchangeOrder editStopPrice(String symbol, long exchangeOrderId, BigDecimal stopPrice);
 
   /**
+   * Places a stop-loss order on its own, for an open position whose stop is missing (ADR-0155). It
+   * closes at market when the trigger price is reached and can only reduce the position, so it
+   * never opens one. Like {@link #placeOrder}, not retried automatically.
+   *
+   * @param symbol instrument symbol
+   * @param side side that closes the position
+   * @param size contracts to close
+   * @param stopPrice trigger price
+   * @param clientOrderId idempotency key
+   * @return the waiting stop order
+   */
+  ExchangeOrder placeStopLoss(
+      String symbol, OrderSide side, long size, BigDecimal stopPrice, String clientOrderId);
+
+  /**
    * Lists the account's open orders on every instrument, including untriggered stop and take-profit
    * orders (Phase 2b kill switch, Phase 2c reconciliation).
    *
@@ -126,6 +137,30 @@ public interface ExchangeGateway {
    * @return finished orders, at most one page
    */
   List<ExchangeOrder> getOrderHistory(String symbol, Instant since);
+
+  /**
+   * Lists all finished orders of one instrument between two moments, for checking a trade that is
+   * long over (ADR-0154). Unlike {@link #getOrderHistory(String, Instant)} it never returns a part
+   * of them.
+   *
+   * @param symbol instrument symbol
+   * @param from start of the window
+   * @param to end of the window
+   * @return every finished order in the window
+   * @throws ExchangeException with code {@link #TOO_MANY_ROWS} when they may not fit on one page
+   */
+  List<ExchangeOrder> getOrderHistory(String symbol, Instant from, Instant to);
+
+  /**
+   * Lists all fills of one instrument between two moments (ADR-0154).
+   *
+   * @param symbol instrument symbol
+   * @param from start of the window
+   * @param to end of the window
+   * @return every fill in the window
+   * @throws ExchangeException with code {@link #TOO_MANY_ROWS} when they may not fit on one page
+   */
+  List<OrderFill> getFills(String symbol, Instant from, Instant to);
 
   /**
    * Total wallet balance of one asset, including margin in use (Phase 2c: the equity that real

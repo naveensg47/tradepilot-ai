@@ -27,7 +27,7 @@ export const STYLE_HINTS: Readonly<Record<TradingStyle, string>> = {
 
 /** Setup families in everyday words. */
 export const FAMILY_LABELS: Readonly<Record<SetupFamily, string>> = {
-  TREND_PULLBACK: 'Buy the dip in a trend',
+  TREND_PULLBACK: 'Pullback in a trend',
   BREAKOUT: 'Breakout',
   EMA_CROSS: 'Trend turn',
   MEAN_REVERSION: 'Bounce from an extreme',
@@ -37,9 +37,9 @@ export const FAMILY_LABELS: Readonly<Record<SetupFamily, string>> = {
 
 /** Verdicts in everyday words. */
 export const VERDICT_LABELS: Readonly<Record<Verdict, string>> = {
-  HELD_UP: 'Held up on new data',
-  PROMISING: 'Promising, not proven yet',
-  FAILED: 'Did not hold up',
+  HELD_UP: 'Passed every check',
+  PROMISING: 'Promising, not proven',
+  FAILED: 'Lost on new data',
 }
 
 /** Tailwind classes of each verdict badge. */
@@ -171,41 +171,28 @@ export function monthsBetween(from: string, to: string): number {
 }
 
 /**
- * The result on one stretch of months, in one sentence for a trader.
+ * The result on one stretch of months, in one sentence for a trader. The percentage is worked out
+ * here from the result in R. The stored `returnPct` is not used: it was compounded with the limit
+ * in force on the day of the search, which can be far above what a trade really risks.
  *
  * @param s results
- * @param riskPct risk per trade, percent
+ * @param riskPct what a strategy trade risks now, percent of the balance; null while unknown
  */
-export function sliceSentence(s: SliceStats, riskPct: number): string {
+export function sliceSentence(s: SliceStats, riskPct: number | null): string {
   if (s.trades === 0) {
     return 'No trades.'
   }
-  const sign = s.returnPct > 0 ? '+' : s.returnPct < 0 ? '-' : ''
-  return (
-    `${s.trades} ${s.trades === 1 ? 'trade' : 'trades'}, won ${formatNumber(s.winRatePct, 0)}%, ` +
-    `${sign}${formatNumber(Math.abs(s.returnPct), 1)}% on the balance at ${formatNumber(riskPct, 1)}% ` +
-    'risk per trade, after fees.'
-  )
-}
-
-/**
- * The headline of a strategy: what it did on the months it never saw.
- *
- * @param c the strategy
- * @param w its instrument's window
- */
-export function unseenHeadline(c: CandidateResult, w: SearchWindow | undefined): string {
-  const months = w ? monthsBetween(w.split, w.to) : null
-  const where = months
-    ? `On the last ${months} months, which it never saw`
-    : 'On months it never saw'
-  if (c.unseen.trades === 0) {
-    return `${where}: no trades.`
+  const won = `${s.trades} ${s.trades === 1 ? 'trade' : 'trades'}, won ${formatNumber(s.winRatePct, 0)}%`
+  if (riskPct == null) {
+    return `${won}, ${signedRValue(s.totalR)} after fees.`
   }
-  const sign = c.unseen.totalR > 0 ? '+' : ''
+  const change = s.totalR * riskPct
+  const sign = change > 0 ? '+' : change < 0 ? '-' : ''
+  // Up to two decimals: half of 0.5% is 0.25%, which must not read 0.3%.
+  const risk = String(Number(riskPct.toFixed(2)))
   return (
-    `${where}: ${c.unseen.trades} trades, won ${formatNumber(c.unseen.winRatePct, 0)}%, ` +
-    `${sign}${formatNumber(c.unseen.totalR, 1)}R after fees.`
+    `${won}, about ${sign}${formatNumber(Math.abs(change), 1)}% of the balance at ${risk}% ` +
+    'risk per trade, after fees.'
   )
 }
 
@@ -228,34 +215,6 @@ export function signedRValue(value: number): string {
 export function tradesPerWeek(trades: number, from: string, to: string): string {
   const weeks = Math.max(1, (Date.parse(to) - Date.parse(from)) / (7 * 86_400_000))
   return formatNumber(trades / weeks, 1)
-}
-
-/**
- * Candidates grouped by instrument and then style, keeping their order.
- *
- * @param candidates search results, best first within each style
- */
-export function groupCandidates(
-  candidates: CandidateResult[],
-): Array<{ symbol: string; styles: Array<{ style: TradingStyle; items: CandidateResult[] }> }> {
-  const groups: Array<{
-    symbol: string
-    styles: Array<{ style: TradingStyle; items: CandidateResult[] }>
-  }> = []
-  for (const c of candidates) {
-    let g = groups.find((x) => x.symbol === c.symbol)
-    if (!g) {
-      g = { symbol: c.symbol, styles: [] }
-      groups.push(g)
-    }
-    let s = g.styles.find((x) => x.style === c.style)
-    if (!s) {
-      s = { style: c.style, items: [] }
-      g.styles.push(s)
-    }
-    s.items.push(c)
-  }
-  return groups
 }
 
 /** Market kinds in everyday words (ADR-0032). */
@@ -283,27 +242,6 @@ export function byMarketLine(splits: RegimeSplit[] | null | undefined): string |
         `${s.totalR > 0 ? '+' : ''}${formatNumber(s.totalR, 1)}R`,
     )
     .join(' · ')
-}
-
-/**
- * The headline of a playbook: what the parts did together on the months they never saw.
- *
- * @param p the playbook
- * @param w its instrument's window
- */
-export function playbookHeadline(p: PlaybookResult, w: SearchWindow | undefined): string {
-  const months = w ? monthsBetween(w.split, w.to) : null
-  const where = months
-    ? `Switching by market on the last ${months} months, which it never saw`
-    : 'Switching by market on months it never saw'
-  if (p.unseen.trades === 0) {
-    return `${where}: no trades.`
-  }
-  const sign = p.unseen.totalR > 0 ? '+' : ''
-  return (
-    `${where}: ${p.unseen.trades} trades, won ${formatNumber(p.unseen.winRatePct, 0)}%, ` +
-    `${sign}${formatNumber(p.unseen.totalR, 1)}R after fees.`
-  )
 }
 
 /**
@@ -339,6 +277,8 @@ export function playbookVersusSingle(
 export interface InUseItem {
   /** Key for React: the playbook id, or the adoption id. */
   key: string
+  /** Its own name (ADR-0139), or its kind when it has none. */
+  name: string
   symbol: string
   style: TradingStyle
   timeframe: string
@@ -363,6 +303,7 @@ export function groupInUse(adopted: AdoptedStrategy[]): InUseItem[] {
     if (!a.playbookId) {
       items.push({
         key: `s${a.id}`,
+        name: a.name ?? FAMILY_LABELS[a.family],
         symbol: a.symbol,
         style: a.style,
         timeframe: a.timeframe,
@@ -378,6 +319,7 @@ export function groupInUse(adopted: AdoptedStrategy[]): InUseItem[] {
     if (!item) {
       item = {
         key: `p${a.playbookId}`,
+        name: a.name ?? 'Playbook',
         symbol: a.symbol,
         style: a.style,
         timeframe: a.timeframe,
@@ -406,7 +348,8 @@ export const CHECK_LABELS: Readonly<Record<CheckCode, string>> = {
   STEADY_TRAINING: 'Steady while it was chosen',
   NOT_A_LUCKY_SETTING: 'Not a lucky setting',
   SURVIVES_HIGHER_COSTS: 'Still pays with higher costs',
-  CONFIDENT_EDGE: 'Edge is not luck',
+  CONFIDENT_EDGE: 'Not just a few good trades',
+  BEATS_LUCK: 'Better than luck',
 }
 
 /**
@@ -447,6 +390,16 @@ export const HEALTH_LABELS: Readonly<Record<HealthStatus, string>> = {
   QUIET: 'Too quiet to judge',
   WEAKENING: 'Weakening',
   BROKEN: 'Stopped working',
+}
+
+/**
+ * A health check's reason without its first words, which the badge beside it already says.
+ *
+ * @param reason for example "Working: 12 trades in 90 days."
+ */
+export function healthDetail(reason: string): string {
+  const detail = reason.replace(/^[^:.]+: /, '')
+  return detail.charAt(0).toUpperCase() + detail.slice(1)
 }
 
 /** Tailwind classes of each health badge. */

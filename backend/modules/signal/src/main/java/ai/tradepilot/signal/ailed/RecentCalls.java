@@ -6,6 +6,7 @@ import ai.tradepilot.signal.review.DailyReviewService;
 import ai.tradepilot.signal.scorecard.Prediction;
 import ai.tradepilot.signal.scorecard.ScoreLine;
 import ai.tradepilot.signal.scorecard.ScorecardService;
+import ai.tradepilot.signal.tradereview.TradeLessons;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.ZoneOffset;
@@ -43,26 +44,30 @@ public class RecentCalls {
   private final ScorecardService scorecard;
   private final ObjectProvider<DailyReviewService> reviews;
   private final ObjectProvider<CallFeedbackService> feedback;
+  private final ObjectProvider<TradeLessons> closedTrades;
 
   /**
    * @param scorecard the calls and what happened to them (ADR-0036)
    * @param reviews the nightly review, whose lessons are added (ADR-0043); may be absent
    * @param feedback the trader's feedback on calls (ADR-0046); may be absent
+   * @param closedTrades the lessons of closed trades (ADR-0135); may be absent
    */
   public RecentCalls(
       ScorecardService scorecard,
       ObjectProvider<DailyReviewService> reviews,
-      ObjectProvider<CallFeedbackService> feedback) {
+      ObjectProvider<CallFeedbackService> feedback,
+      ObjectProvider<TradeLessons> closedTrades) {
     this.scorecard = scorecard;
     this.reviews = reviews;
     this.feedback = feedback;
+    this.closedTrades = closedTrades;
   }
 
   /**
    * The track record of one instrument as plain lines, followed by the trader's feedback on recent
-   * reads (ADR-0046) and the lessons of the latest nightly review (ADR-0043), or an empty string
-   * when there is none of them yet. A failure to read them is logged and treated as none, so a read
-   * never fails because of it.
+   * reads (ADR-0046), the lessons of its closed trades (ADR-0135) and the lessons of the latest
+   * nightly review (ADR-0043), or an empty string when there is none of them yet. A failure to read
+   * them is logged and treated as none, so a read never fails because of it.
    *
    * @param symbol instrument symbol
    * @return the lines
@@ -73,10 +78,10 @@ public class RecentCalls {
           scorecard.lastDays(DAYS).predictions().stream()
               .filter(p -> p.symbol().equals(symbol))
               .toList();
-      return describe(symbol, calls) + traderFeedback(symbol) + lessons();
+      return describe(symbol, calls) + traderFeedback(symbol) + closedTrades(symbol) + lessons();
     } catch (RuntimeException e) {
       log.warn("Recent calls of {} unavailable for the AI: {}", symbol, e.getMessage());
-      return traderFeedback(symbol) + lessons();
+      return traderFeedback(symbol) + closedTrades(symbol) + lessons();
     }
   }
 
@@ -84,6 +89,12 @@ public class RecentCalls {
   private String traderFeedback(String symbol) {
     CallFeedbackService service = feedback.getIfAvailable();
     return service == null ? "" : service.forRead(symbol);
+  }
+
+  /** What the instrument's own closed trades taught (ADR-0135), or an empty string. */
+  private String closedTrades(String symbol) {
+    TradeLessons lessons = closedTrades.getIfAvailable();
+    return lessons == null ? "" : lessons.forRead(symbol);
   }
 
   /** The latest review's lessons as lines, or an empty string. */

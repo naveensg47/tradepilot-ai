@@ -2,6 +2,7 @@ package ai.tradepilot.execution.precheck;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -15,6 +16,7 @@ import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.execution.autopilot.BracketOrderPlacer;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingMode;
+import ai.tradepilot.execution.manager.TrialMakesWay;
 import ai.tradepilot.risk.discipline.DisciplineEngine;
 import ai.tradepilot.risk.discipline.DisciplineProfile;
 import ai.tradepilot.risk.discipline.DisciplineSettings;
@@ -22,6 +24,8 @@ import ai.tradepilot.risk.discipline.DisciplineState;
 import ai.tradepilot.risk.discipline.ExchangeSyncStatus;
 import ai.tradepilot.risk.discipline.PreTradeGate;
 import ai.tradepilot.risk.discipline.PreTradeVerdict;
+import ai.tradepilot.risk.discipline.Veto;
+import ai.tradepilot.risk.discipline.VetoCode;
 import ai.tradepilot.risk.quality.SetupQuality;
 import ai.tradepilot.risk.quality.SetupQualityRule;
 import ai.tradepilot.signal.SignalSettings;
@@ -36,6 +40,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,6 +66,7 @@ class PreTradeCheckRunnerAudienceTest {
   private final BracketOrderPlacer placer = mock(BracketOrderPlacer.class);
   private final SetupQualityRule quality = mock(SetupQualityRule.class);
   private final ExchangeSyncStatus sync = mock(ExchangeSyncStatus.class);
+  private final TrialMakesWay trial = mock(TrialMakesWay.class);
 
   @BeforeEach
   void setUp() {
@@ -110,6 +116,98 @@ class PreTradeCheckRunnerAudienceTest {
     verify(gate, never()).check(any(), any());
   }
 
+  /** ADR-0146: only real testnet orders count for the sideways trial. */
+  @Test
+  void theSidewaysTrialMakesNoPaperTrades() {
+    runner(id -> Optional.empty())
+        .onSignalCreated(new SignalCreatedEvent(signal(10L, SetupType.RANGE_TRIAL)));
+
+    verify(gate, never()).check(any(), any());
+    verify(checks, never()).save(any());
+  }
+
+  /** ADR-0168: a news trade may pass the news pause, and risks at most 1%. */
+  @Test
+  void aNewsTradeIsMarkedAndKeptSmall() {
+    when(accounts.modeOf(any())).thenReturn(TradingMode.EXCHANGE);
+    runner(id -> Optional.empty())
+        .onSignalCreated(new SignalCreatedEvent(signal(11L, SetupType.NEWS_FIRST_MOVE)));
+
+    verify(gate)
+        .check(
+            eq(OWNER),
+            argThat(r -> r.newsTrade() && r.requestedRiskPct().compareTo(BigDecimal.ONE) == 0));
+  }
+
+  /**
+   * ADR-0173: only the sideways trial's trade is in the way, so it ends and the gate runs again.
+   */
+  @Test
+  void theTrialMakesRoomAndTheSignalIsCheckedAgain() {
+    exchangeAccountOfOwner();
+    when(gate.check(eq(OWNER), any())).thenReturn(blocked(VetoCode.ALREADY_IN_TRADE), allowed());
+    when(trial.free(OWNER, "XAUTUSD")).thenReturn(true);
+
+    runner(id -> Optional.of(OWNER)).onSignalCreated(new SignalCreatedEvent(signal(12L)));
+
+    verify(gate, times(2)).check(eq(OWNER), any());
+    verify(checks).save(argThat(c -> c.allowed()));
+  }
+
+  @Test
+  void theSignalStaysBlockedWhenTheMarketIsNotFreed() {
+    exchangeAccountOfOwner();
+    when(gate.check(eq(OWNER), any())).thenReturn(blocked(VetoCode.ALREADY_IN_TRADE));
+
+    runner(id -> Optional.of(OWNER)).onSignalCreated(new SignalCreatedEvent(signal(13L)));
+
+    verify(trial).free(OWNER, "XAUTUSD");
+    verify(gate, times(1)).check(eq(OWNER), any());
+    verify(checks).save(argThat(c -> !c.allowed()));
+  }
+
+  @Test
+  void aSignalBlockedForAnotherReasonNeverEndsTheTrialsTrade() {
+    exchangeAccountOfOwner();
+    when(gate.check(eq(OWNER), any()))
+        .thenReturn(blocked(VetoCode.ALREADY_IN_TRADE, VetoCode.LOW_SCORE));
+
+    runner(id -> Optional.of(OWNER)).onSignalCreated(new SignalCreatedEvent(signal(14L)));
+
+    verify(trial, never()).free(any(), any());
+  }
+
+  @Test
+  void neitherTheTrialItselfNorAPaperTradeEndsTheTrialsTrade() {
+    when(gate.check(any(), any())).thenReturn(blocked(VetoCode.ALREADY_IN_TRADE));
+    runner(id -> Optional.of(OWNER)).onSignalCreated(new SignalCreatedEvent(signal(15L)));
+    exchangeAccountOfOwner();
+    runner(id -> Optional.of(OWNER))
+        .onSignalCreated(new SignalCreatedEvent(signal(16L, SetupType.RANGE_TRIAL)));
+
+    verify(trial, never()).free(any(), any());
+  }
+
+  /** The owner trades on the exchange. */
+  private void exchangeAccountOfOwner() {
+    when(accounts.modeOf(OWNER)).thenReturn(TradingMode.EXCHANGE);
+    when(sync.readyForEntry(OWNER)).thenReturn(true);
+  }
+
+  /** A verdict that lets the trade through. */
+  private static PreTradeVerdict allowed() {
+    return new PreTradeVerdict(true, DisciplineState.ACTIVE, List.of(), BigDecimal.ONE);
+  }
+
+  /** A verdict that blocks the trade for these reasons. */
+  private static PreTradeVerdict blocked(VetoCode... codes) {
+    return new PreTradeVerdict(
+        false,
+        DisciplineState.ACTIVE,
+        Arrays.stream(codes).map(c -> new Veto(c, "blocked")).toList(),
+        BigDecimal.ZERO);
+  }
+
   /** The runner with mocks, a real entry lock and the given audience. */
   private PreTradeCheckRunner runner(DecisionAudience audience) {
     return new PreTradeCheckRunner(
@@ -123,11 +221,17 @@ class PreTradeCheckRunnerAudienceTest {
         quality,
         sync,
         new EntryLock(Duration.ofSeconds(1)),
-        audience);
+        audience,
+        trial);
   }
 
   /** A long gold signal on the 5m candle. */
   private static Decision signal(long id) {
+    return signal(id, SetupType.TREND_PULLBACK);
+  }
+
+  /** The same signal of another kind of setup. */
+  private static Decision signal(long id, SetupType setup) {
     TradeLevels levels =
         new TradeLevels(
             new BigDecimal("100"),
@@ -141,7 +245,7 @@ class PreTradeCheckRunnerAudienceTest {
     TradeSignal signal =
         new TradeSignal(
             Direction.LONG,
-            SetupType.TREND_PULLBACK,
+            setup,
             4,
             levels,
             null,

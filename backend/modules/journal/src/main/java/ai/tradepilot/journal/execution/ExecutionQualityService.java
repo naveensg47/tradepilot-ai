@@ -1,5 +1,6 @@
 package ai.tradepilot.journal.execution;
 
+import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.journal.performance.PerformanceService.Period;
 import java.time.Clock;
 import java.time.Instant;
@@ -31,15 +32,16 @@ public class ExecutionQualityService {
    * The report for a period.
    *
    * @param userId account
+   * @param venue which Delta account's orders (ADR-0153)
    * @param period which period
    * @return the report
    */
-  public ExecutionQualityReport report(UUID userId, Period period) {
+  public ExecutionQualityReport report(UUID userId, ExchangeVenue venue, Period period) {
     Instant since = period.since(clock.instant());
-    List<ExecutionTrade> trades = source.trades(userId, since);
+    List<ExecutionTrade> trades = source.trades(userId, venue, since);
     ExecutionQualityReport report =
         ExecutionQualityCalculator.compute(
-            since, trades, source.mode(userId), source.filledFromEarlier(userId, since));
+            since, trades, source.mode(userId), source.filledFromEarlier(userId, venue, since));
     log.debug(
         "Execution report for {} since {}: {} sent, {} filled, {} unfilled, fill rate {}%",
         userId, since, report.sent(), report.filled(), report.unfilled(), report.fillRatePct());

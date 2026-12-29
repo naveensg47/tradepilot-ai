@@ -7,14 +7,17 @@ import type {
   SeriesAttachedParameter,
   SeriesType,
   Time,
-  UTCTimestamp,
 } from 'lightweight-charts'
 import type { PlanZone } from '../lib/candles'
+import { toChartTime } from '../lib/chartTime'
 
 /** Red for the risk between entry and stop, green for the reward between entry and targets. */
 const STOP_FILL = 'rgba(244, 63, 94, 0.25)'
 const TARGET_FILL = 'rgba(16, 185, 129, 0.16)'
 const FIRST_TARGET_FILL = 'rgba(16, 185, 129, 0.28)'
+
+/** Where the boxes start, as a share of the width, when the trade began before the candles in view. */
+const OLD_ZONE_START = 0.75
 
 /** Drawing context the library passes to a renderer. */
 type Target = Parameters<IPrimitivePaneRenderer['draw']>[0]
@@ -77,7 +80,7 @@ export class PlanZonesPrimitive implements ISeriesPrimitive<Time> {
     if (!zone || !chart || !series) {
       return
     }
-    const x = chart.timeScale().timeToCoordinate(zone.from as UTCTimestamp)
+    const x = chart.timeScale().timeToCoordinate(toChartTime(zone.from))
     const entry = series.priceToCoordinate(zone.entry)
     const stop = series.priceToCoordinate(zone.stop)
     const t1 = series.priceToCoordinate(zone.target1)
@@ -87,7 +90,11 @@ export class PlanZonesPrimitive implements ISeriesPrimitive<Time> {
     }
     target.useBitmapCoordinateSpace(
       ({ context, bitmapSize, horizontalPixelRatio, verticalPixelRatio }) => {
-        const left = Math.max(0, Math.round((x ?? 0) * horizontalPixelRatio))
+        // A trade that began before the candles in view would tint all of them; mark the right side.
+        const left =
+          x === null || x < 0
+            ? Math.round(bitmapSize.width * OLD_ZONE_START)
+            : Math.round(x * horizontalPixelRatio)
         const width = bitmapSize.width - left
         const box = (fill: string, from: number, to: number) => {
           const top = Math.round(Math.min(from, to) * verticalPixelRatio)
