@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: the AI's opinion on trades of a fixed rule (ADR-0175, V83), open (PR #NNN)
+- Claude: the AI's opinion on trades of a fixed rule (ADR-0175, V83), open (PR #318)
 
 ## Done (newest first)
 
