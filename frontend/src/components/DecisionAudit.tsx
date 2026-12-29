@@ -102,9 +102,13 @@ function AuditPanel({ symbol, days }: { symbol: string; days: number }) {
               ? words(s.state)
               : s.latency.state === 'PAUSED'
                 ? 'Price feed paused'
-                : c.latest?.state !== 'RECORDED'
-                  ? 'Analysis degraded'
-                  : 'Reads current'}
+                : tick == null
+                  ? 'No price tick'
+                  : c.latest?.gate === 'AI_UNAVAILABLE'
+                    ? 'AI unavailable'
+                    : c.latest?.state !== 'RECORDED'
+                      ? 'Analysis degraded'
+                      : 'Reads current'}
         </strong>
         <span>
           {s?.mode} ·{' '}
@@ -198,7 +202,11 @@ function Replay({ data: a }: { data: Audit }) {
   const [filter, setFilter] = useState('ALL')
   const [selected, setSelected] = useState<number>()
   const [route, setRoute] = useState('Direct')
-  const cohort = a.trials.filter((t) => t.watch.gate.startsWith('PLAN_') === (route === 'Plans'))
+  const [regime, setRegime] = useState('ALL')
+  const routeTrials = a.trials.filter(
+    (t) => t.watch.gate.startsWith('PLAN_') === (route === 'Plans'),
+  )
+  const cohort = routeTrials.filter((t) => regime === 'ALL' || t.watch.regime === regime)
   const trials = cohort.filter((t) => filter === 'ALL' || t.state === filter)
   const trial = trials.find((t) => t.watch.decisionId === selected) ?? trials[0]
   const result = comparison(cohort)
@@ -206,7 +214,7 @@ function Replay({ data: a }: { data: Audit }) {
     <>
       <p>
         {a.eligible} eligible skips · {a.exposed} excluded for open exposure · {a.unavailable}{' '}
-        without usable snapshots · {a.trials.length} reviewed
+        without usable inputs · {a.trials.length} reviewed
       </p>
       <div className="da-nav">
         {['Direct', 'Plans'].map((r) => (
@@ -215,6 +223,7 @@ function Replay({ data: a }: { data: Audit }) {
             aria-pressed={route === r}
             onClick={() => {
               setRoute(r)
+              setRegime('ALL')
               setFilter('ALL')
               setSelected(undefined)
             }}
@@ -229,12 +238,32 @@ function Replay({ data: a }: { data: Audit }) {
         </span>
       </div>
       <p>
-        Same-window mean in points · Original skip {result.n ? '0.00' : '—'} · Recovery{' '}
+        Cohort mean in points · Original skip {result.n ? '0.00' : '—'} · Recovery{' '}
         <b className={tone(result.net)}>{num(result.net)}</b> · 1.5× costs {num(result.stress)} ·{' '}
         {result.wins}/{result.n} positive. Scored entries only. Overlapping simulations, no orders.
       </p>
       <div className="da-body">
         <div>
+          <select
+            aria-label="Replay regime"
+            value={regime}
+            onChange={(e) => {
+              setRegime(e.target.value)
+              setFilter('ALL')
+            }}
+          >
+            <option value="ALL">All regimes</option>
+            {[
+              ...new Set([
+                ...routeTrials.map((t) => t.watch.regime),
+                ...(regime === 'ALL' ? [] : [regime]),
+              ]),
+            ].map((r) => (
+              <option key={r} value={r}>
+                {words(r)}
+              </option>
+            ))}
+          </select>
           <select
             aria-label="Replay state"
             value={filter}
@@ -270,8 +299,8 @@ function Replay({ data: a }: { data: Audit }) {
                 {words(trial.watch.regime)} · {side(trial.side)}
               </strong>{' '}
               ·{' '}
-              {trial.watch.prior * trial.side < 0
-                ? 'Opposite thesis challenged'
+              {trial.watch.prior * trial.side < 0 && trial.entry !== null
+                ? 'Original direction invalidated in shadow'
                 : words(trial.watch.gate)}
             </p>
             {trial.state === 'GAP' ? <p>Incomplete path. No score.</p> : <PathChart t={trial} />}
