@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: A page for every trade, opened by clicking it anywhere (ADR-0171), open
+- Claude: A page for every trade, opened by clicking it anywhere (ADR-0171), open (PR #312)
 
 ## Done (newest first)
 
