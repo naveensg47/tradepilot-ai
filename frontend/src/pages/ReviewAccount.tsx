@@ -3,15 +3,13 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchTrade, fetchTrades } from '../api/autopilotApi'
 import type { Trade } from '../api/autopilotTypes'
 import { fetchTradeNotes } from '../api/journalApi'
-import { fetchDayReplay } from '../api/reportsApi'
 import { TRADE_NOTES_KEY } from '../lib/tradeNotes'
 import { TradeNoteEditor } from '../components/TradeNoteEditor'
 import { Thesis } from '../components/DecisionReview'
-import { CandleChart } from '../components/CandleChart'
+import { TradeDayChart } from '../components/TradeDayChart'
 import { DateFilterBar } from '../components/DateFilterBar'
 import { RealMoneyBadge } from '../components/RealMoneyBadge'
 import { useDateFilter } from '../hooks/useDateFilter'
-import { yesterday } from '../lib/dayReplay'
 
 /** Every closed trade in full, one at a time; the date filter picks them by the day they ended. */
 export function Journal() {
@@ -94,36 +92,6 @@ function ReviewTrade({ trade: t }: { trade: Trade }) {
     queryKey: [...TRADE_NOTES_KEY, [t.id]],
     queryFn: () => fetchTradeNotes([t.id]),
   })
-  const dates = [
-    ...new Set(
-      [t.openedAt, t.closedAt].flatMap((x) =>
-        x && Number.isFinite(Date.parse(x)) ? [yesterday(Date.parse(x) + 86400000)] : [],
-      ),
-    ),
-  ]
-  const [date, setDate] = useState(dates[0])
-  const replay = useQuery({
-    queryKey: ['reports', 'day-replay', t.symbol, date],
-    queryFn: () => fetchDayReplay(t.symbol, date),
-    enabled: !!date,
-  })
-  const day = replay.data
-  const bars =
-    day?.symbol === t.symbol && day.date === date && !replay.error
-      ? day.candles.map((c) => ({ ...c, volume: 0 }))
-      : []
-  const markers = (
-    [
-      ['Entry', t.openedAt, t.entryPrice],
-      ['Exit', t.closedAt, t.exitPrice],
-    ] as const
-  ).flatMap(([label, at, price]) => {
-    const size = day?.candleSize === '1m' ? 60 : 300
-    const time = at ? Math.floor(Date.parse(at) / 1000 / size) * size : NaN
-    return bars.some((b) => b.time === time)
-      ? [{ time, kind: 'step' as const, text: label + ' ' + (price ?? '—') }]
-      : []
-  })
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <section className="desk space-y-3">
@@ -134,36 +102,7 @@ function ReviewTrade({ trade: t }: { trade: Trade }) {
           Entry {t.entryPrice ?? '—'} → Exit {t.exitPrice ?? '—'} · P&amp;L {t.pnl ?? '—'} · Fees{' '}
           {t.fees ?? '—'}
         </p>
-        {dates.length > 1 && (
-          <select
-            aria-label="Trade chart date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          >
-            {dates.map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-        )}
-        {bars.length ? (
-          <>
-            <CandleChart
-              bars={bars}
-              markers={markers}
-              title={t.symbol + ' · ' + date + ' · ' + day?.candleSize}
-              resetKey={t.id + '-' + date}
-              visibleBars={bars.length}
-              showVolume={false}
-              heightClass="h-72"
-            />
-            <p className="text-xs">
-              {markers.map((m) => m.text).join(' · ') || 'No matching fill candles on this date'} ·
-              Historical replay · {day?.zone}
-            </p>
-          </>
-        ) : (
-          <p>{replay.isFetching ? 'Loading replay…' : 'No matching chart history'}</p>
-        )}
+        <TradeDayChart trade={t} />
         <h2>Execution timeline</h2>
         {detail.error || detail.data?.trade.id !== t.id ? (
           <p>{detail.isFetching ? 'Loading…' : 'Timeline unavailable'}</p>
