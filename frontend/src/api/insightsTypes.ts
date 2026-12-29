@@ -336,7 +336,7 @@ export interface Scorecard {
   predictions: Prediction[]
   /** True when the period held more calls than one card reads: totals are partial (R09). */
   truncated?: boolean
-  /** Version of the paper simulation rules, for example "paper-v1". */
+  /** Version of the paper simulation rules, for example "paper-v2". */
   assumptionsVersion?: string
   /** Those rules in plain words. */
   assumptions?: string[]

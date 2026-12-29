@@ -38,8 +38,11 @@ class JdbcSignalTrackingRepositoryIT {
 
   private static final Instant OPEN = Instant.parse("2026-12-06T03:00:00Z");
 
+  private static final TrackerSettings SETTINGS = TrackerSettings.defaults();
+
   @Autowired private DecisionRepository decisions;
   @Autowired private SignalTrackingRepository tracking;
+  @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
   @Test
   void loadsOpenSignalsAndStoresEachStep() {
@@ -74,6 +77,55 @@ class JdbcSignalTrackingRepositoryIT {
         .extracting(e -> e.type())
         .containsExactly(SignalEventType.ACTIVATED, SignalEventType.STOPPED);
     assertThat(tracking.findOpen()).noneMatch(s -> s.decisionId() == stored.id());
+  }
+
+  /** ADR-0170: a wrong result is replaced once and the first one kept. */
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void aCorrectedResultReplacesTheStepsAndKeepsTheFirstOnes() {
+    long id =
+        decisions.save(signal(ai.tradepilot.common.domain.TradingStyle.SWING, Timeframe.H1)).id();
+    jdbc.update(
+        "INSERT INTO signal_recheck (signal_id) SELECT id FROM signal WHERE analysis_run_id = ?",
+        id);
+    assertThat(tracking.findToRecheck(100)).noneMatch(r -> r.fresh().decisionId() == id);
+    TrackedSignal open =
+        tracking.findOpen().stream().filter(s -> s.decisionId() == id).findFirst().orElseThrow();
+    Instant fill = open.signalTime().plusSeconds(60);
+    tracking.save(PaperTradeRules.onPrice(open, bd("96000"), fill, PriceSource.LIVE, SETTINGS));
+    TrackedSignal active =
+        tracking.findOpen().stream().filter(s -> s.decisionId() == id).findFirst().orElseThrow();
+    tracking.save(
+        PaperTradeRules.onPrice(
+            active, bd("97800"), fill.plusSeconds(60), PriceSource.LIVE, SETTINGS));
+
+    var recheck =
+        tracking.findToRecheck(100).stream()
+            .filter(r -> r.fresh().decisionId() == id)
+            .findFirst()
+            .orElseThrow();
+    assertThat(recheck.stored().status()).isEqualTo(SignalStatus.TARGET_HIT);
+    assertThat(recheck.fresh().tracking()).isEqualTo(SignalTracking.created());
+    var right =
+        PaperTradeRules.onPrice(
+            recheck.fresh(), bd("95000"), fill, PriceSource.CANDLE_REPLAY, SETTINGS);
+    tracking.correct(right, fill.plusSeconds(600));
+
+    SignalTracking now = decisions.findById(id).orElseThrow().signal().tracking();
+    assertThat(now.status()).isEqualTo(SignalStatus.STOPPED);
+    assertThat(now.resultR()).isEqualByComparingTo("-1");
+    assertThat(tracking.findEvents(id))
+        .extracting(e -> e.type())
+        .containsExactly(SignalEventType.ACTIVATED, SignalEventType.STOPPED);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT first_result ->> 'status' || jsonb_array_length(first_result -> 'events')"
+                    + " FROM signal_recheck c JOIN signal s ON s.id = c.signal_id"
+                    + " WHERE s.analysis_run_id = ?",
+                String.class,
+                id))
+        .isEqualTo("TARGET_HIT4");
+    assertThat(tracking.findToRecheck(100)).noneMatch(r -> r.fresh().decisionId() == id);
   }
 
   @Test

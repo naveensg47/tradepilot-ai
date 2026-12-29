@@ -125,6 +125,22 @@ class SeparateAccountsIT {
         .containsExactly(new BigDecimal("-50"));
   }
 
+  /** Until Delta answers after a start, the newest trade tells the balance (ADR-0110). */
+  @Test
+  void theRecordedBalanceIsTheNewestTradesPlusWhatClosedSince() {
+    UUID user = user();
+    ExchangeTradeLedger ledger = new ExchangeTradeLedger(client);
+    assertThat(ledger.recordedBalance(user)).isEmpty();
+
+    trade(user, 9951, ExchangeVenue.TESTNET, "-7", 4);
+    long newest = trade(user, 9952, ExchangeVenue.TESTNET, "3", 1);
+    long real = trade(user, 9953, ExchangeVenue.LIVE, "1", 0);
+    jdbc.update("UPDATE trade SET equity_at_entry = 170 WHERE id = ?", newest);
+    jdbc.update("UPDATE trade SET equity_at_entry = 50 WHERE id = ?", real);
+
+    assertThat(ledger.recordedBalance(user).orElseThrow()).isEqualByComparingTo("173");
+  }
+
   @Test
   void aTestnetStopOutIsNotTriedAgainWithRealMoney() {
     UUID user = user();
