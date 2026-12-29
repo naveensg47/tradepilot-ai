@@ -50,3 +50,11 @@ and extend winning streaks without rules that block trades, so the brake must ch
 - The backtest and strategy search do not model the brake yet (policy parity, ADR-0083): it is a
   live-only discipline overlay, like sleep mode.
 - The 90-day window means a peak older than three months no longer counts.
+
+## Amendment (2026-12-29): no switch from a balance that was not read
+
+Right after a start, before Delta answered, the balance fell back to the paper equity of $10,000. On
+29 December that ended Recovery mode for about two minutes on an account of about $173 (new trades were
+paused). Now the balance recorded with the newest trade, plus what closed since, stands in until the
+wallet is read. Recovery mode and the good day are switched only once it was read. A deposit or
+withdrawal made while the app was off is seen at that moment.

@@ -13,6 +13,10 @@ import java.util.UUID;
 final class FakeLedger implements TradeLedger {
 
   BigDecimal startEquity = new BigDecimal("10000");
+
+  /** False while the balance is only an estimate, as right after a start. */
+  boolean equityKnown = true;
+
   final List<ClosedTrade> closed = new ArrayList<>();
   final List<Instant> entries = new ArrayList<>();
   final List<String> open = new ArrayList<>();
@@ -35,6 +39,11 @@ final class FakeLedger implements TradeLedger {
         .filter(t -> t.closedAt().isBefore(at))
         .map(ClosedTrade::pnl)
         .reduce(startEquity, BigDecimal::add);
+  }
+
+  @Override
+  public boolean equityKnown(UUID userId) {
+    return equityKnown;
   }
 
   @Override
