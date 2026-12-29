@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: the closing price in AI Insights (ADR-0020 amendment 1, no migration), open
+- Claude: the closing price in AI Insights (ADR-0020 amendment 1, no migration), open (PR #317)
 
 ## Done (newest first)
 
