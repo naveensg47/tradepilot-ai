@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0174 (0151, 0156 and 0158 were not used; they stay unused) |
-| Flyway migration | V83 |
+| ADR | 0176 (0151, 0156 and 0158 were not used; they stay unused) |
+| Flyway migration | V84 |
 
-_Checked on 2026-12-29: ADRs up to 0173 and migration V82 are in use. Keep one row per item: change
+_Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -36,12 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: the sideways trial makes way for other trades (ADR-0173), open (PR #314)
+- Claude: the AI's opinion on trades of a fixed rule (ADR-0175, V83), open (PR #NNN)
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-29 | Claude | The sideways trial makes way for other trades (ADR-0173) | #314 |
 | 2026-12-29 | Claude | India time on the charts (ADR-0172) | #313 |
 | 2026-12-29 | Claude | A page for every trade, opened by clicking it anywhere (ADR-0171) | #312 |
 | 2026-12-29 | Claude | Second try after a stop-out and chart levels on real prices (ADR-0060, ADR-0111 amendments) | #311 |

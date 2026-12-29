@@ -179,6 +179,8 @@ This section is the short, current picture. It replaces older details below, whi
 
 **Finding strategies.** A found strategy "passed every check" only when its result is better than the best of all tried combinations would reach by luck (ADR-0150).
 
+**The AI's opinion on rule trades.** Trades taken on a fixed rule without the AI get its opinion a moment after the entry: what speaks for the trade, what against it, and what to watch. It is only for reading; the rule decides (ADR-0175).
+
 **Learning.** After every closed trade the AI writes a short review whose lessons go into later reads (ADR-0135). "Test the AI" measures its forecasts on past markets against chance (ADR-0137, ADR-0140 to ADR-0142). Neither blocks a trade.
 
 **Testnet and real money.** One stored choice decides which Delta account is used (ADR-0109). Results are never added up over both: reports, trades and strategy records show one account at a time (ADR-0153). The multi-day trades, the sideways trial and trading without the AI's yes only run on the testnet.
