@@ -12,6 +12,10 @@ WITH checks AS (
 SELECT row_to_json(e) FROM (
  SELECT a.symbol,extract(epoch from a.decided_at) decided,
  extract(epoch from a.candle_open_time) candle,a.timeframe tf,a.ai_latency_ms ms,
+ s.trading_style style,coalesce(s.style_timeframe,s.timeframe) hold_frame,
+ extract(epoch from r.closed_at) triggered,
+ l.waited_ms,l.entry_price look_entry,l.price_after,l.target1_price look_target,
+ t.status order_status,ev.acceptance,
  CASE WHEN r.id IS NULL THEN a.close_price ELSE r.trigger_price END reference,
  r.id plan_id, r.id IS NOT NULL plan, s.direction,s.entry_price entry,s.target1_price target,
  s.stop_price stop,s.checklist_score score,p.allowed,
@@ -22,8 +26,17 @@ SELECT row_to_json(e) FROM (
  FROM checks p JOIN analysis_run a ON a.id=p.decision_id
  JOIN signal s ON s.analysis_run_id=a.id AND s.symbol=a.symbol
  LEFT JOIN ready_trade r ON r.fired_decision_id=a.id AND r.symbol=a.symbol
+ LEFT JOIN LATERAL (
+   SELECT waited_ms,entry_price,price_after,target1_price FROM second_look
+   WHERE ready_trade_id=r.id AND symbol=a.symbol ORDER BY looked_at DESC,id DESC LIMIT 1
+ ) l ON true
  LEFT JOIN trade t ON t.pre_trade_check_id=p.id AND t.user_id=p.user_id AND t.venue='TESTNET'
  AND t.decision_id=a.id AND t.symbol=a.symbol
+ LEFT JOIN LATERAL (
+   SELECT CASE WHEN detail LIKE '%(FILLED)' AND at=t.opened_at THEN 'immediate'
+               WHEN detail LIKE '%(OPEN)' THEN 'resting' ELSE 'unknown' END acceptance
+   FROM trade_event WHERE trade_id=t.id AND event_type='ACCEPTED' ORDER BY at,id LIMIT 1
+ ) ev ON true
  WHERE a.symbol IN ('XAUTUSD','BTCUSD') AND s.adopted_strategy_id IS NULL
  AND s.strategy_candidate IS NULL AND r.re_entry_of_trade IS NULL
  AND (a.ai_latency_ms IS NOT NULL OR r.id IS NOT NULL)

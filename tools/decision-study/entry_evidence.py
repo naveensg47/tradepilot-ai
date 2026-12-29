@@ -36,7 +36,7 @@ def direction(row):
 
 def timing(row):
     """Separate model wall time from decision-to-fill time and signed target consumption."""
-    if row['opened'] is None or row['fill'] is None or row['reference'] is None:
+    if row['acceptance'] != 'immediate' or row['opened'] is None or row['fill'] is None or row['reference'] is None:
         return None
     d = direction(row)
     width = d * (row['target'] - row['reference'])
@@ -50,7 +50,7 @@ def timing(row):
 def elapsed(row):
     """Direct candle close to fill, including model and pipeline work. No inferred plan close."""
     size = {'5m': 300, '15m': 900, '1h': 3600}.get(row['tf'])
-    if row['plan'] or not size or row['candle'] % size or row['opened'] is None:
+    if row['acceptance'] != 'immediate' or row['plan'] or not size or row['candle'] % size or row['opened'] is None:
         return None
     close = row['candle'] + size
     if not close <= row['decided'] <= row['opened']:
@@ -58,26 +58,59 @@ def elapsed(row):
     return row['opened'] - close
 
 
+def decision_time(r):
+    """Elapsed from direct close or plan trigger through the final decision, before any order."""
+    size = {'5m': 300, '15m': 900, '1h': 3600}.get(r['tf'])
+    if r['plan']:
+        origin = r['triggered']
+    elif size and r['candle'] % size == 0:
+        origin = r['candle'] + size
+    else:
+        return None
+    return r['decided'] - origin if origin is not None and origin <= r['decided'] else None
+
+
+def second_move(r):
+    """Signed points and fraction consumed during the last model check."""
+    if None in (r['look_entry'], r['price_after'], r['look_target']):
+        return None
+    d = direction(r)
+    distance = d * (r['look_target'] - r['look_entry'])
+    points = d * (r['price_after'] - r['look_entry'])
+    return (points, 100 * points / distance) if distance > 0 else None
+
+
+def summary(values):
+    valid = [x for x in values if x is not None]
+    return len(valid), round(stats.median(valid), 3) if valid else None
+
+
 def latency(rows, details=False):
-    """Direct closes and fired plans have different reference prices."""
+    """Never use reconciler observation times to estimate latency."""
     for plan in (False, True):
         group = [r for r in rows if r['plan'] == plan]
+        if not group:
+            continue
         filled = [r for r in group if r['opened'] is not None]
-        paired = [v for r in filled if (v := timing(r))]
-        times = [v for r in filled if (v := elapsed(r)) is not None]
-        if times:
-            print('direct close-to-fill count / median seconds', len(times), round(stats.median(times), 3))
+        immediate = [r for r in filled if r['acceptance'] == 'immediate']
+        resting = sum(r['acceptance'] == 'resting' for r in filled)
+        print('plan' if plan else 'direct', len(group), 'decision seconds', summary(map(decision_time, group)),
+              'model wait ms', summary(r['waited_ms' if plan else 'ms'] for r in group))
+        if plan:
+            moves = [v for r in group if (v := second_move(r))]
+            print('final check points / %', summary(m[0] for m in moves), summary(m[1] for m in moves))
+        print('filled at acceptance / later / unknown', len(immediate), resting,
+              len(filled)-resting-len(immediate), 'expired unfilled / rejected / pending',
+              [sum(r['opened'] is None and r['order_status'] == status for r in group)
+               for status in ('EXPIRED', 'REJECTED', 'WAITING_FOR_ENTRY')])
+        paired = [v for r in immediate if (v := timing(r))]
+        print('acceptance only: direct close seconds', summary(map(elapsed, immediate)),
+              'paired count / median post-decision seconds, points, %', len(paired),
+              [round(stats.median(col), 3) for col in zip(*paired)])
         if details:
-            for r in filled:
-                print('local fill IST',datetime.fromtimestamp(r['opened'],IST).isoformat(),
-                      'model ms',r['ms'],'close-to-fill seconds',elapsed(r),
-                      'post-decision seconds / points / %',timing(r))
-        ms = [r['ms'] for r in group if r['ms'] is not None]
-        print('plan' if plan else 'direct', len(group), 'AI ms median',
-              stats.median(ms) if ms else None, 'fills', len(filled), 'paired', len(paired),
-              'median seconds after decision / points / % consumed',
-              [round(stats.median(col), 3) for col in zip(*paired)],
-              'at least 25%', sum(v[2] >= 25 for v in paired))
+            for r in immediate:
+                print('immediate IST', datetime.fromtimestamp(r['opened'], IST).isoformat(),
+                      decision_time(r), elapsed(r), timing(r))
 
 
 # ForwardModel profiles under ADR 0067. Tick doubles as market slippage.
@@ -145,13 +178,13 @@ def group(row):
     return 'other blocks'
 
 
-def payoff(row, atr):
+def payoff(row, atr, factor=1.5):
     """At decision time compare one stressed target payoff with one stressed stop loss."""
     d = direction(row)
-    maker, taker, loss, tick = costs(row['symbol'], 1.5)
+    maker, taker, loss, tick = costs(row['symbol'], factor)
     entry = row['entry'] + d * loss
     target = row['target']
-    stop = row['stop'] - d * (loss + .075 * atr)
+    stop = row['stop'] - d * (loss + .05 * factor * atr)
     win = d * (target - entry) - taker * entry - maker * target
     risk = d * (entry - stop) + taker * (entry + stop)
     return win, risk
@@ -175,16 +208,39 @@ def later(row, path, kind):
     return None
 
 
+def style(row):
+    return row['style'] or ('legacy ' + row['hold_frame'])
+
+
+def horizon(row):
+    """24 holding bars from signal close, as in TrackedSignal. Only whole five-minute bars."""
+    sizes = {'5m': 300, '15m': 900, '1h': 3600}
+    start = (int(row['decided'] // 300) + 1) * 300
+    end = row['candle'] + sizes[row['tf']] + 24 * sizes[row['hold_frame']]
+    return start, int((end - start) // 300)
+
+
 def study(rows, bars, asof):
+    """Separate historical score regimes at the ADR-0169 merge, a proxy for rollout."""
+    groups = defaultdict(list)
+    for r in rows:
+        era = 'pre-309' if r['decided'] < SCORE_CHANGE else 'post-309'
+        groups[style(r), era].append(r)
+    for key, sample in sorted(groups.items()):
+        print('style / score era', key)
+        cohort(sample, bars, asof)
+
+
+def cohort(rows, bars, asof):
     """Compare policies using identical decision sets and end times, including abstentions."""
     gates, timing_pairs, costs_by_group = defaultdict(list), defaultdict(list), defaultdict(list)
     excluded = defaultdict(int)
     stressed_wins = []
     for row in rows:
-        start = (int(row['decided'] // 300) + 1) * 300
+        start, count = horizon(row)
         ctx = context(row, bars)
-        path = window(bars, start, 12)
-        if not ctx or not path or start + 3600 > asof:
+        path = window(bars, start, count)
+        if not ctx or not path or start + count * 300 > asof:
             excluded['missing or immature'] += 1
             continue
         atr, trend = ctx
@@ -194,7 +250,9 @@ def study(rows, bars, asof):
             continue
         stress = net(row, start, path, atr, 1.5)
         gates[group(row)].append((base, stress))
-        costs_by_group[group(row), affordable(row, atr)].append((base, stress))
+        for name, keep in [('covers costs', payoff(row, atr, 1)[0] > 0),
+                           ('covers stressed loss', affordable(row, atr))]:
+            costs_by_group[group(row), name, keep].append((base, stress))
         if row['allowed']:
             stressed_wins.append(payoff(row, atr)[0])
             for kind in ('confirm', 'pullback'):
@@ -210,6 +268,7 @@ def study(rows, bars, asof):
             print(label, key, len(pairs), [round(stats.mean(c), 3) for c in zip(*pairs)])
 
 
+SCORE_CHANGE = datetime.fromisoformat("2026-12-28T10:03:27+05:30").timestamp()
 IST = timezone(timedelta(hours=5, minutes=30))
 # First complete India day after registration. Do not roll this forward between runs.
 START = datetime(2026, 12, 31, tzinfo=IST).timestamp()
