@@ -342,6 +342,57 @@ class TradeManagerTest {
     verify(exchange).cancelOrder("BTCUSD", 777);
   }
 
+  /** ADR-0173: the sideways trial's trade makes room, once. */
+  @Test
+  void theTrialsTradeIsClosedToMakeRoom() {
+    plans.seeds.put(9L, trialSeed());
+    ManagedTrade t = save(1);
+    price("96200");
+    when(exchange.placeOrder(any())).thenReturn(filled("tm1-" + t.id(), 1, "96200"));
+
+    assertThat(manager.endTrialTrade(USER, "BTCUSD")).isTrue();
+    assertThat(manager.endTrialTrade(USER, "BTCUSD")).as("already closing").isTrue();
+
+    verify(exchange, times(1))
+        .placeOrder(argThat(o -> o.side() == OrderSide.SELL && o.size() == 1));
+    assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.MADE_WAY);
+  }
+
+  @Test
+  void theTrialsWaitingEntryIsCancelledToMakeRoom() {
+    plans.seeds.put(9L, trialSeed());
+    ManagedTrade t = trades.insert(trade(TradeStatus.WAITING_FOR_ENTRY, 1)).orElseThrow();
+    trades.update(t.withExchangeOrderId(777, OPENED));
+
+    assertThat(manager.endTrialTrade(USER, "BTCUSD")).isTrue();
+
+    verify(exchange).cancelOrder("BTCUSD", 777);
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  @Test
+  void anyOtherTradeOrAccountOrMarketNeverMakesRoom() {
+    save(4);
+    assertThat(manager.endTrialTrade(USER, "BTCUSD")).as("not the trial's").isFalse();
+    plans.seeds.put(9L, trialSeed());
+    assertThat(manager.endTrialTrade(UUID.randomUUID(), "BTCUSD")).isFalse();
+    assertThat(manager.endTrialTrade(USER, "XAUTUSD")).isFalse();
+    verify(exchange, never()).placeOrder(any());
+  }
+
+  /** The plan of a sideways trial trade. */
+  private static PlanSeed trialSeed() {
+    return new PlanSeed(
+        Timeframe.M15,
+        new BigDecimal("97000"),
+        new BigDecimal("400"),
+        null,
+        null,
+        new BigDecimal("96000"),
+        null,
+        ExitPlan.RANGE_TRIAL);
+  }
+
   @Test
   void onlyTheOwnerCanCloseAndOnlyLiveTrades() {
     ManagedTrade t = save(4);

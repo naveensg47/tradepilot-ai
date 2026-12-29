@@ -4,6 +4,7 @@ import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.execution.autopilot.BracketOrderPlacer;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.autopilot.TradingMode;
+import ai.tradepilot.execution.manager.TrialMakesWay;
 import ai.tradepilot.risk.discipline.DisciplineEngine;
 import ai.tradepilot.risk.discipline.DisciplineProfile;
 import ai.tradepilot.risk.discipline.ExchangeSyncStatus;
@@ -60,6 +61,9 @@ public class PreTradeCheckRunner {
   private final EntryLock entryLock;
   private final DecisionAudience audience;
 
+  /** Frees a market held by the sideways trial, or {@code null} for never. */
+  private final TrialMakesWay trial;
+
   /**
    * @param gate the discipline layer's pre-trade gate
    * @param engine lists the accounts
@@ -94,7 +98,8 @@ public class PreTradeCheckRunner {
         quality,
         sync,
         entryLock,
-        DecisionAudience.EVERYONE);
+        DecisionAudience.EVERYONE,
+        null);
   }
 
   /**
@@ -109,6 +114,7 @@ public class PreTradeCheckRunner {
    * @param sync whether the exchange was checked clean since the last pass (ADR-0068)
    * @param entryLock one entry at a time per account (ADR-0075)
    * @param audience which accounts a decision is for; a re-entry only for its own account (IR-10)
+   * @param trial frees a market held by the sideways trial (ADR-0173), or {@code null} for never
    */
   @Autowired
   public PreTradeCheckRunner(
@@ -122,7 +128,9 @@ public class PreTradeCheckRunner {
       SetupQualityRule quality,
       ExchangeSyncStatus sync,
       EntryLock entryLock,
-      DecisionAudience audience) {
+      DecisionAudience audience,
+      TrialMakesWay trial) {
+    this.trial = trial;
     this.audience = audience;
     this.sync = sync;
     this.entryLock = entryLock;
@@ -217,6 +225,28 @@ public class PreTradeCheckRunner {
         v.allowedRiskPct());
   }
 
+  /**
+   * The gate's verdict. When the only thing in the way is a trade on the same market, and that is
+   * the sideways trial's, the trial's trade is ended and the gate is asked again (ADR-0173). A
+   * signal that fails any other check never ends it.
+   */
+  private PreTradeVerdict checked(
+      Decision d, PreTradeRequest request, UUID userId, TradingMode mode) {
+    PreTradeVerdict v = gate.check(userId, request);
+    boolean onlyTheMarket =
+        v.vetoes().size() == 1 && v.vetoes().getFirst().code() == VetoCode.ALREADY_IN_TRADE;
+    if (trial == null
+        || !onlyTheMarket
+        || mode != TradingMode.EXCHANGE
+        || d.signal().setupType() == SetupType.RANGE_TRIAL
+        || !trial.free(userId, d.symbol())) {
+      return v;
+    }
+    log.info(
+        "Decision {} {}: market freed by the sideways trial, checking again", d.id(), d.symbol());
+    return gate.check(userId, request);
+  }
+
   /** Runs and stores one account's check, and sends the order when allowed in exchange mode. */
   private void check(Decision d, PreTradeRequest request, DisciplineProfile account) {
     TradingMode mode = accounts.modeOf(account.userId());
@@ -230,7 +260,7 @@ public class PreTradeCheckRunner {
     }
     PreTradeVerdict v =
         notVerifiedYet(
-            gate.check(account.userId(), request),
+            checked(d, request, account.userId(), mode),
             mode,
             mode == TradingMode.EXCHANGE && sync.readyForEntry(account.userId()));
     Instant now = clock.instant();

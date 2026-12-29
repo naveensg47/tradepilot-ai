@@ -22,7 +22,8 @@ public interface MultiDayRepository {
   void saveEnabled(boolean enabled, Instant at);
 
   /**
-   * Whether any trade, of the AI or of this rule, is running or waiting on a market.
+   * Whether any trade, of the AI or of this rule, is running or waiting on a market. The sideways
+   * trial's trade does not count: it is closed when another trade is ready (ADR-0173).
    *
    * @param symbol instrument
    * @return {@code true} while the market is taken
