@@ -62,7 +62,7 @@ class EntryStudy(unittest.TestCase):
         bars = {0: [105, 106, 104, 105], 300: [105, 109, 104, 109]}
         self.assertEqual(e.prepared(p, bars, 900), 600)
         self.assertIsNone(e.prepared(p, bars, 600))
-        self.assertIsNone(e.prepared(p, {300: bars[300]}, 900))
+        self.assertIs(e.prepared(p, {300: bars[300]}, 900), e.UNKNOWN)
         self.assertIsNone(e.prepared(p, bars | {300: [105, 111, 104, 109]}, 900))
 
     def test_limit_wait_is_never_ai_delay(self):
