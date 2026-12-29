@@ -60,8 +60,12 @@ public class JdbcMultiDayRepository implements MultiDayRepository {
   @Override
   public boolean marketTaken(String symbol) {
     return jdbc.sql(
-            "SELECT EXISTS (SELECT 1 FROM trade t WHERE t.symbol = :symbol AND " + LIVE + ")")
+            "SELECT EXISTS (SELECT 1 FROM trade t WHERE t.symbol = :symbol AND "
+                + LIVE
+                + " AND NOT EXISTS (SELECT 1 FROM signal s WHERE s.analysis_run_id = t.decision_id"
+                + " AND s.setup_type = :trial))")
         .param("symbol", symbol)
+        .param("trial", SetupType.RANGE_TRIAL.name())
         .query(Boolean.class)
         .single();
   }

@@ -20,7 +20,8 @@ public interface StrategyTrades {
   record Result(long adoptedStrategyId, int open, int closed, int wins, BigDecimal pnl) {}
 
   /**
-   * Whether a trade, whoever made it, holds or is entering a market.
+   * Whether a trade holds or is entering a market. The sideways trial's trade does not count: it is
+   * closed when another trade is ready (ADR-0173).
    *
    * @param symbol instrument
    * @return {@code true} while the market is taken

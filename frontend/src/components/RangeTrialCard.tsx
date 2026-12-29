@@ -48,7 +48,7 @@ export function RangeTrialCard() {
       <p className="text-sm text-slate-400">
         When a market moves sideways and the price stretches toward the edge of its 4-day range,
         this trades the move back. Each trade ends at its target, its stop or after 24 hours. One
-        runs at a time, and until it ends no other trade can start on that market.
+        runs at a time. It closes early when a strategy or the AI has a trade ready on that market.
       </p>
       {save.error && (
         <p role="alert" className="text-sm text-rose-300">

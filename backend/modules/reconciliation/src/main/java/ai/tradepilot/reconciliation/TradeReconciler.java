@@ -11,6 +11,7 @@ import ai.tradepilot.execution.manager.StopRestorer;
 import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
 import ai.tradepilot.execution.manager.TradeManager;
+import ai.tradepilot.execution.trade.ExchangeRecheck;
 import ai.tradepilot.execution.trade.ExitReason;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeEventType;
@@ -59,7 +60,7 @@ import org.springframework.stereotype.Component;
  * not add risk while it cannot see its positions.
  */
 @Component
-public class TradeReconciler {
+public class TradeReconciler implements ExchangeRecheck {
 
   private static final Logger log = LoggerFactory.getLogger(TradeReconciler.class);
 
@@ -130,6 +131,7 @@ public class TradeReconciler {
   }
 
   /** One reconciliation pass, under the lock shared with the trade manager. */
+  @Override
   public synchronized void reconcile() {
     status.invalidate();
     lock.run(this::pass);

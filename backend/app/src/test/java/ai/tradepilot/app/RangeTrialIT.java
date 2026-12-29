@@ -8,7 +8,9 @@ import ai.tradepilot.execution.manager.ExitPlan;
 import ai.tradepilot.execution.manager.ManagementStage;
 import ai.tradepilot.execution.manager.TradeManagement;
 import ai.tradepilot.execution.manager.TradeManagementRepository;
+import ai.tradepilot.signal.adopted.StrategyTrades;
 import ai.tradepilot.signal.basis.StrategyBasisReader;
+import ai.tradepilot.signal.multiday.MultiDayRepository;
 import ai.tradepilot.signal.rangetrial.RangeTrialRepository;
 import ai.tradepilot.signal.rangetrial.RangeTrialRepository.Results;
 import ai.tradepilot.signal.rangetrial.RangeTrialRepository.Switch;
@@ -46,6 +48,8 @@ class RangeTrialIT {
   @Autowired private TradeManagementRepository plans;
   @Autowired private StrategyBasisReader strategies;
   @Autowired private StopOuts stopOuts;
+  @Autowired private StrategyTrades strategyTrades;
+  @Autowired private MultiDayRepository multiDay;
   @Autowired private JdbcClient jdbc;
 
   @Test
@@ -99,6 +103,17 @@ class RangeTrialIT {
     trade(signal(SetupType.RANGE_TRIAL), user);
     assertThat(repository.open()).isEqualTo(1);
     assertThat(repository.marketTaken(SYMBOL)).isTrue();
+    // It makes room for a strategy or a multi-day trade (ADR-0173), any other trade does not.
+    assertThat(strategyTrades.marketTaken(SYMBOL)).isFalse();
+    assertThat(multiDay.marketTaken(SYMBOL)).isFalse();
+  }
+
+  @Test
+  void anOrdinaryTradeHoldsItsMarket() {
+    trade(signal(SetupType.BREAKOUT), user());
+
+    assertThat(strategyTrades.marketTaken(SYMBOL)).isTrue();
+    assertThat(multiDay.marketTaken(SYMBOL)).isTrue();
   }
 
   /** An account of its own. */

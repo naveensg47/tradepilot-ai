@@ -309,6 +309,7 @@ export type ExitReason =
   | 'TIME_STOP'
   | 'EARLY_EXIT'
   | 'WEEKEND_CLOSE'
+  | 'MADE_WAY'
   | 'MANUAL'
   | 'OTHER'
 

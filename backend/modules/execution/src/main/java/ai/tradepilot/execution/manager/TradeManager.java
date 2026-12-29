@@ -392,6 +392,59 @@ public class TradeManager {
   }
 
   /**
+   * Ends the sideways trial's trade on a market, so another trade can start there (ADR-0173): an
+   * open position is closed at market, a waiting entry is cancelled. Any other trade is left alone.
+   * Safe to repeat: a close that is already under way is not sent again; the usual loop retries a
+   * refused one.
+   *
+   * @param userId the account that wants the market
+   * @param symbol the market
+   * @return {@code true} when a trial trade held the market and is now being ended
+   */
+  boolean endTrialTrade(UUID userId, String symbol) {
+    return lock.call(() -> {
+      Optional<ManagedTrade> held =
+          trades.findLive().stream()
+              .filter(t -> t.symbol().equals(symbol) && t.userId().equals(userId))
+              .filter(t -> owner.is(userId) && isTrial(t))
+              .findFirst();
+      if (held.isEmpty()) {
+        return false;
+      }
+      ManagedTrade t = held.get();
+      if (t.status() == TradeStatus.WAITING_FOR_ENTRY && t.exchangeOrderId() != null) {
+        exchange.cancelOrder(t.symbol(), t.exchangeOrderId());
+        trades.appendEvent(
+            t.id(),
+            TradeEventType.CANCELLED,
+            "Entry order cancelled: another trade is ready on this market.",
+            clock.instant());
+        log.info("Trade {} {}: waiting trial entry cancelled to make room", t.id(), symbol);
+        return true;
+      }
+      if (t.status() != TradeStatus.OPEN) {
+        return false;
+      }
+      TradeManagement m = planFor(t);
+      if (m.exitAttempts() >= settings.maxExitAttempts()) {
+        return false;
+      }
+      if (m.stage() != ManagementStage.EXITING && !m.hasPending()) {
+        exit(t, m, ExitReason.MADE_WAY, "Another trade is ready on this market.");
+      }
+      return true;
+    });
+  }
+
+  /** Whether a trade belongs to the sideways trial (ADR-0146). */
+  private boolean isTrial(ManagedTrade t) {
+    return plans
+        .seed(t.decisionId())
+        .filter(s -> s.fixedRulePlan() == ExitPlan.RANGE_TRIAL)
+        .isPresent();
+  }
+
+  /**
    * Closes a trade whose stop-loss is missing on the exchange while the price is already past it
    * (ADR-0155): a new stop would trigger at once, so this does what the missing stop would have
    * done. The caller holds the {@link TradeLock}.

@@ -1,6 +1,7 @@
 # ADR-0146: A sideways strategy on trial, with the smallest order and its own brake
 
-**Status:** Accepted (2026-12-26)
+**Status:** Accepted (2026-12-26). Since ADR-0173 the trial's trade closes itself when another trade is
+ready on its market.
 
 ## Context
 Naveen often sees Bitcoin and gold move sideways and wants a strategy for it. On 2026-12-26 about

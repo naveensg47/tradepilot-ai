@@ -320,6 +320,7 @@ public class AlertComposer {
       case "TIME_STOP" -> "closed: Target 1 did not come in time";
       case "EARLY_EXIT" -> "closed early: the AI saw a setup the other way";
       case "WEEKEND_CLOSE" -> "closed before the weekend gap: it was losing or flat";
+      case "MADE_WAY" -> "closed to make room for another trade";
       case "MANUAL" -> "closed by hand";
       default -> "closed";
     };
