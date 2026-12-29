@@ -16,7 +16,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.springframework:spring-context")
     implementation("org.springframework:spring-jdbc")
-    implementation("org.springframework:spring-tx")
+    api("org.springframework:spring-tx")
     implementation("tools.jackson.core:jackson-databind")
     implementation("org.slf4j:slf4j-api")
     testImplementation(testFixtures(project(":modules:analysis")))

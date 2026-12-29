@@ -32,6 +32,22 @@ class PerformanceByGroupIT {
   @Autowired private JdbcClient jdbc;
   @Autowired private JdbcPerformanceSource source;
 
+  @Autowired private ai.tradepilot.backtest.forward.DecisionAudit audit;
+
+  @Test
+  void decisionAuditScopesTradesAndExcludesUnknownSchedules() {
+    UUID owner = user();
+    decision(9881, "TRENDING_UP");
+    trade(check(9881, owner), 9881, owner, "LONG", "12.5");
+    var report = audit.report(owner, SYMBOL, 7, ExchangeVenue.TESTNET);
+    assertThat(report.fills()).hasSize(1);
+    assertThat(report.fills().getFirst().net()).isEqualTo(12.5);
+    assertThat(audit.report(UUID.randomUUID(), SYMBOL, 7, ExchangeVenue.TESTNET).fills()).isEmpty();
+    assertThat(audit.report(owner, SYMBOL, 7, ExchangeVenue.LIVE).fills()).isEmpty();
+    assertThat(report.slots().size()).isBetween(1728, 2016);
+    assertThat(report.slots()).allMatch(slot -> slot.state().equals("NOT_SCHEDULED"));
+  }
+
   @Test
   void readsTheMarketKindOfTheDecidingReadAndKeepsTradesWithout() {
     UUID user = user();

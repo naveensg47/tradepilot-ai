@@ -335,3 +335,10 @@ Local validation and scoped rejection pauses are separate from market declines. 
 ## Integrated check of #250–252
 
 Paper tracking and target maturity now respect the selected holding chart. Entry deadlines stay on the decision chart. Running orders remain visible across history filters. Keep selection on HOLD pending fresh typed outcomes and account paper evidence. No changes to order placement, risk or routing.
+
+## Decision audit · ADR 0174 · shadow only · promotion on hold
+
+- P0.1–5 — Distinguish absent prices, absent decisions and late reads. Replay a confirmed continuation after a skip or selected plan veto, invalidate the opposite direction in shadow and measure net results after friction.
+- P1.1–5 — Use instrument-specific distances and costs, multi-close watches, strategy and regime breakdowns, signal-to-fill drift, excursions and the next three full bars after exit. Historical grouping does not change strategy routing.
+- P2.1–5 — Compare the same market path with the recorded skip. The companion Insights change presents candle paths, decision timing, closed-trade costs, expectancy, drawdown and coverage. Coverage alone cannot certify execution readiness.
+- Reuses the existing plan triggers, second look, slower model schedule, account separation and trade pages. No second scheduler for model calls, retries or orders. See [validation](validation/decision-audit/README.md).
