@@ -294,6 +294,7 @@ Every source stores a `Decision` and publishes `SignalCreatedEvent`. From there 
 | `signal.multiday` | `MultiDayBreakouts`, `MultiDayRule` | The multi-day trend rule on 1 hour candles, testnet only (ADR-0145) |
 | `signal.rangetrial` | `RangeTrial`, `RangeTrialRule` | The sideways trial on 15 minute candles, one contract, parks itself at -3R (ADR-0146). `execution.manager.TrialMakesWay` ends its trade when another one is ready on its market (ADR-0173) |
 | `signal.newsmove` | `NewsMoveTrader`, `NewsMoveRule` | Gold's first move after big news, on a timer thread of its own; passes only the news pause (ADR-0168) |
+| `signal.tradeopinion` | `TradeOpinionService`, `TradeOpinionFacts` | Asks the AI for its opinion on running trades a fixed rule took without it. Writes only to `trade_opinion`, which nothing that trades reads (ADR-0175) |
 | `signal.ailed` | `ReadyTradeFirer`, `StrategiesLead` | Enters the AI's waiting trades when the price reaches them; slows the AI's own reads on markets with a strategy in use (ADR-0144) |
 | `signal.ailed`, `notification` | `ReadyTradeNearWatcher`, `ReadyNearAlert` | The phone heads-up near a waiting trade; nothing that trades listens to it (ADR-0152) |
 | `backtest` | `LuckTest` | Compares every combination a search tries with 1,000 worlds without skill (`BEATS_LUCK`, ADR-0150) |
@@ -472,6 +473,7 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | V79 | `strategy_trial` | The practice time of a new strategy (ADR-0148). |
 | V80 | `own_trade_file` | Delta history files the trader uploaded to analyse their own trades (ADR-0160). Never read by trading code. |
 | V81 | `news_move_switch`, `news_move_reading` | The switch of the news trades, and gold's first move at each big release with what was done (ADR-0168). |
+| V83 | `trade_opinion` | What the AI thinks of a trade a fixed rule took (ADR-0175). |
 
 **Migration rules.** V37 to V40, V47 to V59 and V68 were never used and must stay unused. Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 

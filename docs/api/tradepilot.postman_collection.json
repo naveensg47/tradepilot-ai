@@ -1733,6 +1733,27 @@
             },
             "description": "What the autopilot learned from its closed trades (ADR-0135): what went right and wrong, the main cause, the lesson, and what keeps repeating per market. Only for the exchange owner."
           }
+        },
+        {
+          "name": "Trade opinion",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autopilot/trade-opinions/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autopilot",
+                "trade-opinions",
+                "1"
+              ]
+            },
+            "description": "What the AI thinks of a trade a fixed rule took (ADR-0175), by the decision behind the trade. Only for the exchange owner."
+          }
         }
       ]
     },

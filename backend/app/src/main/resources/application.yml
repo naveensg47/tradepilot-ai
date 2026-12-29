@@ -588,6 +588,13 @@ tradepilot:
     feed-lessons: ${TRADEPILOT_TRADE_REVIEW_FEED_LESSONS:true}
     look-back: 3d
     follow-for: 4h
+  # The AI's opinion on trades a fixed rule took without it (ADR-0175): one AI call per trade, inside
+  # the daily AI budget, asked after the entry. It never changes a trade. within: later than this
+  # after the entry no opinion is asked for. retry-after: wait when the AI could not answer.
+  trade-opinion:
+    enabled: ${TRADEPILOT_TRADE_OPINION:true}
+    within: 1h
+    retry-after: 5m
   # "What if" report (ADR-0058): the AI's finished calls replayed under other rules. A group needs
   # min-calls finished calls before a finding is drawn; the nightly review reads review-days.
   what-if:

@@ -32,6 +32,7 @@ import { SetupGradeBadge } from './SetupGradeBadge'
 import { SideBadge } from './SideBadge'
 import { StrategyLine } from './StrategyLine'
 import { TradeLadder } from './TradeLadder'
+import { TradeOpinionNote } from './TradeOpinionNote'
 import { TradeSteps } from './TradeSteps'
 import { TradeTypeBadge } from './TradeTypeBadge'
 
@@ -191,6 +192,12 @@ export function RunningTradeCard({
         <p className={`mt-3 ${RESULT_CLASS[result.tone]}`}>{result.text}</p>
       )}
       <StrategyLine strategy={trade.strategy} reason className="mt-3" />
+      <TradeOpinionNote
+        decisionId={trade.decisionId}
+        strategy={trade.strategy}
+        brief={!alone}
+        className="mt-2"
+      />
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-800 pt-3 text-xs text-slate-400">
         {trade.riskAmount && (
           <span>Initial risk before fees {formatUsd(Number(trade.riskAmount))}</span>

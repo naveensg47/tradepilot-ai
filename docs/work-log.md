@@ -23,10 +23,12 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
+| ADR | 0176 (0151, 0156 and 0158 were not used; they stay unused) |
+| Flyway migration | V84 |
 | ADR | 0175 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V83 |
 
-_Checked on 2026-12-29: ADRs up to 0173 and migration V82 are in use. Keep one row per item: change
+_Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -38,6 +40,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
+- Claude: the AI's opinion on trades of a fixed rule (ADR-0175, V83), open (PR #318)
 - Claude: the closing price in AI Insights (ADR-0020 amendment 1, no migration), open (PR #317)
 - ChatGPT · backend/decision-audit · schedule-aware coverage, reviewed recovery and private execution timing · ADR 0174, no migration · open (PR #315).
 
