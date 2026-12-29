@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Score ideas on the real market, also across time the app was off (ADR-0170, V82), open
+- Claude: Score ideas on the real market, also across time the app was off (ADR-0170, V82), open (PR #310)
 
 ## Done (newest first)
 
