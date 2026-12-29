@@ -13,7 +13,8 @@ import { currentMoodText } from '../lib/moods'
 import type { PlanObservation } from '../lib/planObservation'
 import { headline, nextNews, soonText, type NowTone } from '../lib/rightNow'
 import { signedPoints } from '../lib/scorecard'
-import { finalTarget } from '../lib/trades'
+import { OPENS_CLASS, useOpenOnClick } from '../hooks/useOpenOnClick'
+import { finalTarget, tradePath } from '../lib/trades'
 import { SideBadge } from './SideBadge'
 import { StrategyLine } from './StrategyLine'
 import { TradeLadder } from './TradeLadder'
@@ -228,11 +229,15 @@ function TradeRow({ trade: t, pnl, fresh, tickSize }: RunningTrade) {
   const fmt = (v: string | number | null) =>
     formatPriceToTick(v == null ? null : String(v), tickSize)
   const waiting = t.status !== 'OPEN'
+  const openOnClick = useOpenOnClick()
   return (
-    <li className="text-sm">
+    <li
+      className={`-mx-2 rounded px-2 py-1 text-sm ${OPENS_CLASS}`}
+      {...openOnClick(tradePath(t.id))}
+    >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <SideBadge sell={t.direction === 'SHORT'} />
-        <Link to="/positions" className="font-medium hover:underline">
+        <Link to={tradePath(t.id)} className="font-medium hover:underline">
           {assetName(t.symbol)}
         </Link>
         <span className="ml-auto text-right">

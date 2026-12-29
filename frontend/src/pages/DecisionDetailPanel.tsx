@@ -11,7 +11,7 @@ import {
   NO_TRADE_KIND_TEXT,
   noTradeKind,
 } from '../lib/decisionFilters'
-import { tradeHeadline } from '../lib/trades'
+import { tradeHeadline, tradePath } from '../lib/trades'
 import type {
   DecisionDetail,
   IndicatorSnapshot,
@@ -234,8 +234,8 @@ function AccountSection({ decisionId, decidedAt }: { decisionId: number; decided
       ) : verdict.kind === 'TRADED' ? (
         <p className="text-slate-200">
           The autopilot placed a real order: {tradeHeadline(verdict.trade)}.{' '}
-          <Link to="/positions" className="text-sky-300 hover:underline">
-            See it in Trades
+          <Link to={tradePath(verdict.trade.id)} className="text-sky-300 hover:underline">
+            Open the trade
           </Link>
         </p>
       ) : verdict.kind === 'NOT_TRADED' ? (

@@ -16,6 +16,7 @@ import { SideBadge } from '../components/SideBadge'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
 import { useInstruments } from '../hooks/useInstruments'
 import { useMarketHours } from '../hooks/useMarketHours'
+import { OPENS_CLASS, useOpenOnClick } from '../hooks/useOpenOnClick'
 import { useNow } from '../hooks/useNow'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { OpportunityQueue } from '../components/OpportunityQueue'
@@ -35,7 +36,7 @@ import { balanceView, openResult } from '../lib/home'
 import { smallerGroups } from '../lib/sizeByResults'
 import { statusAlerts } from '../lib/rightNow'
 import { positionQuote } from '../lib/positionQuote'
-import { EXIT_REASON_LABELS } from '../lib/trades'
+import { EXIT_REASON_LABELS, tradePath } from '../lib/trades'
 
 /** Statuses that count as "on now": waiting for the entry, or open. */
 const ACTIVE: ReadonlySet<Trade['status']> = new Set(['WAITING_FOR_ENTRY', 'OPEN'])
@@ -55,6 +56,7 @@ export function HomePage() {
   const live = useSharedLivePrices()
   const { book } = live
   const instruments = useInstruments()
+  const openOnClick = useOpenOnClick()
   const hours = useMarketHours()
   const status = useAutopilotStatus()
   const trades = useQuery({
@@ -93,7 +95,8 @@ export function HomePage() {
   })
 
   const all = trades.data ?? []
-  const pending = all.some((t) => t.status === 'UNCONFIRMED' || t.status === 'PLACING')
+  const unconfirmed = all.find((t) => t.status === 'UNCONFIRMED' || t.status === 'PLACING')
+  const pending = unconfirmed !== undefined
   const active = all.filter((t) => ACTIVE.has(t.status))
   const closed = all.filter((t) => t.status === 'CLOSED').slice(0, RECENT_CLOSED)
   const priceOf = (symbol: string) => {
@@ -140,11 +143,11 @@ export function HomePage() {
       text: 'The list may be out of date. Check your positions on Delta.',
       to: '/positions',
     })
-  } else if (pending) {
+  } else if (unconfirmed) {
     alerts.push({
       title: 'An order is not confirmed yet',
-      text: 'Check it on the Trades page.',
-      to: '/positions',
+      text: 'Open the trade to check it.',
+      to: tradePath(unconfirmed.id),
     })
   }
   if (attention) {
@@ -244,9 +247,15 @@ export function HomePage() {
           ) : (
             <ul className="divide-y divide-slate-800/80 text-sm">
               {closed.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 py-2">
+                <li
+                  key={t.id}
+                  className={`-mx-2 flex items-center gap-3 rounded px-2 py-2 ${OPENS_CLASS}`}
+                  {...openOnClick(tradePath(t.id))}
+                >
                   <SideBadge sell={t.direction === 'SHORT'} />
-                  <span className="font-medium">{assetName(t.symbol)}</span>
+                  <Link to={tradePath(t.id)} className="font-medium hover:underline">
+                    {assetName(t.symbol)}
+                  </Link>
                   <RealMoneyBadge venue={t.venue} />
                   {t.exitReason && (
                     <span className="hidden truncate text-xs text-slate-400 sm:inline">

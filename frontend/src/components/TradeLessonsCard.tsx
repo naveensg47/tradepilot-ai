@@ -1,9 +1,12 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useTradeReviews } from '../hooks/useTradeReviews'
+import { OPENS_CLASS, useOpenOnClick } from '../hooks/useOpenOnClick'
 import { useNow } from '../hooks/useNow'
 import { assetName } from '../lib/decisions'
 import { formatAge } from '../lib/format'
 import { formatSignedUsd, moneyTone } from '../lib/money'
+import { tradePath } from '../lib/trades'
 import { RealMoneyBadge } from './RealMoneyBadge'
 import { SectionHeader } from './SectionHeader'
 import { SideBadge } from './SideBadge'
@@ -21,6 +24,7 @@ const MOST = 20
  */
 export function TradeLessonsCard() {
   const now = useNow(60_000)
+  const openOnClick = useOpenOnClick()
   const [all, setAll] = useState(false)
   const { data, isPending, error } = useTradeReviews()
   const reviews = data?.reviews ?? []
@@ -63,10 +67,16 @@ export function TradeLessonsCard() {
       {reviews.length > 0 && (
         <ul className="divide-y divide-slate-800 border-t border-slate-800">
           {reviews.slice(0, all ? MOST : SHOWN).map((r) => (
-            <li key={r.tradeId} className="space-y-2 py-3 last:pb-0">
+            <li
+              key={r.tradeId}
+              className={`-mx-2 space-y-2 rounded px-2 py-3 ${OPENS_CLASS}`}
+              {...openOnClick(tradePath(r.tradeId))}
+            >
               <p className="flex flex-wrap items-center gap-2 text-sm">
                 <SideBadge sell={r.direction === 'SHORT'} />
-                <span className="font-medium">{assetName(r.symbol)}</span>
+                <Link to={tradePath(r.tradeId)} className="font-medium hover:underline">
+                  {assetName(r.symbol)}
+                </Link>
                 <RealMoneyBadge venue={r.venue} />
                 <span className={`font-semibold tabular-nums ${moneyTone(Number(r.pnl))}`}>
                   {formatSignedUsd(Number(r.pnl))}

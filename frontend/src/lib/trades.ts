@@ -214,6 +214,24 @@ export function tradeHeadline(trade: Trade): string {
   return `${side} ${assetName(trade.symbol)} · ${size} ${unit}`
 }
 
+/** Statuses that are still running: waiting for the entry, or open. */
+const RUNNING: ReadonlySet<Trade['status']> = new Set([
+  'WAITING_FOR_ENTRY',
+  'OPEN',
+  'PLACING',
+  'UNCONFIRMED',
+])
+
+/** True while a trade is open or its entry can still fill. */
+export function isRunning(trade: Trade): boolean {
+  return RUNNING.has(trade.status)
+}
+
+/** The address of a trade's own page (ADR-0171); every place that shows a trade links there. */
+export function tradePath(id: number): string {
+  return `/positions/${id}`
+}
+
 /** How a trade turned out: text and colour. */
 export interface TradeResult {
   text: string

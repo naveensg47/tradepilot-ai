@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import type { EquityPoint } from '../api/reportsTypes'
 import { formatSignedUsd } from '../lib/money'
+import { tradePath } from '../lib/trades'
 import { equityPath, periodDrawdown } from '../lib/reports'
 
 /**
@@ -8,9 +10,20 @@ import { equityPath, periodDrawdown } from '../lib/reports'
  * the chart or moving the slider shows one trade.
  *
  * @param points result after each trade, oldest first; at least one
+ * @param opens whether the trades have a page of their own, so a click opens the one pointed at
+ *   (ADR-0171); off for the trader's uploaded trades
  * @param up whether the period ended with a profit, which sets the colour of the line
  */
-export function ResultCurve({ points: all, up: profit }: { points: EquityPoint[]; up: boolean }) {
+export function ResultCurve({
+  points: all,
+  up: profit,
+  opens = false,
+}: {
+  points: EquityPoint[]
+  up: boolean
+  opens?: boolean
+}) {
+  const navigate = useNavigate()
   const width = 800
   const height = 160
   const [drawdown, setDrawdown] = useState(false)
@@ -49,11 +62,19 @@ export function ResultCurve({ points: all, up: profit }: { points: EquityPoint[]
           ? 'Below the highest cumulative result in this period, starting at $0.'
           : 'Cumulative result after fees.'}
       </p>
-      <output>{caption}</output>
+      <p className="flex flex-wrap items-center gap-x-3">
+        <output>{caption}</output>
+        {opens && point && (
+          <Link to={tradePath(point.tradeId)} className="text-xs text-sky-300 hover:underline">
+            Open this trade
+          </Link>
+        )}
+      </p>
       <svg
         aria-hidden
         viewBox={`0 0 ${width} ${height}`}
-        className="h-40 w-full"
+        className={`h-40 w-full ${opens && point ? 'cursor-pointer' : ''}`}
+        onClick={() => opens && point && void navigate(tradePath(point.tradeId))}
         preserveAspectRatio="none"
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect()
