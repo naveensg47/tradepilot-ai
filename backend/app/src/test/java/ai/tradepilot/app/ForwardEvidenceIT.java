@@ -63,8 +63,8 @@ class ForwardEvidenceIT {
               VALUES('XAUTUSD','5m',?::timestamptz-interval '7 minutes',?::timestamptz-interval '2 minutes',2999,'SKIPPED','ORDER_FLOW_AGAINST')
               RETURNING id,decided_at)
             INSERT INTO ready_trade(symbol,source_decision_id,direction,setup_type,conviction,trigger_price,
-              stop_price,target1_price,atr,price_at_arming,reason,created_at,expires_at,status,closed_at,fired_decision_id)
-            SELECT 'XAUTUSD',id,'SHORT','BREAKOUT',3,3000,3004,2990,4,3001,'fixture',decided_at-interval '10 minutes',
+              stop_price,target1_price,target2_price,target3_price,atr,price_at_arming,reason,created_at,expires_at,status,closed_at,fired_decision_id)
+            SELECT 'XAUTUSD',id,'SHORT','BREAKOUT',3,3000,3004,2990,2980,2970,4,3001,'fixture',decided_at-interval '10 minutes',
               decided_at+interval '1 hour','FIRED',decided_at,id FROM veto
             """)
         .params(Timestamp.from(close), Timestamp.from(close))
