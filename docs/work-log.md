@@ -36,13 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: A page for every trade, opened by clicking it anywhere (ADR-0171), open (PR #312)
 - Claude: India time on the charts (ADR-0172), open
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-29 | Claude | A page for every trade, opened by clicking it anywhere (ADR-0171) | #312 |
 | 2026-12-29 | Claude | Second try after a stop-out and chart levels on real prices (ADR-0060, ADR-0111 amendments) | #311 |
 | 2026-12-29 | Claude | Score ideas on the real market, also across time the app was off (ADR-0170, V82) | #310 |
 | 2026-12-28 | Claude | Funding and open interest from the real market (ADR-0169) | #309 |
