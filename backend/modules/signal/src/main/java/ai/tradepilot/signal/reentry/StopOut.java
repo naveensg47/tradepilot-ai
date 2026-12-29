@@ -11,7 +11,7 @@ import java.util.Objects;
  * @param decisionId the decision it came from
  * @param symbol instrument
  * @param direction the trade's side
- * @param stop the stop that filled
+ * @param stop the stop that was reached, in the real market's prices
  * @param closedAt when it closed
  */
 public record StopOut(

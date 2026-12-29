@@ -61,6 +61,19 @@ class ReEntryStoreIT {
         .isEqualTo("FIRED");
   }
 
+  @Test
+  void aTestnetStopIsMovedBackToTheRealMarketsPrices() throws Exception {
+    UUID user = me(signUp("reentry-shift@example.com"));
+    long trade = stoppedTrade(user, 9302);
+    // The testnet traded 6 points under the real market when this trade was opened. On the other
+    // market, so the gold test of this class does not see it.
+    jdbc.update("UPDATE trade SET price_shift = -6, symbol = 'BTCUSD' WHERE id = ?", trade);
+
+    assertThat(stopOuts.since("BTCUSD", Instant.now().minusSeconds(600)))
+        .singleElement()
+        .satisfies(o -> assertThat(o.stop()).isEqualTo(3656.0));
+  }
+
   /** A re-entry idea for the stopped gold buy. */
   private static ArmedTrade reEntry(long decisionId) {
     Instant now = Instant.now();
