@@ -1,5 +1,4 @@
 import type { DecisionSummary } from '../api/insightsTypes'
-import type { Trade } from '../api/autopilotTypes'
 
 /**
  * Filters and plain groupings for AI Insights (R18, U06). Pure functions, so they are easy to test.
@@ -99,27 +98,4 @@ export function distinct(
   pick: (d: DecisionSummary) => string | null | undefined,
 ): string[] {
   return [...new Set(list.map(pick).filter((v): v is string => !!v))].sort()
-}
-
-/** What the trader's own account did with a read (U06 "account verdict"). */
-export type AccountVerdict =
-  { kind: 'TRADED'; trade: Trade } | { kind: 'NOT_TRADED' } | { kind: 'UNKNOWN' }
-
-/**
- * Finds the account's trade from a read among the recent trades.
- *
- * @param decisionId the read
- * @param trades recent trades, or undefined when they could not be loaded
- * @param complete whether the list surely reaches back past the read (otherwise a missing trade is
- *     "not known", never "not traded")
- */
-export function accountVerdict(
-  decisionId: number,
-  trades: readonly Trade[] | undefined,
-  complete: boolean,
-): AccountVerdict {
-  if (!trades) return { kind: 'UNKNOWN' }
-  const trade = trades.find((t) => t.decisionId === decisionId)
-  if (trade) return { kind: 'TRADED', trade }
-  return complete ? { kind: 'NOT_TRADED' } : { kind: 'UNKNOWN' }
 }

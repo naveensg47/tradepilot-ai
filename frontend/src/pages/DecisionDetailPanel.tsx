@@ -4,16 +4,13 @@ import { Link, useParams } from 'react-router'
 import { durationText } from '../lib/decisionTiming'
 import { ApiError } from '../api/http'
 import { fetchDecision } from '../api/insightsApi'
-import { fetchTrades } from '../api/autopilotApi'
-import {
-  accountVerdict,
-  NO_TRADE_KIND_LABEL,
-  NO_TRADE_KIND_TEXT,
-  noTradeKind,
-} from '../lib/decisionFilters'
-import { tradeHeadline, tradePath } from '../lib/trades'
+import { NO_TRADE_KIND_LABEL, NO_TRADE_KIND_TEXT, noTradeKind } from '../lib/decisionFilters'
+import { paperLine } from '../lib/decisionResult'
+import { isRunning, tradeHeadline, tradePath, tradeResult } from '../lib/trades'
+import { isRealMoney } from '../lib/venue'
 import type {
   DecisionDetail,
+  DecisionSummary,
   IndicatorSnapshot,
   TradePlan,
   TrackerEvent,
@@ -24,6 +21,7 @@ import { ChecklistPanel } from '../components/ChecklistPanel'
 import { MarketContextPanel } from '../components/MarketContextPanel'
 import { NewsPanel } from '../components/NewsPanel'
 import { BigPictureBadge } from '../components/BigPictureBadge'
+import { RealMoneyBadge } from '../components/RealMoneyBadge'
 import { RegimeBadge } from '../components/RegimeBadge'
 import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
@@ -38,7 +36,6 @@ import {
   directionLabel,
   formatUsd,
   plainHeadline,
-  plainResult,
   RESULT_TONE_CLASS,
   signalOutcome,
   TRACKER_EVENT_LABELS,
@@ -48,6 +45,9 @@ import {
 import { formatWhen, formatNumber, formatPriceToTick } from '../lib/format'
 import { bucketStart } from '../lib/candles'
 import { callEndTime, callWindow, stepMarkers } from '../lib/callReplay'
+
+/** How often a read whose own trade is still running is loaded again. */
+const RUNNING_POLL_MS = 30_000
 
 /**
  * One decision in full (/insights/:decisionId). The top reads like a note from a trading friend:
@@ -67,6 +67,11 @@ export function DecisionDetailPanel() {
     queryKey: ['insights', 'decision', id],
     queryFn: () => fetchDecision(id),
     enabled: Number.isFinite(id),
+    // While your own trade runs, keep looking so its closing price appears by itself.
+    refetchInterval: (q) => {
+      const trade = q.state.data?.summary.trade
+      return trade && isRunning(trade) ? RUNNING_POLL_MS : false
+    },
   })
   if (decision.isPending) {
     return <Panel>Loading decision…</Panel>
@@ -94,7 +99,7 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
     [tickSize],
   )
   const decidedAt = formatWhen(Date.parse(summary.decidedAt))
-  const result = plainResult(summary.signalStatus, summary.resultUsd)
+  const result = paperLine(summary, price)
   const confidence = confidenceLabel(judgement?.conviction ?? null)
 
   return (
@@ -118,9 +123,7 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
         )}
       </section>
 
-      {summary.outcome === 'SIGNAL' && (
-        <AccountSection decisionId={summary.id} decidedAt={summary.decidedAt} />
-      )}
+      {summary.outcome === 'SIGNAL' && <AccountSection summary={summary} price={price} />}
 
       <HowMade detail={detail} />
 
@@ -150,9 +153,7 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
             {formatUsd(Number(plan.referenceEquity))} practice account.
           </p>
           {result && (
-            <p className={`text-sm font-medium ${RESULT_TONE_CLASS[result.tone]}`}>
-              {`Result: ${result.text}`}
-            </p>
+            <p className={`text-sm font-medium ${RESULT_TONE_CLASS[result.tone]}`}>{result.text}</p>
           )}
         </section>
       )}
@@ -183,9 +184,6 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
   )
 }
 
-/** Recent trades looked at to find the account's trade from a read. */
-const VERDICT_TRADES = 200
-
 /**
  * The kind of no-trade, as a banner (U06): a technical problem in amber with "not the AI saying
  * no", the AI's own no, or a rule in code. Nothing for a trade.
@@ -211,42 +209,64 @@ function NoTradeBanner({ skipReason }: { skipReason: string | null }) {
 
 /**
  * What the trader's own account did with a trade idea (U06 "account verdict"): the real trade with
- * a link, "no trade on your account", or "not known" when the trades could not be read or do not
- * reach back far enough. Never guesses "not traded".
+ * the prices it got in and closed at, its result and a link, or "no order". The prices come from
+ * Delta's fills, so they can differ from the idea's prices and from its ending on paper.
  */
-function AccountSection({ decisionId, decidedAt }: { decisionId: number; decidedAt: string }) {
-  const trades = useQuery({
-    queryKey: ['autopilot', 'trades', VERDICT_TRADES],
-    queryFn: () => fetchTrades(VERDICT_TRADES),
-  })
-  const list = trades.isError ? undefined : trades.data
-  const oldest = list?.at(-1)
-  const complete =
-    list != null &&
-    (list.length < VERDICT_TRADES ||
-      (oldest != null && Date.parse(oldest.createdAt) <= Date.parse(decidedAt)))
-  const verdict = accountVerdict(decisionId, list, complete)
+function AccountSection({
+  summary,
+  price,
+}: {
+  summary: DecisionSummary
+  price: (value: string | null | undefined) => string
+}) {
+  const { trade } = summary
+  const direction = summary.direction ?? 'LONG'
+  const result = trade ? tradeResult(trade) : null
   return (
-    <section aria-label="Your account" className="text-sm">
-      <h3 className="mb-1 font-medium">Your account</h3>
-      {trades.isPending ? (
-        <p className="text-slate-400">Checking your trades…</p>
-      ) : verdict.kind === 'TRADED' ? (
-        <p className="text-slate-200">
-          The autopilot placed a real order: {tradeHeadline(verdict.trade)}.{' '}
-          <Link to={tradePath(verdict.trade.id)} className="text-sky-300 hover:underline">
-            Open the trade
-          </Link>
-        </p>
-      ) : verdict.kind === 'NOT_TRADED' ? (
+    <section aria-label="Your account" className="space-y-2 text-sm">
+      <h3 className="font-medium">Your account</h3>
+      {trade && result ? (
+        <>
+          <p className="flex flex-wrap items-center gap-2 text-slate-200">
+            <span>
+              The autopilot placed a real order:{' '}
+              {tradeHeadline({ ...trade, symbol: summary.symbol, direction })}.{' '}
+              <Link to={tradePath(trade.id)} className="text-sky-300 hover:underline">
+                Open the trade
+              </Link>
+            </span>
+            <RealMoneyBadge venue={trade.venue} />
+          </p>
+          {trade.filledContracts > 0 && (
+            <dl className="grid grid-cols-2 gap-3">
+              <PlainLevel label="Got in at" value={price(trade.entryPrice)} />
+              <PlainLevel
+                label={trade.closedAt ? `Closed at (${formatWhen(trade.closedAt)})` : 'Closed at'}
+                value={
+                  trade.status !== 'CLOSED'
+                    ? 'Still open'
+                    : trade.exitPrice == null
+                      ? 'Not known'
+                      : price(trade.exitPrice)
+                }
+                tone={result.tone}
+              />
+            </dl>
+          )}
+          <p className={`font-medium ${RESULT_TONE_CLASS[result.tone]}`}>{result.text}</p>
+          {trade.filledContracts > 0 && !isRealMoney(trade.venue) && (
+            <p className="text-xs text-slate-500">
+              Prices from Delta's test account, which can differ from the idea's prices.
+            </p>
+          )}
+        </>
+      ) : (
         <p className="text-slate-400">
           No order on your account from this idea (a limit, a pause or a newer read stopped it).{' '}
           <Link to="/autopilot/ideas" className="text-sky-300 hover:underline">
             See why on Autopilot
           </Link>
         </p>
-      ) : (
-        <p className="text-amber-300">Not known: your trades could not be checked right now.</p>
       )}
     </section>
   )

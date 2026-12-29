@@ -209,7 +209,9 @@ export function canClose(trade: Trade): boolean {
  *
  * @param trade the trade
  */
-export function tradeHeadline(trade: Trade): string {
+export function tradeHeadline(
+  trade: Pick<Trade, 'symbol' | 'direction' | 'contracts' | 'filledContracts'>,
+): string {
   const side = trade.direction === 'SHORT' ? 'Sell' : 'Buy'
   const size = trade.filledContracts > 0 ? trade.filledContracts : trade.contracts
   const unit = size === 1 ? 'contract' : 'contracts'
@@ -225,7 +227,7 @@ const RUNNING: ReadonlySet<Trade['status']> = new Set([
 ])
 
 /** True while a trade is open or its entry can still fill. */
-export function isRunning(trade: Trade): boolean {
+export function isRunning(trade: Pick<Trade, 'status'>): boolean {
   return RUNNING.has(trade.status)
 }
 
@@ -245,7 +247,9 @@ export interface TradeResult {
  *
  * @param trade the trade
  */
-export function tradeResult(trade: Trade): TradeResult {
+export function tradeResult(
+  trade: Pick<Trade, 'status' | 'note' | 'exitReason' | 'pnl' | 'fees'>,
+): TradeResult {
   if (trade.status !== 'CLOSED') {
     return { text: trade.note ?? TRADE_STATUS_LABELS[trade.status], tone: 'neutral' }
   }
