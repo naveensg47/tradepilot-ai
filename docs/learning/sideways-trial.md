@@ -15,7 +15,16 @@ when it loses too much.
               -> TradeManager with exit plan RANGE_TRIAL: stop, target or 24 hours
 ```
 
+When another trade is ready on the trial's market (ADR-0173):
+```
+PreTradeGate: only objection is "already in a trade"
+  -> TrialMakesWay: is it the trial's trade? close it, compare with the exchange until it is flat
+     -> PreTradeGate again -> BracketOrderPlacer (the new trade)
+```
+
 ## Concepts
+- **Close, confirm, then open.** Two trades on one market would share one position on the exchange. Waiting
+  for the exchange to confirm the close keeps their stops and results apart.
 - **Testing many versions finds luck.** With 50,000 tries some look great. The honest check is to fix the
   winners first and then run them on months nobody looked at. All 10 failed there.
 - **Win rate hides the shape.** Range trades win often and small; one real breakout takes it back.

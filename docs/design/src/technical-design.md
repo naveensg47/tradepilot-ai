@@ -292,7 +292,7 @@ Every source stores a `Decision` and publishes `SignalCreatedEvent`. From there 
 | `signal.adopted` | `AdoptedStrategyRunner`, `StrategyTrades` | Checks up to three places per market on each strategy's own candle size (ADR-0136). Stores `MARKET_TAKEN` when a trade runs there and `ON_TRIAL` while a new strategy practises. The AI is asked only on the real account (ADR-0143) |
 | `backtest.research.adopt` | `StrategyTrialService` | Works out the practice trades every hour from real candles, and ends the trial after 3 days unless they lost 2R or more (ADR-0148) |
 | `signal.multiday` | `MultiDayBreakouts`, `MultiDayRule` | The multi-day trend rule on 1 hour candles, testnet only (ADR-0145) |
-| `signal.rangetrial` | `RangeTrial`, `RangeTrialRule` | The sideways trial on 15 minute candles, one contract, parks itself at -3R (ADR-0146) |
+| `signal.rangetrial` | `RangeTrial`, `RangeTrialRule` | The sideways trial on 15 minute candles, one contract, parks itself at -3R (ADR-0146). `execution.manager.TrialMakesWay` ends its trade when another one is ready on its market (ADR-0173) |
 | `signal.newsmove` | `NewsMoveTrader`, `NewsMoveRule` | Gold's first move after big news, on a timer thread of its own; passes only the news pause (ADR-0168) |
 | `signal.ailed` | `ReadyTradeFirer`, `StrategiesLead` | Enters the AI's waiting trades when the price reaches them; slows the AI's own reads on markets with a strategy in use (ADR-0144) |
 | `signal.ailed`, `notification` | `ReadyTradeNearWatcher`, `ReadyNearAlert` | The phone heads-up near a waiting trade; nothing that trades listens to it (ADR-0152) |

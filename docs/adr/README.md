@@ -175,3 +175,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0170](0170-score-ideas-on-the-real-market-without-gaps.md) | Ideas are scored on real-market prices, a gap while the app was off is replayed from 1-minute candles first, and older results are corrected once | Accepted |
 | [0171](0171-a-page-for-every-trade.md) | Every trade has its own page, and every place that shows a trade opens it with one click anywhere on the row | Accepted |
 | [0172](0172-india-time-on-the-charts.md) | Chart times and day lines in India time, by moving the times given to the chart library | Accepted |
+| [0173](0173-sideways-trial-makes-way.md) | The sideways trial's trade closes itself when a strategy, a multi-day trade or the AI is ready on its market, and the new trade starts once the exchange confirms | Accepted |
