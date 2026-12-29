@@ -47,6 +47,9 @@ class DecisionAuditControllerTest {
     var mvc =
         MockMvcBuilders.standaloneSetup(new DecisionAuditController(service, SETTINGS)).build();
     var user = UUID.randomUUID();
+    mvc.perform(get("/api/v1/reports/decision-audit/markets").principal(user::toString))
+        .andExpect(status().isOk())
+        .andExpect(content().json("[\"XAUTUSD\",\"BTCUSD\"]"));
     String url = "/api/v1/reports/decision-audit?venue=TESTNET&symbol=XAUTUSD";
     mvc.perform(get(url)).andExpect(status().isUnauthorized());
     mvc.perform(get(url + "&days=500").principal(user::toString))

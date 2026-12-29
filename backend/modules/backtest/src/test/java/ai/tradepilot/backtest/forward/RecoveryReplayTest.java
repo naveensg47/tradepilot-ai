@@ -72,4 +72,15 @@ class RecoveryReplayTest {
     assertThat(RecoveryReplay.replay(watch, b, ForwardModel.costs("BTCUSD")).state())
         .isEqualTo("COST_OR_LATE");
   }
+
+  @Test
+  void coverageFollowsTheEffectiveStyle() {
+    var change = java.time.Instant.ofEpochSecond(900);
+    assertThat(AuditSchedule.boundary(ai.tradepilot.common.domain.Timeframe.M15, null))
+        .isEqualTo(Long.MAX_VALUE);
+    assertThat(AuditSchedule.boundary(ai.tradepilot.common.domain.Timeframe.M5, change))
+        .isEqualTo(900);
+    assertThat(AuditSchedule.boundary(ai.tradepilot.common.domain.Timeframe.M5, null))
+        .isEqualTo(Long.MIN_VALUE);
+  }
 }

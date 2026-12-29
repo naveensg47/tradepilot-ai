@@ -32,12 +32,13 @@ final class RecoveryReplay {
       Double net,
       Double stressed) {}
 
+  /** Unresolved and rejected paths never contribute a zero return. */
   private static Trial pending(
       Watch w, List<Bar> path, String state, int side, double level, Long trigger) {
     return new Trial(w, path, state, side, level, trigger, null, null, null, null, null);
   }
 
-  // First three bars end at source. After confirmation allow a full bar for processing.
+  /** Form the box from closed bars and wait a full bar after the break before entering. */
   static Trial replay(Watch w, List<Bar> path, CostModel costs) {
     double high = Double.NEGATIVE_INFINITY, low = Double.POSITIVE_INFINITY;
     int side = 0;
@@ -104,7 +105,7 @@ final class RecoveryReplay {
         mature ? net(path, first, side, stop, target, w.atr(), costs.stressed(1.5)) : null);
   }
 
-  // Keep the same end for both arms. Stops win ties and gaps use the worse open.
+  /** Compare at the same horizon with stops winning ties and gaps filled at the worse open. */
   private static double net(
       List<Bar> bars, int first, int d, double stop, double target, double atr, CostModel c) {
     var start = bars.get(first);

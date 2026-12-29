@@ -32,6 +32,13 @@ public class DecisionAuditController {
     this.settings = settings;
   }
 
+  /** Configured markets with known costs, in operator preference order. */
+  @GetMapping("/api/v1/reports/decision-audit/markets")
+  public List<String> markets(Principal principal) {
+    if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+    return settings.symbols().stream().filter(settings::accepts).distinct().toList();
+  }
+
   /**
    * One instrument's decision audit.
    *

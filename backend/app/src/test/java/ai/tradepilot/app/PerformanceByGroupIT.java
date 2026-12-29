@@ -35,7 +35,7 @@ class PerformanceByGroupIT {
   @Autowired private ai.tradepilot.backtest.forward.DecisionAudit audit;
 
   @Test
-  void decisionAuditScopesTradesAndCountsMissingSlots() {
+  void decisionAuditScopesTradesAndExcludesUnknownSchedules() {
     UUID owner = user();
     decision(9881, "TRENDING_UP");
     trade(check(9881, owner), 9881, owner, "LONG", "12.5");
@@ -45,8 +45,7 @@ class PerformanceByGroupIT {
     assertThat(audit.report(UUID.randomUUID(), SYMBOL, 7, ExchangeVenue.TESTNET).fills()).isEmpty();
     assertThat(audit.report(owner, SYMBOL, 7, ExchangeVenue.LIVE).fills()).isEmpty();
     assertThat(report.slots().size()).isBetween(1728, 2016);
-    assertThat(report.slots().getFirst().state()).isEqualTo("NO_BAR");
-    assertThat(report.slots().getLast().state()).isEqualTo("PENDING");
+    assertThat(report.slots()).allMatch(slot -> slot.state().equals("NOT_SCHEDULED"));
   }
 
   @Test

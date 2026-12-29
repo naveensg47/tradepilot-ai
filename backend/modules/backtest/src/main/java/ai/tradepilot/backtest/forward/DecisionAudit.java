@@ -18,11 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class DecisionAudit {
   private final JdbcClient db;
   private final Clock clock;
+  private final AuditSchedule schedule;
 
   /** Uses the application clock for the entire report. */
-  public DecisionAudit(JdbcClient db, Clock clock) {
+  public DecisionAudit(JdbcClient db, AuditSchedule schedule, Clock clock) {
     this.db = db;
     this.clock = clock;
+    this.schedule = schedule;
   }
 
   /** Five-minute close including the distinction between missing prices and missing reads. */
@@ -104,6 +106,7 @@ public class DecisionAudit {
             THEN CASE ai_judgement->>'direction' WHEN 'SHORT' THEN -1 WHEN 'LONG' THEN 1 END END
             FROM analysis_run a WHERE symbol=? AND timeframe='5m' AND candle_open_time>=?
             AND candle_open_time<? AND decided_at<=?
+            AND candle_open_time=date_bin('5 minutes',candle_open_time,timestamptz '2000-01-01 UTC')
             AND NOT EXISTS(SELECT FROM ready_trade r WHERE r.fired_decision_id=a.id)
             ORDER BY decided_at,id
             """)
@@ -119,19 +122,24 @@ public class DecisionAudit {
         .list()
         .forEach(e -> reads.putIfAbsent(e.getKey(), e.getValue()));
     var slots = new ArrayList<Slot>();
+    long requiredAfter = schedule.requiredAfter(symbol);
     int eligible = 0;
     for (long t = from + 300; t <= end; t += 300) {
       Read r = reads.get(t);
       String state =
-          r == null && t == end
-              ? "PENDING"
-              : !bars.containsKey(t - 300)
-                  ? "NO_BAR"
-                  : r == null
-                      ? "NO_READ"
-                      : r.decided() < t || r.decided() >= t + 300 || "LATE_CLOSE".equals(r.gate())
-                          ? "LATE"
-                          : "RECORDED";
+          r == null && t <= requiredAfter
+              ? "NOT_SCHEDULED"
+              : r == null && t == end
+                  ? "PENDING"
+                  : !bars.containsKey(t - 300)
+                      ? "NO_BAR"
+                      : r == null
+                          ? "NO_READ"
+                          : r.decided() < t
+                                  || r.decided() >= t + 300
+                                  || "LATE_CLOSE".equals(r.gate())
+                              ? "LATE"
+                              : "RECORDED";
       slots.add(
           new Slot(
               t,
@@ -194,7 +202,7 @@ public class DecisionAudit {
                 SELECT a.id,date_bin('5 minutes',a.decided_at,timestamptz '2000-01-01 UTC')+interval '5 minutes',
                 a.skip_reason,coalesce(a.regime,'UNKNOWN'),r.direction,abs(r.target1_price-r.trigger_price),r.atr
                 FROM ready_trade r JOIN analysis_run a ON a.id=r.fired_decision_id AND r.symbol=a.symbol
-                WHERE a.symbol=? AND a.decided_at>=? AND a.decided_at<? AND r.created_at<=a.decided_at
+                WHERE a.symbol=? AND a.decided_at>=? AND a.decided_at<? AND r.created_at<=a.decided_at AND r.re_entry_of_trade IS NULL
                 AND a.skip_reason IN ('ORDER_FLOW_AGAINST','LOW_REWARD_TO_RISK')
                 ORDER BY a.decided_at DESC,a.id DESC
                 """)

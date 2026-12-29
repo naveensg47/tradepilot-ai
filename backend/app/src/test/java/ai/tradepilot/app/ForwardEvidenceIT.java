@@ -51,6 +51,11 @@ class ForwardEvidenceIT {
             """)
         .params(Timestamp.from(close), Timestamp.from(close), close.getEpochSecond() + 300)
         .update();
+    // A faster strategy decision shares the second but never the exact market close.
+    db.sql(
+            "INSERT INTO analysis_run(symbol,timeframe,candle_open_time,decided_at,close_price,outcome,skip_reason) VALUES('XAUTUSD','5m',?::timestamptz-interval '5 minutes'+interval '1 millisecond',?,2999,'SKIPPED','ON_TRIAL')")
+        .params(Timestamp.from(close), Timestamp.from(close.minusSeconds(1)))
+        .update();
     var report = audit.report(UUID.randomUUID(), "XAUTUSD", 7, ExchangeVenue.TESTNET);
     assertThat(report.eligible()).isOne();
     assertThat(report.trials()).hasSize(1);

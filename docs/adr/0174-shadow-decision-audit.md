@@ -15,3 +15,7 @@ Use a common endpoint 70 minutes after the anchor, adverse stop priority on ambi
 Overlapping trials are dependent. Their mean measures this selected sample, with no portfolio sizing or capital constraints. A payoff filter alone cannot establish positive expectancy. Require independent forward evidence before considering promotion. Other management rules including the sideways trial yielding to another trade are outside this counterfactual.
 
 Market decisions are shared. Exposure exclusions and closed fills are scoped to the authenticated caller and selected venue. Use India calendar days including the current partial day. Excursions use whole candles only. Post-exit movement is descriptive and cannot justify holding longer on its own.
+
+## Review clarification
+
+Only exact five-minute grid rows qualify as scheduled decisions. Strategy rows offset by milliseconds and stop-out retries are outside this comparison. Require five-minute coverage only after the latest known selection of a five-minute style, or for an unchanged five-minute default. The database retains only the latest style choice. Mark absent checks before that choice or under a slower style as NOT_SCHEDULED and exclude them from warnings and coverage. Actual recorded checks remain inspectable. This report cannot certify the separate 15-minute or hourly schedule.
