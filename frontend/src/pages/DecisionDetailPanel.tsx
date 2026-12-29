@@ -30,6 +30,7 @@ import { useInstruments } from '../hooks/useInstruments'
 import { CallFeedbackButtons } from '../components/CallFeedbackButtons'
 import { DecisionPill } from '../components/DecisionPill'
 import { StrategyLine } from '../components/StrategyLine'
+import { TradeOpinionNote } from '../components/TradeOpinionNote'
 import {
   assetName,
   confidenceLabel,
@@ -113,6 +114,9 @@ function DecisionView({ detail }: { detail: DecisionDetail }) {
         <p className="text-base text-slate-100">{plainHeadline(summary, price)}</p>
         {judgement?.summary && <p className="text-sm text-slate-300">{judgement.summary}</p>}
         <StrategyLine strategy={summary.strategy} explain />
+        {summary.outcome === 'SIGNAL' && (
+          <TradeOpinionNote decisionId={summary.id} strategy={summary.strategy} />
+        )}
         {summary.outcome === 'SIGNAL' && confidence && (
           <p className="text-sm text-slate-400">AI confidence: {confidence}</p>
         )}

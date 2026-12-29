@@ -46,6 +46,7 @@ import { RangeTrialCard } from '../components/RangeTrialCard'
 import { TradeTypeBadge } from '../components/TradeTypeBadge'
 import { StrategyLine } from '../components/StrategyLine'
 import { TradeLessonsCard } from '../components/TradeLessonsCard'
+import { TradeOpinionNote } from '../components/TradeOpinionNote'
 import { TradeReviewNote } from '../components/TradeReviewNote'
 import { useTradeReviews } from '../hooks/useTradeReviews'
 import {
@@ -433,6 +434,11 @@ function FinishedTable({ trades, now }: { trades: readonly Trade[]; now: number 
                     <tr className="border-b border-slate-800/70">
                       <td colSpan={9} className="px-3 pb-3 whitespace-normal">
                         <StrategyLine strategy={t.strategy} reason explain className="mt-2" />
+                        <TradeOpinionNote
+                          decisionId={t.decisionId}
+                          strategy={t.strategy}
+                          className="mt-2"
+                        />
                         {review && (
                           <div className="mt-3 rounded-lg bg-slate-950/60 p-3">
                             <h3 className="mb-2 text-sm font-medium">What the autopilot learned</h3>

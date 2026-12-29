@@ -13,6 +13,7 @@ import { SideBadge } from '../components/SideBadge'
 import { StrategyLine } from '../components/StrategyLine'
 import { TimeframeTabs } from '../components/TimeframeTabs'
 import { TradeDayChart } from '../components/TradeDayChart'
+import { TradeOpinionNote } from '../components/TradeOpinionNote'
 import { TradeNoteEditor } from '../components/TradeNoteEditor'
 import { TradeReviewNote } from '../components/TradeReviewNote'
 import { TradeSteps } from '../components/TradeSteps'
@@ -205,6 +206,7 @@ function FinishedTrade({ trade: t, now }: { trade: Trade; now: number }) {
       <section aria-label="Why it was taken" className="surface space-y-2 p-5">
         <h2 className="card-title">Why it was taken</h2>
         <StrategyLine strategy={t.strategy} reason explain />
+        <TradeOpinionNote decisionId={t.decisionId} strategy={t.strategy} />
         <Link
           to={`/insights/${t.decisionId}`}
           className="inline-block text-sm text-sky-300 hover:underline"
