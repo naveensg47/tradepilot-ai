@@ -76,6 +76,26 @@ public class ExchangeTradeLedger implements TradeLedger {
     return realizedPnlSince(userId, at);
   }
 
+  /**
+   * The balance worked out from the newest trade: what the account held when it was sent, plus the
+   * profit of every trade closed since. Stands in until the wallet is read after a start.
+   *
+   * @param userId account owner
+   * @return the balance, or empty when no trade recorded one on the account in use
+   */
+  public Optional<BigDecimal> recordedBalance(UUID userId) {
+    return jdbc.sql(
+            "SELECT t.equity_at_entry + COALESCE((SELECT SUM(c.pnl) FROM trade c WHERE c.user_id ="
+                + " t.user_id AND c.venue = t.venue AND c.status = 'CLOSED' AND c.pnl IS NOT NULL"
+                + " AND c.closed_at >= t.created_at), 0) FROM trade t WHERE t.user_id = :user"
+                + " AND t.venue = :venue AND t.equity_at_entry IS NOT NULL"
+                + " ORDER BY t.created_at DESC, t.id DESC LIMIT 1")
+        .param("user", userId)
+        .param("venue", venues.current().name())
+        .query(BigDecimal.class)
+        .optional();
+  }
+
   /** {@inheritDoc} */
   @Override
   public BigDecimal realizedPnlSince(UUID userId, Instant since) {

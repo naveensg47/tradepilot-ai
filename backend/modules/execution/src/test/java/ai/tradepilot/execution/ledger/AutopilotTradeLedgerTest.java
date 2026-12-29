@@ -85,6 +85,20 @@ class AutopilotTradeLedgerTest {
   }
 
   @Test
+  void beforeTheFirstReadTheNewestTradesBalanceStandsIn() {
+    when(accounts.modeOf(USER)).thenReturn(TradingMode.EXCHANGE);
+    when(wallet.current()).thenThrow(new IllegalStateException("down"));
+    when(exchange.recordedBalance(USER)).thenReturn(Optional.of(new BigDecimal("173")));
+    when(exchange.realizedPnlSince(any(), any())).thenReturn(BigDecimal.ZERO);
+
+    assertThat(ledger.equityAt(USER, RESET)).isEqualByComparingTo("173");
+    assertThat(ledger.equityKnown(USER)).isFalse();
+
+    when(wallet.lastKnown()).thenReturn(new BigDecimal("170"));
+    assertThat(ledger.equityKnown(USER)).isTrue();
+  }
+
+  @Test
   void anUnreadableWalletFallsBackToTheLastBalance() {
     when(accounts.modeOf(USER)).thenReturn(TradingMode.EXCHANGE);
     when(wallet.current()).thenThrow(new IllegalStateException("down"));

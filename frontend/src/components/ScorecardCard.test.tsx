@@ -95,7 +95,7 @@ describe('ScorecardCard', () => {
     vi.spyOn(api, 'fetchScorecard').mockResolvedValue({
       ...card,
       truncated: true,
-      assumptionsVersion: 'paper-v1',
+      assumptionsVersion: 'paper-v2',
       assumptions: ['No trading fees or funding are taken off paper results.'],
     })
     render(
@@ -111,7 +111,7 @@ describe('ScorecardCard', () => {
     expect(
       screen.getByText('No trading fees or funding are taken off paper results.'),
     ).toBeInTheDocument()
-    expect(screen.getByText('Rules version paper-v1')).toBeInTheDocument()
+    expect(screen.getByText('Rules version paper-v2')).toBeInTheDocument()
   })
 
   it('shows no warning for a complete period', async () => {

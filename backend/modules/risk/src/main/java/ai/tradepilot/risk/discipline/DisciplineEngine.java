@@ -189,10 +189,16 @@ public class DisciplineEngine {
    */
   public DisciplineStatus evaluate(UUID userId) {
     DisciplineProfile profile = profile(userId);
+    // Asked before computing: a balance read meanwhile must not make an estimate look real.
+    boolean equityKnown = ledger.equityKnown(userId);
     DisciplineStatus status = compute(profile, clock.instant());
     record(profile, status);
-    noteGoodDay(profile.userId(), status);
-    noteRecovery(profile.userId(), status);
+    if (equityKnown) {
+      noteGoodDay(profile.userId(), status);
+      noteRecovery(profile.userId(), status);
+    } else {
+      log.debug("User {}: balance not read yet, good day and Recovery mode unchanged", userId);
+    }
     return status;
   }
 

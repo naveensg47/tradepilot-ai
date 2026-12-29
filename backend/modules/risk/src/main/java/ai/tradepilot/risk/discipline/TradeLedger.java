@@ -26,6 +26,17 @@ public interface TradeLedger {
   BigDecimal equityAt(UUID userId, Instant at);
 
   /**
+   * Whether {@link #equityAt} rests on a balance that was really read. Right after a start, before
+   * the exchange answers, it is only an estimate, and nothing lasting may be decided from it.
+   *
+   * @param userId account owner
+   * @return {@code false} while the balance is an estimate
+   */
+  default boolean equityKnown(UUID userId) {
+    return true;
+  }
+
+  /**
    * Profit or loss realised by trades closed since {@code since}. Since IR-17 (ADR-0076) a ledger
    * that covers paper and real trades counts only the account's current mode, so paper results
    * never move the real daily loss limit or good day, and the reverse.

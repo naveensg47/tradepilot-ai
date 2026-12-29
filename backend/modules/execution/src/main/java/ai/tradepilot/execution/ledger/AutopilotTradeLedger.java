@@ -34,7 +34,8 @@ import org.springframework.stereotype.Component;
  * <p>Equity depends on the mode: an account trading on the exchange uses its real wallet balance
  * (minus profit closed since {@code at}, to get the balance at that moment); a paper account uses
  * the paper equity. If the wallet cannot be read, the last balance read is used, and before any
- * read the paper equity, so the discipline engine never stops evaluating.
+ * read the balance recorded with the newest trade (ADR-0110 amendment), so the discipline engine
+ * never stops evaluating. Only an account that never traded there falls back to the paper equity.
  */
 @Component
 @Primary
@@ -75,15 +76,23 @@ public class AutopilotTradeLedger implements TradeLedger {
       balance = wallet.current();
     } catch (RuntimeException e) {
       balance = wallet.lastKnown();
-      log.warn(
-          "Wallet balance unavailable ({}); using {}",
-          e.getMessage(),
-          balance == null ? "paper equity" : "the last balance read");
+      String using = "the last balance read";
+      if (balance == null) {
+        balance = exchange.recordedBalance(userId).orElse(null);
+        using = balance == null ? "paper equity" : "the balance recorded with the newest trade";
+      }
+      log.warn("Wallet balance unavailable ({}); using {}", e.getMessage(), using);
       if (balance == null) {
         return paper.equityAt(userId, at);
       }
     }
     return balance.subtract(exchange.realizedPnlSince(userId, at));
+  }
+
+  /** {@inheritDoc} An exchange account's balance is known once the wallet was read. */
+  @Override
+  public boolean equityKnown(UUID userId) {
+    return accounts.modeOf(userId) != TradingMode.EXCHANGE || wallet.lastKnown() != null;
   }
 
   /** {@inheritDoc} The current mode's trades only (IR-17). */
