@@ -11,3 +11,7 @@ From frontend run `npm run format:check`, `npm run lint`, `npm test -- --maxWork
 3. Inspect direct skips and blocked plans separately. Match chart timestamps to the decision and distinguish unscored trials from losses.
 4. Open a trade from the results table. Compare drift and complete-bar movement with the trade page. Check that fees are not deducted twice.
 5. Confirm an unavailable report offers a retry and leaves other Insights views usable.
+
+## Automated results
+
+Format and lint passed. Four App tests timed out during concurrent Gradle work. The single-worker run passed all 609 tests in 121 files and the production build passed. Browser acceptance checks remain pending.
