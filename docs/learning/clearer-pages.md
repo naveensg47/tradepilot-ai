@@ -109,3 +109,13 @@ click started (`closest('a, button, …')`) and leaves those alone, so "Close tr
 announced as something to open.
 
 **Try it:** remove `button` from `OWN_CLICK` and run `useOpenOnClick.test.tsx`.
+
+## 7. India time on the charts ([ADR-0172](../adr/0172-india-time-on-the-charts.md))
+
+`lib/chartTime.ts` holds the whole idea: the chart library writes every time as UTC, so it is given
+times moved ahead by 5 hours 30 minutes, and times it reports are moved back.
+
+**Convert at the edge.** The rest of the app keeps real times. Only the line that hands a time to the
+library, or takes one from it, converts. A shifted time that leaks further is a bug that looks right.
+
+**Try it:** drop `fromChartTime` from `onMove` in `CandleChart.tsx`. Which hover text disappears?

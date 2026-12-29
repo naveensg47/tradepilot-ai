@@ -7,9 +7,9 @@ import type {
   SeriesAttachedParameter,
   SeriesType,
   Time,
-  UTCTimestamp,
 } from 'lightweight-charts'
 import type { PlanZone } from '../lib/candles'
+import { toChartTime } from '../lib/chartTime'
 
 /** Red for the risk between entry and stop, green for the reward between entry and targets. */
 const STOP_FILL = 'rgba(244, 63, 94, 0.25)'
@@ -80,7 +80,7 @@ export class PlanZonesPrimitive implements ISeriesPrimitive<Time> {
     if (!zone || !chart || !series) {
       return
     }
-    const x = chart.timeScale().timeToCoordinate(zone.from as UTCTimestamp)
+    const x = chart.timeScale().timeToCoordinate(toChartTime(zone.from))
     const entry = series.priceToCoordinate(zone.entry)
     const stop = series.priceToCoordinate(zone.stop)
     const t1 = series.priceToCoordinate(zone.target1)

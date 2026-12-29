@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0172 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0173 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V83 |
 
-_Checked on 2026-12-29: ADRs up to 0171 and migration V82 are in use. Keep one row per item: change
+_Checked on 2026-12-29: ADRs up to 0172 and migration V82 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -37,6 +37,7 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - Claude: A page for every trade, opened by clicking it anywhere (ADR-0171), open (PR #312)
+- Claude: India time on the charts (ADR-0172), open
 
 ## Done (newest first)
 

@@ -16,7 +16,6 @@ import {
   type ISeriesMarkersPluginApi,
   type SeriesMarker,
   type Time,
-  type UTCTimestamp,
 } from 'lightweight-charts'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -38,6 +37,7 @@ import {
   liveTradeName,
   type LiveTradeResult,
 } from '../lib/liveTrade'
+import { fromChartTime, toChartTime } from '../lib/chartTime'
 import { tradePath } from '../lib/trades'
 import { OffViewLevelsPrimitive } from './offViewLevels'
 import { PLAN_BARS, PlanPathsPrimitive } from './planPaths'
@@ -122,7 +122,7 @@ const MARKER_STYLE = {
 } as const
 
 /** Chart time from Unix seconds. */
-const t = (seconds: number) => seconds as UTCTimestamp
+const t = toChartTime
 
 /**
  * Candlestick chart in the TradingView style, built on TradingView Lightweight Charts (ADR-0017,
@@ -275,7 +275,7 @@ export function CandleChart({
       })
       setHover({
         bar: bar && 'open' in bar ? bar : null,
-        marker: markersByTimeRef.current.get(Number(param.time)) ?? null,
+        marker: markersByTimeRef.current.get(fromChartTime(Number(param.time))) ?? null,
         line: line
           ? {
               level: line,
@@ -299,7 +299,7 @@ export function CandleChart({
         candlesRef.current &&
         p.seriesData.has(candlesRef.current)
       )
-        inspect.current?.(p.time)
+        inspect.current?.(fromChartTime(p.time))
     }
     chart.subscribeClick(click)
     chart.subscribeCrosshairMove(onMove)
@@ -565,7 +565,7 @@ function followGroup(
   container.addEventListener('pointerleave', release)
   chart.timeScale().subscribeVisibleLogicalRangeChange(() => sync.moved(member))
   chart.subscribeCrosshairMove((p) =>
-    sync.point(member, p.point && typeof p.time === 'number' ? p.time : null),
+    sync.point(member, p.point && typeof p.time === 'number' ? fromChartTime(p.time) : null),
   )
   return () => {
     leaveGroup()

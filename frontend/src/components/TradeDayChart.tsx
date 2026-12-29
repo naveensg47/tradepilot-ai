@@ -66,7 +66,7 @@ export function TradeDayChart({ trade: t }: { trade: Trade }) {
           />
           <p className="text-xs">
             {markers.map((m) => m.text).join(' · ') || 'No matching fill candles on this date'} ·
-            Chart times are in UTC
+            India time
           </p>
         </>
       ) : (
