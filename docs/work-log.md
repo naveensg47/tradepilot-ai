@@ -36,12 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/d4-calls · D4 call calibration and D6 protocol · ADR 0180, no migration · open (PR #331).
+- None.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-30 | ChatGPT and Claude | D1, D2, D4 and D5: the AI's level calls and the trades skipped at a nearby level, offline only (ADR-0180) | #331, #332 |
 | 2026-12-30 | ChatGPT and Claude | C1 to C3: why reads were refused, structure and room after costs, offline only (ADR-0179) | #327 to #329 |
 | 2026-12-30 | ChatGPT and Claude | B1 to B6: trend agreement, targets, gold pullbacks, failed extremes, ranking and AI context, offline only (ADR-0177, ADR-0178) | #321 to #326 |
 | 2026-12-30 | ChatGPT and Claude | A6 fixed-window comparison | #320 |
