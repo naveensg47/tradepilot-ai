@@ -1,5 +1,5 @@
 import type { Trade } from '../api/autopilotTypes'
-import { currentStop, finalTarget } from './trades'
+import { currentStop, finalTarget, finalTargetName, hasOneTarget } from './trades'
 
 /** A named price on the ladder and how far along it sits, 0 (stop) to 100 (last target). */
 export interface LadderStep {
@@ -37,20 +37,23 @@ export function tradeLadder(trade: Trade, last: number | null): Ladder | null {
   const at = (price: number) => (100 * (price - stop) * sign) / width
   const inside = (percent: number) => Math.min(100, Math.max(0, percent))
   const entryPrice = Number(trade.entryPrice ?? trade.plannedEntry)
-  const steps: LadderStep[] = [
-    { label: 'SL', percent: 0 },
-    { label: 'Entry', percent: at(entryPrice) },
+  const partTargets: LadderStep[] = [
     { label: 'TP1', percent: at(Number(trade.plan?.target1 ?? trade.target1 ?? NaN)) },
     {
       label: 'TP2',
       percent: at(Number((trade.plan ? trade.plan.target2 : trade.target2) ?? NaN)),
     },
   ]
+  const steps: LadderStep[] = [
+    { label: 'SL', percent: 0 },
+    { label: 'Entry', percent: at(entryPrice) },
+    ...(hasOneTarget(trade) ? [] : partTargets),
+  ]
   return {
     steps: [
       // A stop moved to or past the entry covers it, so the entry is not drawn twice.
       ...steps.filter((s, i) => i === 0 || (s.percent > 0 && s.percent < 100)),
-      { label: 'TP3', percent: 100 },
+      { label: finalTargetName(trade), percent: 100 },
     ],
     entry: inside(at(entryPrice)),
     now: last === null ? null : inside(at(last)),

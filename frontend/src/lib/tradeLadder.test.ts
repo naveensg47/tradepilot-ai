@@ -29,6 +29,14 @@ describe('tradeLadder', () => {
     expect(ladder.winning).toBe(true)
   })
 
+  it('names the only target of a fixed rule trade "Target", not TP3', () => {
+    const plan = { exitPlan: 'MULTI_DAY', stage: 'INITIAL', stopNow: '90', target1: '130' }
+    const labels = (t: Trade) => tradeLadder(t, 115)!.steps.map((s) => s.label)
+    expect(labels({ ...BUY, plan } as unknown as Trade)).toEqual(['SL', 'Entry', 'Target'])
+    const waiting = { ...BUY, target1: '130', target2: '130', target3: '130' } as Trade
+    expect(labels(waiting)).toEqual(['SL', 'Entry', 'Target'])
+  })
+
   it('mirrors a sell, so right is still better', () => {
     const sell = {
       ...BUY,
