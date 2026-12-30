@@ -366,3 +366,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ## B2 · offline only · ADR 0178
 
 [Failed extremes](../tools/decision-study/B2.md) remain unproven. B5 and B6 were subsequently authorized. B2 and B5 share a prospective window from 4 January through 28 February 2027 UTC. Prior B1 dates remain exploratory for these new rules.
+
+## B5 · offline only · ADR 0178
+
+[Cost-adjusted six-hour rank](../tools/decision-study/B5.md) lagged matched random entries in both historical replays. Hold all production changes. No new variant selected.
