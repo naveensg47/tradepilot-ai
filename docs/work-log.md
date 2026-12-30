@@ -37,7 +37,7 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - ChatGPT · backend/e-accepted · E1, E2, E5 and Section E protocol · ADR 0181, no migration · open (PR #333).
-- ChatGPT · backend/e-management · E3 retained gains and E4 matched paths · ADR 0181, no migration · in progress.
+- ChatGPT · backend/e-management · E3 retained gains and E4 matched paths · ADR 0181, no migration · open (PR #334).
 
 ## Done (newest first)
 
