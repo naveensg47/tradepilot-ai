@@ -10,4 +10,10 @@ Proposed. No migration. This protocol is frozen before the new runs. ADR 0177 de
 
 ## Evidence boundary
 
-The two historical intervals from ADR 0177 are development and previously exposed replay only. No retuning. Reserve 4 January through 28 February 2027 UTC inclusive (eight complete Monday weeks) for a single prospective measurement after 1 March UTC. Refuse partial coverage. Never use these dates for development. Keep the existing A6 study unchanged. For a research lead require positive net and excess, eight informative weeks and both registered one-sided probabilities at most 0.05/9. Earlier B verdicts were all negative. Keep failing and indeterminate studies in the ledger. A new rule requires a new window.
+The two historical intervals from ADR 0177 are development and previously exposed replay only. No retuning. Reserve 4 January through 2 May 2027 UTC inclusive (17 complete Monday weeks) for a single prospective measurement after 3 May UTC. Require the first and last candle and hold if more than 1% of the hours lack inputs. Report every missing hour. Never use these dates for development. Keep the existing A6 study unchanged. For a research lead require positive net and excess, eight informative weeks and both registered one-sided probabilities at most 0.05/9. Earlier B verdicts were all negative. Keep failing and indeterminate studies in the ledger. A new rule requires a new window.
+
+## Review change before the window opened
+
+Changed on 30 December 2026, before any final data existed. The first version reserved eight weeks. With eight weeks the week test can only return 1/256 or multiples of it, so the 0.05/9 limit required all eight weeks to beat random. In synthetic runs that resampled development weeks, a Gold B2 rule earning about one point net per trade passed 17 of 100 times over eight weeks and 65 of 100 over 17. Rules and limits are unchanged. No further change to dates, rules or limits after 4 January 2027.
+
+ADR 0177 kept its own studies out of the A6 period. This window overlaps the A6 calendar dates. It reads market prices only and leaves the A6 rules, data and evaluation date unchanged.
