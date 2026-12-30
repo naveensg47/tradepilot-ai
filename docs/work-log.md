@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/q-flow-recovery · Q historical flow gate and recovery · ADR 0192, no migration · in progress.
+- ChatGPT · backend/q-flow-recovery · Q historical flow gate and recovery · ADR 0192, no migration · open (PR #355).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
