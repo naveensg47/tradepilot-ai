@@ -117,6 +117,42 @@ export function finalTarget(trade: Trade): string {
 }
 
 /**
+ * Whether the trade has a single target where it closes in full. Fixed rules (the 5-day breakout,
+ * the sideways trial, news trades) and adopted strategies trade that way, because they were tested
+ * that way; the AI's own trades have TP1, TP2 and TP3.
+ *
+ * @param trade a waiting or open trade
+ */
+export function hasOneTarget(trade: Trade): boolean {
+  if (trade.plan) {
+    return (
+      trade.plan.exitPlan !== 'STANDARD' ||
+      Number(trade.plan.target1) === Number(trade.takeProfitPrice)
+    )
+  }
+  // Before the entry fills only the planned targets are known: a single target is stored three times.
+  return trade.target1 != null && trade.target1 === trade.target2 && trade.target1 === trade.target3
+}
+
+/** Name of the final target: "TP3" after TP1 and TP2, or "Target" when it is the only one. */
+export function finalTargetName(trade: Trade): string {
+  return hasOneTarget(trade) ? 'Target' : 'TP3'
+}
+
+/**
+ * Where the trade manager has an open trade, in a few words ({@link STAGE_LABELS}); a trade with one
+ * target does not wait for a "target 1".
+ *
+ * @param trade the trade
+ * @param plan its state in the trade manager
+ */
+export function stageLabel(trade: Trade, plan: TradePlan): string {
+  return plan.stage === 'INITIAL' && hasOneTarget(trade)
+    ? 'Waiting for the target'
+    : STAGE_LABELS[plan.stage]
+}
+
+/**
  * What the trade manager will do next with an open trade, in one or two plain sentences, or null
  * when the trade is not being managed (not open yet, or finished).
  *
@@ -189,7 +225,7 @@ function strategyPlanLine(
   if (plan.stage === 'BREAK_EVEN') {
     return `The stop is at the entry price (${stop}). ${closes}`
   }
-  return `Stop and take-profit stay as placed. ${closes}`
+  return `This trade has one target and closes in full there. The stop stays as placed. ${closes}`
 }
 
 /**

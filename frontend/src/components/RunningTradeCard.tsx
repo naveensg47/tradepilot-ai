@@ -19,8 +19,10 @@ import {
   contractsLine,
   currentStop,
   finalTarget,
+  finalTargetName,
+  hasOneTarget,
   planLine,
-  STAGE_LABELS,
+  stageLabel,
   TRADE_STATUS_LABELS,
   tradePath,
   tradeResult,
@@ -83,7 +85,8 @@ export function RunningTradeCard({
       : null
   const pnl = livePnl(trade, recent ? price : null, instruments[trade.symbol]?.contractValue)
   // TP1 and TP2 from the trade manager once filled, from the plan before (ADR-0114); TP3 is the
-  // take-profit order on Delta.
+  // take-profit order on Delta. A trade with one target shows just that one.
+  const oneTarget = hasOneTarget(trade)
   const target1 = trade.plan?.target1 ?? trade.target1
   const target2 = trade.plan ? trade.plan.target2 : trade.target2
   const target3 = finalTarget(trade)
@@ -91,9 +94,11 @@ export function RunningTradeCard({
     [trade.entryPrice ? 'Filled entry' : 'Planned entry', trade.entryPrice ?? trade.plannedEntry],
     ['Last', price == null ? null : String(price)],
     [currentStop(trade) !== trade.stopPrice ? 'SL now' : 'SL', currentStop(trade)],
-    ...(target1 && target1 !== target3 ? [['TP1', target1]] : []),
-    ...(target2 && target2 !== target3 && target2 !== target1 ? [['TP2', target2]] : []),
-    ['TP3 (take-profit)', target3],
+    ...(!oneTarget && target1 && target1 !== target3 ? [['TP1', target1]] : []),
+    ...(!oneTarget && target2 && target2 !== target3 && target2 !== target1
+      ? [['TP2', target2]]
+      : []),
+    [`${finalTargetName(trade)} (take-profit)`, target3],
   ]
   const result = tradeResult(trade)
   const plan = planLine(trade, now)
@@ -129,7 +134,7 @@ export function RunningTradeCard({
         <RealMoneyBadge venue={trade.venue} />
         {trade.status === 'OPEN' && trade.plan && (
           <span className="rounded-full border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 text-xs text-sky-200">
-            {STAGE_LABELS[trade.plan.stage]}
+            {stageLabel(trade, trade.plan)}
           </span>
         )}
         <span className="ml-auto flex items-center gap-3">

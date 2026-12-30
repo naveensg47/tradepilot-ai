@@ -108,7 +108,7 @@ describe('trades', () => {
       /^Next: at 97,000(\.00)? the app takes 2 of 4 contracts off and moves the stop to break-even\.$/,
     )
     expect(planLine(open({ timeStopAt: null, exitPlan: 'FIXED' }), now)).toBe(
-      'Stop and take-profit stay as placed. No time limit: only the stop or take-profit closes it.',
+      'This trade has one target and closes in full there. The stop stays as placed. No time limit: only the stop or take-profit closes it.',
     )
   })
 
@@ -137,7 +137,7 @@ describe('trades', () => {
     const now = Date.parse('2026-12-09T12:00:00Z')
     const open = (p: Partial<TradePlan>) => trade({ status: 'OPEN', plan: plan(p) })
     expect(planLine(open({ exitPlan: 'FIXED' }), now)).toMatch(
-      /^Stop and take-profit stay as placed\. The strategy closes the trade at .* if the stop or take-profit has not been hit by then\.$/,
+      /^This trade has one target and closes in full there\. The stop stays as placed\. The strategy closes the trade at .* if the stop or take-profit has not been hit by then\.$/,
     )
     expect(planLine(open({ exitPlan: 'FIXED_BREAK_EVEN' }), now)).toMatch(
       /^Next: at 97,000(\.00)? the stop moves to the entry price\./,

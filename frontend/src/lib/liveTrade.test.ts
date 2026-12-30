@@ -104,6 +104,11 @@ describe('liveTradeLevels', () => {
     ])
   })
 
+  it('draws one line named Target for a trade with a single target', () => {
+    const t = trade({ plan: plan({ exitPlan: 'RANGE_TRIAL', target1: '96400' }) })
+    expect(liveTradeLevels(t).map((l) => l.title)).toEqual(['Entry (buy)', 'SL', 'Target'])
+  })
+
   it('moves the stop line to break-even and drops target 1 once it is hit', () => {
     const t = trade({
       plan: plan({ stage: 'BREAK_EVEN', stopNow: '96020', target1HitAt: '2026-12-11T10:20:00Z' }),

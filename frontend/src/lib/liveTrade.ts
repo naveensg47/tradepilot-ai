@@ -3,7 +3,7 @@ import type { Trade, TradeStep } from '../api/autopilotTypes'
 import { bucketStart, type ChartLevel, type ChartMarker, type PlanZone } from './candles'
 import { formatSignedUsd, moneyTone, type LivePnl } from './money'
 import { signedPoints } from './scorecard'
-import { currentStop, finalTarget } from './trades'
+import { currentStop, finalTarget, finalTargetName, hasOneTarget } from './trades'
 import { TRADE_TYPE_HINTS, TRADE_TYPE_LABELS } from './tradeTypes'
 
 /**
@@ -120,7 +120,8 @@ function prefixOf(trade: Trade, label: LiveTradeLabel): string {
 /**
  * Lines for the trade: entry, the stop-loss now (SL), and TP1, TP2 and TP3 while each is still
  * ahead. TP3 is the take-profit order on Delta. TP1 and TP2 come from the trade manager once the
- * entry fills, and from the plan before that, so a waiting trade shows its targets too.
+ * entry fills, and from the plan before that, so a waiting trade shows its targets too. A trade with
+ * one target gets one line, named "Target".
  *
  * @param trade a waiting or open trade
  * @param label whether to number the lines (several trades on one chart)
@@ -145,16 +146,23 @@ export function liveTradeLevels(trade: Trade, label: LiveTradeLabel = {}): Chart
   const target1Ahead = plan
     ? plan.exitPlan === 'STANDARD' && plan.stage === 'INITIAL' && !plan.target1HitAt
     : true
-  if (target1Ahead && Number.isFinite(target1) && target1 !== takeProfit) {
+  const oneTarget = hasOneTarget(trade)
+  if (!oneTarget && target1Ahead && Number.isFinite(target1) && target1 !== takeProfit) {
     levels.push(line(target1, 'TP1', 'target'))
   }
   // Target 2 (smarter exits, ADR-0041) while it is still ahead.
   const target2 = priceOf(plan ? plan.target2 : trade.target2)
   const target2Ahead = plan ? !plan.target2HitAt : true
-  if (target2Ahead && Number.isFinite(target2) && target2 !== takeProfit && target2 !== target1) {
+  if (
+    !oneTarget &&
+    target2Ahead &&
+    Number.isFinite(target2) &&
+    target2 !== takeProfit &&
+    target2 !== target1
+  ) {
     levels.push(line(target2, 'TP2', 'target'))
   }
-  levels.push(line(takeProfit, 'TP3', 'target'))
+  levels.push(line(takeProfit, finalTargetName(trade), 'target'))
   return levels
 }
 
