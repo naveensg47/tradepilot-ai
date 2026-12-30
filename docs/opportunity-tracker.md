@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## M · Research history maintenance · Review
+
+[Local freshness check and repair](../tools/input-coverage/README.md#m--restore-missing-closed-research-history) covers elapsed price and funding slots. Source gaps remain explicit. No outcome inspection or scheduled trading changes.
+
 ## L · Research input coverage · Done
 
 [Timestamp audit](../tools/input-coverage/README.md) checks B2/B5 historical dependencies and potential B/K funding gaps without reading outcomes. Original locks and evidence thresholds remain in effect.
