@@ -37,6 +37,7 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - ChatGPT · backend/i-execution-evidence · I1–I6 quote capture and lifecycle analysis · ADR 0187, V85 · open (PR #341).
+- ChatGPT · backend/i-lifecycle · I2–I6 offline costs, lifecycle, retention and reconciliation · ADR 0187, no migration · in progress.
 
 ## Done (newest first)
 
