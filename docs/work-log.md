@@ -37,6 +37,7 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - ChatGPT · backend/f-risk · F1–F3 risk and stale plans, Section F protocol · ADR 0182, no migration · open (PR #335).
+- ChatGPT · backend/f-retention · F4–F6 before-target comparisons under ADR 0182, no migration · in progress.
 
 ## Done (newest first)
 
