@@ -28,6 +28,7 @@ COPY (
      j IS NOT NULL AS judged, armed,
      CASE WHEN jsonb_typeof(j->'readyTrades')='array' THEN jsonb_array_length(j->'readyTrades')>0
           ELSE false END AS proposed,
+     pa->'setup'->>'direction' AS setup_direction, pa->'setup'->'target' AS setup_target,
      j->'plan'->'target1' AS target, pa->>'structure' AS local_structure,
      pa->>'higherStructure' AS higher_structure, pa->'above'->0->'price' AS above,
      pa->'below'->0->'price' AS below,
