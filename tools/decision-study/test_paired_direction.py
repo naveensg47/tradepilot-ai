@@ -49,9 +49,10 @@ class DirectionTest(unittest.TestCase):
 
     def test_random_expectation_and_reproducibility(self):
         a, b = (4, 1, 0, 3, 0), (-4, 1, 0, -5, 0)
-        result = summarize([(a, b)]*3)
-        self.assertEqual(result, summarize([(a, b)]*3))
+        result = summarize([(a, b)]*3, [1, 1, 2])
+        self.assertEqual(result, summarize([(a, b)]*3, [1, 1, 2]))
         self.assertEqual(result['random'], -1)
         self.assertEqual(result['ai_minus_random'], 4)
         self.assertAlmostEqual(result['random_at_least_ai'], .125, delta=.02)
-        self.assertEqual(summarize([(a, a)])['random_at_least_ai'], 1)
+        self.assertEqual(summarize([(a, a)], [1])['random_at_least_ai'], 1)
+        self.assertEqual((result['days'], result['whole_day_p']), (2, .25))

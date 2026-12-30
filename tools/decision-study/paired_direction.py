@@ -5,7 +5,7 @@ from statistics import fmean
 import sys
 
 from accepted import exclusion, load, side
-from matched_entry import prepare
+from matched_entry import by_day, prepare, proxy_day
 
 
 def pair(row, bars, rates):
@@ -20,7 +20,7 @@ def pair(row, bars, rates):
     return ai, opposite
 
 
-def summarize(pairs):
+def summarize(pairs, days):
     if not pairs:
         return {'status': 'no paired entries'}
     nets = [(a[3], b[3]) for a, b in pairs]
@@ -31,20 +31,22 @@ def summarize(pairs):
                 ai_minus_random=(ai-opposite)/2, ai_minus_opposite=ai-opposite,
                 random_range=(draws[249], draws[9749]),
                 random_at_least_ai=(1+sum(v >= ai for v in draws))/10000,
+                **by_day(days, ((a-b)/2 for a, b in nets)),
                 fallback_settlements=sum(a[4]+b[4] for a, b in pairs))
 
 
 def report(lines):
     rows, bars, rates = load(lines)
     for market in ('BTCUSD', 'XAUTUSD'):
-        pairs, excluded = [], Counter()
+        pairs, days, excluded = [], [], Counter()
         for row in rows[market]:
             result = exclusion(row) or pair(row, bars[market], rates[market])
             if isinstance(result, str):
                 excluded[result] += 1
             else:
                 pairs.append(result)
-        print(market, dict(excluded), summarize(pairs))
+                days.append(proxy_day(row))
+        print(market, dict(excluded), summarize(pairs, days))
 
 
 if __name__ == '__main__':

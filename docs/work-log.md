@@ -36,15 +36,11 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · chore/paired-direction · Private directional intelligence · ADR 0184, no migration · open (PR #338).
-
-- ChatGPT · chore/private-entry-comparison · Offline matched entry timing and cost decomposition · ADR 0183, no migration · open (PR #337).
-
-
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-30 | ChatGPT and Claude | Private tools: entry moment and buy or sell side of past AI trades against random ones, offline only (ADR-0183, ADR-0184) | #337, #338 |
 | 2026-12-30 | ChatGPT and Claude | F1 to F6: private tools on large losses, stops, stale plans and earlier exits; the forward test takes trades from 4 January to 2 May and is read once on 10 May 2027 (ADR-0182) | #335, #336 |
 | 2026-12-30 | ChatGPT and Claude | E1 to E5: tools to examine the trades the AI took, results stay private (ADR-0181) | #333, #334 |
 | 2026-12-30 | ChatGPT and Claude | D1, D2, D4 and D5: the AI's level calls and the trades skipped at a nearby level, offline only (ADR-0180) | #331, #332 |
