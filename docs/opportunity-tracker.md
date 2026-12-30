@@ -1,6 +1,6 @@
 # Trading intelligence implementation tracker
 
-## N · Automated research maintenance · Review
+## N · Automated research maintenance · Done
 
 [Per-user macOS agent](../tools/input-coverage/README.md#n--automatic-maintenance-on-macos) runs the M repair, checks freshness and records a private heartbeat. No study evaluation or application startup.
 
