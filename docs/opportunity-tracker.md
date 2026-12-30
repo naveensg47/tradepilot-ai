@@ -1,6 +1,6 @@
 # Trading intelligence implementation tracker
 
-## L · Research input coverage · Review
+## L · Research input coverage · Done
 
 [Timestamp audit](../tools/input-coverage/README.md) checks B2/B5 historical dependencies and potential B/K funding gaps without reading outcomes. Original locks and evidence thresholds remain in effect.
 
