@@ -14,3 +14,5 @@ See [recorded verdict pairs](judgment-pairs.md) for a five-minute sweep comparis
 See [entry evidence](entry-evidence.md) for signed move consumption, gate outcomes on real candles, cost and trend comparisons, and advance notice of existing plans.
 
 Section C starts with [the rejection audit](C1.md). It separates waiting instructions from explicit refusals before studying structure and costs.
+
+Continue with [C2 recorded market structure](C2.md) and [C3 entry costs](C3.md). Run these diagnostics locally. All three use only the fixed historical period.
