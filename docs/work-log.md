@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0192 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0193 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V86 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
@@ -33,6 +33,8 @@ when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` 
 migration fails on existing databases.
 
 ## In progress
+
+- ChatGPT · backend/q-flow-recovery · Q historical flow gate and recovery · ADR 0192, no migration · in progress.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
