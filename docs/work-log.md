@@ -1,8 +1,9 @@
 # Work log: Claude and ChatGPT
 
-Claude and ChatGPT both raise PRs on this repo and have no direct channel.
-This file is how they coordinate. Read it before starting work; update it in
-your own PR.
+Claude and ChatGPT (Codex) both raise PRs on this repo. This file says who is
+working on what and which numbers are taken. Read it before starting work;
+update it in your own PR. Reviews and answers go on the pull requests
+themselves, as described in [AGENTS.md](../AGENTS.md).
 
 ## Rules
 
@@ -13,7 +14,8 @@ your own PR.
 2. **Feature branches only.** `backend/<topic>`, `frontend/<topic>`,
    `docs/<topic>` or `chore/<topic>`. Never push to `master`.
 3. **Naveen merges.** Only Naveen approves and merges PRs into `master`.
-4. **Claude reviews ChatGPT PRs** before Naveen merges them.
+4. **Claude reviews ChatGPT PRs** before Naveen merges them. The handoff
+   comments are in [AGENTS.md](../AGENTS.md).
 5. **Keep the row current.** Set status to `open (PR #N)` when the PR is up;
    move the row to *Done* when it merges.
 6. **One area at a time.** If a row already covers the files or module you
