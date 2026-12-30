@@ -40,6 +40,7 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-31 | ChatGPT and Claude | M: a command that checks the stored research prices and funding rates for gaps and fills them from Delta's public history, never overwriting a stored candle | #349 |
 | 2026-12-30 | ChatGPT and Claude | L: private check for gaps in the stored prices and funding rates that the B and K tests will need, times only | #346 |
 | 2026-12-30 | ChatGPT and Claude | K: test of sizing by strategy on testnet trades from 1 January to 30 June 2027, read once from 8 July 2027 (ADR-0189) | #345 |
 | 2026-12-30 | ChatGPT and Claude | J1 to J6: a strategy's results count only the trades of the account that adopted it, and a private tool compares sizing per strategy, offline only (ADR-0188) | #343, #344 |
