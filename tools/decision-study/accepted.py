@@ -34,7 +34,7 @@ def load(lines):
     return rows, bars, rates
 
 
-def exclusion(r):
+def exclusion(r, start=START, end=END):
     """Positive provenance, entry clock and non-null net amount are mandatory."""
     if r['strategy'] or r['retry']:
         return 'strategy or retry'
@@ -42,10 +42,10 @@ def exclusion(r):
         return 'unlinked or not allowed'
     if not (r['plan_origin'] if r['plan'] else r['affirmative']):
         return 'unverified AI'
-    if r['status'] != 'CLOSED' or not r['closed'] or r['closed'] >= END:
+    if r['status'] != 'CLOSED' or not r['closed'] or r['closed'] >= end:
         return 'unfinished at cutoff'
     if (not r['units'] or r['units'] <= 0 or r['pnl'] is None or
-            not START <= r['opened'] < r['closed'] or not r['decided'] <= r['created'] <= r['opened']):
+            not start <= r['opened'] < r['closed'] or None in (r['decided'], r['created']) or not r['decided'] <= r['created'] <= r['opened']):
         return 'incomplete accounting or clock'
     return None
 
