@@ -21,7 +21,7 @@ SELECT row_to_json(e) FROM (
  extract(epoch FROM CASE WHEN r.id IS NULL THEN a.decided_at ELSE r.created_at END) AS thesis,
  extract(epoch FROM a.decided_at) AS decided, extract(epoch FROM a.candle_open_time) AS candle,
  a.timeframe AS frame, coalesce(s.style_timeframe,s.timeframe) AS hold_frame,
- coalesce(s.trading_style,'legacy') AS style,s.stop_price AS stop,s.target1_price AS target,
+ coalesce(s.trading_style,'legacy') AS style,s.entry_price AS entry,s.stop_price AS stop,s.target1_price AS target,
  CASE WHEN r.id IS NULL THEN s.stop_price ELSE r.stop_price END AS thesis_stop,
  m.trade_id IS NOT NULL AS managed, m.partial_contracts AS partial_size,
  m.target1_hit_at IS NOT NULL AND m.target1_hit_at <= t.closed_at AS target_hit,

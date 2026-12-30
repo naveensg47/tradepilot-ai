@@ -402,3 +402,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ### E3 and E4 · HOLD
 
 [Management diagnostics](../tools/decision-study/E-management.md) compare original levels on identical paths. Missing shifts and partial exits limit coverage. No rule changes or claim of improvement.
+
+## F1–F3 · ADR 0182 · HOLD
+
+[Risk diagnostics](../tools/decision-study/F-risk.md) distinguish decision-time geometry, stop observation uncertainty and pre-order invalidation. Private outcomes remain local. No threshold tuning or live controls.

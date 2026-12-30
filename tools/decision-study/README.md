@@ -22,3 +22,5 @@ Section D starts with [stored AI level calls](D4.md) and then [the paired reject
 See [accepted trades](E-accepted.md) for private TESTNET diagnostics of losses, pre-entry invalidation and conviction.
 
 [Management paths](E-management.md) uses the same input and separates recorded target events, estimated net marks and paired exit comparisons.
+
+Section F starts with [private risk diagnostics](F-risk.md), using the owner-scoped testnet snapshot.
