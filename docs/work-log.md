@@ -23,8 +23,8 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0185 (0151, 0156 and 0158 were not used; they stay unused) |
-| Flyway migration | V84 |
+| ADR | 0186 (0151, 0156 and 0158 were not used; they stay unused) |
+| Flyway migration | V85 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
 the number, never add a second row._
@@ -35,6 +35,8 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
+
+- ChatGPT · backend/g0-read-replay · Private setup request capture and offline verification · ADR 0185, V84 · in progress.
 
 ## Done (newest first)
 
