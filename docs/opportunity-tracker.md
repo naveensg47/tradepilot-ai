@@ -350,3 +350,7 @@ Paper tracking and target maturity now respect the selected holding chart. Entry
 ## A6 · forward comparison · HOLD
 
 Read-only comparison implemented in the [entry study](../tools/decision-study/entry-evidence.md). Fixed 60-day window from 2026-12-31 IST, single evaluation 2027-03-08 IST after seven days for outcomes. No prospective results at registration. Separate actual testnet skip comparisons from hypothetical entry paths and rejected ideas. Manual re-evaluation and independent review are required. No deployment authority.
+
+## B1 · measurement only · ADR 0177
+
+Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hour agreement with daily direction in two markets. B4 and B3 follow in separate reviews. No live gate or A6 rule changed. See [measurement notes](../tools/decision-study/B1.md).
