@@ -10,10 +10,10 @@ export TRADEPILOT_TRADING_EXCHANGE_OWNER_ID=00000000-0000-0000-0000-000000000001
 python3 -B - "$tmp" <<'PY'
 import json,subprocess,sys
 from pathlib import Path
-def sql(text):
+def sql(text, **kwargs):
     return subprocess.check_output(['psql','-XqAt','-h',sys.argv[1],'-U','audit','-d','postgres',
                                     '-v','ON_ERROR_STOP=1','-v','start=0','-v','cutoff=2000'],
-                                    input=text,text=True)
+                                    input=text,text=True,**kwargs)
 
 sql(r"""
 \getenv owner TRADEPILOT_TRADING_EXCHANGE_OWNER_ID
@@ -70,6 +70,37 @@ def verify(source, count):
     assert gold['sizing']['eligible']==count
 
 verify('AI',1)
+# Exercise the same SQL against synthetic dates only. A settlement-buffer creation
+# must be omitted even though it falls before the final outcome cutoff.
+def forward_query(cutoff):
+    return sql(r'''
+\set j_strategy 1
+\set k_forward 1
+\set start 1796947200
+\set creation_end 1798588800
+\set cutoff '''+str(cutoff)+r'''
+\i ../execution-evidence/lifecycle.sql
+''', stderr=subprocess.PIPE)
+
+try:
+    forward_query(4102444800)
+except subprocess.CalledProcessError as err:
+    assert 'ADR 0189 settlement window still open' in err.stderr
+else:
+    raise AssertionError('database time lock bypassed')
+# Shift fixture dates back so this succeeds before the real evaluation date.
+historical = sql(r'''
+\set j_strategy 1
+\set k_forward 1
+\set start 0
+\set creation_end 500
+\set cutoff 2000
+UPDATE trade SET created_at=to_timestamp(CASE WHEN id=4 THEN 500 ELSE 100 END);
+\i ../execution-evidence/lifecycle.sql
+''')
+assert len(historical.splitlines())==1 and json.loads(historical)['created']==100
+sql("UPDATE trade SET created_at=to_timestamp(CASE WHEN id=4 THEN 1798588800 ELSE 1796947490 END)")
+
 sql("INSERT INTO analysis_run SELECT 2,decided_at,symbol,ai_model,ai_judgement FROM analysis_run; "
     "INSERT INTO ready_trade VALUES(1,1,2,'LONG','XAUTUSD',NULL)")
 verify('PLAN',1)

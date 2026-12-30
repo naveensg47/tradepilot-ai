@@ -1,8 +1,12 @@
 # Trading intelligence implementation tracker
 
+## K · Forward sizing evidence · HOLD
+
+[ADR 0189](adr/0189-forward-sizing.md) registers a fresh window for J. The [private assessment](../tools/strategy-evidence/README.md#section-k--prospective-assessment) opens on 8 July 2027 UTC. No interim outcome checks or automatic sizing changes.
+
 ## J1–J6 · Strategy effectiveness · HOLD
 
-ADR 0188 covers account isolation, source attribution and a private historical comparison of default versus strategy-specific sizing. See [offline reproduction](../tools/strategy-evidence/README.md). The December trades are too few for the sizing comparison, so it waits for a later registered interval. No live promotion or paid reads.
+ADR 0188 covers account isolation, source attribution and a private historical comparison of default versus strategy-specific sizing. See [offline reproduction](../tools/strategy-evidence/README.md). The December trades are too few for the sizing comparison, so K uses a separate interval. No live promotion or paid reads.
 
 ## N1–N6 · Prospective ranking · HOLD
 
