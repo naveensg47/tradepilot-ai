@@ -2,6 +2,20 @@
 \getenv owner TRADEPILOT_TRADING_EXCHANGE_OWNER_ID
 BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET LOCAL TIME ZONE 'UTC';
+\if :{?f_final}
+DO $$ BEGIN
+ IF transaction_timestamp() < timestamptz '2027-05-10 00:00+00' THEN
+   RAISE EXCEPTION 'HOLD until 10 May 2027 UTC';
+ END IF;
+END $$;
+\set opens '2027-01-04'
+\set until '2027-05-03'
+\set cutoff '2027-05-10'
+\else
+\set opens '2026-12-11'
+\set until '2026-12-30'
+\set cutoff '2026-12-30'
+\endif
 SELECT row_to_json(e) FROM (
  SELECT t.symbol, s.setup_type AS setup, t.direction, t.status, t.exit_reason AS reason,
  extract(epoch FROM t.created_at) AS created, extract(epoch FROM t.opened_at) AS opened,
@@ -24,6 +38,9 @@ SELECT row_to_json(e) FROM (
  coalesce(s.trading_style,'legacy') AS style,s.entry_price AS entry,s.stop_price AS stop,s.target1_price AS target,
  CASE WHEN r.id IS NULL THEN s.stop_price ELSE r.stop_price END AS thesis_stop,
  m.trade_id IS NOT NULL AS managed, m.partial_contracts AS partial_size,
+ extract(epoch FROM m.target1_hit_at) AS target_at,
+ (SELECT extract(epoch FROM min(v.at)) FROM trade_event v
+  WHERE v.trade_id=t.id AND v.event_type='PARTIAL_EXIT') AS partial_at,
  m.target1_hit_at IS NOT NULL AND m.target1_hit_at <= t.closed_at AS target_hit,
  EXISTS (SELECT FROM trade_event v WHERE v.trade_id=t.id AND v.event_type='PARTIAL_EXIT') AS partial_event,
  EXISTS (SELECT FROM trade_event v WHERE v.trade_id=t.id AND v.event_type='ACCEPTED'
@@ -37,14 +54,14 @@ SELECT row_to_json(e) FROM (
  LEFT JOIN analysis_run src ON src.id=r.source_decision_id
  LEFT JOIN trade_management m ON m.trade_id=t.id
  WHERE t.user_id=:'owner'::uuid AND t.venue='TESTNET' AND t.symbol IN ('BTCUSD','XAUTUSD')
- AND t.opened_at >= '2026-12-11' AND t.opened_at < '2026-12-30'
+ AND t.opened_at >= :'opens' AND t.opened_at < :'until'
  ORDER BY t.opened_at,t.id
 ) e;
 SELECT json_build_array(symbol,extract(epoch FROM open_time),open,high,low,close)
 FROM candle WHERE timeframe='5m' AND symbol IN ('XAUTUSD','BTCUSD')
-AND open_time >= '2026-10-20' AND open_time < '2026-12-30' ORDER BY open_time;
+AND open_time >= :'opens'::date - 52 AND open_time < :'cutoff' ORDER BY open_time;
 SELECT json_build_array(symbol,extract(epoch FROM open_time),close/100.0)
 FROM research_candle WHERE timeframe='1h' AND symbol IN ('FUNDING:XAUTUSD','FUNDING:BTCUSD')
-AND source='delta:api.india.delta.exchange' AND open_time >= '2026-12-10'
-AND open_time < '2026-12-30' ORDER BY open_time;
+AND source='delta:api.india.delta.exchange' AND open_time >= :'opens'::date - 1
+AND open_time < :'cutoff' ORDER BY open_time;
 ROLLBACK;

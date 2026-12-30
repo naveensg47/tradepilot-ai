@@ -406,3 +406,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ## F1–F3 · ADR 0182 · HOLD
 
 [Risk diagnostics](../tools/decision-study/F-risk.md) distinguish decision-time geometry, stop observation uncertainty and pre-order invalidation. Private outcomes remain local. No threshold tuning or live controls.
+
+### F4–F6 · Exit timing
+
+[Offline paired comparison](../tools/decision-study/F-retention.md) found incomplete historical alignment and a cost to winners. Keep both rules offline. Forward evidence pending until 10 May 2027 UTC under ADR 0182.

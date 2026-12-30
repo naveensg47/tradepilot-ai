@@ -24,3 +24,5 @@ See [accepted trades](E-accepted.md) for private TESTNET diagnostics of losses, 
 [Management paths](E-management.md) uses the same input and separates recorded target events, estimated net marks and paired exit comparisons.
 
 Section F starts with [private risk diagnostics](F-risk.md), using the owner-scoped testnet snapshot.
+
+[F4–F6 paired exit timing and locked forward comparison](F-retention.md)
