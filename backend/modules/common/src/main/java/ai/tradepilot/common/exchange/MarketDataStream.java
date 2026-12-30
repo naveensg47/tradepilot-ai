@@ -1,5 +1,6 @@
 package ai.tradepilot.common.exchange;
 
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -30,8 +31,11 @@ public interface MarketDataStream {
   /** Returns the current connection state. */
   StreamState state();
 
-  /** Passive local observation only. Never fetch prices for this report. */
-  default java.util.Map<String, ObservedQuote> observedQuotes() {
-    return java.util.Map.of();
+  /**
+   * The newest best bid and ask per symbol, as already received from the account in use. For
+   * reports only: it never fetches anything, and no trading rule may read it (ADR-0187).
+   */
+  default Map<String, ObservedQuote> observedQuotes() {
+    return Map.of();
   }
 }

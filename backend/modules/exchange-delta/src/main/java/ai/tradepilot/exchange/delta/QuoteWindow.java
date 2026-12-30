@@ -14,20 +14,24 @@ final class QuoteWindow {
   private final Set<String> symbols;
   private final Map<String, ObservedQuote> latest = new ConcurrentHashMap<>();
 
+  /** An empty window for one connection to one account. */
   QuoteWindow(int generation, ExchangeVenue venue, Set<String> symbols) {
     this.generation = generation;
     this.venue = venue;
     this.symbols = symbols;
   }
 
+  /** The connection these quotes came from. */
   int generation() {
     return generation;
   }
 
+  /** A copy that later messages cannot change. */
   Map<String, ObservedQuote> snapshot() {
     return Map.copyOf(latest);
   }
 
+  /** Keeps the quote of a ticker or book message, unless it is undated, late or from the future. */
   void observe(DeltaWsMessage message, Instant at) {
     ObservedQuote quote;
     if (message instanceof DeltaWsMessage.TopOfBook b) {

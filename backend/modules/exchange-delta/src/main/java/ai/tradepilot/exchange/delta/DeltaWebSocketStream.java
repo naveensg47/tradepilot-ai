@@ -75,17 +75,9 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   private final DeltaLiveProperties live;
   private final AtomicInteger generation = new AtomicInteger();
   private final TickerAssembler assembler;
-  private volatile QuoteWindow quotes;
 
-  @Override
-  public Map<String, ObservedQuote> observedQuotes() {
-    QuoteWindow current = quotes;
-    return current == null
-            || current.generation() != generation.get()
-            || state != StreamState.CONNECTED
-        ? Map.of()
-        : current.snapshot();
-  }
+  /** Bid and ask seen on the current connection, kept for reports only (ADR-0187). */
+  private volatile QuoteWindow quotes;
 
   private final Object subscriptionLock = new Object();
   private final Set<Class<?>> loggedSamples = ConcurrentHashMap.newKeySet();
@@ -263,6 +255,17 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   @Override
   public StreamState state() {
     return state;
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Map<String, ObservedQuote> observedQuotes() {
+    QuoteWindow current = quotes;
+    return current == null
+            || current.generation() != generation.get()
+            || state != StreamState.CONNECTED
+        ? Map.of()
+        : current.snapshot();
   }
 
   /**
@@ -766,10 +769,11 @@ public final class DeltaWebSocketStream implements MarketDataStream {
 
     /**
      * @param gen connection generation this handler belongs to
+     * @param window where this connection's quotes are kept
      */
     Handler(int gen, QuoteWindow window) {
-      this.window = window;
       this.gen = gen;
+      this.window = window;
     }
 
     /** Enables heartbeats and subscribes as soon as the handshake succeeds. */

@@ -37,24 +37,29 @@ final class QuoteRecorder implements SmartInitializingSingleton {
           new ArrayBlockingQueue<>(256),
           Thread.ofPlatform().daemon().name("execution-evidence").factory());
 
+  /** The stream is looked up later, so the trade store never waits for it at start-up. */
   QuoteRecorder(ObjectProvider<MarketDataStream> streams, JdbcClient jdbc, Clock clock) {
     this.streams = streams;
     this.jdbc = jdbc;
     this.clock = clock;
   }
 
+  /** Finds the price stream once every bean exists. */
   @Override
   public void afterSingletonsInstantiated() {
     stream = streams.getIfUnique();
   }
 
+  /** Takes no new quotes; the daemon thread ends with the application. */
   @PreDestroy
   void close() {
     writer.shutdown();
   }
 
+  /** The quotes held in memory at one moment. */
   record Snapshot(Instant at, Map<String, ObservedQuote> quotes) {}
 
+  /** Copies the quotes in memory for the events worth measuring, otherwise {@code null}. */
   Snapshot snapshot(TradeEventType type) {
     if (stream == null
         || !(type == TradeEventType.SENT
@@ -71,6 +76,7 @@ final class QuoteRecorder implements SmartInitializingSingleton {
     }
   }
 
+  /** Whether a quote has both sides, is not crossed and is at most five seconds old. */
   static boolean valid(ObservedQuote q, Instant at) {
     return q.bid() != null
         && q.ask() != null
@@ -83,6 +89,7 @@ final class QuoteRecorder implements SmartInitializingSingleton {
         && Duration.between(q.exchangeAt(), at).compareTo(Duration.ofSeconds(5)) <= 0;
   }
 
+  /** Stores the snapshot in the background, after the event's transaction has committed. */
   void enqueue(long tradeId, TradeEventType type, Instant eventAt, Snapshot snapshot) {
     if (snapshot == null) return;
     Runnable submit =
