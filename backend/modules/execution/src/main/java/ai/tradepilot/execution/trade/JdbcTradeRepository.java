@@ -46,6 +46,13 @@ public class JdbcTradeRepository implements TradeRepository {
       TradeStatus.LIVE.stream().map(s -> "'" + s.name() + "'").reduce((a, b) -> a + "," + b).get();
 
   private final JdbcClient jdbc;
+  private QuoteRecorder recorder;
+
+  @Autowired(required = false)
+  void attachRecorder(QuoteRecorder recorder) {
+    this.recorder = recorder;
+  }
+
   private final ObjectProvider<ExchangeVenueSource> venues;
 
   /**
@@ -264,6 +271,7 @@ public class JdbcTradeRepository implements TradeRepository {
   /** {@inheritDoc} */
   @Override
   public void appendEvent(long tradeId, TradeEventType type, String detail, Instant at) {
+    var snapshot = recorder == null ? null : recorder.snapshot(type);
     jdbc.sql(
             "INSERT INTO trade_event (trade_id, event_type, detail, at)"
                 + " VALUES (:trade, :type, :detail, :at)")
@@ -272,6 +280,7 @@ public class JdbcTradeRepository implements TradeRepository {
         .param("detail", detail)
         .param("at", utc(at))
         .update();
+    if (snapshot != null) recorder.enqueue(tradeId, type, at, snapshot);
   }
 
   /** {@inheritDoc} */

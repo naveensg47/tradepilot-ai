@@ -29,4 +29,9 @@ public interface MarketDataStream {
 
   /** Returns the current connection state. */
   StreamState state();
+
+  /** Passive local observation only. Never fetch prices for this report. */
+  default java.util.Map<String, ObservedQuote> observedQuotes() {
+    return java.util.Map.of();
+  }
 }
