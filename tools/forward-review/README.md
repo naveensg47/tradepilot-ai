@@ -50,3 +50,5 @@ python3 -B availability.py XAUTUSD --hours 12 --cutoff "$CUTOFF"
 - Shortfalls reference the ADR 0106 pair, change and duration minima. They are diagnostics only. HOLD is unconditional. Do not tune a sealed study to these windows. Preserve the original evaluator revision for existing seals.
 
 Run `python3 -B -m unittest` and `sh test.sh` for fixture coverage, including missing bars, delayed resolution, private error redaction by aggregation, slot alignment, repeated rejection boundaries and the original sealed evaluator.
+
+For the offline owner-scoped execution, cost and protection checks see [Section H](../../docs/validation/section-h/README.md). Keep the aggregate reports private.

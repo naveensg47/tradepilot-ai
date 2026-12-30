@@ -241,22 +241,22 @@ export function configuredValues(rows: readonly DisciplineSettingRow[]): Record<
 }
 
 /**
- * Whether the user has typed anything different from the values the form started from. Numbers
- * are compared as numbers, so "3" and "3.0" are the same.
+ * The values the user really changed (a number typed differently, like "3.0", is no change).
+ * Untouched limits must follow the latest server values, so they are left out.
  *
- * @param inputs what the form holds now
- * @param start what it started from
+ * @param inputs the form's current inputs
+ * @param start the inputs the form started from
  */
-export function hasEdits(
+export function editedValues(
   inputs: Readonly<Record<string, string>>,
   start: Readonly<Record<string, string>>,
-): boolean {
-  return Object.keys(inputs).some((key) => {
-    const typed = inputs[key]
-    const original = start[key]
-    if (original === undefined) return false
-    return typed.trim() === '' || Number(typed) !== Number(original)
-  })
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(inputs).filter(([key, typed]) => {
+      const original = start[key]
+      return original !== undefined && (typed.trim() === '' || Number(typed) !== Number(original))
+    }),
+  )
 }
 
 /** Friendly names for discipline log entries (DisciplineEventType in the backend). */

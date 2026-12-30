@@ -25,7 +25,7 @@ import {
   configuredValue,
   configuredValues,
   formatClock,
-  hasEdits,
+  editedValues,
   looseLimits,
   looseLimitsTitle,
   looseness,
@@ -135,12 +135,13 @@ function LimitsFormBody({ data }: { data: DisciplineSettingsResponse }) {
     // The server's values moved under the form. Adjusting state while rendering is React's way
     // to follow a prop change without an extra render pass.
     const fresh = configuredValues(data.settings)
-    const edited = hasEdits(inputs, start.values)
+    const edits = editedValues(inputs, start.values)
     setStart({ version, values: fresh })
-    if (edited) {
+    if (Object.keys(edits).length > 0) {
       setChangedElsewhere(true)
-      setInputs({ ...fresh, ...inputs })
+      setInputs({ ...fresh, ...edits })
     } else {
+      setChangedElsewhere(false)
       setInputs(fresh)
     }
   }

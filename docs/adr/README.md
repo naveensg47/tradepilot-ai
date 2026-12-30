@@ -188,3 +188,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0183](0183-matched-entry.md) | Historical entry timing and costs | Proposed |
 | [0184](0184-paired-direction.md) | Direction at matched entry times | Proposed |
 | [0185](0185-private-setup-replay.md) | Private setup request capture and offline verification | Proposed |
+| [0186](0186-operational-audit.md) | Trading controls and execution audit | Proposed |
