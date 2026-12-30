@@ -378,3 +378,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ## Section C · ADR 0179 · measurement only
 
 [C1 rejection audit](../tools/decision-study/C1.md) separates original declines, waiting plans and recorded gates. Preserve manual controls and existing A6/B windows.
+
+### C2 · HOLD
+
+[Recorded structure replay](../tools/decision-study/C2.md) yielded only six matching declines. No trading recommendation.
