@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## Q · Order-flow gate and recovery · Review
+
+[Private historical comparison](../tools/decision-study/Q-flow.md) checks recorded vetoes against flat, matched signals and a single delayed price confirmation. ADR 0192 keeps live decision logic and prospective windows unchanged.
+
 ## P · Waiting-plan conversion · Done
 
 [Private lifecycle diagnostic](../tools/decision-study/P-conversion.md) separates trigger claims, final checks, owner authorization and TESTNET fills. ADR 0191 covers incomplete paths, expiry and price alignment. No policy change.

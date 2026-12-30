@@ -67,17 +67,22 @@ def select(symbol, rows, bars):
 
 
 def match(chosen):
+    return match_within(chosen, 8*HOUR, lambda m: m.close, lambda m: m.plan)
+
+
+def match_within(chosen, period, clock, treated):
+    """Nearest factor-two width matches within a period and side, before scoring."""
     pools = defaultdict(list)
     for m in chosen:
-        pools[m.close//(8*HOUR), m.side].append(m)
+        pools[clock(m)//period, m.side].append(m)
     pairs, used = [], set()
     for group in pools.values():
         edges = []
         for p in group:
             for d in group:
-                if p.plan and not d.plan and max(p.width,d.width) <= 2*min(p.width,d.width):
+                if treated(p) and not treated(d) and max(p.width,d.width) <= 2*min(p.width,d.width):
                     distance = math.log(max(p.width,d.width)/min(p.width,d.width))
-                    edges.append((distance, abs(p.close-d.close), p.close, d.close, p, d))
+                    edges.append((distance, abs(clock(p)-clock(d)), clock(p), clock(d), p, d))
         for *_, p, d in sorted(edges):
             if p not in used and d not in used:
                 pairs.append((p,d))
