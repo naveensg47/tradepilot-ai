@@ -1,6 +1,6 @@
 # Trading intelligence implementation tracker
 
-## Q · Order-flow gate and recovery · Review
+## Q · Order-flow gate and recovery · Done
 
 [Private historical comparison](../tools/decision-study/Q-flow.md) checks recorded vetoes against flat, matched signals and a single delayed price confirmation. ADR 0192 keeps live decision logic and prospective windows unchanged.
 

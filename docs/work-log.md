@@ -34,14 +34,13 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/q-flow-recovery · Q historical flow gate and recovery · ADR 0192, no migration · open (PR #355).
-
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-31 | ChatGPT and Claude | Q: private check on December's waiting trades that the buyers and sellers check blocked, offline only (ADR-0192) | #355 |
 | 2026-12-31 | ChatGPT and Claude | P: private report that follows each waiting trade of December from the AI's read to the testnet fill, counts and times only (ADR-0191) | #354 |
 | 2026-12-31 | ChatGPT and Claude | O: private check whether the AI's waiting plans come at better moments than its declines, on recorded December reads, offline only (ADR-0190) | #353 |
 | 2026-12-31 | ChatGPT and Claude | N: an optional macOS background job that runs the M repair every five minutes and keeps a private status (no ADR, no migration) | #351 |

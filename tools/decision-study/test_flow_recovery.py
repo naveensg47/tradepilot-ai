@@ -79,3 +79,11 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(q.contrast(samples[:-1]+[(11,0,0,False)])['status'],'insufficient')
         self.assertEqual(q.contrast([(i,1,-1,True) for i in range(30)])['status'],'hold')
         self.assertIsNone(q.contrast([])['p'])
+
+    def test_saved_costs_are_not_skill(self):
+        samples=[(i%12,1,1,True) for i in range(30)]
+        for move,status in [(0,'hold'),(1,'hold'),(-1,'fresh_research_only')]:
+            result=q.contrast(samples)
+            q.beyond_costs(result,[(i%12,move) for i in range(30)])
+            self.assertEqual((result['status'],result['before_cost_points']),(status,-30*move))
+        self.assertEqual(q.replay('BTCUSD',IDEA,BARS,{}).gross,3)

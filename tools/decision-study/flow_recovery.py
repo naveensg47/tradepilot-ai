@@ -35,6 +35,7 @@ class Result:
     net: float = 0
     stress: float = 0
     entered: bool = False
+    gross: float = 0
 
 
 def select(rows):
@@ -113,7 +114,18 @@ def replay(symbol, m, bars, rates, delayed=False):
         if fallback:
             return None
         values.append(side*(sell-buy)-fee*(buy+sell)-carry)
-    return Result(reason,*values,True)
+    return Result(reason,*values,True,side*(exit_price-price))
+
+
+def beyond_costs(avoided, moves):
+    """Skipping any trade saves its costs. Credit the veto only if price also went against it."""
+    totals = defaultdict(float)
+    for day, gross in moves:
+        totals[day] -= gross
+    days, p = day_test(totals)
+    avoided.update(before_cost_points=math.fsum(totals.values()), before_cost_p=p if days else None)
+    if avoided['status']=='fresh_research_only' and p>.05/6:
+        avoided['status'] = 'hold'
 
 
 def contrast(samples):
@@ -156,6 +168,7 @@ def study(symbol, rows, bars, rates):
         scored[m] = immediate, delayed
     vetoes = [(int(m.time//DAY),*scored[m]) for m in scored if m.rejected]
     avoided = contrast([(day,-a.net,-a.stress,a.entered) for day,a,_ in vetoes])
+    beyond_costs(avoided, [(day,a.gross) for day,a,_ in vetoes])
     recovery = contrast([(day,b.net,b.stress,b.entered) for day,_,b in vetoes])
     if recovery['status']=='fresh_research_only' and (
             recovery['net_points']<=-avoided['net_points'] or

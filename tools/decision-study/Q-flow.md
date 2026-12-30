@@ -14,7 +14,7 @@ For offline checks in that directory run python3 -B -m unittest test_flow_recove
 
 ## What the comparisons mean
 
-* **flat_minus_veto** measures points saved by skipping the simulated immediate entries. Positive means skipping did better. Immediate veto wins represent forgone gains and losses represent avoided losses.
+* **flat_minus_veto** measures points saved by skipping the simulated immediate entries. Positive means skipping did better. Immediate veto wins represent forgone gains and losses represent avoided losses. Skipping always saves costs, so this passes only if price also moved against the vetoed side before costs (before_cost_points and before_cost_p).
 * **matched_signal_minus_veto** compares the same immediate simulation for both groups. See matched_signal and matched_veto for their means. Matching reuses O's width matcher with Q's day and ATR definitions. Pairs are fixed before outcome lookup. Both legs must enter to count toward the active floor. All scorable pairs contribute to the contrast, including abstentions.
 * **recovery_minus_flat** measures one delayed price proxy against doing nothing. The rule must also beat immediate entry in aggregate to warrant a fresh study. It never assumes the historical order-flow meter reversed.
 
