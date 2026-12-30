@@ -3,6 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchTrade, fetchTrades } from '../api/autopilotApi'
 import type { Trade } from '../api/autopilotTypes'
 import { fetchTradeNotes } from '../api/journalApi'
+import { useInstruments } from '../hooks/useInstruments'
+import { assetName, formatUsd } from '../lib/decisions'
+import { formatPriceToTick, formatWhen } from '../lib/format'
+import { formatSignedUsd, moneyTone } from '../lib/money'
+import { EXIT_REASON_LABELS, newestFirst, stepText } from '../lib/trades'
 import { TRADE_NOTES_KEY } from '../lib/tradeNotes'
 import { TradeNoteEditor } from '../components/TradeNoteEditor'
 import { Thesis } from '../components/DecisionReview'
@@ -29,7 +34,7 @@ export function Journal() {
         <p>{q.error ? 'Trade history unavailable' : 'Loading trade history…'}</p>
       </div>
     )
-  const closed = q.data.filter((t) => t.status === 'CLOSED')
+  const closed = newestFirst(q.data.filter((t) => t.status === 'CLOSED'))
   const trade = closed.find((t) => t.id === id) ?? closed[0]
   const index = closed.indexOf(trade)
   if (!trade)
@@ -53,8 +58,8 @@ export function Journal() {
           <select value={trade.id} onChange={(e) => setId(Number(e.target.value))}>
             {closed.map((t) => (
               <option key={t.id} value={t.id}>
-                #{t.id} · {t.symbol} {t.direction} ·{' '}
-                {t.closedAt && new Date(t.closedAt).toLocaleString()}
+                #{t.id} · {sideWord(t)} {assetName(t.symbol)} ·{' '}
+                {t.closedAt && formatWhen(t.closedAt)}
               </option>
             ))}
           </select>
@@ -83,7 +88,15 @@ export function Journal() {
     </div>
   )
 }
+/** "Buy" or "Sell", as on every other page. */
+function sideWord(t: Trade): string {
+  return t.direction === 'LONG' ? 'Buy' : 'Sell'
+}
+
+/** One closed trade: its result, the day's chart, each step and the trader's own note. */
 function ReviewTrade({ trade: t }: { trade: Trade }) {
+  const tick = useInstruments()[t.symbol]?.tickSize
+  const price = (p: string | null) => formatPriceToTick(p, tick)
   const detail = useQuery({
     queryKey: ['autopilot', 'trade', t.id],
     queryFn: () => fetchTrade(t.id),
@@ -96,23 +109,29 @@ function ReviewTrade({ trade: t }: { trade: Trade }) {
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <section className="desk space-y-3">
         <h2>
-          {t.symbol} · {t.direction} · {t.exitReason ?? 'Closed'} <RealMoneyBadge venue={t.venue} />
+          {sideWord(t)} {assetName(t.symbol)} ·{' '}
+          {t.exitReason ? EXIT_REASON_LABELS[t.exitReason] : 'Closed'}{' '}
+          <RealMoneyBadge venue={t.venue} />
         </h2>
         <p>
-          Entry {t.entryPrice ?? '—'} → Exit {t.exitPrice ?? '—'} · P&amp;L {t.pnl ?? '—'} · Fees{' '}
-          {t.fees ?? '—'}
+          Entry {price(t.entryPrice)} → Exit {price(t.exitPrice)} · Result{' '}
+          {t.pnl == null ? (
+            '—'
+          ) : (
+            <span className={moneyTone(Number(t.pnl))}>{formatSignedUsd(Number(t.pnl))}</span>
+          )}{' '}
+          after {t.fees == null ? '—' : formatUsd(Number(t.fees))} fees
         </p>
         <TradeDayChart trade={t} />
-        <h2>Execution timeline</h2>
+        <h2>What happened</h2>
         {detail.error || detail.data?.trade.id !== t.id ? (
           <p>{detail.isFetching ? 'Loading…' : 'Timeline unavailable'}</p>
         ) : (
           <ol>
             {detail.data.events.map((e, i) => (
               <li key={i} className="border-t border-slate-800 py-2">
-                <time className="text-xs text-cyan-300">{new Date(e.at).toLocaleString()}</time> ·{' '}
-                {e.type}
-                <p>{e.detail}</p>
+                <time className="text-xs text-cyan-300">{formatWhen(e.at)}</time>
+                <p>{stepText(e.type, e.detail)}</p>
               </li>
             ))}
           </ol>
@@ -123,7 +142,8 @@ function ReviewTrade({ trade: t }: { trade: Trade }) {
           <h2>Decision and risk</h2>
           <Thesis id={t.decisionId} />
           <p className="mt-3">
-            Recorded risk {t.riskPct}% · Stop {t.stopPrice} · TP {t.takeProfitPrice}
+            Recorded risk {t.riskPct}% · Stop {price(t.stopPrice)} · Target{' '}
+            {price(t.takeProfitPrice)}
           </p>
           <p className="text-xs text-slate-400">
             Historical settings version and execution mode unavailable in this record.

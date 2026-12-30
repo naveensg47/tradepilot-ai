@@ -1,3 +1,4 @@
+import { formatWhen } from '../lib/format'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -215,10 +216,7 @@ function CallRow({ call: p, now }: { call: Prediction; now: number }) {
         </span>
       </span>
       <span className="font-mono text-xs text-slate-400 tabular-nums">{levelsLine(p)}</span>
-      <span
-        className="text-right text-xs text-slate-500"
-        title={new Date(p.madeAt).toLocaleString()}
-      >
+      <span className="text-right text-xs text-slate-500" title={formatWhen(p.madeAt)}>
         {whenText(p.madeAt, now)}
       </span>
       <span className="col-start-2 col-end-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-400">

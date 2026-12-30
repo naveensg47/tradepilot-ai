@@ -1,4 +1,5 @@
-import { formatWhen } from '../lib/format'
+import { useInstruments } from '../hooks/useInstruments'
+import { formatPriceToTick, formatWhen } from '../lib/format'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { useState } from 'react'
@@ -25,6 +26,7 @@ function marketText(d: DecisionSummary): string {
 }
 
 export function Thesis({ id, current }: { id: number; current?: DecisionSummary }) {
+  const instruments = useInstruments()
   const { data, error } = useQuery({
     queryKey: ['insights', 'decision', id],
     queryFn: () => fetchDecision(id),
@@ -33,6 +35,7 @@ export function Thesis({ id, current }: { id: number; current?: DecisionSummary 
   if (error || !data) return <p>{error ? 'Decision unavailable' : 'Loading thesis…'}</p>
   const d = data.summary
   if (!d || d.id !== id) return <p>Decision unavailable</p>
+  const price = (p: string | null) => formatPriceToTick(p, instruments[d.symbol]?.tickSize)
   return (
     <article className="min-w-0 space-y-1 text-xs leading-relaxed text-slate-300 [overflow-wrap:anywhere]">
       <Link to={'/insights/' + id} className="text-sky-300 underline">
@@ -43,8 +46,8 @@ export function Thesis({ id, current }: { id: number; current?: DecisionSummary 
       </p>
       {d.entry != null && (
         <p>
-          Planned entry {d.entry} · Stop {d.stop} · TP1 {d.target1} · Reward to risk{' '}
-          {d.rewardToRisk ?? '—'}
+          Planned entry {price(d.entry)} · Stop {price(d.stop)} · TP1 {price(d.target1)} · Reward to
+          risk {d.rewardToRisk ?? '—'}
         </p>
       )}
       <p>

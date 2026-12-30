@@ -30,6 +30,7 @@ import {
   EXIT_REASON_LABELS,
   finishedMoney,
   isRunning,
+  newestFirst,
   ORDER_KIND_LABELS,
   TRADE_STATUS_LABELS,
   tradePath,
@@ -106,7 +107,7 @@ function TradesSection() {
   // Scalp, intraday and swing trades apart (ADR-0114); "All" keeps the old view.
   const all = tradesOfType(every, type)
   const running = every.filter(isRunning)
-  const finished = all.filter((t) => !isRunning(t))
+  const finished = newestFirst(all.filter((t) => !isRunning(t)))
   return (
     <section aria-label="Trades by the autopilot" className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">

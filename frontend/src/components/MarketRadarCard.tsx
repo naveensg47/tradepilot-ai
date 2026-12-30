@@ -2,7 +2,8 @@ import { RangeStrip } from './RangeStrip'
 import { useQuery } from '@tanstack/react-query'
 import { fetchMarketRadar } from '../api/marketApi'
 import { assetName } from '../lib/decisions'
-import { formatPrice } from '../lib/format'
+import { useInstruments } from '../hooks/useInstruments'
+import { formatPriceToTick } from '../lib/format'
 import { framesLine, setupTitle, trustLine } from '../lib/radar'
 
 /**
@@ -16,6 +17,7 @@ export function MarketRadarCard({ symbol }: { symbol: string }) {
     queryFn: fetchMarketRadar,
     refetchInterval: 30_000,
   })
+  const tick = useInstruments()[symbol]?.tickSize
   const radar = radars.data?.find((r) => r.symbol === symbol)
   return (
     <section aria-label={`Market radar, ${assetName(symbol)}`} className="surface p-4">
@@ -53,8 +55,10 @@ export function MarketRadarCard({ symbol }: { symbol: string }) {
                   </div>
                   <p className="mt-1 text-sm text-slate-300">{s.reason}</p>
                   <p className="mt-1 text-xs tabular-nums text-slate-400">
-                    Stop {formatPrice(s.stop)}
-                    {s.target ? ` · Next level ${formatPrice(s.target)}` : ' · Clear path'}
+                    Stop {formatPriceToTick(s.stop, tick)}
+                    {s.target
+                      ? ` · Next level ${formatPriceToTick(s.target, tick)}`
+                      : ' · Clear path'}
                   </p>
                 </li>
               ))}

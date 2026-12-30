@@ -315,6 +315,7 @@ export const ORDER_KIND_LABELS: Readonly<Record<ExchangeOrderRow['kind'], string
 
 /** Names of the steps in a trade's history (TradeEventType in the backend). */
 export const TRADE_STEP_LABELS: Readonly<Record<string, string>> = {
+  PRICE_ALIGNED: 'Prices matched to Delta',
   SENT: 'Sent to Delta',
   ACCEPTED: 'Accepted by Delta',
   REJECTED: 'Not placed',
@@ -332,6 +333,19 @@ export const TRADE_STEP_LABELS: Readonly<Record<string, string>> = {
   MISMATCH: 'Delta and the app disagree',
 }
 
+/** When a finished trade ended; one that never filled counts from when it was made. */
+export function endedAt(trade: Trade): string {
+  return trade.closedAt ?? trade.createdAt
+}
+
+/**
+ * Finished trades by the time shown beside them, newest first. The server lists them by number, so
+ * a trade that ran long would stand among older ones.
+ */
+export function newestFirst(trades: readonly Trade[]): Trade[] {
+  return [...trades].sort((a, b) => Date.parse(endedAt(b)) - Date.parse(endedAt(a)))
+}
+
 /**
  * Counts the trades still running (waiting for entry or open), for the page heading.
  *
@@ -344,11 +358,27 @@ export function runningCount(trades: readonly Trade[]): number {
 }
 
 /**
+ * The backend's stored sentence made easy to read: prices with at most two decimals, percentages
+ * left alone, "1 contract", and the reason of a close in words instead of its code.
+ */
+function plainDetail(detail: string): string {
+  return detail
+    .replace(/\d+\.\d{3,}(?![\d%])/g, (n) => String(Math.round(Number(n) * 100) / 100))
+    .replace(/\b1 contracts\b/g, '1 contract')
+    .replace(/\(([A-Z_]+)\)/g, (all, code: string) =>
+      Object.hasOwn(EXIT_REASON_LABELS, code)
+        ? `(${EXIT_REASON_LABELS[code as ExitReason].replace(/^Closed:? /, '')})`
+        : all,
+    )
+}
+
+/**
  * One audit line for a trade step: the plain label, then the backend's detail.
  * The backend's detail sometimes already starts with the same words
  * ("Entry filled: 2 contracts at 2650"), so the label is not repeated then.
  */
-export function stepText(type: string, detail: string): string {
+export function stepText(type: string, stored: string): string {
+  const detail = plainDetail(stored)
   if (type === 'PARTIAL_EXIT' && detail) {
     // Legacy fills predate the second target. Current messages identify the target
     // themselves, or describe a refusal without naming a target.

@@ -6,7 +6,7 @@ import { useChartBars } from '../hooks/useChartBars'
 import { useInstruments } from '../hooks/useInstruments'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { assetName } from '../lib/decisions'
-import { formatAge, formatPriceToTick } from '../lib/format'
+import { formatAge, formatDay, formatPriceToTick } from '../lib/format'
 import type { Bar } from '../lib/candles'
 
 export function MarketPulse({ now }: { now: number }) {
@@ -213,7 +213,7 @@ function Trace({
       <div className="flex justify-between gap-1 text-xs text-slate-400">
         <span>{time(bars[0])}</span>
         <span className={historical ? 'text-amber-300' : ''}>
-          {historical ? new Date(last.time * 1000).toLocaleDateString() + ' · ' : ''}
+          {historical ? formatDay(last.time * 1000) + ' · ' : ''}
           {cursor === null ? (partial ? 'Partial · ' : '') + '5m bars' : readout}
         </span>
         <span>{time(last)}</span>

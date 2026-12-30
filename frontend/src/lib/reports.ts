@@ -1,3 +1,4 @@
+import { formatDay } from './format'
 import type { EquityPoint, GroupLine, PerformanceReport } from '../api/reportsTypes'
 
 /**
@@ -78,7 +79,7 @@ export const SMALL_REPORT_SAMPLE = 30
  * @param report the performance report
  */
 export function provenanceLine(report: PerformanceReport): string {
-  const since = report.since ? ` since ${new Date(report.since).toLocaleDateString()}` : ''
+  const since = report.since ? ` since ${formatDay(report.since)}` : ''
   return (
     `From ${report.trades} closed trade${report.trades === 1 ? '' : 's'} the autopilot sent to Delta${since}, ` +
     'after fees. Open trades count once they close; practice (paper) trades are not in here.'

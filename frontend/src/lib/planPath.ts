@@ -29,10 +29,14 @@ export function planPath(t: ReadyTrade, bars: readonly Bar[], now: number) {
     return 'Incomplete 5m history'
   const long = t.direction === 'LONG'
   const above = sense === 'AT_OR_ABOVE'
+  // A sell above the market (or a buy below it) can start with price already past target 1. Prices
+  // there say nothing until the trigger was hit, so they are no warning before that.
+  const start = Number(t.context?.priceAtArming)
+  const startsPastTarget = start > 0 && (long ? start >= target : start <= target)
   let touched = false
   for (const b of path) {
     const invalid = long ? b.low <= stop : b.high >= stop
-    const spent = long ? b.high >= target : b.low <= target
+    const spent = (touched || !startsPastTarget) && (long ? b.high >= target : b.low <= target)
     const hit = above ? b.high >= trigger : b.low <= trigger
     if (invalid || spent) {
       if ((invalid && spent) || (!touched && hit))

@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Trade } from '../api/autopilotTypes'
 import { fetchDayReplay } from '../api/reportsApi'
+import { useInstruments } from '../hooks/useInstruments'
 import { yesterday } from '../lib/dayReplay'
+import { formatPriceToTick } from '../lib/format'
 import { CandleChart } from './CandleChart'
 
 /**
@@ -10,6 +12,7 @@ import { CandleChart } from './CandleChart'
  * the trade's own page (ADR-0171) and the journal. A trade over two days gets a choice of day.
  */
 export function TradeDayChart({ trade: t }: { trade: Trade }) {
+  const tick = useInstruments()[t.symbol]?.tickSize
   const dates = [
     ...new Set(
       [t.openedAt, t.closedAt].flatMap((x) =>
@@ -37,7 +40,7 @@ export function TradeDayChart({ trade: t }: { trade: Trade }) {
     const size = day?.candleSize === '1m' ? 60 : 300
     const time = at ? Math.floor(Date.parse(at) / 1000 / size) * size : NaN
     return bars.some((b) => b.time === time)
-      ? [{ time, kind: 'step' as const, text: label + ' ' + (price ?? '—') }]
+      ? [{ time, kind: 'step' as const, text: label + ' ' + formatPriceToTick(price, tick) }]
       : []
   })
   return (
@@ -58,6 +61,7 @@ export function TradeDayChart({ trade: t }: { trade: Trade }) {
           <CandleChart
             bars={bars}
             markers={markers}
+            tickSize={tick}
             title={t.symbol + ' · ' + date + ' · ' + day?.candleSize}
             resetKey={t.id + '-' + date}
             visibleBars={bars.length}

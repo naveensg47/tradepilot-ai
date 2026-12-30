@@ -1,3 +1,4 @@
+import { aiDayStart } from '../lib/openingBell'
 import { useQuery } from '@tanstack/react-query'
 import { fetchWhyNoTrades } from '../api/autopilotApi'
 import { fetchDecisions } from '../api/insightsApi'
@@ -47,7 +48,7 @@ export function WhyNoTradesCard() {
         <>
           <p className="text-sm text-slate-400">
             Last {view.hours} hours. AI spend today {formatUsd(view.aiSpentToday)} of{' '}
-            {formatUsd(view.aiDollarsPerDay)}.
+            {formatUsd(view.aiDollarsPerDay)}, counted from {aiDayStart()}.
           </p>
           {blocker && (
             <p className="rounded bg-amber-500/10 p-2 text-sm text-amber-200">
