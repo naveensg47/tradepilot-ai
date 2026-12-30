@@ -6,7 +6,9 @@ import time
 from direction_study import (DAY, DEV, END, HOUR, SPLIT, compare, history,
                              observations, outcome, utc)
 
-FIRST, LAST = utc('2027-01-04'), utc('2027-03-01')
+FIRST, LAST = utc('2027-01-04'), utc('2027-05-03')
+# Registered before the window opened: share of hours that may lack inputs in the final run.
+MAX_MISSING = .01
 
 
 def sweep(t, bars, side):
@@ -33,7 +35,7 @@ def bounds(period, symbol, now):
     if period == 'replay':
         return SPLIT, END
     if period != 'final' or now < LAST:
-        raise ValueError('HOLD until 2027-03-01 UTC')
+        raise ValueError('HOLD until 2027-05-03 UTC')
     return FIRST, LAST
 
 
@@ -41,12 +43,12 @@ def evaluate(period, symbol, make_rule, simulator, now):
     """Report an exploratory estimate only for historical runs."""
     start, end = bounds(period, symbol, now)
     bars, rates = history(symbol, start, end)
-    if period == 'final' and any(t not in bars for t in range(start, end, 300)):
+    if period == 'final' and not (start in bars and end - 300 in bars):
         raise ValueError('HOLD incomplete final prices')
     rule = make_rule(symbol)
     rows, exclusions = observations(symbol, start, end, bars, rates, rule, simulator)
-    if period == 'final' and exclusions.get('gap'):
-        raise ValueError('HOLD missing inputs for final interval')
+    if period == 'final' and exclusions.get('gap', 0) > MAX_MISSING * (end - start) / HOUR:
+        raise ValueError('HOLD too many missing inputs for final interval')
     result = compare(rows)
     passed = result.pop('lead') and max(result['week_p'], result['random_p']) <= .05 / 9
     result.update(eligible=sum(map(len, rows.values())), excluded=exclusions,

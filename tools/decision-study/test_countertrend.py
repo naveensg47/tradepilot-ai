@@ -29,3 +29,19 @@ class Countertrend(unittest.TestCase):
         history.assert_not_called()
         with self.assertRaisesRegex(ValueError, 'incomplete'):
             c.evaluate('final', 'BTCUSD', None, None, c.LAST)
+
+    def final(self, missing):
+        """Flat prices over the whole window, without the candles of the given hours."""
+        bars = {t: (100, 100, 100, 100) for t in range(c.FIRST, c.LAST, 300)}
+        for i in range(missing):
+            del bars[c.FIRST + (i + 1) * c.HOUR + 300]
+        rows = {(week, 1): [(True, [(1, 0, 0, 0, 0)]), (False, [(0, 0, 0, 0, 0)])] for week in range(17)}
+        with (patch('countertrend.history', return_value=(bars, {})),
+              patch('countertrend.observations', return_value=(rows, {'gap': missing}))):
+            return c.evaluate('final', 'BTCUSD', lambda s: c.sweep, None, c.LAST)
+
+    def test_few_missing_hours_are_reported_and_many_hold(self):
+        self.assertEqual((c.LAST - c.FIRST) / (7 * c.DAY), 17)
+        self.assertEqual(self.final(28)['excluded'], {'gap': 28})
+        with self.assertRaisesRegex(ValueError, 'too many missing'):
+            self.final(29)
