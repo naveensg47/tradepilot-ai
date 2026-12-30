@@ -46,14 +46,16 @@ public class JdbcTradeRepository implements TradeRepository {
       TradeStatus.LIVE.stream().map(s -> "'" + s.name() + "'").reduce((a, b) -> a + "," + b).get();
 
   private final JdbcClient jdbc;
+  private final ObjectProvider<ExchangeVenueSource> venues;
+
+  /** Notes the market's bid and ask at trade events; {@code null} in tests without it. */
   private QuoteRecorder recorder;
 
+  /** Switches the quote notes on (ADR-0187). A setter, so tests can build the store without it. */
   @Autowired(required = false)
   void attachRecorder(QuoteRecorder recorder) {
     this.recorder = recorder;
   }
-
-  private final ObjectProvider<ExchangeVenueSource> venues;
 
   /**
    * @param jdbc client bound to the application data source
