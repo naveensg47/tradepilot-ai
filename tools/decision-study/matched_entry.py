@@ -1,5 +1,5 @@
 """Private historical entry timing comparison under ADR 0183."""
-from collections import Counter
+from collections import Counter, defaultdict
 import math
 import random
 from statistics import fmean
@@ -7,6 +7,7 @@ import sys
 
 from accepted import DAY, END, exclusion, load, side
 from exit_paths import components, costs, window
+from level_accuracy import day_test
 
 
 def prepare(row, bars, rates):
@@ -58,7 +59,20 @@ def match(row, bars, rates):
     return candidates[start], list(candidates.values())
 
 
-def summarize(pairs):
+def by_day(days, effects):
+    """Trades of one day share its price move, so test whole days, not single trades."""
+    totals = defaultdict(float)
+    for day, effect in zip(days, effects):
+        totals[day] += effect
+    informative, p = day_test(totals)
+    return dict(days=informative, whole_day_p=p)
+
+
+def proxy_day(row):
+    return math.ceil(row['opened']/300)*300//DAY
+
+
+def summarize(pairs, days):
     if not pairs:
         return {'status': 'no matched entries'}
     observations, pools = zip(*pairs)
@@ -70,20 +84,22 @@ def summarize(pairs):
     return dict(matched=len(pairs), observed=dict(zip(fields, actual)),
                 random=dict(zip(fields, control)), difference=actual[3]-control[3],
                 random_range=(draws[249], draws[9749]),
-                random_at_least_observed=(1+sum(v >= actual[3] for v in draws))/10000)
+                random_at_least_observed=(1+sum(v >= actual[3] for v in draws))/10000,
+                **by_day(days, (own[3]-fmean(x[3] for x in pool) for own, pool in pairs)))
 
 
 def report(lines):
     rows, bars, rates = load(lines)
     for market in ('BTCUSD', 'XAUTUSD'):
-        pairs, excluded = [], Counter()
+        pairs, days, excluded = [], [], Counter()
         for row in rows[market]:
             result = exclusion(row) or match(row, bars[market], rates[market])
             if isinstance(result, str):
                 excluded[result] += 1
             else:
                 pairs.append(result)
-        print(market, dict(excluded), summarize(pairs))
+                days.append(proxy_day(row))
+        print(market, dict(excluded), summarize(pairs, days))
 
 
 if __name__ == '__main__':

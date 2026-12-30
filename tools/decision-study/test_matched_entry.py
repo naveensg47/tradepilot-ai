@@ -42,6 +42,13 @@ class MatchedEntry(unittest.TestCase):
 
     def test_equal_trade_weights(self):
         a, b = (1, 0, 0, 1, 0), (3, 0, 0, 3, 0)
-        result = summarize([(a, [a]*2), (b, [b]*100)])
+        result = summarize([(a, [a]*2), (b, [b]*100)], [1, 2])
         self.assertEqual(result['random']['net'], 2)
         self.assertEqual(result['random_at_least_observed'], 1)
+
+    def test_same_day_trades_count_once(self):
+        good, bad = (1, 0, 0, 1, 0), (-1, 0, 0, -1, 0)
+        pairs = [(good, [good, bad])]*6
+        self.assertLess(summarize(pairs, [1]*6)['random_at_least_observed'], .05)
+        self.assertEqual(summarize(pairs, [1]*6)['whole_day_p'], .5)
+        self.assertEqual(summarize(pairs, range(6))['whole_day_p'], 1/64)
