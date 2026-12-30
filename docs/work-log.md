@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/g0-read-replay · Private setup request capture and offline verification · ADR 0185, V84 · in progress.
+- ChatGPT · backend/g0-read-replay · Private setup request capture and offline verification · ADR 0185, V84 · open (PR #339).
 
 ## Done (newest first)
 
