@@ -463,6 +463,7 @@ public class AdoptedStrategyRunner {
       decisions.attachNews(stored.id(), news);
     }
     decisions.attachFacts(stored.id(), question);
+    if (answer.replay() != null) decisions.attachReplay(stored.id(), answer.replay());
     publish(stored);
     return stored;
   }

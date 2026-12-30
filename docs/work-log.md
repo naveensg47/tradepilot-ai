@@ -23,8 +23,8 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0185 (0151, 0156 and 0158 were not used; they stay unused) |
-| Flyway migration | V84 |
+| ADR | 0186 (0151, 0156 and 0158 were not used; they stay unused) |
+| Flyway migration | V85 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
 the number, never add a second row._
@@ -40,6 +40,7 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-30 | ChatGPT and Claude | G0: the exact question sent to the AI is stored with each read, private, so it can be asked again later (ADR-0185, V84) | #339 |
 | 2026-12-30 | ChatGPT and Claude | Private tools: entry moment and buy or sell side of past AI trades against random ones, offline only (ADR-0183, ADR-0184) | #337, #338 |
 | 2026-12-30 | ChatGPT and Claude | F1 to F6: private tools on large losses, stops, stale plans and earlier exits; the forward test takes trades from 4 January to 2 May and is read once on 10 May 2027 (ADR-0182) | #335, #336 |
 | 2026-12-30 | ChatGPT and Claude | E1 to E5: tools to examine the trades the AI took, results stay private (ADR-0181) | #333, #334 |

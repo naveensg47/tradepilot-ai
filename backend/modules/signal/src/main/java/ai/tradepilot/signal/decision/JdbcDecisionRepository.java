@@ -3,6 +3,7 @@ package ai.tradepilot.signal.decision;
 import ai.tradepilot.analysis.indicator.IndicatorSnapshot;
 import ai.tradepilot.analysis.judge.AiCallInfo;
 import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupReplay;
 import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.regime.MarketRegime;
@@ -437,6 +438,21 @@ public class JdbcDecisionRepository implements DecisionRepository {
           new MapSqlParameterSource("id", decisionId).addValue("facts", toJson(facts)));
     } catch (RuntimeException e) {
       log.warn("The facts of decision {} were not kept for later tests", decisionId, e);
+    }
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public void attachReplay(long decisionId, SetupReplay replay) {
+    try {
+      jdbc.update(
+          "INSERT INTO ai_read_replay (analysis_run_id, envelope, sha256) VALUES (:id, :body, :digest)",
+          new MapSqlParameterSource("id", decisionId)
+              .addValue("body", replay.envelope())
+              .addValue("digest", replay.checksum()));
+    } catch (RuntimeException ignored) {
+      // JDBC exceptions may contain private bind values.
+      log.warn("No setup replay stored for decision {}", decisionId);
     }
   }
 

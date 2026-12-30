@@ -8,6 +8,7 @@ import ai.tradepilot.analysis.judge.CodeCandidate;
 import ai.tradepilot.analysis.judge.JudgeResult;
 import ai.tradepilot.analysis.judge.SetupJudge;
 import ai.tradepilot.analysis.judge.SetupJudgement;
+import ai.tradepilot.analysis.judge.SetupReplay;
 import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.analysis.judge.claude.SetupPromptBuilder;
@@ -685,7 +686,8 @@ public class DecisionPipeline {
             ? history.get(history.size() - 1 - OI_PRICE_LOOKBACK).close()
             : null;
     if (!ownPlan) {
-      return Optional.of(record(evaluate(draft, result, candidate.rules()), news, request));
+      return Optional.of(
+          record(evaluate(draft, result, candidate.rules()), news, request, result.replay()));
     }
     Decision stored =
         record(
@@ -702,7 +704,8 @@ public class DecisionPipeline {
                         closeTime,
                         atr)),
             news,
-            request);
+            request,
+            result.replay());
     armMap(stored, result, draft, atr);
     return Optional.of(stored);
   }
@@ -882,7 +885,8 @@ public class DecisionPipeline {
                             draft.closed.timeframe(),
                             atr)),
             news,
-            request);
+            request,
+            result.replay());
     armMap(stored, result, draft, atr);
     return stored;
   }
@@ -1062,7 +1066,7 @@ public class DecisionPipeline {
    * @param news news given to the AI; stored only when not empty
    */
   private Decision record(Decision decision, MarketNews news) {
-    return record(decision, news, null);
+    return record(decision, news, null, null);
   }
 
   /**
@@ -1071,14 +1075,17 @@ public class DecisionPipeline {
    * @param decision the decision
    * @param news news given to the AI; stored only when not empty
    * @param facts what the AI was shown, or {@code null} when it was not asked
+   * @param replay the request as sent, or {@code null} when it was not captured
    */
-  private Decision record(Decision decision, MarketNews news, SetupRequest facts) {
+  private Decision record(
+      Decision decision, MarketNews news, SetupRequest facts, SetupReplay replay) {
     Decision stored = decisions.save(decision);
     if (news.hasAny()) {
       decisions.attachNews(stored.id(), news);
     }
     if (facts != null) {
       decisions.attachFacts(stored.id(), facts);
+      if (replay != null) decisions.attachReplay(stored.id(), replay);
     }
     if (stored.outcome() == DecisionOutcome.SIGNAL) {
       TradeSignal s = stored.signal();

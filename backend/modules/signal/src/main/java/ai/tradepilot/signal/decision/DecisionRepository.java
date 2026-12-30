@@ -1,5 +1,6 @@
 package ai.tradepilot.signal.decision;
 
+import ai.tradepilot.analysis.judge.SetupReplay;
 import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.TimeRange;
@@ -119,6 +120,9 @@ public interface DecisionRepository {
    * @param facts what the AI was shown
    */
   void attachFacts(long decisionId, SetupRequest facts);
+
+  /** Private setup capture, never included in decision queries. */
+  default void attachReplay(long decisionId, SetupReplay replay) {}
 
   /**
    * Reads what the AI was shown for a decision.
