@@ -180,3 +180,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0174](0174-shadow-decision-audit.md) | Decision coverage and skipped-entry replay | Proposed |
 | [0176](0176-entry-evidence.md) | Measure entry delay and rejected trades before changing execution | Proposed |
 | [0177](0177-direction-measurement.md) | Frozen directional and entry measurements | Proposed |
+| [0178](0178-opportunity-quality.md) | Countertrend and opportunity quality measurements | Proposed |

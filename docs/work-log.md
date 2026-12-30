@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0178 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0179 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V84 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
@@ -39,6 +39,7 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 - ChatGPT · backend/b1-alignment · B1 and registration of B4 then B3 · ADR 0177, no migration · open (PR #321).
 - ChatGPT · backend/b4-target · B4 Bitcoin target measurement under registered ADR 0177, no migration · open (PR #322).
 - ChatGPT · backend/b3-gold · B3 Gold pullback measurement under registered ADR 0177, no migration · open (PR #323).
+- ChatGPT · backend/b2-countertrend · B2 and B5 protocol, B6 offline preparation · ADR 0178, no migration · open (PR #324).
 
 ## Done (newest first)
 

@@ -362,3 +362,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ## B3 · measurement only · ADR 0177
 
 [Gold pullback comparison](../tools/decision-study/B3.md). Three candidate rules, four market tests and five market/exit series including the B4 comparator. B2, B5 and B6 remain deferred.
+
+## B2 · offline only · ADR 0178
+
+[Failed extremes](../tools/decision-study/B2.md) remain unproven. B5 and B6 were subsequently authorized. B2 and B5 share a prospective window from 4 January through 2 May 2027 UTC. Prior B1 dates remain exploratory for these new rules.
