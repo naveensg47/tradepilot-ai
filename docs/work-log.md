@@ -38,7 +38,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/n-research-maintenance · N automated local research maintenance and monitoring · no ADR or migration · in progress.
+- ChatGPT · backend/n-research-maintenance · N automated local research maintenance and monitoring · no ADR or migration · open (PR #351).
 
 - Claude: a trade with one target shows "Target", not "TP3" (no ADR, no migration), open
 
