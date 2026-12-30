@@ -35,3 +35,14 @@ Use [E's local owner prerequisites](E-accepted.md) and the historical snapshot o
 set -o pipefail
 psql -XqAt -v ON_ERROR_STOP=1 -f accepted.sql | python3 -B matched_entry.py
 ```
+
+### Private direction comparison
+
+Use the same owner environment as the matched entry report. Run locally only and keep stdout private.
+
+```sh
+set -o pipefail
+psql -XqAt -v ON_ERROR_STOP=1 -f accepted.sql | python3 -B paired_direction.py
+```
+
+[ADR 0184](../../docs/adr/0184-paired-direction.md) fixes the first five-minute open at or after each fill. Each market reports mean net points per unit after modeled execution friction, fees and funding. The reference range describes random direction portfolios. It is not a confidence interval on skill. Fallback counts sum across both arms. No output file is created.

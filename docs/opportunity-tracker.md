@@ -414,3 +414,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ### Matched entry timing
 
 [ADR 0183](adr/0183-matched-entry.md) records the private timing and cost diagnostic. Historical analysis only. No execution change.
+
+### Paired direction comparison
+
+[ADR 0184](adr/0184-paired-direction.md) holds entry timing fixed for an offline direction benchmark. Private output only.

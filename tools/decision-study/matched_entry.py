@@ -10,7 +10,8 @@ from exit_paths import components, costs, window
 from level_accuracy import day_test
 
 
-def match(row, bars, rates):
+def prepare(row, bars, rates):
+    """Freeze signal distances before choosing a replay time or direction."""
     start = math.ceil(row['opened']/300)*300
     size = {'5m': 1, '15m': 3, '1h': 12}.get(row['hold_frame'])
     if not size:
@@ -25,7 +26,7 @@ def match(row, bars, rates):
         return 'invalid levels'
     slip = costs(symbol, 1)[2]
 
-    def replay(t):
+    def replay(t, direction=d):
         end = t+count*300
         if end > END:
             return None
@@ -34,11 +35,20 @@ def match(row, bars, rates):
             return None
         atr = fmean(max(x[3], y[1])-min(x[3], y[2])
                     for x, y in zip(history[:14], history[1:15]))
-        fill = bars[t][0]+d*slip
+        fill = bars[t][0]+direction*slip
         gross, fees, carry, _, fallback = components(
-            symbol, bars, rates, t, end, d, atr, fill-d*risk, fill+d*reward)
+            symbol, bars, rates, t, end, direction, atr,
+            fill-direction*risk, fill+direction*reward)
         return gross, fees, carry, gross-fees-carry, fallback
 
+    return start, replay
+
+
+def match(row, bars, rates):
+    prepared = prepare(row, bars, rates)
+    if isinstance(prepared, str):
+        return prepared
+    start, replay = prepared
     day = start//DAY*DAY
     candidates = {t: value for t in range(day, day+DAY, 300)
                   if (value := replay(t)) is not None}
