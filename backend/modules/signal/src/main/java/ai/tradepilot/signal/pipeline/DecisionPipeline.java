@@ -1075,6 +1075,7 @@ public class DecisionPipeline {
    * @param decision the decision
    * @param news news given to the AI; stored only when not empty
    * @param facts what the AI was shown, or {@code null} when it was not asked
+   * @param replay the request as sent, or {@code null} when it was not captured
    */
   private Decision record(
       Decision decision, MarketNews news, SetupRequest facts, SetupReplay replay) {

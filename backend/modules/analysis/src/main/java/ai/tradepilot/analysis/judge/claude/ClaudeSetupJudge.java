@@ -265,7 +265,7 @@ public class ClaudeSetupJudge implements SetupJudge {
     private StructuredMessageCreateParams<ClaudeVerdict> strongRequest;
     private StructuredMessageCreateParams<ClaudeVerdict> standardRequest;
 
-    // Snapshot only after the budget is settled and all routing decisions have finished.
+    /** Snapshot only after the budget is settled and all routing decisions have finished. */
     JudgeResult attach(JudgeResult result) {
       if (strongRequest == null && standardRequest == null) return result;
       try {

@@ -6,6 +6,7 @@ import ai.tradepilot.analysis.judge.SetupRequest;
 import com.anthropic.core.ObjectMappers;
 import com.anthropic.models.beta.messages.StructuredMessageCreateParams;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,6 +17,7 @@ final class ReplayEnvelope {
   private final Map<String, Object> fields = new LinkedHashMap<>();
   private final List<Map<String, String>> attempts = new ArrayList<>();
 
+  /** Starts the capture with what identifies the read. */
   ReplayEnvelope(SetupRequest request) {
     fields.put("format", 1);
     fields.put("symbol", request.symbol());
@@ -27,6 +29,7 @@ final class ReplayEnvelope {
     fields.put("attempts", attempts);
   }
 
+  /** Adds one attempt, with the body exactly as the SDK writes it. */
   void add(
       String lane,
       StructuredMessageCreateParams<ClaudeVerdict> params,
@@ -37,7 +40,7 @@ final class ReplayEnvelope {
     String body = ObjectMappers.jsonMapper().writeValueAsString(raw._body());
     var entry = new LinkedHashMap<String, String>();
     entry.put("lane", lane);
-    entry.put("started", java.time.Instant.ofEpochMilli(started).toString());
+    entry.put("started", Instant.ofEpochMilli(started).toString());
     if (answered != null) entry.put("responseModel", answered);
     entry.put("body", body);
     entry.put(
@@ -46,6 +49,7 @@ final class ReplayEnvelope {
     attempts.add(entry);
   }
 
+  /** Closes the capture and notes whether the read gave a usable answer. */
   SetupReplay finish(JudgeResult result) throws JsonProcessingException {
     fields.put("judged", result instanceof JudgeResult.Judged);
     return new SetupReplay(ObjectMappers.jsonMapper().writeValueAsString(fields));

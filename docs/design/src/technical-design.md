@@ -474,6 +474,7 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | V80 | `own_trade_file` | Delta history files the trader uploaded to analyse their own trades (ADR-0160). Never read by trading code. |
 | V81 | `news_move_switch`, `news_move_reading` | The switch of the news trades, and gold's first move at each big release with what was done (ADR-0168). |
 | V83 | `trade_opinion` | What the AI thinks of a trade a fixed rule took (ADR-0175). |
+| V84 | `ai_read_replay` | The exact request sent to the AI for a stored read, kept private to ask it again later (ADR-0185). |
 
 **Migration rules.** V37 to V40, V47 to V59 and V68 were never used and must stay unused. Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 
