@@ -36,17 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/b1-alignment · B1 and registration of B4 then B3 · ADR 0177, no migration · open (PR #321).
-- ChatGPT · backend/b4-target · B4 Bitcoin target measurement under registered ADR 0177, no migration · open (PR #322).
-- ChatGPT · backend/b3-gold · B3 Gold pullback measurement under registered ADR 0177, no migration · open (PR #323).
-- ChatGPT · backend/b2-countertrend · B2 and B5 protocol, B6 offline preparation · ADR 0178, no migration · open (PR #324).
-- ChatGPT · backend/b5-ranking · B5 offline quality ranking under ADR 0178, no migration · open (PR #325).
-- ChatGPT · backend/b6-shadow · B6 recorded decision preparation under ADR 0178, no migration · open (PR #326).
+- None.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-30 | ChatGPT and Claude | B1 to B6: trend agreement, targets, gold pullbacks, failed extremes, ranking and AI context, offline only (ADR-0177, ADR-0178) | #321 to #326 |
 | 2026-12-30 | ChatGPT and Claude | A6 fixed-window comparison | #320 |
 | 2026-12-30 | ChatGPT | Entry evidence: delay, rejected ideas, costs and timing (ADR-0176) | #319 |
 | 2026-12-30 | Claude | Closing price and fixed-rule AI opinions | #317, #318 |
