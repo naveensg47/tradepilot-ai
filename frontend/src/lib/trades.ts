@@ -288,7 +288,7 @@ export const TRADE_STEP_LABELS: Readonly<Record<string, string>> = {
   CANCELLED: 'Entry cancelled',
   CLOSED: 'Closed',
   RESULT_CORRECTED: 'Result corrected',
-  PARTIAL_EXIT: 'Target 1',
+  PARTIAL_EXIT: 'Partial exit',
   STOP_MOVED: 'Stop moved',
   STOP_RESTORED: 'Stop put back',
   SWING_RUNNER: 'Runs on as a swing',
@@ -313,6 +313,11 @@ export function runningCount(trades: readonly Trade[]): number {
  * ("Entry filled: 2 contracts at 2650"), so the label is not repeated then.
  */
 export function stepText(type: string, detail: string): string {
+  if (type === 'PARTIAL_EXIT' && detail) {
+    // Legacy fills predate the second target. Current messages identify the target
+    // themselves, or describe a refusal without naming a target.
+    return /^Took [1-9][0-9]* of /i.test(detail) ? `Target 1: ${detail}` : detail
+  }
   const label = TRADE_STEP_LABELS[type] ?? type
   if (!detail) return label
   return detail.toLowerCase().startsWith(label.toLowerCase()) ? detail : `${label}: ${detail}`

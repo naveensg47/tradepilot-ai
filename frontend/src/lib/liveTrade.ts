@@ -201,8 +201,10 @@ export function noteText(step: TradeStep): string | null {
   switch (step.type) {
     case 'FILLED':
       return 'Entry filled'
-    case 'PARTIAL_EXIT':
-      return step.detail.startsWith('Target 1:') ? 'Target 1 hit, part taken off' : null
+    case 'PARTIAL_EXIT': {
+      const fill = /^Target ([12]): took [1-9][0-9]* of /i.exec(step.detail)
+      return fill ? `Target ${fill[1]} hit, part taken off` : null
+    }
     case 'STOP_MOVED':
       // Kept short so labels fit on the chart; the full text is on the Positions page.
       if (step.detail.startsWith('Stop moved to break-even')) return 'Stop to break-even'

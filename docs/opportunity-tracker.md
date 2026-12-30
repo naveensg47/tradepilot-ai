@@ -422,3 +422,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ### G0 · Private request verification
 
 [ADR 0185](adr/0185-private-setup-replay.md) preserves future setup questions for offline comparison. Coverage starts after deployment. G1 and G4 remain paused pending verified captures, a fixed sample, cost estimate, hard cap and owner approval.
+
+### H1–H6 · Operational review
+
+[Controls and execution audit](validation/section-h/README.md) covers setting refreshes, overlapping checks, execution costs and management evidence. Client corrections only. Historical spread is unavailable. No trading rule or fixed study changed.

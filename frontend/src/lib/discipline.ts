@@ -251,12 +251,20 @@ export function hasEdits(
   inputs: Readonly<Record<string, string>>,
   start: Readonly<Record<string, string>>,
 ): boolean {
-  return Object.keys(inputs).some((key) => {
-    const typed = inputs[key]
-    const original = start[key]
-    if (original === undefined) return false
-    return typed.trim() === '' || Number(typed) !== Number(original)
-  })
+  return Object.keys(editedValues(inputs, start)).length > 0
+}
+
+/** Keep local edits only. Untouched limits must follow the latest server values. */
+export function editedValues(
+  inputs: Readonly<Record<string, string>>,
+  start: Readonly<Record<string, string>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(inputs).filter(([key, typed]) => {
+      const original = start[key]
+      return original !== undefined && (typed.trim() === '' || Number(typed) !== Number(original))
+    }),
+  )
 }
 
 /** Friendly names for discipline log entries (DisciplineEventType in the backend). */
