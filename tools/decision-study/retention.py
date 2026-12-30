@@ -16,7 +16,7 @@ FIRST, LAST, LOCK = map(utc, ('2027-01-04', '2027-05-03', '2027-05-10'))
 
 
 def path(r, bars, rates, rule):
-    """Return baseline, candidate and feasible random exits, or a missing reason."""
+    """Return baseline, candidate, exit age and every exit by age, or a missing reason."""
     d, fill = side(r), r['fill']
     if not r['managed'] or r['partial_size'] is None or (
             (r['partial_event'] or r['partial_size']) and not r['partial_at']):
@@ -33,8 +33,8 @@ def path(r, bars, rates, rule):
 
     base = net(r)-carry(r['closed'])
     _, fee, slip, _ = costs(r['symbol'], 1)
-    moves, options = [], []
-    peak = chosen = None
+    moves, options = [], {}
+    peak = age = None
     for t in range(start, math.ceil(end)-300, 300):
         if t not in bars:
             return 'gap'
@@ -57,22 +57,27 @@ def path(r, bars, rates, rule):
         if d*(op-r['target']) >= 0:
             break
         price = op-d*slip
-        options.append(d*(price-fill)-fee*(fill+price)-carry(t+300))
-        if trigger and chosen is None:
-            chosen = options[-1]
-    return (base, chosen, options) if chosen is not None else (base, base, [])
+        options[len(moves)] = d*(price-fill)-fee*(fill+price)-carry(t+300)
+        if trigger and age is None:
+            age = len(moves)
+    return base, options.get(age, base), age, options
 
 
 def compare(pairs, missing, final):
     effects = defaultdict(float)
+    # Exit effects of every trade still open at an age. Known then, so no look-ahead.
+    alive = defaultdict(list)
+    for _, (base, _, _, options) in pairs:
+        for age, value in options.items():
+            alive[age].append(value-base)
     controls = []
     worst = 0
     helped = harmed = flipped = 0
-    for day, (base, alt, options) in pairs:
+    for day, (base, alt, age, _) in pairs:
         effects[day] += alt-base
         worst = max(worst, abs(base), abs(alt), abs(alt-base))
-        if options:
-            controls.append([v-base for v in options])
+        if age is not None:
+            controls.append(alive[age])
             helped += base < 0 and alt > base
             harmed += base > 0 and alt < base
             flipped += base > 0 and alt < 0
@@ -89,13 +94,14 @@ def compare(pairs, missing, final):
     timing = (hits+1)/10000
     ok = (len(controls) >= 30 and informative >= 12 and
           20*len(missing) <= len(pairs)+len(missing) and
-          baseline+delta > 0 and delta > 0 and max(p, timing) <= .0125)
+          delta > 0 and max(p, timing) <= .0125)
+    verdict = 'HOLD' if not ok else 'REVIEW' if baseline+delta > 0 else 'LESS LOSS'
     return dict(known=len(pairs), unknown=len(missing), changed=len(controls),
                 losses_reduced=helped, winners_cut=harmed, winners_lost=flipped,
                 baseline=round(baseline, 3), raw_delta=round(delta+penalty, 3),
                 penalty=round(penalty, 3), random_delta=round(sum(map(fmean, controls)), 3),
                 days=informative, day_p=p, timing_p=timing,
-                verdict=('REVIEW' if ok else 'HOLD') if final else 'descriptive')
+                verdict=verdict if final else 'descriptive')
 
 
 def report(lines, final=False):
@@ -121,7 +127,7 @@ def report(lines, final=False):
                     reasons[result] += 1
                 else:
                     pairs.append((day, result))
-                    if result[2]:
+                    if result[2] is not None:
                         routes['plan' if r['plan'] else 'direct'] += 1
             print(market, rule, compare(pairs, missing, final),
                   'excluded', dict(excluded), 'unknown', dict(reasons), 'changed', dict(routes))
