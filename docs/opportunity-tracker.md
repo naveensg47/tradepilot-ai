@@ -398,3 +398,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ## Section E · ADR 0181 · diagnosis only
 
 [Accepted AI trades](../tools/decision-study/E-accepted.md) use the actual owner check and TESTNET fills. Score variation is sparse. Account outcomes remain private. No score or stop changes.
+
+### E3 and E4 · HOLD
+
+[Management diagnostics](../tools/decision-study/E-management.md) compare original levels on identical paths. Missing shifts and partial exits limit coverage. No rule changes or claim of improvement.

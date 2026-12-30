@@ -20,3 +20,5 @@ Continue with [C2 recorded market structure](C2.md) and [C3 entry costs](C3.md).
 Section D starts with [stored AI level calls](D4.md) and then [the paired rejection study](D1-D5.md). D2 is descriptive and D3 was not triggered.
 
 See [accepted trades](E-accepted.md) for private TESTNET diagnostics of losses, pre-entry invalidation and conviction.
+
+[Management paths](E-management.md) uses the same input and separates recorded target events, estimated net marks and paired exit comparisons.
