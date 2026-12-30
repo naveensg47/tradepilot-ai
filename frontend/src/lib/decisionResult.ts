@@ -1,5 +1,5 @@
 import type { DecisionSummary, DecisionTrade } from '../api/insightsTypes'
-import { plainResult, type ResultTone } from './decisions'
+import { assetName, plainResult, type ResultTone } from './decisions'
 import { TRADE_STATUS_LABELS, tradeResult } from './trades'
 
 /**
@@ -50,6 +50,59 @@ export function paperLine(d: DecisionSummary, price: PriceFormat): ResultLine | 
   if (!result) return null
   const exit = d.paperExit == null ? '' : `closed at ${price(d.paperExit)} · `
   return { text: `On paper: ${exit}${result.text}`, tone: result.tone }
+}
+
+/** Why a rule stopped an idea, finishing "Not traded: ...". The market's name replaces {market}. */
+const STOPPED_BECAUSE: Readonly<Record<string, string>> = {
+  KILLED: 'the stop button was on',
+  LOCKED_FOR_DAY: 'trading was over for the day',
+  PAUSED: 'the autopilot was paused',
+  BLACKOUT: 'big news was close',
+  COOLDOWN: 'taking a break after losses',
+  MAX_OPEN_POSITIONS: 'too many trades were open',
+  ALREADY_IN_TRADE: 'already in a {market} trade',
+  LOW_SCORE: 'the score was below your minimum',
+  STALE_DECISION: 'the idea came too late',
+  NO_LIVE_PRICE: 'no live price at that moment',
+  SHARED_RISK: 'an open trade already used the risk both markets share',
+  EXCHANGE_NOT_VERIFIED: 'the app was still checking Delta',
+  RISK_TOO_SMALL: 'your limits left no risk for it',
+}
+
+/** How an order that never got in ended, finishing "Not traded: ...". */
+const NO_FILL: Partial<Record<DecisionTrade['status'], string>> = {
+  REJECTED: 'the order was not placed',
+  EXPIRED: 'the order was not filled',
+  CANCELLED: 'the order was cancelled',
+}
+
+/**
+ * Why a trade idea did not become a trade on your account, for example "Not traded: already in a
+ * gold trade". Null when it was traded, when its order still waits, for a read without an idea, and
+ * when nothing was recorded about it (ADR-0020, amendment 2).
+ *
+ * @param d the read
+ */
+export function notTradedLine(d: DecisionSummary): string | null {
+  if (d.outcome !== 'SIGNAL') return null
+  if (d.trade) {
+    const why = d.trade.filledContracts > 0 ? null : NO_FILL[d.trade.status]
+    return why ? `Not traded: ${why}` : null
+  }
+  if (!d.check) return null
+  if (d.check.allowed) {
+    return d.check.mode === 'PAPER'
+      ? 'Not traded: practice only was on'
+      : 'Not traded: it passed the checks, but no order was placed'
+  }
+  const market = assetName(d.symbol)
+  const why = d.check.vetoes.map((code) =>
+    (STOPPED_BECAUSE[code] ?? 'a safety rule stopped it').replace(
+      '{market}',
+      market === 'Gold' ? 'gold' : market,
+    ),
+  )
+  return `Not traded: ${[...new Set(why)].join('; ') || 'a safety rule stopped it'}`
 }
 
 /**
