@@ -135,16 +135,21 @@ def insert(batch):
     return int(result[0])
 
 
-def run(apply=False, get=fetch):
+def run(apply=False, get=fetch, machine=False):
+    inserted = 0
+    missing_counts = {}
     now, present, foreign = snapshot()
     batch = {}
     if apply:
         for key, step in SERIES.items():
             missing = set(range(WARM, now//step*step, step))-present[key]-foreign[key]
             batch[key] = recover(key, missing, get)
-        print('Inserted', insert(batch))
+        inserted = insert(batch)
+        if not machine:
+            print('Inserted', inserted)
         _, present, foreign = snapshot()
-    print('Checked at', iso(now))
+    if not machine:
+        print('Checked at', iso(now))
     complete = True
     for key, step in SERIES.items():
         end = now//step*step
@@ -154,14 +159,20 @@ def run(apply=False, get=fetch):
         stats['foreign_slots'] = sum(t < end for t in foreign[key])
         if key[0].startswith('FUNDING:'):
             stats.update(carry(slots, WARM, end))
-        print(*key, json.dumps(stats))
+        missing_counts[' '.join(key)] = stats['missing']
+        if not machine:
+            print(*key, json.dumps(stats))
         if stats['missing']:
             complete = False
+    if machine:
+        print(json.dumps(dict(checked=now, inserted=inserted, missing=missing_counts)))
     return complete
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply', action='store_true', help='fetch public gaps and insert missing rows')
-    if not run(parser.parse_args().apply):
+    parser.add_argument('--json', action='store_true', help='emit aggregate status for monitoring')
+    args = parser.parse_args()
+    if not run(args.apply, machine=args.json):
         raise SystemExit(2)

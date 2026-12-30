@@ -34,16 +34,16 @@ migration fails on existing databases.
 
 ## In progress
 
-- Claude: fixes from the live app review: loading texts, raw codes and numbers, order of finished trades (no ADR, no migration), open
-
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-
-- Claude: a trade with one target shows "Target", not "TP3" (no ADR, no migration), open
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-31 | ChatGPT and Claude | N: an optional macOS background job that runs the M repair every five minutes and keeps a private status (no ADR, no migration) | #351 |
+| 2026-12-31 | Claude | An idea given twice at the same moment counts once on the Ideas page (ADR-0036 amendment 2) | #350 |
+| 2026-12-31 | Claude | Fixes from the live app review: loading texts, raw codes and numbers, order of finished trades | #348 |
+| 2026-12-31 | Claude | A trade with one target shows "Target", not "TP3" | #347 |
 | 2026-12-31 | ChatGPT and Claude | M: a command that checks the stored research prices and funding rates for gaps and fills them from Delta's public history, never overwriting a stored candle | #349 |
 | 2026-12-30 | ChatGPT and Claude | L: private check for gaps in the stored prices and funding rates that the B and K tests will need, times only | #346 |
 | 2026-12-30 | ChatGPT and Claude | K: test of sizing by strategy on testnet trades from 1 January to 30 June 2027, read once from 8 July 2027 (ADR-0189) | #345 |

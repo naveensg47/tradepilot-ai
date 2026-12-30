@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## N · Automated research maintenance · Done
+
+[Per-user macOS agent](../tools/input-coverage/README.md#n--automatic-maintenance-on-macos) runs the M repair, checks freshness and records a private heartbeat. No study evaluation or application startup.
+
 ## M · Research history maintenance · Done
 
 [Local freshness check and repair](../tools/input-coverage/README.md#m--restore-missing-closed-research-history) covers elapsed price and funding slots. Source gaps remain explicit. No outcome inspection or scheduled trading changes.
