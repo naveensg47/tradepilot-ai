@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## L · Research input coverage · Review
+
+[Timestamp audit](../tools/input-coverage/README.md) checks B2/B5 historical dependencies and potential B/K funding gaps without reading outcomes. Original locks and evidence thresholds remain in effect.
+
 ## K · Forward sizing evidence · HOLD
 
 [ADR 0189](adr/0189-forward-sizing.md) registers a fresh window for J. The [private assessment](../tools/strategy-evidence/README.md#section-k--prospective-assessment) opens on 8 July 2027 UTC. No interim outcome checks or automatic sizing changes.
