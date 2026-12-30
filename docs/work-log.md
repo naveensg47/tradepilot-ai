@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/h-effectiveness · H1–H6 settings, gates, execution and management audit · ADR 0186, no migration · in progress.
+- ChatGPT · backend/h-effectiveness · H1–H6 settings, gates, execution and management audit · ADR 0186, no migration · open (PR #340).
 
 ## Done (newest first)
 
