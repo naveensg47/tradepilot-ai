@@ -410,3 +410,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ### F4–F6 · Exit timing
 
 [Offline paired comparison](../tools/decision-study/F-retention.md) found incomplete historical alignment and a cost to winners. Keep both rules offline. Forward evidence pending until 10 May 2027 UTC under ADR 0182.
+
+### Matched entry timing
+
+[ADR 0183](adr/0183-matched-entry.md) records the private timing and cost diagnostic. Historical analysis only. No execution change.

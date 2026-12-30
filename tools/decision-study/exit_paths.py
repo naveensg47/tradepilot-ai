@@ -61,6 +61,12 @@ def retention(rows, bars, rates):
 
 
 def simulate(symbol, bars, rates, start, end, d, atr, stop=None, target=None):
+    gross, fees, paid, reason, fallback = components(
+        symbol, bars, rates, start, end, d, atr, stop, target)
+    return gross-fees-paid, reason, fallback
+
+
+def components(symbol, bars, rates, start, end, d, atr, stop=None, target=None):
     """Same entry and deadline for all arms. Gaps use worse open. A stop wins a tie."""
     maker, taker, loss, tick = costs(symbol,1)
     fill = bars[start][0]+d*loss
@@ -78,7 +84,7 @@ def simulate(symbol, bars, rates, start, end, d, atr, stop=None, target=None):
                 break
     paid, _, fallback = funding(rates,start,exit_at,fill,d)
     fees = taker*fill+rate*exit_price
-    return d*(exit_price-fill)-fees-paid, reason, fallback
+    return d*(exit_price-fill), fees, paid, reason, fallback
 
 
 def paired(r, bars, rates):
