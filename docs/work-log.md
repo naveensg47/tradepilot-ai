@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · chore/paired-direction · Private directional intelligence · ADR 0184, no migration · in progress.
+- ChatGPT · chore/paired-direction · Private directional intelligence · ADR 0184, no migration · open (PR #338).
 
 - ChatGPT · chore/private-entry-comparison · Offline matched entry timing and cost decomposition · ADR 0183, no migration · open (PR #337).
 
