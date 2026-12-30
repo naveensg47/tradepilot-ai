@@ -17,7 +17,8 @@ class ForwardTests(unittest.TestCase):
                                double_fee_delta_R=-1, delta_without_best_day_R=None,
                                whole_day_p=.0251, random_tail=None).items():
             self.assertEqual(k.holds({**baseline, field:bad}, 0, 0), [field])
-        self.assertEqual(k.holds(baseline, 1, 1), ['excluded_closed', 'missing_funding'])
+        self.assertEqual(k.holds(baseline, 7, 7), [])
+        self.assertEqual(k.holds(baseline, 8, 8), ['excluded_closed', 'missing_funding'])
 
     def test_creation_and_settlement_boundaries(self):
         row = trade(0, checked=k.START, created=k.START, opened=k.END, closed=k.CUTOFF-1,
