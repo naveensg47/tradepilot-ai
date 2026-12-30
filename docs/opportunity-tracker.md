@@ -426,3 +426,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ### H1–H6 · Operational review
 
 [Controls and execution audit](validation/section-h/README.md) covers setting refreshes, overlapping checks, execution costs and management evidence. Client corrections only. Historical spread is unavailable. No trading rule or fixed study changed.
+
+### I1 · Quote evidence
+
+[ADR 0187](adr/0187-execution-evidence.md) captures same-venue book observations from existing messages. Coverage begins after V85 and application deployment. No trading gate consumes it.

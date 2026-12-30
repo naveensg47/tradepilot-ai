@@ -48,6 +48,15 @@ public class JdbcTradeRepository implements TradeRepository {
   private final JdbcClient jdbc;
   private final ObjectProvider<ExchangeVenueSource> venues;
 
+  /** Notes the market's bid and ask at trade events; {@code null} in tests without it. */
+  private QuoteRecorder recorder;
+
+  /** Switches the quote notes on (ADR-0187). A setter, so tests can build the store without it. */
+  @Autowired(required = false)
+  void attachRecorder(QuoteRecorder recorder) {
+    this.recorder = recorder;
+  }
+
   /**
    * @param jdbc client bound to the application data source
    * @param venues which Delta account is in use (looked up lazily: it reads this repository)
@@ -264,6 +273,7 @@ public class JdbcTradeRepository implements TradeRepository {
   /** {@inheritDoc} */
   @Override
   public void appendEvent(long tradeId, TradeEventType type, String detail, Instant at) {
+    var snapshot = recorder == null ? null : recorder.snapshot(type);
     jdbc.sql(
             "INSERT INTO trade_event (trade_id, event_type, detail, at)"
                 + " VALUES (:trade, :type, :detail, :at)")
@@ -272,6 +282,7 @@ public class JdbcTradeRepository implements TradeRepository {
         .param("detail", detail)
         .param("at", utc(at))
         .update();
+    if (snapshot != null) recorder.enqueue(tradeId, type, at, snapshot);
   }
 
   /** {@inheritDoc} */

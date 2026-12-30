@@ -5,6 +5,7 @@ import ai.tradepilot.common.exchange.ExchangeVenue;
 import ai.tradepilot.common.exchange.ExchangeVenueChangedEvent;
 import ai.tradepilot.common.exchange.MarketDataListener;
 import ai.tradepilot.common.exchange.MarketDataStream;
+import ai.tradepilot.common.exchange.ObservedQuote;
 import ai.tradepilot.common.exchange.StreamState;
 import java.net.URI;
 import java.net.http.WebSocket;
@@ -16,6 +17,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
@@ -73,6 +75,10 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   private final DeltaLiveProperties live;
   private final AtomicInteger generation = new AtomicInteger();
   private final TickerAssembler assembler;
+
+  /** Bid and ask seen on the current connection, kept for reports only (ADR-0187). */
+  private volatile QuoteWindow quotes;
+
   private final Object subscriptionLock = new Object();
   private final Set<Class<?>> loggedSamples = ConcurrentHashMap.newKeySet();
 
@@ -251,6 +257,17 @@ public final class DeltaWebSocketStream implements MarketDataStream {
     return state;
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public Map<String, ObservedQuote> observedQuotes() {
+    QuoteWindow current = quotes;
+    return current == null
+            || current.generation() != generation.get()
+            || state != StreamState.CONNECTED
+        ? Map.of()
+        : current.snapshot();
+  }
+
   /**
    * Moves the stream to the socket of the Delta account just chosen (ADR-0109). Channel names are
    * learned again, because each host accepts its own. Does nothing while stopped; the next start
@@ -287,11 +304,14 @@ public final class DeltaWebSocketStream implements MarketDataStream {
       return;
     }
     int gen = generation.incrementAndGet();
-    URI target = url();
+    ExchangeVenue connectedVenue = venue.get();
+    URI target = connectedVenue == ExchangeVenue.LIVE ? live.websocketUrl() : properties.url();
+    QuoteWindow window = new QuoteWindow(gen, connectedVenue, symbols);
+    quotes = window;
     log.debug("Connecting to {} (generation {})", target, gen);
     try {
       connector
-          .connect(target, new Handler(gen))
+          .connect(target, new Handler(gen, window))
           .whenComplete((ws, error) -> {
             if (error != null) {
               onDisconnected(gen, "connect failed: " + rootMessage(error));
@@ -354,10 +374,15 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   }
 
   /** Dispatches one complete inbound message. */
-  private void handle(String text) {
+  private void handle(String text, QuoteWindow window) {
     lastMessageAt = clock.instant();
     DeltaWsMessage message = codec.decode(text);
     logFirstSample(message, text);
+    try {
+      window.observe(message, lastMessageAt);
+    } catch (RuntimeException ignored) {
+      log.debug("Quote observation unavailable");
+    }
     switch (message) {
       case DeltaWsMessage.TickerUpdate update -> {
         lastDataAt = clock.instant();
@@ -739,13 +764,16 @@ public final class DeltaWebSocketStream implements MarketDataStream {
   private final class Handler implements WebSocket.Listener {
 
     private final int gen;
+    private final QuoteWindow window;
     private final StringBuilder buffer = new StringBuilder();
 
     /**
      * @param gen connection generation this handler belongs to
+     * @param window where this connection's quotes are kept
      */
-    Handler(int gen) {
+    Handler(int gen, QuoteWindow window) {
       this.gen = gen;
+      this.window = window;
     }
 
     /** Enables heartbeats and subscribes as soon as the handshake succeeds. */
@@ -782,7 +810,7 @@ public final class DeltaWebSocketStream implements MarketDataStream {
         if (last) {
           String message = buffer.toString();
           buffer.setLength(0);
-          handle(message);
+          handle(message, window);
         }
       }
       webSocket.request(1);
