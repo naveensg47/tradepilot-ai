@@ -37,7 +37,7 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - ChatGPT · backend/j-strategy-records · J1–J2 strategy attribution and record integrity, Section J protocol · ADR 0188, no migration · open (PR #343).
-- ChatGPT · backend/j-effectiveness · J3–J6 private strategy results and sizing comparison · ADR 0188, no migration · in progress.
+- ChatGPT · backend/j-effectiveness · J3–J6 private strategy results and sizing comparison · ADR 0188, no migration · open (PR #344).
 
 ## Done (newest first)
 
