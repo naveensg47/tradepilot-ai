@@ -35,7 +35,8 @@ public class ScorecardController {
    * @param days 1 to 90, default 7; not used with {@code from}
    * @param from calls made from this moment on, inclusive (optional, ADR-0117)
    * @param to calls made before this moment (optional, only with {@code from})
-   * @return totals per instrument and every call, newest first
+   * @return totals per instrument and every call, newest first; an idea read twice at the same
+   *     moment is there once
    * @throws ResponseStatusException 400 for days outside 1 to 90 or a range that ends before it
    *     starts
    */
@@ -47,9 +48,11 @@ public class ScorecardController {
       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
           Instant to) {
     try {
-      return from == null && to == null
-          ? scorecards.lastDays(days)
-          : scorecards.between(TimeRanges.of(from, to));
+      Scorecard card =
+          from == null && to == null
+              ? scorecards.lastDays(days)
+              : scorecards.between(TimeRanges.of(from, to));
+      return card.countingRepeatsOnce();
     } catch (IllegalArgumentException e) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
     }

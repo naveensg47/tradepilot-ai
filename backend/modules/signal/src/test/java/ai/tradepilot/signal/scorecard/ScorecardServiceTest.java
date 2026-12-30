@@ -49,6 +49,46 @@ class ScorecardServiceTest {
   }
 
   @Test
+  void anIdeaReadTwiceAtTheSameMomentIsCountedOnce() {
+    Instant at = NOW.minus(Duration.ofHours(1));
+    TimeRange day = new TimeRange(NOW.minus(Duration.ofDays(1)), NOW);
+    when(decisions.findRecent(null, DecisionOutcome.SIGNAL, day, ScorecardService.MAX_CALLS + 1))
+        .thenReturn(
+            List.of(
+                // Next candle: a new read, even at the same price.
+                call(6, "XAUTUSD", at.plusSeconds(300), "3700", won()),
+                // The repeat won and the first lost: the first stays, never the better one.
+                call(5, "XAUTUSD", at.plusSeconds(1), "3700.0", won()),
+                call(4, "XAUTUSD", at, "3700", lost()),
+                call(3, "XAUTUSD", at, "3701", won()),
+                call(2, "BTCUSD", at, "3700", won())));
+
+    Scorecard every = service.between(day);
+    Scorecard once = every.countingRepeatsOnce();
+
+    assertThat(every.predictions()).hasSize(5);
+    assertThat(every.repeats()).isZero();
+    assertThat(once.repeats()).isEqualTo(1);
+    assertThat(once.predictions())
+        .extracting(Prediction::decisionId)
+        .containsExactly(6L, 4L, 3L, 2L);
+    assertThat(once.lines())
+        .extracting(ScoreLine::symbol)
+        .containsExactly("ALL", "BTCUSD", "XAUTUSD");
+    assertThat(once.lines()).extracting(ScoreLine::calls).containsExactly(4, 1, 3);
+    assertThat(once.lines().getFirst().wins()).isEqualTo(3);
+    assertThat(once.lines().getFirst().losses()).isEqualTo(1);
+  }
+
+  private static SignalTracking won() {
+    return closed(SignalStatus.TARGET_HIT, 3, "3");
+  }
+
+  private static SignalTracking lost() {
+    return closed(SignalStatus.STOPPED, 0, "-1");
+  }
+
+  @Test
   void countsWinsLossesTargetsAndPoints() {
     // The period is filtered in SQL (R09; JdbcDecisionRepositoryIT covers that): the store returns
     // only calls of the last 7 days.
@@ -159,10 +199,15 @@ class ScorecardServiceTest {
 
   /** A signal decision {@code hoursAgo} old with entry 3700, risk 6 and TP1 10 points away. */
   private static Decision call(long id, String symbol, long hoursAgo, SignalTracking tracking) {
-    Instant at = NOW.minus(Duration.ofHours(hoursAgo));
+    return call(id, symbol, NOW.minus(Duration.ofHours(hoursAgo)), "3700", tracking);
+  }
+
+  /** A short made at a moment, at an entry price. */
+  private static Decision call(
+      long id, String symbol, Instant at, String entry, SignalTracking tracking) {
     TradeLevels levels =
         new TradeLevels(
-            new BigDecimal("3700"),
+            new BigDecimal(entry),
             new BigDecimal("3706"),
             new BigDecimal("3690"),
             new BigDecimal("3685"),

@@ -365,6 +365,8 @@ export interface Scorecard {
   assumptionsVersion?: string
   /** Those rules in plain words. */
   assumptions?: string[]
+  /** Calls left out because the AI gave the same idea twice at the same moment. */
+  repeats?: number
 }
 
 /**

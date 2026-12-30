@@ -45,3 +45,21 @@ paper rules from ADR-0019 amendment 1, so the page can say what the numbers mean
 Evidence: `ScorecardServiceTest` (`aPeriodWithMoreCallsThanTheCapIsMarkedPartialNotSilentlyCut`,
 `aCompleteCardSaysSoAndStatesItsPaperRules`, `pointsKeepTheRPrecision`) and
 `JdbcDecisionRepositoryIT.findSinceReadsTheWholePeriodInSqlNewestFirstWithIdTieBreak`.
+
+## Amendment 2 (2026-12-31): an idea given twice counts once on the page
+
+**Problem.** When the 15m and the 5m candle close at the same moment, the AI can give the same trade
+twice. In the 30 days to 31 December there were five such pairs among 177 calls, all since 29
+December: three won twice, one lost twice and one missed its entry twice.
+
+**Decision.** `GET /api/v1/insights/scorecard` returns `Scorecard.countingRepeatsOnce()`: calls on the
+same market and side, at the same entry price and made within a minute, are one idea. The call made
+first stays, whatever the results, so the choice cannot flatter the score. `repeats` says how many
+were left out and the page shows it.
+
+**Left as it is.** The AI's recent calls (`RecentCalls`), the nightly review and the what-if report
+read the service directly and still count every call. Changing what the AI reads would change its
+decisions in the middle of running tests, so that is a separate choice.
+
+**Alternative.** Not asking the AI twice. That would also save a call, but it changes which trades are
+found, so it is not part of a display fix.
