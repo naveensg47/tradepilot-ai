@@ -10,7 +10,7 @@ SELECT row_to_json(e) FROM (
  t.filled_contracts*t.contract_value AS units,t.fees,t.pnl,
  p.allowed IS TRUE AND p.trading_mode='EXCHANGE' AS allowed,
  s.direction=t.direction AND s.symbol=t.symbol AND a.symbol=t.symbol AS matched,
- s.setup_type IN ('RANGE_TRIAL','MULTI_DAY_BREAKOUT') OR s.adopted_strategy_id IS NOT NULL OR s.strategy_candidate IS NOT NULL AS strategy,
+ s.setup_type IN ('RANGE_TRIAL','MULTI_DAY_BREAKOUT','NEWS_FIRST_MOVE') OR s.adopted_strategy_id IS NOT NULL OR s.strategy_candidate IS NOT NULL AS strategy,
  a.ai_model IS NOT NULL AND a.ai_judgement->>'trade'='true' AND a.ai_judgement->>'direction'=t.direction AS affirmative,
  r.id IS NOT NULL AS plan,r.re_entry_of_trade IS NOT NULL AS retry,
  r.direction=t.direction AND r.symbol=t.symbol AND src.symbol=t.symbol
