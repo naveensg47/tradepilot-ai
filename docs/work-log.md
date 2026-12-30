@@ -36,15 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/c1-rejection · C1 rejection audit and C2–C3 protocol · ADR 0179, no migration · open (PR #327).
-- ChatGPT · backend/c2-structure · C2 structure replay under ADR 0179, no migration · open (PR #328).
-- ChatGPT · backend/c3-costs · C3 entry costs under ADR 0179, no migration · open (PR #329).
 - ChatGPT · backend/d4-calls · D4 call calibration and D6 protocol · ADR 0180, no migration · in progress.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-30 | ChatGPT and Claude | C1 to C3: why reads were refused, structure and room after costs, offline only (ADR-0179) | #327 to #329 |
 | 2026-12-30 | ChatGPT and Claude | B1 to B6: trend agreement, targets, gold pullbacks, failed extremes, ranking and AI context, offline only (ADR-0177, ADR-0178) | #321 to #326 |
 | 2026-12-30 | ChatGPT and Claude | A6 fixed-window comparison | #320 |
 | 2026-12-30 | ChatGPT | Entry evidence: delay, rejected ideas, costs and timing (ADR-0176) | #319 |
