@@ -26,3 +26,12 @@ See [accepted trades](E-accepted.md) for private TESTNET diagnostics of losses, 
 Section F starts with [private risk diagnostics](F-risk.md), using the owner-scoped testnet snapshot.
 
 [F4–F6 paired exit timing and locked forward comparison](F-retention.md)
+
+### Private matched entry comparison
+
+Use [E's local owner prerequisites](E-accepted.md) and the historical snapshot only. Keep stdout local and out of CI. See [ADR 0183](../../docs/adr/0183-matched-entry.md) for assumptions and interpretation.
+
+```sh
+set -o pipefail
+psql -XqAt -v ON_ERROR_STOP=1 -f accepted.sql | python3 -B matched_entry.py
+```
