@@ -37,8 +37,8 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - ChatGPT · backend/c1-rejection · C1 rejection audit and C2–C3 protocol · ADR 0179, no migration · open (PR #327).
-- ChatGPT · backend/c2-structure · C2 structure replay under ADR 0178, no migration · open (PR #328).
-- ChatGPT · backend/c3-costs · C3 entry costs under ADR 0178, no migration · open (PR #329).
+- ChatGPT · backend/c2-structure · C2 structure replay under ADR 0179, no migration · open (PR #328).
+- ChatGPT · backend/c3-costs · C3 entry costs under ADR 0179, no migration · open (PR #329).
 
 ## Done (newest first)
 
