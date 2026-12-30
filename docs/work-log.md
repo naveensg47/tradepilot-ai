@@ -41,6 +41,7 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 - ChatGPT · backend/b3-gold · B3 Gold pullback measurement under registered ADR 0177, no migration · open (PR #323).
 - ChatGPT · backend/b2-countertrend · B2 and B5 protocol, B6 offline preparation · ADR 0178, no migration · open (PR #324).
 - ChatGPT · backend/b5-ranking · B5 offline quality ranking under ADR 0178, no migration · open (PR #325).
+- ChatGPT · backend/b6-shadow · B6 recorded decision preparation under ADR 0178, no migration · in progress.
 
 ## Done (newest first)
 
