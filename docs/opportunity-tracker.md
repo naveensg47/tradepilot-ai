@@ -374,3 +374,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ## B6 · offline preparation · HOLD
 
 [Historical integration report](../tools/decision-study/B6.md) covers 687 recorded AI rows. The five features are computed before joining the verdict. B6 adds no new entry rule. No candidate qualified for live integration. Fresh B2/B5 validation is still pending.
+
+## Section C · ADR 0179 · measurement only
+
+[C1 rejection audit](../tools/decision-study/C1.md) separates original declines, waiting plans and recorded gates. Preserve manual controls and existing A6/B windows.
