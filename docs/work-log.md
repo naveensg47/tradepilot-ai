@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/b1-alignment · B1 and registration of B4 then B3 · ADR 0177, no migration · in progress.
+- ChatGPT · backend/b1-alignment · B1 and registration of B4 then B3 · ADR 0177, no migration · open (PR #321).
 
 ## Done (newest first)
 
