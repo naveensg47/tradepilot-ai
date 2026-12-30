@@ -91,7 +91,7 @@ def alignment(t, bars, side):
     return all(side * (x[0] - math.fsum(x) / len(x)) > 0 for x in (fast, slow)), (None,)
 
 
-def observations(symbol, start, end, bars, rates, rule):
+def observations(symbol, start, end, bars, rates, rule, simulator=outcome):
     """One non-overlapping holding window per hour. Controls have the same data requirements."""
     rows, excluded = defaultdict(list), Counter()
     for t in range(start, end, HOUR):
@@ -108,7 +108,8 @@ def observations(symbol, start, end, bars, rates, rule):
         except KeyError:
             excluded['gap'] += 1
             continue
-        outcomes = [outcome(symbol, rates, t, path, side) for arm in arms]
+        outcomes = [simulator(symbol, rates, t, path, side, arm) if arm is not None else
+                    outcome(symbol, rates, t, path, side) for arm in arms]
         week = (t // DAY + 3) // 7
         rows[week, side].append((selected, outcomes))
     return rows, dict(excluded)
@@ -158,7 +159,7 @@ def compare(rows):
                 and observed > 0 and metrics[-1]['net'] > 0)
 
 
-def run(rule, markets):
+def run(rule, markets, simulator=outcome):
     """Development never downloads the final interval. Print aggregate counts and means only."""
     parser = argparse.ArgumentParser()
     parser.add_argument('period', choices=['development', 'final'])
@@ -166,7 +167,7 @@ def run(rule, markets):
     for symbol in markets:
         start, end = (DEV[symbol], SPLIT) if args.period == 'development' else (SPLIT, END)
         bars, rates = history(symbol, start, end)
-        rows, exclusions = observations(symbol, start, end, bars, rates, rule)
+        rows, exclusions = observations(symbol, start, end, bars, rates, rule, simulator)
         print(rule.__name__, symbol, args.period, 'eligible', sum(map(len, rows.values())),
               'excluded', exclusions, compare(rows), flush=True)
 
