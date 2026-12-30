@@ -18,3 +18,5 @@ Section C starts with [the rejection audit](C1.md). It separates waiting instruc
 Continue with [C2 recorded market structure](C2.md) and [C3 entry costs](C3.md). Run these diagnostics locally. All three use only the fixed historical period.
 
 Section D starts with [stored AI level calls](D4.md) and then [the paired rejection study](D1-D5.md). D2 is descriptive and D3 was not triggered.
+
+See [accepted trades](E-accepted.md) for private TESTNET diagnostics of losses, pre-entry invalidation and conviction.
