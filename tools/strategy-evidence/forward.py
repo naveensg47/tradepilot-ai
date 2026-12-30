@@ -13,6 +13,8 @@ from direction_study import utc
 START = utc('2027-01-01')
 END = utc('2027-07-01')
 CUTOFF = utc('2027-07-08')
+# Share of records that may lack a usable result or funding rate before a market is held.
+MAX_MISSING = .05
 RECEIPT = Path.home() / '.tradepilot' / 'adr-0189.json'
 
 
@@ -25,10 +27,11 @@ def snapshot():
 
 
 def holds(stats, missing, fallback):
+    """Name every unmet limit. One estimated exit in six months must not void the study."""
     reasons = []
-    if missing:
+    if missing > MAX_MISSING * (stats['eligible'] + missing):
         reasons.append('excluded_closed')
-    if fallback:
+    if fallback > MAX_MISSING * stats['eligible']:
         reasons.append('missing_funding')
     for field, minimum in [('eligible', 150), ('changed', 30), ('days', 12)]:
         if stats[field] < minimum:
