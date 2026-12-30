@@ -22,7 +22,7 @@ def key(row):
     return origin, strategy, row['style']
 
 
-def exclusion(r):
+def exclusion(r, cutoff=END):
     if r['later']:
         return 'later_update'
     if not r['authorized'] or not r['aligned_side'] or not key(r)[1] or r['origin'] == 'UNKNOWN':
@@ -32,7 +32,7 @@ def exclusion(r):
     if r['provisional']:
         return 'provisional'
     if any(r[x] is None for x in ('checked','opened','closed','updated')) or not (
-            r['checked'] <= r['created'] <= r['opened'] <= r['closed'] <= r['updated'] < END):
+            r['checked'] <= r['created'] <= r['opened'] <= r['closed'] <= r['updated'] < cutoff):
         return 'clock'
     if any(r[x] is None or not isfinite(r[x]) or r[x] <= 0
            for x in ('entry','exit','units','risk')) or None in (r['fees'],r['pnl'],r['ledger_r']):

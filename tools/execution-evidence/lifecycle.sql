@@ -4,6 +4,12 @@ BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
 SET LOCAL TIME ZONE 'UTC';
 SET LOCAL statement_timeout = '45s';
 SELECT to_regclass('execution_quote') IS NOT NULL AS has_quotes \gset
+\if :{?k_forward}
+ SELECT CURRENT_TIMESTAMP < to_timestamp(:cutoff) AS locked \gset
+ \if :locked
+  DO $$ BEGIN RAISE EXCEPTION 'ADR 0189 settlement window still open'; END $$;
+ \endif
+\endif
 WITH quotes AS (
 \if :has_quotes
  SELECT event_id,bid,ask,observed_at,received_at,exchange_at FROM execution_quote
@@ -79,12 +85,21 @@ SELECT row_to_json(snapshot) FROM (
  LEFT JOIN trade_management m ON m.trade_id=t.id
  LEFT JOIN pre_trade_check p ON p.id=t.pre_trade_check_id AND p.decision_id=t.decision_id AND p.user_id=t.user_id
  WHERE t.user_id=:'owner'::uuid AND t.venue='TESTNET' AND t.symbol IN ('BTCUSD','XAUTUSD')
- AND t.created_at >= to_timestamp(:start) AND t.created_at < to_timestamp(:cutoff)
+ AND t.created_at >= to_timestamp(:start)
+\if :{?k_forward}
+ AND t.created_at < to_timestamp(:creation_end)
+\else
+ AND t.created_at < to_timestamp(:cutoff)
+\endif
  ORDER BY t.created_at,t.id
 ) snapshot;
+\if :{?k_forward}
+ -- Sizing uses realized outcomes and funding only.
+\else
 SELECT json_build_array(symbol,extract(epoch FROM open_time),open,high,low,close)
 FROM candle WHERE timeframe='5m' AND symbol IN ('XAUTUSD','BTCUSD')
 AND open_time>=to_timestamp(:start) AND open_time<to_timestamp(:cutoff);
+\endif
 SELECT json_build_array(symbol,extract(epoch FROM open_time),close/100.0)
 FROM research_candle WHERE timeframe='1h' AND symbol IN ('FUNDING:XAUTUSD','FUNDING:BTCUSD')
 AND source='delta:api.india.delta.exchange' AND open_time>=to_timestamp(:start)-interval '1 day'
