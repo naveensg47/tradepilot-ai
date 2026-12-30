@@ -358,3 +358,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ## B4 · measurement only · ADR 0177
 
 [Bitcoin paired target comparison](../tools/decision-study/B4.md). No changes to target settings or execution.
+
+## B3 · measurement only · ADR 0177
+
+[Gold pullback comparison](../tools/decision-study/B3.md). Three candidate rules, four market tests and five market/exit series including the B4 comparator. B2, B5 and B6 remain deferred.
