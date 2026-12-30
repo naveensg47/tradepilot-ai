@@ -34,7 +34,7 @@ def history(symbol, start, end):
       WHERE source='delta:api.india.delta.exchange'
         AND ((symbol='{symbol}' AND timeframe='5m')
         OR (symbol='FUNDING:{symbol}' AND timeframe='1h'))
-        AND open_time>=to_timestamp({start - 51 * DAY}) AND open_time<to_timestamp({end})
+        AND open_time>=to_timestamp({start - 58 * DAY}) AND open_time<to_timestamp({end})
       ORDER BY open_time,timeframe
     ) TO STDOUT WITH CSV;
     ROLLBACK;
