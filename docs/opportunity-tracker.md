@@ -370,3 +370,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ## B5 · offline only · ADR 0178
 
 [Cost-adjusted six-hour rank](../tools/decision-study/B5.md) lagged matched random entries in both historical replays. Hold all production changes. No new variant selected.
+
+## B6 · offline preparation · HOLD
+
+[Historical integration report](../tools/decision-study/B6.md) covers 687 recorded AI rows. The five features are computed before joining the verdict. B6 adds no new entry rule. No candidate qualified for live integration. Fresh B2/B5 validation is still pending.
