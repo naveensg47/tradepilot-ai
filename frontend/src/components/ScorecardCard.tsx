@@ -68,6 +68,13 @@ export function ScorecardCard() {
           )}
           <p className="sr-only">{lineHeadline(all)}</p>
           <Tiles line={all} />
+          {!!data.repeats && (
+            <p className="text-xs text-slate-400">
+              {data.repeats === 1
+                ? '1 idea was given twice at the same moment and counts once.'
+                : `${data.repeats} ideas were given twice at the same moment and count once.`}
+            </p>
+          )}
           {markets.length > 0 && <MarketTable lines={markets} />}
           {data.predictions.length === 0 ? (
             <p className="text-sm text-slate-400">No calls in this period yet.</p>

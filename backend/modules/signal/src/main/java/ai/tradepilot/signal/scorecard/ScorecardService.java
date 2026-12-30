@@ -120,7 +120,7 @@ public class ScorecardService {
         all.losses(),
         all.netPoints().toPlainString());
     return new Scorecard(
-        since, lines, calls, truncated, PaperAssumptions.VERSION, PaperAssumptions.RULES);
+        since, lines, calls, truncated, PaperAssumptions.VERSION, PaperAssumptions.RULES, 0);
   }
 
   /**

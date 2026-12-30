@@ -127,4 +127,16 @@ describe('ScorecardCard', () => {
     await screen.findByText('All markets: 2 calls, 1 right, 1 wrong (50% right), +4 pts')
     expect(screen.queryByRole('alert')).toBeNull()
   })
+
+  it('says how many repeated ideas count once', async () => {
+    vi.spyOn(api, 'fetchScorecard').mockResolvedValue({ ...card, repeats: 5 })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ScorecardCard />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(/^5 ideas were given twice/)).toBeInTheDocument()
+  })
 })
