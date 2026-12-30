@@ -1,6 +1,6 @@
 # Trading intelligence implementation tracker
 
-## P · Waiting-plan conversion · Review
+## P · Waiting-plan conversion · Done
 
 [Private lifecycle diagnostic](../tools/decision-study/P-conversion.md) separates trigger claims, final checks, owner authorization and TESTNET fills. ADR 0191 covers incomplete paths, expiry and price alignment. No policy change.
 

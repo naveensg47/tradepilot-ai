@@ -34,14 +34,13 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/p-plan-conversion · P waiting-plan conversion and entry quality · ADR 0191, no migration · open (PR #354).
-
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-31 | ChatGPT and Claude | P: private report that follows each waiting trade of December from the AI's read to the testnet fill, counts and times only (ADR-0191) | #354 |
 | 2026-12-31 | ChatGPT and Claude | O: private check whether the AI's waiting plans come at better moments than its declines, on recorded December reads, offline only (ADR-0190) | #353 |
 | 2026-12-31 | ChatGPT and Claude | N: an optional macOS background job that runs the M repair every five minutes and keeps a private status (no ADR, no migration) | #351 |
 | 2026-12-31 | Claude | An idea given twice at the same moment counts once on the Ideas page (ADR-0036 amendment 2) | #350 |
