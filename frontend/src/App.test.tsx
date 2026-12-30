@@ -960,7 +960,7 @@ describe('App', () => {
   })
   it('shows recorded journal events and preserves missing version disclosure', async () => {
     renderAt('/review/journal', true)
-    expect(await screen.findByText('Journal close')).toBeVisible()
+    expect(await screen.findByText(/Journal close/)).toBeVisible()
     expect(screen.getByText(/Historical settings version/)).toBeVisible()
   })
   it('separates the historical challenger from an abstaining selector', async () => {

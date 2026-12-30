@@ -187,6 +187,7 @@ export function HomePage() {
         status={riskUnknown ? null : (status.data ?? null)}
         loading={status.isPending}
         trades={running}
+        tradesLoading={trades.isPending}
         together={!exposureUnknown && active.length > 1 ? open : null}
         pending={pending}
         plans={planUnknown ? null : observations}
@@ -243,7 +244,13 @@ export function HomePage() {
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title="Last trades" link={{ to: '/positions', label: 'All trades' }}>
           {closed.length === 0 ? (
-            <p className="text-sm text-slate-400">No closed trades yet.</p>
+            <p className="text-sm text-slate-400">
+              {trades.isPending
+                ? 'Loading…'
+                : trades.isError
+                  ? 'Could not load the trades.'
+                  : 'No closed trades yet.'}
+            </p>
           ) : (
             <ul className="divide-y divide-slate-800/80 text-sm">
               {closed.map((t) => (

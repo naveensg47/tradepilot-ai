@@ -10,6 +10,16 @@ export function clockTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
+/**
+ * When the AI budget starts again, in the trader's own zone, for example "05:30" in India. The server
+ * counts AI spending by the UTC day, while trades and losses are counted from local midnight.
+ */
+export function aiDayStart(now: Date = new Date()): string {
+  return clockTime(
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString(),
+  )
+}
+
 /** {@code true} when the time falls on the trader's own calendar day of {@code now}. */
 export function isToday(iso: string, now: Date = new Date()): boolean {
   return new Date(iso).toDateString() === now.toDateString()

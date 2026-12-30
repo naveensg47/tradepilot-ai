@@ -60,7 +60,7 @@ export function OwnTradeRecord({
           </p>
         ) : (
           <p className="text-sm text-slate-300">
-            {wonLine(total)},{' '}
+            {STYLE_LABELS[style]} trades: {wonLine(total)},{' '}
             <span className={moneyTone(total.pnl)}>{formatSignedUsd(total.pnl)}</span> after fees,
             since the first trade.
           </p>

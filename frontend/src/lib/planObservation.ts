@@ -1,5 +1,12 @@
 import type { ReadyTrade } from '../api/insightsTypes'
 import type { LivePrices } from '../hooks/useLivePrices'
+import { formatPrice } from './format'
+
+/** At most two decimals: a mark price has eight, which nobody can read. */
+function roundedPoints(value: number): string {
+  return String(Math.round(value * 100) / 100)
+}
+
 export interface PlanObservation {
   message: string
   distancePct?: number
@@ -62,7 +69,7 @@ export function observePlan(t: ReadyTrade, live: LivePrices, now: number): PlanO
   }
   const initial = (trigger - start) * sign
   return {
-    message: `${Number(gap.toPrecision(6))} pts away · ${q.markPrice == null ? 'Last' : 'Mark'} ${price} · ${Math.max(0, Math.floor(age / 1000))}s`,
+    message: `${formatPrice(roundedPoints(gap))} pts away · ${q.markPrice == null ? 'Last' : 'Mark'} ${formatPrice(roundedPoints(price))} · ${Math.max(0, Math.floor(age / 1000))}s`,
     distancePct: (gap / trigger) * 100,
     progress: initial > 0 ? Math.max(0, Math.min(100, (1 - gap / initial) * 100)) : undefined,
   }

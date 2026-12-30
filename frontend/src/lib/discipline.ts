@@ -1,3 +1,4 @@
+import { formatWhen } from './format'
 import type {
   DisciplineSettingRow,
   DisciplineState,
@@ -91,7 +92,7 @@ export function formatClock(iso: string | null, nowMillis = Date.now()): string 
   if (at.toDateString() === tomorrow.toDateString()) {
     return `${time} tomorrow`
   }
-  return `${at.toLocaleDateString()} ${time}`
+  return formatWhen(iso, nowMillis)
 }
 
 /** What a change to a limit will do. */

@@ -61,6 +61,7 @@ export function RightNow({
   status,
   loading,
   trades,
+  tradesLoading = false,
   together,
   pending,
   plans,
@@ -73,6 +74,8 @@ export function RightNow({
   loading: boolean
   /** Running trades, or null when the list is missing or too old to trust. */
   trades: RunningTrade[] | null
+  /** True until the trades were read for the first time: not a problem yet. */
+  tradesLoading?: boolean
   /** What several running trades make together at live prices; null with one or none. */
   together: { usd: number | null; unpriced: number } | null
   /** True while an order has no answer yet. */
@@ -118,7 +121,9 @@ export function RightNow({
             </p>
           )}
           {trades === null ? (
-            <p className="text-sm text-slate-400">Open trades not confirmed.</p>
+            <p className="text-sm text-slate-400">
+              {tradesLoading ? 'Checking…' : 'Open trades not confirmed.'}
+            </p>
           ) : trades.length === 0 ? (
             <p className="text-sm text-slate-300">
               {pending ? 'An order is waiting for Delta’s answer.' : 'No open trades.'}

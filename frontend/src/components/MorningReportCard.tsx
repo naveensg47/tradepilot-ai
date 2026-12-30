@@ -1,3 +1,5 @@
+import { useNow } from '../hooks/useNow'
+import { addDays, dayOf } from '../lib/dateFilter'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchDailyReview, runDailyReview } from '../api/insightsApi'
@@ -15,6 +17,7 @@ const REVIEW_KEY = ['insights', 'daily-review'] as const
  */
 export function MorningReportCard() {
   const queryClient = useQueryClient()
+  const now = useNow(60_000)
   const [showFull, setShowFull] = useState(false)
   const review = useQuery({
     queryKey: REVIEW_KEY,
@@ -40,7 +43,11 @@ export function MorningReportCard() {
       <SectionHeader
         icon="sun"
         title="Morning report"
-        subtitle={reviewed ? `How yesterday went · review of ${reviewed}` : 'How yesterday went'}
+        subtitle={
+          reviewed && r?.reviewDate !== addDays(dayOf(now), -1)
+            ? `Newest review: ${reviewed}. The next one is written overnight.`
+            : `How yesterday went${reviewed ? ` · review of ${reviewed}` : ''}`
+        }
       >
         {r && (
           <button

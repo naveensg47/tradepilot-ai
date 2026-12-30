@@ -1,5 +1,5 @@
 import type { GamePlanCard, GamePlanMarket, GamePlanMoment } from '../api/gamePlanTypes'
-import { clockTime } from './openingBell'
+import { clockTime, dayAndTime, isToday } from './openingBell'
 
 /**
  * Plain words for the morning game plan card (ADR-0080). Pure functions so the wording is tested
@@ -80,11 +80,11 @@ function pad(n: number): string {
  *
  * @param card the card's data (with a plan)
  */
-export function madeLine(card: GamePlanCard): string {
+export function madeLine(card: GamePlanCard, now: Date = new Date()): string {
   if (!card.plan) {
     return ''
   }
-  const made = `Made at ${clockTime(card.plan.madeAt)}`
+  const made = `Made ${isToday(card.plan.madeAt, now) ? 'at ' : ''}${dayAndTime(card.plan.madeAt, now)}`
   return card.nextRefreshAt
     ? `${made} · new plan possible after ${clockTime(card.nextRefreshAt)}`
     : made

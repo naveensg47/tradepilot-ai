@@ -1,3 +1,4 @@
+import { formatWhen } from '../lib/format'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { EquityPoint } from '../api/reportsTypes'
@@ -41,7 +42,7 @@ export function ResultCurve({
       : 'Trade #' +
         point.tradeId +
         ' · ' +
-        new Date(point.at).toLocaleString() +
+        formatWhen(point.at) +
         ' · ' +
         formatSignedUsd(point.cumulativePnl)
   return (

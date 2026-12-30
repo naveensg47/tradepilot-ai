@@ -376,3 +376,28 @@ it('uses the configured BTC floor and cost rather than a fixed target', () => {
   plan.context.costPoints = '130'
   expect(prepareEntry(plan, prices, Date.parse(time))?.reason).toBe('Costs consume reward')
 })
+
+it('does not warn about target 1 when the plan started beyond it', () => {
+  const plan = {
+    ...trade,
+    direction: 'SHORT' as const,
+    triggerPrice: '4050',
+    stopPrice: '4060',
+    target1: '4040',
+    context: { ...trade.context!, triggerSense: 'AT_OR_ABOVE' as const, priceAtArming: '4030' },
+    createdAt: new Date(1).toISOString(),
+    expiresAt: new Date(2000000).toISOString(),
+  }
+  const b = { time: 300, open: 4030, high: 4032, low: 4029, close: 4031, volume: 1 }
+  const below = [b, { ...b, time: 600, close: 4032 }]
+  expect(planPath(plan, below, 900000)).toBe('Approaching trigger')
+  // Once the trigger was hit, target 1 counts again.
+  const hit = [
+    { ...b, low: 4045, open: 4046, high: 4051, close: 4048 },
+    { ...b, time: 600 },
+  ]
+  expect(planPath(plan, hit, 900000)).toMatch(/Target 1 touched after trigger bar/)
+  // A plan that started short of target 1 still warns.
+  const short = { ...plan, context: { ...plan.context, priceAtArming: '4045' } }
+  expect(planPath(short, below, 900000)).toMatch(/Target 1 touched before trigger/)
+})

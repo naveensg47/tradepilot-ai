@@ -34,6 +34,8 @@ migration fails on existing databases.
 
 ## In progress
 
+- Claude: fixes from the live app review: loading texts, raw codes and numbers, order of finished trades (no ADR, no migration), open
+
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 ## Done (newest first)

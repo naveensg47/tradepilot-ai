@@ -6,6 +6,7 @@ import {
   canClose,
   currentStop,
   finalTarget,
+  newestFirst,
   planLine,
   runningCount,
   stepText,
@@ -223,5 +224,28 @@ describe('a scalp that runs on as a swing', () => {
   it('shows the swing target instead of the one it started with', () => {
     expect(finalTarget(runner)).toBe('101500')
     expect(finalTarget(trade())).toBe('99000')
+  })
+})
+
+describe('finished trades', () => {
+  it('lists them by the time they ended, not by their number', () => {
+    const early = trade({ id: 86, closedAt: '2026-12-29T13:08:00Z' })
+    const late = trade({ id: 85, closedAt: '2026-12-29T15:00:00Z' })
+    const unfilled = trade({ id: 84, closedAt: null, createdAt: '2026-12-29T14:00:00Z' })
+    expect(newestFirst([early, late, unfilled]).map((t) => t.id)).toEqual([85, 84, 86])
+  })
+
+  it('makes a stored step readable without touching percentages', () => {
+    expect(
+      stepText(
+        'SENT',
+        'Buy 1 contracts at 48986.01331735, stop 48689.9 (0.375% risk of 171.31180957)',
+      ),
+    ).toBe('Sent to Delta: Buy 1 contract at 48986.01, stop 48689.9 (0.375% risk of 171.31)')
+    expect(stepText('CLOSED', 'Closed (EARLY_EXIT) at 49041.5.')).toBe(
+      'Closed (early: the AI turned the other way) at 49041.5.',
+    )
+    expect(stepText('CLOSED', 'Closed (NEW_CODE) at 5.')).toBe('Closed (NEW_CODE) at 5.')
+    expect(stepText('SENT', '11 contracts')).toBe('Sent to Delta: 11 contracts')
   })
 })

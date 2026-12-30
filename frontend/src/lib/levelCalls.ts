@@ -25,7 +25,7 @@ export function resultLabel(call: LevelCall): string {
     case 'WAITING':
       return 'Price not there yet'
     case 'AT_LEVEL':
-      return 'Being tested now'
+      return 'Price got there, result still open'
     case 'RIGHT':
       return 'Right'
     case 'WRONG':

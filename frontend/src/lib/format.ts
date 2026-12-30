@@ -121,6 +121,18 @@ export function formatWhen(value: string | number, nowMillis = Date.now()): stri
 }
 
 /**
+ * A day in the short form used across the app, for example "2 Dec 2026", in the viewer's time zone.
+ *
+ * @param value ISO-8601 time or milliseconds
+ */
+export function formatDay(value: string | number): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? PLACEHOLDER
+    : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/**
  * Describes how long ago an instant was, for example "4 s ago".
  *
  * @param iso ISO-8601 time, or null

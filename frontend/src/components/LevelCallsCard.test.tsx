@@ -59,7 +59,7 @@ describe('LevelCallsCard', () => {
     renderCard()
     expect((await screen.findAllByText('Fake breakout, then down 18 points'))[0]).toBeVisible()
     expect(screen.getByText('Turns back, then up 12.5 points')).toBeInTheDocument()
-    expect(screen.getByText(/Being tested now/)).toBeInTheDocument()
+    expect(screen.getByText(/Price got there, result still open/)).toBeInTheDocument()
     expect(screen.queryByText(/Breaks through/)).not.toBeInTheDocument()
     expect(
       screen.getByText('Last 7 days: 5 of 9 right. Guessing gets about half.'),

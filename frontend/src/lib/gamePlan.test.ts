@@ -50,7 +50,10 @@ describe('game plan wording', () => {
       opens: [],
       skipped: [],
     }
-    expect(madeLine(card({ plan }))).toBe(`Made at ${clockTime('2026-12-17T07:00:00Z')}`)
+    const sameDay = new Date('2026-12-17T08:00:00Z')
+    expect(madeLine(card({ plan }), sameDay)).toBe(`Made at ${clockTime('2026-12-17T07:00:00Z')}`)
+    // After midnight the plan is yesterday's, and says so.
+    expect(madeLine(card({ plan }), new Date('2026-12-18T08:00:00Z'))).toMatch(/^Made Thu /)
     expect(madeLine(card({ plan, nextRefreshAt: '2026-12-17T07:30:00Z' }))).toContain(
       `new plan possible after ${clockTime('2026-12-17T07:30:00Z')}`,
     )

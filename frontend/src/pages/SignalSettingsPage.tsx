@@ -1,3 +1,4 @@
+import { aiDayStart } from '../lib/openingBell'
 import { WorkspaceTitle } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
@@ -101,7 +102,8 @@ function TradingStylesSection({ view }: { view: TradingStyles }) {
       ))}
       <p className="text-sm text-slate-400">
         The AI is only asked when the chart shows a real setup, so quick styles stay inside your{' '}
-        {dollars(view.aiDollarsPerDay)} daily AI budget. Spent today: {dollars(view.aiSpentToday)}.
+        {dollars(view.aiDollarsPerDay)} daily AI budget. Spent today: {dollars(view.aiSpentToday)},
+        counted from {aiDayStart()}.
       </p>
     </section>
   )
