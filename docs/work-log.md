@@ -36,6 +36,8 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
+- ChatGPT · backend/l-input-coverage · L private market input coverage for B and K · no ADR or migration · in progress.
+
 - ChatGPT · backend/k-forward-sizing · K prospective sizing validation · ADR 0189, no migration · open (PR #345).
 
 
