@@ -36,12 +36,11 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/i-execution-evidence · I1–I6 quote capture and lifecycle analysis · ADR 0187, V85 · open (PR #341).
-
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-30 | ChatGPT and Claude | I1 to I6: the market's bid and ask are stored at each order step, and a private report shows costs, delays and gains given back (ADR-0187, V85) | #341, #342 |
 | 2026-12-30 | ChatGPT and Claude | H1 to H6: saving one limit no longer resends old values of others, partial exits named correctly on screen, private check of vetoes and trading costs (ADR-0186) | #340 |
 | 2026-12-30 | ChatGPT and Claude | G0: the exact question sent to the AI is stored with each read, private, so it can be asked again later (ADR-0185, V84) | #339 |
 | 2026-12-30 | ChatGPT and Claude | Private tools: entry moment and buy or sell side of past AI trades against random ones, offline only (ADR-0183, ADR-0184) | #337, #338 |

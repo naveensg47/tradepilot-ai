@@ -1,0 +1,63 @@
+-- Private pipe to lifecycle.py. Current reconciled TESTNET ledger, by creation time.
+\getenv owner TRADEPILOT_TRADING_EXCHANGE_OWNER_ID
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL TIME ZONE 'UTC';
+SET LOCAL statement_timeout = '45s';
+SELECT to_regclass('execution_quote') IS NOT NULL AS has_quotes \gset
+WITH quotes AS (
+\if :has_quotes
+ SELECT event_id,bid,ask,observed_at,received_at,exchange_at FROM execution_quote
+\else
+ SELECT NULL::bigint event_id,NULL::numeric bid,NULL::numeric ask,NULL::timestamptz observed_at,
+        NULL::timestamptz received_at,NULL::timestamptz exchange_at WHERE false
+\endif
+)
+SELECT row_to_json(snapshot) FROM (
+ SELECT t.symbol,t.direction,t.status,t.contracts,t.filled_contracts filled,
+        t.contract_value*t.filled_contracts units,t.planned_entry planned,t.entry_price entry,
+        t.entry_price-t.price_shift fill,t.exit_price exit,t.fees,t.pnl,
+        extract(epoch FROM a.decided_at) decided,extract(epoch FROM t.created_at) created,
+        extract(epoch FROM t.opened_at) opened,extract(epoch FROM t.closed_at) closed,
+        extract(epoch FROM t.entry_expires_at) expires,
+        t.updated_at >= to_timestamp(:cutoff) OR coalesce(m.updated_at >= to_timestamp(:cutoff),false) later,
+        p.allowed IS TRUE AND p.trading_mode='EXCHANGE' authorized,
+        t.risk_pct>p.allowed_risk_pct over_risk,
+        t.direction=s.direction AND s.symbol=t.symbol aligned_side,
+        CASE WHEN t.price_shift IS NOT NULL AND s.entry_price IS NOT NULL
+          AND s.stop_price IS NOT NULL AND s.target3_price IS NOT NULL
+          THEN t.planned_entry=s.entry_price+t.price_shift AND t.stop_price=s.stop_price+t.price_shift
+            AND t.take_profit_price=s.target3_price+t.price_shift END aligned_plan,
+        coalesce(t.note LIKE 'Result provisional:%' OR t.note LIKE 'Exit price estimated:%',false) provisional,
+        m.trade_id IS NOT NULL managed,m.partial_contracts partial_size,
+        m.exit_attempts=1 AND m.exit_reason=t.exit_reason managed_exit,
+        count(*) OVER (PARTITION BY t.id) copies,
+        coalesce((SELECT json_agg(json_build_object(
+          'kind',CASE
+            WHEN e.event_type='ACCEPTED' AND e.detail LIKE '%(FILLED)' THEN 'IMMEDIATE'
+            WHEN e.event_type='EXIT_SENT' AND e.detail NOT LIKE '% Closing % contracts at market.'
+              THEN 'EXIT_OTHER'
+            WHEN e.event_type='PARTIAL_EXIT' AND e.detail ~* '^(Target [12]: )?took [1-9][0-9]* of '
+              THEN 'REDUCED'
+            ELSE e.event_type END,
+          'at',extract(epoch FROM e.at),'bid',q.bid,'ask',q.ask,
+          'observed',extract(epoch FROM q.observed_at),'received',extract(epoch FROM q.received_at),
+          'exchange',extract(epoch FROM q.exchange_at)) ORDER BY e.at,e.id)
+          FROM trade_event e LEFT JOIN quotes q ON q.event_id=e.id
+          WHERE e.trade_id=t.id AND e.at<to_timestamp(:cutoff)), '[]'::json) events
+ FROM trade t
+ LEFT JOIN analysis_run a ON a.id=t.decision_id
+ LEFT JOIN signal s ON s.analysis_run_id=t.decision_id
+ LEFT JOIN trade_management m ON m.trade_id=t.id
+ LEFT JOIN pre_trade_check p ON p.id=t.pre_trade_check_id AND p.decision_id=t.decision_id AND p.user_id=t.user_id
+ WHERE t.user_id=:'owner'::uuid AND t.venue='TESTNET' AND t.symbol IN ('BTCUSD','XAUTUSD')
+ AND t.created_at >= to_timestamp(:start) AND t.created_at < to_timestamp(:cutoff)
+ ORDER BY t.created_at,t.id
+) snapshot;
+SELECT json_build_array(symbol,extract(epoch FROM open_time),open,high,low,close)
+FROM candle WHERE timeframe='5m' AND symbol IN ('XAUTUSD','BTCUSD')
+AND open_time>=to_timestamp(:start) AND open_time<to_timestamp(:cutoff);
+SELECT json_build_array(symbol,extract(epoch FROM open_time),close/100.0)
+FROM research_candle WHERE timeframe='1h' AND symbol IN ('FUNDING:XAUTUSD','FUNDING:BTCUSD')
+AND source='delta:api.india.delta.exchange' AND open_time>=to_timestamp(:start)-interval '1 day'
+AND open_time<to_timestamp(:cutoff);
+ROLLBACK;
