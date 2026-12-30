@@ -34,9 +34,9 @@ migration fails on existing databases.
 
 ## In progress
 
-One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-
 - ChatGPT · backend/p-plan-conversion · P waiting-plan conversion and entry quality · ADR 0191, no migration · in progress.
+
+One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 ## Done (newest first)
 
