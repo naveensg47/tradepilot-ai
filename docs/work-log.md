@@ -37,6 +37,7 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - ChatGPT · backend/b1-alignment · B1 and registration of B4 then B3 · ADR 0177, no migration · open (PR #321).
+- ChatGPT · backend/b4-target · B4 Bitcoin target measurement under registered ADR 0177, no migration · in progress.
 
 ## Done (newest first)
 
