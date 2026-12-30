@@ -421,7 +421,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 
 ### G0 · Private request verification
 
-[ADR 0185](adr/0185-private-setup-replay.md) preserves future setup questions for offline comparison. Coverage starts after deployment. G1 and G4 remain paused pending verified captures, a fixed sample, cost estimate, hard cap and owner approval.
+[ADR 0185](adr/0185-private-setup-replay.md) preserves future setup questions for offline comparison. Coverage starts after deployment. G1 and G4 (asking the AI saved questions again) are dropped: Naveen decided on 30 December 2026 not to pay for them. Use only evidence that is already recorded.
 
 ### H1–H6 · Operational review
 

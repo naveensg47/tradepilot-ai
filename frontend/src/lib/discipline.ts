@@ -241,20 +241,12 @@ export function configuredValues(rows: readonly DisciplineSettingRow[]): Record<
 }
 
 /**
- * Whether the user has typed anything different from the values the form started from. Numbers
- * are compared as numbers, so "3" and "3.0" are the same.
+ * The values the user really changed (a number typed differently, like "3.0", is no change).
+ * Untouched limits must follow the latest server values, so they are left out.
  *
- * @param inputs what the form holds now
- * @param start what it started from
+ * @param inputs the form's current inputs
+ * @param start the inputs the form started from
  */
-export function hasEdits(
-  inputs: Readonly<Record<string, string>>,
-  start: Readonly<Record<string, string>>,
-): boolean {
-  return Object.keys(editedValues(inputs, start)).length > 0
-}
-
-/** Keep local edits only. Untouched limits must follow the latest server values. */
 export function editedValues(
   inputs: Readonly<Record<string, string>>,
   start: Readonly<Record<string, string>>,

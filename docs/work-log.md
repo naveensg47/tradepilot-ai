@@ -36,12 +36,11 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/h-effectiveness · H1–H6 settings, gates, execution and management audit · ADR 0186, no migration · open (PR #340).
-
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-30 | ChatGPT and Claude | H1 to H6: saving one limit no longer resends old values of others, partial exits named correctly on screen, private check of vetoes and trading costs (ADR-0186) | #340 |
 | 2026-12-30 | ChatGPT and Claude | G0: the exact question sent to the AI is stored with each read, private, so it can be asked again later (ADR-0185, V84) | #339 |
 | 2026-12-30 | ChatGPT and Claude | Private tools: entry moment and buy or sell side of past AI trades against random ones, offline only (ADR-0183, ADR-0184) | #337, #338 |
 | 2026-12-30 | ChatGPT and Claude | F1 to F6: private tools on large losses, stops, stale plans and earlier exits; the forward test takes trades from 4 January to 2 May and is read once on 10 May 2027 (ADR-0182) | #335, #336 |

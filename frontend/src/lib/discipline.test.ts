@@ -5,7 +5,7 @@ import {
   recoveryLine,
   configuredValue,
   configuredValues,
-  hasEdits,
+  editedValues,
   looseLimits,
   looseLimitsTitle,
   looseness,
@@ -184,9 +184,9 @@ describe('form start and changes elsewhere (U10)', () => {
   })
 
   it('counts only real edits, comparing numbers as numbers', () => {
-    expect(hasEdits({ a: '3.0' }, { a: '3' })).toBe(false)
-    expect(hasEdits({ a: '2' }, { a: '3' })).toBe(true)
-    expect(hasEdits({ a: '' }, { a: '3' })).toBe(true)
+    expect(editedValues({ a: '3.0' }, { a: '3' })).toEqual({})
+    expect(editedValues({ a: '2' }, { a: '3' })).toEqual({ a: '2' })
+    expect(editedValues({ a: '' }, { a: '3' })).toEqual({ a: '' })
   })
 })
 
