@@ -8,7 +8,7 @@ CREATE TABLE ai_read_replay (
 );
 REVOKE ALL ON ai_read_replay FROM PUBLIC;
 COMMENT ON TABLE ai_read_replay IS
-    'The exact request sent to the AI for a stored read (ADR-0185). ai_read_facts keeps the market '
+    'Why: keep the exact request sent to the AI for a stored read (ADR-0185). ai_read_facts keeps the market '
     'facts, but the wording and model settings change over time, so the question itself is kept to '
     'ask it again later. Private: it holds the trader''s limits and trade reviews.';
 COMMENT ON COLUMN ai_read_replay.envelope IS
