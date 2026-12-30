@@ -14,6 +14,30 @@ WITH quotes AS (
 )
 SELECT row_to_json(snapshot) FROM (
  SELECT t.symbol,t.direction,t.status,t.contracts,t.filled_contracts filled,
+\if :{?j_strategy}
+        t.risk_amount risk, (t.pnl/nullif(t.risk_amount,0))::text ledger_r,
+        extract(epoch FROM p.checked_at) checked, extract(epoch FROM t.updated_at) updated,
+        row_number() OVER (ORDER BY t.id) sequence_no,
+        s.trading_style style,s.setup_type setup,
+        CASE WHEN s.adopted_strategy_id IS NOT NULL THEN
+            CASE WHEN ad.id IS NOT NULL AND ad.symbol=t.symbol THEN 'ADOPTED' ELSE 'UNKNOWN' END
+          WHEN s.strategy_candidate IS NOT NULL THEN 'UNKNOWN'
+          WHEN s.setup_type IN ('RANGE_TRIAL','MULTI_DAY_BREAKOUT','NEWS_FIRST_MOVE') THEN 'FIXED'
+          WHEN s.setup_type IS NULL OR s.setup_type='NONE' THEN 'UNKNOWN'
+          WHEN ready.id IS NOT NULL THEN CASE
+            WHEN ready.direction=t.direction AND ready.symbol=t.symbol AND src.symbol=t.symbol
+              AND src.ai_model IS NOT NULL AND src.ai_judgement IS NOT NULL
+              THEN CASE WHEN ready.re_entry_of_trade IS NULL THEN 'PLAN'
+                WHEN EXISTS (SELECT 1 FROM trade prior WHERE prior.id=ready.re_entry_of_trade
+                  AND prior.user_id=t.user_id AND prior.venue=t.venue AND prior.symbol=t.symbol
+                  AND prior.closed_at<=p.checked_at) THEN 'REENTRY'
+                ELSE 'UNKNOWN' END
+            ELSE 'UNKNOWN' END
+          WHEN a.ai_model IS NOT NULL AND a.ai_judgement->>'trade'='true'
+             AND a.ai_judgement->>'direction'=t.direction THEN 'AI'
+          ELSE 'UNKNOWN' END origin,
+        CASE WHEN ad.id IS NOT NULL THEN coalesce(ad.playbook_id,ad.candidate_id) END fingerprint,
+\endif
         t.contract_value*t.filled_contracts units,t.planned_entry planned,t.entry_price entry,
         t.entry_price-t.price_shift fill,t.exit_price exit,t.fees,t.pnl,
         extract(epoch FROM a.decided_at) decided,extract(epoch FROM t.created_at) created,
@@ -47,6 +71,11 @@ SELECT row_to_json(snapshot) FROM (
  FROM trade t
  LEFT JOIN analysis_run a ON a.id=t.decision_id
  LEFT JOIN signal s ON s.analysis_run_id=t.decision_id
+\if :{?j_strategy}
+ LEFT JOIN ready_trade ready ON ready.fired_decision_id=a.id
+ LEFT JOIN analysis_run src ON src.id=ready.source_decision_id
+ LEFT JOIN adopted_strategy ad ON ad.id=s.adopted_strategy_id AND ad.user_id=t.user_id
+\endif
  LEFT JOIN trade_management m ON m.trade_id=t.id
  LEFT JOIN pre_trade_check p ON p.id=t.pre_trade_check_id AND p.decision_id=t.decision_id AND p.user_id=t.user_id
  WHERE t.user_id=:'owner'::uuid AND t.venue='TESTNET' AND t.symbol IN ('BTCUSD','XAUTUSD')

@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## J1–J6 · Strategy effectiveness · HOLD
+
+ADR 0188 covers account isolation, source attribution and a private historical comparison of default versus strategy-specific sizing. See [offline reproduction](../tools/strategy-evidence/README.md). The December trades are too few for the sizing comparison, so it waits for a later registered interval. No live promotion or paid reads.
+
 ## N1–N6 · Prospective ranking · HOLD
 
 ADR 0108 and V61 freeze a role choice before entry, compare against sweep on identical windows and isolate account paper outcomes. No retrospective scoring of unranked observations. Hold until covered windows, sufficient changes, paper validation and independent study.
