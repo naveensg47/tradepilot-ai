@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/k-forward-sizing · K prospective sizing validation · ADR 0189, no migration · in progress.
+- ChatGPT · backend/k-forward-sizing · K prospective sizing validation · ADR 0189, no migration · open (PR #345).
 
 
 ## Done (newest first)
