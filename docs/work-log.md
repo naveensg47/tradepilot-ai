@@ -36,13 +36,12 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/k-forward-sizing · K prospective sizing validation · ADR 0189, no migration · open (PR #345).
-
-
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-30 | ChatGPT and Claude | L: private check for gaps in the stored prices and funding rates that the B and K tests will need, times only | #346 |
+| 2026-12-30 | ChatGPT and Claude | K: test of sizing by strategy on testnet trades from 1 January to 30 June 2027, read once from 8 July 2027 (ADR-0189) | #345 |
 | 2026-12-30 | ChatGPT and Claude | J1 to J6: a strategy's results count only the trades of the account that adopted it, and a private tool compares sizing per strategy, offline only (ADR-0188) | #343, #344 |
 | 2026-12-30 | ChatGPT and Claude | I1 to I6: the market's bid and ask are stored at each order step, and a private report shows costs, delays and gains given back (ADR-0187, V85) | #341, #342 |
 | 2026-12-30 | ChatGPT and Claude | H1 to H6: saving one limit no longer resends old values of others, partial exits named correctly on screen, private check of vetoes and trading costs (ADR-0186) | #340 |
