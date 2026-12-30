@@ -1,6 +1,6 @@
 # Trading intelligence implementation tracker
 
-## O · Waiting-plan selection · Review
+## O · Waiting-plan selection · Done
 
 [Private matched timing study](../tools/decision-study/O-watch.md) compares proposed plans with explicit declines using a common trend proxy. ADR 0190 limits the comparison to exposed history. No decision or execution changes.
 
