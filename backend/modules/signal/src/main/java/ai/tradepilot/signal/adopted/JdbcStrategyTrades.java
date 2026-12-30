@@ -59,6 +59,7 @@ public class JdbcStrategyTrades implements StrategyTrades {
               AND same.regime IS NOT DISTINCT FROM mine.regime
             JOIN signal s ON s.adopted_strategy_id = same.id
             JOIN trade t ON t.decision_id = s.analysis_run_id AND t.venue = :venue
+              AND t.user_id = mine.user_id
             WHERE mine.id IN (:ids)
             GROUP BY mine.id
             ORDER BY mine.id

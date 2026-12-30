@@ -434,3 +434,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ### I2–I6 · Private lifecycle review
 
 [Execution evidence](../tools/execution-evidence/README.md) distinguishes submission from fill observation, measures costs where coverage permits and checks reconciled outcomes and profit retention. Quote-dependent results require new observations after deployment. No policy promotion.
+
+### J1–J2 · Strategy results
+
+[ADR 0188](adr/0188-strategy-effectiveness.md) scopes adopted-strategy totals to the adoption owner and venue. Synthetic coverage includes prior activations and shared decisions. No trial or execution change.
