@@ -1,5 +1,9 @@
 # Trading intelligence implementation tracker
 
+## O · Waiting-plan selection · Done
+
+[Private matched timing study](../tools/decision-study/O-watch.md) compares proposed plans with explicit declines using a common trend proxy. ADR 0190 limits the comparison to exposed history. No decision or execution changes.
+
 ## N · Automated research maintenance · Done
 
 [Per-user macOS agent](../tools/input-coverage/README.md#n--automatic-maintenance-on-macos) runs the M repair, checks freshness and records a private heartbeat. No study evaluation or application startup.
