@@ -394,3 +394,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ## D1 and D5 · D2 descriptive · D6 checks · HOLD
 
 [All 525 C1 blocks](../tools/decision-study/D1-D5.md) reconciled. No continuation or call screen passed. D3 not triggered. No additional variants or trading changes.
+
+## Section E · ADR 0181 · diagnosis only
+
+[Accepted AI trades](../tools/decision-study/E-accepted.md) use the actual owner check and TESTNET fills. Score variation is sparse. Account outcomes remain private. No score or stop changes.

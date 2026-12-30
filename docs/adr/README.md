@@ -183,3 +183,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0178](0178-opportunity-quality.md) | Countertrend and opportunity quality measurements | Proposed |
 | [0179](0179-rejection-structure-costs.md) | AI rejection, structure and friction measurements | Proposed |
 | [0180](0180-level-evidence.md) | Level-call calibration and after-cost outcomes on rejected ideas | Proposed |
+| [0181](0181-accepted-trades.md) | Diagnose accepted AI trades after costs | Proposed |

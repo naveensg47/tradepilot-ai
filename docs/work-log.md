@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0181 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0182 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V84 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- None.
+- ChatGPT · backend/e-accepted · E1, E2, E5 and Section E protocol · ADR 0181, no migration · open (PR #333).
 
 ## Done (newest first)
 
