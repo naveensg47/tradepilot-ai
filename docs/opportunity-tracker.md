@@ -390,3 +390,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ## D4 · ADR 0180 · HOLD
 
 [Stored call calibration](../tools/decision-study/D4.md) reuses the production scorer. Neither market clears the day and accuracy checks. D3 remains conditional on D5.
+
+## D1 and D5 · D2 descriptive · D6 checks · HOLD
+
+[All 525 C1 blocks](../tools/decision-study/D1-D5.md) reconciled. No continuation or call screen passed. D3 not triggered. No additional variants or trading changes.
