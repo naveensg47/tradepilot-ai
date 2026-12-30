@@ -37,6 +37,7 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - ChatGPT · backend/d4-calls · D4 call calibration and D6 protocol · ADR 0180, no migration · open (PR #331).
+- ChatGPT · backend/d1-d5-levels · D1 and D5 paired paths, D2 breakdown, D6 checks · ADR 0180, no migration · in progress.
 
 ## Done (newest first)
 
