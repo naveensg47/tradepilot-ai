@@ -386,3 +386,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ### C3 · HOLD
 
 [Room after costs](../tools/decision-study/C3.md) reconciles the six C2 paths and separates nearby price levels from first targets. Any follow-up on level reliability needs a new registered sample. No rule changes proposed.
+
+## D4 · ADR 0180 · HOLD
+
+[Stored call calibration](../tools/decision-study/D4.md) reuses the production scorer. Neither market clears the day and accuracy checks. D3 remains conditional on D5.
