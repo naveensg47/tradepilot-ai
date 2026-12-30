@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0189 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0190 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V86 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
@@ -35,6 +35,8 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
+
+- ChatGPT · backend/k-forward-sizing · K prospective sizing validation · ADR 0189, no migration · in progress.
 
 
 ## Done (newest first)
