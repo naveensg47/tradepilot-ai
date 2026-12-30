@@ -354,3 +354,7 @@ Read-only comparison implemented in the [entry study](../tools/decision-study/en
 ## B1 · measurement only · ADR 0177
 
 Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hour agreement with daily direction in two markets. B4 and B3 follow in separate reviews. No live gate or A6 rule changed. See [measurement notes](../tools/decision-study/B1.md).
+
+## B4 · measurement only · ADR 0177
+
+[Bitcoin paired target comparison](../tools/decision-study/B4.md). No changes to target settings or execution.
