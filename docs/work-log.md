@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0177 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0178 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V84 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
@@ -36,12 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/entry-forward · A6 fixed-window random-skip comparison under ADR 0176, no migration · open (PR #320).
+- ChatGPT · backend/b1-alignment · B1 and registration of B4 then B3 · ADR 0177, no migration · in progress.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-30 | ChatGPT and Claude | A6 fixed-window comparison | #320 |
 | 2026-12-30 | ChatGPT | Entry evidence: delay, rejected ideas, costs and timing (ADR-0176) | #319 |
 | 2026-12-30 | Claude | Closing price and fixed-rule AI opinions | #317, #318 |
 | 2026-12-30 | ChatGPT | Decision audit and Insights | #315, #316 |

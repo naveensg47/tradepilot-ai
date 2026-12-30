@@ -179,3 +179,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0175](0175-ai-opinion-on-rule-trades.md) | Trades a fixed rule took without the AI show what the AI thinks of them, asked after the entry; the rule alone decides and nothing that trades reads the opinion | Accepted |
 | [0174](0174-shadow-decision-audit.md) | Decision coverage and skipped-entry replay | Proposed |
 | [0176](0176-entry-evidence.md) | Measure entry delay and rejected trades before changing execution | Proposed |
+| [0177](0177-direction-measurement.md) | Frozen directional and entry measurements | Proposed |
