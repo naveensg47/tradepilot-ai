@@ -418,3 +418,7 @@ Registered three rules before outcomes in 64157be7. B1 tests hourly and four-hou
 ### Paired direction comparison
 
 [ADR 0184](adr/0184-paired-direction.md) holds entry timing fixed for an offline direction benchmark. Private output only.
+
+### G0 · Private request verification
+
+[ADR 0185](adr/0185-private-setup-replay.md) preserves future setup questions for offline comparison. Coverage starts after deployment. G1 and G4 remain paused pending verified captures, a fixed sample, cost estimate, hard cap and owner approval.

@@ -1,0 +1,53 @@
+package ai.tradepilot.analysis.judge.claude;
+
+import ai.tradepilot.analysis.judge.JudgeResult;
+import ai.tradepilot.analysis.judge.SetupReplay;
+import ai.tradepilot.analysis.judge.SetupRequest;
+import com.anthropic.core.ObjectMappers;
+import com.anthropic.models.beta.messages.StructuredMessageCreateParams;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Allowlist only inference inputs. No SDK clients, arbitrary headers or provider errors. */
+final class ReplayEnvelope {
+  private final Map<String, Object> fields = new LinkedHashMap<>();
+  private final List<Map<String, String>> attempts = new ArrayList<>();
+
+  ReplayEnvelope(SetupRequest request) {
+    fields.put("format", 1);
+    fields.put("symbol", request.symbol());
+    fields.put("timeframe", request.timeframe().code());
+    fields.put("candle", request.candleOpenTime().toString());
+    fields.put("promptVersion", SetupPromptBuilder.PROMPT_VERSION);
+    fields.put("endpoint", "/v1/messages");
+    fields.put("anthropicVersion", "2026-10-21");
+    fields.put("attempts", attempts);
+  }
+
+  void add(
+      String lane,
+      StructuredMessageCreateParams<ClaudeVerdict> params,
+      long started,
+      String answered)
+      throws JsonProcessingException {
+    var raw = params.rawParams();
+    String body = ObjectMappers.jsonMapper().writeValueAsString(raw._body());
+    var entry = new LinkedHashMap<String, String>();
+    entry.put("lane", lane);
+    entry.put("started", java.time.Instant.ofEpochMilli(started).toString());
+    if (answered != null) entry.put("responseModel", answered);
+    entry.put("body", body);
+    entry.put(
+        "beta",
+        String.join(",", raw.betas().orElseThrow().stream().map(b -> b.asString()).toList()));
+    attempts.add(entry);
+  }
+
+  SetupReplay finish(JudgeResult result) throws JsonProcessingException {
+    fields.put("judged", result instanceof JudgeResult.Judged);
+    return new SetupReplay(ObjectMappers.jsonMapper().writeValueAsString(fields));
+  }
+}
