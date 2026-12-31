@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/stop-side · Wrong-side stop protection · no ADR or migration · in progress.
+- ChatGPT · backend/stop-side · Wrong-side stop protection · no ADR or migration · open (PR #358).
 
 ## Done (newest first)
 
