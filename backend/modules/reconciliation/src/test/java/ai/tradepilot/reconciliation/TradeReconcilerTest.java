@@ -496,6 +496,18 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void reversedPositionOfTheSameSizePausesEntriesEvenWithAStop() {
+    save(open());
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", -50, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopLoss()));
+
+    reconciler.reconcile();
+
+    assertThat(status.problem(USER))
+        .hasValueSatisfying(p -> assertThat(p).contains("BTCUSD", "opposite"));
+  }
+
+  @Test
   void anOpenTradeWithoutItsStopPausesNewTrades() {
     save(open());
     when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
