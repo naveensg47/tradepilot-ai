@@ -310,9 +310,7 @@ public class DeltaExchangeGateway implements ExchangeGateway {
   public List<ExchangeOrder> getOpenOrders() {
     List<DeltaOrderDto> page =
         client.get("/v2/orders", Map.of(), true, client.listOf(DeltaOrderDto.class));
-    List<ExchangeOrder> orders =
-        (page == null ? List.<DeltaOrderDto>of() : page)
-            .stream().map(DeltaMapper::toOrder).toList();
+    List<ExchangeOrder> orders = accountRows(page).stream().map(DeltaMapper::toOrder).toList();
     log.debug("{} open order(s) on Delta", orders.size());
     return orders;
   }
@@ -322,9 +320,7 @@ public class DeltaExchangeGateway implements ExchangeGateway {
   public List<Position> getPositions() {
     List<DeltaPositionDto> rows =
         client.get("/v2/positions/margined", Map.of(), true, client.listOf(DeltaPositionDto.class));
-    List<Position> positions =
-        (rows == null ? List.<DeltaPositionDto>of() : rows)
-            .stream().map(DeltaMapper::toPosition).toList();
+    List<Position> positions = accountRows(rows).stream().map(DeltaMapper::toPosition).toList();
     log.debug("{} position row(s) on Delta", positions.size());
     return positions;
   }
@@ -376,9 +372,7 @@ public class DeltaExchangeGateway implements ExchangeGateway {
     query.put("page_size", Integer.toString(HISTORY_PAGE_SIZE));
     List<DeltaOrderDto> page =
         client.get("/v2/orders/history", query, true, client.listOf(DeltaOrderDto.class));
-    List<ExchangeOrder> orders =
-        (page == null ? List.<DeltaOrderDto>of() : page)
-            .stream().map(DeltaMapper::toOrder).toList();
+    List<ExchangeOrder> orders = accountRows(page).stream().map(DeltaMapper::toOrder).toList();
     log.debug("{} finished {} order(s) since {}", orders.size(), symbol, since);
     return orders;
   }
@@ -403,6 +397,14 @@ public class DeltaExchangeGateway implements ExchangeGateway {
         .toList();
   }
 
+  /** Only an explicit empty array confirms the absence of positions, orders or fills. */
+  private static <T> List<T> accountRows(List<T> rows) {
+    if (rows == null) {
+      throw new ExchangeException("Missing Delta account list", "bad_response", false, null);
+    }
+    return rows;
+  }
+
   /**
    * Reads one page of an account history between two moments and refuses a full page, because rows
    * may be missing from it.
@@ -414,7 +416,7 @@ public class DeltaExchangeGateway implements ExchangeGateway {
     query.put("end_time", Long.toString(to.getEpochSecond() * 1_000_000L));
     query.put("page_size", Integer.toString(HISTORY_PAGE_SIZE));
     List<T> page = client.get(path, query, true, client.listOf(type));
-    List<T> rows = page == null ? List.of() : page;
+    List<T> rows = accountRows(page);
     log.debug("{} row(s) from {} for {} between {} and {}", rows.size(), path, symbol, from, to);
     if (rows.size() >= HISTORY_PAGE_SIZE) {
       throw new ExchangeException(
