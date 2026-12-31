@@ -1031,9 +1031,7 @@ public class TradeManager {
   private boolean moveStop(
       ManagedTrade t, TradeManagement m, BigDecimal stop, ManagementStage stage, String what) {
     Optional<ExchangeOrder> stopOrder =
-        exchange.getOpenOrders().stream()
-            .filter(o -> t.symbol().equals(o.symbol()) && o.isStopLoss())
-            .findFirst();
+        exchange.getOpenOrders().stream().filter(t::matchesStop).findFirst();
     if (stopOrder.isEmpty()) {
       log.warn("Trade {} {}: no stop-loss order on Delta to move", t.id(), t.symbol());
       return false;
