@@ -36,6 +36,8 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
+- ChatGPT · backend/expired-placement · Prevent expired entry submissions · no ADR or migration · in progress.
+
 ## Done (newest first)
 
 | Date | Who | What | PRs |
