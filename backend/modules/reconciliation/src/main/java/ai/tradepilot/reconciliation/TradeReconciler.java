@@ -585,7 +585,7 @@ public class TradeReconciler implements ExchangeRecheck {
           && t.status() == TradeStatus.WAITING_FOR_ENTRY
           && t.filledContracts() > 0
           && properties.requireExchangeStop()
-          && openOrders.stream().noneMatch(o -> o.symbol().equals(t.symbol()) && o.isStopLoss())) {
+          && openOrders.stream().noneMatch(t::matchesStop)) {
         // R05: contracts already held from a partly filled entry need the same stop as an open
         // trade, even while the rest of the entry still waits.
         return "Your partly filled %s entry has %s."
@@ -605,8 +605,7 @@ public class TradeReconciler implements ExchangeRecheck {
         return "Delta shows %d %s contracts, but the app's trade has %d."
             .formatted(Math.abs(p.get().size()), t.symbol(), expected);
       }
-      boolean stopped =
-          openOrders.stream().anyMatch(o -> o.symbol().equals(t.symbol()) && o.isStopLoss());
+      boolean stopped = openOrders.stream().anyMatch(t::matchesStop);
       if (properties.requireExchangeStop() && !stopped) {
         return "Your %s trade has %s.%s"
             .formatted(t.symbol(), ExchangeSyncStatus.NO_STOP, stops.trouble(t.id()));
