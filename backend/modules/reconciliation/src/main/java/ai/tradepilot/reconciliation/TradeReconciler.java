@@ -579,6 +579,13 @@ public class TradeReconciler implements ExchangeRecheck {
       if (!known) {
         return "Delta shows a %s position the app did not open.".formatted(p.symbol());
       }
+      if (p.isOpen()
+          && live.stream()
+              .anyMatch(t ->
+                  t.symbol().equals(p.symbol()) && t.direction().exitSide() != p.closingSide())) {
+        return "Delta shows a %s position in the opposite direction to the app's trade."
+            .formatted(p.symbol());
+      }
     }
     for (ManagedTrade t : live) {
       if (t.userId().equals(user)
