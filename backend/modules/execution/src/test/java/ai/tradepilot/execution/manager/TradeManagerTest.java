@@ -319,6 +319,45 @@ class TradeManagerTest {
   }
 
   @Test
+  void cancelledCloseAfterLostAnswerRetriesOnlyTheUnfilledRemainder() {
+    ManagedTrade t = save(4);
+    String cid = "tmx-" + t.id();
+    when(exchange.placeOrder(any()))
+        .thenThrow(new IllegalStateException("timeout"))
+        .thenReturn(filled(cid + "-2", 3, "96100"));
+    when(exchange.findOrder(cid))
+        .thenReturn(
+            Optional.of(
+                new ExchangeOrder(
+                    950,
+                    cid,
+                    "BTCUSD",
+                    OrderSide.SELL,
+                    OrderType.MARKET,
+                    4,
+                    3,
+                    null,
+                    OrderState.CANCELLED,
+                    OPENED,
+                    new BigDecimal("96100"),
+                    BigDecimal.ZERO,
+                    true,
+                    null)));
+
+    manager.closeByHand(USER, t.id());
+    manager.manageAll();
+    manager.manageAll();
+
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange, times(2)).placeOrder(sent.capture());
+    OrderRequest retry = sent.getValue();
+    assertThat(retry.size()).isEqualTo(3);
+    assertThat(retry.reduceOnly()).isTrue();
+    assertThat(retry.clientOrderId()).isEqualTo(cid + "-2");
+    assertThat(plans.rows.get(t.id()).openContracts()).isEqualTo(3);
+  }
+
+  @Test
   void closingByHandSendsAMarketClose() {
     ManagedTrade t = save(4);
     when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 4, "96100"));

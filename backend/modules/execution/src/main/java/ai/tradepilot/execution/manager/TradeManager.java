@@ -1082,7 +1082,10 @@ public class TradeManager {
     log.info("Trade {} {}: closing at market ({}): {}", t.id(), t.symbol(), reason, why);
     try {
       ExchangeOrder order = exchange.placeOrder(closingOrder(t, m.openContracts(), cid));
-      // The order stays pending until reconciliation sees the position flat and closes the trade;
+      if (order.state() == OrderState.CANCELLED) {
+        cancelledClose(t, m, order);
+      }
+      // A filled order stays pending until reconciliation sees the position flat;
       // until then the manager leaves the trade alone, so a close is never sent twice.
       log.info("Trade {}: closing order {} {}", t.id(), cid, order.state());
     } catch (ExchangeRejectedException e) {
@@ -1138,11 +1141,22 @@ public class TradeManager {
               moveToBreakEven(t, after, p);
             }
           });
-    } else if (o.state() == OrderState.CANCELLED && o.filledSize() == 0) {
-      log.warn("Trade {}: closing order {} was cancelled unfilled", t.id(), m.pendingClientId());
-      plans.save(m.withoutPending(now));
+    } else if (o.state() == OrderState.CANCELLED) {
+      cancelledClose(t, m, o);
     }
     // A filled closing order: reconciliation records the close on its next pass.
+  }
+
+  /** A terminal cancellation can still have reduced the position. Retry only what remains. */
+  private void cancelledClose(ManagedTrade t, TradeManagement m, ExchangeOrder order) {
+    long filled = order.filledSize();
+    if (filled >= m.openContracts()) {
+      return; // Let reconciliation confirm the flat position.
+    }
+    Instant now = clock.instant();
+    plans.save(filled == 0 ? m.withoutPending(now) : m.withPartial(filled, now));
+    log.warn(
+        "Trade {}: closing order {} cancelled after {} fills", t.id(), m.pendingClientId(), filled);
   }
 
   /** The manager's state of a trade, created from its signal the first time it is seen open. */
