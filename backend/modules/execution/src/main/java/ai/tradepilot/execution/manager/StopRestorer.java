@@ -357,7 +357,7 @@ public class StopRestorer {
 
   /** The stop-loss orders of a trade's market. */
   private static List<ExchangeOrder> stopsOf(ManagedTrade t, List<ExchangeOrder> orders) {
-    return orders.stream().filter(o -> t.symbol().equals(o.symbol()) && o.isStopLoss()).toList();
+    return orders.stream().filter(t::matchesStop).toList();
   }
 
   /** Whether this class placed the order. */

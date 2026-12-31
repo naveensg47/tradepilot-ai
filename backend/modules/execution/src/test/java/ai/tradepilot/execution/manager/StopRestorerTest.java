@@ -118,6 +118,20 @@ class StopRestorerTest {
   }
 
   @Test
+  void aBuyStopCannotProtectALongPosition() {
+    open(Direction.LONG);
+    put(stop(888, null, OrderSide.BUY, 4));
+
+    pass();
+    pass();
+    pass();
+
+    verify(exchange, times(1))
+        .placeStopLoss(eq("BTCUSD"), eq(OrderSide.SELL), eq(4L), at("95000"), any());
+    verify(exchange, never()).cancelOrder("BTCUSD", 888);
+  }
+
+  @Test
   void aStopMissingTwiceInARowIsPutBackOnce() {
     ManagedTrade t = open(Direction.LONG);
 

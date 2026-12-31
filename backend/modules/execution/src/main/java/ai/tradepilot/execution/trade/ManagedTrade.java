@@ -1,6 +1,7 @@
 package ai.tradepilot.execution.trade;
 
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.ExchangeOrder;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Objects;
@@ -90,6 +91,13 @@ public record ManagedTrade(
     Objects.requireNonNull(entryExpiresAt, "entryExpiresAt");
     Objects.requireNonNull(createdAt, "createdAt");
     Objects.requireNonNull(updatedAt, "updatedAt");
+  }
+
+  /** Whether this open order is a stop-loss on the side that can close this trade. */
+  public boolean matchesStop(ExchangeOrder order) {
+    return symbol.equals(order.symbol())
+        && order.isStopLoss()
+        && order.side() == direction.exitSide();
   }
 
   /**

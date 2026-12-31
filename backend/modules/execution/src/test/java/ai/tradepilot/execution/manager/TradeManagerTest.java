@@ -443,7 +443,7 @@ class TradeManagerTest {
     trades.update(t);
     plans.seeds.put(
         10L, new PlanSeed(Timeframe.M15, new BigDecimal("95000"), new BigDecimal("200")));
-    when(exchange.getOpenOrders()).thenReturn(List.of(stopOrder()));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopOrder(OrderSide.BUY)));
     price("94990");
 
     manager.manageAll();
@@ -1016,11 +1016,15 @@ class TradeManagerTest {
   }
 
   private static ExchangeOrder stopOrder() {
+    return stopOrder(OrderSide.SELL);
+  }
+
+  private static ExchangeOrder stopOrder(OrderSide side) {
     return new ExchangeOrder(
         STOP_ORDER,
         null,
         "BTCUSD",
-        OrderSide.SELL,
+        side,
         OrderType.MARKET,
         4,
         4,
