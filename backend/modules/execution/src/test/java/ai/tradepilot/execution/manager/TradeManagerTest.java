@@ -279,6 +279,39 @@ class TradeManagerTest {
   }
 
   @Test
+  void targetReductionTracksTheFinalCumulativeFillAfterAnOpenPartial() {
+    ManagedTrade t = save(4);
+    String cid = "tm1-" + t.id();
+    price("97010");
+    ExchangeOrder working =
+        ExchangeOrder.basic(
+            950,
+            cid,
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            2,
+            1,
+            null,
+            OrderState.OPEN,
+            OPENED);
+    when(exchange.placeOrder(any())).thenReturn(working);
+    when(exchange.findOrder(cid))
+        .thenReturn(Optional.of(working))
+        .thenReturn(Optional.of(filled(cid, 2, "97000")));
+
+    manager.manageAll();
+    manager.manageAll();
+    manager.manageAll();
+
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.openContracts()).isEqualTo(2);
+    assertThat(m.partialContracts()).isEqualTo(2);
+    assertThat(m.hasPending()).isFalse();
+    verify(exchange, times(1)).placeOrder(any());
+  }
+
+  @Test
   void aLostPartialExitAnswerIsLookedUpThenTheStopMoves() {
     ManagedTrade t = save(4);
     price("97010");
