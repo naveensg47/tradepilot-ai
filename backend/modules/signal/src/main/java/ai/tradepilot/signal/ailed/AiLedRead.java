@@ -4,6 +4,7 @@ import ai.tradepilot.analysis.judge.ReadyTrade;
 import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
 import ai.tradepilot.analysis.judge.claude.DailyAiBudget;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.signal.afternews.AfterNews;
 import ai.tradepilot.signal.ailed.ReadPace.Pace;
 import ai.tradepilot.signal.decision.StopFloor;
@@ -494,6 +495,12 @@ public class AiLedRead {
               points(Math.max(room, p.minStopAtr().doubleValue() * l.atr())),
               points(widest),
               p.minRewardToRisk().stripTrailingZeros().toPlainString()));
+    }
+    if (offered.stream().noneMatch(l -> l.style() == TradingStyle.SCALP)) {
+      // ADR-0193: the same tight trade under another name would cost just as much.
+      text.append(
+          "  - no SCALP on this market: costs take too much of a scalp's stop. Plan INTRADAY or"
+              + " SWING with room for that chart, or no trade; not a scalp under another name\n");
     }
     firstTarget(text, symbol, offered.getFirst().profile());
     return rest(text, symbol);

@@ -4,6 +4,7 @@ import ai.tradepilot.analysis.judge.claude.AiBudgetStatus;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.signal.style.StyleChoice;
 import ai.tradepilot.signal.style.StyleProfile;
+import ai.tradepilot.signal.style.TradeTypeSettings;
 import ai.tradepilot.signal.style.TradingStyleSettings;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -45,6 +46,7 @@ public record StylesView(
    * @param timeframe the style's candle size
    * @param targetPoints first target in price points with this style, or {@code null} for R targets
    * @param scalpTargetPoints the Scalp point target of this instrument, shown on the Scalp option
+   * @param scalpsOff why this market takes no scalps (ADR-0193), or {@code null} when it does
    * @param chosen {@code false} while the default applies
    * @param changedAt when it was chosen; {@code null} for the default
    */
@@ -54,6 +56,7 @@ public record StylesView(
       String timeframe,
       BigDecimal targetPoints,
       BigDecimal scalpTargetPoints,
+      String scalpsOff,
       boolean chosen,
       Instant changedAt) {}
 
@@ -62,11 +65,15 @@ public record StylesView(
    *
    * @param settings style presets
    * @param rows every instrument's current choice
+   * @param types the trade types each market takes
    * @param budget today's AI spending
    * @return the view
    */
   static StylesView of(
-      TradingStyleSettings settings, List<StyleChoice> rows, AiBudgetStatus budget) {
+      TradingStyleSettings settings,
+      List<StyleChoice> rows,
+      TradeTypeSettings types,
+      AiBudgetStatus budget) {
     return new StylesView(
         Arrays.stream(TradingStyle.values())
             .map(s -> {
@@ -83,6 +90,7 @@ public record StylesView(
                   p.timeframe(),
                   p.targetPointsOf(r.symbol()),
                   settings.profile(TradingStyle.SCALP).targetPointsOf(r.symbol()),
+                  types.closedReason(r.symbol(), TradingStyle.SCALP).orElse(null),
                   !r.isDefault(),
                   r.changedAt());
             })

@@ -24,6 +24,8 @@ export interface StyleRow {
   targetPoints: number | null
   /** The Scalp point target of this instrument, shown on the Scalp option. */
   scalpTargetPoints: number | null
+  /** Why this market takes no scalps (ADR-0193); null when it does, absent from older servers. */
+  scalpsOff?: string | null
   /** False while the default applies. */
   chosen: boolean
   changedAt: string | null

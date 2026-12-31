@@ -42,6 +42,7 @@ describe('signal settings in plain words', () => {
       'Quick trades, minutes to an hour. Aims for 200 points first.',
     )
     expect(styleHint('SWING', btc)).toContain('day or two')
+    expect(styleHint('SCALP', { ...btc, scalpsOff: 'Scalp trades are off' })).toContain('No scalps')
   })
 
   it('headlines an Analyse now answer in plain words', () => {
