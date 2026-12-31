@@ -36,6 +36,8 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
+- ChatGPT · backend/delta-snapshot · Reject missing position and order snapshots · no ADR or migration · in progress.
+
 ## Done (newest first)
 
 | Date | Who | What | PRs |
