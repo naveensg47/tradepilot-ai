@@ -340,12 +340,26 @@ class DeltaExchangeGatewayTest {
   }
 
   @Test
-  void aLookupWithoutAnOrderPayloadIsInconclusive() {
+  void aLookupWithAnUnreadableAnswerIsInconclusive() {
     DELTA.stubFor(
         get("/v2/orders/client_order_id/tp-43")
-            .willReturn(okJson("{\"success\":true,\"result\":null}")));
+            .willReturn(aResponse().withStatus(404).withBody("<html>gateway</html>")));
 
-    assertThatThrownBy(() -> gateway.findOrder("tp-43")).isInstanceOf(ExchangeException.class);
+    assertThatThrownBy(() -> gateway.findOrder("tp-43"))
+        .isInstanceOf(ExchangeRejectedException.class);
+  }
+
+  @Test
+  void anUnfamiliarRefusalCountsAsUnknownSoAMissingStopCanBePutBack() {
+    DELTA.stubFor(
+        get("/v2/orders/client_order_id/tps-7-1")
+            .willReturn(
+                aResponse()
+                    .withStatus(400)
+                    .withBody(
+                        "{\"success\":false,\"error\":{\"code\":\"open_order_not_found\"}}")));
+
+    assertThat(gateway.findOrder("tps-7-1")).isEmpty();
   }
 
   @Test
