@@ -34,9 +34,16 @@ migration fails on existing databases.
 
 ## In progress
 
-One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-
+- ChatGPT · backend/cancelled-close · Cancelled close with remaining contracts · no ADR or migration · open (PR #356).
 - ChatGPT · backend/stop-side · Wrong-side stop protection · no ADR or migration · open (PR #358).
+- ChatGPT · backend/position-direction · Detect reversed Delta positions · no ADR or migration · open (PR #359).
+- ChatGPT · backend/partial-fill-finality · Wait for final target reduction size · no ADR or migration · open (PR #360).
+- ChatGPT · backend/order-lookup-failure · Preserve pending orders on lookup failure · no ADR or migration · open (PR #361).
+- ChatGPT · backend/delta-snapshot · Reject missing position and order snapshots · no ADR or migration · open (PR #362).
+- ChatGPT · backend/entry-price-recheck · Recheck entry after slow exchange preparation · no ADR or migration · open (PR #363).
+- ChatGPT · backend/expired-placement · Prevent expired entry submissions · no ADR or migration · open (PR #364).
+
+One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 ## Done (newest first)
 
