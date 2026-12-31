@@ -879,10 +879,10 @@ public class TradeManager {
     plans.save(m);
     try {
       ExchangeOrder order = exchange.placeOrder(closingOrder(t, take, cid));
-      if (order.filledSize() > 0) {
+      if (terminal(order) && order.filledSize() > 0) {
         return applyPartial(t, m, order);
       }
-      log.info("Trade {}: partial exit {} accepted, fill not reported yet", t.id(), cid);
+      log.info("Trade {}: partial exit {} awaiting final fill", t.id(), cid);
       return m;
     } catch (ExchangeRejectedException e) {
       log.warn("Trade {}: partial exit refused: {} ({})", t.id(), e.getMessage(), e.errorCode());
@@ -1109,6 +1109,11 @@ public class TradeManager {
     log.error("Trade {} {}: {}", t.id(), t.symbol(), why);
   }
 
+  /** A working order can report a cumulative partial fill and then fill more. */
+  private static boolean terminal(ExchangeOrder order) {
+    return order.state() == OrderState.FILLED || order.state() == OrderState.CANCELLED;
+  }
+
   /** Looks up a manager order whose answer was lost. */
   private void resolvePending(ManagedTrade t, TradeManagement m) {
     Instant now = clock.instant();
@@ -1121,8 +1126,7 @@ public class TradeManager {
       return;
     }
     ExchangeOrder o = order.get();
-    boolean done = o.state() == OrderState.FILLED || o.state() == OrderState.CANCELLED;
-    if (!done && o.filledSize() == 0) {
+    if (!terminal(o)) {
       return;
     }
     if (m.pendingKind() == PendingKind.PARTIAL || m.pendingKind() == PendingKind.PARTIAL2) {
