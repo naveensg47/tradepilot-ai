@@ -512,6 +512,11 @@ public class BracketOrderPlacer {
             exchangeTarget,
             false);
     trades.update(trade);
+    // The wallet and leverage requests can outlast the setup. Recheck before recording SENT.
+    blocker = lastCheck(trade);
+    if (blocker.isPresent()) {
+      return reject(trade, blocker.get());
+    }
     trades.appendEvent(
         trade.id(),
         TradeEventType.SENT,
