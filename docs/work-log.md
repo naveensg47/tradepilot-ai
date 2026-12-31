@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Bitcoin takes no scalps, only intraday and swing trades (ADR-0193, no migration), open
+- Claude: Bitcoin takes no scalps, only intraday and swing trades (ADR-0193, no migration), open (PR #357)
 
 ## Done (newest first)
 
