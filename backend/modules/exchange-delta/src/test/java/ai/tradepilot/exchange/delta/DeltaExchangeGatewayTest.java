@@ -329,6 +329,26 @@ class DeltaExchangeGatewayTest {
   }
 
   @Test
+  void aFailedLookupIsNotProofThatAnOrderIsMissing() {
+    DELTA.stubFor(
+        get("/v2/orders/client_order_id/tp-42")
+            .willReturn(
+                okJson("{\"success\":false,\"error\":{\"code\":\"service_unavailable\"}}")));
+
+    assertThatThrownBy(() -> gateway.findOrder("tp-42"))
+        .isInstanceOf(ExchangeRejectedException.class);
+  }
+
+  @Test
+  void aLookupWithoutAnOrderPayloadIsInconclusive() {
+    DELTA.stubFor(
+        get("/v2/orders/client_order_id/tp-43")
+            .willReturn(okJson("{\"success\":true,\"result\":null}")));
+
+    assertThatThrownBy(() -> gateway.findOrder("tp-43")).isInstanceOf(ExchangeException.class);
+  }
+
+  @Test
   void findsOrderByClientIdAndTreatsUnknownAsEmpty() {
     DELTA.stubFor(
         get("/v2/orders/client_order_id/tp42-abc")

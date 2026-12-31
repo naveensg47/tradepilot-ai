@@ -314,7 +314,7 @@ public class DeltaExchangeGateway implements ExchangeGateway {
    * {@inheritDoc}
    *
    * <p>Signed {@code GET /v2/orders/client_order_id/{id}}. Delta answers an unknown id with an
-   * error, which is reported as empty; auth and server errors still throw.
+   * explicit not-found error. Other failures leave the order unresolved.
    */
   @Override
   public Optional<ExchangeOrder> findOrder(String clientOrderId) {
@@ -328,8 +328,15 @@ public class DeltaExchangeGateway implements ExchangeGateway {
               Map.of(),
               true,
               client.typeOf(DeltaOrderDto.class));
-      return Optional.ofNullable(dto).map(DeltaMapper::toOrder);
+      if (dto == null) {
+        throw new ExchangeException(
+            "Missing Delta order lookup result", "bad_response", false, null);
+      }
+      return Optional.of(DeltaMapper.toOrder(dto));
     } catch (ExchangeRejectedException e) {
+      if (!"not_found".equals(e.errorCode()) && !"order_not_found".equals(e.errorCode())) {
+        throw e;
+      }
       log.info("Delta does not know client order id {} ({})", clientOrderId, e.errorCode());
       return Optional.empty();
     }
