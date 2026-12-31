@@ -285,6 +285,40 @@ class DeltaExchangeGatewayTest {
   }
 
   @Test
+  void missingPositionListDoesNotMeanFlat() {
+    DELTA.stubFor(get("/v2/positions/margined").willReturn(okJson("{\"success\":true}")));
+    assertThatThrownBy(gateway::getPositions).isInstanceOf(ExchangeException.class);
+  }
+
+  @Test
+  void missingOrderListDoesNotMeanNoStops() {
+    DELTA.stubFor(get("/v2/orders").willReturn(okJson("{\"success\":true,\"result\":null}")));
+    assertThatThrownBy(gateway::getOpenOrders).isInstanceOf(ExchangeException.class);
+  }
+
+  @Test
+  void missingAccountHistoryIsNotAnEmptyPage() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    DELTA.stubFor(
+        get(urlPathEqualTo("/v2/orders/history")).willReturn(okJson("{\"success\":true}")));
+    DELTA.stubFor(get(urlPathEqualTo("/v2/fills")).willReturn(okJson("{\"success\":true}")));
+    Instant from = Instant.ofEpochSecond(1_700_000_000L);
+    assertThatThrownBy(() -> gateway.getOrderHistory("BTCUSD", from))
+        .isInstanceOf(ExchangeException.class);
+    assertThatThrownBy(() -> gateway.getFills("BTCUSD", from, from.plusSeconds(60)))
+        .isInstanceOf(ExchangeException.class);
+  }
+
+  @Test
+  void explicitEmptyAccountListsRemainValid() {
+    DELTA.stubFor(
+        get("/v2/positions/margined").willReturn(okJson("{\"success\":true,\"result\":[]}")));
+    DELTA.stubFor(get("/v2/orders").willReturn(okJson("{\"success\":true,\"result\":[]}")));
+    assertThat(gateway.getPositions()).isEmpty();
+    assertThat(gateway.getOpenOrders()).isEmpty();
+  }
+
+  @Test
   void listsActiveOrdersWithASignedCall() {
     DELTA.stubFor(
         get(urlPathEqualTo("/v2/orders"))
