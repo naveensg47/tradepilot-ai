@@ -329,6 +329,40 @@ class DeltaExchangeGatewayTest {
   }
 
   @Test
+  void aFailedLookupIsNotProofThatAnOrderIsMissing() {
+    DELTA.stubFor(
+        get("/v2/orders/client_order_id/tp-42")
+            .willReturn(
+                okJson("{\"success\":false,\"error\":{\"code\":\"service_unavailable\"}}")));
+
+    assertThatThrownBy(() -> gateway.findOrder("tp-42"))
+        .isInstanceOf(ExchangeRejectedException.class);
+  }
+
+  @Test
+  void aLookupWithAnUnreadableAnswerIsInconclusive() {
+    DELTA.stubFor(
+        get("/v2/orders/client_order_id/tp-43")
+            .willReturn(aResponse().withStatus(404).withBody("<html>gateway</html>")));
+
+    assertThatThrownBy(() -> gateway.findOrder("tp-43"))
+        .isInstanceOf(ExchangeRejectedException.class);
+  }
+
+  @Test
+  void anUnfamiliarRefusalCountsAsUnknownSoAMissingStopCanBePutBack() {
+    DELTA.stubFor(
+        get("/v2/orders/client_order_id/tps-7-1")
+            .willReturn(
+                aResponse()
+                    .withStatus(400)
+                    .withBody(
+                        "{\"success\":false,\"error\":{\"code\":\"open_order_not_found\"}}")));
+
+    assertThat(gateway.findOrder("tps-7-1")).isEmpty();
+  }
+
+  @Test
   void findsOrderByClientIdAndTreatsUnknownAsEmpty() {
     DELTA.stubFor(
         get("/v2/orders/client_order_id/tp42-abc")

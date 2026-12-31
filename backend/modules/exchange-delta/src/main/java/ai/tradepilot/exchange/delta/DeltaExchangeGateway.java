@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -62,6 +63,24 @@ public class DeltaExchangeGateway implements ExchangeGateway {
   private static final Logger log = LoggerFactory.getLogger(DeltaExchangeGateway.class);
   private static final Pattern SYMBOL_PATTERN = Pattern.compile("[A-Z0-9_\\-]{2,40}");
   private static final Pattern CLIENT_ID_PATTERN = Pattern.compile("[A-Za-z0-9_\\-]{1,32}");
+
+  /**
+   * Error codes of an order lookup that say nothing about the order: Delta itself had trouble, or
+   * its answer could not be read.
+   */
+  private static final Set<String> INCONCLUSIVE_LOOKUP_CODES =
+      Set.of(
+          "unavailable",
+          "service_unavailable",
+          "internal_error",
+          "internal_server_error",
+          "maintenance",
+          "under_maintenance",
+          "timeout",
+          "request_timeout",
+          "unknown",
+          "empty_body",
+          "non_json_body");
 
   /** Finished orders fetched per history call; one trade needs only a handful. */
   static final int HISTORY_PAGE_SIZE = 50;
@@ -314,7 +333,10 @@ public class DeltaExchangeGateway implements ExchangeGateway {
    * {@inheritDoc}
    *
    * <p>Signed {@code GET /v2/orders/client_order_id/{id}}. Delta answers an unknown id with an
-   * error, which is reported as empty; auth and server errors still throw.
+   * error, but its docs do not name the code. Only an answer that says the service itself had
+   * trouble proves nothing about the order: that one is thrown, so the caller asks again. Any other
+   * refusal counts as unknown, as does a success without an order; a code this app has not seen
+   * must never keep a missing stop-loss from being put back.
    */
   @Override
   public Optional<ExchangeOrder> findOrder(String clientOrderId) {
@@ -330,6 +352,9 @@ public class DeltaExchangeGateway implements ExchangeGateway {
               client.typeOf(DeltaOrderDto.class));
       return Optional.ofNullable(dto).map(DeltaMapper::toOrder);
     } catch (ExchangeRejectedException e) {
+      if (INCONCLUSIVE_LOOKUP_CODES.contains(e.errorCode())) {
+        throw e;
+      }
       log.info("Delta does not know client order id {} ({})", clientOrderId, e.errorCode());
       return Optional.empty();
     }
