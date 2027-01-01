@@ -35,7 +35,7 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-- Claude: slow AI answers and news sites no longer hold up the watch over trades; orders without a size stay readable (ADR-0201, no migration), open (PR #PRNUM)
+- Claude: slow AI answers and news sites no longer hold up the watch over trades; orders without a size stay readable (ADR-0201, no migration), open (PR #399)
 
 ## Done (newest first)
 
