@@ -35,6 +35,8 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
+- ChatGPT · backend/y-priced-history · Preserve priced exit evidence across overlapping history rows · no ADR or migration · open (PR #388).
+- ChatGPT · backend/y-entry-identity · Reject mismatched waiting entry orders · no ADR or migration · open (PR #389).
 
 - Claude: swing, intraday and scalp tabs for Nifty and Sensex (ADR-0197, no migration), open (PR #394)
 
