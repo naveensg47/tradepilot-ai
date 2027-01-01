@@ -59,3 +59,16 @@ the idea followed on paper. Now:
 - *Rejected: matching the newest 200 trades in the browser.* That is what "Your account" did, and it
   had to say "not known" for older ideas.
 - Testnet fills can differ from the idea's real-market prices, and the page says so.
+
+## Amendment 2 (2026-12-31): why an idea was not traded
+
+"On paper" did not say that an idea never became an order, or why. Naveen took such rows for trades
+the autopilot had made in practice mode. Now:
+
+- `DecisionSummaryView` carries `check`: what the safety checks said for the signed-in account, as
+  codes. The screen turns them into words, as it does everywhere else.
+- The list and the opened idea say it: "Not traded: already in a gold trade". Every reason is named
+  when there are several. An order that was not placed, not filled or cancelled says so too.
+- The paper result stays, one line below. Without a stored check nothing is claimed.
+- *Rejected: reading the checks from `/autopilot/checks` in the browser.* It returns only the newest
+  ones, so older ideas would have no reason.

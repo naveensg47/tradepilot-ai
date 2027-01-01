@@ -20,6 +20,7 @@ import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.common.strategy.SetupFamily;
+import ai.tradepilot.signal.style.TradeTypeSettings;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -97,6 +98,17 @@ class AdoptionServiceTest {
 
     assertThat(service.chosenByTrader(USER, 9L)).isTrue();
     assertThat(service.chosenByTrader(USER, 4L)).isFalse();
+  }
+
+  @Test
+  void aStrategyOfATypeItsMarketDoesNotTakeIsRefused() {
+    service.useTradeTypes(
+        new TradeTypeSettings(true, List.of(), Map.of("BTCUSD", List.of(TradingStyle.SWING))));
+
+    assertThatThrownBy(() -> service.adopt(USER, 77L, "better"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("Intraday trades are off");
+    assertThat(lines).isEmpty();
   }
 
   @Test

@@ -14,10 +14,16 @@ import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.exchange.ExchangeVenue;
+import ai.tradepilot.execution.autopilot.TradingMode;
+import ai.tradepilot.execution.precheck.PreTradeCheck;
+import ai.tradepilot.execution.precheck.PreTradeCheckRepository;
 import ai.tradepilot.execution.trade.ExitReason;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.execution.trade.TradeStatus;
+import ai.tradepilot.risk.discipline.DisciplineState;
+import ai.tradepilot.risk.discipline.Veto;
+import ai.tradepilot.risk.discipline.VetoCode;
 import ai.tradepilot.risk.sizing.PositionSize;
 import ai.tradepilot.signal.basis.StrategyBasisReader;
 import ai.tradepilot.signal.decision.Decision;
@@ -47,9 +53,10 @@ class InsightsControllerTest {
   private final SignalTrackingRepository tracking = mock(SignalTrackingRepository.class);
   private final StrategyBasisReader strategies = mock(StrategyBasisReader.class);
   private final TradeRepository trades = mock(TradeRepository.class);
+  private final PreTradeCheckRepository checks = mock(PreTradeCheckRepository.class);
   private final MockMvc mvc =
       MockMvcBuilders.standaloneSetup(
-              new InsightsController(repository, tracking, strategies, trades))
+              new InsightsController(repository, tracking, strategies, trades, checks))
           .build();
 
   private static final Instant FROM = Instant.parse("2026-12-20T18:30:00Z");
@@ -150,6 +157,42 @@ class InsightsControllerTest {
     mvc.perform(get("/api/v1/insights/decisions/7").principal(other::toString))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.summary.trade").doesNotExist());
+  }
+
+  @Test
+  void aSignalSaysWhichRulesStoppedItForThisAccount() throws Exception {
+    UUID user = UUID.randomUUID();
+    PreTradeCheck blocked =
+        new PreTradeCheck(
+            3L,
+            7,
+            user,
+            "BTCUSD",
+            "LONG",
+            47,
+            false,
+            DisciplineState.ACTIVE,
+            List.of(
+                new Veto(VetoCode.ALREADY_IN_TRADE, "Already in a BTCUSD trade."),
+                new Veto(VetoCode.LOW_SCORE, "Score 47 is below your minimum of 50.")),
+            BigDecimal.ZERO,
+            OPEN,
+            TradingMode.EXCHANGE);
+    when(repository.findRecentReads(null, null, TimeRange.ANY, 100))
+        .thenReturn(List.of(signal(), noSetup()));
+    when(repository.findById(7)).thenReturn(Optional.of(signal()));
+    when(checks.byDecisions(user, List.of(7L))).thenReturn(Map.of(7L, blocked));
+
+    mvc.perform(get("/api/v1/insights/decisions").principal(user::toString))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].check.allowed").value(false))
+        .andExpect(jsonPath("$[0].check.mode").value("EXCHANGE"))
+        .andExpect(jsonPath("$[0].check.vetoes[0]").value("ALREADY_IN_TRADE"))
+        .andExpect(jsonPath("$[0].check.vetoes[1]").value("LOW_SCORE"))
+        .andExpect(jsonPath("$[1].check").doesNotExist());
+    mvc.perform(get("/api/v1/insights/decisions/7").principal(user::toString))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.summary.check.vetoes[1]").value("LOW_SCORE"));
   }
 
   /** Trade 45 of decision 7: in at 96,010 and out at 96,420.5 on a trailing stop. */

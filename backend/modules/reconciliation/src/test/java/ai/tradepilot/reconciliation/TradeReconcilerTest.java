@@ -120,6 +120,62 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void confirmedCancellationPreservesFillsWhenTheLookupEndpointIsDown() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    clock.set(CREATED.plus(Duration.ofHours(2)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(entry(OrderState.OPEN, 30)));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 25, null)));
+    when(exchange.cancelOrder("BTCUSD", 777L)).thenReturn(entry(OrderState.CANCELLED, 25));
+    when(exchange.findOrder("tp-1")).thenThrow(new IllegalStateException("offline"));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.OPEN);
+    assertThat(trades.only().filledContracts()).isEqualTo(25);
+    verify(exchange, never()).findOrder(any());
+  }
+
+  @Test
+  void aCancelReplyWithoutAFillPriceIsNotTakenAsAFill() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    clock.set(CREATED.plus(Duration.ofHours(2)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(entry(OrderState.OPEN, 50)));
+    when(exchange.cancelOrder("BTCUSD", 777L))
+        .thenReturn(
+            ExchangeOrder.basic(
+                777,
+                "tp-1",
+                "BTCUSD",
+                OrderSide.BUY,
+                OrderType.LIMIT,
+                50,
+                0,
+                null,
+                OrderState.CANCELLED,
+                CREATED));
+    when(exchange.findOrder("tp-1")).thenReturn(Optional.of(entry(OrderState.CANCELLED, 50)));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.EXPIRED);
+  }
+
+  @Test
+  void staleCancelReplyCannotEraseAKnownPartialFill() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    clock.set(CREATED.plus(Duration.ofHours(2)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(entry(OrderState.OPEN, 30)));
+    when(exchange.cancelOrder("BTCUSD", 777L)).thenReturn(entry(OrderState.CANCELLED, 50));
+    when(exchange.findOrder("tp-1")).thenReturn(Optional.of(entry(OrderState.CANCELLED, 30)));
+
+    reconciler.reconcile();
+
+    verify(exchange).findOrder("tp-1");
+    assertThat(trades.only().filledContracts()).isEqualTo(20);
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.OPEN);
+  }
+
+  @Test
   void anUnfilledEntryIsCancelledAfterOneCandle() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
     clock.set(CREATED.plus(Duration.ofHours(2)));
@@ -176,6 +232,32 @@ class TradeReconcilerTest {
     ManagedTrade t = trades.only();
     assertThat(t.status()).isEqualTo(TradeStatus.OPEN);
     assertThat(t.filledContracts()).isEqualTo(20);
+  }
+
+  @Test
+  void staleLookupAfterAnOutageCannotWriteOffAnExistingPartialFill() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 20, null)));
+    when(exchange.getOpenOrders())
+        .thenReturn(List.of(entry(OrderState.OPEN, 30), stopLoss()))
+        .thenReturn(List.of(stopLoss()));
+    when(exchange.findOrder("tp-1"))
+        .thenThrow(new IllegalStateException("offline"))
+        .thenReturn(Optional.of(entry(OrderState.CANCELLED, 50)))
+        .thenReturn(Optional.of(entry(OrderState.CANCELLED, 30)));
+
+    reconciler.reconcile();
+    reconciler.reconcile();
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(trades.only().filledContracts()).isEqualTo(20);
+    assertThat(status.problem(USER)).isPresent();
+
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.OPEN);
+    assertThat(trades.only().filledContracts()).isEqualTo(20);
+    assertThat(status.problem(USER)).isEmpty();
   }
 
   @Test
@@ -472,6 +554,69 @@ class TradeReconcilerTest {
 
     assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
     assertThat(trades.only().exchangeOrderId()).isEqualTo(777L);
+  }
+
+  @Test
+  void visiblePartialEntrySurvivesAnEmptyLookupAfterGiveUpTime() {
+    save(trade(TradeStatus.UNCONFIRMED));
+    clock.set(CREATED.plus(Duration.ofMinutes(3)));
+    when(exchange.findOrder("tp-1")).thenReturn(Optional.empty());
+    when(exchange.getOpenOrders()).thenReturn(List.of(entry(OrderState.OPEN, 30)));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 20, null)));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(trades.only().exchangeOrderId()).isEqualTo(777L);
+    assertThat(trades.only().filledContracts()).isEqualTo(20);
+    assertThat(status.problem(USER))
+        .hasValueSatisfying(p -> assertThat(p).contains("no stop-loss"));
+  }
+
+  @Test
+  void aLookupWithoutTheSymbolStillConfirmsTheEntry() {
+    save(trade(TradeStatus.UNCONFIRMED));
+    when(exchange.findOrder("tp-1"))
+        .thenReturn(
+            Optional.of(
+                ExchangeOrder.basic(
+                    777,
+                    null,
+                    null,
+                    OrderSide.BUY,
+                    OrderType.LIMIT,
+                    50,
+                    50,
+                    null,
+                    OrderState.OPEN,
+                    CREATED)));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+  }
+
+  @Test
+  void anUnconfirmedEntryCannotAdoptAConflictingBookOrder() {
+    save(trade(TradeStatus.UNCONFIRMED));
+    ExchangeOrder other =
+        ExchangeOrder.basic(
+            777,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.LIMIT,
+            50,
+            50,
+            null,
+            OrderState.OPEN,
+            CREATED);
+    when(exchange.getOpenOrders()).thenReturn(List.of(other));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.UNCONFIRMED);
+    assertThat(status.problem(USER)).isPresent();
   }
 
   @Test

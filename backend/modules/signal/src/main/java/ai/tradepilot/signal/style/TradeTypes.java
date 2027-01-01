@@ -111,7 +111,7 @@ public class TradeTypes {
       return List.of(own);
     }
     List<Limits> offered = new ArrayList<>();
-    for (TradingStyle style : settings.allowed()) {
+    for (TradingStyle style : settings.allowedOn(symbol)) {
       limitsOf(symbol, style, at, readFrame, readAtr).ifPresent(offered::add);
     }
     return offered.isEmpty() ? List.of(own) : List.copyOf(offered);
@@ -119,7 +119,8 @@ public class TradeTypes {
 
   /**
    * The limits for the type the AI chose. No type given, a type not allowed, or one that cannot be
-   * measured now falls back to the instrument's own style, so the plan is checked as before.
+   * measured now falls back to the instrument's own style, or to the smallest type its market takes
+   * (ADR-0193).
    *
    * @param symbol instrument
    * @param chosen the AI's type, or {@code null}
@@ -131,7 +132,7 @@ public class TradeTypes {
   public Limits forChoice(
       String symbol, TradingStyle chosen, Instant at, Timeframe readFrame, double readAtr) {
     if (settings.enabled() && chosen != null) {
-      if (settings.allowed().contains(chosen)) {
+      if (settings.allowedOn(symbol).contains(chosen)) {
         Optional<Limits> limits = limitsOf(symbol, chosen, at, readFrame, readAtr);
         if (limits.isPresent()) {
           return limits.get();
@@ -151,9 +152,23 @@ public class TradeTypes {
     return own(symbol, at, readFrame, readAtr);
   }
 
-  /** The instrument's own style, measured on its own candles when it can be, else on the read's. */
+  /**
+   * Why a code setup may not be traded with code's own stop and targets: they follow the
+   * instrument's style, and this market does not take that type (ADR-0193).
+   *
+   * @param symbol instrument
+   * @return the reason, or empty when code's plan may be traded
+   */
+  public Optional<String> codePlanClosed(String symbol) {
+    return settings.closedReason(symbol, styles.styleOf(symbol));
+  }
+
+  /**
+   * The instrument's own style, or the smallest type its market takes, measured on its own candles
+   * when it can be, else on the read's.
+   */
   private Limits own(String symbol, Instant at, Timeframe readFrame, double readAtr) {
-    TradingStyle style = styles.styleOf(symbol);
+    TradingStyle style = settings.inPlaceOf(symbol, styles.styleOf(symbol));
     return limitsOf(symbol, style, at, readFrame, readAtr)
         .orElseGet(() -> new Limits(style, styles.settings().profile(style), readFrame, readAtr));
   }

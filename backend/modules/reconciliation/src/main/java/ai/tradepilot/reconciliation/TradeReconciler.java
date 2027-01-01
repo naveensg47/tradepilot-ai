@@ -1,6 +1,7 @@
 package ai.tradepilot.reconciliation;
 
 import ai.tradepilot.common.domain.ExchangeOrder;
+import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.StopKind;
 import ai.tradepilot.common.exchange.ExchangeGateway;
@@ -208,7 +209,7 @@ public class TradeReconciler implements ExchangeRecheck {
     switch (trade.status()) {
       case PLACING, UNCONFIRMED -> {
         if (age.compareTo(properties.confirmAfter()) >= 0) {
-          confirm(trade, age);
+          confirm(trade, age, openOrders);
         }
       }
       case WAITING_FOR_ENTRY -> followEntry(trade, openOrders);
@@ -225,9 +226,23 @@ public class TradeReconciler implements ExchangeRecheck {
   }
 
   /** Looks up an order whose placement answer was lost. */
-  private void confirm(ManagedTrade trade, Duration age) {
-    Optional<ExchangeOrder> order = exchange.findOrder(trade.clientOrderId());
+  private void confirm(ManagedTrade trade, Duration age, List<ExchangeOrder> openOrders) {
+    // A visible entry proves placement even while the client-id endpoint is unavailable.
+    Optional<ExchangeOrder> order =
+        openOrders.stream()
+            .filter(o -> trade.clientOrderId().equals(o.clientOrderId()))
+            .findFirst()
+            .or(() -> exchange.findOrder(trade.clientOrderId()));
     if (order.isPresent()) {
+      ExchangeOrder found = order.get();
+      // A name Delta leaves out is no conflict; only a different one is.
+      if ((found.clientOrderId() != null && !trade.clientOrderId().equals(found.clientOrderId()))
+          || (found.symbol() != null && !trade.symbol().equals(found.symbol()))
+          || found.side() != trade.direction().entrySide()
+          || found.reduceOnly()
+          || found.size() != trade.contracts()) {
+        throw new IllegalStateException("Recovered order does not match the pending entry");
+      }
       log.info("Trade {}: found order {} on Delta", trade.id(), order.get().exchangeOrderId());
       applyEntry(
           trade.withExchangeOrderId(order.get().exchangeOrderId(), clock.instant()),
@@ -263,13 +278,40 @@ public class TradeReconciler implements ExchangeRecheck {
         return;
       }
       log.info("Trade {}: entry not filled by {}; cancelling", trade.id(), trade.entryExpiresAt());
-      exchange.cancelOrder(trade.symbol(), trade.exchangeOrderId());
+      ExchangeOrder cancelled = exchange.cancelOrder(trade.symbol(), trade.exchangeOrderId());
+      // Fills can arrive during cancellation. A matching terminal reply already establishes
+      // the final size, even if the next client-id lookup would fail.
+      long seen = Math.max(trade.filledContracts(), onBook.get().filledSize());
+      if (cancelled != null
+          && cancelled.exchangeOrderId() == trade.exchangeOrderId()
+          && trade.symbol().equals(cancelled.symbol())
+          && trade.direction().entrySide() == cancelled.side()
+          && !cancelled.reduceOnly()
+          && cancelled.size() == trade.contracts()
+          && cancelled.unfilledSize() >= 0
+          && cancelled.filledSize() >= seen
+          // Without a fill price the reply is incomplete: a left-out unfilled size reads as zero,
+          // which would look like a full fill.
+          && (cancelled.filledSize() == 0 || cancelled.averageFillPrice() != null)
+          && (cancelled.state() == OrderState.CANCELLED
+              || (cancelled.state() == OrderState.FILLED && cancelled.unfilledSize() == 0))) {
+        applyEntry(trade, cancelled, true);
+        return;
+      }
       expired = true;
     }
     Optional<ExchangeOrder> order = exchange.findOrder(trade.clientOrderId());
     if (order.isEmpty()) {
       log.warn("Trade {}: entry order {} not found on Delta", trade.id(), trade.clientOrderId());
       return;
+    }
+    // Cumulative fills cannot decrease. Include fills first observed during this same pass.
+    long knownFilled =
+        Math.max(trade.filledContracts(), onBook.map(ExchangeOrder::filledSize).orElse(0L));
+    if (order.get().filledSize() < knownFilled) {
+      // Keep the entry live and block new entries through the existing incomplete-pass guard.
+      throw new IllegalStateException(
+          "Delta entry lookup reported fewer fills than already observed");
     }
     applyEntry(trade, order.get(), expired);
   }
@@ -322,12 +364,15 @@ public class TradeReconciler implements ExchangeRecheck {
     switch (order.state()) {
       case OPEN, PENDING -> {
         if (trade.status() != TradeStatus.WAITING_FOR_ENTRY) {
-          trades.updateWithEvent(
+          trade =
               trade.withStatus(
-                  TradeStatus.WAITING_FOR_ENTRY, "Waiting for the price to reach the entry.", now),
+                  TradeStatus.WAITING_FOR_ENTRY, "Waiting for the price to reach the entry.", now);
+          trades.updateWithEvent(
+              trade,
               TradeEventType.ACCEPTED,
               "Delta order %d is on the book".formatted(order.exchangeOrderId()),
               now);
+          notePartialFill(trade, order, now);
         }
       }
       case FILLED -> open(trade, order, now, "Entry filled");

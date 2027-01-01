@@ -2,6 +2,7 @@ package ai.tradepilot.api.insights;
 
 import ai.tradepilot.api.market.TimeRanges;
 import ai.tradepilot.common.exchange.ExchangeVenue;
+import ai.tradepilot.execution.precheck.PreTradeCheckRepository;
 import ai.tradepilot.execution.trade.ManagedTrade;
 import ai.tradepilot.execution.trade.TradeRepository;
 import ai.tradepilot.signal.basis.StrategyBasis;
@@ -40,22 +41,26 @@ public class InsightsController {
   private final SignalTrackingRepository tracking;
   private final StrategyBasisReader strategies;
   private final TradeRepository trades;
+  private final PreTradeCheckRepository checks;
 
   /**
    * @param decisions decision store
    * @param tracking tracker steps of each signal
    * @param strategies the strategy each signal is based on (ADR-0129)
    * @param trades the orders placed from signals
+   * @param checks what the safety checks said about each signal
    */
   public InsightsController(
       DecisionRepository decisions,
       SignalTrackingRepository tracking,
       StrategyBasisReader strategies,
-      TradeRepository trades) {
+      TradeRepository trades,
+      PreTradeCheckRepository checks) {
     this.decisions = decisions;
     this.tracking = tracking;
     this.strategies = strategies;
     this.trades = trades;
+    this.checks = checks;
   }
 
   /**
@@ -99,8 +104,10 @@ public class InsightsController {
     List<Long> signals = found.stream().filter(d -> d.signal() != null).map(Decision::id).toList();
     Map<Long, StrategyBasis> bases = strategies.byDecision(signals);
     Map<Long, DecisionTradeView> own = ownTrades(principal, signals);
+    Map<Long, DecisionCheckView> checked = ownChecks(principal, signals);
     return found.stream()
-        .map(d -> DecisionSummaryView.from(d, bases.get(d.id()), own.get(d.id())))
+        .map(d ->
+            DecisionSummaryView.from(d, bases.get(d.id()), own.get(d.id()), checked.get(d.id())))
         .toList();
   }
 
@@ -121,6 +128,7 @@ public class InsightsController {
                 d,
                 d.signal() == null ? null : strategies.byDecision(List.of(id)).get(id),
                 d.signal() == null ? null : ownTrades(principal, List.of(id)).get(id),
+                d.signal() == null ? null : ownChecks(principal, List.of(id)).get(id),
                 d.signal() == null ? List.of() : tracking.findEvents(id),
                 decisions.findNews(id).orElse(null)))
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No decision " + id));
@@ -139,6 +147,18 @@ public class InsightsController {
         out.put(
             decision,
             DecisionTradeView.from(t, venues.getOrDefault(t.id(), ExchangeVenue.TESTNET))));
+    return out;
+  }
+
+  /** What the safety checks said about these signals for the signed-in account, by decision id. */
+  private Map<Long, DecisionCheckView> ownChecks(Principal principal, List<Long> signals) {
+    if (signals.isEmpty()) {
+      return Map.of();
+    }
+    Map<Long, DecisionCheckView> out = new HashMap<>();
+    checks
+        .byDecisions(userOf(principal), signals)
+        .forEach((decision, c) -> out.put(decision, DecisionCheckView.from(c)));
     return out;
   }
 

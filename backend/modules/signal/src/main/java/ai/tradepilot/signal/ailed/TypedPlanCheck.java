@@ -11,6 +11,7 @@ import ai.tradepilot.signal.style.TradeTypes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -96,7 +97,8 @@ public class TypedPlanCheck {
   /**
    * Finishes a code candidate the AI agreed with but gave no plan of its own for (ADR-0118): it
    * follows the instrument's style, so it gets that type's chart and the same top-down scalp check
-   * as the AI's own plans.
+   * as the AI's own plans. On a market that does not take that type, code's plan is not traded: its
+   * stop and targets are still a scalp's, whatever it is called (ADR-0193).
    *
    * @param evaluation the candidate after its code rules
    * @param symbol instrument
@@ -107,6 +109,13 @@ public class TypedPlanCheck {
    */
   public Evaluation finishCodePlan(
       Evaluation evaluation, String symbol, Instant at, Timeframe readFrame, double readAtr) {
+    if (evaluation instanceof Evaluation.Accepted) {
+      Optional<String> closed = types.codePlanClosed(symbol);
+      if (closed.isPresent()) {
+        log.info("{} code plan not traded: {}", symbol, closed.get());
+        return new Evaluation.Rejected(SkipReason.LOW_REWARD_TO_RISK, closed.get());
+      }
+    }
     return typed(evaluation, symbol, types.forChoice(symbol, null, at, readFrame, readAtr), at);
   }
 
