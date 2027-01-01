@@ -24,14 +24,22 @@ export function IndexTradesPage({ type }: { type?: TradeType }) {
   const trades = useIndexTrades(type ? { type } : {})
   const summary = useIndexSummary()
   const [shown, setShown] = useState(PAGE)
-  const rule = summary.data?.types.find((t) => t.type === type)
+  const rules = summary.data?.types.filter((t) => t.type === type) ?? []
   const live = trades.data?.filter((t) => t.state !== 'CLOSED') ?? []
   const ended = trades.data?.filter((t) => t.state === 'CLOSED') ?? []
   return (
     <div className="max-w-5xl space-y-5">
       <WorkspaceTitle area="Zerodha" title="Paper trades" />
       <PageTabs label="Trade type" tabs={ZERODHA_TRADE_TABS} />
-      {rule && <Rule rule={rule} />}
+      {type && (
+        <p className="text-sm text-slate-400">
+          You aim for {DAILY_AIM[type]} a day. A rule trades only when its condition is met, so
+          there can be fewer.
+        </p>
+      )}
+      {rules.map((rule) => (
+        <Rule key={rule.strategy} rule={rule} />
+      ))}
       {type === 'SWING' && <DailyWaits />}
       {trades.isPending && <p className="text-slate-400">Loading…</p>}
       {trades.isError && !trades.data && <LoadError what="the trades" />}
@@ -74,13 +82,10 @@ export function IndexTradesPage({ type }: { type?: TradeType }) {
   )
 }
 
-/** The rule of one trade type: what it does, what it made, and what the test on past prices said. */
+/** One rule of a trade type: its name, what it made, and what the test on past prices said. */
 function Rule({ rule: r }: { rule: IndexTypeSummary }) {
   return (
-    <section
-      aria-label={`${TRADE_TYPE_LABELS[r.type]} rule`}
-      className="surface space-y-3 p-5 text-sm"
-    >
+    <section aria-label={`Rule: ${r.strategy ?? 'none'}`} className="surface space-y-3 p-5 text-sm">
       <h2 className="text-lg font-semibold">
         {r.on && r.strategy
           ? r.strategy
@@ -94,7 +99,7 @@ function Rule({ rule: r }: { rule: IndexTypeSummary }) {
           label="Today"
           value={signedRupees(r.today.netRupees)}
           tone={moneyTone(r.today.netRupees)}
-          note={`${r.today.trades} ended, you aim for ${DAILY_AIM[r.type]}`}
+          note={`${r.today.trades} ended, ${r.open} running`}
         />
         <Number
           label="Since the start"

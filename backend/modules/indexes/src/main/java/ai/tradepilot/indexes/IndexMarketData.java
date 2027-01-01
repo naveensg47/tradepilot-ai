@@ -154,7 +154,11 @@ public class IndexMarketData {
                 .filter(c -> dayOf(c).isBefore(day))
                 .toList();
     Candle previous = before.isEmpty() ? null : before.getLast();
-    Double last = today.isEmpty() ? null : today.getLast().close();
+    Candle official = day == null ? null : official(market, day, now);
+    Double last =
+        official != null
+            ? (Double) official.close()
+            : today.isEmpty() ? null : today.getLast().close();
     return new MarketState(
         market,
         open,
@@ -162,8 +166,8 @@ public class IndexMarketData {
         last,
         today.isEmpty() ? null : today.getLast().start(),
         today.isEmpty() ? null : today.getFirst().open(),
-        high(today),
-        low(today),
+        official != null ? (Double) official.high() : high(today),
+        official != null ? (Double) official.low() : low(today),
         high(opening),
         low(opening),
         previous == null ? null : previous.high(),
@@ -187,7 +191,8 @@ public class IndexMarketData {
       return Optional.empty();
     }
     Candle newest = minutes.getLast();
-    double spot = newest.close();
+    Candle official = official(market, dayOf(newest), clock.instant());
+    double spot = official == null ? newest.close() : official.close();
     double vixNow = vix.getLast().close();
     double volatility = vixNow / 100 * options.vixShare();
     IndexOptionSettings.Contract contract = options.contract(market.key());
@@ -218,6 +223,20 @@ public class IndexMarketData {
             })
             .toList();
     return Optional.of(new OptionChain(market, spot, newest.start(), expiry, vixNow, strikes));
+  }
+
+  /**
+   * The day's candle once trading is over, or null. The exchange's closing price is an average of
+   * the last half hour, so it differs from the last minute's price.
+   */
+  private Candle official(IndexSettings.Market market, LocalDate day, Instant now) {
+    if (!tradingDays.isOver(day, now)) {
+      return null;
+    }
+    return candles(market, CandleInterval.D1).stream()
+        .filter(c -> dayOf(c).equals(day))
+        .findFirst()
+        .orElse(null);
   }
 
   /** The India date of a candle. */

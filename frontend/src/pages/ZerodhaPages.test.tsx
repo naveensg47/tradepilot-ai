@@ -27,6 +27,7 @@ const SUMMARY: IndexSummary = {
       strategy: 'Breakout scalp',
       pastTest: 'Lost 1% per trade.',
       on: true,
+      open: 1,
       today: { trades: 3, won: 1, netRupees: -450, chargesRupees: 180 },
       total: { trades: 40, won: 16, netRupees: -2100, chargesRupees: 2400 },
     },
@@ -35,6 +36,7 @@ const SUMMARY: IndexSummary = {
       strategy: null,
       pastTest: 'Nothing worked.',
       on: false,
+      open: 0,
       today: NONE,
       total: NONE,
     },
@@ -43,6 +45,7 @@ const SUMMARY: IndexSummary = {
       strategy: 'Daily breakout',
       pastTest: 'Made a little.',
       on: true,
+      open: 1,
       today: NONE,
       total: NONE,
     },
@@ -170,7 +173,7 @@ describe('Zerodha Options', () => {
 describe('Zerodha Trades', () => {
   it('shows the rule, its test on past prices and the trades of the type', async () => {
     show(<IndexTradesPage type="SCALP" />)
-    const rule = await screen.findByRole('region', { name: 'Scalp rule' })
+    const rule = await screen.findByRole('region', { name: 'Rule: Breakout scalp' })
     expect(rule).toHaveTextContent('Lost 1% per trade.')
     expect(rule).toHaveTextContent('40%')
     expect(api.fetchIndexTrades).toHaveBeenCalledWith({ type: 'SCALP' })
@@ -190,14 +193,31 @@ describe('Zerodha Results', () => {
     vi.spyOn(api, 'fetchIndexTrades').mockResolvedValue([
       indexTrade(),
       ended({ id: 'P2', netRupees: -700 }),
-      ended({ id: 'P3', netRupees: 1000, market: 'SENSEX', type: 'SWING', exitReason: 'TARGET' }),
+      ended({
+        id: 'P3',
+        netRupees: 1000,
+        market: 'SENSEX',
+        type: 'SWING',
+        strategy: 'Daily breakout',
+        exitReason: 'TARGET',
+      }),
     ])
     show(<IndexResultsPage />)
     expect(await screen.findByText(/Only 2 trades so far/)).toBeInTheDocument()
     expect(screen.getAllByText('+₹300').length).toBeGreaterThan(0)
-    const types = within(screen.getByRole('region', { name: 'By trade type' }))
-    expect(types.getByRole('row', { name: /^Scalp/ })).toHaveTextContent('−₹700')
-    expect(types.getByRole('row', { name: /^Intraday/ })).toHaveTextContent('–')
+    const types = within(screen.getByRole('region', { name: 'By rule' }))
+    expect(await types.findByRole('row', { name: /^Scalp/ })).toHaveTextContent('−₹700')
+    expect(types.getByRole('row', { name: /^Swing: Daily breakout/ })).toHaveTextContent('+₹1,000')
+  })
+
+  it('counts a trade by the day it ended, not the day it began', async () => {
+    const old = new Date(Date.now() - 40 * 86_400_000).toISOString()
+    vi.spyOn(api, 'fetchIndexTrades').mockResolvedValue([
+      ended({ id: 'F1', openedAt: old, netRupees: 800 }),
+      ended({ id: 'F2', openedAt: old, closedAt: old, netRupees: 5000 }),
+    ])
+    show(<IndexResultsPage />)
+    expect(await screen.findByText(/Only 1 trade so far/)).toBeInTheDocument()
   })
 
   it('says when nothing has ended', async () => {

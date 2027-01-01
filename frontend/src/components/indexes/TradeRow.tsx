@@ -95,6 +95,7 @@ function DirectionBadge({ up }: { up: boolean }) {
 
 /** The plan, the reason and the money of one trade. */
 export function Plan({ trade: t }: { trade: IndexTrade }) {
+  const futures = t.legs.every((leg) => leg.kind === 'FUT')
   return (
     <div className="space-y-3 px-2 pt-1 pb-4 text-sm">
       <p className="text-slate-300">
@@ -106,7 +107,7 @@ export function Plan({ trade: t }: { trade: IndexTrade }) {
         <Fact label="Stop-loss" value={indexPrice(t.stopIndex)} />
         <Fact label="Target" value={indexPrice(t.targetIndex)} />
         <Fact
-          label="Most it can lose"
+          label={futures ? 'Loss at the stop' : 'Most it can lose'}
           value={t.maxLossRupees == null ? 'No fixed limit' : rupees(t.maxLossRupees)}
         />
         <Fact label="Before charges" value={signedRupees(t.grossRupees)} />
@@ -123,7 +124,9 @@ export function Plan({ trade: t }: { trade: IndexTrade }) {
       </ul>
       {t.estimated && (
         <p className="text-xs text-amber-200">
-          Option prices are worked out, not real quotes, until Kite is connected.
+          {futures
+            ? 'Prices are those of the index, and charges are estimated, until Kite is connected.'
+            : 'Option prices are worked out, not real quotes, until Kite is connected.'}
         </p>
       )}
     </div>

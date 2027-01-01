@@ -10,7 +10,7 @@ import {
   fetchOptionChain,
 } from '../api/indexesApi'
 import type { IndexInterval } from '../api/indexesTypes'
-import { INDEX_MARKETS } from '../lib/indexes'
+import { INDEX_MARKETS, indiaDay } from '../lib/indexes'
 
 /**
  * The Zerodha pages' data (ADR-0199). One hook per answer, so two pages that show the same thing
@@ -60,7 +60,20 @@ export function useOptionChain(market: string) {
   })
 }
 
-/** Paper trades, newest first. */
+/** Days of trades that Home, Charts and the account choice ask for; no trade runs longer. */
+const RECENT_DAYS = 45
+
+/** The day that is this many days before today, in India. */
+export function daysAgo(days: number): string {
+  return indiaDay(Date.now() - days * 86_400_000)
+}
+
+/** Running paper trades and those of the last weeks, newest first. */
+export function useRecentIndexTrades() {
+  return useIndexTrades({ from: daysAgo(RECENT_DAYS) })
+}
+
+/** Paper trades, newest first. The days are those on which a trade was opened. */
 export function useIndexTrades(filter: { type?: TradeType; from?: string; to?: string } = {}) {
   return useQuery({
     queryKey: ['indexes', 'trades', filter],

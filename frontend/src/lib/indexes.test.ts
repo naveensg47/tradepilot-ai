@@ -9,6 +9,7 @@ import {
   minutesLate,
   nearestStrike,
   oneBet,
+  openNow,
   optionCost,
   rupees,
   signedPct,
@@ -114,6 +115,12 @@ describe('trades', () => {
     expect(oneBet([nifty, { ...sensex, side: 'SELL' }])).toBe(false)
     expect(oneBet([nifty, nifty])).toBe(false)
     expect(oneBet([nifty, { ...sensex, state: 'CLOSED' }])).toBe(false)
+  })
+
+  it('counts running trades without a price instead of taking them as zero', () => {
+    const future = indexTrade({ netRupees: null })
+    expect(openNow([indexTrade({ netRupees: 300 }), future])).toEqual({ rupees: 300, unpriced: 1 })
+    expect(openNow([future])).toEqual({ rupees: null, unpriced: 1 })
   })
 
   it('names a leg in plain words', () => {

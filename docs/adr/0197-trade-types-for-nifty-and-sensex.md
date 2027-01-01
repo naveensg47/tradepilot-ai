@@ -1,6 +1,6 @@
 # ADR-0197: Swing, intraday and scalp for Nifty and Sensex
 
-**Status:** Accepted (2027-01-01; asked for by Naveen).
+**Status:** Accepted (2027-01-01; asked for by Naveen). Decisions 2 and 3 replaced by ADR-0198 the same day.
 
 ## Context
 Naveen wants the three trade types of the Delta account for Nifty 50 and Sensex too, with swing meaning

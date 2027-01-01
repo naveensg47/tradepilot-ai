@@ -3,11 +3,10 @@ import type { IndexTrade } from '../api/indexesTypes'
 import { LoadError } from '../components/indexes/Notice'
 import { ResultCurve } from '../components/ResultCurve'
 import { WorkspaceTitle } from '../components/Workspace'
-import { useIndexSummary, useIndexTrades } from '../hooks/useIndexes'
-import { useNow } from '../hooks/useNow'
+import { daysAgo, useIndexSummary, useIndexTrades } from '../hooks/useIndexes'
 import { INDEX_MARKETS, indiaDay, rupees, signedRupees, tally, tradingDay } from '../lib/indexes'
 import { moneyTone } from '../lib/money'
-import { TRADE_TYPE_LABELS, TRADE_TYPES } from '../lib/tradeTypes'
+import { TRADE_TYPE_LABELS } from '../lib/tradeTypes'
 
 /** Periods to choose from; days back from today, or everything. */
 const PERIODS = [
@@ -18,17 +17,18 @@ const PERIODS = [
 
 /** Fewer ended trades than this say little about a rule. */
 const ENOUGH = 30
-const DAY_MS = 86_400_000
+/** No trade runs longer than this. */
+const LONGEST_DAYS = 45
 
 /**
  * Results of the Zerodha account (/zerodha/results, ADR-0196, ADR-0199): every ended paper trade in
- * rupees after charges, in total, per trade type, per index and per day.
+ * rupees after charges, in total, per rule, per index and per day.
  */
 export function IndexResultsPage() {
   const [days, setDays] = useState<number | null>(30)
-  const today = indiaDay(useNow(60_000))
-  const from = days == null ? undefined : indiaDay(Date.parse(today) - (days - 1) * DAY_MS)
-  const trades = useIndexTrades(from ? { from } : {})
+  // Trades are asked for by the day they opened, and one that ended in the period may be older.
+  const trades = useIndexTrades(days == null ? {} : { from: daysAgo(days + LONGEST_DAYS) })
+  const since = days == null ? '' : daysAgo(days - 1)
   return (
     <div className="max-w-5xl space-y-5">
       <WorkspaceTitle area="Zerodha" title="Paper results">
@@ -47,16 +47,17 @@ export function IndexResultsPage() {
       </WorkspaceTitle>
       {trades.isPending && <p className="text-slate-400">Loading…</p>}
       {trades.isError && !trades.data && <LoadError what="the results" />}
-      {trades.data && <Results trades={trades.data} />}
+      {trades.data && <Results trades={trades.data} since={since} />}
     </div>
   )
 }
 
-/** Everything for one period. */
-function Results({ trades }: { trades: IndexTrade[] }) {
+/** Everything for the trades that ended on or after a day. */
+function Results({ trades, since }: { trades: IndexTrade[]; since: string }) {
   const summary = useIndexSummary()
   const ended = trades
     .filter((t) => t.state === 'CLOSED' && t.closedAt && t.netRupees != null)
+    .filter((t) => dayOf(t) >= since)
     .sort((a, b) => Date.parse(a.closedAt ?? '') - Date.parse(b.closedAt ?? ''))
   const all = tally(ended)
   if (all.trades === 0) {
@@ -72,7 +73,6 @@ function Results({ trades }: { trades: IndexTrade[] }) {
     tradeId: i + 1,
     cumulativePnl: ended.slice(0, i + 1).reduce((sum, e) => sum + (e.netRupees ?? 0), 0),
   }))
-  const dayOf = (t: IndexTrade) => indiaDay(Date.parse(t.closedAt ?? ''))
   const daysTraded = [...new Set(ended.map(dayOf))].reverse()
   return (
     <>
@@ -95,12 +95,13 @@ function Results({ trades }: { trades: IndexTrade[] }) {
       {points.length > 1 && (
         <ResultCurve points={points} up={all.netRupees >= 0} format={signedRupees} />
       )}
+      {summary.isError && !summary.data && <LoadError what="the rules" />}
       <Table
-        title="By trade type"
-        rows={TRADE_TYPES.map((type) => ({
-          name: TRADE_TYPE_LABELS[type],
-          trades: ended.filter((t) => t.type === type),
-          note: summary.data?.types.find((t) => t.type === type)?.pastTest,
+        title="By rule"
+        rows={(summary.data?.types ?? []).map((rule) => ({
+          name: `${TRADE_TYPE_LABELS[rule.type]}: ${rule.strategy ?? 'no rule'}`,
+          trades: ended.filter((t) => t.type === rule.type && t.strategy === rule.strategy),
+          note: rule.pastTest,
         }))}
       />
       <Table
@@ -119,6 +120,11 @@ function Results({ trades }: { trades: IndexTrade[] }) {
       />
     </>
   )
+}
+
+/** India's day on which a trade ended. */
+function dayOf(t: IndexTrade): string {
+  return indiaDay(Date.parse(t.closedAt ?? ''))
 }
 
 /** Trades, won, charges and result for each row. */

@@ -250,6 +250,21 @@ export function addTallies(tallies: readonly IndexTally[]): IndexTally {
   )
 }
 
+/**
+ * What the running trades would make if they ended now. Trades without a price are counted, never
+ * taken as zero; the result is null when none has a price.
+ */
+export function openNow(trades: readonly IndexTrade[]): {
+  rupees: number | null
+  unpriced: number
+} {
+  const known = trades.flatMap((t) => (t.netRupees == null ? [] : [t.netRupees]))
+  return {
+    rupees: known.length ? known.reduce((a, b) => a + b, 0) : null,
+    unpriced: trades.length - known.length,
+  }
+}
+
 /** Running trades in both indexes that all go the same way are one bet: the two move together. */
 export function oneBet(trades: readonly IndexTrade[]): boolean {
   const running = trades.filter((t) => t.state === 'OPEN')

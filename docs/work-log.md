@@ -24,7 +24,7 @@ your own PR.
 | Item | Next free |
 | --- | --- |
 | ADR | 0200 (0151, 0156 and 0158 were not used; they stay unused) |
-| Flyway migration | V87 |
+| Flyway migration | V88 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
 the number, never add a second row._
@@ -36,6 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
+- Claude: scalp, intraday and swing paper trades in weekly Nifty and Sensex options, live candles (ADR-0198, V87), open (PR #396)
 - Claude: full Zerodha screens: Home, Charts, Options, Trades and Results (ADR-0199, no migration), open (PR #TBD)
 
 ## Done (newest first)

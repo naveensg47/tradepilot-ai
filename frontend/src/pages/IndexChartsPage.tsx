@@ -5,7 +5,7 @@ import { MarketSwitch } from '../components/indexes/MarketSwitch'
 import { LoadError } from '../components/indexes/Notice'
 import { Plan, TradeRow } from '../components/indexes/TradeRow'
 import { WorkspaceTitle } from '../components/Workspace'
-import { useIndexCandles, useIndexState, useIndexTrades } from '../hooks/useIndexes'
+import { useIndexCandles, useIndexState, useRecentIndexTrades } from '../hooks/useIndexes'
 import { useIndexMarket } from '../hooks/useIndexMarket'
 import { useNow } from '../hooks/useNow'
 import { formatWhen } from '../lib/format'
@@ -50,7 +50,7 @@ export function IndexChartsPage() {
   const [picked, setPicked] = useState<string | null>(null)
   const state = useIndexState(market)
   const candles = useIndexCandles(market, interval)
-  const all = useIndexTrades()
+  const all = useRecentIndexTrades()
   const s = state.data
   const trades = useMemo(
     () => (all.data ?? []).filter((t) => t.market === market),

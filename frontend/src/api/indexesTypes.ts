@@ -162,8 +162,9 @@ export interface IndexTrade {
   exitReason: IndexExitReason | null
   grossRupees: number | null
   chargesRupees: number | null
-  /** After charges; of an open trade, if it ended now. */
+  /** After charges; of an open trade, if it ended now. A running future has none until it ends. */
   netRupees: number | null
+  /** Of a future the loss at its stop, which a jump in price can exceed. */
   maxLossRupees: number | null
   /** True when an option price in it is worked out, not read from Kite. */
   estimated: boolean
@@ -177,7 +178,7 @@ export interface IndexTally {
   chargesRupees: number
 }
 
-/** One trade type: the rule in use and what it has made. */
+/** One rule: its trade type and what it has made. A type can have several rules. */
 export interface IndexTypeSummary {
   type: TradeType
   /** Null when no rule is in use. */
@@ -185,11 +186,13 @@ export interface IndexTypeSummary {
   /** What the test on past prices said, in one plain line. */
   pastTest: string
   on: boolean
+  /** Trades running or waiting. The two tallies count ended ones only. */
+  open: number
   today: IndexTally
   total: IndexTally
 }
 
-/** Results per trade type, and per day for the last 30 days. */
+/** Results per rule, and per day for the last 30 days. */
 export interface IndexSummary {
   types: IndexTypeSummary[]
   days: { day: string; trades: number; won: number; netRupees: number }[]

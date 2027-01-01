@@ -5,10 +5,10 @@ import { LoadError, Notice } from '../components/indexes/Notice'
 import { TradeRow } from '../components/indexes/TradeRow'
 import { TypeCards } from '../components/indexes/TypeCards'
 import { WorkspaceTitle } from '../components/Workspace'
-import { useIndexStates, useIndexSummary, useIndexTrades } from '../hooks/useIndexes'
+import { useIndexStates, useIndexSummary, useRecentIndexTrades } from '../hooks/useIndexes'
 import { useNow } from '../hooks/useNow'
 import { formatWhen } from '../lib/format'
-import { addTallies, oneBet, signedRupees } from '../lib/indexes'
+import { addTallies, oneBet, openNow, signedRupees } from '../lib/indexes'
 import { moneyTone } from '../lib/money'
 
 /** Ended trades shown at the bottom. */
@@ -22,7 +22,7 @@ const RECENT = 6
 export function ZerodhaHomePage() {
   const now = useNow(5_000)
   const states = useIndexStates()
-  const trades = useIndexTrades()
+  const trades = useRecentIndexTrades()
   const summary = useIndexSummary()
   const first = states.find((s) => s.data)?.data
   const live = trades.data?.filter((t) => t.state !== 'CLOSED') ?? []
@@ -30,7 +30,7 @@ export function ZerodhaHomePage() {
   const ended = trades.data?.filter((t) => t.state === 'CLOSED').slice(0, RECENT) ?? []
   const today = summary.data && addTallies(summary.data.types.map((t) => t.today))
   const total = summary.data && addTallies(summary.data.types.map((t) => t.total))
-  const openNow = running.reduce((sum, t) => sum + (t.netRupees ?? 0), 0)
+  const open = openNow(running)
   return (
     <div className="home-grid">
       <WorkspaceTitle area="Zerodha" title="Home">
@@ -54,11 +54,13 @@ export function ZerodhaHomePage() {
         />
         <Metric
           label="Running now"
-          value={trades.data ? (running.length ? signedRupees(openNow) : 'None') : '–'}
-          tone={running.length ? moneyTone(openNow) : ''}
+          value={trades.data ? (running.length ? signedRupees(open.rupees) : 'None') : '–'}
+          tone={running.length ? moneyTone(open.rupees) : ''}
           hint={
             running.length
-              ? `${running.length} trade${running.length === 1 ? '' : 's'}, if ended now`
+              ? `${running.length} trade${running.length === 1 ? '' : 's'}, if ended now${
+                  open.unpriced ? `; ${open.unpriced} without a price` : ''
+                }`
               : undefined
           }
         />
