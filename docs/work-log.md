@@ -37,7 +37,7 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - Claude: Nifty 50 and Sensex suggestions on paper, new module `indexes` (ADR-0195, V86), open (PR #392)
-- Claude: a separate workspace for each broker, chosen after sign-in (ADR-0196, no migration, builds on #392), open
+- Claude: a separate workspace for each broker, chosen after sign-in (ADR-0196, no migration, builds on #392), open (PR #393)
 
 ## Done (newest first)
 
