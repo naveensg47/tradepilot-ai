@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: running tests on Home, dates only (ADR-0194, no migration, frontend only), open
+- Claude: running tests on Home, dates only (ADR-0194, no migration, frontend only), open (PR #365)
 
 ## Done (newest first)
 
