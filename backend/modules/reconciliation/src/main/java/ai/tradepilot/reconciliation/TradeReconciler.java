@@ -271,6 +271,14 @@ public class TradeReconciler implements ExchangeRecheck {
       log.warn("Trade {}: entry order {} not found on Delta", trade.id(), trade.clientOrderId());
       return;
     }
+    // Cumulative fills cannot decrease. Include fills first observed during this same pass.
+    long knownFilled =
+        Math.max(trade.filledContracts(), onBook.map(ExchangeOrder::filledSize).orElse(0L));
+    if (order.get().filledSize() < knownFilled) {
+      // Keep the entry live and block new entries through the existing incomplete-pass guard.
+      throw new IllegalStateException(
+          "Delta entry lookup reported fewer fills than already observed");
+    }
     applyEntry(trade, order.get(), expired);
   }
 

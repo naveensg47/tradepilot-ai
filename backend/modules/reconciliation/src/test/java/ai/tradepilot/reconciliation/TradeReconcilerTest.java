@@ -179,6 +179,32 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void staleLookupAfterAnOutageCannotWriteOffAnExistingPartialFill() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 20, null)));
+    when(exchange.getOpenOrders())
+        .thenReturn(List.of(entry(OrderState.OPEN, 30), stopLoss()))
+        .thenReturn(List.of(stopLoss()));
+    when(exchange.findOrder("tp-1"))
+        .thenThrow(new IllegalStateException("offline"))
+        .thenReturn(Optional.of(entry(OrderState.CANCELLED, 50)))
+        .thenReturn(Optional.of(entry(OrderState.CANCELLED, 30)));
+
+    reconciler.reconcile();
+    reconciler.reconcile();
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(trades.only().filledContracts()).isEqualTo(20);
+    assertThat(status.problem(USER)).isPresent();
+
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.OPEN);
+    assertThat(trades.only().filledContracts()).isEqualTo(20);
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  @Test
   void aStoppedOutTradeClosesWithFeesAndALoss() {
     save(open());
     when(exchange.getOrderHistory(any(), any()))
