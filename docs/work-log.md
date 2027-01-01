@@ -34,7 +34,13 @@ migration fails on existing databases.
 
 ## In progress
 
+- ChatGPT · backend/recover-visible-entry · Recover visible entries after a lost placement reply · no ADR or migration · open (PR #366).
+- ChatGPT · backend/pending-close-recovery · Prevent duplicate closes after an empty lookup · no ADR or migration · open (PR #367).
+- ChatGPT · backend/entry-cancel-recovery · Recover terminal cancel replies during lookup outages · no ADR or migration · open (PR #368).
+- ChatGPT · backend/entry-fill-regression · Preserve known fills during inconsistent exchange reads · no ADR or migration · open (PR #369).
+- ChatGPT · backend/panic-stop-retention · Keep protective orders until the first confirmed flat read · no ADR or migration · open (PR #370).
 - ChatGPT · backend/panic-stop-confirmation · Verify stop coverage in emergency status · no ADR or migration · open (PR #371).
+- ChatGPT · backend/stop-coverage · Pause entries when stop quantity leaves contracts exposed · no ADR or migration · open (PR #372).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
