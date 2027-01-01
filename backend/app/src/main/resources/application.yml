@@ -780,6 +780,29 @@ tradepilot:
   forward:
     enabled: ${TRADEPILOT_FORWARD_ENABLED:true}
     symbols: [XAUTUSD, BTCUSD]
+  # Nifty 50 and Sensex (ADR-0195): trade suggestions followed on paper. No orders and no AI calls;
+  # nothing here touches Bitcoin or gold. The rule's numbers are the ones tested on past prices.
+  indexes:
+    enabled: ${TRADEPILOT_INDEXES_ENABLED:true}
+    # Daily prices from Yahoo Finance's free chart endpoint (no key), as for the macro drivers.
+    url-template: https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=1d&range=1y
+    refresh-cron: "30 */5 * * * *"
+    # Lot sizes change now and then: check the exchange's list when a new contract starts.
+    # Sensex is 25 from the January 2027 contracts.
+    markets:
+      - { key: NIFTY50, name: Nifty 50, feed-symbol: "^NSEI", lot-size: 65 }
+      - { key: SENSEX, name: Sensex, feed-symbol: "^BSESN", lot-size: 25 }
+    lookback-days: 5
+    trend-days: 50
+    range-days: 14
+    stop-ranges: 1
+    target-share: 2
+    # Zerodha's futures charges for one lot, in and out (about 0.06%), plus slippage.
+    cost-pct: 0.08
+    # Estimate: futures cost more than the index and lose that premium until they expire.
+    premium-pct-per-year: 5
+    # Weekday holidays in 2027, NSE circular FAOP78112. Add the next year's list every December.
+    holidays: [2027-01-26, 2027-03-10, 2027-03-22, 2027-03-26, 2027-04-14, 2027-04-15, 2027-04-19, 2027-05-17, 2027-06-16, 2027-10-29]
   # Multi-day breakouts (ADR-0130): a fixed rule on 1 hour candles, without the AI, through the same
   # safety checks and orders as other trades. Testnet only. The numbers are the ones tested on past
   # prices; the switch on the Trades page overrides "enabled" once used.

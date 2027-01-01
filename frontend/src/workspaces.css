@@ -372,7 +372,7 @@
     z-index: 10;
   }
 }
-
+/* Top bar prices (ADR-0123), once they fit next to the broker account (ADR-0196). */
 /* Top bar prices and account (ADR-0123). */
 .market-ticker {
   display: none;
@@ -394,7 +394,7 @@
 .market-ticker b {
   font-weight: 600;
 }
-@media (min-width: 1200px) {
+@media (min-width: 1340px) {
   .market-ticker {
     display: flex;
   }

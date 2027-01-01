@@ -69,6 +69,13 @@ public enum AlertType {
       "When new trades pause because Delta or live prices have a problem, when it clears,"
           + " when a missing stop-loss is put back, and after your Mac slept.",
       true),
+  /** A Nifty 50 or Sensex suggestion was made, started or ended on paper (ADR-0195). */
+  INDEX_SUGGESTION(
+      "indexSuggestion",
+      "Nifty and Sensex suggestions",
+      "When a trade on Nifty 50 or Sensex is suggested, starts, and reaches its target or stop."
+          + " Paper only.",
+      true),
   /**
    * The daily check replaced or stopped an adopted strategy that stopped working (ADR-0067), or a
    * new strategy's trial ended or goes on (ADR-0157).

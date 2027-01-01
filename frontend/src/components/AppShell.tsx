@@ -1,14 +1,10 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/useAuth'
-import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
-import { AREAS, areaOf, BOTTOM_BAR_AREAS } from '../lib/areas'
+import { areaOf, BOTTOM_BAR_AREAS } from '../lib/areas'
+import type { Broker } from '../lib/brokers'
 import { AccountMenu } from './AccountMenu'
-import { AutopilotStatusPill } from './AutopilotStatusPill'
-import { FeedStatusBadge } from './FeedStatusBadge'
-import { KillSwitchButton } from './KillSwitchButton'
-import { MarketTicker } from './MarketTicker'
-import { TradingModeBadge } from './TradingModeBadge'
+import { BrokerSwitcher } from './BrokerSwitcher'
 
 /** Line icon of a menu entry, drawn from its path. */
 function MenuIcon({ path, className }: { path: string; className: string }) {
@@ -29,22 +25,35 @@ function MenuIcon({ path, className }: { path: string; className: string }) {
 }
 
 /**
- * Layout of every signed-in page (ADR-0011): a top bar with the product name, where trades go
- * (practice, testnet or real money, read from the backend: U01), live prices, the live feed
- * status and the account menu (ADR-0123); a left sidebar with the pages; and the page itself.
- * The top bar also shows the autopilot's state and the kill switch (Phase 2b), reachable from
- * every page. The top bar and the page list stay in place while a long page scrolls (ADR-0040).
- * On a phone the four most used areas are in a bar at the bottom, and More opens the rest
- * (ADR-0166).
+ * Layout of every signed-in page (ADR-0011): a top bar with the product name, the broker account
+ * (ADR-0196) and the account menu (ADR-0123); a left sidebar with the account's pages; and the page
+ * itself. What else the top bar shows belongs to the broker and is passed in, so this layout knows
+ * no broker. The top bar and the page list stay in place while a long page scrolls (ADR-0040).
+ * On a phone the most used areas are in a bar at the bottom, and More opens the rest (ADR-0166).
+ *
+ * @param bar the broker's own part of the top bar
+ * @param actions shown before the account menu, for example the kill switch
+ * @param feed the live price feed's state; left out for an account without one
  */
-export function AppShell() {
+export function AppShell({
+  broker,
+  bar,
+  actions,
+  feed,
+}: {
+  broker: Broker
+  bar: ReactNode
+  actions?: ReactNode
+  feed?: ReactNode
+}) {
   const { user, signOut } = useAuth()
-  const { status, connection } = useSharedLivePrices()
-  const area = areaOf(useLocation().pathname)
+  const { areas } = broker
+  const area = areaOf(useLocation().pathname, areas)
   // Below the lg breakpoint the rest of the menu is a sheet above the bottom bar (ADR-0166).
   const [menuOpen, setMenuOpen] = useState(false)
   return (
     <div
+      data-broker={broker.id}
       className="terminal flex min-h-screen flex-col"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && menuOpen) {
@@ -60,23 +69,22 @@ export function AppShell() {
         Skip to workspace
       </a>
       <header className="terminal-bar sticky top-0 z-30 flex items-center gap-2 border-b border-slate-800 sm:gap-3">
-        <NavLink to="/" aria-label="TradePilot AI" className="brand">
+        <NavLink to={broker.home} aria-label="TradePilot AI" className="brand">
           <img src="/favicon.svg" alt="" width="32" height="32" />
           <span>
             TradePilot <b>AI</b>
           </span>
         </NavLink>
-        <TradingModeBadge />
-        <span className="pilot-state hidden sm:inline-flex">
-          <AutopilotStatusPill />
-        </span>
-        <MarketTicker />
+        <BrokerSwitcher current={broker} />
+        {bar}
         <div className="ml-auto flex min-w-0 items-center gap-2 xl:gap-4">
-          <span className="hidden md:inline-flex">
-            <FeedStatusBadge status={status} connection={connection} />
-          </span>
-          <KillSwitchButton />
-          <AccountMenu email={user?.email ?? ''} onSignOut={() => void signOut()} />
+          {feed && <span className="hidden md:inline-flex">{feed}</span>}
+          {actions}
+          <AccountMenu
+            email={user?.email ?? ''}
+            securityPage={`${broker.settings}/security`}
+            onSignOut={() => void signOut()}
+          />
         </div>
       </header>
       <div className="flex flex-1">
@@ -93,7 +101,7 @@ export function AppShell() {
           className={`${menuOpen ? 'fixed inset-x-0 bottom-[var(--bottom-bar)] z-30 block border-t' : 'hidden'} rail shrink-0 border-slate-800 lg:static lg:block lg:border-t-0 lg:border-r`}
         >
           <ul className="nav-list">
-            {AREAS.map((item, i) => (
+            {areas.map((item, i) => (
               // On a small screen the first ones are in the bottom bar already.
               <li key={item.to} className={i < BOTTOM_BAR_AREAS ? 'hidden lg:block' : undefined}>
                 <Link
@@ -109,7 +117,7 @@ export function AppShell() {
             ))}
             <li className="mt-4 space-y-2 border-t border-slate-800 pt-3 xl:hidden">
               <p className="break-all px-3 text-xs text-slate-400">Signed in as {user?.email}</p>
-              <FeedStatusBadge status={status} connection={connection} />
+              {feed}
             </li>
             <li className="pt-2 sm:hidden">
               <button
@@ -129,7 +137,7 @@ export function AppShell() {
         </main>
       </div>
       <nav aria-label="Quick menu" className="bottom-bar lg:hidden">
-        {AREAS.slice(0, BOTTOM_BAR_AREAS).map((item) => (
+        {areas.slice(0, BOTTOM_BAR_AREAS).map((item) => (
           <Link
             key={item.to}
             to={item.to}
@@ -145,7 +153,7 @@ export function AppShell() {
           id="more-toggle"
           aria-expanded={menuOpen}
           aria-controls="main-nav"
-          data-current={area != null && AREAS.indexOf(area) >= BOTTOM_BAR_AREAS}
+          data-current={area != null && areas.indexOf(area) >= BOTTOM_BAR_AREAS}
           onClick={() => setMenuOpen(!menuOpen)}
         >
           <MenuIcon

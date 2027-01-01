@@ -31,4 +31,7 @@ include(
 // Phase 3a: backtests and strategy versions (ADR-0027).
 include("modules:backtest")
 
+// Nifty 50 and Sensex suggestions on paper (ADR-0195).
+include("modules:indexes")
+
 include("app")

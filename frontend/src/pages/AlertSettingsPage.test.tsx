@@ -28,12 +28,12 @@ const settings: AlertSettings = {
 }
 
 /** Renders the page with a fresh query cache. */
-function renderPage() {
+function renderPage(path = '/settings/alerts') {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <AlertSettingsPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -42,6 +42,18 @@ function renderPage() {
 
 describe('AlertSettingsPage', () => {
   afterEach(() => vi.restoreAllMocks())
+
+  it('lists only the alerts of the open broker account', async () => {
+    const index = { ...settings.alerts[0], key: 'indexSuggestion', label: 'Nifty and Sensex' }
+    vi.spyOn(api, 'fetchAlertSettings').mockResolvedValue({
+      ...settings,
+      alerts: [...settings.alerts, index],
+    })
+    renderPage('/zerodha/settings/alerts')
+    expect(await screen.findByRole('switch', { name: 'Nifty and Sensex' })).toBeInTheDocument()
+    expect(screen.getAllByRole('switch')).toHaveLength(1)
+    expect(screen.queryByText('Act from your phone')).not.toBeInTheDocument()
+  })
 
   it('shows a switch per alert and saves a change', async () => {
     vi.spyOn(api, 'fetchAlertSettings').mockResolvedValue(settings)
