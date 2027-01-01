@@ -167,25 +167,22 @@ public class KillSwitch {
    * late) gets exactly one more reduce-only close; after a short pause the final check decides what
    * the summary may call closed or cancelled. Never a loop.
    *
-   * <p>Protection stays while exposure may remain (IR-13): when a position's close was refused, or
-   * positions could not be read at all, its reduce-only orders (the exchange stop and target) are
-   * not cancelled. Reduce-only orders can never open or flip a position, so keeping them is safe;
-   * cancelling them would leave a position that did not close without its stop. A kept order is
-   * cancelled once the first check reads its symbol flat.
+   * <p>Keep reduce-only orders until a fresh position read confirms their market is flat (IR-13). A
+   * close acknowledgement does not prove a fill. Even a previously flat market could have filled an
+   * entry while the kill was reading the book.
    */
   private void flatten(
       Instant now, List<String> closed, List<String> cancelled, List<String> failures) {
-    Exposure exposure = new Exposure();
-    closePositions(now, 1, closed, failures, exposure);
-    List<ExchangeOrder> kept = cancelOrders(cancelled, failures, exposure);
+    closePositions(now, 1, closed, failures);
+    List<ExchangeOrder> kept = cancelOrders(cancelled, failures);
     if (!cancelled.isEmpty()) {
       // An entry order may have filled between the two steps.
-      closePositions(now, 2, closed, failures, exposure);
+      closePositions(now, 2, closed, failures);
     }
     Snapshot first = snapshot();
     if (first.positions() != null && !first.positions().isEmpty()) {
       log.warn("Kill switch: {} position(s) still open, one more close", first.positions().size());
-      closeEach(first.positions(), now, 3, closed, failures, exposure);
+      closeEach(first.positions(), now, 3, closed, failures);
     }
     cancelKeptWhenClosed(kept, first, cancelled, failures);
     try {
@@ -197,39 +194,34 @@ public class KillSwitch {
       failures.add("Final check interrupted. Check the exchange now.");
       return;
     }
-    confirm(snapshot(), closed, cancelled, failures);
+    Snapshot last = snapshot();
+    if (cancelKeptWhenClosed(kept, last, cancelled, failures)) {
+      // The position only read flat after the pause; look again so the summary is about now.
+      last = snapshot();
+    }
+    confirm(last, closed, cancelled, failures);
   }
 
   /**
-   * What the kill knows about exposure while it runs: symbols whose close order was refused, and
-   * whether positions could be read at all. Unknown counts as exposed.
+   * Cancels the reduce-only orders kept for a symbol once a check reads that symbol flat. An
+   * accepted close is not proof of a fill, so a symbol still listed keeps its stop, and the summary
+   * reports it. Each order is tried once, after the first check or after the final one.
+   *
+   * @param kept the orders still kept; those tried here are removed
+   * @return whether any cancel was tried
    */
-  private static final class Exposure {
-    private final Set<String> unclosed = new java.util.HashSet<>();
-    private boolean unreadable;
-
-    /** Whether a symbol may still hold a position the kill could not close. */
-    boolean mayBeOpen(String symbol) {
-      return unreadable || unclosed.contains(symbol);
+  private boolean cancelKeptWhenClosed(
+      List<ExchangeOrder> kept, Snapshot seen, List<String> cancelled, List<String> failures) {
+    if (seen.positions() == null) {
+      return false;
     }
-  }
-
-  /**
-   * Cancels the reduce-only orders kept for a symbol once the first check reads that symbol flat.
-   * An accepted close is not proof of a fill, so a symbol still listed keeps its stop; the final
-   * check then reports either the open position (stop kept) or the leftover order. One attempt
-   * each, never a loop.
-   */
-  private void cancelKeptWhenClosed(
-      List<ExchangeOrder> kept, Snapshot first, List<String> cancelled, List<String> failures) {
-    if (first.positions() == null) {
-      return;
-    }
-    for (ExchangeOrder o : kept) {
-      if (first.positions().stream().noneMatch(p -> p.symbol().equals(o.symbol()))) {
-        cancelOne(o, cancelled, failures);
-      }
-    }
+    List<ExchangeOrder> flat =
+        kept.stream()
+            .filter(o -> seen.positions().stream().noneMatch(p -> p.symbol().equals(o.symbol())))
+            .toList();
+    flat.forEach(o -> cancelOne(o, cancelled, failures));
+    kept.removeAll(flat);
+    return !flat.isEmpty();
   }
 
   /** Open orders and open positions as the exchange reports them; a part is null if unreadable. */
@@ -341,29 +333,20 @@ public class KillSwitch {
   }
 
   /** Closes every open position with a reduce-only market order. */
-  private void closePositions(
-      Instant now, int pass, List<String> closed, List<String> failures, Exposure exposure) {
+  private void closePositions(Instant now, int pass, List<String> closed, List<String> failures) {
     List<Position> positions;
     try {
       positions = exchange.getPositions();
     } catch (RuntimeException e) {
       failures.add("Could not read positions: " + plain(e));
-      if (pass == 1) {
-        exposure.unreadable = true;
-      }
       return;
     }
-    closeEach(positions, now, pass, closed, failures, exposure);
+    closeEach(positions, now, pass, closed, failures);
   }
 
   /** Sends one reduce-only market close per open position. */
   private void closeEach(
-      List<Position> positions,
-      Instant now,
-      int pass,
-      List<String> closed,
-      List<String> failures,
-      Exposure exposure) {
+      List<Position> positions, Instant now, int pass, List<String> closed, List<String> failures) {
     for (Position p : positions) {
       if (!p.isOpen()) {
         continue;
@@ -384,32 +367,28 @@ public class KillSwitch {
         if (closed.stream().noneMatch(c -> c.startsWith(p.symbol() + " "))) {
           closed.add(what);
         }
-        exposure.unclosed.remove(p.symbol());
       } catch (RuntimeException e) {
         failures.add("Could not close " + what + ": " + plain(e));
-        exposure.unclosed.add(p.symbol());
       }
     }
   }
 
   /**
-   * Cancels every open order, except reduce-only orders of a symbol that may still hold a position
-   * the kill could not close (IR-13).
+   * Cancels orders that could add exposure. Defer reduce-only orders until the flat check.
    *
    * @return the reduce-only orders kept for now
    */
-  private List<ExchangeOrder> cancelOrders(
-      List<String> cancelled, List<String> failures, Exposure exposure) {
+  private List<ExchangeOrder> cancelOrders(List<String> cancelled, List<String> failures) {
     List<ExchangeOrder> orders;
     try {
       orders = exchange.getOpenOrders();
     } catch (RuntimeException e) {
       failures.add("Could not read open orders: " + plain(e));
-      return List.of();
+      return new ArrayList<>();
     }
     List<ExchangeOrder> kept = new ArrayList<>();
     for (ExchangeOrder o : orders) {
-      if (o.reduceOnly() && exposure.mayBeOpen(o.symbol())) {
+      if (o.reduceOnly()) {
         log.warn(
             "Kill switch: keeping {} order {} (reduce-only) while its position may be open",
             o.symbol(),

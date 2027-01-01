@@ -139,6 +139,62 @@ class KillSwitchTest extends DisciplineFixture {
   }
 
   @Test
+  void acknowledgedCloseFollowedByAnOutageKeepsTheStop() {
+    Position btc = new Position("BTCUSD", 3, new BigDecimal("96000"));
+    when(exchange.getPositions())
+        .thenReturn(List.of(btc))
+        .thenThrow(new IllegalStateException("offline"));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stop(7001)));
+    when(exchange.placeOrder(org.mockito.ArgumentMatchers.any())).thenReturn(order(9002));
+
+    KillSummary result = killSwitch.kill(USER);
+
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).cancelOrder("BTCUSD", 7001);
+    assertThat(result.closedPositions()).isEmpty();
+    assertThat(result.failures()).contains("Position closure unverified: offline");
+  }
+
+  @Test
+  void aCloseThatOnlyShowsAfterThePauseStillClearsTheStop() {
+    Position btc = new Position("BTCUSD", 3, null);
+    when(exchange.getPositions())
+        .thenReturn(List.of(btc))
+        .thenReturn(List.of(btc))
+        .thenReturn(List.of());
+    when(exchange.getOpenOrders())
+        .thenReturn(List.of(stop(7001)))
+        .thenReturn(List.of(stop(7001)))
+        .thenReturn(List.of(stop(7001)))
+        .thenReturn(List.of());
+
+    KillSummary result = killSwitch.kill(USER);
+
+    org.mockito.Mockito.verify(exchange).cancelOrder("BTCUSD", 7001);
+    assertThat(result.failures()).isEmpty();
+  }
+
+  @Test
+  void unreadableOrdersDoNotStopTheKill() {
+    when(exchange.getPositions()).thenReturn(List.of());
+    when(exchange.getOpenOrders()).thenThrow(new IllegalStateException("offline"));
+
+    KillSummary result = killSwitch.kill(USER);
+
+    assertThat(result.failures()).contains("Order cancellation unverified: offline");
+  }
+
+  @Test
+  void acknowledgedCloseWithPositionStillPresentKeepsTheStop() {
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 3, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stop(7001)));
+
+    KillSummary result = killSwitch.kill(USER);
+
+    org.mockito.Mockito.verify(exchange, org.mockito.Mockito.never()).cancelOrder("BTCUSD", 7001);
+    assertThat(result.closedPositions()).isEmpty();
+  }
+
+  @Test
   void acknowledgementsDoNotProveClosure() {
     when(exchange.getPositions())
         .thenReturn(List.of(new Position("BTCUSD", 3, new BigDecimal("96000"))));

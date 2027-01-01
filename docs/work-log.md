@@ -34,6 +34,8 @@ migration fails on existing databases.
 
 ## In progress
 
+One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
+
 - ChatGPT · backend/recover-visible-entry · Recover visible entries after a lost placement reply · no ADR or migration · open (PR #366).
 - ChatGPT · backend/pending-close-recovery · Prevent duplicate closes after an empty lookup · no ADR or migration · open (PR #367).
 - ChatGPT · backend/entry-cancel-recovery · Recover terminal cancel replies during lookup outages · no ADR or migration · open (PR #368).
@@ -64,6 +66,11 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | ChatGPT and Claude | The panic button keeps the stop-loss until Delta shows the position closed, then removes it (no ADR, no migration) | #370 |
+| 2027-01-01 | ChatGPT and Claude | An answer from Delta that shows fewer fills than already seen is not believed (no ADR, no migration) | #369 |
+| 2027-01-01 | ChatGPT and Claude | When Delta confirms a cancelled entry, the contracts already bought or sold are kept even if the next lookup fails (no ADR, no migration) | #368 |
+| 2027-01-01 | ChatGPT and Claude | A lost close is sent again only when Delta shows the position still open, and only for what is left (no ADR, no migration) | #367 |
+| 2027-01-01 | ChatGPT and Claude | An entry whose answer was lost is found again in Delta's list of open orders (no ADR, no migration) | #366 |
 | 2027-01-01 | Claude | Running tests on Home: what is being tested, how far it is and when the answer comes, dates only (ADR-0194, no migration) | #365 |
 | 2027-01-01 | Claude | Bitcoin takes no scalps, only intraday and swing trades (ADR-0193, no migration) | #357 |
 | 2027-01-01 | Claude | AI Insights says why an idea was not traded (ADR-0020 amendment 2, no migration) | #352 |
