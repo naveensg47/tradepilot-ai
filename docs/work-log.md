@@ -34,6 +34,8 @@ migration fails on existing databases.
 
 ## In progress
 
+- ChatGPT · backend/stop-coverage · Pause entries when stop quantity leaves contracts exposed · no ADR or migration · in progress.
+
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - Claude: AI Insights says why an idea was not traded (ADR-0020 amendment 2, no migration), open (PR #352)
