@@ -1,6 +1,7 @@
 package ai.tradepilot.context.sentiment;
 
 import ai.tradepilot.common.domain.FearGreed;
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.context.http.ContextHttp;
 import ai.tradepilot.context.http.FeedException;
 import java.time.Instant;
@@ -42,6 +43,7 @@ public class FearGreedService {
 
   /** Reads the index again; hourly, first shortly after startup. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.context.fear-greed.initial-delay:25s}",
       fixedDelayString = "${tradepilot.context.fear-greed.refresh-every:1h}")
   public void refresh() {

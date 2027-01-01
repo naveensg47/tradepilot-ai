@@ -342,6 +342,30 @@ class DeltaExchangeGatewayTest {
     assertThat(request.containsHeader("signature")).isTrue();
   }
 
+  /** One odd order must not hide the others: without the list the app cannot see its stops. */
+  @Test
+  void anOrderWithoutSizesDoesNotMakeTheListUnreadable() {
+    DELTA.stubFor(
+        get(urlPathEqualTo("/v2/orders"))
+            .willReturn(
+                okJson(
+                    """
+                    {"success":true,"result":[
+                     {"id":11,"product_symbol":"BTCUSD","side":"sell","size":null,
+                      "unfilled_size":null,"state":"pending","stop_order_type":"stop_loss_order"},
+                     {"id":12,"product_symbol":"BTCUSD","side":"sell","size":3,"state":"pending",
+                      "stop_order_type":"stop_loss_order"},
+                     {"id":13,"product_symbol":"BTCUSD","side":"buy","size":3,"unfilled_size":2,
+                      "state":"open"}]}
+                    """)));
+
+    List<ExchangeOrder> orders = gateway.getOpenOrders();
+
+    assertThat(orders).extracting(ExchangeOrder::size).containsExactly(0L, 3L, 3L);
+    assertThat(orders).extracting(ExchangeOrder::unfilledSize).containsExactly(0L, 0L, 2L);
+    assertThat(orders).extracting(ExchangeOrder::workingSize).containsExactly(0L, 3L, 2L);
+  }
+
   @Test
   void listsSignedPositions() {
     DELTA.stubFor(

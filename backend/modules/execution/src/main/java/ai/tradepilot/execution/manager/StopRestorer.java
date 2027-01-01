@@ -239,8 +239,7 @@ public class StopRestorer {
    */
   private static boolean cover(List<ExchangeOrder> stops, long contracts) {
     return stops.stream().anyMatch(o -> o.size() <= 0)
-        || stops.stream().mapToLong(o -> Math.max(0, Math.min(o.unfilledSize(), o.size()))).sum()
-            >= contracts;
+        || stops.stream().mapToLong(ExchangeOrder::workingSize).sum() >= contracts;
   }
 
   /**
