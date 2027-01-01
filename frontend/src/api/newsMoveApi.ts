@@ -3,6 +3,9 @@ import type { NewsMove } from './newsMoveTypes'
 
 const NEWS_MOVE_API = '/api/v1/autopilot/news-move'
 
+/** Query key of the news trades, shared by the News page and Home. */
+export const NEWS_MOVE_KEY = ['autopilot', 'news-move'] as const
+
 /** The switch, results and newest releases of the news trades. */
 export function fetchNewsMove(): Promise<NewsMove> {
   return getAuthJson<NewsMove>(NEWS_MOVE_API)
