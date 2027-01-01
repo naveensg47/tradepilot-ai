@@ -3,6 +3,7 @@ package ai.tradepilot.indexes;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.tradepilot.indexes.PaperTrade.ExitReason;
+import ai.tradepilot.workshop.PlayedTrade;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -11,7 +12,11 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.DoubleUnaryOperator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +33,8 @@ class PaperTraderTest {
   private final List<Candle> days = new ArrayList<>();
   private final MemoryPaperTrades repository = new MemoryPaperTrades();
   private final MovingClock clock = new MovingClock();
+  private final Map<PaperType, AdoptedIndexStrategies.Adopted> picked =
+      new EnumMap<>(PaperType.class);
   private PaperTrader trader;
 
   /** A feed that shows only what had happened by the clock's time. */
@@ -40,9 +47,105 @@ class PaperTraderTest {
     day(FRIDAY, m -> 25_000 + m % 2);
     IndexCandles feed =
         (symbol, interval) ->
-            (interval == CandleInterval.D1 ? days : symbol.equals("^NSEI") ? minutes : vix)
+            (interval == CandleInterval.D1
+                    ? days
+                    : IndexSeries.joined(symbol.equals("^NSEI") ? minutes : vix, interval))
                 .stream().filter(c -> !c.start().isAfter(clock.instant())).toList();
-    trader = new PaperTrader(feed, Fixtures.settings(), PaperFixtures.options(), repository, clock);
+    trader =
+        new PaperTrader(
+            feed,
+            Fixtures.settings(),
+            PaperFixtures.options(),
+            repository,
+            clock,
+            (market, type) -> Optional.ofNullable(picked.get(type)));
+  }
+
+  @Test
+  void tradesAPickedStrategyInsteadOfTheBuiltInRuleAndAsItsReplayDid() {
+    IndexStrategy strategy =
+        new IndexStrategy(
+            "NIFTY50",
+            PaperType.SCALP,
+            CandleInterval.M5,
+            IndexSetup.DAY_BEFORE,
+            Map.of(),
+            IndexPlay.BUY_OPTION,
+            2,
+            4,
+            60);
+    PaperTrade.By by = new PaperTrade.By("abc", "Copper Falcon");
+    picked.put(PaperType.SCALP, new AdoptedIndexStrategies.Adopted(by, strategy));
+    day(MONDAY, m -> 25_000 + m);
+    play(MONDAY, LocalTime.of(9, 15), LocalTime.of(15, 40));
+
+    List<PaperTrade> scalps = of(PaperType.SCALP);
+    assertThat(scalps).hasSize(1);
+    PaperTrade live = scalps.getFirst();
+    assertThat(live.by()).isEqualTo(by);
+    assertThat(live.strategy()).isEqualTo("Copper Falcon");
+    assertThat(live.exitReason()).isEqualTo(ExitReason.TARGET);
+    assertThat(of(PaperType.INTRADAY)).isNotEmpty().allMatch(t -> t.by() == null);
+
+    IndexSeries series =
+        new IndexSeries(
+            CandleInterval.M5,
+            IndexSeries.joined(minutes, CandleInterval.M5),
+            days,
+            IndexSeries.joined(vix, CandleInterval.M5));
+    List<PlayedTrade> replay =
+        OptionReplay.play(
+            series,
+            strategy.setup().signals(strategy.params(), series),
+            strategy,
+            65,
+            new OptionDesk(PaperFixtures.options(), new TradingDays(Set.of())),
+            0);
+    assertThat(replay).hasSize(1);
+    PlayedTrade past = replay.getFirst();
+    assertThat(past.direction()).isEqualTo(1);
+    assertThat(past.ended()).isEqualTo("TARGET");
+    assertThat(Duration.between(past.openedAt(), live.openedAt()).abs())
+        .isLessThan(Duration.ofMinutes(2));
+    assertThat(Duration.between(past.closedAt(), live.closedAt()).abs())
+        .isLessThan(Duration.ofMinutes(6));
+    assertThat(past.r())
+        .isCloseTo(
+            live.net().doubleValue() / live.maxLoss().doubleValue(),
+            org.assertj.core.data.Offset.offset(0.03));
+  }
+
+  @Test
+  void opensAPickedSwingInTheMorningAfterItsSignal() {
+    picked.put(
+        PaperType.SWING,
+        new AdoptedIndexStrategies.Adopted(
+            new PaperTrade.By("abc", "Deep Camel"),
+            new IndexStrategy(
+                "NIFTY50",
+                PaperType.SWING,
+                CandleInterval.D1,
+                IndexSetup.QUIET_DAY,
+                Map.of("days", 4),
+                IndexPlay.BUY_SPREAD,
+                1,
+                2,
+                0)));
+    // Thursday was quiet, Friday closed above its high.
+    replaceDay(days.size() - 2, 25_000, 25_020, 24_980, 25_000);
+    replaceDay(days.size() - 1, 25_000, 25_100, 24_990, 25_080);
+    day(MONDAY, m -> 25_090);
+    play(MONDAY, LocalTime.of(9, 10), LocalTime.of(15, 30));
+    PaperTrade swing = of(PaperType.SWING).getFirst();
+    assertThat(of(PaperType.SWING)).hasSize(1);
+    assertThat(swing.side()).isEqualTo(Side.BUY);
+    assertThat(swing.strategy()).isEqualTo("Deep Camel");
+    assertThat(swing.openedAt()).isBefore(at(MONDAY, LocalTime.of(9, 20)));
+  }
+
+  /** Changes one of the earlier days. */
+  private void replaceDay(int i, double open, double high, double low, double close) {
+    days.set(i, new Candle(days.get(i).start(), open, high, low, close));
   }
 
   @Test

@@ -79,14 +79,20 @@ class IndexDayReplayer implements DayReplayer {
   /** {@inheritDoc} */
   @Override
   public DayResult rules(UUID userId, String market, LocalDate day) {
+    List<PaperTrade> played = days.rules(days.load(market, day));
     List<DayTrade> trades =
-        days.rules(days.load(market, day)).stream()
-            .map(t -> trade(t, t.type().strategy()))
+        played.stream()
+            .map(t -> trade(t, t.by() == null ? t.type().strategy() : t.by().name()))
             .toList();
-    return new DayResult(
-        trades,
-        List.of(),
-        day.isBefore(RULES_CHOSEN) ? List.of(ESTIMATED, HINDSIGHT) : List.of(ESTIMATED));
+    List<String> notes = new ArrayList<>(List.of(ESTIMATED));
+    if (day.isBefore(RULES_CHOSEN)) {
+      notes.add(HINDSIGHT);
+    } else if (played.stream().anyMatch(t -> t.by() != null)) {
+      notes.add(
+          "A strategy you picked after this day was found with prices that include it, so its"
+              + " result here can look better than it will be.");
+    }
+    return new DayResult(trades, List.of(), notes);
   }
 
   /** {@inheritDoc} */

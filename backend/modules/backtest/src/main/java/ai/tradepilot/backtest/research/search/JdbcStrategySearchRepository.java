@@ -99,6 +99,17 @@ public class JdbcStrategySearchRepository implements StrategySearchRepository {
   }
 
   @Override
+  public Optional<StrategySearchRun> newestDone() {
+    return jdbc.sql(
+            "SELECT "
+                + SUMMARY_COLUMNS
+                + ", result FROM strategy_search WHERE status = 'DONE'"
+                + " ORDER BY started_at DESC, id DESC LIMIT 1")
+        .query((rs, row) -> map(rs, true))
+        .optional();
+  }
+
+  @Override
   public List<StrategySearchRun> recent(UUID userId, int limit) {
     return jdbc.sql(
             "SELECT "

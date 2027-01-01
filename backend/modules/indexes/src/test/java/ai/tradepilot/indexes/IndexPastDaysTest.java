@@ -25,6 +25,8 @@ class IndexPastDaysTest {
   private final List<Candle> minutes = new ArrayList<>();
   private final List<Candle> days = new ArrayList<>();
 
+  private AdoptedIndexStrategies adopted = AdoptedIndexStrategies.NONE;
+
   @Test
   void theRulesTradeTheDayAndLaterDaysChangeNothingInIt() {
     List<PaperTrade> calm = played(RISING, m -> 25_375);
@@ -100,6 +102,34 @@ class IndexPastDaysTest {
   }
 
   @Test
+  void anAdoptedStrategyTakesThePlaceOfTheBuiltInRule() {
+    List<PaperType> asked = new ArrayList<>();
+    adopted =
+        (market, type) -> {
+          asked.add(type);
+          return java.util.Optional.empty();
+        };
+    past(RISING, m -> 25_375).plans(past(RISING, m -> 25_375).load("NIFTY50", MONDAY), List.of());
+    assertThat(asked).as("plans are not the strategies' business").isEmpty();
+
+    assertThat(played(RISING, m -> 25_375)).isNotEmpty();
+    assertThat(asked).contains(PaperType.SCALP, PaperType.INTRADAY, PaperType.SWING);
+  }
+
+  @Test
+  void longerCandlesAreHeldBackUntilTheyHaveClosed() {
+    Candle five = new Candle(at(MONDAY, LocalTime.of(11, 0)), 1, 2, 0, 1);
+    ReplayClock clock = new ReplayClock(at(MONDAY, LocalTime.of(11, 4)));
+    IndexCandles seen =
+        past(RISING, m -> 25_375)
+            .load("NIFTY50", MONDAY)
+            .until(clock, (symbol, interval) -> List.of(five));
+    assertThat(seen.candles("^NSEI", CandleInterval.M5)).isEmpty();
+    clock.to(at(MONDAY, LocalTime.of(11, 5)));
+    assertThat(seen.candles("^NSEI", CandleInterval.M5)).containsExactly(five);
+  }
+
+  @Test
   void offersOnlyDaysThatAreOver() {
     IndexPastDays past = past(RISING, m -> 25_375);
     assertThat(past.days()).startsWith(TUESDAY, MONDAY, Fixtures.FRIDAY).doesNotContain(WEDNESDAY);
@@ -172,7 +202,8 @@ class IndexPastDaysTest {
         feed,
         Fixtures.settings(),
         PaperFixtures.options(),
-        Clock.fixed(at(WEDNESDAY, LocalTime.of(8, 0)), ZoneOffset.UTC));
+        Clock.fixed(at(WEDNESDAY, LocalTime.of(8, 0)), ZoneOffset.UTC),
+        adopted);
   }
 
   /** Adds a day; the price depends on the minute since 9:15. */

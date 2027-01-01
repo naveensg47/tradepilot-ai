@@ -20,6 +20,18 @@ public interface IndexCandles {
   List<Candle> candles(String feedSymbol, CandleInterval interval);
 
   /**
+   * As many candles as the feed has, for tests on past prices (ADR-0201). Slow: ask rarely.
+   *
+   * @param feedSymbol symbol of the feed
+   * @param interval length of a candle
+   * @return candles in trading hours, oldest first
+   * @throws RuntimeException when the feed cannot be read
+   */
+  default List<Candle> longest(String feedSymbol, CandleInterval interval) {
+    throw new UnsupportedOperationException("This feed has no long history");
+  }
+
+  /**
    * One minute candles of a past period, for replaying a day (ADR-0200). The free feed has them for
    * about a month.
    *

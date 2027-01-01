@@ -27,6 +27,7 @@ import java.util.List;
  * @param exitReason why it ended, or {@code null}
  * @param gross rupees won or lost before charges, so far or in the end
  * @param charges rupees of charges, those of closing included
+ * @param by the adopted strategy that opened it (ADR-0201), or {@code null} for the built-in rule
  */
 public record PaperTrade(
     Long id,
@@ -48,7 +49,95 @@ public record PaperTrade(
     BigDecimal exitIndex,
     ExitReason exitReason,
     BigDecimal gross,
-    BigDecimal charges) {
+    BigDecimal charges,
+    By by) {
+
+  /**
+   * An adopted strategy.
+   *
+   * @param id its fingerprint
+   * @param name its name, for example "Copper Falcon"
+   */
+  public record By(String id, String name) {}
+
+  /** A trade of a built-in rule (ADR-0198). */
+  public PaperTrade(
+      Long id,
+      String market,
+      PaperType type,
+      Side side,
+      String reason,
+      Instant signalAt,
+      Instant openedAt,
+      Instant closeBy,
+      int units,
+      BigDecimal entryIndex,
+      BigDecimal stopIndex,
+      BigDecimal targetIndex,
+      List<OptionLeg> legs,
+      BigDecimal maxLoss,
+      Instant checkedTo,
+      Instant closedAt,
+      BigDecimal exitIndex,
+      ExitReason exitReason,
+      BigDecimal gross,
+      BigDecimal charges) {
+    this(
+        id,
+        market,
+        type,
+        side,
+        reason,
+        signalAt,
+        openedAt,
+        closeBy,
+        units,
+        entryIndex,
+        stopIndex,
+        targetIndex,
+        legs,
+        maxLoss,
+        checkedTo,
+        closedAt,
+        exitIndex,
+        exitReason,
+        gross,
+        charges,
+        null);
+  }
+
+  /** The same trade, opened by an adopted strategy. */
+  PaperTrade by(By strategy) {
+    return new PaperTrade(
+        id,
+        market,
+        type,
+        side,
+        reason,
+        signalAt,
+        openedAt,
+        closeBy,
+        units,
+        entryIndex,
+        stopIndex,
+        targetIndex,
+        legs,
+        maxLoss,
+        checkedTo,
+        closedAt,
+        exitIndex,
+        exitReason,
+        gross,
+        charges,
+        strategy);
+  }
+
+  /**
+   * @return name of the rule that opened it
+   */
+  public String strategy() {
+    return by == null ? type.strategy() : by.name();
+  }
 
   /** Why a trade ended. */
   public enum ExitReason {
@@ -113,6 +202,7 @@ public record PaperTrade(
         index,
         why,
         points.multiply(BigDecimal.valueOf(units)),
-        OptionCosts.charges(now, units, why == ExitReason.EXPIRY));
+        OptionCosts.charges(now, units, why == ExitReason.EXPIRY),
+        by);
   }
 }
