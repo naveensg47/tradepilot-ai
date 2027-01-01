@@ -347,6 +347,59 @@ class TradeManagerTest {
   }
 
   @Test
+  void ambiguousPartialCancellationWaitsForConfirmedQuantity() {
+    ManagedTrade t = save(4);
+    price("97010");
+    String cid = "tm1-" + t.id();
+    ExchangeOrder sparse =
+        new ExchangeOrder(
+            950,
+            cid,
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            2,
+            0,
+            null,
+            OrderState.CANCELLED,
+            OPENED,
+            null,
+            null,
+            true,
+            null);
+    when(exchange.placeOrder(any())).thenReturn(sparse);
+    when(exchange.findOrder(cid)).thenReturn(Optional.of(sparse));
+    manager.manageAll();
+    assertThat(plans.rows.get(t.id()).openContracts()).isEqualTo(4);
+    assertThat(plans.rows.get(t.id()).pendingClientId()).isEqualTo(cid);
+    manager.manageAll();
+    assertThat(plans.rows.get(t.id()).openContracts()).isEqualTo(4);
+    clock.set(OPENED.plus(Duration.ofMinutes(4)));
+    when(exchange.getOrderHistory(eq("BTCUSD"), any()))
+        .thenReturn(
+            List.of(
+                new ExchangeOrder(
+                    950,
+                    cid,
+                    "BTCUSD",
+                    OrderSide.SELL,
+                    OrderType.MARKET,
+                    2,
+                    1,
+                    null,
+                    OrderState.CANCELLED,
+                    OPENED,
+                    d("97000"),
+                    null,
+                    true,
+                    null)));
+    manager.manageAll();
+    assertThat(plans.rows.get(t.id()).openContracts()).isEqualTo(3);
+    assertThat(plans.rows.get(t.id()).hasPending()).isFalse();
+    verify(exchange).placeOrder(any());
+  }
+
+  @Test
   void aLostPartialExitAnswerIsLookedUpThenTheStopMoves() {
     ManagedTrade t = save(4);
     price("97010");
