@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api/indexesApi'
 import type { Indexes, IndexSuggestion } from '../api/indexesTypes'
 import { IndexesPage } from './IndexesPage'
+import { IndexResultsPage } from './IndexResultsPage'
 
 const RUNNING: IndexSuggestion = {
   id: 2,
@@ -52,14 +53,14 @@ const VIEW: Indexes = {
   suggestions: [RUNNING],
 }
 
-/** Shows the page with an answer from the backend. */
-function show(view: Indexes) {
+/** Shows a page with an answer from the backend. */
+function show(view: Indexes, page = <IndexesPage />) {
   vi.spyOn(api, 'fetchIndexes').mockResolvedValue(view)
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <IndexesPage />
+      {page}
     </QueryClientProvider>,
   )
 }
@@ -78,25 +79,35 @@ describe('IndexesPage (ADR-0195)', () => {
       'Buy if a day closes above 82,900 · Sell if it closes below 81,000',
     )
     expect(screen.getByText(/No order is placed/)).toBeInTheDocument()
-    expect(screen.getByText('No suggestion has ended yet.')).toBeInTheDocument()
     expect(screen.queryByText(/Take one of them/)).not.toBeInTheDocument()
   })
 
-  it('warns that both indexes the same way are one bet, and adds up what ended', async () => {
-    const ended: IndexSuggestion = { ...RUNNING, id: 1, state: 'STOPPED', exitDay: '2026-12-30' }
+  it('warns that both indexes the same way are one bet', async () => {
     show({
       ...VIEW,
       suggestions: [
         { ...RUNNING, state: 'WAITING', entry: null, entryDay: null, stop: null, target: null },
         { ...RUNNING, id: 3, market: 'SENSEX' },
-        { ...ended, exit: 24930, netPoints: -300 },
       ],
     })
     expect(await screen.findByText(/Take one of them, not both/)).toBeInTheDocument()
     expect(screen.getByText('Starts when the market next opens')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Paper results' })).toHaveTextContent(
+  })
+
+  it('adds up what ended on the results page', async () => {
+    const ended: IndexSuggestion = { ...RUNNING, id: 1, state: 'STOPPED', exitDay: '2026-12-30' }
+    show(
+      { ...VIEW, suggestions: [RUNNING, { ...ended, exit: 24930, netPoints: -300 }] },
+      <IndexResultsPage />,
+    )
+    expect(await screen.findByRole('region', { name: 'Paper results' })).toHaveTextContent(
       '0 of 1 won, −₹19,500 with one futures lot each',
     )
+  })
+
+  it('says when nothing has ended yet', async () => {
+    show(VIEW, <IndexResultsPage />)
+    expect(await screen.findByText('No suggestion has ended yet.')).toBeInTheDocument()
   })
 
   it('says when it cannot load', async () => {

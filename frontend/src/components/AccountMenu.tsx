@@ -6,7 +6,16 @@ import { Link } from 'react-router'
  * a small menu with the full address, the security settings and Sign out. Closes on Escape, on a
  * click outside and after a choice.
  */
-export function AccountMenu({ email, onSignOut }: { email: string; onSignOut: () => void }) {
+export function AccountMenu({
+  email,
+  securityPage,
+  onSignOut,
+}: {
+  email: string
+  /** Security settings inside the open broker account, so the link does not leave it. */
+  securityPage: string
+  onSignOut: () => void
+}) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -55,7 +64,7 @@ export function AccountMenu({ email, onSignOut }: { email: string; onSignOut: ()
             <span className="mt-0.5 block text-sm text-slate-100">{email}</span>
           </p>
           <Link
-            to="/settings/security"
+            to={securityPage}
             onClick={() => setOpen(false)}
             className="block rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-800"
           >
