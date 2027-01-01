@@ -2,7 +2,7 @@
 title: "TradePilot AI"
 subtitle: "UI Sitemap, Navigation and Wireframes"
 author: "Naveen (owner) · prepared with Claude"
-date: "Version 1.3 · 27 December 2026"
+date: "Version 1.4 · 1 January 2027"
 ---
 
 # Document control
@@ -10,7 +10,7 @@ date: "Version 1.3 · 27 December 2026"
 | Field | Value |
 |---|---|
 | Document | UI sitemap, navigation flows and page wireframes |
-| Version | 1.3 (pages as built on 27 December 2026, up to ADR-0160) |
+| Version | 1.4 (pages as built on 1 January 2027, up to ADR-0196) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation), ADR-0014 (autonomous trading), ADR-0015 (regime, tilt, debrief, shadow mode) and ADR-0020 (checklist score, latency watchdog, panic button, sleep mode, what-if report) in `docs/adr/` |
@@ -48,7 +48,15 @@ In scope: the list of pages and their routes, the app shell (top bar and sidebar
 
 ## Pages as built (December 2026)
 
-This table is the current menu, in its order. The page inventory below it is the first plan and is kept for the reasons behind it; where the two differ, this table is right.
+After signing in, the user chooses a broker account at `/accounts` (ADR-0196). Each account is a workspace with its own menu, top bar, settings and accent colour, and a switcher next to the logo changes it. The address decides: Zerodha is everything under `/zerodha`, Delta everything else. Signing in and Telegram belong to the person and are reachable from both.
+
+| Zerodha menu | Route | What it shows today |
+|---|---|---|
+| Home | `/zerodha` | Nifty 50 and Sensex: the suggested trade or the prices each one waits for, on paper (ADR-0195) |
+| Results | `/zerodha/results` | Every ended suggestion, in rupees |
+| Settings | `/zerodha/settings` and `/alerts`, `/security` below it | What works without a Zerodha connection and what one would add; the Nifty and Sensex alert; sign-in security |
+
+The next table is the Delta account's menu, in its order. The page inventory below it is the first plan and is kept for the reasons behind it; where the two differ, this table is right.
 
 | Menu | Route | What it shows today |
 |---|---|---|

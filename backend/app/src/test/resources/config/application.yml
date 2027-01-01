@@ -26,6 +26,9 @@ tradepilot:
     telegram:
       bot-token: ""
       chat-id: ""
+  indexes:
+    # Tests never read index prices; they drive the advisor directly.
+    enabled: false
   context:
     # Tests never read the public news, sentiment or calendar feeds.
     news:

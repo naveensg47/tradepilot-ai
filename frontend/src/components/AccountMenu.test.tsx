@@ -9,7 +9,11 @@ it('keeps Sign out behind the account button and closes on Escape', async () => 
   const user = userEvent.setup()
   render(
     <MemoryRouter>
-      <AccountMenu email="trader@example.com" onSignOut={signOut} />
+      <AccountMenu
+        securityPage="/settings/security"
+        email="trader@example.com"
+        onSignOut={signOut}
+      />
     </MemoryRouter>,
   )
   expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()

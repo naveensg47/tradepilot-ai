@@ -49,9 +49,13 @@ export interface Area {
   tabs?: readonly PageTab[]
 }
 
-/** The menu, most used first. The first four are also the phone's bottom bar. */
-export const AREAS: readonly Area[] = [
-  { to: '/', label: 'Home', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
+const HOME_ICON = 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'
+const RESULTS_ICON = 'M6 3h9l4 4v14H6zM14 3v5h5M9 17v-3M12 17v-6M15 17v-4'
+const SETTINGS_ICON = 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4'
+
+/** The Delta account's menu, most used first. The first four are also the phone's bottom bar. */
+export const DELTA_AREAS: readonly Area[] = [
+  { to: '/', label: 'Home', icon: HOME_ICON },
   { to: '/positions', label: 'Trades', icon: 'M4 7h13l-3-3M20 17H7l3 3', tabs: TRADES_TABS },
   {
     to: '/markets',
@@ -74,14 +78,21 @@ export const AREAS: readonly Area[] = [
   {
     to: '/reports',
     label: 'Results',
-    icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 17v-3M12 17v-6M15 17v-4',
+    icon: RESULTS_ICON,
     tabs: RESULTS_TABS,
   },
   {
     to: '/settings',
     label: 'Settings',
-    icon: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
+    icon: SETTINGS_ICON,
   },
+]
+
+/** The Zerodha account's menu (ADR-0196). Only pages that exist; more come with Kite. */
+export const ZERODHA_AREAS: readonly Area[] = [
+  { to: '/zerodha', label: 'Home', icon: HOME_ICON },
+  { to: '/zerodha/results', label: 'Results', icon: RESULTS_ICON },
+  { to: '/zerodha/settings', label: 'Settings', icon: SETTINGS_ICON },
 ]
 
 /** How many areas the phone's bottom bar shows before "More". */
@@ -89,12 +100,19 @@ export const BOTTOM_BAR_AREAS = 4
 
 /** True when the address is this page or one below it, for example /markets/BTCUSD. */
 function isUnder(pathname: string, to: string): boolean {
-  return pathname === to || (to !== '/' && pathname.startsWith(to + '/'))
+  return pathname === to || pathname.startsWith(to + '/')
 }
 
-/** The area an address belongs to, so its menu entry stays lit on every page inside it. */
-export function areaOf(pathname: string): Area | undefined {
-  return AREAS.find((area) =>
-    [area, ...(area.tabs ?? [])].some((page) => isUnder(pathname, page.to)),
-  )
+/**
+ * The area of a menu that an address belongs to, so its entry stays lit on every page inside it.
+ * The first entry is the account's home, which every other address starts with, so it must match
+ * exactly.
+ *
+ * @param areas one broker account's menu, its home first
+ */
+export function areaOf(pathname: string, areas: readonly Area[]): Area | undefined {
+  const [home, ...rest] = areas
+  return pathname === home.to
+    ? home
+    : rest.find((area) => [area, ...(area.tabs ?? [])].some((page) => isUnder(pathname, page.to)))
 }
