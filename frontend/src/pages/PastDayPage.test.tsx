@@ -103,6 +103,23 @@ describe('PastDayPage', () => {
     expect(screen.getByRole('region', { name: 'Strategies so far' })).toHaveTextContent('−₹1,830')
   })
 
+  it('replays the hardest days and opens one in the player', async () => {
+    vi.spyOn(api, 'fetchHardDays').mockResolvedValue({
+      days: [
+        { day: '2020-03-23', movePct: -12.7, rangePct: 13.3, story: 'Lockdowns were announced.' },
+      ],
+      stakes: null,
+    })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Hardest days' }))
+    const worst = await screen.findByRole('region', { name: 'Worst result' })
+    await waitFor(() => expect(worst).toHaveTextContent('−₹1,830 on Nifty 50, Mon 23 Mar 2020'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Watch it' }))
+    expect(await screen.findByTestId('chart')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Day' })).toHaveValue('2020-03-23')
+  })
+
   it('offers only the account’s own markets', async () => {
     show('DELTA')
     expect(await screen.findByRole('button', { name: 'Bitcoin' })).toBeInTheDocument()

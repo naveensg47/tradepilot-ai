@@ -12,10 +12,13 @@ import ai.tradepilot.backtest.research.engine.SimulatedTrade;
 import ai.tradepilot.backtest.research.search.ResearchInputs;
 import ai.tradepilot.backtest.research.search.StrategyReplay;
 import ai.tradepilot.common.domain.Candle;
+import ai.tradepilot.common.domain.HardDay;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.marketdata.MarketDataProperties;
+import ai.tradepilot.risk.discipline.DisciplineSettings;
+import ai.tradepilot.signal.SignalSettings;
 import ai.tradepilot.signal.basis.StrategyName;
 import ai.tradepilot.signal.multiday.MultiDayReplay;
 import ai.tradepilot.signal.multiday.MultiDayRepository;
@@ -29,7 +32,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,6 +57,18 @@ class FuturesDayReplayer implements DayReplayer {
   /** Days that can be picked. */
   private static final int DAYS = 30;
 
+  /** How far back the hardest days are looked for (ADR-0204). */
+  private static final int HARD_DAYS_BACK = 365;
+
+  /** Hardest days offered. */
+  private static final int HARDEST = 6;
+
+  /** Days loaded after an old day, so its trades can be followed to their end. */
+  private static final int DAYS_AFTER = 45;
+
+  /** Markets and old days kept in memory. */
+  private static final int KEPT = 6;
+
   /** Extra days of candles for a strategy's indicators and market labels. */
   private static final int WARM_UP_DAYS = 30;
 
@@ -71,13 +86,23 @@ class FuturesDayReplayer implements DayReplayer {
   private final TradeTypeSettings types;
   private final MarketHours hours;
   private final MarketDataProperties marketData;
+  private final HardDayFinder hardDays;
+  private final SignalSettings signals;
   private final PastReadJudge judge;
   private final Clock clock;
 
   /** A loaded market and when it was loaded. */
   private record Loaded(PastMarket market, Instant at) {}
 
-  private final Map<String, Loaded> loaded = new HashMap<>();
+  private final Map<String, Loaded> loaded =
+      new LinkedHashMap<>(KEPT, 0.75f, true) {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Loaded> eldest) {
+          return size() > KEPT;
+        }
+      };
 
   /**
    * @param loader loads past candles and costs
@@ -89,6 +114,8 @@ class FuturesDayReplayer implements DayReplayer {
    * @param types kinds of trade each market takes
    * @param hours when each market can be traded
    * @param marketData markets followed
+   * @param hardDays finds the hardest days
+   * @param signals the app's own cap on the risk of a trade
    * @param judge knows the AI's instructions
    * @param clock time source
    */
@@ -101,6 +128,8 @@ class FuturesDayReplayer implements DayReplayer {
       TradeTypeSettings types,
       MarketHours hours,
       MarketDataProperties marketData,
+      HardDayFinder hardDays,
+      SignalSettings signals,
       PastReadJudge judge,
       Clock clock) {
     this.loader = loader;
@@ -111,6 +140,8 @@ class FuturesDayReplayer implements DayReplayer {
     this.types = types;
     this.hours = hours;
     this.marketData = marketData;
+    this.hardDays = hardDays;
+    this.signals = signals;
     this.judge = judge;
     this.clock = clock;
   }
@@ -132,6 +163,24 @@ class FuturesDayReplayer implements DayReplayer {
         .toList();
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public List<HardDay> hardest(String market) {
+    known(market);
+    return HardDay.hardest(
+        hardDays.days(market, HARD_DAYS_BACK, INDIA).stream()
+            .filter(d -> open(market, d.day().atTime(LocalTime.NOON).atZone(INDIA).toInstant()))
+            .toList(),
+        HARDEST);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public HardDays.Stakes stakes(UUID userId) {
+    DisciplineSettings limits = inputs.limits(userId);
+    return new HardDays.Stakes(limits.riskPct().min(signals.riskPct()), limits.dailyLossPct());
+  }
+
   private static String name(String symbol) {
     return symbol.startsWith("BTC") ? "Bitcoin" : symbol.startsWith("XAU") ? "Gold" : symbol;
   }
@@ -139,7 +188,7 @@ class FuturesDayReplayer implements DayReplayer {
   /** {@inheritDoc} */
   @Override
   public DayChart chart(String market, LocalDate day) {
-    Bars bars = market(market).bars();
+    Bars bars = market(market, day).bars();
     Instant from = start(day);
     Instant to = start(day.plusDays(1));
     List<DayChart.Bar> candles = new ArrayList<>();
@@ -234,7 +283,7 @@ class FuturesDayReplayer implements DayReplayer {
         || !multiDaySettings.symbols().contains(symbol)) {
       return List.of();
     }
-    PastMarket market = market(symbol);
+    PastMarket market = market(symbol, day);
     Bars bars = market.bars();
     TradeFollower follower = new TradeFollower(bars, market.costs(), FuturesDesk.NO_LIMIT);
     StrategyName words = StrategyName.of(SetupType.MULTI_DAY_BREAKOUT);
@@ -291,7 +340,7 @@ class FuturesDayReplayer implements DayReplayer {
   /** {@inheritDoc} */
   @Override
   public List<Instant> moments(String market, LocalDate day, Duration every) {
-    PastMarket past = market(market);
+    PastMarket past = market(market, day);
     Instant end = start(day.plusDays(1));
     List<Instant> out = new ArrayList<>();
     for (Instant at = start(day); at.isBefore(end); at = at.plus(every)) {
@@ -307,7 +356,7 @@ class FuturesDayReplayer implements DayReplayer {
   public PastQuestion question(String market, LocalDate day, Instant at) {
     return new PastQuestion(
         Long.toString(at.getEpochSecond()),
-        market(market)
+        market(market, day)
             .read(at)
             .orElseThrow(() -> new IllegalStateException("The prices of this day are incomplete")));
   }
@@ -315,7 +364,7 @@ class FuturesDayReplayer implements DayReplayer {
   /** {@inheritDoc} */
   @Override
   public DayResult answers(String market, LocalDate day, List<DayAnswer> answers) {
-    return new FuturesDesk(market(market), at -> open(market, at))
+    return new FuturesDesk(market(market, day), at -> open(market, at))
         .play(
             answers,
             start(day),
@@ -330,24 +379,42 @@ class FuturesDayReplayer implements DayReplayer {
   /** {@inheritDoc} */
   @Override
   public DayResult orders(String market, LocalDate day, List<PlayerOrder> orders) {
-    return new FuturesDesk(market(market), at -> open(market, at))
+    return new FuturesDesk(market(market, day), at -> open(market, at))
         .own(orders, start(day.plusDays(1)), List.of(SIZE, FLAT));
   }
 
-  /** A market's prices up to now, loaded again after a while. */
-  private PastMarket market(String symbol) {
-    if (!marketData.symbols().contains(symbol)) {
-      throw new IllegalArgumentException("Unknown market: " + symbol);
-    }
+  /**
+   * A market's prices around a day. Days of the last month share one load, which is renewed after a
+   * while for trades still running; an older day gets its own and does not change any more.
+   */
+  private PastMarket market(String symbol, LocalDate day) {
+    known(symbol);
     synchronized (loaded) {
       Instant now = clock.instant();
-      Loaded known = loaded.get(symbol);
-      if (known == null || known.at().plus(FRESH).isBefore(now)) {
-        Instant from = start(now.atZone(INDIA).toLocalDate().minusDays(DAYS));
-        known = new Loaded(loader.load(symbol, from, line -> {}), now);
-        loaded.put(symbol, known);
+      LocalDate recent = now.atZone(INDIA).toLocalDate().minusDays(DAYS);
+      boolean old = day.isBefore(recent);
+      String key = old ? symbol + day : symbol;
+      Loaded known = loaded.get(key);
+      if (known == null || (!old && known.at().plus(FRESH).isBefore(now))) {
+        Instant after = start(day.plusDays(DAYS_AFTER));
+        known =
+            new Loaded(
+                loader.load(
+                    symbol,
+                    start(old ? day : recent),
+                    old && after.isBefore(now) ? after : now,
+                    line -> {}),
+                now);
+        loaded.put(key, known);
       }
       return known.market();
+    }
+  }
+
+  /** Refuses markets that are not followed. */
+  private void known(String symbol) {
+    if (!marketData.symbols().contains(symbol)) {
+      throw new IllegalArgumentException("Unknown market: " + symbol);
     }
   }
 

@@ -1,5 +1,6 @@
 package ai.tradepilot.indexes;
 
+import ai.tradepilot.common.domain.HardDay;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -7,9 +8,11 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +37,9 @@ public class IndexPastDays {
   /** Calendar days loaded after it, so a swing can be followed until its options run out. */
   private static final int DAYS_AFTER = 14;
 
+  /** Hard days offered from the last weeks. */
+  private static final int RECENT_HARD_DAYS = 4;
+
   private static final Duration MINUTE = Duration.ofMinutes(1);
 
   /** After this the last minute of the day is known and every day trade has ended. */
@@ -47,6 +53,7 @@ public class IndexPastDays {
   private final IndexOptionSettings options;
   private final Clock clock;
   private final AdoptedIndexStrategies adopted;
+  private final HardDayArchive archive;
   private final TradingDays tradingDays;
 
   /** The newest loaded days; a past day never changes, only what followed it can still grow. */
@@ -66,18 +73,21 @@ public class IndexPastDays {
    * @param options their weekly options
    * @param clock the real time
    * @param adopted strategies the trader picked instead of the built-in rules (ADR-0201)
+   * @param archive minute prices of old, hard days
    */
-  public IndexPastDays(
+  IndexPastDays(
       IndexCandles candles,
       IndexSettings indexes,
       IndexOptionSettings options,
       Clock clock,
-      AdoptedIndexStrategies adopted) {
+      AdoptedIndexStrategies adopted,
+      HardDayArchive archive) {
     this.candles = candles;
     this.indexes = indexes;
     this.options = options;
     this.clock = clock;
     this.adopted = adopted;
+    this.archive = archive;
     this.tradingDays = new TradingDays(indexes.holidays());
   }
 
@@ -116,21 +126,61 @@ public class IndexPastDays {
   }
 
   /**
+   * The days that hurt most (ADR-0204): the archive's and the widest of those still in the feed.
+   *
+   * @param market key of the index
+   * @return the hardest first
+   * @throws IllegalArgumentException for an unknown index
+   */
+  public List<HardDay> hardest(String market) {
+    IndexSettings.Market index = market(market);
+    Set<LocalDate> recent = Set.copyOf(days());
+    List<HardDay> fresh = new ArrayList<>();
+    Candle before = null;
+    for (Candle c : candles.candles(index.feedSymbol(), CandleInterval.D1)) {
+      LocalDate day = IndexMarketData.dayOf(c);
+      if (before != null && recent.contains(day)) {
+        fresh.add(HardDay.of(day, before.close(), c.high(), c.low(), c.close(), null));
+      }
+      before = c;
+    }
+    List<HardDay> all = new ArrayList<>(archive.days(market));
+    all.addAll(HardDay.hardest(fresh, RECENT_HARD_DAYS));
+    return HardDay.hardest(all, all.size());
+  }
+
+  /**
+   * Whether a day is replayed from the archive instead of the feed.
+   *
+   * @param market key of the index
+   * @param day the day
+   * @return whether it is an old, stored day
+   */
+  public boolean archived(String market, LocalDate day) {
+    return archive.has(market, day);
+  }
+
+  /** The index of a key. */
+  private IndexSettings.Market market(String key) {
+    return markets().stream()
+        .filter(m -> m.key().equals(key))
+        .findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("Unknown index: " + key));
+  }
+
+  /**
    * Loads the prices around a day.
    *
    * @param market key of the index
-   * @param day one of {@link #days()}
+   * @param day one of {@link #days()} or {@link #hardest(String)}
    * @return the prices
    * @throws IllegalArgumentException for an unknown index or a day that cannot be replayed
    * @throws IllegalStateException when the feed has no prices of that day
    */
   public PastTape load(String market, LocalDate day) {
-    IndexSettings.Market index =
-        markets().stream()
-            .filter(m -> m.key().equals(market))
-            .findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("Unknown index: " + market));
-    if (!days().contains(day)) {
+    IndexSettings.Market index = market(market);
+    boolean old = archived(market, day);
+    if (!old && !days().contains(day)) {
       throw new IllegalArgumentException(
           "Pick a trading day of the last %d days that is over.".formatted(DAYS_BACK));
     }
@@ -139,7 +189,7 @@ public class IndexPastDays {
     synchronized (loaded) {
       PastTape known = loaded.get(key);
       if (known == null) {
-        known = read(index, day);
+        known = old ? stored(index, day) : read(index, day);
         loaded.put(key, known);
       }
       return known;
@@ -168,6 +218,26 @@ public class IndexPastDays {
     return tape;
   }
 
+  /** Reads an old day from the archive. India VIX has no minutes then, only its opening value. */
+  private PastTape stored(IndexSettings.Market index, LocalDate day) {
+    List<Candle> minutes = archive.minutes(day.minusDays(DAYS_BEFORE), day.plusDays(DAYS_AFTER));
+    Map<LocalDate, Double> opens = new LinkedHashMap<>();
+    for (Candle c : candles.longest(options.vixSymbol(), CandleInterval.D1)) {
+      opens.put(IndexMarketData.dayOf(c), c.open());
+    }
+    if (!opens.containsKey(day)) {
+      throw new IllegalStateException("The price feed has no India VIX of %s.".formatted(day));
+    }
+    List<Candle> vix = new ArrayList<>();
+    for (Candle c : minutes) {
+      Double v = opens.get(IndexMarketData.dayOf(c));
+      if (v != null) {
+        vix.add(new Candle(c.start(), v, v, v, v));
+      }
+    }
+    return new PastTape(index, day, minutes, vix, archive.daily(), options.vixSymbol());
+  }
+
   /**
    * Lets the scalp, intraday and swing rules trade the day.
    *
@@ -194,8 +264,16 @@ public class IndexPastDays {
     ReplayClock then = new ReplayClock(at(tape.day(), TradingDays.OPEN).plus(MINUTE));
     MemoryPaperTrades trades = new MemoryPaperTrades();
     IndexSettings.Market market = tape.market();
+    boolean old = archived(market.key(), tape.day());
     PaperTrader trader =
-        new PaperTrader(tape.until(then, candles), only(market), options, trades, then, adopted);
+        new PaperTrader(
+            tape.until(then, candles),
+            only(market, old),
+            options,
+            trades,
+            then,
+            // The feed has no candles of old days for strategies that need their own.
+            old ? AdoptedIndexStrategies.NONE : adopted);
     Map<DayPlan, String> refused = new LinkedHashMap<>();
     List<DayPlan> waiting =
         new ArrayList<>(plans.stream().sorted(Comparator.comparing(DayPlan::at)).toList());
@@ -233,8 +311,12 @@ public class IndexPastDays {
     return new Played(List.copyOf(trades.trades), refused);
   }
 
-  /** The settings with one index only. */
-  private IndexSettings only(IndexSettings.Market market) {
+  /** The settings with one index only, and for an old day with that time's holidays. */
+  private IndexSettings only(IndexSettings.Market market, boolean old) {
+    Set<LocalDate> holidays = new HashSet<>(indexes.holidays());
+    if (old) {
+      holidays.addAll(archive.holidays());
+    }
     return new IndexSettings(
         true,
         indexes.urlTemplate(),
@@ -246,7 +328,7 @@ public class IndexPastDays {
         indexes.targetShare(),
         indexes.costPct(),
         indexes.premiumPctPerYear(),
-        indexes.holidays());
+        holidays);
   }
 
   /**

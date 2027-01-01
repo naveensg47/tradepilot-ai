@@ -8,10 +8,12 @@ import { PageTabs } from '../components/PageTabs'
 import { WorkspaceTitle } from '../components/Workspace'
 import { AiPart } from '../components/pastday/AiPart'
 import { Feed, ScoreCard, Trades } from '../components/pastday/DayParts'
+import { HardestDays } from '../components/pastday/HardestDays'
 import { HiddenDayGame } from '../components/pastday/HiddenDayGame'
 import { useReplayClock } from '../hooks/useReplayClock'
 import { CHARTS_TABS, ZERODHA_CHARTS_TABS } from '../lib/areas'
 import { clockText, seconds, SPEEDS } from '../lib/dayReplay'
+import { yearLabel } from '../lib/hardDays'
 import {
   aiKey,
   closedBars,
@@ -27,6 +29,25 @@ import {
   TRADER_NAMES,
   type Trader,
 } from '../lib/pastDay'
+
+/** The three ways to use a past day, with what each is for. */
+const MODES = {
+  WATCH: {
+    name: 'Watch a day',
+    about:
+      'Pick a closed day and watch it as if it were live. Your strategies and the AI trade it without knowing what comes next.',
+  },
+  PLAY: {
+    name: 'You against the AI',
+    about:
+      'You get a past day without being told which one, and trade it yourself. At the end you see how your strategies and the AI did on the same day.',
+  },
+  HARDEST: {
+    name: 'Hardest days',
+    about:
+      'The days this market moved most, and what your strategies would have done to your account on each. See the damage here before real money is at risk.',
+  },
+} as const
 
 /** How often a run of the AI is looked at, in milliseconds. */
 const POLL_MS = 15_000
@@ -51,16 +72,20 @@ export function PastDayPage({ account }: { account: PastDayMarket['account'] }) 
     staleTime: 300_000,
   })
   const own = (markets.data ?? []).filter((m) => m.account === account)
-  const [playing, setPlaying] = useState(false)
+  const [mode, setMode] = useState<keyof typeof MODES>('WATCH')
   const [key, setKey] = useState<string | null>(null)
   const [chosenDay, setChosenDay] = useState<string | null>(null)
   const market = own.find((m) => m.key === key) ?? own[0]
-  const day =
-    market?.days.find((d) => d === chosenDay) ?? (market ? market.days[0] : undefined) ?? null
+  // A hard day is older than the listed ones and belongs to one market only.
+  const [hardDay, setHardDay] = useState<{ market: string; day: string } | null>(null)
+  const old = hardDay && hardDay.market === market?.key ? hardDay.day : null
+  const choices = old && !market?.days.includes(old) ? [...market!.days, old] : market?.days
+  const day = choices?.find((d) => d === chosenDay) ?? choices?.[0] ?? null
+  const watching = mode === 'WATCH'
   const past = useQuery({
     queryKey: ['past-day', market?.key, day],
     queryFn: () => fetchPastDay(market!.key, day!),
-    enabled: market != null && day != null && !playing,
+    enabled: market != null && day != null && watching,
     staleTime: 300_000,
     retry: false,
   })
@@ -85,20 +110,16 @@ export function PastDayPage({ account }: { account: PastDayMarket['account'] }) 
       <PageTabs label="Charts" tabs={account === 'DELTA' ? CHARTS_TABS : ZERODHA_CHARTS_TABS} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="max-w-2xl text-sm text-slate-400">
-          {playing
-            ? 'You get a past day without being told which one, and trade it yourself. At the end you see how your strategies and the AI did on the same day.'
-            : 'Pick a closed day and watch it as if it were live. Your strategies and the AI trade it without knowing what comes next.'}{' '}
-          Nothing here is a real order or counts in your results.
+          {MODES[mode].about} Nothing here is a real order or counts in your results.
         </p>
         {market && day && (
           <div className="flex flex-wrap items-center gap-3">
-            <div role="group" aria-label="Who trades" className="segments">
-              <button type="button" aria-pressed={!playing} onClick={() => setPlaying(false)}>
-                Watch a day
-              </button>
-              <button type="button" aria-pressed={playing} onClick={() => setPlaying(true)}>
-                You against the AI
-              </button>
+            <div role="group" aria-label="What to do" className="segments">
+              {(Object.keys(MODES) as (keyof typeof MODES)[]).map((m) => (
+                <button key={m} type="button" aria-pressed={m === mode} onClick={() => setMode(m)}>
+                  {MODES[m].name}
+                </button>
+              ))}
             </div>
             <div role="group" aria-label="Market" className="segments">
               {own.map((m) => (
@@ -112,7 +133,7 @@ export function PastDayPage({ account }: { account: PastDayMarket['account'] }) 
                 </button>
               ))}
             </div>
-            {!playing && (
+            {watching && (
               <label className="flex items-center gap-2 text-xs text-slate-400">
                 Day
                 <select
@@ -120,9 +141,9 @@ export function PastDayPage({ account }: { account: PastDayMarket['account'] }) 
                   onChange={(e) => setChosenDay(e.target.value)}
                   className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm text-white"
                 >
-                  {market.days.map((d) => (
+                  {(choices ?? []).map((d) => (
                     <option key={d} value={d}>
-                      {dayLabel(d)}
+                      {d === old ? yearLabel(d) : dayLabel(d)}
                     </option>
                   ))}
                 </select>
@@ -131,8 +152,21 @@ export function PastDayPage({ account }: { account: PastDayMarket['account'] }) 
           </div>
         )}
       </div>
-      {playing && market && <HiddenDayGame key={market.key} market={market} markets={own} />}
-      {!playing && problem && (
+      {mode === 'PLAY' && market && (
+        <HiddenDayGame key={market.key} market={market} markets={own} />
+      )}
+      {mode === 'HARDEST' && market && (
+        <HardestDays
+          key={market.key}
+          market={market}
+          onWatch={(d) => {
+            setHardDay({ market: market.key, day: d })
+            setChosenDay(d)
+            setMode('WATCH')
+          }}
+        />
+      )}
+      {watching && problem && (
         <p
           role="alert"
           className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200"
@@ -142,12 +176,12 @@ export function PastDayPage({ account }: { account: PastDayMarket['account'] }) 
             : 'This day could not be loaded. Try again in a minute.'}
         </p>
       )}
-      {!playing && !problem && !past.data && (
+      {watching && !problem && !past.data && (
         <p className="surface p-4 text-sm text-slate-400">
           Loading the day’s prices and trading it. The first time can take up to half a minute.
         </p>
       )}
-      {!playing && past.data && day && (
+      {watching && past.data && day && (
         <Player key={`${past.data.market.key}-${day}`} past={past.data} day={day} ai={ai.data} />
       )}
     </div>

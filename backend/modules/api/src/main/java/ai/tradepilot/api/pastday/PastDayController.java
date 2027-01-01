@@ -2,6 +2,7 @@ package ai.tradepilot.api.pastday;
 
 import ai.tradepilot.backtest.pastday.DayMarket;
 import ai.tradepilot.backtest.pastday.DayResult;
+import ai.tradepilot.backtest.pastday.HardDays;
 import ai.tradepilot.backtest.pastday.PastDayAi;
 import ai.tradepilot.backtest.pastday.PastDayAiView;
 import ai.tradepilot.backtest.pastday.PastDayGame;
@@ -66,6 +67,18 @@ public class PastDayController {
   @GetMapping
   public List<DayMarket> markets() {
     return days.markets();
+  }
+
+  /**
+   * The hardest days of a market, for the worst-day test (ADR-0204).
+   *
+   * @param principal the signed-in user
+   * @param market key of the market
+   * @return the days and the account's limits
+   */
+  @GetMapping("/{market}/hardest")
+  public HardDays hardest(Principal principal, @PathVariable String market) {
+    return answer(() -> days.hardest(user(principal), market));
   }
 
   /**

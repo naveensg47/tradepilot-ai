@@ -1,5 +1,6 @@
 import { getAuthJson, requestJson } from './http'
 import type {
+  HardDays,
   PastDay,
   PastDayAi,
   PastDayGame,
@@ -18,6 +19,11 @@ export function fetchPastDayMarkets(): Promise<PastDayMarket[]> {
 /** A past day with the trades of the strategies. It costs nothing. */
 export function fetchPastDay(market: string, day: string): Promise<PastDay> {
   return getAuthJson<PastDay>(`${API}/${market}/${day}`)
+}
+
+/** The days a market moved most, for the worst-day test (ADR-0204). */
+export function fetchHardDays(market: string): Promise<HardDays> {
+  return getAuthJson<HardDays>(`${API}/${market}/hardest`)
 }
 
 /** The AI's part of a past day, with what it would cost. */
