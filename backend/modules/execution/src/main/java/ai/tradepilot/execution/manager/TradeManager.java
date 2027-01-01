@@ -966,7 +966,6 @@ public class TradeManager {
         || candle.openTime().equals(trailedCandle.get(t.id()))) {
       return;
     }
-    trailedCandle.put(t.id(), candle.openTime());
     Direction dir = t.direction();
     // Candles are the real market's; a trade judged on it moves them by its shift (ADR-0113).
     BigDecimal extreme =
@@ -1013,14 +1012,18 @@ public class TradeManager {
     }
     if (!StopRules.tightens(dir, m.stopNow(), stop, tick)) {
       log.debug("Trade {}: trailing stop {} does not tighten {}", t.id(), stop, m.stopNow());
-      return;
-    }
-    if (!StopRules.safeDistance(dir, price, stop, minGap(m))) {
+    } else if (!StopRules.safeDistance(dir, price, stop, minGap(m))) {
       log.debug("Trade {}: trailing stop {} too close to price {}", t.id(), stop, price);
+    } else if (!moveStop(
+        t,
+        m,
+        stop,
+        m.target2Reached() ? ManagementStage.SECURED : ManagementStage.TRAILING,
+        what)) {
+      // Recheck safety and retry on the next pass if the venue could not move the stop.
       return;
     }
-    moveStop(
-        t, m, stop, m.target2Reached() ? ManagementStage.SECURED : ManagementStage.TRAILING, what);
+    trailedCandle.put(t.id(), candle.openTime());
   }
 
   /** The longer of two candle sizes. */

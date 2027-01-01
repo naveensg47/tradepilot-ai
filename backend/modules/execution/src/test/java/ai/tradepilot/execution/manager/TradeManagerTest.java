@@ -174,6 +174,24 @@ class TradeManagerTest {
   }
 
   @Test
+  void trailRetriesAfterTimeoutWithoutWaitingForAnotherCandle() {
+    useAtrTrailOnly();
+    ManagedTrade t = save(2);
+    plans.save(managed(t.id(), ManagementStage.BREAK_EVEN, "96096", 2));
+    price("97900");
+    manager.onCandleClosed(candleEvent(candle(OPENED.plus(Duration.ofHours(1)), "98000", "97500")));
+    when(exchange.editStopPrice(any(), anyLong(), any()))
+        .thenThrow(new IllegalStateException("timeout"))
+        .thenReturn(stopOrder());
+    manager.manageAll();
+    assertThat(plans.rows.get(t.id()).stopNow()).isEqualByComparingTo("96096");
+    manager.manageAll();
+    assertThat(plans.rows.get(t.id()).stopNow()).isEqualByComparingTo("97200");
+    manager.manageAll();
+    verify(exchange, times(2)).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("97200"));
+  }
+
+  @Test
   void theStopTrailsAtEachCandleCloseAndNeverLoosens() {
     useAtrTrailOnly();
     ManagedTrade t = save(2);
