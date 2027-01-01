@@ -1039,6 +1039,30 @@ describe('App', () => {
     expect(names()).toContain('Autopilot')
   })
 
+  it('has a tab for each trade type in the Zerodha account and says why the short ones are empty', async () => {
+    renderAt('/zerodha', true)
+    const user = userEvent.setup()
+    const tabs = await screen.findByRole('navigation', { name: 'Trade type' })
+    expect(within(tabs).getByRole('link', { current: 'page' })).toHaveTextContent('Swing')
+
+    for (const [tab, title] of [
+      ['Intraday', 'No intraday trades are suggested'],
+      ['Scalp', 'No scalp trades are suggested'],
+    ]) {
+      await user.click(
+        within(screen.getByRole('navigation', { name: 'Trade type' })).getByRole('link', {
+          name: tab,
+        }),
+      )
+      expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+      expect(
+        within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+          current: 'page',
+        }),
+      ).toHaveTextContent('Home')
+    }
+  })
+
   it('opens the old Nifty and Sensex address in the Zerodha account', async () => {
     renderAt('/indexes', true)
     expect(

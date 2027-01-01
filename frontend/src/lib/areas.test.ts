@@ -21,6 +21,8 @@ describe('areaOf', () => {
 
   it.each([
     ['/zerodha', 'Home'],
+    ['/zerodha/intraday', 'Home'],
+    ['/zerodha/scalp', 'Home'],
     ['/zerodha/results', 'Results'],
     ['/zerodha/settings/alerts', 'Settings'],
   ])('puts %s under %s on Zerodha, where every address starts with its home', (path, label) => {
