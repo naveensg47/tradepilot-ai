@@ -192,16 +192,45 @@ public class StopRestorer {
     if (told != null) {
       record(t, told);
     }
-    Optional<ExchangeOrder> first = stops.stream().filter(o -> !isPutBack(o)).findFirst();
-    if (first.isPresent()) {
+    List<ExchangeOrder> originals = originals(stops);
+    if (!originals.isEmpty()) {
+      // A returning bracket can arrive one leg at a time; the put-back stop stays until then.
+      if (!cover(originals, contracts)) {
+        return;
+      }
       log.warn("Trade {} {}: the first stop is back; keeping only that one", t.id(), t.symbol());
       // Only one of the two may have followed the trade, so set the one that stays first.
-      exchange.editStopPrice(t.symbol(), first.get().exchangeOrderId(), onExchange(t, stop));
+      BigDecimal price = onExchange(t, stop);
+      for (ExchangeOrder leg : originals) {
+        ExchangeOrder edited = exchange.editStopPrice(t.symbol(), leg.exchangeOrderId(), price);
+        if (edited == null
+            || edited.exchangeOrderId() != leg.exchangeOrderId()
+            || edited.state() == OrderState.CANCELLED
+            || edited.state() == OrderState.FILLED) {
+          return;
+        }
+      }
       cancel(own.get(), book);
     } else if (own.get().size() != contracts && cancel(own.get(), book)) {
       log.info("Trade {} {}: new stop for {} contracts", t.id(), t.symbol(), contracts);
       putBack(t, contracts, stop, false, book);
     }
+  }
+
+  /** The stops the app did not put back itself, each once. */
+  private static List<ExchangeOrder> originals(List<ExchangeOrder> stops) {
+    Set<Long> seen = new HashSet<>();
+    return stops.stream().filter(o -> !isPutBack(o) && seen.add(o.exchangeOrderId())).toList();
+  }
+
+  /**
+   * Whether these stops together cover a position. Delta does not document the size it reports for
+   * a bracket's stop, so one without a size counts as covering all of it.
+   */
+  private static boolean cover(List<ExchangeOrder> stops, long contracts) {
+    return stops.stream().anyMatch(o -> o.size() <= 0)
+        || stops.stream().mapToLong(o -> Math.max(0, Math.min(o.unfilledSize(), o.size()))).sum()
+            >= contracts;
   }
 
   /**
