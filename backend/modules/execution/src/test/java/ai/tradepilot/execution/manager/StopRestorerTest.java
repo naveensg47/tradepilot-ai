@@ -96,6 +96,8 @@ class StopRestorerTest {
     when(exchange.placeStopLoss(any(), any(), anyLong(), any(), any()))
         .thenAnswer(i ->
             put(stop(900 + orders.size(), i.getArgument(4), i.getArgument(1), i.getArgument(2))));
+    when(exchange.editStopPrice(any(), anyLong(), any()))
+        .thenAnswer(i -> orders.get(i.<Long>getArgument(1)));
     when(exchange.cancelOrder(any(), anyLong()))
         .thenAnswer(i -> put(cancelled(orders.get(i.<Long>getArgument(1)))));
     price("96200");
@@ -319,6 +321,30 @@ class StopRestorerTest {
   }
 
   @Test
+  void rejectedCleanupKeepsTheOrphanVisibleToReconciliation() {
+    ManagedTrade t = open(Direction.LONG);
+    pass();
+    pass();
+    trades.update(t.withStatus(TradeStatus.CLOSED, null, clock.instant()));
+    positions.clear();
+    doThrow(new ExchangeRejectedException("cancel refused", "forbidden"))
+        .when(exchange)
+        .cancelOrder(any(), anyLong());
+    assertThat(pass()).hasSize(1).containsExactlyElementsOf(openOrders());
+  }
+
+  @Test
+  void pendingCancellationKeepsTheOrphanVisibleToReconciliation() {
+    ManagedTrade t = open(Direction.LONG);
+    pass();
+    pass();
+    trades.update(t.withStatus(TradeStatus.CLOSED, null, clock.instant()));
+    positions.clear();
+    doAnswer(i -> orders.get(i.<Long>getArgument(1))).when(exchange).cancelOrder(any(), anyLong());
+    assertThat(pass()).hasSize(1).containsExactlyElementsOf(openOrders());
+  }
+
+  @Test
   void aStopLeftBehindByAClosedTradeIsCancelled() {
     ManagedTrade t = open(Direction.LONG);
     pass();
@@ -343,6 +369,48 @@ class StopRestorerTest {
     assertThat(openOrders()).hasSize(1);
     verify(exchange).placeStopLoss(any(), any(), eq(2L), at("96100"), any());
     assertThat(restored()).as("told once, not again for a new size").hasSize(1);
+  }
+
+  @Test
+  void undersizedReturningStopCannotDisplaceFullProtection() {
+    open(Direction.LONG);
+    pass();
+    pass();
+    put(stop(888, null, OrderSide.SELL, 1));
+    pass();
+    assertThat(openOrders()).anyMatch(o -> o.size() == 4);
+    verify(exchange, never()).cancelOrder(any(), anyLong());
+  }
+
+  @Test
+  void aBareEditReplyStillEndsTheHandover() {
+    open(Direction.LONG);
+    pass();
+    pass();
+    put(stop(888, null, OrderSide.SELL, 4));
+    when(exchange.editStopPrice(any(), anyLong(), any()))
+        .thenAnswer(i ->
+            ExchangeOrder.basic(
+                i.getArgument(1), null, null, null, null, 0, 0, null, OrderState.PENDING, null));
+
+    pass();
+    pass();
+
+    assertThat(openOrders()).extracting(ExchangeOrder::exchangeOrderId).containsExactly(888L);
+    verify(exchange).editStopPrice(any(), anyLong(), any());
+  }
+
+  @Test
+  void returningSplitStopsBothFollowBeforeBackupIsRemoved() {
+    open(Direction.LONG);
+    pass();
+    pass();
+    put(stop(888, null, OrderSide.SELL, 2));
+    put(stop(889, null, OrderSide.SELL, 2));
+    pass();
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(888L), at("95000"));
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(889L), at("95000"));
+    assertThat(openOrders()).hasSize(2);
   }
 
   @Test

@@ -318,7 +318,21 @@ public class TradeReconciler implements ExchangeRecheck {
       throw new IllegalStateException(
           "Delta entry lookup reported fewer fills than already observed");
     }
-    applyEntry(trade, order.get(), expired);
+    ExchangeOrder found = order.get();
+    if ((found.state() == OrderState.OPEN || found.state() == OrderState.PENDING)
+        && found.filledSize() > knownFilled) {
+      // The lookup can be newer than the book, including during cancellation.
+      if (!Objects.equals(trade.exchangeOrderId(), found.exchangeOrderId())
+          || (found.symbol() != null && !trade.symbol().equals(found.symbol()))
+          || found.side() != trade.direction().entrySide()
+          || found.reduceOnly()
+          || found.size() != trade.contracts()
+          || found.unfilledSize() <= 0) {
+        throw new IllegalStateException("Cannot verify partial entry from Delta lookup");
+      }
+      notePartialFill(trade, found, now);
+    }
+    applyEntry(trade, found, expired);
   }
 
   /**
