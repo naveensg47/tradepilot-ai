@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/s-cancel-race · Verify waiting entry cancellations before confirming success · no ADR or migration · in progress.
+- ChatGPT · backend/s-cancel-race · Verify waiting entry cancellations before confirming success · no ADR or migration · open (PR #377).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
