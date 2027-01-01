@@ -391,6 +391,73 @@ class TradeManagerTest {
   }
 
   @Test
+  void lostCloseWithEmptyLookupDoesNotDuplicateAnOrderStillOnTheBook() {
+    ManagedTrade t = save(4);
+    String cid = "tmx-" + t.id();
+    when(exchange.placeOrder(any())).thenThrow(new IllegalStateException("lost reply"));
+    manager.closeByHand(USER, t.id());
+    clock.set(OPENED.plus(Duration.ofMinutes(4)));
+    when(exchange.findOrder(cid)).thenReturn(Optional.empty());
+    ExchangeOrder active =
+        ExchangeOrder.basic(
+            950,
+            cid,
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            4,
+            4,
+            null,
+            OrderState.OPEN,
+            OPENED);
+    when(exchange.getOpenOrders()).thenReturn(List.of(active));
+    when(exchange.getPositions())
+        .thenReturn(List.of(new ai.tradepilot.common.domain.Position("BTCUSD", 4, null)));
+
+    manager.manageAll();
+    manager.manageAll();
+
+    verify(exchange, times(1)).placeOrder(any());
+    assertThat(plans.rows.get(t.id()).pendingClientId()).isEqualTo(cid);
+  }
+
+  @Test
+  void lostCloseWithEmptyLookupWaitsForReconciliationWhenFlat() {
+    ManagedTrade t = save(4);
+    when(exchange.placeOrder(any())).thenThrow(new IllegalStateException("lost reply"));
+    manager.closeByHand(USER, t.id());
+    clock.set(OPENED.plus(Duration.ofMinutes(4)));
+    when(exchange.findOrder(any())).thenReturn(Optional.empty());
+    when(exchange.getPositions()).thenReturn(List.of());
+
+    manager.manageAll();
+    manager.manageAll();
+
+    verify(exchange, times(1)).placeOrder(any());
+  }
+
+  @Test
+  void lostCloseRetriesOnlyAfterSuccessfulReadsConfirmTheOriginalPositionRemains() {
+    ManagedTrade t = save(4);
+    String cid = "tmx-" + t.id();
+    when(exchange.placeOrder(any())).thenThrow(new IllegalStateException("timeout"));
+    manager.closeByHand(USER, t.id());
+    clock.set(OPENED.plus(Duration.ofMinutes(4)));
+    when(exchange.findOrder(cid)).thenReturn(Optional.empty());
+    when(exchange.getPositions())
+        .thenThrow(new IllegalStateException("offline"))
+        .thenReturn(List.of(new ai.tradepilot.common.domain.Position("BTCUSD", 4, null)));
+
+    manager.manageAll();
+    assertThat(plans.rows.get(t.id()).pendingClientId()).isEqualTo(cid);
+    manager.manageAll();
+    manager.manageAll();
+
+    verify(exchange, times(2)).placeOrder(any());
+    assertThat(plans.rows.get(t.id()).pendingClientId()).isEqualTo(cid + "-2");
+  }
+
+  @Test
   void closingByHandSendsAMarketClose() {
     ManagedTrade t = save(4);
     when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 4, "96100"));

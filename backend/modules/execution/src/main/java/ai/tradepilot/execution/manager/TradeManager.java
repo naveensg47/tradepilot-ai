@@ -1121,7 +1121,20 @@ public class TradeManager {
     Optional<ExchangeOrder> order = exchange.findOrder(m.pendingClientId());
     if (order.isEmpty()) {
       if (Duration.between(m.pendingSince(), now).compareTo(settings.pendingGiveUpAfter()) >= 0) {
-        log.warn("Trade {}: order {} never reached Delta", t.id(), m.pendingClientId());
+        // A missing lookup alone cannot release the id for another close. Read the book
+        // first, then the position in case the order filled between the two reads.
+        if (exchange.getOpenOrders().stream()
+            .anyMatch(o -> m.pendingClientId().equals(o.clientOrderId()))) {
+          return;
+        }
+        if (m.pendingKind() == PendingKind.EXIT
+            && exchange.getPositions().stream()
+                .noneMatch(p ->
+                    t.symbol().equals(p.symbol())
+                        && p.size() == t.direction().sign() * m.openContracts())) {
+          return; // Flat or changed position: leave the pending close for reconciliation.
+        }
+        log.warn("Trade {}: pending order {} not found on Delta", t.id(), m.pendingClientId());
         plans.save(m.withoutPending(now));
       }
       return;
