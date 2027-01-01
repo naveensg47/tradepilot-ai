@@ -1005,6 +1005,36 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void oldStopCannotProtectANewTradeOnTheSameMarket() {
+    ManagedTrade current = save(open());
+    ExchangeOrder old =
+        new ExchangeOrder(
+            999,
+            "tps-" + (current.id() + 1) + "-1",
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            50,
+            50,
+            null,
+            OrderState.PENDING,
+            CREATED,
+            null,
+            null,
+            true,
+            StopKind.STOP_LOSS);
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(old)).thenReturn(List.of(stopLoss()));
+    when(exchange.cancelOrder("BTCUSD", 999L)).thenReturn(old);
+    reconciler.reconcile();
+    assertThat(status.readyForEntry(USER)).isFalse();
+    assertThat(status.problem(USER))
+        .hasValueSatisfying(p -> assertThat(p).contains("untracked order"));
+    reconciler.reconcile();
+    assertThat(status.readyForEntry(USER)).isTrue();
+  }
+
+  @Test
   void anUnknownPositionPausesNewTrades() {
     when(exchange.getPositions()).thenReturn(List.of(new Position("XAUTUSD", -3, null)));
 

@@ -783,10 +783,14 @@ public class TradeReconciler implements ExchangeRecheck {
       return "Legacy live trades belong to a different account. Verify ownership before trading.";
     }
     for (ExchangeOrder order : openOrders) {
+      // A previous trade's stop or exit can survive a refused cancellation. Its explicit
+      // trade ID takes precedence over a symbol match, even for a reduce-only order.
+      Optional<Long> managedId = TradeManager.tradeOf(order.clientOrderId());
       boolean tracked =
           live.stream()
               .anyMatch(t ->
                   t.symbol().equals(order.symbol())
+                      && (managedId.isEmpty() || managedId.get().equals(t.id()))
                       && (order.reduceOnly()
                           || order.stopKind() != null
                           || Long.valueOf(order.exchangeOrderId()).equals(t.exchangeOrderId())

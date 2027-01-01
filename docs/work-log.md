@@ -42,6 +42,10 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | ChatGPT and Claude | New trades wait while an order of an earlier trade is still open on the same market (no ADR, no migration) | #391 |
+| 2027-01-01 | ChatGPT and Claude | New trades wait while Delta holds more or fewer contracts than a waiting entry has filled (no ADR, no migration) | #390 |
+| 2027-01-01 | ChatGPT and Claude | A waiting entry is followed by Delta's own order id, so another order with the same client id cannot open it (no ADR, no migration) | #389 |
+| 2027-01-01 | ChatGPT and Claude | An exit keeps its real price when Delta's history also shows the same order without details (no ADR, no migration) | #388 |
 | 2027-01-01 | Claude | A separate workspace for each broker, chosen after sign-in (ADR-0196, no migration) | #393 |
 | 2027-01-01 | Claude | Nifty 50 and Sensex suggestions on paper, new module `indexes` (ADR-0195, V86) | #392 |
 | 2027-01-01 | ChatGPT and Claude | A waiting entry that Delta lists without its unfilled size is looked up, not counted as filled (no ADR, no migration) | #387 |
