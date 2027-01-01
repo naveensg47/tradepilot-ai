@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0197 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0198 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V87 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
@@ -36,8 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Nifty 50 and Sensex suggestions on paper, new module `indexes` (ADR-0195, V86), open (PR #392)
-- Claude: a separate workspace for each broker, chosen after sign-in (ADR-0196, no migration, builds on #392), open (PR #393)
+- Claude: swing, intraday and scalp tabs for Nifty and Sensex (ADR-0197, no migration), open (PR #394)
 
 ## Done (newest first)
 
@@ -47,6 +46,8 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 | 2027-01-01 | ChatGPT and Claude | New trades wait while Delta holds more or fewer contracts than a waiting entry has filled (no ADR, no migration) | #390 |
 | 2027-01-01 | ChatGPT and Claude | A waiting entry is followed by Delta's own order id, so another order with the same client id cannot open it (no ADR, no migration) | #389 |
 | 2027-01-01 | ChatGPT and Claude | An exit keeps its real price when Delta's history also shows the same order without details (no ADR, no migration) | #388 |
+| 2027-01-01 | Claude | A separate workspace for each broker, chosen after sign-in (ADR-0196, no migration) | #393 |
+| 2027-01-01 | Claude | Nifty 50 and Sensex suggestions on paper, new module `indexes` (ADR-0195, V86) | #392 |
 | 2027-01-01 | ChatGPT and Claude | A waiting entry that Delta lists without its unfilled size is looked up, not counted as filled (no ADR, no migration) | #387 |
 | 2027-01-01 | ChatGPT and Claude | A put-back stop also stays when a returning stop turns out smaller after its price was moved (no ADR, no migration) | #386 |
 | 2027-01-01 | ChatGPT and Claude | A cancelled entry without a clear filled size is looked up again; if it stays unclear, the position size decides (no ADR, no migration) | #385 |

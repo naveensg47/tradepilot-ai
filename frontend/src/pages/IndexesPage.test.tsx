@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api/indexesApi'
 import type { Indexes, IndexSuggestion } from '../api/indexesTypes'
@@ -60,7 +61,7 @@ function show(view: Indexes, page = <IndexesPage />) {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      {page}
+      <MemoryRouter>{page}</MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -116,7 +117,9 @@ describe('IndexesPage (ADR-0195)', () => {
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <IndexesPage />
+        <MemoryRouter>
+          <IndexesPage />
+        </MemoryRouter>
       </QueryClientProvider>,
     )
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load')
