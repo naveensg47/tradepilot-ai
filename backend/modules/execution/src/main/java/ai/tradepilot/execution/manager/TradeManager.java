@@ -98,6 +98,9 @@ public class TradeManager {
 
   private static final Logger log = LoggerFactory.getLogger(TradeManager.class);
 
+  /** Delta's clock may differ from ours, so order history is read from a little earlier. */
+  private static final Duration HISTORY_SLACK = Duration.ofMinutes(5);
+
   /** Client order id prefix of the partial exit at target 1. */
   public static final String PARTIAL_PREFIX = "tm1-";
 
@@ -1148,7 +1151,7 @@ public class TradeManager {
           // A finished partial can disappear from the book and client lookup. Recover only
           // this trade's reduce-only order, never infer a fill from a manual position change.
           var historical =
-              exchange.getOrderHistory(t.symbol(), m.pendingSince()).stream()
+              exchange.getOrderHistory(t.symbol(), m.pendingSince().minus(HISTORY_SLACK)).stream()
                   .filter(o ->
                       m.pendingClientId().equals(o.clientOrderId())
                           && t.symbol().equals(o.symbol())

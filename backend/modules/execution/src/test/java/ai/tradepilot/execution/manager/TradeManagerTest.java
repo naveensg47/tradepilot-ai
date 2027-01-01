@@ -318,7 +318,8 @@ class TradeManagerTest {
     when(exchange.placeOrder(any())).thenThrow(new IllegalStateException("timeout"));
     manager.manageAll();
     clock.set(OPENED.plus(Duration.ofMinutes(4)));
-    when(exchange.getOrderHistory(eq("BTCUSD"), any()))
+    when(exchange.getOrderHistory(
+            eq("BTCUSD"), org.mockito.ArgumentMatchers.argThat(from -> from.isBefore(OPENED))))
         .thenReturn(List.of(filled("tm1-999999", 1, "97000"), filled("tm1-" + t.id(), 2, "97000")));
     manager.manageAll();
     assertThat(plans.rows.get(t.id()).openContracts()).isEqualTo(2);
