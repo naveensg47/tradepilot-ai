@@ -11,6 +11,7 @@ import { fetchVenue, VENUE_KEY } from '../api/venueApi'
 import { MarketPulse } from '../components/MarketPulse'
 import { GamePlanCard } from '../components/GamePlanCard'
 import { RightNow, type Alert } from '../components/RightNow'
+import { RunningTestsCard } from '../components/RunningTestsCard'
 import { RealMoneyBadge } from '../components/RealMoneyBadge'
 import { SideBadge } from '../components/SideBadge'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
@@ -49,7 +50,8 @@ const MOST_TRADES = 200
  * Home (/, ADR-0042, ADR-0123, ADR-0162): "what is it doing, and how am I doing?" on one screen.
  * The "Right now" panel answers the first: the true state, what is running, what comes next and
  * what needs a look. Then four big numbers, live prices, the AI's waiting trades when there are
- * any, the last trades and today's plan. Every block links to the page with the full detail.
+ * any, the last trades, today's plan and the tests that are running (ADR-0194). Every block links
+ * to the page with the full detail.
  */
 export function HomePage() {
   const now = useNow(1_000)
@@ -286,6 +288,7 @@ export function HomePage() {
         </Card>
         <GamePlanCard />
       </div>
+      <RunningTestsCard now={now} />
     </div>
   )
 }

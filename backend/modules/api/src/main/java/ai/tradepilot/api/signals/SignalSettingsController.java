@@ -4,6 +4,7 @@ import ai.tradepilot.analysis.judge.claude.DailyAiBudget;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.signal.live.LiveAnalysis;
 import ai.tradepilot.signal.live.LiveAnalysisService;
+import ai.tradepilot.signal.style.TradeTypeSettings;
 import ai.tradepilot.signal.style.TradingStyleService;
 import ai.tradepilot.signal.targetcheck.TargetCheck;
 import java.math.BigDecimal;
@@ -34,22 +35,26 @@ public class SignalSettingsController {
   private final TargetCheck targetCheck;
   private final DailyAiBudget ai;
   private final LiveAnalysisService live;
+  private final TradeTypeSettings types;
 
   /**
    * @param styles each instrument's trading style
    * @param targetCheck the target check
    * @param ai today's AI spending against the daily cap
    * @param live "Analyse now"
+   * @param types the trade types each market takes
    */
   public SignalSettingsController(
       TradingStyleService styles,
       TargetCheck targetCheck,
       DailyAiBudget ai,
-      LiveAnalysisService live) {
+      LiveAnalysisService live,
+      TradeTypeSettings types) {
     this.styles = styles;
     this.targetCheck = targetCheck;
     this.ai = ai;
     this.live = live;
+    this.types = types;
   }
 
   /**
@@ -128,7 +133,7 @@ public class SignalSettingsController {
 
   /** Builds the styles view. */
   private StylesView view() {
-    return StylesView.of(styles.settings(), styles.all(), ai.status());
+    return StylesView.of(styles.settings(), styles.all(), types, ai.status());
   }
 
   /** Returns the signed-in user's id, or 401. */
