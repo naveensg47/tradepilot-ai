@@ -492,6 +492,29 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void aLookupWithoutTheSymbolStillConfirmsTheEntry() {
+    save(trade(TradeStatus.UNCONFIRMED));
+    when(exchange.findOrder("tp-1"))
+        .thenReturn(
+            Optional.of(
+                ExchangeOrder.basic(
+                    777,
+                    null,
+                    null,
+                    OrderSide.BUY,
+                    OrderType.LIMIT,
+                    50,
+                    50,
+                    null,
+                    OrderState.OPEN,
+                    CREATED)));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+  }
+
+  @Test
   void anUnconfirmedEntryCannotAdoptAConflictingBookOrder() {
     save(trade(TradeStatus.UNCONFIRMED));
     ExchangeOrder other =

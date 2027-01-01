@@ -234,8 +234,9 @@ public class TradeReconciler implements ExchangeRecheck {
             .or(() -> exchange.findOrder(trade.clientOrderId()));
     if (order.isPresent()) {
       ExchangeOrder found = order.get();
-      if (!trade.clientOrderId().equals(found.clientOrderId())
-          || !trade.symbol().equals(found.symbol())
+      // A name Delta leaves out is no conflict; only a different one is.
+      if ((found.clientOrderId() != null && !trade.clientOrderId().equals(found.clientOrderId()))
+          || (found.symbol() != null && !trade.symbol().equals(found.symbol()))
           || found.side() != trade.direction().entrySide()
           || found.reduceOnly()
           || found.size() != trade.contracts()) {
