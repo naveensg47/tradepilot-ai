@@ -44,6 +44,7 @@ import java.time.Instant;
  *     when the AI suggested no trade
  * @param paperExit price the signal's paper trade ended at; null while it runs or without a fill
  * @param trade the signed-in account's own order from this signal; null when there was none
+ * @param check what the safety checks said for the signed-in account; null when never checked
  */
 public record DecisionSummaryView(
     long id,
@@ -74,7 +75,8 @@ public record DecisionSummaryView(
     Long aiLatencyMillis,
     StrategyBasis strategy,
     String paperExit,
-    DecisionTradeView trade) {
+    DecisionTradeView trade,
+    DecisionCheckView check) {
 
   /**
    * Converts a decision.
@@ -83,9 +85,11 @@ public record DecisionSummaryView(
    * @param basis what its signal is based on; {@code null} for a skip, where the AI's own
    *     suggestion is named when it made one
    * @param trade the signed-in account's own order from it, or {@code null}
+   * @param check what the safety checks said for that account, or {@code null}
    * @return the row
    */
-  public static DecisionSummaryView from(Decision d, StrategyBasis basis, DecisionTradeView trade) {
+  public static DecisionSummaryView from(
+      Decision d, StrategyBasis basis, DecisionTradeView trade, DecisionCheckView check) {
     TradeSignal s = d.signal();
     String headline =
         d.judgement() != null && (s != null || d.skipDetail() == null)
@@ -120,7 +124,8 @@ public record DecisionSummaryView(
         d.aiCall() == null || d.aiCall().latencyMillis() <= 0 ? null : d.aiCall().latencyMillis(),
         basis != null ? basis : StrategyBasis.suggested(d.judgement()),
         s == null ? null : Decimals.text(s.tracking().exitPrice()),
-        trade);
+        trade,
+        check);
   }
 
   /**
