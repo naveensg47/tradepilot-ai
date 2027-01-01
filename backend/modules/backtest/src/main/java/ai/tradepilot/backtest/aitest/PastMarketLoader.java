@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 
 /** Loads one market's past for a test (ADR-0137): missing candles, costs and funding included. */
 @Component
-class PastMarketLoader {
+public class PastMarketLoader {
 
   private static final Logger log = LoggerFactory.getLogger(PastMarketLoader.class);
 
@@ -65,7 +65,7 @@ class PastMarketLoader {
    * @param progress told what is being loaded, in plain words
    * @return the market up to now
    */
-  PastMarket load(String symbol, Instant firstMoment, Consumer<String> progress) {
+  public PastMarket load(String symbol, Instant firstMoment, Consumer<String> progress) {
     Instant now = clock.instant();
     // One day more than the level facts look back, so the first moment has them in full.
     int warmUp = Math.max(WARM_UP_DAYS, reader.levelDays() + 1);

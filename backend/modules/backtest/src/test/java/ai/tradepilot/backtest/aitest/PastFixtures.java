@@ -42,19 +42,19 @@ import java.util.Random;
 import org.springframework.beans.factory.ObjectProvider;
 
 /** A made-up gold market and the real past reader, for the tests of ADR-0137. */
-final class PastFixtures {
+public final class PastFixtures {
 
-  static final String GOLD = "XAUTUSD";
-  static final Instant START = Instant.parse("2026-07-01T00:00:00Z");
-  static final Instrument INSTRUMENT =
+  public static final String GOLD = "XAUTUSD";
+  public static final Instant START = Instant.parse("2026-07-01T00:00:00Z");
+  public static final Instrument INSTRUMENT =
       new Instrument(
           1L, GOLD, "perpetual_futures", new BigDecimal("0.01"), new BigDecimal("0.001"), true);
-  static final CostModel NO_COSTS = new CostModel(0, 0, 0, 0);
+  public static final CostModel NO_COSTS = new CostModel(0, 0, 0, 0);
 
   private PastFixtures() {}
 
   /** 5 minute candles of a random walk around 3600. */
-  static List<Candle> walk(int days, long seed) {
+  public static List<Candle> walk(int days, long seed) {
     Random random = new Random(seed);
     List<Candle> out = new ArrayList<>();
     double price = 3600;
@@ -93,7 +93,7 @@ final class PastFixtures {
   }
 
   /** A market over the given 5 minute candles. */
-  static PastMarket market(List<Candle> five, CostModel costs) {
+  public static PastMarket market(List<Candle> five, CostModel costs) {
     Instant now = five.getLast().closeTime();
     return new PastMarket(
         INSTRUMENT,

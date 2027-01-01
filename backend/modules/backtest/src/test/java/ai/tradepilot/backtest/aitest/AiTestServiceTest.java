@@ -437,6 +437,11 @@ class AiTestServiceTest {
     }
 
     @Override
+    public InstructionVersion indexDayVersion() {
+      return new InstructionVersion("index", "Index", "", false, false);
+    }
+
+    @Override
     public BigDecimal worstCost(String tag, PastQuestion question) {
       return new BigDecimal("0.10");
     }
