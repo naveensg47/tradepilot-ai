@@ -33,7 +33,7 @@ when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` 
 migration fails on existing databases.
 
 ## In progress
-
+- ChatGPT · backend/z-waiting-exposure · Check actual exposure against waiting entry fills · no ADR or migration · open (PR #390).
 - ChatGPT · backend/z-orphan-identity · Reject manager orders belonging to a previous trade · no ADR or migration · open (PR #391).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
