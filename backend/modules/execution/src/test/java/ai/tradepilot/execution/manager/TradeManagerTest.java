@@ -400,6 +400,40 @@ class TradeManagerTest {
   }
 
   @Test
+  void aPartialExitThatNeverTellsItsSizeIsSettledByThePosition() {
+    ManagedTrade t = save(4);
+    price("97010");
+    String cid = "tm1-" + t.id();
+    ExchangeOrder sparse =
+        ExchangeOrder.basic(
+            950,
+            cid,
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            2,
+            0,
+            null,
+            OrderState.CANCELLED,
+            OPENED);
+    when(exchange.placeOrder(any())).thenReturn(sparse);
+    when(exchange.findOrder(cid)).thenReturn(Optional.of(sparse));
+    when(exchange.getPositions())
+        .thenReturn(List.of(new ai.tradepilot.common.domain.Position("BTCUSD", 3, null)));
+    manager.manageAll();
+    manager.manageAll();
+    assertThat(plans.rows.get(t.id()).hasPending()).isTrue();
+
+    clock.set(OPENED.plus(Duration.ofMinutes(4)));
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).openContracts()).isEqualTo(3);
+    assertThat(plans.rows.get(t.id()).hasPending()).isFalse();
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("96096"));
+    verify(exchange).placeOrder(any());
+  }
+
+  @Test
   void aLostPartialExitAnswerIsLookedUpThenTheStopMoves() {
     ManagedTrade t = save(4);
     price("97010");
