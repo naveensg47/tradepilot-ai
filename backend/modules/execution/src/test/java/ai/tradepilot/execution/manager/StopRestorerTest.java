@@ -384,6 +384,16 @@ class StopRestorerTest {
 
   @Test
   void aBareEditReplyStillEndsTheHandover() {
+    handoverEndsAfterAReplyOfSize(0);
+  }
+
+  @Test
+  void anEditReplyWithoutAnUnfilledSizeStillEndsTheHandover() {
+    handoverEndsAfterAReplyOfSize(4);
+  }
+
+  /** The first stop comes back and Delta's answer to the edit gives no unfilled size. */
+  private void handoverEndsAfterAReplyOfSize(long size) {
     open(Direction.LONG);
     pass();
     pass();
@@ -391,7 +401,7 @@ class StopRestorerTest {
     when(exchange.editStopPrice(any(), anyLong(), any()))
         .thenAnswer(i ->
             ExchangeOrder.basic(
-                i.getArgument(1), null, null, null, null, 0, 0, null, OrderState.PENDING, null));
+                i.getArgument(1), null, null, null, null, size, 0, null, OrderState.PENDING, null));
 
     pass();
     pass();
@@ -411,6 +421,21 @@ class StopRestorerTest {
     verify(exchange).editStopPrice(eq("BTCUSD"), eq(888L), at("95000"));
     verify(exchange).editStopPrice(eq("BTCUSD"), eq(889L), at("95000"));
     assertThat(openOrders()).hasSize(2);
+  }
+
+  @Test
+  void smallerEditedStopCannotDisplaceFullProtection() {
+    open(Direction.LONG);
+    pass();
+    pass();
+    put(stop(888, null, OrderSide.SELL, 4));
+    doAnswer(i -> put(stop(888, null, OrderSide.SELL, 1)))
+        .when(exchange)
+        .editStopPrice(any(), eq(888L), any());
+    List<ExchangeOrder> snapshot = pass();
+    assertThat(openOrders()).anyMatch(o -> o.size() == 4);
+    assertThat(snapshot).anyMatch(o -> o.exchangeOrderId() == 888 && o.size() == 1);
+    verify(exchange, never()).cancelOrder(any(), anyLong());
   }
 
   @Test

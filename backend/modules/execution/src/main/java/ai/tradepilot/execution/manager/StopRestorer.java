@@ -201,6 +201,7 @@ public class StopRestorer {
       log.warn("Trade {} {}: the first stop is back; keeping only that one", t.id(), t.symbol());
       // Only one of the two may have followed the trade, so set the one that stays first.
       BigDecimal price = onExchange(t, stop);
+      List<ExchangeOrder> updated = new ArrayList<>();
       for (ExchangeOrder leg : originals) {
         ExchangeOrder edited = exchange.editStopPrice(t.symbol(), leg.exchangeOrderId(), price);
         if (edited == null
@@ -209,8 +210,17 @@ public class StopRestorer {
             || edited.state() == OrderState.FILLED) {
           return;
         }
+        // Bare acknowledgements retain the observed leg. An explicit quantity supersedes it; an
+        // unfilled size that Delta leaves out reads as zero, which no working stop has.
+        boolean sized = edited.size() > 0 && edited.unfilledSize() > 0;
+        updated.add(sized ? edited : leg);
+        if (sized && t.matchesStop(edited)) {
+          book.replaceAll(o -> o.exchangeOrderId() == leg.exchangeOrderId() ? edited : o);
+        }
       }
-      cancel(own.get(), book);
+      if (cover(updated, contracts)) {
+        cancel(own.get(), book);
+      }
     } else if (own.get().size() != contracts && cancel(own.get(), book)) {
       log.info("Trade {} {}: new stop for {} contracts", t.id(), t.symbol(), contracts);
       putBack(t, contracts, stop, false, book);
