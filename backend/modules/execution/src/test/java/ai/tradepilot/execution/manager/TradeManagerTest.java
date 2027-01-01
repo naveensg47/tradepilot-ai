@@ -472,6 +472,41 @@ class TradeManagerTest {
   }
 
   @Test
+  void sparseCancelledCloseRecoversOnlyTheRemainingPosition() {
+    ManagedTrade t = save(4);
+    String cid = "tmx-" + t.id();
+    ExchangeOrder sparse =
+        new ExchangeOrder(
+            950,
+            cid,
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            4,
+            0,
+            null,
+            OrderState.CANCELLED,
+            OPENED,
+            null,
+            null,
+            true,
+            null);
+    when(exchange.placeOrder(any())).thenReturn(sparse).thenReturn(filled(cid + "-2", 3, "96100"));
+    when(exchange.findOrder(cid)).thenReturn(Optional.of(sparse));
+    manager.closeByHand(USER, t.id());
+    manager.manageAll();
+    verify(exchange).placeOrder(any());
+    clock.set(OPENED.plus(Duration.ofMinutes(4)));
+    when(exchange.getPositions())
+        .thenReturn(List.of(new ai.tradepilot.common.domain.Position("BTCUSD", 3, null)));
+    manager.manageAll();
+    manager.manageAll();
+    verify(exchange)
+        .placeOrder(
+            argThat(o -> o.size() == 3 && o.reduceOnly() && o.clientOrderId().equals(cid + "-2")));
+  }
+
+  @Test
   void lostCloseOfAPositionThatShrankIsSentAgainForTheRest() {
     ManagedTrade t = save(4);
     when(exchange.placeOrder(any())).thenThrow(new IllegalStateException("lost reply"));
