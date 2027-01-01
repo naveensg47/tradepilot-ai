@@ -41,6 +41,13 @@ export const RESULTS_TABS: readonly PageTab[] = [
   { to: '/my-trades', label: 'My own trades' },
 ]
 
+/** Nifty and Sensex trades by how long they are held (ADR-0197). */
+export const ZERODHA_TRADE_TABS: readonly PageTab[] = [
+  { to: '/zerodha', label: 'Swing' },
+  { to: '/zerodha/intraday', label: 'Intraday' },
+  { to: '/zerodha/scalp', label: 'Scalp' },
+]
+
 /** One menu entry: its first page, its line icon (24×24 SVG path) and the pages inside it. */
 export interface Area {
   to: string
@@ -90,7 +97,7 @@ export const DELTA_AREAS: readonly Area[] = [
 
 /** The Zerodha account's menu (ADR-0196). Only pages that exist; more come with Kite. */
 export const ZERODHA_AREAS: readonly Area[] = [
-  { to: '/zerodha', label: 'Home', icon: HOME_ICON },
+  { to: '/zerodha', label: 'Home', icon: HOME_ICON, tabs: ZERODHA_TRADE_TABS },
   { to: '/zerodha/results', label: 'Results', icon: RESULTS_ICON },
   { to: '/zerodha/settings', label: 'Settings', icon: SETTINGS_ICON },
 ]
@@ -105,14 +112,16 @@ function isUnder(pathname: string, to: string): boolean {
 
 /**
  * The area of a menu that an address belongs to, so its entry stays lit on every page inside it.
- * The first entry is the account's home, which every other address starts with, so it must match
- * exactly.
+ * The first entry is the account's home, which every other address starts with, so its own address
+ * must match exactly. Its other tabs match like those of any entry.
  *
  * @param areas one broker account's menu, its home first
  */
 export function areaOf(pathname: string, areas: readonly Area[]): Area | undefined {
-  const [home, ...rest] = areas
-  return pathname === home.to
-    ? home
-    : rest.find((area) => [area, ...(area.tabs ?? [])].some((page) => isUnder(pathname, page.to)))
+  const home = areas[0].to
+  return areas.find((area) =>
+    [area, ...(area.tabs ?? [])].some((page) =>
+      page.to === home ? pathname === home : isUnder(pathname, page.to),
+    ),
+  )
 }

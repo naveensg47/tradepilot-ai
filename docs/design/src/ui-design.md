@@ -52,7 +52,7 @@ After signing in, the user chooses a broker account at `/accounts` (ADR-0196). E
 
 | Zerodha menu | Route | What it shows today |
 |---|---|---|
-| Home | `/zerodha` | Nifty 50 and Sensex: the suggested trade or the prices each one waits for, on paper (ADR-0195) |
+| Home | `/zerodha`, `/zerodha/intraday`, `/zerodha/scalp` | Tabs Swing, Intraday and Scalp (ADR-0197). Swing: the suggested trade or the prices each index waits for, on paper (ADR-0195). The other two say why nothing is suggested |
 | Results | `/zerodha/results` | Every ended suggestion, in rupees |
 | Settings | `/zerodha/settings` and `/alerts`, `/security` below it | What works without a Zerodha connection and what one would add; the Nifty and Sensex alert; sign-in security |
 

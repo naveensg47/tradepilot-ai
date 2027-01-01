@@ -58,6 +58,9 @@ const IndexesPage = lazy(() =>
 const IndexResultsPage = lazy(() =>
   import('./pages/IndexResultsPage').then((m) => ({ default: m.IndexResultsPage })),
 )
+const IndexShortTradesPage = lazy(() =>
+  import('./pages/IndexShortTradesPage').then((m) => ({ default: m.IndexShortTradesPage })),
+)
 const ZerodhaSettingsPage = lazy(() =>
   import('./pages/ZerodhaSettingsPage').then((m) => ({ default: m.ZerodhaSettingsPage })),
 )
@@ -126,6 +129,8 @@ export default function App() {
         }
       >
         <Route index element={<IndexesPage />} />
+        <Route path="intraday" element={<IndexShortTradesPage type="INTRADAY" />} />
+        <Route path="scalp" element={<IndexShortTradesPage type="SCALP" />} />
         <Route path="results" element={<IndexResultsPage />} />
         <Route path="settings" element={<ZerodhaSettingsPage />} />
         <Route path="settings/alerts" element={<AlertSettingsPage />} />
