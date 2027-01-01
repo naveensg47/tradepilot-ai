@@ -208,7 +208,7 @@ public class TradeReconciler implements ExchangeRecheck {
     switch (trade.status()) {
       case PLACING, UNCONFIRMED -> {
         if (age.compareTo(properties.confirmAfter()) >= 0) {
-          confirm(trade, age);
+          confirm(trade, age, openOrders);
         }
       }
       case WAITING_FOR_ENTRY -> followEntry(trade, openOrders);
@@ -225,9 +225,22 @@ public class TradeReconciler implements ExchangeRecheck {
   }
 
   /** Looks up an order whose placement answer was lost. */
-  private void confirm(ManagedTrade trade, Duration age) {
-    Optional<ExchangeOrder> order = exchange.findOrder(trade.clientOrderId());
+  private void confirm(ManagedTrade trade, Duration age, List<ExchangeOrder> openOrders) {
+    // A visible entry proves placement even while the client-id endpoint is unavailable.
+    Optional<ExchangeOrder> order =
+        openOrders.stream()
+            .filter(o -> trade.clientOrderId().equals(o.clientOrderId()))
+            .findFirst()
+            .or(() -> exchange.findOrder(trade.clientOrderId()));
     if (order.isPresent()) {
+      ExchangeOrder found = order.get();
+      if (!trade.clientOrderId().equals(found.clientOrderId())
+          || !trade.symbol().equals(found.symbol())
+          || found.side() != trade.direction().entrySide()
+          || found.reduceOnly()
+          || found.size() != trade.contracts()) {
+        throw new IllegalStateException("Recovered order does not match the pending entry");
+      }
       log.info("Trade {}: found order {} on Delta", trade.id(), order.get().exchangeOrderId());
       applyEntry(
           trade.withExchangeOrderId(order.get().exchangeOrderId(), clock.instant()),
@@ -322,12 +335,15 @@ public class TradeReconciler implements ExchangeRecheck {
     switch (order.state()) {
       case OPEN, PENDING -> {
         if (trade.status() != TradeStatus.WAITING_FOR_ENTRY) {
-          trades.updateWithEvent(
+          trade =
               trade.withStatus(
-                  TradeStatus.WAITING_FOR_ENTRY, "Waiting for the price to reach the entry.", now),
+                  TradeStatus.WAITING_FOR_ENTRY, "Waiting for the price to reach the entry.", now);
+          trades.updateWithEvent(
+              trade,
               TradeEventType.ACCEPTED,
               "Delta order %d is on the book".formatted(order.exchangeOrderId()),
               now);
+          notePartialFill(trade, order, now);
         }
       }
       case FILLED -> open(trade, order, now, "Entry filled");
