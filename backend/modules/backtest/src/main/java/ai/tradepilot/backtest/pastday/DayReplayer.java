@@ -74,4 +74,14 @@ interface DayReplayer {
    * @return what became of them
    */
   DayResult answers(String market, LocalDate day, List<DayAnswer> answers);
+
+  /**
+   * Trades the user's own orders (ADR-0202).
+   *
+   * @param market key of the market
+   * @param day the day
+   * @param orders the orders
+   * @return what became of them
+   */
+  DayResult orders(String market, LocalDate day, List<PlayerOrder> orders);
 }

@@ -327,6 +327,13 @@ class FuturesDayReplayer implements DayReplayer {
                     + " when it trades live. It closes whole at its first target or stop here."));
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public DayResult orders(String market, LocalDate day, List<PlayerOrder> orders) {
+    return new FuturesDesk(market(market), at -> open(market, at))
+        .own(orders, start(day.plusDays(1)), List.of(SIZE, FLAT));
+  }
+
   /** A market's prices up to now, loaded again after a while. */
   private PastMarket market(String symbol) {
     if (!marketData.symbols().contains(symbol)) {

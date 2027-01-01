@@ -211,6 +211,23 @@ public class PaperTrader {
         : Optional.of("The option was worth too little to trade.");
   }
 
+  /**
+   * Closes the trade of a plan at the newest price, because its owner wants out (ADR-0202). Nothing
+   * happens when it has already ended.
+   *
+   * @param market the index
+   * @param plan the plan it was opened for
+   */
+  void closePlan(IndexSettings.Market market, DayPlan plan) {
+    Look look = look(market, clock.instant());
+    repository.open().stream()
+        .filter(t -> t.market().equals(market.key()))
+        .filter(t -> t.type() == plan.type() && t.signalAt().equals(plan.at()))
+        .forEach(t ->
+            repository.update(
+                end(t, look, look.now(), look.minutes().getLast().close(), ExitReason.HAND)));
+  }
+
   /** Usual size of a 5 minute candle lately, in points. */
   private double usualFive(Look look, LocalDate today) {
     List<Candle> fives =

@@ -143,6 +143,30 @@ class IndexDayReplayer implements DayReplayer {
         List.of(ESTIMATED, "The AI did not see news, volume or option prices."));
   }
 
+  /** {@inheritDoc} */
+  @Override
+  public DayResult orders(String market, LocalDate day, List<PlayerOrder> orders) {
+    List<DayPlan> plans =
+        orders.stream()
+            .map(o ->
+                new DayPlan(
+                    o.at(),
+                    PaperType.valueOf(o.type().name()),
+                    Side.valueOf(o.side().name()),
+                    o.stop(),
+                    o.target(),
+                    Words.OWN_REASON,
+                    o.closeAt()))
+            .toList();
+    IndexPastDays.Played played = days.plans(days.load(market, day), plans);
+    List<DayResult.Missed> missed = new ArrayList<>();
+    played.refused().forEach((plan, why) -> missed.add(missed(plan, why)));
+    return new DayResult(
+        played.trades().stream().map(t -> trade(t, Words.OWN_TRADE)).toList(),
+        missed,
+        List.of(ESTIMATED));
+  }
+
   /** The AI's read as a plan for the options desk. */
   private static DayPlan plan(Instant at, SetupJudgement read) {
     AiTradePlan plan = read.plan();

@@ -71,6 +71,41 @@ class FuturesDeskTest {
   }
 
   @Test
+  void theUsersOrderGoesInAtTheNextCandleAndEndsWhenClosedByHand() {
+    PlayerOrder order =
+        new PlayerOrder(
+            AT.minusSeconds(120),
+            TradingStyle.INTRADAY,
+            PlayerOrder.Side.BUY,
+            close - 800,
+            close + 900,
+            AT.plusSeconds(1500));
+    PlayerOrder tight =
+        new PlayerOrder(
+            AT.plusSeconds(3000),
+            TradingStyle.INTRADAY,
+            PlayerOrder.Side.SELL,
+            closeAt(AT.plusSeconds(3000)) + 0.01,
+            close - 900,
+            null);
+
+    DayResult result =
+        new FuturesDesk(market, at -> true).own(List.of(tight, order), END, List.of());
+
+    assertThat(result.trades())
+        .singleElement()
+        .satisfies(t -> {
+          assertThat(t.openedAt()).isEqualTo(AT);
+          assertThat(t.entry()).isEqualTo(close);
+          assertThat(t.ended()).isEqualTo("HAND");
+          assertThat(t.closedAt()).isEqualTo(AT.plusSeconds(1500));
+        });
+    assertThat(result.missed())
+        .singleElement()
+        .satisfies(m -> assertThat(m.why()).contains("normal swings"));
+  }
+
+  @Test
   void aQuestionIsTheSameWhateverHappensLater() {
     List<Candle> other =
         walk.stream()

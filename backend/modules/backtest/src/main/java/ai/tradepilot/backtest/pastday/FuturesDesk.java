@@ -35,6 +35,9 @@ final class FuturesDesk {
   /** Live trades are not closed on time, so a replayed one runs until its stop or target. */
   static final Duration NO_LIMIT = Duration.ofDays(400);
 
+  /** Smallest stop of the user's own trades, in normal candle ranges. */
+  private static final double SMALLEST_OWN_STOP = 0.5;
+
   private final PastMarket market;
   private final Bars bars;
   private final TradeFollower follower;
@@ -81,6 +84,76 @@ final class FuturesDesk {
       watch(i);
     }
     return new DayResult(trades, missed, notes);
+  }
+
+  /**
+   * Trades the user's own orders (ADR-0202): each goes in at the open of the next candle, one at a
+   * time, and ends at its stop, its target or when the user closes it.
+   *
+   * @param orders the orders, in any order
+   * @param to end of the day
+   * @param notes notes for the result
+   * @return what became of them
+   */
+  DayResult own(List<PlayerOrder> orders, Instant to, List<String> notes) {
+    for (PlayerOrder order :
+        orders.stream().sorted(java.util.Comparator.comparing(PlayerOrder::at)).toList()) {
+      int i = bars.indexAtOrAfter(order.at().getEpochSecond());
+      String why = own(order, i, to);
+      if (why != null) {
+        missed.add(
+            new DayResult.Missed(
+                order.at(), Words.trade(order.type().name(), order.side().name()), why));
+      }
+    }
+    return new DayResult(trades, missed, notes);
+  }
+
+  /** Opens and follows one order; returns why not, or {@code null}. */
+  private String own(PlayerOrder order, int i, Instant to) {
+    if (i <= 0 || i >= bars.size() || bars.openTime(i) >= to.getEpochSecond()) {
+      return "The day was over.";
+    }
+    Instant at = Instant.ofEpochSecond(bars.openTime(i));
+    if (!open.test(at)) {
+      return "The market was closed for new trades.";
+    }
+    if (!trades.isEmpty() && !OneAtATime.ended(trades.getLast(), at)) {
+      return "Another trade was running on this market.";
+    }
+    int sign = order.side() == PlayerOrder.Side.BUY ? 1 : -1;
+    double price = bars.close(i - 1);
+    double atr = market.read(at).map(r -> r.indicators().atr14()).orElse(0.0);
+    double stop = (price - order.stop()) * sign;
+    if (stop <= 0 || (order.target() - price) * sign <= 0) {
+      return "The price had already passed its stop or its target.";
+    }
+    if (!(atr > 0) || stop < atr * SMALLEST_OWN_STOP) {
+      return "Its stop was inside the normal swings of the price.";
+    }
+    Duration held = order.heldFrom(at).orElse(NO_LIMIT);
+    if (held.compareTo(Duration.ZERO) <= 0) {
+      return "You closed it before it went in.";
+    }
+    DayTrade trade =
+        follow(
+            order.closeAt() == null ? follower : new TradeFollower(bars, market.costs(), held),
+            i,
+            bars.openTime(i),
+            sign > 0 ? Direction.LONG : Direction.SHORT,
+            order.type(),
+            Words.OWN_TRADE,
+            Words.OWN_REASON,
+            price,
+            order.stop(),
+            order.target(),
+            false,
+            atr);
+    if (trade == null) {
+      return "There were no prices to trade on.";
+    }
+    trades.add(trade.ended().equals("TIME") ? trade.endedBy("HAND") : trade);
+    return null;
   }
 
   /** Acts on a read at the open of a candle: its own trade, then its waiting trades. */

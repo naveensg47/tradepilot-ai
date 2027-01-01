@@ -7,10 +7,15 @@ import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupType;
 import ai.tradepilot.backtest.pastday.DayAnswer;
 import ai.tradepilot.backtest.pastday.DayMarket;
+import ai.tradepilot.backtest.pastday.PastDayGame;
+import ai.tradepilot.backtest.pastday.PastDayGame.Score;
+import ai.tradepilot.backtest.pastday.PastDayGameRepository;
 import ai.tradepilot.backtest.pastday.PastDayRepository;
 import ai.tradepilot.backtest.pastday.PastDayRun;
 import ai.tradepilot.backtest.pastday.PastDayRun.Status;
 import ai.tradepilot.backtest.pastday.PastDayService;
+import ai.tradepilot.backtest.pastday.PlayerOrder;
+import ai.tradepilot.common.domain.TradingStyle;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -37,6 +42,7 @@ class PastDayIT {
 
   @Autowired private PastDayRepository runs;
   @Autowired private PastDayService days;
+  @Autowired private PastDayGameRepository games;
   @Autowired private AiSpendHistory spending;
   @Autowired private JdbcClient jdbc;
 
@@ -44,6 +50,7 @@ class PastDayIT {
   @AfterEach
   void cleanUp() {
     jdbc.sql("DELETE FROM past_day_ai").update();
+    jdbc.sql("DELETE FROM past_day_game").update();
     jdbc.sql("DELETE FROM app_user WHERE email = 'past-day@example.com'").update();
   }
 
@@ -89,6 +96,25 @@ class PastDayIT {
     assertThat(runs.waiting()).extracting(PastDayRun::note).containsExactly("Waiting");
     runs.end(second, Status.FAILED, null, List.of(), "No prices.", AT);
     assertThat(runs.newest(user, "BTCUSD", DAY).orElseThrow().costUsd()).isZero();
+  }
+
+  @Test
+  void onlyTheFirstResultOfAHiddenDayCountsAndTheAiMayComeLater() {
+    UUID user = user();
+    PlayerOrder order =
+        new PlayerOrder(AT, TradingStyle.INTRADAY, PlayerOrder.Side.BUY, 100, 120, null);
+    Score won = new Score(new BigDecimal("42.5"), 1, 1);
+    PastDayGame game =
+        new PastDayGame(user, "BTCUSD", DAY, "USD", List.of(order), won, won, null, AT);
+
+    assertThat(games.add(game)).isTrue();
+    assertThat(games.add(game)).isFalse();
+    assertThat(games.played(user, "BTCUSD")).containsExactly(DAY);
+    assertThat(games.played(user, "XAUTUSD")).isEmpty();
+    assertThat(games.games(user)).containsExactly(game);
+
+    games.settle(game, new Score(new BigDecimal("-7"), 2, 0));
+    assertThat(games.games(user).getFirst().ai().money()).isEqualByComparingTo("-7");
   }
 
   private UUID user() {

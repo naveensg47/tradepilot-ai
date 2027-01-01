@@ -191,6 +191,13 @@ public class IndexPastDays {
     Map<DayPlan, String> refused = new LinkedHashMap<>();
     List<DayPlan> waiting =
         new ArrayList<>(plans.stream().sorted(Comparator.comparing(DayPlan::at)).toList());
+    // A minute to think and to send the order, as for opening.
+    List<DayPlan> closing =
+        new ArrayList<>(
+            plans.stream()
+                .filter(p -> p.closeAt() != null)
+                .sorted(Comparator.comparing(DayPlan::closeAt))
+                .toList());
     Instant evening = at(tape.day(), EVENING);
     for (Instant now = then.instant(); !now.isAfter(evening); now = now.plus(MINUTE)) {
       then.to(now);
@@ -199,6 +206,9 @@ public class IndexPastDays {
         continue;
       }
       trader.followOnly(market);
+      while (!closing.isEmpty() && !closing.getFirst().closeAt().plus(MINUTE).isAfter(now)) {
+        trader.closePlan(market, closing.removeFirst());
+      }
       // A minute to think and to send the order, as live.
       while (!waiting.isEmpty() && !waiting.getFirst().at().plus(MINUTE).isAfter(now)) {
         DayPlan plan = waiting.removeFirst();
