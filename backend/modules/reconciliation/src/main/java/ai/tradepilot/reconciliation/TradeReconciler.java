@@ -548,10 +548,17 @@ public class TradeReconciler implements ExchangeRecheck {
     return ExitReason.OTHER;
   }
 
-  /** Count only remaining stop contracts, once per exchange order, including split stops. */
+  /**
+   * Count only remaining stop contracts, once per exchange order, including split stops. Delta does
+   * not document the size it reports for a bracket's stop, only that it follows the position, so a
+   * stop without a size counts as covering all of it.
+   */
   private static boolean covered(ManagedTrade t, long contracts, List<ExchangeOrder> orders) {
     long remaining = contracts;
     for (ExchangeOrder o : distinct(orders)) {
+      if (t.matchesStop(o) && o.size() <= 0) {
+        return true;
+      }
       if (t.matchesStop(o) && o.unfilledSize() > 0 && o.unfilledSize() <= o.size()) {
         remaining -= o.unfilledSize();
         if (remaining <= 0) {

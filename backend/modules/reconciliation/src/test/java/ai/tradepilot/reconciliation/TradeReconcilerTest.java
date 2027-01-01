@@ -513,6 +513,17 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void aStopWithoutAReportedSizeCountsAsCoveringThePosition() {
+    save(open());
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopLoss(888, 0)));
+
+    reconciler.reconcile();
+
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  @Test
   void partialEntryNeedsEnoughStopContractsForAllFills() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
     when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 20, null)));
