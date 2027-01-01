@@ -1144,13 +1144,31 @@ public class TradeManager {
             plans.save(m.withPartial(m.openContracts() - held, now));
             return;
           }
+        } else {
+          // A finished partial can disappear from the book and client lookup. Recover only
+          // this trade's reduce-only order, never infer a fill from a manual position change.
+          var historical =
+              exchange.getOrderHistory(t.symbol(), m.pendingSince()).stream()
+                  .filter(o ->
+                      m.pendingClientId().equals(o.clientOrderId())
+                          && t.symbol().equals(o.symbol())
+                          && o.side() == t.direction().exitSide()
+                          && o.reduceOnly())
+                  .findFirst();
+          if (historical.isPresent()) {
+            resolveKnownOrder(t, m, historical.get(), now);
+            return;
+          }
         }
         log.warn("Trade {}: pending order {} not found on Delta", t.id(), m.pendingClientId());
         plans.save(m.withoutPending(now));
       }
       return;
     }
-    ExchangeOrder o = order.get();
+    resolveKnownOrder(t, m, order.get(), now);
+  }
+
+  private void resolveKnownOrder(ManagedTrade t, TradeManagement m, ExchangeOrder o, Instant now) {
     if (!terminal(o)) {
       return;
     }

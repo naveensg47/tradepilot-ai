@@ -312,6 +312,22 @@ class TradeManagerTest {
   }
 
   @Test
+  void partialHistoryRecoversFillWhenDirectLookupIsEmpty() {
+    ManagedTrade t = save(4);
+    price("97010");
+    when(exchange.placeOrder(any())).thenThrow(new IllegalStateException("timeout"));
+    manager.manageAll();
+    clock.set(OPENED.plus(Duration.ofMinutes(4)));
+    when(exchange.getOrderHistory(eq("BTCUSD"), any()))
+        .thenReturn(List.of(filled("tm1-999999", 1, "97000"), filled("tm1-" + t.id(), 2, "97000")));
+    manager.manageAll();
+    assertThat(plans.rows.get(t.id()).openContracts()).isEqualTo(2);
+    assertThat(plans.rows.get(t.id()).hasPending()).isFalse();
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("96096"));
+    verify(exchange).placeOrder(any());
+  }
+
+  @Test
   void aLostPartialExitAnswerIsLookedUpThenTheStopMoves() {
     ManagedTrade t = save(4);
     price("97010");
