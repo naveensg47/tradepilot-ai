@@ -283,7 +283,12 @@ public class KillSwitch {
       boolean guarded =
           last.orders() != null
               && last.orders().stream()
-                  .anyMatch(o -> o.reduceOnly() && o.symbol().equals(p.symbol()));
+                  .anyMatch(o ->
+                      o.reduceOnly()
+                          && o.isStopLoss()
+                          && o.symbol().equals(p.symbol())
+                          && o.side() == p.closingSide()
+                          && o.unfilledSize() >= Math.abs(p.size()));
       failures.add(
           describe(p)
               + " still open. Close it on the exchange now."

@@ -241,6 +241,52 @@ class KillSwitchTest extends DisciplineFixture {
   }
 
   @Test
+  void aTakeProfitAloneCannotConfirmStopProtection() {
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 3, null)));
+    ExchangeOrder target =
+        new ExchangeOrder(
+            7002,
+            null,
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            3,
+            3,
+            null,
+            OrderState.PENDING,
+            NOW,
+            null,
+            null,
+            true,
+            ai.tradepilot.common.domain.StopKind.TAKE_PROFIT);
+    when(exchange.getOpenOrders()).thenReturn(List.of(target));
+
+    KillSummary result = killSwitch.kill(USER);
+
+    assertThat(result.failures()).noneMatch(f -> f.contains("stop was left in place"));
+  }
+
+  @Test
+  void aSellStopCannotConfirmProtectionForAnOpenShort() {
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", -3, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stop(7001)));
+
+    KillSummary result = killSwitch.kill(USER);
+
+    assertThat(result.failures()).noneMatch(f -> f.contains("stop was left in place"));
+  }
+
+  @Test
+  void anUndersizedStopCannotConfirmProtectionForTheWholePosition() {
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 5, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stop(7001)));
+
+    KillSummary result = killSwitch.kill(USER);
+
+    assertThat(result.failures()).noneMatch(f -> f.contains("stop was left in place"));
+  }
+
+  @Test
   void pressingTwiceIsSafe() {
     when(exchange.getPositions()).thenReturn(List.of());
     when(exchange.getOpenOrders()).thenReturn(List.of());
