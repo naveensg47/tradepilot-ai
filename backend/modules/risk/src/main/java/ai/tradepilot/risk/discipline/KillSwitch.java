@@ -288,7 +288,7 @@ public class KillSwitch {
                           && o.isStopLoss()
                           && o.symbol().equals(p.symbol())
                           && o.side() == p.closingSide()
-                          && o.unfilledSize() >= Math.abs(p.size()));
+                          && o.workingSize() >= Math.abs(p.size()));
       failures.add(
           describe(p)
               + " still open. Close it on the exchange now."

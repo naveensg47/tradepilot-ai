@@ -756,11 +756,14 @@ public class TradeReconciler implements ExchangeRecheck {
   private static boolean covered(ManagedTrade t, long contracts, List<ExchangeOrder> orders) {
     long remaining = contracts;
     for (ExchangeOrder o : distinct(orders)) {
-      if (t.matchesStop(o) && o.size() <= 0) {
+      if (!t.matchesStop(o)) {
+        continue;
+      }
+      if (o.size() <= 0) {
         return true;
       }
-      if (t.matchesStop(o) && o.unfilledSize() > 0 && o.unfilledSize() <= o.size()) {
-        remaining -= o.unfilledSize();
+      if (o.unfilledSize() <= o.size()) {
+        remaining -= o.workingSize();
         if (remaining <= 0) {
           return true;
         }

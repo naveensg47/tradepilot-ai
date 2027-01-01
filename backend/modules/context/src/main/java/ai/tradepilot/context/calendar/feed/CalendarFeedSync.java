@@ -1,5 +1,6 @@
 package ai.tradepilot.context.calendar.feed;
 
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.context.calendar.EventCalendar;
 import ai.tradepilot.context.calendar.FeedEvent;
 import ai.tradepilot.context.http.ContextHttp;
@@ -62,6 +63,7 @@ public class CalendarFeedSync {
 
   /** Checks every hour whether a sync is due; the first check runs shortly after startup. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.context.calendar-feed.initial-delay:30s}",
       fixedDelayString = "${tradepilot.context.calendar-feed.check-every:1h}")
   public void syncIfDue() {

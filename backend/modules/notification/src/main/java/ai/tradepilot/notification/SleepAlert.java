@@ -1,5 +1,6 @@
 package ai.tradepilot.notification;
 
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.execution.awake.ComputerSleep;
 import ai.tradepilot.execution.awake.KeepAwakeService;
 import ai.tradepilot.execution.awake.SleepMonitor;
@@ -61,6 +62,7 @@ public class SleepAlert {
 
   /** Scheduled entry point; never throws, and a failed message is tried again at the next run. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.alerts.outage-initial-delay:60s}",
       fixedDelayString = "${tradepilot.alerts.outage-every:15s}")
   public void run() {

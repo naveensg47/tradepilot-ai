@@ -83,18 +83,23 @@ final class DeltaMapper {
         dto.volume() == null ? BigDecimal.ZERO : dto.volume());
   }
 
-  /** Maps an order. Unknown enum values become {@code UNKNOWN} rather than failing. */
+  /**
+   * Maps an order. Unknown enum values become {@code UNKNOWN} rather than failing, and a size that
+   * Delta leaves out becomes zero: callers treat zero where it cannot be right as "not told".
+   */
   static ExchangeOrder toOrder(DeltaOrderDto dto) {
+    long size = dto.size() == null ? 0 : dto.size();
+    long unfilled = dto.unfilledSize() == null ? 0 : dto.unfilledSize();
     return new ExchangeOrder(
         dto.id(),
         dto.clientOrderId(),
         dto.productSymbol(),
         "sell".equalsIgnoreCase(dto.side()) ? OrderSide.SELL : OrderSide.BUY,
         "market_order".equalsIgnoreCase(dto.orderType()) ? OrderType.MARKET : OrderType.LIMIT,
-        dto.size(),
-        dto.unfilledSize(),
+        size,
+        unfilled,
         dto.limitPrice(),
-        toOrderState(dto.state(), dto.unfilledSize()),
+        toOrderState(dto.state(), unfilled),
         parseTimestamp(dto.createdAt()),
         dto.averageFillPrice(),
         dto.paidCommission(),

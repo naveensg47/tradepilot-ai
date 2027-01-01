@@ -4,6 +4,7 @@ import ai.tradepilot.analysis.judge.claude.ClaudeTradeOpinionWriter;
 import ai.tradepilot.analysis.tradeopinion.TradeOpinionNotes;
 import ai.tradepilot.analysis.tradeopinion.TradeOpinionWriter;
 import ai.tradepilot.common.exchange.ExchangeOwner;
+import ai.tradepilot.common.schedule.SlowJobs;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -55,6 +56,7 @@ public class TradeOpinionService {
 
   /** Every few seconds: at most one opinion. A failure is logged and tried again. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.trade-opinion.initial-delay:40s}",
       fixedDelayString = "${tradepilot.trade-opinion.every:15s}")
   public void run() {
