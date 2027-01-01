@@ -75,6 +75,16 @@ public record ExchangeOrder(
     return Math.max(0, size - unfilledSize);
   }
 
+  /**
+   * Contracts an order on the book still covers. A working order always has some left, so an
+   * unfilled size of zero means the exchange did not tell it; the original size counts then.
+   *
+   * @return contracts left, or zero or less when the exchange told neither size
+   */
+  public long workingSize() {
+    return unfilledSize > 0 ? Math.min(unfilledSize, size) : size;
+  }
+
   /** Returns {@code true} for a stop-loss order (for example the stop of a bracket). */
   public boolean isStopLoss() {
     return stopKind == StopKind.STOP_LOSS;
