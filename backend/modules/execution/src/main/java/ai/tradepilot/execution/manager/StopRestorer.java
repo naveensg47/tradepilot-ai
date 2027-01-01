@@ -192,11 +192,45 @@ public class StopRestorer {
     if (told != null) {
       record(t, told);
     }
-    Optional<ExchangeOrder> first = stops.stream().filter(o -> !isPutBack(o)).findFirst();
-    if (first.isPresent()) {
-      log.warn("Trade {} {}: the first stop is back; keeping only that one", t.id(), t.symbol());
-      // Only one of the two may have followed the trade, so set the one that stays first.
-      exchange.editStopPrice(t.symbol(), first.get().exchangeOrderId(), onExchange(t, stop));
+    var originals = stops.stream().filter(o -> !isPutBack(o)).toList();
+    if (!originals.isEmpty()) {
+      // A returning bracket can arrive one leg at a time. Never count a repeated row twice.
+      Set<Long> seen = new HashSet<>();
+      long remaining = contracts;
+      for (ExchangeOrder leg : originals) {
+        if (seen.add(leg.exchangeOrderId())
+            && leg.unfilledSize() > 0
+            && leg.unfilledSize() <= leg.size()) {
+          remaining -= Math.min(remaining, leg.unfilledSize());
+        }
+      }
+      if (remaining > 0) {
+        return;
+      }
+      seen.clear();
+      remaining = contracts;
+      BigDecimal price = onExchange(t, stop);
+      for (ExchangeOrder leg : originals) {
+        if (!seen.add(leg.exchangeOrderId())) {
+          continue;
+        }
+        ExchangeOrder edited = exchange.editStopPrice(t.symbol(), leg.exchangeOrderId(), price);
+        if (edited == null
+            || edited.exchangeOrderId() != leg.exchangeOrderId()
+            || !t.matchesStop(edited)
+            || (edited.state() != OrderState.PENDING && edited.state() != OrderState.OPEN)) {
+          return;
+        }
+        if (edited.size() <= 0
+            || edited.unfilledSize() <= 0
+            || edited.unfilledSize() > edited.size()) {
+          return;
+        }
+        remaining -= Math.min(remaining, edited.unfilledSize());
+      }
+      if (remaining > 0) {
+        return;
+      }
       cancel(own.get(), book);
     } else if (own.get().size() != contracts && cancel(own.get(), book)) {
       log.info("Trade {} {}: new stop for {} contracts", t.id(), t.symbol(), contracts);
