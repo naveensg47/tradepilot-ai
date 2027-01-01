@@ -198,3 +198,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0197](0197-trade-types-for-nifty-and-sensex.md) | Swing, intraday and scalp for Nifty and Sensex | Accepted |
 | [0198](0198-index-option-paper-trades.md) | Scalp, intraday and swing paper trades in weekly options | Accepted |
 | [0199](0199-zerodha-trading-screens.md) | Zerodha trading screens on free prices | Accepted |
+| [0201](0201-slow-jobs-on-their-own-threads.md) | Jobs that wait for outside answers get their own threads | Accepted |
