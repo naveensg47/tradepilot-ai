@@ -4,10 +4,12 @@ import { CandleChart } from '../components/CandleChart'
 import { MarketSwitch } from '../components/indexes/MarketSwitch'
 import { LoadError } from '../components/indexes/Notice'
 import { Plan, TradeRow } from '../components/indexes/TradeRow'
+import { PageTabs } from '../components/PageTabs'
 import { WorkspaceTitle } from '../components/Workspace'
 import { useIndexCandles, useIndexState, useRecentIndexTrades } from '../hooks/useIndexes'
 import { useIndexMarket } from '../hooks/useIndexMarket'
 import { useNow } from '../hooks/useNow'
+import { ZERODHA_CHARTS_TABS } from '../lib/areas'
 import { formatWhen } from '../lib/format'
 import {
   indexBars,
@@ -70,6 +72,7 @@ export function IndexChartsPage() {
       <WorkspaceTitle area="Zerodha" title="Charts">
         <MarketSwitch value={market} onChange={setMarket} />
       </WorkspaceTitle>
+      <PageTabs label="Charts" tabs={ZERODHA_CHARTS_TABS} />
       <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums">
         <strong className="quote-number">{indexPrice(s?.last)}</strong>
         {s?.changePoints != null && (

@@ -22,11 +22,12 @@ export interface ReplayClock {
  *
  * @param start where playback begins
  * @param end where it stops
+ * @param firstSpeed the speed it starts with
  */
-export function useReplayClock(start: number, end: number): ReplayClock {
+export function useReplayClock(start: number, end: number, firstSpeed: Speed = 10): ReplayClock {
   const [clock, setClock] = useState(start)
   const [playing, setPlaying] = useState(false)
-  const [speed, setSpeed] = useState<Speed>(10)
+  const [speed, setSpeed] = useState<Speed>(firstSpeed)
   const last = useRef<number>(0)
 
   useEffect(() => {
