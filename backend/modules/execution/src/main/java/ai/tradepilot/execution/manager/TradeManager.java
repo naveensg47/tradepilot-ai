@@ -925,7 +925,7 @@ public class TradeManager {
     plans.save(m);
     try {
       ExchangeOrder order = exchange.placeOrder(closingOrder(t, take, cid));
-      if (terminal(order) && order.filledSize() > 0) {
+      if (confirmedPartial(order) && order.filledSize() > 0) {
         return applyPartial(t, m, order);
       }
       log.info("Trade {}: partial exit {} awaiting final fill", t.id(), cid);
@@ -1204,12 +1204,7 @@ public class TradeManager {
           return;
         }
         if (m.pendingKind() == PendingKind.EXIT) {
-          long held =
-              exchange.getPositions().stream()
-                      .filter(p -> t.symbol().equals(p.symbol()))
-                      .mapToLong(Position::size)
-                      .sum()
-                  * t.direction().sign();
+          long held = held(t);
           if (held <= 0) {
             return; // Flat or reversed: reconciliation closes the trade or reports the difference.
           }
@@ -1222,14 +1217,7 @@ public class TradeManager {
         } else {
           // A finished partial can disappear from the book and client lookup. Recover only
           // this trade's reduce-only order, never infer a fill from a manual position change.
-          var historical =
-              exchange.getOrderHistory(t.symbol(), m.pendingSince().minus(HISTORY_SLACK)).stream()
-                  .filter(o ->
-                      m.pendingClientId().equals(o.clientOrderId())
-                          && t.symbol().equals(o.symbol())
-                          && o.side() == t.direction().exitSide()
-                          && o.reduceOnly())
-                  .findFirst();
+          var historical = partialHistory(t, m);
           if (historical.isPresent()) {
             resolveKnownOrder(t, m, historical.get(), now);
             return;
@@ -1240,7 +1228,83 @@ public class TradeManager {
       }
       return;
     }
-    resolveKnownOrder(t, m, order.get(), now);
+    ExchangeOrder found = order.get();
+    if (m.pendingKind() != PendingKind.EXIT
+        && terminal(found)
+        && !confirmedPartial(found)
+        && Duration.between(m.pendingSince(), now).compareTo(settings.pendingGiveUpAfter()) >= 0) {
+      found = partialHistory(t, m).orElse(found);
+      if (terminal(found) && !confirmedPartial(found)) {
+        settleByPosition(t, m, found, now);
+        return;
+      }
+    }
+    resolveKnownOrder(t, m, found, now);
+  }
+
+  /**
+   * Ends the wait for a partial exit that is over without Delta ever saying how much it filled. A
+   * trade left pending is not managed at all, neither its stop nor its targets, so the position
+   * says what is left.
+   */
+  private void settleByPosition(
+      ManagedTrade t, TradeManagement m, ExchangeOrder order, Instant now) {
+    long held = held(t);
+    if (held <= 0) {
+      return; // Flat or reversed: reconciliation closes the trade or reports the difference.
+    }
+    long taken = Math.max(0, m.openContracts() - held);
+    log.warn(
+        "Trade {}: {} ended without a fill size; {} of {} contracts left on Delta",
+        t.id(),
+        m.pendingClientId(),
+        held,
+        m.openContracts());
+    finishPartial(
+        t,
+        m,
+        ExchangeOrder.basic(
+            order.exchangeOrderId(),
+            order.clientOrderId(),
+            t.symbol(),
+            t.direction().exitSide(),
+            order.type(),
+            taken,
+            0,
+            null,
+            order.state(),
+            order.createdAt()),
+        now);
+  }
+
+  /** Contracts Delta holds in the trade's direction; negative when the position is reversed. */
+  private long held(ManagedTrade t) {
+    return exchange.getPositions().stream()
+            .filter(p -> t.symbol().equals(p.symbol()))
+            .mapToLong(Position::size)
+            .sum()
+        * t.direction().sign();
+  }
+
+  private Optional<ExchangeOrder> partialHistory(ManagedTrade t, TradeManagement m) {
+    return exchange.getOrderHistory(t.symbol(), m.pendingSince().minus(HISTORY_SLACK)).stream()
+        .filter(o ->
+            m.pendingClientId().equals(o.clientOrderId())
+                && t.symbol().equals(o.symbol())
+                && o.side() == t.direction().exitSide()
+                && o.reduceOnly())
+        .findFirst();
+  }
+
+  // A cancelled order with no remaining quantity and no price may omit both fields.
+  private static boolean confirmedPartial(ExchangeOrder order) {
+    return terminal(order)
+        && order.size() > 0
+        && order.unfilledSize() >= 0
+        && order.unfilledSize() <= order.size()
+        && (order.state() == OrderState.FILLED
+            || order.unfilledSize() > 0
+            || (order.averageFillPrice() != null && order.averageFillPrice().signum() > 0));
   }
 
   private void resolveKnownOrder(ManagedTrade t, TradeManagement m, ExchangeOrder o, Instant now) {
@@ -1248,22 +1312,29 @@ public class TradeManager {
       return;
     }
     if (m.pendingKind() == PendingKind.PARTIAL || m.pendingKind() == PendingKind.PARTIAL2) {
-      boolean second = m.pendingKind() == PendingKind.PARTIAL2;
-      TradeManagement after = o.filledSize() > 0 ? applyPartial(t, m, o) : m.withoutPending(now);
-      plans.save(after);
-      realMarket
-          .priceFor(t)
-          .ifPresent(p -> {
-            if (second) {
-              lockProfit(t, after, p);
-            } else {
-              moveToBreakEven(t, after, p);
-            }
-          });
+      if (confirmedPartial(o)) {
+        finishPartial(t, m, o, now);
+      }
     } else if (o.state() == OrderState.CANCELLED) {
       cancelledClose(t, m, o);
     }
     // A filled closing order: reconciliation records the close on its next pass.
+  }
+
+  /** Records what a partial exit took off, then moves the stop as its target asks. */
+  private void finishPartial(ManagedTrade t, TradeManagement m, ExchangeOrder o, Instant now) {
+    boolean second = m.pendingKind() == PendingKind.PARTIAL2;
+    TradeManagement after = o.filledSize() > 0 ? applyPartial(t, m, o) : m.withoutPending(now);
+    plans.save(after);
+    realMarket
+        .priceFor(t)
+        .ifPresent(p -> {
+          if (second) {
+            lockProfit(t, after, p);
+          } else {
+            moveToBreakEven(t, after, p);
+          }
+        });
   }
 
   /** A terminal cancellation can still have reduced the position. Retry only what remains. */
