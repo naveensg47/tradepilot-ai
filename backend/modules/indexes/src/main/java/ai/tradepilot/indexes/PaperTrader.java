@@ -49,6 +49,13 @@ public class PaperTrader {
   private static final LocalTime SCALP_TO = LocalTime.of(15, 0);
   private static final LocalTime INTRADAY_FROM = LocalTime.of(10, 15);
   private static final LocalTime INTRADAY_TO = LocalTime.of(14, 0);
+
+  /** A plan that is not from the rules may start a day trade up to now (ADR-0200). */
+  private static final LocalTime INTRADAY_LAST = LocalTime.of(14, 30);
+
+  /** Smallest stop of such a plan, in usual 5 minute candles. */
+  private static final double SMALLEST_STOP = 0.8;
+
   private static final LocalTime SWING_FROM = LocalTime.of(15, 0);
   private static final LocalTime SWING_TO = LocalTime.of(15, 20);
 
@@ -109,9 +116,13 @@ public class PaperTrader {
    */
   @Scheduled(cron = "${tradepilot.index-options.refresh-cron:10,40 * * * * *}")
   public void refresh() {
-    if (!settings.enabled()) {
-      return;
+    if (settings.enabled()) {
+      check();
     }
+  }
+
+  /** One look at every index: follows its open trades, then opens what the rules call for. */
+  void check() {
     Instant now = clock.instant();
     List<PaperTrade> open = repository.open();
     for (IndexSettings.Market market : indexes.markets()) {
@@ -136,6 +147,79 @@ public class PaperTrader {
         log.warn("{} paper trades not checked: {}", market.name(), e.getMessage());
       }
     }
+  }
+
+  /**
+   * Brings every open trade up to the clock's time without looking for new ones (ADR-0200).
+   *
+   * @param market the index
+   */
+  void followOnly(IndexSettings.Market market) {
+    Look look = look(market, clock.instant());
+    repository.open().stream()
+        .filter(t -> t.market().equals(market.key()))
+        .forEach(t -> follow(market, t, look));
+  }
+
+  /**
+   * Opens a trade that someone else than the rules asked for, at the newest price, with the same
+   * options, costs and time limits (ADR-0200).
+   *
+   * @param market the index
+   * @param plan the trade
+   * @return why it was not opened, in plain words, or empty when it was
+   */
+  Optional<String> openPlan(IndexSettings.Market market, DayPlan plan) {
+    Look look = look(market, clock.instant());
+    LocalDate today = look.now().atZone(TradingDays.INDIA).toLocalDate();
+    LocalTime time = look.now().atZone(TradingDays.INDIA).toLocalTime();
+    List<PaperTrade> running =
+        repository.open().stream().filter(t -> t.market().equals(market.key())).toList();
+    if (!ofType(running, plan.type()).isEmpty()) {
+      return Optional.of("A trade of this kind was still running.");
+    }
+    if (plan.type() == PaperType.INTRADAY ? time.isAfter(INTRADAY_LAST) : time.isAfter(SCALP_TO)) {
+      return Optional.of("Too late in the day for a new trade.");
+    }
+    double spot = look.minutes().getLast().close();
+    double stop = plan.side() == Side.BUY ? spot - plan.stop() : plan.stop() - spot;
+    double target = plan.side() == Side.BUY ? plan.target() - spot : spot - plan.target();
+    if (stop <= 0 || target <= 0) {
+      return Optional.of("The price had already passed its stop or its target.");
+    }
+    if (stop < usualFive(look, today) * SMALLEST_STOP) {
+      return Optional.of("Its stop was inside the normal 5 minute swings.");
+    }
+    Instant end = today.atTime(DAY_TRADES_END).atZone(TradingDays.INDIA).toInstant();
+    Instant closeBy =
+        switch (plan.type()) {
+          case SCALP -> {
+            Instant hour = look.now().plus(SCALP_LIFE);
+            yield hour.isBefore(end) ? hour : end;
+          }
+          case INTRADAY -> end;
+          case SWING ->
+              tradingDays
+                  .expiry(today, settings.contract(market.key()).expiryDay(), 1)
+                  .atTime(TradingDays.CLOSE)
+                  .atZone(TradingDays.INDIA)
+                  .toInstant();
+        };
+    return open(
+            market, plan.type(), plan.side(), plan.reason(), plan.at(), closeBy, stop, target, look)
+        ? Optional.empty()
+        : Optional.of("The option was worth too little to trade.");
+  }
+
+  /** Usual size of a 5 minute candle lately, in points. */
+  private double usualFive(Look look, LocalDate today) {
+    List<Candle> fives =
+        closedFives(look.minutes(), tradingDays.before(today), look.minutes().getLast().start());
+    return fives.stream()
+        .skip(Math.max(0, fives.size() - DayPush.RANGE_CANDLES))
+        .mapToDouble(c -> c.high() - c.low())
+        .average()
+        .orElse(0);
   }
 
   /** Reads the prices. */
@@ -362,8 +446,8 @@ public class PaperTrader {
         .anyMatch(t -> !t.open() && !t.closedAt().isBefore(start));
   }
 
-  /** Opens and stores one trade at the newest price. */
-  private void open(
+  /** Opens and stores one trade at the newest price; {@code false} when nothing was opened. */
+  private boolean open(
       IndexSettings.Market market,
       PaperType type,
       Side side,
@@ -379,7 +463,7 @@ public class PaperTrader {
     List<OptionLeg> legs = desk.open(market.key(), type, side, spot, vix, at);
     double risk = OptionDesk.risk(type, legs);
     if (risk <= SMALLEST_RISK || !at.isBefore(closeBy)) {
-      return;
+      return false;
     }
     BigDecimal entry = OptionCosts.points(spot);
     PaperTrade trade =
@@ -405,18 +489,18 @@ public class PaperTrader {
                 BigDecimal.ZERO,
                 BigDecimal.ZERO)
             .valued(desk.closing(legs, spot, vix, at), at);
-    repository
-        .add(trade)
-        .ifPresent(t ->
-            log.info(
-                "Paper trade #{} {} {} {} at {}, most it can lose {} rupees: {}",
-                t.id(),
-                t.market(),
-                t.type(),
-                t.side(),
-                t.entryIndex(),
-                t.maxLoss(),
-                t.reason()));
+    Optional<PaperTrade> stored = repository.add(trade);
+    stored.ifPresent(t ->
+        log.info(
+            "Paper trade #{} {} {} {} at {}, most it can lose {} rupees: {}",
+            t.id(),
+            t.market(),
+            t.type(),
+            t.side(),
+            t.entryIndex(),
+            t.maxLoss(),
+            t.reason()));
+    return stored.isPresent();
   }
 
   /** Full 5 minute candles since a day, joined from minutes; full once a later minute exists. */
