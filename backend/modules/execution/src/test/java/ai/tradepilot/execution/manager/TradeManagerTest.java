@@ -400,6 +400,41 @@ class TradeManagerTest {
   }
 
   @Test
+  void historyOnlyAmbiguousPartialSettlesByPosition() {
+    ManagedTrade t = save(4);
+    price("97010");
+    String cid = "tm1-" + t.id();
+    when(exchange.placeOrder(any())).thenThrow(new IllegalStateException("timeout"));
+    manager.manageAll();
+    clock.set(OPENED.plus(Duration.ofMinutes(4)));
+    when(exchange.getOrderHistory(eq("BTCUSD"), any()))
+        .thenReturn(
+            List.of(
+                new ExchangeOrder(
+                    950,
+                    cid,
+                    "BTCUSD",
+                    OrderSide.SELL,
+                    OrderType.MARKET,
+                    2,
+                    0,
+                    null,
+                    OrderState.CANCELLED,
+                    OPENED,
+                    null,
+                    null,
+                    true,
+                    null)));
+    when(exchange.getPositions())
+        .thenReturn(List.of(new ai.tradepilot.common.domain.Position("BTCUSD", 3, null)));
+    manager.manageAll();
+    assertThat(plans.rows.get(t.id()).hasPending()).isFalse();
+    assertThat(plans.rows.get(t.id()).openContracts()).isEqualTo(3);
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(STOP_ORDER), atPrice("96096"));
+    verify(exchange).placeOrder(any());
+  }
+
+  @Test
   void aPartialExitThatNeverTellsItsSizeIsSettledByThePosition() {
     ManagedTrade t = save(4);
     price("97010");
