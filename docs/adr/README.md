@@ -199,3 +199,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0198](0198-index-option-paper-trades.md) | Scalp, intraday and swing paper trades in weekly options | Accepted |
 | [0199](0199-zerodha-trading-screens.md) | Zerodha trading screens on free prices | Accepted |
 | [0200](0200-trade-a-past-day.md) | Let the strategies and the AI trade a past day | Accepted |
+| [0202](0202-you-against-the-ai.md) | You against the AI on a hidden past day | Accepted |

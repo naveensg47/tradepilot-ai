@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0202 (0151, 0156 and 0158 were not used; they stay unused) |
-| Flyway migration | V90 |
+| ADR | 0203 (0151, 0156 and 0158 were not used; they stay unused) |
+| Flyway migration | V91 |
 
-_ADRs through 0200 and migration V88 are in use; 0201 and V89 are claimed by the strategy tools for every account. Keep one row per item: change
+_ADRs through 0200 and 0202, and migrations through V88 and V90 are in use; 0201 and V89 are claimed by the strategy tools for every account, which must take V91 if V90 merges first. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -36,12 +36,13 @@ migration fails on existing databases.
 
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-- Claude: let the strategies and the AI trade a past day (ADR-0200, V88), open
+- Claude: you against the AI on a hidden past day (ADR-0202, V90), open
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | Claude | The strategies and the AI trade a past day (ADR-0200, V88) | #398 |
 | 2027-01-01 | ChatGPT | Requirements baseline and integrated safety validation (no ADR, no migration) | #395 |
 | 2027-01-01 | Claude | Full Zerodha screens: Home, Charts, Options, Trades and Results (ADR-0199, no migration) | #397 |
 | 2027-01-01 | Claude | Scalp, intraday and swing paper trades in weekly Nifty and Sensex options (ADR-0198, V87) | #396 |
