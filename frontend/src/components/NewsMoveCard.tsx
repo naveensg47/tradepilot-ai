@@ -1,11 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchNewsMove, setNewsMove } from '../api/newsMoveApi'
+import { fetchNewsMove, NEWS_MOVE_KEY, setNewsMove } from '../api/newsMoveApi'
 import type { NewsMove, NewsMoveReading } from '../api/newsMoveTypes'
 import { formatWhen } from '../lib/format'
 import { formatSignedUsd } from '../lib/money'
-
-/** Query key of the news trades. */
-const NEWS_MOVE_KEY = ['autopilot', 'news-move'] as const
 
 /**
  * News trades on the News page (ADR-0168): one switch, their own results and what happened at the

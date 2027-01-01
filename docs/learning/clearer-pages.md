@@ -119,3 +119,19 @@ times moved ahead by 5 hours 30 minutes, and times it reports are moved back.
 library, or takes one from it, converts. A shifted time that leaks further is a bug that looks right.
 
 **Try it:** drop `fromChartTime` from `onMove` in `CandleChart.tsx`. Which hover text disappears?
+
+## 8. Which tests are running ([ADR-0194](../adr/0194-running-tests-on-home.md))
+
+| Step | Where (under `frontend/src/`) | What to look at |
+|---|---|---|
+| 1 | `lib/runningTests.ts` | `datedLine`: four states worked out from three dates and the clock |
+| 2 | `lib/runningTests.test.ts` | The tools' own files are read as text to check the dates |
+| 3 | `components/RunningTestsCard.tsx` | One part fails to load, the rest still shows |
+
+**Why no results so far?** If you look at a running test every day, you will one day see a good number
+by luck and stop there. Fixing the rules and the date first, then looking once, prevents that.
+
+**A copy needs a guard.** The dates exist twice, in the tools and here. The test fails as soon as the
+two differ, so the copy cannot quietly become wrong.
+
+**Try it:** change one day in `DATED_TESTS` and run `runningTests.test.ts`. Which test notices?

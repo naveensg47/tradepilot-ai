@@ -1,11 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchRangeTrial, setRangeTrial } from '../api/rangeTrialApi'
+import { fetchRangeTrial, RANGE_TRIAL_KEY, setRangeTrial } from '../api/rangeTrialApi'
 import type { RangeTrial } from '../api/rangeTrialTypes'
 import { assetName } from '../lib/decisions'
 import { formatSignedUsd } from '../lib/money'
-
-/** Query key of the sideways trial. */
-const RANGE_TRIAL_KEY = ['autopilot', 'range-trial'] as const
 
 /**
  * The sideways trial on the Trades page (ADR-0146): one switch to park it, its own results and what
