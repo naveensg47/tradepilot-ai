@@ -359,6 +359,24 @@ class StopRestorerTest {
   }
 
   @Test
+  void aBareEditReplyStillEndsTheHandover() {
+    open(Direction.LONG);
+    pass();
+    pass();
+    put(stop(888, null, OrderSide.SELL, 4));
+    when(exchange.editStopPrice(any(), anyLong(), any()))
+        .thenAnswer(i ->
+            ExchangeOrder.basic(
+                i.getArgument(1), null, null, null, null, 0, 0, null, OrderState.PENDING, null));
+
+    pass();
+    pass();
+
+    assertThat(openOrders()).extracting(ExchangeOrder::exchangeOrderId).containsExactly(888L);
+    verify(exchange).editStopPrice(any(), anyLong(), any());
+  }
+
+  @Test
   void returningSplitStopsBothFollowBeforeBackupIsRemoved() {
     open(Direction.LONG);
     pass();

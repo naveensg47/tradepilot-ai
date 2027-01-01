@@ -192,50 +192,45 @@ public class StopRestorer {
     if (told != null) {
       record(t, told);
     }
-    var originals = stops.stream().filter(o -> !isPutBack(o)).toList();
+    List<ExchangeOrder> originals = originals(stops);
     if (!originals.isEmpty()) {
-      // A returning bracket can arrive one leg at a time. Never count a repeated row twice.
-      Set<Long> seen = new HashSet<>();
-      long remaining = contracts;
-      for (ExchangeOrder leg : originals) {
-        if (seen.add(leg.exchangeOrderId())
-            && leg.unfilledSize() > 0
-            && leg.unfilledSize() <= leg.size()) {
-          remaining -= Math.min(remaining, leg.unfilledSize());
-        }
-      }
-      if (remaining > 0) {
+      // A returning bracket can arrive one leg at a time; the put-back stop stays until then.
+      if (!cover(originals, contracts)) {
         return;
       }
-      seen.clear();
-      remaining = contracts;
+      log.warn("Trade {} {}: the first stop is back; keeping only that one", t.id(), t.symbol());
+      // Only one of the two may have followed the trade, so set the one that stays first.
       BigDecimal price = onExchange(t, stop);
       for (ExchangeOrder leg : originals) {
-        if (!seen.add(leg.exchangeOrderId())) {
-          continue;
-        }
         ExchangeOrder edited = exchange.editStopPrice(t.symbol(), leg.exchangeOrderId(), price);
         if (edited == null
             || edited.exchangeOrderId() != leg.exchangeOrderId()
-            || !t.matchesStop(edited)
-            || (edited.state() != OrderState.PENDING && edited.state() != OrderState.OPEN)) {
+            || edited.state() == OrderState.CANCELLED
+            || edited.state() == OrderState.FILLED) {
           return;
         }
-        if (edited.size() <= 0
-            || edited.unfilledSize() <= 0
-            || edited.unfilledSize() > edited.size()) {
-          return;
-        }
-        remaining -= Math.min(remaining, edited.unfilledSize());
-      }
-      if (remaining > 0) {
-        return;
       }
       cancel(own.get(), book);
     } else if (own.get().size() != contracts && cancel(own.get(), book)) {
       log.info("Trade {} {}: new stop for {} contracts", t.id(), t.symbol(), contracts);
       putBack(t, contracts, stop, false, book);
     }
+  }
+
+  /** The stops the app did not put back itself, each once. */
+  private static List<ExchangeOrder> originals(List<ExchangeOrder> stops) {
+    Set<Long> seen = new HashSet<>();
+    return stops.stream().filter(o -> !isPutBack(o) && seen.add(o.exchangeOrderId())).toList();
+  }
+
+  /**
+   * Whether these stops together cover a position. Delta does not document the size it reports for
+   * a bracket's stop, so one without a size counts as covering all of it.
+   */
+  private static boolean cover(List<ExchangeOrder> stops, long contracts) {
+    return stops.stream().anyMatch(o -> o.size() <= 0)
+        || stops.stream().mapToLong(o -> Math.max(0, Math.min(o.unfilledSize(), o.size()))).sum()
+            >= contracts;
   }
 
   /**
