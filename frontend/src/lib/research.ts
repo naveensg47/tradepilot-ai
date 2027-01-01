@@ -55,6 +55,7 @@ const CANDLE_WORDS: Readonly<Record<string, string>> = {
   '15m': '15-minute',
   '1h': '1-hour',
   '4h': '4-hour',
+  '1d': '1-day',
 }
 
 /** Minutes per candle size, for the time-stop sentence. */

@@ -47,7 +47,8 @@ final class MemoryPaperTrades implements PaperTradeRepository {
             t.exitIndex(),
             t.exitReason(),
             t.gross(),
-            t.charges());
+            t.charges(),
+            t.by());
     trades.add(stored);
     return Optional.of(stored);
   }

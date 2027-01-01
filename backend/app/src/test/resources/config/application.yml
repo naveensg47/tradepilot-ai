@@ -31,6 +31,9 @@ tradepilot:
     enabled: false
   index-options:
     enabled: false
+  workshop:
+    # Searches and the league are driven directly.
+    enabled: false
   context:
     # Tests never read the public news, sentiment or calendar feeds.
     news:

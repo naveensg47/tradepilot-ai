@@ -26,6 +26,7 @@ dependencies {
     implementation(project(":modules:backtest"))
     implementation(project(":modules:notification"))
     implementation(project(":modules:journal"))
+    implementation(project(":modules:workshop"))
     // Nifty 50 and Sensex suggestions on paper (ADR-0195).
     implementation(project(":modules:indexes"))
 

@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":modules:notification"))
     implementation(project(":modules:journal"))
     implementation(project(":modules:indexes"))
+    implementation(project(":modules:workshop"))
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.springframework:spring-webmvc")
     implementation("jakarta.servlet:jakarta.servlet-api")

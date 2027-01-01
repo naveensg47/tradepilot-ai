@@ -1022,7 +1022,15 @@ describe('App', () => {
       within(screen.getByRole('navigation', { name: 'Main' }))
         .getAllByRole('link')
         .map((link) => link.textContent)
-    expect(names()).toEqual(['Home', 'Charts', 'Options', 'Trades', 'Results', 'Settings'])
+    expect(names()).toEqual([
+      'Home',
+      'Charts',
+      'Options',
+      'Trades',
+      'Strategies',
+      'Results',
+      'Settings',
+    ])
     expect(within(menu).getByRole('link', { current: 'page' })).toHaveTextContent('Home')
     expect(screen.getByText('Paper only')).toBeInTheDocument()
     // Delta's stop button and prices stay in the Delta account.

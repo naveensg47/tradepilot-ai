@@ -4,6 +4,8 @@ import { RequireAuth } from './auth/RequireAuth'
 import { DeltaShell } from './components/DeltaShell'
 import { ZerodhaShell } from './components/ZerodhaShell'
 import { LivePricesProvider } from './hooks/LivePricesProvider'
+import { STRATEGIES_TABS, ZERODHA_STRATEGY_TABS } from './lib/areas'
+import { DELTA, ZERODHA } from './lib/brokers'
 import { LoginPage } from './pages/LoginPage'
 
 // Pages load on first visit (code splitting). The chart library is the largest dependency, so the
@@ -70,6 +72,10 @@ const IndexResultsPage = lazy(() =>
 const ZerodhaSettingsPage = lazy(() =>
   import('./pages/ZerodhaSettingsPage').then((m) => ({ default: m.ZerodhaSettingsPage })),
 )
+const AccountStrategiesPage = lazy(() =>
+  import('./pages/AccountStrategiesPage').then((m) => ({ default: m.AccountStrategiesPage })),
+)
+const LeaguePage = lazy(() => import('./pages/LeaguePage').then((m) => ({ default: m.LeaguePage })))
 const AccountsPage = lazy(() =>
   import('./pages/AccountsPage').then((m) => ({ default: m.AccountsPage })),
 )
@@ -145,6 +151,14 @@ export default function App() {
         <Route path="trades/scalp" element={<IndexTradesPage type="SCALP" />} />
         <Route path="trades/intraday" element={<IndexTradesPage type="INTRADAY" />} />
         <Route path="trades/swing" element={<IndexTradesPage type="SWING" />} />
+        <Route
+          path="strategies"
+          element={<AccountStrategiesPage broker={ZERODHA} tabs={ZERODHA_STRATEGY_TABS} />}
+        />
+        <Route
+          path="strategies/league"
+          element={<LeaguePage broker={ZERODHA} tabs={ZERODHA_STRATEGY_TABS} />}
+        />
         <Route path="results" element={<IndexResultsPage />} />
         <Route path="settings" element={<ZerodhaSettingsPage />} />
         <Route path="settings/alerts" element={<AlertSettingsPage />} />
@@ -170,6 +184,10 @@ export default function App() {
           <Route path=":decisionId" element={<DecisionDetailPanel />} />
         </Route>
         <Route path="strategies" element={<StrategiesPage />} />
+        <Route
+          path="strategies/league"
+          element={<LeaguePage broker={DELTA} tabs={STRATEGIES_TABS} />}
+        />
         <Route path="review/:view?" element={<ReviewPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="my-trades" element={<OwnTradesPage />} />

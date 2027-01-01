@@ -87,9 +87,10 @@ function Rule({ rule: r }: { rule: IndexTypeSummary }) {
   return (
     <section aria-label={`Rule: ${r.strategy ?? 'none'}`} className="surface space-y-3 p-5 text-sm">
       <h2 className="text-lg font-semibold">
-        {r.on && r.strategy
-          ? r.strategy
-          : `No ${TRADE_TYPE_LABELS[r.type].toLowerCase()} rule in use`}
+        {r.strategy ?? `No ${TRADE_TYPE_LABELS[r.type].toLowerCase()} rule in use`}
+        {r.strategy && !r.on && (
+          <span className="ml-2 text-sm font-normal text-slate-400">not in use now</span>
+        )}
       </h2>
       <p className="text-slate-300">
         <span className="font-medium text-slate-100">On past prices:</span> {r.pastTest}

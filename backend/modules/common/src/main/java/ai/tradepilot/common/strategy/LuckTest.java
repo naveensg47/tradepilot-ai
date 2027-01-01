@@ -1,4 +1,4 @@
-package ai.tradepilot.backtest.research.engine;
+package ai.tradepilot.common.strategy;
 
 import java.util.Arrays;
 import java.util.List;
@@ -26,7 +26,7 @@ import java.util.SplittableRandom;
  */
 public final class LuckTest {
 
-  /** Fewest different 15-day blocks with trades: with fewer, no result can be told from luck. */
+  /** Fewest different blocks with trades: with fewer, no result can be told from luck. */
   public static final int MIN_BLOCKS = 8;
 
   /** Fewest trades over the whole history for a try to count. */
@@ -35,7 +35,9 @@ public final class LuckTest {
   /** Worlds without skill. */
   static final int WORLDS = 1000;
 
-  private static final long BLOCK_SECONDS = 15L * 86_400;
+  /** Days of one block unless told otherwise. */
+  private static final int BLOCK_DAYS = 15;
+
   private static final long SEED = 0x51C4_0150L;
 
   /** Keeps a strategy whose blocks all came out alike from dividing by zero. */
@@ -43,6 +45,7 @@ public final class LuckTest {
 
   private final long from;
   private final long to;
+  private final long blockSeconds;
   private final int blocks;
 
   /** {@code +1} or {@code -1} per world and block. */
@@ -58,12 +61,25 @@ public final class LuckTest {
    * @param to end of the history, epoch seconds
    */
   public LuckTest(long from, long to) {
+    this(from, to, BLOCK_DAYS);
+  }
+
+  /**
+   * A test with blocks of another length, for trades that end within days on a short history
+   * (ADR-0201).
+   *
+   * @param from start of the history, epoch seconds
+   * @param to end of the history, epoch seconds
+   * @param blockDays days of one block; much longer than a trade, or its luck is split in two
+   */
+  public LuckTest(long from, long to, int blockDays) {
     if (to <= from) {
       throw new IllegalArgumentException("The history must end after it starts");
     }
     this.from = from;
     this.to = to;
-    this.blocks = (int) ((to - from) / BLOCK_SECONDS) + 1;
+    this.blockSeconds = blockDays * 86_400L;
+    this.blocks = (int) ((to - from) / blockSeconds) + 1;
     this.turns = new byte[WORLDS][blocks];
     SplittableRandom random = new SplittableRandom(SEED);
     for (byte[] world : turns) {
@@ -79,7 +95,7 @@ public final class LuckTest {
    *
    * @param trades its trades over the whole history
    */
-  public void add(List<SimulatedTrade> trades) {
+  public void add(List<? extends TimedResult> trades) {
     tried++;
     Blocks b = blocks(trades);
     if (!b.enough()) {
@@ -97,7 +113,7 @@ public final class LuckTest {
    * @return the share of worlds without skill whose best try is at least as strong, 0-100; {@code
    *     null} when the strategy traded too little to tell
    */
-  public Double luckPct(List<SimulatedTrade> trades) {
+  public Double luckPct(List<? extends TimedResult> trades) {
     Blocks b = blocks(trades);
     if (!b.enough()) {
       return null;
@@ -120,12 +136,12 @@ public final class LuckTest {
   }
 
   /** Sums trades per block, counted back from the end so the newest block is a full one. */
-  private Blocks blocks(List<SimulatedTrade> trades) {
+  private Blocks blocks(List<? extends TimedResult> trades) {
     double[] n = new double[blocks];
     double[] sum = new double[blocks];
-    for (SimulatedTrade t : trades) {
+    for (TimedResult t : trades) {
       if (t.entryTime() >= from && t.entryTime() <= to) {
-        int b = (int) ((to - t.entryTime()) / BLOCK_SECONDS);
+        int b = (int) ((to - t.entryTime()) / blockSeconds);
         n[b]++;
         sum[b] += t.r();
       }

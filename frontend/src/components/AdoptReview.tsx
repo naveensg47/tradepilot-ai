@@ -15,7 +15,15 @@ interface AdoptReviewProps {
   pending: boolean
   error: string | null
   onConfirm: () => void
+  /** What using it means; the Delta account's practice days when left out. */
+  note?: string
 }
+
+/** What adopting means on the Delta account (ADR-0148). */
+const DELTA_NOTE =
+  'Past results do not promise future ones. A strategy that is new here practises for a few days ' +
+  'before it places orders; you can start it sooner or stop it at any time. If another one is in ' +
+  'use here, that one stops now.'
 
 /**
  * Adopting a strategy in two steps (R18, U07 "explicit promotion review"; no promotion from a
@@ -31,6 +39,7 @@ export function AdoptReview({
   pending,
   error,
   onConfirm,
+  note = DELTA_NOTE,
 }: AdoptReviewProps) {
   const [open, setOpen] = useState(false)
   if (!open || inUse) {
@@ -59,11 +68,7 @@ export function AdoptReview({
           <li key={f}>{f}</li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-slate-400">
-        Past results do not promise future ones. A strategy that is new here practises for a few
-        days before it places orders; you can start it sooner or stop it at any time. If another one
-        is in use here, that one stops now.
-      </p>
+      <p className="mt-2 text-xs text-slate-400">{note}</p>
       <div className="mt-3 flex gap-2">
         <button
           type="button"

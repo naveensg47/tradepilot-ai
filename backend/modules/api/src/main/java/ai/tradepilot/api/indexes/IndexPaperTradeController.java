@@ -1,5 +1,6 @@
 package ai.tradepilot.api.indexes;
 
+import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.indexes.IndexOptionSettings;
 import ai.tradepilot.indexes.IndexSettings;
 import ai.tradepilot.indexes.IndexSuggestion;
@@ -9,6 +10,9 @@ import ai.tradepilot.indexes.PaperTrade;
 import ai.tradepilot.indexes.PaperTradeRepository;
 import ai.tradepilot.indexes.PaperType;
 import ai.tradepilot.indexes.Side;
+import ai.tradepilot.indexes.ZerodhaStrategies;
+import ai.tradepilot.workshop.Adoption;
+import ai.tradepilot.workshop.StrategyShelf;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -17,6 +21,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -48,6 +53,7 @@ public class IndexPaperTradeController {
   private final IndexSuggestionRepository suggestions;
   private final IndexSettings indexes;
   private final IndexOptionSettings settings;
+  private final StrategyShelf shelf;
   private final Clock clock;
 
   /**
@@ -55,6 +61,7 @@ public class IndexPaperTradeController {
    * @param suggestions futures suggestions
    * @param indexes whether new futures suggestions are made
    * @param settings whether new option trades are opened
+   * @param shelf strategies the trader picked (ADR-0201)
    * @param clock time source
    */
   public IndexPaperTradeController(
@@ -62,11 +69,13 @@ public class IndexPaperTradeController {
       IndexSuggestionRepository suggestions,
       IndexSettings indexes,
       IndexOptionSettings settings,
+      StrategyShelf shelf,
       Clock clock) {
     this.trades = trades;
     this.suggestions = suggestions;
     this.indexes = indexes;
     this.settings = settings;
+    this.shelf = shelf;
     this.clock = clock;
   }
 
@@ -104,9 +113,22 @@ public class IndexPaperTradeController {
     LocalDate today = clock.instant().atZone(INDIA).toLocalDate();
     List<TypeDto> types = new ArrayList<>();
     for (PaperType type : PaperType.values()) {
+      boolean replaced =
+          indexes.markets().stream()
+              .allMatch(m ->
+                  shelf
+                      .inUse(ZerodhaStrategies.KEY, m.key(), TradingStyle.valueOf(type.name()))
+                      .isPresent());
       types.add(
-          type(type.name(), type.strategy(), type.pastTest(), settings.enabled(), all, today));
+          type(
+              type.name(),
+              type.strategy(),
+              type.pastTest(),
+              settings.enabled() && !replaced,
+              all,
+              today));
     }
+    types.addAll(adopted(all, today));
     types.add(type(PaperType.SWING.name(), FUTURES, FUTURES_TEST, indexes.enabled(), all, today));
     Map<LocalDate, List<TradeDto>> byDay =
         all.stream()
@@ -122,6 +144,30 @@ public class IndexPaperTradeController {
               return new DayDto(e.getKey(), r.trades(), r.won(), r.netRupees());
             })
             .toList());
+  }
+
+  /** Strategies the trader picked: those in use, and older ones that traded. */
+  private List<TypeDto> adopted(List<TradeDto> all, LocalDate today) {
+    Map<String, TypeDto> byName = new LinkedHashMap<>();
+    List<Adoption> history = shelf.history(ZerodhaStrategies.KEY);
+    for (Adoption a : history) {
+      String name = a.card().name();
+      boolean builtIn = PaperType.valueOf(a.card().type().name()).strategy().equals(name);
+      boolean used =
+          history.stream().anyMatch(h -> h.endedAt() == null && h.card().name().equals(name));
+      if (!builtIn && (used || all.stream().anyMatch(t -> t.strategy().equals(name)))) {
+        byName.putIfAbsent(
+            name,
+            type(
+                a.card().type().name(),
+                name,
+                a.pastTest(),
+                settings.enabled() && used,
+                all,
+                today));
+      }
+    }
+    return List.copyOf(byName.values());
   }
 
   /** Every trade opened in a period, from both tables, newest first. */
@@ -182,7 +228,7 @@ public class IndexPaperTradeController {
         "P" + t.id(),
         t.market(),
         t.type().name(),
-        t.type().strategy(),
+        t.strategy(),
         t.reason(),
         t.open() ? "OPEN" : "CLOSED",
         t.side().name(),
@@ -328,7 +374,8 @@ public class IndexPaperTradeController {
   /**
    * Results.
    *
-   * @param types one entry per rule; swing has two
+   * @param types one entry per rule: the built-in ones, then picked strategies, then the futures
+   *     rule
    * @param days days with ended trades, oldest first
    */
   public record SummaryView(List<TypeDto> types, List<DayDto> days) {}

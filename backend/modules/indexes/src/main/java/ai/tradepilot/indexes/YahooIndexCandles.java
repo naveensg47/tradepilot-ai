@@ -94,16 +94,27 @@ public class YahooIndexCandles implements IndexCandles {
     return List.copyOf(all);
   }
 
-  /** Asks the feed; after a failure the older candles stay, and their times show their age. */
-  private Stored read(String feedSymbol, CandleInterval interval, Stored before) {
+  /** {@inheritDoc} */
+  @Override
+  public List<Candle> longest(String feedSymbol, CandleInterval interval) {
+    return ask(feedSymbol, interval, interval.longest());
+  }
+
+  /** One question to the feed for a range that ends now. */
+  private List<Candle> ask(String feedSymbol, CandleInterval interval, String range) {
     String url =
         settings
             .urlTemplate()
             .replace("{symbol}", URLEncoder.encode(feedSymbol, StandardCharsets.UTF_8))
             .replace("{interval}", interval.code())
-            .replace("{range}", interval.range());
+            .replace("{range}", range);
+    return parse(http.getAs(url, YahooIndexPrices.AGENT), interval);
+  }
+
+  /** Asks the feed; after a failure the older candles stay, and their times show their age. */
+  private Stored read(String feedSymbol, CandleInterval interval, Stored before) {
     try {
-      List<Candle> candles = parse(http.getAs(url, YahooIndexPrices.AGENT), interval);
+      List<Candle> candles = ask(feedSymbol, interval, interval.range());
       return new Stored(candles, clock.instant().plus(interval.keep()));
     } catch (RuntimeException e) {
       log.warn("{} {} candles not read: {}", feedSymbol, interval.code(), e.getMessage());

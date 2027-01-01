@@ -8,11 +8,15 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -35,6 +39,9 @@ public class PaperTrader {
 
   /** A signal is used this long after its candle closed. */
   private static final Duration SIGNAL_LIFE = Duration.ofMinutes(4);
+
+  /** After a night, the first prices of the day may come late. */
+  private static final Duration MORNING_LIFE = Duration.ofMinutes(15);
 
   /** Wait after the close until the last candle of the day is complete. */
   private static final Duration SETTLING = Duration.ofMinutes(5);
@@ -68,7 +75,7 @@ public class PaperTrader {
   private static final int RANGE_DAYS = 14;
 
   /** Options worth less than this are not traded: charges would eat everything. */
-  private static final double SMALLEST_RISK = 3;
+  static final double SMALLEST_RISK = 3;
 
   private final IndexCandles candles;
   private final IndexSettings indexes;
@@ -77,8 +84,11 @@ public class PaperTrader {
   private final Clock clock;
   private final TradingDays tradingDays;
   private final OptionDesk desk;
+  private final AdoptedIndexStrategies adopted;
 
   /**
+   * A trader with the built-in rules only, for replaying a past day (ADR-0200).
+   *
    * @param candles candle feed
    * @param indexes the followed indexes
    * @param settings their weekly options
@@ -91,11 +101,31 @@ public class PaperTrader {
       IndexOptionSettings settings,
       PaperTradeRepository repository,
       Clock clock) {
+    this(candles, indexes, settings, repository, clock, AdoptedIndexStrategies.NONE);
+  }
+
+  /**
+   * @param candles candle feed
+   * @param indexes the followed indexes
+   * @param settings their weekly options
+   * @param repository stored trades
+   * @param clock time source
+   * @param adopted strategies the trader picked instead of the built-in rules (ADR-0201)
+   */
+  @Autowired
+  public PaperTrader(
+      IndexCandles candles,
+      IndexSettings indexes,
+      IndexOptionSettings settings,
+      PaperTradeRepository repository,
+      Clock clock,
+      AdoptedIndexStrategies adopted) {
     this.candles = candles;
     this.indexes = indexes;
     this.settings = settings;
     this.repository = repository;
     this.clock = clock;
+    this.adopted = adopted;
     this.tradingDays = new TradingDays(indexes.holidays());
     this.desk = new OptionDesk(settings, tradingDays);
   }
@@ -344,8 +374,105 @@ public class PaperTrader {
             .stream()
             .filter(t -> t.market().equals(market.key()))
             .toList();
-    findDayTrades(market, running, opened, look, today);
-    findSwing(market, running, look, today);
+    Map<PaperType, AdoptedIndexStrategies.Adopted> picked = new EnumMap<>(PaperType.class);
+    for (PaperType type : PaperType.values()) {
+      adopted.inUse(market.key(), type).ifPresent(a -> picked.put(type, a));
+    }
+    findDayTrades(market, running, opened, look, today, picked.keySet());
+    if (!picked.containsKey(PaperType.SWING)) {
+      findSwing(market, running, look, today);
+    }
+    picked.values().forEach(a -> findAdopted(market, a, running, look, today));
+  }
+
+  /**
+   * Opens what an adopted strategy calls for (ADR-0201): one trade of its type at a time, soon
+   * after the candle that called for it closed. A swing found at yesterday's close opens this
+   * morning.
+   */
+  private void findAdopted(
+      IndexSettings.Market market,
+      AdoptedIndexStrategies.Adopted picked,
+      List<PaperTrade> running,
+      Look look,
+      LocalDate today) {
+    IndexStrategy strategy = picked.strategy();
+    PaperType type = strategy.type();
+    if (!ofType(running, type).isEmpty()) {
+      return;
+    }
+    IndexSeries series = closedCandles(market, strategy.candle(), look, today);
+    int last = series.size() - 1;
+    if (last < 0 || !strategy.mayStart(series.endTime(last))) {
+      return;
+    }
+    Instant signalAt = series.end(last);
+    Instant from =
+        series.day(last).equals(today)
+            ? signalAt
+            : today.atTime(TradingDays.OPEN).atZone(TradingDays.INDIA).toInstant();
+    Duration life = series.day(last).equals(today) ? SIGNAL_LIFE : MORNING_LIFE;
+    if (look.now().isAfter(from.plus(life))
+        || !series.day(last).equals(today) && type != PaperType.SWING) {
+      return;
+    }
+    List<PaperTrade> before =
+        ofType(
+            repository.between(look.now().minus(Duration.ofDays(21)), look.now().plus(MINUTE)),
+            type);
+    List<PaperTrade> mine = before.stream().filter(t -> t.market().equals(market.key())).toList();
+    Instant midnight = today.atStartOfDay(TradingDays.INDIA).toInstant();
+    boolean full =
+        mine.stream().filter(t -> !t.openedAt().isBefore(midnight)).count() >= type.perDay();
+    // A candle that closed before the last trade ended has been used.
+    boolean used = mine.stream().anyMatch(t -> t.open() || signalAt.isBefore(t.closedAt()));
+    double unit = strategy.unit(series, last);
+    if (full || used || Double.isNaN(unit)) {
+      return;
+    }
+    byte signal = strategy.setup().signals(strategy.params(), series)[last];
+    if (signal == 0) {
+      return;
+    }
+    LocalDate expiry =
+        tradingDays.expiry(
+            today, settings.contract(market.key()).expiryDay(), type == PaperType.SWING ? 1 : 0);
+    open(
+        market,
+        type,
+        strategy.play(),
+        picked.by(),
+        signal > 0 ? Side.BUY : Side.SELL,
+        strategy.setup().words(strategy.params(), strategy.candle()),
+        signalAt,
+        strategy.closeBy(look.now(), expiry),
+        strategy.stop() > 0 ? strategy.stop() * unit : null,
+        strategy.target() > 0 ? strategy.target() * unit : null,
+        look);
+  }
+
+  /** Closed candles of one length: older days from the feed, today's joined from its minutes. */
+  private IndexSeries closedCandles(
+      IndexSettings.Market market, CandleInterval length, Look look, LocalDate today) {
+    List<Candle> days =
+        candles.candles(market.feedSymbol(), CandleInterval.D1).stream()
+            .filter(c -> IndexMarketData.dayOf(c).isBefore(today))
+            .toList();
+    if (length == CandleInterval.D1) {
+      return new IndexSeries(length, days, days, List.of());
+    }
+    List<Candle> all =
+        new ArrayList<>(
+            candles.candles(market.feedSymbol(), length).stream()
+                .filter(c -> IndexMarketData.dayOf(c).isBefore(today))
+                .toList());
+    Instant newest = look.minutes().getLast().start();
+    List<Candle> minutes =
+        look.minutes().stream().filter(c -> IndexMarketData.dayOf(c).equals(today)).toList();
+    IndexSeries.joined(minutes, length).stream()
+        .filter(c -> !newest.isBefore(c.start().plus(length.length())))
+        .forEach(all::add);
+    return new IndexSeries(length, all, days, List.of());
   }
 
   /** Scalp and intraday: both follow the same push, held for different times. */
@@ -354,7 +481,8 @@ public class PaperTrader {
       List<PaperTrade> running,
       List<PaperTrade> opened,
       Look look,
-      LocalDate today) {
+      LocalDate today,
+      Set<PaperType> replaced) {
     Candle newest = look.minutes().getLast();
     LocalDate yesterday = tradingDays.before(today);
     List<Candle> recent = closedFives(look.minutes(), yesterday, newest.start());
@@ -377,7 +505,8 @@ public class PaperTrader {
     Instant end = today.atTime(DAY_TRADES_END).atZone(TradingDays.INDIA).toInstant();
     LocalTime time = signalAt.atZone(TradingDays.INDIA).toLocalTime();
     List<PaperTrade> scalps = ofType(opened, PaperType.SCALP);
-    if (within(time, SCALP_FROM, SCALP_TO)
+    if (!replaced.contains(PaperType.SCALP)
+        && within(time, SCALP_FROM, SCALP_TO)
         && ofType(running, PaperType.SCALP).isEmpty()
         && scalps.size() < PaperType.SCALP.perDay()
         // A candle that closed before the last scalp ended has been used.
@@ -395,7 +524,8 @@ public class PaperTrader {
           look);
     }
     List<PaperTrade> intraday = ofType(opened, PaperType.INTRADAY);
-    if (within(time, INTRADAY_FROM, INTRADAY_TO)
+    if (!replaced.contains(PaperType.INTRADAY)
+        && within(time, INTRADAY_FROM, INTRADAY_TO)
         && intraday.size() < PaperType.INTRADAY.perDay()
         && intraday.stream().noneMatch(t -> signalAt.isBefore(t.signalAt().plus(INTRADAY_GAP)))) {
       open(market, PaperType.INTRADAY, push.side(), push.reason(), signalAt, end, null, null, look);
@@ -446,7 +576,7 @@ public class PaperTrader {
         .anyMatch(t -> !t.open() && !t.closedAt().isBefore(start));
   }
 
-  /** Opens and stores one trade at the newest price; {@code false} when nothing was opened. */
+  /** Opens a trade of a built-in rule or a plan. */
   private boolean open(
       IndexSettings.Market market,
       PaperType type,
@@ -457,11 +587,38 @@ public class PaperTrader {
       Double stopPoints,
       Double targetPoints,
       Look look) {
+    return open(
+        market,
+        type,
+        IndexPlay.of(type),
+        null,
+        side,
+        reason,
+        signalAt,
+        closeBy,
+        stopPoints,
+        targetPoints,
+        look);
+  }
+
+  /** Opens and stores one trade at the newest price; {@code false} when nothing was opened. */
+  private boolean open(
+      IndexSettings.Market market,
+      PaperType type,
+      IndexPlay play,
+      PaperTrade.By by,
+      Side side,
+      String reason,
+      Instant signalAt,
+      Instant closeBy,
+      Double stopPoints,
+      Double targetPoints,
+      Look look) {
     double spot = look.minutes().getLast().close();
     Instant at = look.now();
     double vix = look.vixAt(at);
-    List<OptionLeg> legs = desk.open(market.key(), type, side, spot, vix, at);
-    double risk = OptionDesk.risk(type, legs);
+    List<OptionLeg> legs = desk.open(market.key(), type, play, side, spot, vix, at);
+    double risk = OptionDesk.risk(play, legs);
     if (risk <= SMALLEST_RISK || !at.isBefore(closeBy)) {
       return false;
     }
@@ -488,14 +645,16 @@ public class PaperTrader {
                 null,
                 BigDecimal.ZERO,
                 BigDecimal.ZERO)
+            .by(by)
             .valued(desk.closing(legs, spot, vix, at), at);
     Optional<PaperTrade> stored = repository.add(trade);
     stored.ifPresent(t ->
         log.info(
-            "Paper trade #{} {} {} {} at {}, most it can lose {} rupees: {}",
+            "Paper trade #{} {} {} ({}) {} at {}, most it can lose {} rupees: {}",
             t.id(),
             t.market(),
             t.type(),
+            t.strategy(),
             t.side(),
             t.entryIndex(),
             t.maxLoss(),
