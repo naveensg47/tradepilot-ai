@@ -364,12 +364,21 @@ public class StopRestorer {
   private boolean cancel(ExchangeOrder o, List<ExchangeOrder> book) {
     try {
       ExchangeOrder after = exchange.cancelOrder(o.symbol(), o.exchangeOrderId());
+      // Reconciliation uses this snapshot to block new entries while orphan orders remain.
+      if (after == null
+          || after.exchangeOrderId() != o.exchangeOrderId()
+          || (after.symbol() != null && !o.symbol().equals(after.symbol()))
+          || (after.state() != OrderState.CANCELLED && after.state() != OrderState.FILLED)) {
+        log.warn("Cancellation of put-back stop {} unconfirmed", o.exchangeOrderId());
+        return false;
+      }
       book.remove(o);
-      log.info("Cancelled put-back stop {} on {}", o.exchangeOrderId(), o.symbol());
-      return after.filledSize() == 0;
+      return after.state() == OrderState.CANCELLED && after.filledSize() == 0;
     } catch (ExchangeRejectedException e) {
-      book.remove(o);
-      log.info("Put-back stop {} is already gone ({})", o.exchangeOrderId(), e.errorCode());
+      log.warn(
+          "Delta refused cancellation of put-back stop {} ({})",
+          o.exchangeOrderId(),
+          e.errorCode());
       return false;
     } catch (RuntimeException e) {
       log.warn("Could not cancel put-back stop {}: {}", o.exchangeOrderId(), e.getMessage());
