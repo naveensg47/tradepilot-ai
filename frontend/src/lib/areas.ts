@@ -16,6 +16,7 @@ export const CHARTS_TABS: readonly PageTab[] = [
   { to: '/markets', label: 'Markets' },
   { to: '/markets/side-by-side', label: 'Side by side' },
   { to: '/replay', label: 'Replay a day' },
+  { to: '/past-day', label: 'Trade a past day' },
 ]
 
 /** Everything the autopilot does, thought and is set to. */
@@ -26,6 +27,12 @@ export const AUTOPILOT_TABS: readonly PageTab[] = [
   { to: '/insights', label: 'AI Insights' },
   { to: '/review/missed', label: 'Missed' },
   { to: '/autopilot/setup', label: 'Setup' },
+]
+
+/** Nifty and Sensex prices now, and a past day traded again (ADR-0200). */
+export const ZERODHA_CHARTS_TABS: readonly PageTab[] = [
+  { to: '/zerodha/charts', label: 'Charts' },
+  { to: '/zerodha/past-day', label: 'Trade a past day' },
 ]
 
 /** Strategies in use, and the evidence for and against them. */
@@ -109,7 +116,7 @@ export const DELTA_AREAS: readonly Area[] = [
 /** The Zerodha account's menu (ADR-0196, ADR-0199). The first four are the phone's bottom bar. */
 export const ZERODHA_AREAS: readonly Area[] = [
   { to: '/zerodha', label: 'Home', icon: HOME_ICON },
-  { to: '/zerodha/charts', label: 'Charts', icon: CHARTS_ICON },
+  { to: '/zerodha/charts', label: 'Charts', icon: CHARTS_ICON, tabs: ZERODHA_CHARTS_TABS },
   { to: '/zerodha/options', label: 'Options', icon: 'M4 5h16M4 12h16M4 19h16M12 5v14' },
   { to: '/zerodha/trades', label: 'Trades', icon: TRADES_ICON, tabs: ZERODHA_TRADE_TABS },
   {

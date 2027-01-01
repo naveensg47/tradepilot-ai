@@ -64,6 +64,24 @@ class ClaudePastReadJudgeTest {
   }
 
   @Test
+  void aPastDayOfAnIndexIsAskedInPlainTextWithItsOwnInstructions() {
+    String tag = judge.indexDayVersion().tag();
+    PastQuestion question = PastQuestion.ofText("d1", "Market: Nifty 50. Now: Mon 12:00");
+
+    var request = judge.params(tag, List.of(question)).requests().getFirst();
+    assertThat(request.params().system().orElseThrow().asTextBlockParams().getFirst().text())
+        .contains("Indian stock index")
+        .doesNotContain("Bitcoin");
+    assertThat(request.params().messages().getFirst().content().asString())
+        .startsWith("Market: Nifty 50. Now: Mon 12:00")
+        .contains("They are");
+    assertThat(judge.worstCost(tag, question)).isPositive();
+    assertThat(judge.versions()).extracting(InstructionVersion::tag).doesNotContain(tag);
+    assertThatThrownBy(() -> new PastQuestion("d1", null))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   void theLiveInstructionsAreTestedWordForWord() {
     BatchCreateParams params =
         judge.params(TAG, List.of(new PastQuestion("q1", ClaudeSetupJudgeTest.request())));

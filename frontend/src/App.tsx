@@ -79,6 +79,9 @@ const LeaguePage = lazy(() => import('./pages/LeaguePage').then((m) => ({ defaul
 const AccountsPage = lazy(() =>
   import('./pages/AccountsPage').then((m) => ({ default: m.AccountsPage })),
 )
+const PastDayPage = lazy(() =>
+  import('./pages/PastDayPage').then((m) => ({ default: m.PastDayPage })),
+)
 const DayReplayPage = lazy(() =>
   import('./pages/DayReplayPage').then((m) => ({ default: m.DayReplayPage })),
 )
@@ -142,6 +145,7 @@ export default function App() {
       >
         <Route index element={<ZerodhaHomePage />} />
         <Route path="charts" element={<IndexChartsPage />} />
+        <Route path="past-day" element={<PastDayPage account="ZERODHA" />} />
         <Route path="options" element={<IndexOptionsPage />} />
         <Route path="trades" element={<IndexTradesPage />} />
         <Route path="trades/scalp" element={<IndexTradesPage type="SCALP" />} />
@@ -189,6 +193,7 @@ export default function App() {
         <Route path="my-trades" element={<OwnTradesPage />} />
         <Route path="indexes" element={<Navigate to="/zerodha" replace />} />
         <Route path="replay" element={<DayReplayPage />} />
+        <Route path="past-day" element={<PastDayPage account="DELTA" />} />
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
         <Route path="settings/signals" element={<SignalSettingsPage />} />
         <Route path="settings/alerts" element={<AlertSettingsPage />} />

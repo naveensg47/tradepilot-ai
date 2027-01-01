@@ -30,6 +30,12 @@ public interface PastReadJudge {
   InstructionVersion signalVersion();
 
   /**
+   * The instructions for trading a past day of a stock index (ADR-0200). Not one of {@link
+   * #versions}, because no live read uses them.
+   */
+  InstructionVersion indexDayVersion();
+
+  /**
    * The most one question can cost: a cautious count of its text plus the longest answer allowed.
    *
    * @param tag the version of the instructions
