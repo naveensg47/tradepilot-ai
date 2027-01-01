@@ -384,6 +384,16 @@ class StopRestorerTest {
 
   @Test
   void aBareEditReplyStillEndsTheHandover() {
+    handoverEndsAfterAReplyOfSize(0);
+  }
+
+  @Test
+  void anEditReplyWithoutAnUnfilledSizeStillEndsTheHandover() {
+    handoverEndsAfterAReplyOfSize(4);
+  }
+
+  /** The first stop comes back and Delta's answer to the edit gives no unfilled size. */
+  private void handoverEndsAfterAReplyOfSize(long size) {
     open(Direction.LONG);
     pass();
     pass();
@@ -391,7 +401,7 @@ class StopRestorerTest {
     when(exchange.editStopPrice(any(), anyLong(), any()))
         .thenAnswer(i ->
             ExchangeOrder.basic(
-                i.getArgument(1), null, null, null, null, 0, 0, null, OrderState.PENDING, null));
+                i.getArgument(1), null, null, null, null, size, 0, null, OrderState.PENDING, null));
 
     pass();
     pass();

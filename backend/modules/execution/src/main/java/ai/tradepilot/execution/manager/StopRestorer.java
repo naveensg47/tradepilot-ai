@@ -210,9 +210,11 @@ public class StopRestorer {
             || edited.state() == OrderState.FILLED) {
           return;
         }
-        // Bare acknowledgements retain the observed leg. An explicit quantity supersedes it.
-        updated.add(edited.size() > 0 ? edited : leg);
-        if (edited.size() > 0 && t.matchesStop(edited)) {
+        // Bare acknowledgements retain the observed leg. An explicit quantity supersedes it; an
+        // unfilled size that Delta leaves out reads as zero, which no working stop has.
+        boolean sized = edited.size() > 0 && edited.unfilledSize() > 0;
+        updated.add(sized ? edited : leg);
+        if (sized && t.matchesStop(edited)) {
           book.replaceAll(o -> o.exchangeOrderId() == leg.exchangeOrderId() ? edited : o);
         }
       }
