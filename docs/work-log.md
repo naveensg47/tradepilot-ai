@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/r-trail-retry · Retry failed trailing edits on the same candle · no ADR or migration · in progress.
+- ChatGPT · backend/r-trail-retry · Retry failed trailing edits on the same candle · no ADR or migration · open (PR #374).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
