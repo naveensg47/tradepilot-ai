@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/r-split-stop · Move every split stop at break-even · no ADR or migration · in progress.
+- ChatGPT · backend/r-split-stop · Move every split stop at break-even · no ADR or migration · open (PR #373).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
