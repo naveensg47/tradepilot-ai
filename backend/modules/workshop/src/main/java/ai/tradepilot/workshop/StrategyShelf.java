@@ -67,21 +67,34 @@ public class StrategyShelf {
   }
 
   /**
+   * A strategy of the newest search.
+   *
+   * @param account key of the account
+   * @param strategyId the strategy
+   * @return the find, or empty
+   */
+  public Optional<Finding> found(String account, String strategyId) {
+    return searches.newestDone(account).stream()
+        .flatMap(run -> run.report().findings().stream())
+        .filter(f -> f.card().id().equals(strategyId))
+        .findFirst();
+  }
+
+  /**
    * Starts using a strategy from the newest search or the league. It trades from its next signal; a
    * running trade of the one before is followed to its end.
    *
    * @param account key of the account
    * @param strategyId the strategy
    * @return the adopted card, or empty when the strategy is unknown
+   * @throws IllegalStateException when it lost on the prices it was not chosen on
    */
   public Optional<StrategyCard> adopt(String account, String strategyId) {
-    Optional<Finding> found =
-        searches
-            .newestDone(account)
-            .flatMap(run ->
-                run.report().findings().stream()
-                    .filter(f -> f.card().id().equals(strategyId))
-                    .findFirst());
+    Optional<Finding> found = found(account, strategyId);
+    if (found.filter(f -> f.verdict() == Verdict.FAILED).isPresent()) {
+      throw new IllegalStateException(
+          "This strategy lost money on the newer prices it was not chosen on, so it cannot be used.");
+    }
     Optional<StrategyCard> card =
         found
             .map(Finding::card)

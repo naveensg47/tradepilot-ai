@@ -780,6 +780,13 @@ tradepilot:
   forward:
     enabled: ${TRADEPILOT_FORWARD_ENABLED:true}
     symbols: [XAUTUSD, BTCUSD]
+  # Strategy tools shared by every account (ADR-0201): a weekly search on past prices and a league on
+  # paper. No orders and no AI calls. false stops both; a search can still be started by hand.
+  workshop:
+    enabled: ${TRADEPILOT_WORKSHOP_ENABLED:true}
+    search-cron: "0 30 8 * * SAT"
+    league-first: PT3M
+    league-every: PT30M
   # Nifty 50 and Sensex (ADR-0195): trade suggestions followed on paper. No orders and no AI calls;
   # nothing here touches Bitcoin or gold. The rule's numbers are the ones tested on past prices.
   indexes:

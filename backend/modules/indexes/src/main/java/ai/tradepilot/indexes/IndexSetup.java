@@ -2,6 +2,7 @@ package ai.tradepilot.indexes;
 
 import ai.tradepilot.analysis.setup.SetupRules;
 import ai.tradepilot.common.strategy.SetupFamily;
+import ai.tradepilot.common.strategy.SetupWords;
 import java.time.LocalTime;
 import java.util.EnumSet;
 import java.util.List;
@@ -263,32 +264,11 @@ public enum IndexSetup {
 
   /** When it trades, in plain words. */
   String words(Map<String, Integer> p, CandleInterval interval) {
-    String mirrored = " The opposite for a fall.";
+    if (family != null) {
+      return SetupWords.of(family, p);
+    }
+    String mirrored = SetupWords.MIRRORED;
     return switch (this) {
-      case PULLBACK ->
-          "In a rising trend (average of %d candles above that of %d) the price dips to the faster average and closes back above it."
-                  .formatted(p.get("fast"), p.get("slow"))
-              + mirrored;
-      case BREAKOUT ->
-          "First close above the highest price of the last %d candles, above the average of %d."
-                  .formatted(p.get("lookback"), p.get("trend"))
-              + mirrored;
-      case TREND_TURN ->
-          "The average of %d candles crosses above that of %d."
-                  .formatted(p.get("fast"), p.get("slow"))
-              + mirrored;
-      case EXTREME ->
-          "After a sharp fall the price recovers: RSI comes back above %d."
-                  .formatted(p.get("level"))
-              + mirrored;
-      case FAILED_BREAK ->
-          "The price drops below the lowest price of the last %d candles and closes back above it."
-                  .formatted(p.get("lookback"))
-              + mirrored;
-      case DIP ->
-          "Above the average of %d candles, a short dip ends: RSI comes back above %d."
-                  .formatted(p.get("trend"), p.get("level"))
-              + mirrored;
       case DAY_PUSH ->
           "The price is above yesterday's close and breaks the high of the last 30 minutes, or dips and turns back up."
               + mirrored;
@@ -315,6 +295,7 @@ public enum IndexSetup {
       case QUIET_DAY ->
           "A day closes above the high of the quietest day of the last %d.".formatted(p.get("days"))
               + mirrored;
+      default -> throw new IllegalStateException("No words for " + this);
     };
   }
 

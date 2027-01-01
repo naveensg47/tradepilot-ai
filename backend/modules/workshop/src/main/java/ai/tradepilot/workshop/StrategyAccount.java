@@ -38,6 +38,14 @@ public interface StrategyAccount {
    */
   record Try(StrategyCard card, List<PlayedTrade> trades, Instant from, Instant to) {}
 
+  /**
+   * A rule the account trades where the trader picked nothing.
+   *
+   * @param card the strategy
+   * @param pastTest what past prices said, in plain words
+   */
+  record BuiltIn(StrategyCard card, String pastTest) {}
+
   /** Every strategy worth trying, ready to be played one after another. */
   interface Tries {
 
@@ -96,6 +104,15 @@ public interface StrategyAccount {
   }
 
   /**
+   * The account's own rules, at most one per market and trade type.
+   *
+   * @return the rules, empty for an account without any
+   */
+  default List<BuiltIn> builtIns() {
+    return List.of();
+  }
+
+  /**
    * Loads past prices and prepares the strategies.
    *
    * @param progress receives short progress lines
@@ -111,6 +128,16 @@ public interface StrategyAccount {
    * @return the strategies
    */
   List<StrategyCard> regulars();
+
+  /**
+   * Strategies worth a place in the league while there is room, for an account whose search is not
+   * part of the workshop. The finds of {@link #tries} join by themselves.
+   *
+   * @return best first
+   */
+  default List<StrategyCard> hopefuls() {
+    return List.of();
+  }
 
   /**
    * The trades a strategy would have made since a moment, on prices it could not know then.

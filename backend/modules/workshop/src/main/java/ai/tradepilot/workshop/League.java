@@ -66,8 +66,15 @@ public class League implements DisposableBean {
    * @param money its money now
    * @param luckPct how often the best of all members would look as good by luck, or {@code null}
    *     while there are too few trades
+   * @param curve running sum of its results
    */
-  public record Row(LeagueMember member, Level level, Slice result, double money, Double luckPct) {}
+  public record Row(
+      LeagueMember member,
+      Level level,
+      Slice result,
+      double money,
+      Double luckPct,
+      List<Finding.Point> curve) {}
 
   private final StrategyAccounts accounts;
   private final LeagueStore store;
@@ -116,8 +123,9 @@ public class League implements DisposableBean {
     try {
       Instant now = clock.instant();
       account.regulars().forEach(card -> store.join(account.key(), card, now));
+      offer(account, account.hopefuls(), now);
     } catch (RuntimeException e) {
-      log.warn("{}: strategies in use not added to the league: {}", account.key(), e.getMessage());
+      log.warn("{}: no strategies added to the league: {}", account.key(), e.getMessage());
     }
     for (LeagueMember member : store.members(account.key())) {
       if (!member.active()) {
@@ -159,7 +167,8 @@ public class League implements DisposableBean {
   }
 
   /**
-   * Lets the best finds of a search join while there is room.
+   * Lets the best finds of a search join while there is room. Those that lost on newer prices stay
+   * out; the trader can still add one.
    *
    * @param account the account
    * @param report what the search found
@@ -167,13 +176,24 @@ public class League implements DisposableBean {
   void welcome(StrategyAccount account, SearchReport report) {
     Instant now = clock.instant();
     account.regulars().forEach(card -> store.join(account.key(), card, now));
-    Map<String, List<Finding>> places =
-        report.findings().stream().collect(Collectors.groupingBy(f -> place(f.card())));
-    places.forEach((place, findings) -> {
+    offer(
+        account,
+        report.findings().stream()
+            .filter(f -> f.verdict() != Verdict.FAILED)
+            .map(Finding::card)
+            .toList(),
+        now);
+  }
+
+  /** Lets the best of some strategies join, as far as their places have room. */
+  private void offer(StrategyAccount account, List<StrategyCard> cards, Instant now) {
+    Map<String, List<StrategyCard>> places =
+        cards.stream().collect(Collectors.groupingBy(League::place));
+    places.forEach((place, some) -> {
       int room = PLACES - membersAt(account.key(), place);
-      findings.stream()
+      some.stream()
           .limit(Math.min(NEW_PER_SEARCH, Math.max(0, room)))
-          .forEach(f -> store.join(account.key(), f.card(), now));
+          .forEach(card -> store.join(account.key(), card, now));
     });
   }
 
@@ -245,7 +265,12 @@ public class League implements DisposableBean {
                     ? Level.PROVEN
                     : Level.AHEAD;
     return new Row(
-        member, level, result, stake.start() + stake.perTrade() * result.total(), luckPct);
+        member,
+        level,
+        result,
+        stake.start() + stake.perTrade() * result.total(),
+        luckPct,
+        StrategyJudge.curve(member.trades()));
   }
 
   /** Active members of one market and trade type. */

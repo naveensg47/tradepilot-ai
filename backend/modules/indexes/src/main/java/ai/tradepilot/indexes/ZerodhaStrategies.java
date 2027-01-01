@@ -8,11 +8,13 @@ import ai.tradepilot.workshop.StrategyCard;
 import ai.tradepilot.workshop.StrategyShelf;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 /**
@@ -89,19 +91,23 @@ public class ZerodhaStrategies implements StrategyAccount, AdoptedIndexStrategie
         .map(c -> new Adopted(new PaperTrade.By(c.id(), c.name()), IndexStrategy.of(c)));
   }
 
+  /** {@inheritDoc} The rules of ADR-0198. */
+  @Override
+  public List<BuiltIn> builtIns() {
+    return indexes.markets().stream()
+        .flatMap(m ->
+            Arrays.stream(PaperType.values())
+                .map(t -> new BuiltIn(IndexStrategy.builtIn(m.key(), t).card(), t.pastTest())))
+        .toList();
+  }
+
   /** {@inheritDoc} The built-in rules and the strategies in use. */
   @Override
   public List<StrategyCard> regulars() {
-    List<StrategyCard> out = new ArrayList<>();
-    for (IndexSettings.Market market : indexes.markets()) {
-      for (PaperType type : PaperType.values()) {
-        out.add(IndexStrategy.builtIn(market.key(), type).card());
-        shelf
-            .inUse(KEY, market.key(), TradingStyle.valueOf(type.name()))
-            .ifPresent(a -> out.add(a.card()));
-      }
-    }
-    return out;
+    return Stream.concat(
+            builtIns().stream().map(BuiltIn::card),
+            shelf.history(KEY).stream().filter(a -> a.endedAt() == null).map(Adoption::card))
+        .toList();
   }
 
   /** Everything needed to play strategies on one index. */
