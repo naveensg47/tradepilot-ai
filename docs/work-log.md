@@ -34,16 +34,15 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/r-split-stop · Move every split stop at break-even · no ADR or migration · open (PR #373).
-- ChatGPT · backend/r-trail-retry · Retry failed trailing edits on the same candle · no ADR or migration · open (PR #374).
-- ChatGPT · backend/r-partial-history · Recover missed partial exit fills from order history · no ADR or migration · open (PR #375).
-
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | ChatGPT and Claude | A part sold at a target is counted even when Delta's answer was lost and only its order history shows it (no ADR, no migration) | #375 |
+| 2027-01-01 | ChatGPT and Claude | When moving a trailing stop fails, the app tries again at once instead of waiting for the next candle (no ADR, no migration) | #374 |
+| 2027-01-01 | ChatGPT and Claude | When a trade has more than one stop-loss on Delta, all of them are moved (no ADR, no migration) | #373 |
 | 2027-01-01 | ChatGPT and Claude | New trades wait when the stop-loss on Delta covers only part of a trade (no ADR, no migration) | #372 |
 | 2027-01-01 | ChatGPT and Claude | The panic button says a stop was left in place only when it covers the whole position (no ADR, no migration) | #371 |
 | 2027-01-01 | ChatGPT and Claude | The panic button keeps the stop-loss until Delta shows the position closed, then removes it (no ADR, no migration) | #370 |
