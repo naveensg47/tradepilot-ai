@@ -531,6 +531,69 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void visiblePartialEntrySurvivesAnEmptyLookupAfterGiveUpTime() {
+    save(trade(TradeStatus.UNCONFIRMED));
+    clock.set(CREATED.plus(Duration.ofMinutes(3)));
+    when(exchange.findOrder("tp-1")).thenReturn(Optional.empty());
+    when(exchange.getOpenOrders()).thenReturn(List.of(entry(OrderState.OPEN, 30)));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 20, null)));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(trades.only().exchangeOrderId()).isEqualTo(777L);
+    assertThat(trades.only().filledContracts()).isEqualTo(20);
+    assertThat(status.problem(USER))
+        .hasValueSatisfying(p -> assertThat(p).contains("no stop-loss"));
+  }
+
+  @Test
+  void aLookupWithoutTheSymbolStillConfirmsTheEntry() {
+    save(trade(TradeStatus.UNCONFIRMED));
+    when(exchange.findOrder("tp-1"))
+        .thenReturn(
+            Optional.of(
+                ExchangeOrder.basic(
+                    777,
+                    null,
+                    null,
+                    OrderSide.BUY,
+                    OrderType.LIMIT,
+                    50,
+                    50,
+                    null,
+                    OrderState.OPEN,
+                    CREATED)));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+  }
+
+  @Test
+  void anUnconfirmedEntryCannotAdoptAConflictingBookOrder() {
+    save(trade(TradeStatus.UNCONFIRMED));
+    ExchangeOrder other =
+        ExchangeOrder.basic(
+            777,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.LIMIT,
+            50,
+            50,
+            null,
+            OrderState.OPEN,
+            CREATED);
+    when(exchange.getOpenOrders()).thenReturn(List.of(other));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.UNCONFIRMED);
+    assertThat(status.problem(USER)).isPresent();
+  }
+
+  @Test
   void anOrderThatNeverArrivedIsRejectedAfterTheGiveUpTime() {
     save(trade(TradeStatus.UNCONFIRMED));
     clock.set(CREATED.plus(Duration.ofMinutes(3)));

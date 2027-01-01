@@ -1,4 +1,4 @@
-import type { Trade } from './autopilotTypes'
+import type { Trade, TradingMode } from './autopilotTypes'
 import type { TradeType } from './autopilotTypes'
 
 /**
@@ -65,6 +65,18 @@ export interface DecisionSummary {
   paperExit?: string | null
   /** Your own account's order from this signal; null when there was none. */
   trade?: DecisionTrade | null
+  /** What the safety checks said for your account; null when never checked or from older servers. */
+  check?: DecisionCheck | null
+}
+
+/** The safety checks' answer on a signal (DecisionCheckView). */
+export interface DecisionCheck {
+  /** True when nothing stopped it. */
+  allowed: boolean
+  /** Where allowed trades went at that moment. */
+  mode: TradingMode
+  /** Code of every rule that stopped it, for example ALREADY_IN_TRADE. */
+  vetoes: string[]
 }
 
 /**

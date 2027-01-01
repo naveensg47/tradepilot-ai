@@ -6,6 +6,7 @@ import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
+import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.StopKind;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
@@ -1121,7 +1122,30 @@ public class TradeManager {
     Optional<ExchangeOrder> order = exchange.findOrder(m.pendingClientId());
     if (order.isEmpty()) {
       if (Duration.between(m.pendingSince(), now).compareTo(settings.pendingGiveUpAfter()) >= 0) {
-        log.warn("Trade {}: order {} never reached Delta", t.id(), m.pendingClientId());
+        // A missing lookup alone cannot release the id for another close. Read the book
+        // first, then the position in case the order filled between the two reads.
+        if (exchange.getOpenOrders().stream()
+            .anyMatch(o -> m.pendingClientId().equals(o.clientOrderId()))) {
+          return;
+        }
+        if (m.pendingKind() == PendingKind.EXIT) {
+          long held =
+              exchange.getPositions().stream()
+                      .filter(p -> t.symbol().equals(p.symbol()))
+                      .mapToLong(Position::size)
+                      .sum()
+                  * t.direction().sign();
+          if (held <= 0) {
+            return; // Flat or reversed: reconciliation closes the trade or reports the difference.
+          }
+          if (held < m.openContracts()) {
+            // Part of it is gone already. The rest must still be closed, so keep trying with that.
+            log.warn("Trade {}: {} of {} contracts left to close", t.id(), held, m.openContracts());
+            plans.save(m.withPartial(m.openContracts() - held, now));
+            return;
+          }
+        }
+        log.warn("Trade {}: pending order {} not found on Delta", t.id(), m.pendingClientId());
         plans.save(m.withoutPending(now));
       }
       return;
