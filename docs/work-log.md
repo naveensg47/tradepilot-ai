@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/recover-visible-entry · Recover visible entries after a lost placement reply · no ADR or migration · in progress.
+- ChatGPT · backend/recover-visible-entry · Recover visible entries after a lost placement reply · no ADR or migration · open (PR #366).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
