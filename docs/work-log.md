@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/panic-stop-retention · Keep protective orders until the first confirmed flat read · no ADR or migration · in progress.
+- ChatGPT · backend/panic-stop-retention · Keep protective orders until the first confirmed flat read · no ADR or migration · open (PR #370).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
