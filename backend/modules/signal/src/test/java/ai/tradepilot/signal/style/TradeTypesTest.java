@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -26,6 +27,9 @@ import org.junit.jupiter.api.Test;
 class TradeTypesTest {
 
   private static final Instant NOW = Instant.parse("2026-12-21T14:30:00Z");
+  private static final TradeTypeSettings NO_SCALPS =
+      new TradeTypeSettings(
+          true, List.of(), Map.of("XAUTUSD", List.of(TradingStyle.SWING, TradingStyle.INTRADAY)));
 
   private final TradingStyleService styles = mock(TradingStyleService.class);
   private final CandleRepository candles = mock(CandleRepository.class);
@@ -83,7 +87,9 @@ class TradeTypesTest {
   @Test
   void noTypeOrATypeNotAllowedFallsBackToTheInstrumentsStyle() {
     TradeTypes onlyScalpAndIntraday =
-        types(new TradeTypeSettings(true, List.of(TradingStyle.SCALP, TradingStyle.INTRADAY)));
+        types(
+            new TradeTypeSettings(
+                true, List.of(TradingStyle.SCALP, TradingStyle.INTRADAY), Map.of()));
 
     assertThat(onlyScalpAndIntraday.forChoice("XAUTUSD", null, NOW, Timeframe.M5, 3).style())
         .isEqualTo(TradingStyle.SCALP);
@@ -95,6 +101,31 @@ class TradeTypesTest {
     assertThat(onlyScalpAndIntraday.offered("XAUTUSD", NOW, Timeframe.M5, 3))
         .extracting(TradeTypes.Limits::style)
         .containsExactly(TradingStyle.SCALP, TradingStyle.INTRADAY);
+  }
+
+  @Test
+  void aMarketWithoutScalpsGetsIntradayAndSwingOnly() {
+    TradeTypes types = types(NO_SCALPS);
+
+    assertThat(types.offered("XAUTUSD", NOW, Timeframe.M5, 3))
+        .extracting(TradeTypes.Limits::style)
+        .containsExactly(TradingStyle.INTRADAY, TradingStyle.SWING);
+    // A scalp planned anyway, or no type at all, is held to the 15 minute chart's limits.
+    for (TradingStyle chosen : new TradingStyle[] {TradingStyle.SCALP, null}) {
+      TradeTypes.Limits limits = types.forChoice("XAUTUSD", chosen, NOW, Timeframe.M5, 3);
+      assertThat(limits.style()).isEqualTo(TradingStyle.INTRADAY);
+      assertThat(limits.timeframe()).isEqualTo(Timeframe.M15);
+    }
+    assertThat(types.codePlanClosed("XAUTUSD")).get().asString().contains("Scalp trades are off");
+  }
+
+  @Test
+  void otherMarketsAndTheOffSwitchKeepScalps() {
+    assertThat(NO_SCALPS.closedReason("BTCUSD", TradingStyle.SCALP)).isEmpty();
+    assertThat(NO_SCALPS.closedReason("XAUTUSD", TradingStyle.SWING)).isEmpty();
+    var off = new TradeTypeSettings(false, List.of(), NO_SCALPS.allowedBySymbol());
+    assertThat(off.closedReason("XAUTUSD", TradingStyle.SCALP)).isEmpty();
+    assertThat(types(TradeTypeSettings.defaults()).codePlanClosed("XAUTUSD")).isEmpty();
   }
 
   @Test

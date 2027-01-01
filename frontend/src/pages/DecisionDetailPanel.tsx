@@ -5,7 +5,7 @@ import { durationText } from '../lib/decisionTiming'
 import { ApiError } from '../api/http'
 import { fetchDecision } from '../api/insightsApi'
 import { NO_TRADE_KIND_LABEL, NO_TRADE_KIND_TEXT, noTradeKind } from '../lib/decisionFilters'
-import { paperLine } from '../lib/decisionResult'
+import { notTradedLine, paperLine } from '../lib/decisionResult'
 import { isRunning, tradeHeadline, tradePath, tradeResult } from '../lib/trades'
 import { isRealMoney } from '../lib/venue'
 import type {
@@ -213,7 +213,7 @@ function NoTradeBanner({ skipReason }: { skipReason: string | null }) {
 
 /**
  * What the trader's own account did with a trade idea (U06 "account verdict"): the real trade with
- * the prices it got in and closed at, its result and a link, or "no order". The prices come from
+ * the prices it got in and closed at, its result and a link, or why it was not traded. The prices come from
  * Delta's fills, so they can differ from the idea's prices and from its ending on paper.
  */
 function AccountSection({
@@ -226,6 +226,7 @@ function AccountSection({
   const { trade } = summary
   const direction = summary.direction ?? 'LONG'
   const result = trade ? tradeResult(trade) : null
+  const notTraded = notTradedLine(summary)
   return (
     <section aria-label="Your account" className="space-y-2 text-sm">
       <h3 className="font-medium">Your account</h3>
@@ -266,9 +267,9 @@ function AccountSection({
         </>
       ) : (
         <p className="text-slate-400">
-          No order on your account from this idea (a limit, a pause or a newer read stopped it).{' '}
+          {notTraded ?? 'No order on your account from this idea'}.{' '}
           <Link to="/autopilot/ideas" className="text-sky-300 hover:underline">
-            See why on Autopilot
+            See all ideas and what your rules said
           </Link>
         </p>
       )}

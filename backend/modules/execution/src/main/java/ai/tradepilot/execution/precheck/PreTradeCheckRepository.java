@@ -3,6 +3,7 @@ package ai.tradepilot.execution.precheck;
 import ai.tradepilot.common.domain.TimeRange;
 import ai.tradepilot.risk.quality.SetupGrade;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,6 +40,15 @@ public interface PreTradeCheckRepository {
    * @return checks, newest first
    */
   List<PreTradeCheck> recent(UUID userId, TimeRange range, int limit);
+
+  /**
+   * One account's checks of the given signals, so AI Insights can say why an idea was not traded.
+   *
+   * @param userId account
+   * @param decisionIds decisions with a signal; may be empty
+   * @return the checks by decision id; a signal that was never checked is absent
+   */
+  Map<Long, PreTradeCheck> byDecisions(UUID userId, Collection<Long> decisionIds);
 
   /**
    * Counts one account's checks since a moment, for the "Why no trades?" report: {@code ALLOWED}

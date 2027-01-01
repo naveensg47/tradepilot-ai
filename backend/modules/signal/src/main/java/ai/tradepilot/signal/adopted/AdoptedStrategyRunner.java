@@ -54,6 +54,7 @@ import ai.tradepilot.signal.flow.OrderFlowCheck;
 import ai.tradepilot.signal.pipeline.DecisionPipeline;
 import ai.tradepilot.signal.pipeline.MarketHours;
 import ai.tradepilot.signal.style.StyleProfile;
+import ai.tradepilot.signal.style.TradeTypeSettings;
 import ai.tradepilot.signal.style.TradingStyleService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -69,6 +70,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DuplicateKeyException;
@@ -131,6 +133,8 @@ public class AdoptedStrategyRunner {
   private final AdoptedStrategySettings approval;
   private final ExchangeGateway exchange;
   private final Clock clock;
+
+  private TradeTypeSettings tradeTypes = TradeTypeSettings.defaults();
 
   /** The newest check of each slot since the app started, for the Strategies page. */
   private final Map<String, Check> checks = new ConcurrentHashMap<>();
@@ -201,6 +205,16 @@ public class AdoptedStrategyRunner {
     this.approval = approval;
     this.exchange = exchange;
     this.clock = clock;
+  }
+
+  /**
+   * Leaves out trade types a market does not take (ADR-0193).
+   *
+   * @param settings the types each market takes
+   */
+  @Autowired(required = false)
+  public void useTradeTypes(TradeTypeSettings settings) {
+    this.tradeTypes = settings == null ? TradeTypeSettings.defaults() : settings;
   }
 
   /**
@@ -307,6 +321,10 @@ public class AdoptedStrategyRunner {
   Optional<Decision> check(Candle closed, TradingStyle style, StrategyInForce strategy) {
     if (decisions.exists(closed.symbol(), closed.timeframe(), key(closed, style))) {
       return Optional.empty();
+    }
+    Optional<String> off = tradeTypes.closedReason(closed.symbol(), style);
+    if (off.isPresent()) {
+      return nothing(closed, style, off.get());
     }
     Instant closeTime = closed.openTime().plus(closed.timeframe().duration());
     Optional<String> paused =
