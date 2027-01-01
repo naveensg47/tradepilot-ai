@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/w-lookup-fill · Record lookup-only partial entry fills · no ADR or migration · in progress.
+- ChatGPT · backend/w-lookup-fill · Record lookup-only partial entry fills · no ADR or migration · open (PR #384).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
