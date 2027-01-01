@@ -52,14 +52,20 @@ const ReportsPage = lazy(() =>
 const OwnTradesPage = lazy(() =>
   import('./pages/OwnTradesPage').then((m) => ({ default: m.OwnTradesPage })),
 )
-const IndexesPage = lazy(() =>
-  import('./pages/IndexesPage').then((m) => ({ default: m.IndexesPage })),
+const ZerodhaHomePage = lazy(() =>
+  import('./pages/ZerodhaHomePage').then((m) => ({ default: m.ZerodhaHomePage })),
+)
+const IndexChartsPage = lazy(() =>
+  import('./pages/IndexChartsPage').then((m) => ({ default: m.IndexChartsPage })),
+)
+const IndexOptionsPage = lazy(() =>
+  import('./pages/IndexOptionsPage').then((m) => ({ default: m.IndexOptionsPage })),
+)
+const IndexTradesPage = lazy(() =>
+  import('./pages/IndexTradesPage').then((m) => ({ default: m.IndexTradesPage })),
 )
 const IndexResultsPage = lazy(() =>
   import('./pages/IndexResultsPage').then((m) => ({ default: m.IndexResultsPage })),
-)
-const IndexShortTradesPage = lazy(() =>
-  import('./pages/IndexShortTradesPage').then((m) => ({ default: m.IndexShortTradesPage })),
 )
 const ZerodhaSettingsPage = lazy(() =>
   import('./pages/ZerodhaSettingsPage').then((m) => ({ default: m.ZerodhaSettingsPage })),
@@ -128,9 +134,13 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<IndexesPage />} />
-        <Route path="intraday" element={<IndexShortTradesPage type="INTRADAY" />} />
-        <Route path="scalp" element={<IndexShortTradesPage type="SCALP" />} />
+        <Route index element={<ZerodhaHomePage />} />
+        <Route path="charts" element={<IndexChartsPage />} />
+        <Route path="options" element={<IndexOptionsPage />} />
+        <Route path="trades" element={<IndexTradesPage />} />
+        <Route path="trades/scalp" element={<IndexTradesPage type="SCALP" />} />
+        <Route path="trades/intraday" element={<IndexTradesPage type="INTRADAY" />} />
+        <Route path="trades/swing" element={<IndexTradesPage type="SWING" />} />
         <Route path="results" element={<IndexResultsPage />} />
         <Route path="settings" element={<ZerodhaSettingsPage />} />
         <Route path="settings/alerts" element={<AlertSettingsPage />} />

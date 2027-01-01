@@ -10,7 +10,7 @@ date: "Version 1.4 · 1 January 2027"
 | Field | Value |
 |---|---|
 | Document | UI sitemap, navigation flows and page wireframes |
-| Version | 1.4 (pages as built on 1 January 2027, up to ADR-0196) |
+| Version | 1.4 (pages as built on 1 January 2027, up to ADR-0199) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation), ADR-0014 (autonomous trading), ADR-0015 (regime, tilt, debrief, shadow mode) and ADR-0020 (checklist score, latency watchdog, panic button, sleep mode, what-if report) in `docs/adr/` |
@@ -52,8 +52,11 @@ After signing in, the user chooses a broker account at `/accounts` (ADR-0196). E
 
 | Zerodha menu | Route | What it shows today |
 |---|---|---|
-| Home | `/zerodha`, `/zerodha/intraday`, `/zerodha/scalp` | Tabs Swing, Intraday and Scalp (ADR-0197). Swing: the suggested trade or the prices each index waits for, on paper (ADR-0195). The other two say why nothing is suggested |
-| Results | `/zerodha/results` | Every ended suggestion, in rupees |
+| Home | `/zerodha` | Market open or closed, paper result today, running and in total, India VIX; Nifty and Sensex with their day, who leads and the usual move; each trade type today; paper trades; sectors and large shares (ADR-0199) |
+| Charts | `/zerodha/charts?market=` | Candles of 1m, 5m, 15m, 1h and 1 day with the day's key prices and the paper trades drawn in; the chosen trade's plan |
+| Options | `/zerodha/options?market=` | Calls and puts near the price for the next expiry; for the chosen one the cost of a lot, the loss per day and the break-even. Marked as worked out until Kite is connected |
+| Trades | `/zerodha/trades` and `/scalp`, `/intraday`, `/swing` below it | Running and ended paper trades; per type the rule, its test on past prices and its result (ADR-0197) |
+| Results | `/zerodha/results` | Result after charges over 7 days, 30 days or all: curve, per trade type, per index, per day, in rupees |
 | Settings | `/zerodha/settings` and `/alerts`, `/security` below it | What works without a Zerodha connection and what one would add; the Nifty and Sensex alert; sign-in security |
 
 The next table is the Delta account's menu, in its order. The page inventory below it is the first plan and is kept for the reasons behind it; where the two differ, this table is right.

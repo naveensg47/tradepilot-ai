@@ -346,9 +346,9 @@ Defaults for the real hosts: `DELTA_LIVE_BASE_URL=https://api.india.delta.exchan
 `DELTA_LIVE_WS_URL=wss://socket.india.delta.exchange`. Keep `DELTA_BASE_URL` on the testnet host.
 
 ## 11. Zerodha Kite Connect (not needed yet, ADR-0195)
-The Nifty and Sensex suggestions use free prices and place no orders, so **do not buy this yet**. It is
-needed for live prices during the day (Rs 500 a month) and later for orders. Nothing in the app reads
-these keys today. When the time comes:
+The Nifty and Sensex paper trades use free index prices and place no orders, so **do not buy this yet**.
+It would add real option prices, where the app now works out estimates (Rs 500 a month, ADR-0198), and
+later orders. Nothing in the app reads these keys today. When the time comes:
 
 1. The account holder signs up at https://developers.kite.trade/signup with their own email.
 2. They choose the paid **Connect** plan (the free Personal plan has no prices), then **My Apps >

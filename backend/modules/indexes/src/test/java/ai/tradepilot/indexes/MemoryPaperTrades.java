@@ -1,0 +1,67 @@
+package ai.tradepilot.indexes;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/** Keeps paper trades in memory, with the rules of the real table. */
+final class MemoryPaperTrades implements PaperTradeRepository {
+
+  final List<PaperTrade> trades = new ArrayList<>();
+
+  @Override
+  public Optional<PaperTrade> add(PaperTrade t) {
+    boolean known =
+        trades.stream()
+            .anyMatch(o ->
+                o.market().equals(t.market())
+                    && o.type() == t.type()
+                    && o.signalAt().equals(t.signalAt()));
+    if (known) {
+      return Optional.empty();
+    }
+    PaperTrade stored =
+        new PaperTrade(
+            trades.size() + 1L,
+            t.market(),
+            t.type(),
+            t.side(),
+            t.reason(),
+            t.signalAt(),
+            t.openedAt(),
+            t.closeBy(),
+            t.units(),
+            t.entryIndex(),
+            t.stopIndex(),
+            t.targetIndex(),
+            t.legs(),
+            t.maxLoss(),
+            t.checkedTo(),
+            t.closedAt(),
+            t.exitIndex(),
+            t.exitReason(),
+            t.gross(),
+            t.charges());
+    trades.add(stored);
+    return Optional.of(stored);
+  }
+
+  @Override
+  public void update(PaperTrade t) {
+    trades.set((int) (t.id() - 1), t);
+  }
+
+  @Override
+  public List<PaperTrade> open() {
+    return trades.stream().filter(PaperTrade::open).toList();
+  }
+
+  @Override
+  public List<PaperTrade> between(Instant from, Instant to) {
+    return trades.stream()
+        .filter(t -> !t.openedAt().isBefore(from) && t.openedAt().isBefore(to))
+        .toList()
+        .reversed();
+  }
+}

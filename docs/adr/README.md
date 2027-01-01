@@ -196,3 +196,5 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0195](0195-nifty-and-sensex-suggestions-on-paper.md) | Nifty 50 and Sensex suggestions, on paper | Proposed |
 | [0196](0196-one-workspace-per-broker-account.md) | One workspace per broker account, chosen after sign-in | Proposed |
 | [0197](0197-trade-types-for-nifty-and-sensex.md) | Swing, intraday and scalp for Nifty and Sensex | Accepted |
+| [0198](0198-index-option-paper-trades.md) | Scalp, intraday and swing paper trades in weekly options | Accepted |
+| [0199](0199-zerodha-trading-screens.md) | Zerodha trading screens on free prices | Accepted |

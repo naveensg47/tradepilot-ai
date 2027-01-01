@@ -13,16 +13,19 @@ import { equityPath, periodDrawdown } from '../lib/reports'
  * @param points result after each trade, oldest first; at least one
  * @param opens whether the trades have a page of their own, so a click opens the one pointed at
  *   (ADR-0171); off for the trader's uploaded trades
+ * @param format writes an amount in the account's currency; dollars when left out
  * @param up whether the period ended with a profit, which sets the colour of the line
  */
 export function ResultCurve({
   points: all,
   up: profit,
   opens = false,
+  format = formatSignedUsd,
 }: {
   points: EquityPoint[]
   up: boolean
   opens?: boolean
+  format?: (value: number) => string
 }) {
   const navigate = useNavigate()
   const width = 800
@@ -38,13 +41,13 @@ export function ResultCurve({
   const up = !drawdown && profit
   const caption =
     index === -1
-      ? 'Period open · $0.00'
+      ? `Period open · ${format(0)}`
       : 'Trade #' +
         point.tradeId +
         ' · ' +
         formatWhen(point.at) +
         ' · ' +
-        formatSignedUsd(point.cumulativePnl)
+        format(point.cumulativePnl)
   return (
     <section aria-label="Running result" className="surface curve-panel">
       <div className="workspace-title">
@@ -60,7 +63,7 @@ export function ResultCurve({
       </div>
       <p className="text-xs text-slate-400">
         {drawdown
-          ? 'Below the highest cumulative result in this period, starting at $0.'
+          ? 'Below the highest cumulative result in this period, starting at zero.'
           : 'Cumulative result after fees.'}
       </p>
       <p className="flex flex-wrap items-center gap-x-3">

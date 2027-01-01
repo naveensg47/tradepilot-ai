@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import java.util.Set;
 
 /**
@@ -16,7 +17,12 @@ final class TradingDays {
   /** India has one time zone and no daylight saving. */
   static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
-  private static final LocalTime OPEN = LocalTime.of(9, 15);
+  /** Start of trading. */
+  static final LocalTime OPEN = LocalTime.of(9, 15);
+
+  /** End of trading. */
+  static final LocalTime CLOSE = LocalTime.of(15, 30);
+
   private static final LocalTime SETTLED = LocalTime.of(9, 30);
   private static final LocalTime FINAL = LocalTime.of(15, 45);
 
@@ -62,5 +68,47 @@ final class TradingDays {
       day = day.minusDays(1);
     }
     return day;
+  }
+
+  /** The newest trading day before a day. */
+  LocalDate before(LocalDate day) {
+    LocalDate found = day.minusDays(1);
+    while (!isTradingDay(found)) {
+      found = found.minusDays(1);
+    }
+    return found;
+  }
+
+  /** Trading days after one day, up to and including another. */
+  int between(LocalDate day, LocalDate until) {
+    return (int) day.plusDays(1).datesUntil(until.plusDays(1)).filter(this::isTradingDay).count();
+  }
+
+  /** Whether the exchanges trade at a moment. */
+  boolean isOpen(Instant now) {
+    LocalTime time = now.atZone(INDIA).toLocalTime();
+    return isTradingDay(now.atZone(INDIA).toLocalDate())
+        && !time.isBefore(OPEN)
+        && time.isBefore(CLOSE);
+  }
+
+  /**
+   * The next expiry of weekly options that is at least some trading days away. When the weekday is
+   * a holiday, they expire on the trading day before it.
+   *
+   * @param day start
+   * @param weekday expiry weekday
+   * @param atLeast trading days that must be left after the start
+   * @return the expiry day
+   */
+  LocalDate expiry(LocalDate day, DayOfWeek weekday, int atLeast) {
+    LocalDate week = day.with(TemporalAdjusters.nextOrSame(weekday));
+    while (true) {
+      LocalDate expiry = isTradingDay(week) ? week : before(week);
+      if (!expiry.isBefore(day) && between(day, expiry) >= atLeast) {
+        return expiry;
+      }
+      week = week.plusWeeks(1);
+    }
   }
 }
