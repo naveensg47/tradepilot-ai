@@ -1044,17 +1044,29 @@ public class TradeManager {
     // A trade judged on the real market keeps Delta's stop a little further out (ADR-0113); the
     // stop the loop watches is the one recorded below.
     BigDecimal onExchange = realMarket.exchangeStop(t, stop, tick(t.symbol()));
-    try {
-      for (long id : stopIds) {
+    // One stop's trouble must not keep the others at the old price.
+    boolean moved = false;
+    RuntimeException unanswered = null;
+    for (long id : stopIds) {
+      try {
         exchange.editStopPrice(t.symbol(), id, onExchange);
+        moved = true;
+      } catch (ExchangeRejectedException e) {
+        log.warn(
+            "Trade {}: Delta refused to move stop {} to {}: {} ({})",
+            t.id(),
+            id,
+            stop,
+            e.getMessage(),
+            e.errorCode());
+      } catch (RuntimeException e) {
+        unanswered = e;
       }
-    } catch (ExchangeRejectedException e) {
-      log.warn(
-          "Trade {}: Delta refused to move the stop to {}: {} ({})",
-          t.id(),
-          stop,
-          e.getMessage(),
-          e.errorCode());
+    }
+    if (unanswered != null) {
+      throw unanswered; // Not recorded, so the next pass tries again.
+    }
+    if (!moved) {
       return false;
     }
     Instant now = clock.instant();
