@@ -594,6 +594,27 @@ public class TradeReconciler implements ExchangeRecheck {
   }
 
   /**
+   * Count only remaining stop contracts, once per exchange order, including split stops. Delta does
+   * not document the size it reports for a bracket's stop, only that it follows the position, so a
+   * stop without a size counts as covering all of it.
+   */
+  private static boolean covered(ManagedTrade t, long contracts, List<ExchangeOrder> orders) {
+    long remaining = contracts;
+    for (ExchangeOrder o : distinct(orders)) {
+      if (t.matchesStop(o) && o.size() <= 0) {
+        return true;
+      }
+      if (t.matchesStop(o) && o.unfilledSize() > 0 && o.unfilledSize() <= o.size()) {
+        remaining -= o.unfilledSize();
+        if (remaining <= 0) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
    * Compares the exchange with one account's trades.
    *
    * @return the first problem in plain words, or {@code null} when they agree
@@ -637,10 +658,10 @@ public class TradeReconciler implements ExchangeRecheck {
           && t.status() == TradeStatus.WAITING_FOR_ENTRY
           && t.filledContracts() > 0
           && properties.requireExchangeStop()
-          && openOrders.stream().noneMatch(t::matchesStop)) {
+          && !covered(t, t.filledContracts(), openOrders)) {
         // R05: contracts already held from a partly filled entry need the same stop as an open
         // trade, even while the rest of the entry still waits.
-        return "Your partly filled %s entry has %s."
+        return "Your partly filled %s entry has %s covering all filled contracts."
             .formatted(t.symbol(), ExchangeSyncStatus.NO_STOP);
       }
       if (!t.userId().equals(user) || t.status() != TradeStatus.OPEN) {
@@ -657,9 +678,9 @@ public class TradeReconciler implements ExchangeRecheck {
         return "Delta shows %d %s contracts, but the app's trade has %d."
             .formatted(Math.abs(p.get().size()), t.symbol(), expected);
       }
-      boolean stopped = openOrders.stream().anyMatch(t::matchesStop);
+      boolean stopped = covered(t, expected, openOrders);
       if (properties.requireExchangeStop() && !stopped) {
-        return "Your %s trade has %s.%s"
+        return "Your %s trade has %s covering all open contracts.%s"
             .formatted(t.symbol(), ExchangeSyncStatus.NO_STOP, stops.trouble(t.id()));
       }
     }

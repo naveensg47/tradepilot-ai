@@ -641,6 +641,47 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void undersizedStopCannotClearTheEntryPause() {
+    save(open());
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
+    ExchangeOrder small = stopLoss(888, 20);
+    when(exchange.getOpenOrders())
+        .thenReturn(List.of(small, small))
+        .thenReturn(List.of(small, stopLoss(889, 30)));
+
+    reconciler.reconcile();
+    assertThat(status.problem(USER))
+        .hasValueSatisfying(p -> assertThat(p).contains("BTCUSD", "no stop-loss"));
+
+    reconciler.reconcile();
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  @Test
+  void aStopWithoutAReportedSizeCountsAsCoveringThePosition() {
+    save(open());
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopLoss(888, 0)));
+
+    reconciler.reconcile();
+
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  @Test
+  void partialEntryNeedsEnoughStopContractsForAllFills() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 20, null)));
+    when(exchange.getOpenOrders())
+        .thenReturn(List.of(entry(OrderState.OPEN, 30), stopLoss(888, 10)));
+
+    reconciler.reconcile();
+
+    assertThat(status.problem(USER))
+        .hasValueSatisfying(p -> assertThat(p).contains("no stop-loss"));
+  }
+
+  @Test
   void reversedPositionOfTheSameSizePausesEntriesEvenWithAStop() {
     save(open());
     when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", -50, null)));
@@ -949,14 +990,18 @@ class TradeReconcilerTest {
 
   /** The untriggered stop-loss leg of the bracket. */
   private static ExchangeOrder stopLoss() {
+    return stopLoss(888, 50);
+  }
+
+  private static ExchangeOrder stopLoss(long id, long contracts) {
     return new ExchangeOrder(
-        888,
+        id,
         null,
         "BTCUSD",
         OrderSide.SELL,
         OrderType.MARKET,
-        50,
-        50,
+        contracts,
+        contracts,
         null,
         OrderState.PENDING,
         CREATED,
