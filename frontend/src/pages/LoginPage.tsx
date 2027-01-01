@@ -13,15 +13,17 @@ const MESSAGES: Record<LoginFailure, string> = {
 }
 
 /**
- * Sign-in page (/login). There is no app shell before sign-in. After success the user goes back to
- * the page they first asked for, or to Markets.
+ * Sign-in page (/login). There is no app shell before sign-in. After success the user chooses a
+ * broker account (ADR-0196), which also links back to the page they first asked for. The panic page
+ * is the exception: in an emergency it opens at once.
  */
 export function LoginPage() {
   const { status, signIn, completeSignIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const from = (location.state as { from?: Location } | null)?.from
-  const target = from ? `${from.pathname}${from.search}` : '/markets'
+  const target = from?.pathname === '/panic' ? '/panic' : '/accounts'
+  const state = { from }
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -30,7 +32,7 @@ export function LoginPage() {
   const [code, setCode] = useState('')
 
   if (status === 'signedIn') {
-    return <Navigate to={target} replace />
+    return <Navigate to={target} replace state={state} />
   }
 
   /** Submits the password and maps failures to a message; may move on to the code step. */
@@ -44,7 +46,7 @@ export function LoginPage() {
         setChallenge(needsCode)
         setCode('')
       } else {
-        navigate(target, { replace: true })
+        navigate(target, { replace: true, state })
       }
     } catch (e) {
       setError(MESSAGES[e instanceof LoginError ? e.reason : 'unavailable'])
@@ -63,7 +65,7 @@ export function LoginPage() {
     setError(null)
     try {
       await completeSignIn(challenge.challenge, code)
-      navigate(target, { replace: true })
+      navigate(target, { replace: true, state })
     } catch (e) {
       const reason = e instanceof LoginError ? e.reason : 'unavailable'
       setError(MESSAGES[reason])

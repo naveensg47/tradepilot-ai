@@ -4,19 +4,11 @@ import type { Indexes, IndexMarket, IndexSuggestion } from '../api/indexesTypes'
 import { SideBadge } from '../components/SideBadge'
 import { WorkspaceTitle } from '../components/Workspace'
 import { formatWhen } from '../lib/format'
-import {
-  indexPrice,
-  openPoints,
-  paperRecord,
-  rupees,
-  signedIndexPoints,
-  signedRupees,
-  tradingDay,
-} from '../lib/indexes'
+import { indexPrice, openPoints, rupees, signedIndexPoints, tradingDay } from '../lib/indexes'
 import { moneyTone } from '../lib/money'
 
 /**
- * Nifty and Sensex (/indexes, ADR-0195): suggested trades with entry, stop-loss and target, followed
+ * Home of the Zerodha account (/zerodha, ADR-0196). Nifty and Sensex (ADR-0195): suggested trades with entry, stop-loss and target, followed
  * on paper. There is no order button on purpose: nothing here reaches a broker.
  */
 export function IndexesPage() {
@@ -27,7 +19,7 @@ export function IndexesPage() {
   })
   return (
     <div className="max-w-5xl space-y-5">
-      <WorkspaceTitle area="Nifty & Sensex" title="Suggested trades" />
+      <WorkspaceTitle area="Zerodha" title="Nifty & Sensex" />
       <p className="text-sm text-slate-400">
         Followed on paper. No order is placed and no money is used.
       </p>
@@ -42,7 +34,7 @@ export function IndexesPage() {
   )
 }
 
-/** The cards, the record and the explanations. */
+/** The cards and the explanations. */
 function Content({ indexes }: { indexes: Indexes }) {
   const { markets, suggestions } = indexes
   const live = suggestions.filter((s) => s.state === 'WAITING' || s.state === 'RUNNING')
@@ -64,7 +56,6 @@ function Content({ indexes }: { indexes: Indexes }) {
           <MarketCard key={m.key} market={m} suggestion={live.find((s) => s.market === m.key)} />
         ))}
       </div>
-      <Record markets={markets} suggestions={suggestions} />
       <section aria-label="How it works" className="surface space-y-3 p-5 text-sm text-slate-400">
         <details>
           <summary className="cursor-pointer text-slate-200">When does it suggest a trade?</summary>
@@ -189,71 +180,5 @@ function Level({ label, value, note }: { label: string; value: string; note?: st
       <dd className="font-semibold text-slate-100">{value}</dd>
       {note && <dd className="text-xs text-slate-400">{note}</dd>}
     </div>
-  )
-}
-
-/** The paper record: one line with the sum, then every ended suggestion, newest first. */
-function Record({
-  markets,
-  suggestions,
-}: {
-  markets: IndexMarket[]
-  suggestions: IndexSuggestion[]
-}) {
-  const record = paperRecord(suggestions)
-  const nameOf = (key: string) => markets.find((m) => m.key === key)?.name ?? key
-  return (
-    <section aria-label="Paper results" className="surface p-5">
-      <h2 className="text-lg font-semibold">Paper results</h2>
-      {!record && <p className="mt-2 text-sm text-slate-400">No suggestion has ended yet.</p>}
-      {record && (
-        <>
-          <p className="mt-2 text-sm">
-            {record.won} of {record.ended} won,{' '}
-            <span className={`font-semibold ${moneyTone(record.rupees)}`}>
-              {signedRupees(record.rupees)}
-            </span>{' '}
-            with one futures lot each, after estimated costs.
-          </p>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-sm tabular-nums">
-              <thead className="text-left text-xs text-slate-400">
-                <tr>
-                  <th className="py-1 pr-3 font-normal">Ended</th>
-                  <th className="py-1 pr-3 font-normal">Trade</th>
-                  <th className="py-1 pr-3 text-right font-normal">Entry and exit</th>
-                  <th className="py-1 pr-3 text-right font-normal">Points</th>
-                  <th className="py-1 text-right font-normal">One lot</th>
-                </tr>
-              </thead>
-              <tbody>
-                {suggestions.map(
-                  (s) =>
-                    s.netPoints != null && (
-                      <tr key={s.id} className="border-t border-slate-800">
-                        <td className="py-2 pr-3 whitespace-nowrap">
-                          {s.exitDay && tradingDay(s.exitDay)}
-                        </td>
-                        <td className="py-2 pr-3 whitespace-nowrap">
-                          <SideBadge sell={s.side === 'SELL'} /> {nameOf(s.market)}
-                        </td>
-                        <td className="py-2 pr-3 text-right whitespace-nowrap">
-                          {indexPrice(s.entry)} → {indexPrice(s.exit)}
-                        </td>
-                        <td className={`py-2 pr-3 text-right ${moneyTone(s.netPoints)}`}>
-                          {signedIndexPoints(s.netPoints)}
-                        </td>
-                        <td className={`py-2 text-right ${moneyTone(s.netPoints)}`}>
-                          {signedRupees(s.netPoints * s.lotSize)}
-                        </td>
-                      </tr>
-                    ),
-                )}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-    </section>
   )
 }

@@ -1,7 +1,8 @@
 import { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
-import { AppShell } from './components/AppShell'
+import { DeltaShell } from './components/DeltaShell'
+import { ZerodhaShell } from './components/ZerodhaShell'
 import { LivePricesProvider } from './hooks/LivePricesProvider'
 import { LoginPage } from './pages/LoginPage'
 
@@ -54,6 +55,15 @@ const OwnTradesPage = lazy(() =>
 const IndexesPage = lazy(() =>
   import('./pages/IndexesPage').then((m) => ({ default: m.IndexesPage })),
 )
+const IndexResultsPage = lazy(() =>
+  import('./pages/IndexResultsPage').then((m) => ({ default: m.IndexResultsPage })),
+)
+const ZerodhaSettingsPage = lazy(() =>
+  import('./pages/ZerodhaSettingsPage').then((m) => ({ default: m.ZerodhaSettingsPage })),
+)
+const AccountsPage = lazy(() =>
+  import('./pages/AccountsPage').then((m) => ({ default: m.AccountsPage })),
+)
 const DayReplayPage = lazy(() =>
   import('./pages/DayReplayPage').then((m) => ({ default: m.DayReplayPage })),
 )
@@ -76,7 +86,8 @@ const DecisionDetailPanel = lazy(() =>
 
 /**
  * Routes of the web app (ADR-0011). /login is public and has no shell; every other page needs a
- * signed-in user and renders inside the app shell, which also opens the shared live price stream.
+ * signed-in user. /accounts is the choice of broker account after sign-in. Each broker then has its
+ * own shell (ADR-0196): Zerodha under /zerodha, and Delta at the addresses it always had.
  * / opens Home (ADR-0042): today's result, open trades, limits and the AI's calls on one screen.
  * /panic (ADR-0051) is signed in but has no shell: a full-screen phone page with one big button.
  */
@@ -97,11 +108,34 @@ export default function App() {
         }
       />
       <Route
+        path="/accounts"
         element={
           <RequireAuth>
-            <LivePricesProvider>
-              <AppShell />
-            </LivePricesProvider>
+            <Suspense fallback={<p className="p-8 text-slate-400">Loading…</p>}>
+              <AccountsPage />
+            </Suspense>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/zerodha"
+        element={
+          <RequireAuth>
+            <ZerodhaShell />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<IndexesPage />} />
+        <Route path="results" element={<IndexResultsPage />} />
+        <Route path="settings" element={<ZerodhaSettingsPage />} />
+        <Route path="settings/alerts" element={<AlertSettingsPage />} />
+        <Route path="settings/security" element={<SecuritySettingsPage />} />
+        <Route path="*" element={<Navigate to="/zerodha" replace />} />
+      </Route>
+      <Route
+        element={
+          <RequireAuth>
+            <DeltaShell />
           </RequireAuth>
         }
       >
@@ -120,7 +154,7 @@ export default function App() {
         <Route path="review/:view?" element={<ReviewPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="my-trades" element={<OwnTradesPage />} />
-        <Route path="indexes" element={<IndexesPage />} />
+        <Route path="indexes" element={<Navigate to="/zerodha" replace />} />
         <Route path="replay" element={<DayReplayPage />} />
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
         <Route path="settings/signals" element={<SignalSettingsPage />} />
