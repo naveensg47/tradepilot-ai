@@ -32,6 +32,7 @@ import ai.tradepilot.signal.pipeline.MarketHours;
 import ai.tradepilot.signal.priceaction.PriceActionAnalyst;
 import ai.tradepilot.signal.priceaction.PriceActionSnapshot;
 import ai.tradepilot.signal.style.StyleProfile;
+import ai.tradepilot.signal.style.TradeTypeSettings;
 import ai.tradepilot.signal.style.TradingStyleService;
 import java.time.Clock;
 import java.time.Duration;
@@ -42,6 +43,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -78,6 +80,7 @@ public class LiveAnalysisService {
   private final Clock clock;
   private final InFlightAnalysis pending = new InFlightAnalysis();
   private final Map<String, LiveAnalysis> recent = new ConcurrentHashMap<>();
+  private TradeTypeSettings tradeTypes = TradeTypeSettings.defaults();
 
   /**
    * @param candles stored candles
@@ -127,6 +130,16 @@ public class LiveAnalysisService {
   }
 
   /**
+   * Leaves out trade types a market does not take (ADR-0193).
+   *
+   * @param settings the types each market takes
+   */
+  @Autowired(required = false)
+  public void useTradeTypes(TradeTypeSettings settings) {
+    this.tradeTypes = settings == null ? TradeTypeSettings.defaults() : settings;
+  }
+
+  /**
    * Analyses one instrument now.
    *
    * @param symbol a followed instrument
@@ -160,7 +173,7 @@ public class LiveAnalysisService {
   /** Runs the steps; see {@link #analyse}. */
   private LiveAnalysis compute(String symbol, Instant now) {
     Instrument instrument = instruments.get(symbol);
-    TradingStyle style = styles.styleOf(symbol);
+    TradingStyle style = tradeTypes.inPlaceOf(symbol, styles.styleOf(symbol));
     StyleProfile profile = styles.settings().profile(style);
     Timeframe size = profile.candleSize();
     List<Candle> history = candles.findLatest(symbol, size, now, settings.lookbackBars());

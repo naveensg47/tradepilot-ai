@@ -120,6 +120,7 @@ function InstrumentStyle({ row, view }: { row: StyleRow; view: TradingStyles }) 
   return (
     <div className="space-y-2 surface p-4">
       <h3 className="text-sm font-semibold text-slate-200">{name}</h3>
+      {row.scalpsOff && <p className="text-sm text-amber-200">{row.scalpsOff}</p>}
       <div
         role="radiogroup"
         aria-label={`${name} trading style`}

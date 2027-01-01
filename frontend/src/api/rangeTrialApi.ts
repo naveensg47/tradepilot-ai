@@ -3,6 +3,9 @@ import type { RangeTrial } from './rangeTrialTypes'
 
 const RANGE_TRIAL_API = '/api/v1/autopilot/range-trial'
 
+/** Query key of the sideways trial, shared by the Trades page and Home. */
+export const RANGE_TRIAL_KEY = ['autopilot', 'range-trial'] as const
+
 /** The sideways trial's switch and results. */
 export function fetchRangeTrial(): Promise<RangeTrial> {
   return getAuthJson<RangeTrial>(RANGE_TRIAL_API)
