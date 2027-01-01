@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -89,6 +90,25 @@ public class JdbcPreTradeCheckRepository implements PreTradeCheckRepository {
         .params(params)
         .query(this::map)
         .list();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public Map<Long, PreTradeCheck> byDecisions(UUID userId, Collection<Long> decisionIds) {
+    Map<Long, PreTradeCheck> out = new HashMap<>();
+    if (decisionIds.isEmpty()) {
+      return out;
+    }
+    jdbc.sql(
+            "SELECT c.*, s.symbol, s.direction, s.checklist_score FROM pre_trade_check c"
+                + " JOIN signal s ON s.analysis_run_id = c.decision_id"
+                + " WHERE c.user_id = :user AND c.decision_id IN (:decisions)")
+        .param("user", userId)
+        .param("decisions", List.copyOf(decisionIds))
+        .query(this::map)
+        .list()
+        .forEach(c -> out.put(c.decisionId(), c));
+    return out;
   }
 
   /** {@inheritDoc} */
