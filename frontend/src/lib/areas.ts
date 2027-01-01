@@ -33,6 +33,7 @@ export const STRATEGIES_TABS: readonly PageTab[] = [
   { to: '/strategies', label: 'Strategies' },
   { to: '/review/decisions', label: 'Practice record' },
   { to: '/review/lab', label: 'Strategy lab' },
+  { to: '/strategies/league', label: 'League' },
 ]
 
 /** What came of it: the autopilot's trades and the trader's own. */
@@ -49,6 +50,12 @@ export const ZERODHA_TRADE_TABS: readonly PageTab[] = [
   { to: '/zerodha/trades/swing', label: 'Swing' },
 ]
 
+/** Strategies of the Zerodha account: in use and found, and the league (ADR-0201). */
+export const ZERODHA_STRATEGY_TABS: readonly PageTab[] = [
+  { to: '/zerodha/strategies', label: 'Strategies' },
+  { to: '/zerodha/strategies/league', label: 'League' },
+]
+
 /** One menu entry: its first page, its line icon (24×24 SVG path) and the pages inside it. */
 export interface Area {
   to: string
@@ -61,6 +68,7 @@ const HOME_ICON = 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'
 const TRADES_ICON = 'M4 7h13l-3-3M20 17H7l3 3'
 const CHARTS_ICON = 'M4 19V5M4 19h16M8 15l3-4 3 2 5-6'
 const RESULTS_ICON = 'M6 3h9l4 4v14H6zM14 3v5h5M9 17v-3M12 17v-6M15 17v-4'
+const STRATEGIES_ICON = 'M4 20h16M7 16V9M12 16V5M17 16v-4'
 const SETTINGS_ICON = 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4'
 
 /** The Delta account's menu, most used first. The first four are also the phone's bottom bar. */
@@ -82,7 +90,7 @@ export const DELTA_AREAS: readonly Area[] = [
   {
     to: '/strategies',
     label: 'Strategies',
-    icon: 'M4 20h16M7 16V9M12 16V5M17 16v-4',
+    icon: STRATEGIES_ICON,
     tabs: STRATEGIES_TABS,
   },
   {
@@ -104,6 +112,12 @@ export const ZERODHA_AREAS: readonly Area[] = [
   { to: '/zerodha/charts', label: 'Charts', icon: CHARTS_ICON },
   { to: '/zerodha/options', label: 'Options', icon: 'M4 5h16M4 12h16M4 19h16M12 5v14' },
   { to: '/zerodha/trades', label: 'Trades', icon: TRADES_ICON, tabs: ZERODHA_TRADE_TABS },
+  {
+    to: '/zerodha/strategies',
+    label: 'Strategies',
+    icon: STRATEGIES_ICON,
+    tabs: ZERODHA_STRATEGY_TABS,
+  },
   { to: '/zerodha/results', label: 'Results', icon: RESULTS_ICON },
   { to: '/zerodha/settings', label: 'Settings', icon: SETTINGS_ICON },
 ]
