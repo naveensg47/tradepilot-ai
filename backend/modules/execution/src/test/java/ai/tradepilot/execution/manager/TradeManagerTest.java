@@ -574,6 +574,50 @@ class TradeManagerTest {
   }
 
   @Test
+  void manualRetryDoesNotReuseTheCancelledCloseId() {
+    ManagedTrade t = save(4);
+    String cid = "tmx-" + t.id();
+    when(exchange.placeOrder(any()))
+        .thenReturn(
+            new ExchangeOrder(
+                950,
+                cid,
+                "BTCUSD",
+                OrderSide.SELL,
+                OrderType.MARKET,
+                4,
+                3,
+                null,
+                OrderState.CANCELLED,
+                OPENED,
+                d("96100"),
+                BigDecimal.ZERO,
+                true,
+                null))
+        .thenThrow(new IllegalStateException("timeout"));
+    manager.closeByHand(USER, t.id());
+    manager.closeByHand(USER, t.id());
+    assertThat(plans.rows.get(t.id()).pendingClientId()).isEqualTo(cid + "-2");
+    verify(exchange)
+        .placeOrder(argThat(o -> o.clientOrderId().equals(cid + "-2") && o.size() == 3));
+  }
+
+  @Test
+  void manualRestartAfterExhaustionHasFreshIdsAndBoundedRetries() {
+    ManagedTrade t = save(4);
+    price("96100");
+    when(exchange.placeOrder(any()))
+        .thenThrow(new ExchangeRejectedException("no", "insufficient_margin"));
+    for (int i = 0; i < 2; i++) {
+      manager.closeByHand(USER, t.id());
+      for (int j = 0; j < 4; j++) manager.manageAll();
+    }
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange, times(6)).placeOrder(sent.capture());
+    assertThat(sent.getAllValues()).extracting(OrderRequest::clientOrderId).doesNotHaveDuplicates();
+  }
+
+  @Test
   void closingByHandSendsAMarketClose() {
     ManagedTrade t = save(4);
     when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 4, "96100"));
