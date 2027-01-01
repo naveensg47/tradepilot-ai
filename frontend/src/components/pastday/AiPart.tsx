@@ -24,7 +24,18 @@ function errorText(error: unknown): string {
  * Lets the AI trade the day (ADR-0200). It costs money inside the daily AI limit, so the price is on
  * the button and nothing is asked before the tap.
  */
-export function AiPart({ market, day, ai }: { market: string; day: string; ai: PastDayAi }) {
+export function AiPart({
+  market,
+  day,
+  ai,
+  doneHint = 'Press Play to watch its trades.',
+}: {
+  market: string
+  day: string
+  ai: PastDayAi
+  /** What to do once the AI has traded. */
+  doneHint?: string
+}) {
   const client = useQueryClient()
   const [picked, setPicked] = useState<number | null>(null)
   const done = { onSuccess: (data: PastDayAi) => client.setQueryData(aiKey(market, day), data) }
@@ -50,7 +61,7 @@ export function AiPart({ market, day, ai }: { market: string; day: string; ai: P
       {run?.status === 'DONE' && (
         <p className="text-sm text-slate-300">
           {run.questions} looks at the market, {every(run.everyMinutes).toLowerCase()}, for{' '}
-          {usd(run.costUsd ?? run.expectedUsd)}. Press Play to watch its trades.
+          {usd(run.costUsd ?? run.expectedUsd)}. {doneHint}
         </p>
       )}
       {working && run && (

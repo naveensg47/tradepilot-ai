@@ -79,14 +79,20 @@ class IndexDayReplayer implements DayReplayer {
   /** {@inheritDoc} */
   @Override
   public DayResult rules(UUID userId, String market, LocalDate day) {
+    List<PaperTrade> played = days.rules(days.load(market, day));
     List<DayTrade> trades =
-        days.rules(days.load(market, day)).stream()
-            .map(t -> trade(t, t.type().strategy()))
+        played.stream()
+            .map(t -> trade(t, t.by() == null ? t.type().strategy() : t.by().name()))
             .toList();
-    return new DayResult(
-        trades,
-        List.of(),
-        day.isBefore(RULES_CHOSEN) ? List.of(ESTIMATED, HINDSIGHT) : List.of(ESTIMATED));
+    List<String> notes = new ArrayList<>(List.of(ESTIMATED));
+    if (day.isBefore(RULES_CHOSEN)) {
+      notes.add(HINDSIGHT);
+    } else if (played.stream().anyMatch(t -> t.by() != null)) {
+      notes.add(
+          "A strategy you picked after this day was found with prices that include it, so its"
+              + " result here can look better than it will be.");
+    }
+    return new DayResult(trades, List.of(), notes);
   }
 
   /** {@inheritDoc} */
@@ -141,6 +147,30 @@ class IndexDayReplayer implements DayReplayer {
         played.trades().stream().map(t -> trade(t, "The AI's own plan")).toList(),
         missed,
         List.of(ESTIMATED, "The AI did not see news, volume or option prices."));
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public DayResult orders(String market, LocalDate day, List<PlayerOrder> orders) {
+    List<DayPlan> plans =
+        orders.stream()
+            .map(o ->
+                new DayPlan(
+                    o.at(),
+                    PaperType.valueOf(o.type().name()),
+                    Side.valueOf(o.side().name()),
+                    o.stop(),
+                    o.target(),
+                    Words.OWN_REASON,
+                    o.closeAt()))
+            .toList();
+    IndexPastDays.Played played = days.plans(days.load(market, day), plans);
+    List<DayResult.Missed> missed = new ArrayList<>();
+    played.refused().forEach((plan, why) -> missed.add(missed(plan, why)));
+    return new DayResult(
+        played.trades().stream().map(t -> trade(t, Words.OWN_TRADE)).toList(),
+        missed,
+        List.of(ESTIMATED));
   }
 
   /** The AI's read as a plan for the options desk. */

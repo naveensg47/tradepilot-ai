@@ -33,4 +33,16 @@ public record DayTrade(
     Double exit,
     String ended,
     BigDecimal money,
-    BigDecimal risk) {}
+    BigDecimal risk) {
+  /**
+   * The same trade with another reason for its end.
+   *
+   * @param why why it ended
+   * @return the trade
+   */
+  DayTrade endedBy(String why) {
+    return new DayTrade(
+        type, strategy, side, reason, openedAt, entry, stop, target, closedAt, exit, why, money,
+        risk);
+  }
+}

@@ -42,14 +42,19 @@ public record PastTape(
    * A feed that only knows what had closed by a clock's time.
    *
    * @param clock the replay's clock
+   * @param feed the real feed, for the 5 minute to 1 hour candles that adopted strategies look at
    * @return the feed
    */
-  IndexCandles until(ReplayClock clock) {
+  IndexCandles until(ReplayClock clock, IndexCandles feed) {
     return (symbol, interval) ->
         switch (interval) {
           case D1 -> closedDays(clock.instant());
           case M1 -> closedMinutes(symbol.equals(vixSymbol) ? vix : minutes, clock.instant());
-          default -> throw new IllegalArgumentException("A replay has no " + interval);
+          // Only an adopted strategy asks for these (ADR-0201).
+          default ->
+              feed.candles(symbol, interval).stream()
+                  .filter(c -> !c.start().plus(interval.length()).isAfter(clock.instant()))
+                  .toList();
         };
   }
 

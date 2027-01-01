@@ -159,6 +159,58 @@ describe('PastDayPage', () => {
     expect(screen.queryByRole('button', { name: 'Every hour' })).not.toBeInTheDocument()
   })
 
+  it('lets the user trade a hidden day and shows the others only at the end', async () => {
+    vi.spyOn(api, 'fetchHiddenDay').mockResolvedValue({ day: '2026-12-30' })
+    vi.spyOn(api, 'fetchGames').mockResolvedValue([])
+    const mine: PastDayTrade = {
+      ...TRADE,
+      side: 'BUY',
+      strategy: 'Your own trade',
+      openedAt: iso(31),
+      closedAt: iso(50),
+      ended: 'TARGET',
+      money: 900,
+    }
+    const play = vi
+      .spyOn(api, 'playOrders')
+      .mockResolvedValue({ trades: [mine], missed: [], notes: [] })
+    const score = { money: 900, trades: 1, won: 1 }
+    const finish = vi.spyOn(api, 'finishGame').mockResolvedValue([
+      {
+        market: 'NIFTY50',
+        day: '2026-12-30',
+        currency: 'INR',
+        own: score,
+        rules: { ...score, money: -1830 },
+        ai: null,
+      },
+    ])
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'You against the AI' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Buy' }))
+
+    await waitFor(() => expect(play).toHaveBeenCalledOnce())
+    expect(play.mock.calls[0]?.[2]).toMatchObject([
+      { at: iso(30), side: 'BUY', type: 'SCALP', closeAt: null },
+    ])
+    expect(await screen.findByText('Your order is going in.')).toBeInTheDocument()
+    expect(screen.queryByText(/30 Dec/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Strategies so far' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '+5 minutes' }))
+    expect(screen.getByRole('button', { name: 'Close now' })).toBeInTheDocument()
+    expect(screen.queryByText('+₹900')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'End the day' }))
+    const result = screen.getByRole('region', { name: 'Result' })
+    expect(result).toHaveTextContent('You did best')
+    expect(result).toHaveTextContent('Wed 30 Dec')
+    await waitFor(() => expect(finish).toHaveBeenCalledOnce())
+    expect(await screen.findByRole('region', { name: 'Your record' })).toHaveTextContent(
+      'on 1 of 1 day',
+    )
+  })
+
   it('shows the server’s reason when a day cannot be loaded', async () => {
     vi.spyOn(api, 'fetchPastDay').mockRejectedValue(new Error('x'))
     show()

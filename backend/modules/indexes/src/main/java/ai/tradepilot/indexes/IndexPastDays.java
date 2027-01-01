@@ -46,6 +46,7 @@ public class IndexPastDays {
   private final IndexSettings indexes;
   private final IndexOptionSettings options;
   private final Clock clock;
+  private final AdoptedIndexStrategies adopted;
   private final TradingDays tradingDays;
 
   /** The newest loaded days; a past day never changes, only what followed it can still grow. */
@@ -64,13 +65,19 @@ public class IndexPastDays {
    * @param indexes the followed indexes
    * @param options their weekly options
    * @param clock the real time
+   * @param adopted strategies the trader picked instead of the built-in rules (ADR-0201)
    */
   public IndexPastDays(
-      IndexCandles candles, IndexSettings indexes, IndexOptionSettings options, Clock clock) {
+      IndexCandles candles,
+      IndexSettings indexes,
+      IndexOptionSettings options,
+      Clock clock,
+      AdoptedIndexStrategies adopted) {
     this.candles = candles;
     this.indexes = indexes;
     this.options = options;
     this.clock = clock;
+    this.adopted = adopted;
     this.tradingDays = new TradingDays(indexes.holidays());
   }
 
@@ -187,10 +194,18 @@ public class IndexPastDays {
     ReplayClock then = new ReplayClock(at(tape.day(), TradingDays.OPEN).plus(MINUTE));
     MemoryPaperTrades trades = new MemoryPaperTrades();
     IndexSettings.Market market = tape.market();
-    PaperTrader trader = new PaperTrader(tape.until(then), only(market), options, trades, then);
+    PaperTrader trader =
+        new PaperTrader(tape.until(then, candles), only(market), options, trades, then, adopted);
     Map<DayPlan, String> refused = new LinkedHashMap<>();
     List<DayPlan> waiting =
         new ArrayList<>(plans.stream().sorted(Comparator.comparing(DayPlan::at)).toList());
+    // A minute to think and to send the order, as for opening.
+    List<DayPlan> closing =
+        new ArrayList<>(
+            plans.stream()
+                .filter(p -> p.closeAt() != null)
+                .sorted(Comparator.comparing(DayPlan::closeAt))
+                .toList());
     Instant evening = at(tape.day(), EVENING);
     for (Instant now = then.instant(); !now.isAfter(evening); now = now.plus(MINUTE)) {
       then.to(now);
@@ -199,6 +214,9 @@ public class IndexPastDays {
         continue;
       }
       trader.followOnly(market);
+      while (!closing.isEmpty() && !closing.getFirst().closeAt().plus(MINUTE).isAfter(now)) {
+        trader.closePlan(market, closing.removeFirst());
+      }
       // A minute to think and to send the order, as live.
       while (!waiting.isEmpty() && !waiting.getFirst().at().plus(MINUTE).isAfter(now)) {
         DayPlan plan = waiting.removeFirst();

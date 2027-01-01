@@ -25,6 +25,8 @@ class IndexPastDaysTest {
   private final List<Candle> minutes = new ArrayList<>();
   private final List<Candle> days = new ArrayList<>();
 
+  private AdoptedIndexStrategies adopted = AdoptedIndexStrategies.NONE;
+
   @Test
   void theRulesTradeTheDayAndLaterDaysChangeNothingInIt() {
     List<PaperTrade> calm = played(RISING, m -> 25_375);
@@ -75,6 +77,56 @@ class IndexPastDaysTest {
     assertThat(played.refused().get(passed)).contains("already passed");
     assertThat(played.refused().get(tight)).contains("inside the normal");
     assertThat(played.refused().get(late)).contains("Too late");
+  }
+
+  @Test
+  void aTradeClosedByHandEndsAMinuteLaterAndNotTwice() {
+    IndexPastDays past = past(RISING, m -> 25_375);
+    DayPlan closed = byHand(LocalTime.of(10, 30), 25_300, LocalTime.of(11, 0));
+    DayPlan next = byHand(LocalTime.of(11, 30), 25_160, LocalTime.of(14, 0));
+
+    List<PaperTrade> trades =
+        past.plans(past.load("NIFTY50", MONDAY), List.of(closed, next)).trades();
+
+    assertThat(trades).hasSize(2);
+    assertThat(trades.getFirst().exitReason()).isEqualTo(PaperTrade.ExitReason.HAND);
+    assertThat(trades.getFirst().closedAt()).isEqualTo(at(MONDAY, LocalTime.of(11, 1)));
+    assertThat(trades.getLast().exitReason())
+        .as("the target came first")
+        .isEqualTo(PaperTrade.ExitReason.TARGET);
+  }
+
+  private static DayPlan byHand(LocalTime time, double target, LocalTime close) {
+    return new DayPlan(
+        at(MONDAY, time), PaperType.INTRADAY, Side.BUY, 24_990, target, "Mine.", at(MONDAY, close));
+  }
+
+  @Test
+  void anAdoptedStrategyTakesThePlaceOfTheBuiltInRule() {
+    List<PaperType> asked = new ArrayList<>();
+    adopted =
+        (market, type) -> {
+          asked.add(type);
+          return java.util.Optional.empty();
+        };
+    past(RISING, m -> 25_375).plans(past(RISING, m -> 25_375).load("NIFTY50", MONDAY), List.of());
+    assertThat(asked).as("plans are not the strategies' business").isEmpty();
+
+    assertThat(played(RISING, m -> 25_375)).isNotEmpty();
+    assertThat(asked).contains(PaperType.SCALP, PaperType.INTRADAY, PaperType.SWING);
+  }
+
+  @Test
+  void longerCandlesAreHeldBackUntilTheyHaveClosed() {
+    Candle five = new Candle(at(MONDAY, LocalTime.of(11, 0)), 1, 2, 0, 1);
+    ReplayClock clock = new ReplayClock(at(MONDAY, LocalTime.of(11, 4)));
+    IndexCandles seen =
+        past(RISING, m -> 25_375)
+            .load("NIFTY50", MONDAY)
+            .until(clock, (symbol, interval) -> List.of(five));
+    assertThat(seen.candles("^NSEI", CandleInterval.M5)).isEmpty();
+    clock.to(at(MONDAY, LocalTime.of(11, 5)));
+    assertThat(seen.candles("^NSEI", CandleInterval.M5)).containsExactly(five);
   }
 
   @Test
@@ -150,7 +202,8 @@ class IndexPastDaysTest {
         feed,
         Fixtures.settings(),
         PaperFixtures.options(),
-        Clock.fixed(at(WEDNESDAY, LocalTime.of(8, 0)), ZoneOffset.UTC));
+        Clock.fixed(at(WEDNESDAY, LocalTime.of(8, 0)), ZoneOffset.UTC),
+        adopted);
   }
 
   /** Adds a day; the price depends on the minute since 9:15. */

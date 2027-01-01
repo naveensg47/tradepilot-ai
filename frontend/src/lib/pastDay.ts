@@ -25,10 +25,14 @@ export function aiKey(market: string, day: string) {
 }
 
 /** Who made a trade. */
-export type Trader = 'RULES' | 'AI'
+export type Trader = 'OWN' | 'RULES' | 'AI'
 
-/** Plain names of the two traders. */
-export const TRADER_NAMES: Record<Trader, string> = { RULES: 'Strategies', AI: 'The AI' }
+/** Plain names of the traders. */
+export const TRADER_NAMES: Record<Trader, string> = {
+  OWN: 'You',
+  RULES: 'Strategies',
+  AI: 'The AI',
+}
 
 /** Plain words for how a trade ended. */
 export const END_LABELS: Record<PastDayEnd, string> = {
@@ -37,7 +41,18 @@ export const END_LABELS: Record<PastDayEnd, string> = {
   BREAK_EVEN: 'Closed at the entry',
   TIME: 'Time was up',
   EXPIRY: 'Option expired',
+  HAND: 'Closed by you',
   OPEN: 'Still running',
+}
+
+/** A day in words, for example "Wed 30 Dec". */
+export function dayLabel(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })
 }
 
 /** Something that happened, for the list beside the chart. */

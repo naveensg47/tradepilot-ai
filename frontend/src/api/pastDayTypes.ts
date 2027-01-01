@@ -18,7 +18,7 @@ export interface PastDayCandle {
 }
 
 /** Why a replayed trade ended; OPEN while it still runs today. */
-export type PastDayEnd = 'TARGET' | 'STOP' | 'BREAK_EVEN' | 'TIME' | 'EXPIRY' | 'OPEN'
+export type PastDayEnd = 'TARGET' | 'STOP' | 'BREAK_EVEN' | 'TIME' | 'EXPIRY' | 'HAND' | 'OPEN'
 
 /** One trade of a replayed day. */
 export interface PastDayTrade {
@@ -100,4 +100,31 @@ export interface PastDayAi {
   run: PastDayRun | null
   reads: PastDayRead[]
   result: PastDayResult | null
+}
+
+/** A trade the user places on a hidden day (ADR-0203). Times are the day's own. */
+export interface PastDayOrder {
+  at: string
+  type: TradeType
+  side: 'BUY' | 'SELL'
+  stop: number
+  target: number
+  closeAt: string | null
+}
+
+/** One trader's result of a whole day. */
+export interface PastDayGameScore {
+  money: number
+  trades: number
+  won: number
+}
+
+/** A finished hidden day; the AI's result is null while it has not traded it. */
+export interface PastDayGame {
+  market: string
+  day: string
+  currency: 'USD' | 'INR'
+  own: PastDayGameScore
+  rules: PastDayGameScore
+  ai: PastDayGameScore | null
 }

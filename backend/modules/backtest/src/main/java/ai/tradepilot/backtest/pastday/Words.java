@@ -5,6 +5,12 @@ import java.util.Locale;
 /** Small texts shared by the replays (ADR-0200). */
 final class Words {
 
+  /** Strategy shown with the user's own trades (ADR-0203). */
+  static final String OWN_TRADE = "Your own trade";
+
+  /** Reason shown with them. */
+  static final String OWN_REASON = "You placed it.";
+
   private Words() {}
 
   /**

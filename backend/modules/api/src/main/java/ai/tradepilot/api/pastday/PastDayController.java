@@ -1,15 +1,22 @@
 package ai.tradepilot.api.pastday;
 
 import ai.tradepilot.backtest.pastday.DayMarket;
+import ai.tradepilot.backtest.pastday.DayResult;
 import ai.tradepilot.backtest.pastday.PastDayAi;
 import ai.tradepilot.backtest.pastday.PastDayAiView;
+import ai.tradepilot.backtest.pastday.PastDayGame;
+import ai.tradepilot.backtest.pastday.PastDayGames;
 import ai.tradepilot.backtest.pastday.PastDayService;
 import ai.tradepilot.backtest.pastday.PastDayView;
+import ai.tradepilot.backtest.pastday.PlayerOrder;
+import ai.tradepilot.common.exchange.ExchangeException;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,16 +34,21 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/past-days")
 public class PastDayController {
 
+  private static final Logger log = LoggerFactory.getLogger(PastDayController.class);
+
   private final PastDayService days;
   private final PastDayAi ai;
+  private final PastDayGames games;
 
   /**
    * @param days plays the days
    * @param ai lets the AI trade them
+   * @param games the user's own games on hidden days
    */
-  public PastDayController(PastDayService days, PastDayAi ai) {
+  public PastDayController(PastDayService days, PastDayAi ai, PastDayGames games) {
     this.days = days;
     this.ai = ai;
+    this.games = games;
   }
 
   /**
@@ -122,6 +134,108 @@ public class PastDayController {
     });
   }
 
+  /**
+   * The user's orders of a game.
+   *
+   * @param orders all orders placed so far
+   */
+  public record OrdersRequest(List<PlayerOrder> orders) {
+
+    /** No orders is a day without a trade. */
+    public OrdersRequest {
+      orders = orders == null ? List.of() : List.copyOf(orders);
+    }
+  }
+
+  /**
+   * A day for a game.
+   *
+   * @param day the day, which the screen hides until the end
+   */
+  public record HiddenDay(LocalDate day) {}
+
+  /**
+   * A finished game for the screen, without the user's id and orders.
+   *
+   * @param market key of the market
+   * @param day the day
+   * @param currency currency of the results
+   * @param own the user's result
+   * @param rules the strategies' result
+   * @param ai the AI's result, or {@code null} while it has not traded the day
+   */
+  public record GameView(
+      String market,
+      LocalDate day,
+      String currency,
+      PastDayGame.Score own,
+      PastDayGame.Score rules,
+      PastDayGame.Score ai) {
+
+    private static List<GameView> of(List<PastDayGame> games) {
+      return games.stream()
+          .map(g -> new GameView(g.market(), g.day(), g.currency(), g.own(), g.rules(), g.ai()))
+          .toList();
+    }
+  }
+
+  /**
+   * The user's finished games (ADR-0203).
+   *
+   * @param principal the signed-in user
+   * @return the games, newest first
+   */
+  @GetMapping("/games")
+  public List<GameView> games(Principal principal) {
+    return answer(() -> GameView.of(games.games(user(principal))));
+  }
+
+  /**
+   * Picks a day the user has not played yet.
+   *
+   * @param principal the signed-in user
+   * @param market key of the market
+   * @return the day
+   */
+  @GetMapping("/{market}/hidden")
+  public HiddenDay hidden(Principal principal, @PathVariable String market) {
+    return answer(() -> new HiddenDay(games.hidden(user(principal), market)));
+  }
+
+  /**
+   * What becomes of the user's orders. Nothing is stored and no order leaves the app.
+   *
+   * @param market key of the market
+   * @param day the day
+   * @param request all orders so far
+   * @return their trades
+   */
+  @PostMapping("/{market}/{day}/own")
+  public DayResult own(
+      @PathVariable String market,
+      @PathVariable LocalDate day,
+      @RequestBody OrdersRequest request) {
+    return answer(() -> games.play(market, day, request.orders()));
+  }
+
+  /**
+   * Ends a game and stores the results.
+   *
+   * @param principal the signed-in user
+   * @param market key of the market
+   * @param day the day
+   * @param request all orders of the day
+   * @return the finished games, newest first
+   */
+  @PostMapping("/{market}/{day}/own/finish")
+  public List<GameView> finish(
+      Principal principal,
+      @PathVariable String market,
+      @PathVariable LocalDate day,
+      @RequestBody OrdersRequest request) {
+    return answer(() -> GameView.of(games.finish(user(principal), market, day, request.orders())));
+  }
+
   /** Turns the service's refusals into answers the screen can show. */
   private static <T> T answer(Supplier<T> call) {
     try {
@@ -130,6 +244,11 @@ public class PastDayController {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
     } catch (IllegalStateException e) {
       throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+    } catch (ExchangeException e) {
+      log.warn("Past day not loaded, the exchange did not answer: {}", e.getMessage());
+      throw new ResponseStatusException(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          "Delta does not answer right now. Try again in a minute.");
     }
   }
 

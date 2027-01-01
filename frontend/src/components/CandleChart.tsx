@@ -73,7 +73,7 @@ export interface CandleChartProps {
   visibleBars?: number
   /**
    * For playing a past day (ADR-0200): keep room for this many candles and fill it from the left;
-   * once full, the view follows the newest candle.
+   * once full, the view follows the newest candle. The jump buttons, which name the date, are left out.
    */
   frame?: number
   /**
@@ -493,7 +493,7 @@ export function CandleChart({
   const decimals = tickSize && Number(tickSize) > 0 ? tickDecimals(tickSize) : 2
   return (
     <>
-      {notes.length > 0 && (
+      {notes.length > 0 && frame === undefined && (
         <nav
           aria-label="Jump to execution candle"
           className="flex items-center gap-2 overflow-x-auto pb-2 text-xs whitespace-nowrap"
