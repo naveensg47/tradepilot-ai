@@ -15,4 +15,4 @@
 
 **Explore:** `lib/hiddenDay.ts`, then `HiddenDayGame`, then `PastDayGames` and `FuturesDesk.own`.
 **Try it:** play one day twice in a test with the same orders. Why must both results be equal?
-Decision: [ADR-0202](../adr/0202-you-against-the-ai.md).
+Decision: [ADR-0203](../adr/0203-you-against-the-ai.md).

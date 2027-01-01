@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/** Stored games on hidden past days (ADR-0202). */
+/** Stored games on hidden past days (ADR-0203). */
 public interface PastDayGameRepository {
 
   /**

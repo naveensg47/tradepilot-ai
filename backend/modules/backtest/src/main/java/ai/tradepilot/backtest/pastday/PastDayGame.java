@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A finished hidden day on which the user traded against the strategies and the AI (ADR-0202).
+ * A finished hidden day on which the user traded against the strategies and the AI (ADR-0203).
  *
  * @param userId who played
  * @param market key of the market

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-/** {@link PastDayGameRepository} on PostgreSQL (table of Flyway V90, ADR-0202). */
+/** {@link PastDayGameRepository} on PostgreSQL (table of Flyway V90, ADR-0203). */
 @Repository
 public class JdbcPastDayGameRepository implements PastDayGameRepository {
 

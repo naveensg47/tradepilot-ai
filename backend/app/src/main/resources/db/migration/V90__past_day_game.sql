@@ -1,4 +1,4 @@
--- ADR-0202: the user trades a hidden past day against the strategies and the AI.
+-- ADR-0203: the user trades a hidden past day against the strategies and the AI.
 
 CREATE TABLE past_day_game (
     id           BIGSERIAL   PRIMARY KEY,
@@ -26,7 +26,7 @@ COMMENT ON TABLE past_day_game IS
   'Why: one day is luck, so the score of many hidden days is what tells who reads the market better. '
   'One row per finished day, which also keeps a day the user has seen from coming back as hidden. '
   'The results are stored because old minute prices disappear from the free feed. Apart from real '
-  'and paper trades on purpose (ADR-0202).';
+  'and paper trades on purpose (ADR-0203).';
 COMMENT ON COLUMN past_day_game.orders IS 'What the user ordered, to look at the day again.';
 COMMENT ON COLUMN past_day_game.ai_money IS
   'Result of the AI on the same day; empty until it has traded it, which costs money and is optional.';

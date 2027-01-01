@@ -180,7 +180,7 @@ public class PastDayController {
   }
 
   /**
-   * The user's finished games (ADR-0202).
+   * The user's finished games (ADR-0203).
    *
    * @param principal the signed-in user
    * @return the games, newest first

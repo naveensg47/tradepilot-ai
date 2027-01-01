@@ -3,6 +3,7 @@ package ai.tradepilot.context.news;
 import ai.tradepilot.common.domain.MarketNews;
 import ai.tradepilot.common.domain.NewsHeadline;
 import ai.tradepilot.common.domain.UpcomingEvent;
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.context.calendar.EventCalendar;
 import ai.tradepilot.context.http.ContextHttp;
 import ai.tradepilot.context.http.FeedException;
@@ -72,6 +73,7 @@ public class NewsService {
 
   /** Reads every feed again; runs on {@code refresh-every}, first shortly after startup. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.context.news.initial-delay:20s}",
       fixedDelayString = "${tradepilot.context.news.refresh-every:10m}")
   public void refresh() {

@@ -61,7 +61,7 @@ public record PaperTrade(
     /** The options ran out. */
     EXPIRY,
 
-    /** Closed by the trader, only on a past day played as a game (ADR-0202). */
+    /** Closed by the trader, only on a past day played as a game (ADR-0203). */
     HAND
   }
 

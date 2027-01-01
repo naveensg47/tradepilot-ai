@@ -19,7 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Hidden days never come back, and the AI's result may arrive after the game (ADR-0202). */
+/** Hidden days never come back, and the AI's result may arrive after the game (ADR-0203). */
 class PastDayGamesTest {
 
   private static final UUID USER = UUID.randomUUID();

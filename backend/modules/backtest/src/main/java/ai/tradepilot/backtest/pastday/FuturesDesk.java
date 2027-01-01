@@ -87,7 +87,7 @@ final class FuturesDesk {
   }
 
   /**
-   * Trades the user's own orders (ADR-0202): each goes in at the open of the next candle, one at a
+   * Trades the user's own orders (ADR-0203): each goes in at the open of the next candle, one at a
    * time, and ends at its stop, its target or when the user closes it.
    *
    * @param orders the orders, in any order

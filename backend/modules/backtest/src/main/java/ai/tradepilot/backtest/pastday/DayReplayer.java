@@ -76,7 +76,7 @@ interface DayReplayer {
   DayResult answers(String market, LocalDate day, List<DayAnswer> answers);
 
   /**
-   * Trades the user's own orders (ADR-0202).
+   * Trades the user's own orders (ADR-0203).
    *
    * @param market key of the market
    * @param day the day

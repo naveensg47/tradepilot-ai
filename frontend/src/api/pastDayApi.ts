@@ -43,7 +43,7 @@ export function stopPastDayAi(market: string, day: string): Promise<PastDayAi> {
   return requestJson<PastDayAi>(`${API}/${market}/${day}/ai/stop`, { method: 'POST', auth: true })
 }
 
-/** A random day the user has not played yet (ADR-0202). */
+/** A random day the user has not played yet (ADR-0203). */
 export function fetchHiddenDay(market: string): Promise<{ day: string }> {
   return getAuthJson<{ day: string }>(`${API}/${market}/hidden`)
 }

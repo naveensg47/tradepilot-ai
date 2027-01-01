@@ -67,7 +67,7 @@ function errorText(error: unknown, otherwise: string): string {
 }
 
 /**
- * "You against the AI" (ADR-0202): the server picks a past day, the user trades it without being
+ * "You against the AI" (ADR-0203): the server picks a past day, the user trades it without being
  * told which one, and at the end sees the day's date and how the strategies and the AI did on it.
  */
 export function HiddenDayGame({

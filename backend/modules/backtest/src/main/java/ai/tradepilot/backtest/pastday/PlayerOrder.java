@@ -5,7 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * A trade the user placed while a hidden past day was playing (ADR-0202).
+ * A trade the user placed while a hidden past day was playing (ADR-0203).
  *
  * @param at the day's time when it was placed
  * @param type kind of trade

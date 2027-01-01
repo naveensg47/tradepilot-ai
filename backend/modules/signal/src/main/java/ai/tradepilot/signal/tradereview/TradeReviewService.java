@@ -7,6 +7,7 @@ import ai.tradepilot.analysis.tradereview.TradeReviewWriter;
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.exchange.ExchangeOwner;
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.marketdata.CandleFeed;
 import java.time.Clock;
 import java.time.Duration;
@@ -76,6 +77,7 @@ public class TradeReviewService {
 
   /** Once a minute: at most one review, so catching up never crowds out the market reads. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.trade-review.initial-delay:45s}",
       fixedDelayString = "${tradepilot.trade-review.every:60s}")
   public void run() {

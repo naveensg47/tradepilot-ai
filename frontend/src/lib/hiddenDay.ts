@@ -10,7 +10,7 @@ import type { Bar } from './candles'
 import { seconds } from './dayReplay'
 
 /**
- * "You against the AI" (ADR-0202): the user's orders on a hidden past day. Pure functions. The
+ * "You against the AI" (ADR-0203): the user's orders on a hidden past day. Pure functions. The
  * server answers with whole trades, ends included, so what may be shown is decided by lib/pastDay.
  */
 

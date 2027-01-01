@@ -15,7 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * "You against the AI" (ADR-0202): the user trades a past day without being told which one, on the
+ * "You against the AI" (ADR-0203): the user trades a past day without being told which one, on the
  * same prices, costs and sizes as the strategies and the AI. No order leaves the app and nothing
  * here costs AI money; the AI joins only when the user starts it ({@link PastDayAi}).
  */

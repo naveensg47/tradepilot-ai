@@ -10,7 +10,7 @@ date: "Version 1.4 · 1 January 2027"
 | Field | Value |
 |---|---|
 | Document | UI sitemap, navigation flows and page wireframes |
-| Version | 1.4 (pages as built on 1 January 2027, up to ADR-0202) |
+| Version | 1.4 (pages as built on 1 January 2027, up to ADR-0203) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation), ADR-0014 (autonomous trading), ADR-0015 (regime, tilt, debrief, shadow mode) and ADR-0020 (checklist score, latency watchdog, panic button, sleep mode, what-if report) in `docs/adr/` |
@@ -54,7 +54,7 @@ After signing in, the user chooses a broker account at `/accounts` (ADR-0196). E
 |---|---|---|
 | Home | `/zerodha` | Market open or closed, paper result today, running and in total, India VIX; Nifty and Sensex with their day, who leads and the usual move; each trade type today; paper trades; sectors and large shares (ADR-0199) |
 | Charts | `/zerodha/charts?market=` | Candles of 1m, 5m, 15m, 1h and 1 day with the day's key prices and the paper trades drawn in; the chosen trade's plan |
-| Charts, Trade a past day | `/zerodha/past-day`, and `/past-day` for Delta | A closed day played on the chart as if live, traded by the strategies and, after its cost is shown and accepted, by the AI (ADR-0200). "You against the AI": the user trades a hidden day and sees at the end how the others did, with a record of all days (ADR-0202) |
+| Charts, Trade a past day | `/zerodha/past-day`, and `/past-day` for Delta | A closed day played on the chart as if live, traded by the strategies and, after its cost is shown and accepted, by the AI (ADR-0200). "You against the AI": the user trades a hidden day and sees at the end how the others did, with a record of all days (ADR-0203) |
 | Options | `/zerodha/options?market=` | Calls and puts near the price for the next expiry; for the chosen one the cost of a lot, the loss per day and the break-even. Marked as worked out until Kite is connected |
 | Trades | `/zerodha/trades` and `/scalp`, `/intraday`, `/swing` below it | Running and ended paper trades; per type the rule, its test on past prices and its result (ADR-0197) |
 | Results | `/zerodha/results` | Result after charges over 7 days, 30 days or all: curve, per trade type, per index, per day, in rupees |

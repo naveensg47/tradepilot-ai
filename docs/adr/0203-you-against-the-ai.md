@@ -1,4 +1,4 @@
-# ADR-0202: You against the AI on a hidden past day
+# ADR-0203: You against the AI on a hidden past day
 
 **Status:** Accepted (2027-01-01; an idea of Claude's, built under Naveen's standing go-ahead for new ideas).
 

@@ -102,7 +102,7 @@ export interface PastDayAi {
   result: PastDayResult | null
 }
 
-/** A trade the user places on a hidden day (ADR-0202). Times are the day's own. */
+/** A trade the user places on a hidden day (ADR-0203). Times are the day's own. */
 export interface PastDayOrder {
   at: string
   type: TradeType
