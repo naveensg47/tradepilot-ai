@@ -1031,9 +1031,13 @@ public class TradeManager {
   /** Moves the stop-loss order on the exchange and records it. */
   private boolean moveStop(
       ManagedTrade t, TradeManagement m, BigDecimal stop, ManagementStage stage, String what) {
-    Optional<ExchangeOrder> stopOrder =
-        exchange.getOpenOrders().stream().filter(t::matchesStop).findFirst();
-    if (stopOrder.isEmpty()) {
+    var stopIds =
+        exchange.getOpenOrders().stream()
+            .filter(t::matchesStop)
+            .map(ExchangeOrder::exchangeOrderId)
+            .distinct()
+            .toList();
+    if (stopIds.isEmpty()) {
       log.warn("Trade {} {}: no stop-loss order on Delta to move", t.id(), t.symbol());
       return false;
     }
@@ -1041,7 +1045,9 @@ public class TradeManager {
     // stop the loop watches is the one recorded below.
     BigDecimal onExchange = realMarket.exchangeStop(t, stop, tick(t.symbol()));
     try {
-      exchange.editStopPrice(t.symbol(), stopOrder.get().exchangeOrderId(), onExchange);
+      for (long id : stopIds) {
+        exchange.editStopPrice(t.symbol(), id, onExchange);
+      }
     } catch (ExchangeRejectedException e) {
       log.warn(
           "Trade {}: Delta refused to move the stop to {}: {} ({})",

@@ -477,6 +477,35 @@ class TradeManagerTest {
   }
 
   @Test
+  void breakEvenMovesBothRemainingStopLegs() {
+    ManagedTrade t = save(4);
+    price("97010");
+    when(exchange.placeOrder(any())).thenReturn(filled("tm1-" + t.id(), 2, "97005"));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopLeg(801L), stopLeg(802L)));
+    manager.manageAll();
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(801L), atPrice("96096"));
+    verify(exchange).editStopPrice(eq("BTCUSD"), eq(802L), atPrice("96096"));
+  }
+
+  private static ExchangeOrder stopLeg(long id) {
+    return new ExchangeOrder(
+        id,
+        null,
+        "BTCUSD",
+        OrderSide.SELL,
+        OrderType.MARKET,
+        1,
+        1,
+        null,
+        OrderState.PENDING,
+        OPENED,
+        null,
+        null,
+        true,
+        StopKind.STOP_LOSS);
+  }
+
+  @Test
   void closingByHandSendsAMarketClose() {
     ManagedTrade t = save(4);
     when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 4, "96100"));
