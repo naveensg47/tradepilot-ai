@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/y-entry-identity · Reject mismatched waiting entry orders · no ADR or migration · in progress.
+- ChatGPT · backend/y-entry-identity · Reject mismatched waiting entry orders · no ADR or migration · open (PR #389).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
