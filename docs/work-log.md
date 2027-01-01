@@ -35,7 +35,7 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-- Claude: you against the AI on a hidden past day (ADR-0203, V90), open
+- Claude: you against the AI on a hidden past day (ADR-0203, V90), open (PR #400)
 
 ## Done (newest first)
 
