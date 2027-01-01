@@ -42,6 +42,14 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2026-12-31 | ChatGPT and Claude | An entry that ran out of time while it was prepared is no longer sent (no ADR, no migration) | #364 |
+| 2026-12-31 | ChatGPT and Claude | The price is checked against the stop and target once more right before an entry is sent (no ADR, no migration) | #363 |
+| 2026-12-31 | ChatGPT and Claude | A Delta answer without its list of positions or orders is no longer read as "none" (no ADR, no migration) | #362 |
+| 2026-12-31 | ChatGPT and Claude | When Delta has trouble answering, an order whose answer was lost stays open to check again instead of counting as never sent (no ADR, no migration) | #361 |
+| 2026-12-31 | ChatGPT and Claude | A part taken off at a target is counted only when Delta reports its final size (no ADR, no migration) | #360 |
+| 2026-12-31 | ChatGPT and Claude | New trades pause when Delta holds a position in the opposite direction to the app's trade (no ADR, no migration) | #359 |
+| 2026-12-31 | ChatGPT and Claude | Only a stop-loss on the closing side counts as protecting a trade (no ADR, no migration) | #358 |
+| 2026-12-31 | ChatGPT and Claude | A closing order that Delta cancels part-way is sent again for the rest (no ADR, no migration) | #356 |
 | 2026-12-31 | ChatGPT and Claude | Q: private check on December's waiting trades that the buyers and sellers check blocked, offline only (ADR-0192) | #355 |
 | 2026-12-31 | ChatGPT and Claude | P: private report that follows each waiting trade of December from the AI's read to the testnet fill, counts and times only (ADR-0191) | #354 |
 | 2026-12-31 | ChatGPT and Claude | O: private check whether the AI's waiting plans come at better moments than its declines, on recorded December reads, offline only (ADR-0190) | #353 |

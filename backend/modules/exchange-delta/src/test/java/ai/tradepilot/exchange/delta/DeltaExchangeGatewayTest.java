@@ -285,6 +285,40 @@ class DeltaExchangeGatewayTest {
   }
 
   @Test
+  void missingPositionListDoesNotMeanFlat() {
+    DELTA.stubFor(get("/v2/positions/margined").willReturn(okJson("{\"success\":true}")));
+    assertThatThrownBy(gateway::getPositions).isInstanceOf(ExchangeException.class);
+  }
+
+  @Test
+  void missingOrderListDoesNotMeanNoStops() {
+    DELTA.stubFor(get("/v2/orders").willReturn(okJson("{\"success\":true,\"result\":null}")));
+    assertThatThrownBy(gateway::getOpenOrders).isInstanceOf(ExchangeException.class);
+  }
+
+  @Test
+  void missingAccountHistoryIsNotAnEmptyPage() {
+    DELTA.stubFor(get("/v2/products/BTCUSD").willReturn(okJson(PRODUCT_JSON)));
+    DELTA.stubFor(
+        get(urlPathEqualTo("/v2/orders/history")).willReturn(okJson("{\"success\":true}")));
+    DELTA.stubFor(get(urlPathEqualTo("/v2/fills")).willReturn(okJson("{\"success\":true}")));
+    Instant from = Instant.ofEpochSecond(1_700_000_000L);
+    assertThatThrownBy(() -> gateway.getOrderHistory("BTCUSD", from))
+        .isInstanceOf(ExchangeException.class);
+    assertThatThrownBy(() -> gateway.getFills("BTCUSD", from, from.plusSeconds(60)))
+        .isInstanceOf(ExchangeException.class);
+  }
+
+  @Test
+  void explicitEmptyAccountListsRemainValid() {
+    DELTA.stubFor(
+        get("/v2/positions/margined").willReturn(okJson("{\"success\":true,\"result\":[]}")));
+    DELTA.stubFor(get("/v2/orders").willReturn(okJson("{\"success\":true,\"result\":[]}")));
+    assertThat(gateway.getPositions()).isEmpty();
+    assertThat(gateway.getOpenOrders()).isEmpty();
+  }
+
+  @Test
   void listsActiveOrdersWithASignedCall() {
     DELTA.stubFor(
         get(urlPathEqualTo("/v2/orders"))
@@ -326,6 +360,40 @@ class DeltaExchangeGatewayTest {
     assertThat(positions.getFirst().size()).isEqualTo(-4L);
     assertThat(positions.getFirst().closingSide()).isEqualTo(OrderSide.BUY);
     assertThat(positions.get(1).isOpen()).isFalse();
+  }
+
+  @Test
+  void aFailedLookupIsNotProofThatAnOrderIsMissing() {
+    DELTA.stubFor(
+        get("/v2/orders/client_order_id/tp-42")
+            .willReturn(
+                okJson("{\"success\":false,\"error\":{\"code\":\"service_unavailable\"}}")));
+
+    assertThatThrownBy(() -> gateway.findOrder("tp-42"))
+        .isInstanceOf(ExchangeRejectedException.class);
+  }
+
+  @Test
+  void aLookupWithAnUnreadableAnswerIsInconclusive() {
+    DELTA.stubFor(
+        get("/v2/orders/client_order_id/tp-43")
+            .willReturn(aResponse().withStatus(404).withBody("<html>gateway</html>")));
+
+    assertThatThrownBy(() -> gateway.findOrder("tp-43"))
+        .isInstanceOf(ExchangeRejectedException.class);
+  }
+
+  @Test
+  void anUnfamiliarRefusalCountsAsUnknownSoAMissingStopCanBePutBack() {
+    DELTA.stubFor(
+        get("/v2/orders/client_order_id/tps-7-1")
+            .willReturn(
+                aResponse()
+                    .withStatus(400)
+                    .withBody(
+                        "{\"success\":false,\"error\":{\"code\":\"open_order_not_found\"}}")));
+
+    assertThat(gateway.findOrder("tps-7-1")).isEmpty();
   }
 
   @Test

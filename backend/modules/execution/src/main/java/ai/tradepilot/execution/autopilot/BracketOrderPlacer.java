@@ -511,7 +511,16 @@ public class BracketOrderPlacer {
             exchangeStop,
             exchangeTarget,
             false);
+    // Reconciliation cancels at this same boundary. Do not submit an already expired order.
+    if (!clock.instant().isBefore(trade.entryExpiresAt())) {
+      return reject(trade, "The entry expired before the order could be sent.");
+    }
     trades.update(trade);
+    // The wallet and leverage requests can outlast the setup. Recheck before recording SENT.
+    blocker = lastCheck(trade);
+    if (blocker.isPresent()) {
+      return reject(trade, blocker.get());
+    }
     trades.appendEvent(
         trade.id(),
         TradeEventType.SENT,

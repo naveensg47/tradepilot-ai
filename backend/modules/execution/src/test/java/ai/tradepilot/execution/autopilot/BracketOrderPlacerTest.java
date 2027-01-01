@@ -301,6 +301,24 @@ class BracketOrderPlacerTest {
   }
 
   @Test
+  void priceCrossingTheStopWhileWaitingForTheWalletBlocksPlacement() {
+    placer = placerWith(withoutAlignment());
+    prices.onTicker(new TickerUpdatedEvent(ticker("96000")));
+    when(exchange.getBalance("USD"))
+        .thenAnswer(call -> {
+          prices.onTicker(new TickerUpdatedEvent(ticker("94900")));
+          return new BigDecimal("10000");
+        });
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
+
+    ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    verify(exchange, never()).placeOrder(any());
+    assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
+    assertThat(trade.note()).contains("already passed the stop");
+  }
+
+  @Test
   void skipsWhenThePriceAlreadyPassedTheStop() {
     placer = placerWith(withoutAlignment());
     prices.onTicker(new TickerUpdatedEvent(ticker("94900")));
@@ -619,9 +637,31 @@ class BracketOrderPlacerTest {
         costs);
   }
 
+  @Test
+  void entryThatExpiresDuringWalletReadIsNeverSubmitted() {
+    Clock moving = mock(Clock.class);
+    when(moving.instant()).thenReturn(CANDLE.plusSeconds(7199));
+    placer = placerWith(TradingProperties.defaults(), moving);
+    when(exchange.getBalance("USD"))
+        .thenAnswer(call -> {
+          when(moving.instant()).thenReturn(CANDLE.plusSeconds(7200));
+          return new BigDecimal("10000");
+        });
+    when(exchange.placeOrder(any())).thenReturn(accepted(OrderState.OPEN));
+
+    ManagedTrade trade = placer.place(longSignal(), 41, USER, new BigDecimal("0.5"), FIVE).get();
+
+    verify(exchange, never()).placeOrder(any());
+    assertThat(trade.status()).isEqualTo(TradeStatus.REJECTED);
+    assertThat(trade.note()).contains("expired");
+  }
+
   /** A placer with other settings. */
   private BracketOrderPlacer placerWith(TradingProperties properties) {
-    Clock c = Clock.fixed(NOW, ZoneOffset.UTC);
+    return placerWith(properties, clock);
+  }
+
+  private BracketOrderPlacer placerWith(TradingProperties properties, Clock c) {
     BracketOrderPlacer configured =
         new BracketOrderPlacer(
             exchange,

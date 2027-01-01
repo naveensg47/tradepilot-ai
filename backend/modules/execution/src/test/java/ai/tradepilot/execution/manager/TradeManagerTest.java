@@ -279,6 +279,39 @@ class TradeManagerTest {
   }
 
   @Test
+  void targetReductionTracksTheFinalCumulativeFillAfterAnOpenPartial() {
+    ManagedTrade t = save(4);
+    String cid = "tm1-" + t.id();
+    price("97010");
+    ExchangeOrder working =
+        ExchangeOrder.basic(
+            950,
+            cid,
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            2,
+            1,
+            null,
+            OrderState.OPEN,
+            OPENED);
+    when(exchange.placeOrder(any())).thenReturn(working);
+    when(exchange.findOrder(cid))
+        .thenReturn(Optional.of(working))
+        .thenReturn(Optional.of(filled(cid, 2, "97000")));
+
+    manager.manageAll();
+    manager.manageAll();
+    manager.manageAll();
+
+    TradeManagement m = plans.rows.get(t.id());
+    assertThat(m.openContracts()).isEqualTo(2);
+    assertThat(m.partialContracts()).isEqualTo(2);
+    assertThat(m.hasPending()).isFalse();
+    verify(exchange, times(1)).placeOrder(any());
+  }
+
+  @Test
   void aLostPartialExitAnswerIsLookedUpThenTheStopMoves() {
     ManagedTrade t = save(4);
     price("97010");
@@ -316,6 +349,45 @@ class TradeManagerTest {
     TradeManagement m = plans.rows.get(t.id());
     assertThat(m.stage()).isEqualTo(ManagementStage.INITIAL);
     assertThat(m.exitReason()).isNull();
+  }
+
+  @Test
+  void cancelledCloseAfterLostAnswerRetriesOnlyTheUnfilledRemainder() {
+    ManagedTrade t = save(4);
+    String cid = "tmx-" + t.id();
+    when(exchange.placeOrder(any()))
+        .thenThrow(new IllegalStateException("timeout"))
+        .thenReturn(filled(cid + "-2", 3, "96100"));
+    when(exchange.findOrder(cid))
+        .thenReturn(
+            Optional.of(
+                new ExchangeOrder(
+                    950,
+                    cid,
+                    "BTCUSD",
+                    OrderSide.SELL,
+                    OrderType.MARKET,
+                    4,
+                    3,
+                    null,
+                    OrderState.CANCELLED,
+                    OPENED,
+                    new BigDecimal("96100"),
+                    BigDecimal.ZERO,
+                    true,
+                    null)));
+
+    manager.closeByHand(USER, t.id());
+    manager.manageAll();
+    manager.manageAll();
+
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange, times(2)).placeOrder(sent.capture());
+    OrderRequest retry = sent.getValue();
+    assertThat(retry.size()).isEqualTo(3);
+    assertThat(retry.reduceOnly()).isTrue();
+    assertThat(retry.clientOrderId()).isEqualTo(cid + "-2");
+    assertThat(plans.rows.get(t.id()).openContracts()).isEqualTo(3);
   }
 
   @Test
@@ -443,7 +515,7 @@ class TradeManagerTest {
     trades.update(t);
     plans.seeds.put(
         10L, new PlanSeed(Timeframe.M15, new BigDecimal("95000"), new BigDecimal("200")));
-    when(exchange.getOpenOrders()).thenReturn(List.of(stopOrder()));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopOrder(OrderSide.BUY)));
     price("94990");
 
     manager.manageAll();
@@ -1016,11 +1088,15 @@ class TradeManagerTest {
   }
 
   private static ExchangeOrder stopOrder() {
+    return stopOrder(OrderSide.SELL);
+  }
+
+  private static ExchangeOrder stopOrder(OrderSide side) {
     return new ExchangeOrder(
         STOP_ORDER,
         null,
         "BTCUSD",
-        OrderSide.SELL,
+        side,
         OrderType.MARKET,
         4,
         4,
