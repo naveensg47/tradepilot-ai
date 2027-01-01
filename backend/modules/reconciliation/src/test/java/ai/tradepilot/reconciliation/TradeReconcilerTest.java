@@ -188,7 +188,6 @@ class TradeReconcilerTest {
     assertThat(trades.only().status()).isEqualTo(TradeStatus.EXPIRED);
   }
 
-  /** R05: part of a resting entry filled is recorded once; the trade still waits for the rest. */
   @Test
   void lookupOnlyPartialEntryRecordsExposureOnce() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
@@ -202,6 +201,7 @@ class TradeReconcilerTest {
     assertThat(trades.events(t.id())).filteredOn(e -> e.type() == TradeEventType.FILLED).hasSize(1);
   }
 
+  /** R05: part of a resting entry filled is recorded once; the trade still waits for the rest. */
   @Test
   void aPartlyFilledRestingEntryRecordsItsExposureOnce() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
