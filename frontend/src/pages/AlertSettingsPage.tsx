@@ -1,7 +1,7 @@
 import { formatWhen } from '../lib/format'
 import { WorkspaceTitle } from '../components/Workspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import {
   fetchAlertDelivery,
   fetchAlertSettings,
@@ -14,6 +14,7 @@ import { deliveryLines, deliveryState } from '../lib/deliveryHealth'
 import type { AlertItem, AlertSettings } from '../api/alertsTypes'
 import { ApiError } from '../api/http'
 import { SettingsTabs } from '../components/SettingsTabs'
+import { brokerOf, isAlertOf, type Broker } from '../lib/brokers'
 
 /** Query key of the alert settings. */
 const ALERTS_KEY = ['alerts', 'settings'] as const
@@ -25,9 +26,11 @@ function errorText(error: unknown, fallback: string): string {
 
 /**
  * Settings › Alerts (/settings/alerts, ADR-0050): which Telegram messages reach the phone, whether
- * Telegram is set up, a test message, and how to act from the phone (ADR-0051).
+ * Telegram is set up, a test message, and how to act from the phone (ADR-0051). Each broker account
+ * lists only its own alerts (ADR-0196); the phone commands act on Delta, so only Delta shows them.
  */
 export function AlertSettingsPage() {
+  const broker = brokerOf(useLocation().pathname)
   const settings = useQuery({ queryKey: ALERTS_KEY, queryFn: fetchAlertSettings })
   return (
     <div className="settings-layout">
@@ -40,10 +43,10 @@ export function AlertSettingsPage() {
           {settings.data.canChange === false && <ReadOnlyNote />}
           <TelegramStatus view={settings.data} />
           {settings.data.canChange !== false && <Delivery />}
-          <AlertSwitches view={settings.data} />
+          <AlertSwitches view={settings.data} broker={broker} />
         </>
       )}
-      <PhoneControls />
+      {broker.id === 'delta' && <PhoneControls />}
     </div>
   )
 }
@@ -206,8 +209,8 @@ function Delivery() {
   )
 }
 
-/** One switch per alert kind. */
-function AlertSwitches({ view }: { view: AlertSettings }) {
+/** One switch per alert kind of this broker account. */
+function AlertSwitches({ view, broker }: { view: AlertSettings; broker: Broker }) {
   const queryClient = useQueryClient()
   const change = useMutation({
     mutationFn: (values: Record<string, boolean>) => updateAlertSettings(values),
@@ -218,14 +221,16 @@ function AlertSwitches({ view }: { view: AlertSettings }) {
     <section aria-label="Which alerts" className="space-y-3">
       <h2 className="text-lg font-semibold">Which alerts</h2>
       <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
-        {view.alerts.map((item) => (
-          <AlertRow
-            key={item.key}
-            item={item}
-            busy={change.isPending || !canChange}
-            onChange={(on) => change.mutate({ [item.key]: on })}
-          />
-        ))}
+        {view.alerts
+          .filter((item) => isAlertOf(broker, item.key))
+          .map((item) => (
+            <AlertRow
+              key={item.key}
+              item={item}
+              busy={change.isPending || !canChange}
+              onChange={(on) => change.mutate({ [item.key]: on })}
+            />
+          ))}
       </ul>
       {change.error && (
         <p role="alert" className="text-sm text-rose-300">

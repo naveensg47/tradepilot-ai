@@ -268,12 +268,16 @@ public class TradeReconciler implements ExchangeRecheck {
 
   /** Follows an entry order resting on the book; cancels it once it has waited too long. */
   private void followEntry(ManagedTrade trade, List<ExchangeOrder> openOrders) {
-    Optional<ExchangeOrder> onBook =
+    // Delta's own id decides; an order that only shares the client id comes second.
+    Optional<ExchangeOrder> listed =
         openOrders.stream()
             .filter(o ->
                 trade.clientOrderId().equals(o.clientOrderId())
                     || Objects.equals(trade.exchangeOrderId(), o.exchangeOrderId()))
-            .findFirst();
+            .min(
+                Comparator.comparing(
+                    o -> !Objects.equals(trade.exchangeOrderId(), o.exchangeOrderId())));
+    Optional<ExchangeOrder> onBook = listed.filter(o -> isEntryOf(trade, o));
     boolean resting = onBook.isPresent();
     Instant now = clock.instant();
     boolean expired = false;
@@ -309,7 +313,11 @@ public class TradeReconciler implements ExchangeRecheck {
       }
       expired = true;
     }
-    Optional<ExchangeOrder> order = exchange.findOrder(trade.clientOrderId());
+    Optional<ExchangeOrder> order =
+        listed.isPresent() && !resting ? listed : exchange.findOrder(trade.clientOrderId());
+    if (order.isPresent() && !isEntryOf(trade, order.get())) {
+      order = Optional.of(entryFromHistory(trade));
+    }
     if (order.isEmpty()) {
       if (resting && sized.isEmpty()) {
         throw new IllegalStateException("Cannot verify the resting entry quantity");
@@ -329,17 +337,37 @@ public class TradeReconciler implements ExchangeRecheck {
     if ((found.state() == OrderState.OPEN || found.state() == OrderState.PENDING)
         && found.filledSize() > knownFilled) {
       // The lookup can be newer than the book, including during cancellation.
-      if (!Objects.equals(trade.exchangeOrderId(), found.exchangeOrderId())
-          || (found.symbol() != null && !trade.symbol().equals(found.symbol()))
-          || found.side() != trade.direction().entrySide()
-          || found.reduceOnly()
-          || found.size() != trade.contracts()
-          || found.unfilledSize() <= 0) {
+      if (found.size() != trade.contracts() || found.unfilledSize() <= 0) {
         throw new IllegalStateException("Cannot verify partial entry from Delta lookup");
       }
       notePartialFill(trade, found, now);
     }
     applyEntry(trade, found, expired);
+  }
+
+  /** Whether an order is this trade's entry. A name Delta leaves out is no conflict. */
+  private static boolean isEntryOf(ManagedTrade trade, ExchangeOrder order) {
+    return Objects.equals(trade.exchangeOrderId(), order.exchangeOrderId())
+        && (order.clientOrderId() == null || trade.clientOrderId().equals(order.clientOrderId()))
+        && (order.symbol() == null || trade.symbol().equals(order.symbol()))
+        && order.side() == trade.direction().entrySide()
+        && !order.reduceOnly();
+  }
+
+  /**
+   * Finds the entry by Delta's own order id when the client id leads to another order. Without this
+   * way out, a lasting conflict would keep new trades paused for good.
+   *
+   * @throws IllegalStateException when the finished orders do not show it either
+   */
+  private ExchangeOrder entryFromHistory(ManagedTrade trade) {
+    return distinct(
+            exchange.getOrderHistory(trade.symbol(), trade.createdAt().minus(HISTORY_SLACK)))
+        .stream()
+        .filter(o -> isEntryOf(trade, o))
+        .findFirst()
+        .orElseThrow(() ->
+            new IllegalStateException("Delta returned a conflicting order for the waiting entry"));
   }
 
   private static boolean hasRestingSize(ManagedTrade trade, ExchangeOrder order) {
@@ -380,7 +408,8 @@ public class TradeReconciler implements ExchangeRecheck {
 
   /**
    * Each order once (R06): overlapping history pages can return the same order twice, which would
-   * count its fill and fee twice. Keeps the copy with the most filled, in the original order.
+   * count its fill and fee twice. Prefers a priced fill over a sparse cancellation, then the
+   * largest fill.
    *
    * @param history orders as Delta returned them, newest first
    * @return the same orders without repeats
@@ -388,9 +417,33 @@ public class TradeReconciler implements ExchangeRecheck {
   static List<ExchangeOrder> distinct(List<ExchangeOrder> history) {
     LinkedHashMap<Long, ExchangeOrder> byId = new LinkedHashMap<>();
     for (ExchangeOrder o : history) {
-      byId.merge(o.exchangeOrderId(), o, (a, b) -> b.filledSize() > a.filledSize() ? b : a);
+      byId.merge(o.exchangeOrderId(), o, TradeReconciler::betterSnapshot);
     }
     return List.copyOf(byId.values());
+  }
+
+  /** The copy of one order that says more about its fill. */
+  private static ExchangeOrder betterSnapshot(ExchangeOrder first, ExchangeOrder next) {
+    // An omitted unfilled_size on a cancellation can look like a full fill.
+    if (unpricedCancellation(first) && pricedFill(next)) {
+      return next;
+    }
+    if (unpricedCancellation(next) && pricedFill(first)) {
+      return first;
+    }
+    return next.filledSize() > first.filledSize() ? next : first;
+  }
+
+  /** Whether a cancellation has no fill price, so its filled size cannot be trusted. */
+  private static boolean unpricedCancellation(ExchangeOrder order) {
+    return order.state() == OrderState.CANCELLED && order.averageFillPrice() == null;
+  }
+
+  /** Whether the copy shows contracts filled at a real price. */
+  private static boolean pricedFill(ExchangeOrder order) {
+    return order.filledSize() > 0
+        && order.averageFillPrice() != null
+        && order.averageFillPrice().signum() > 0;
   }
 
   /** Applies what the exchange reports about an entry order. */
@@ -757,6 +810,15 @@ public class TradeReconciler implements ExchangeRecheck {
                   t.symbol().equals(p.symbol()) && t.direction().exitSide() != p.closingSide())) {
         return "Delta shows a %s position in the opposite direction to the app's trade."
             .formatted(p.symbol());
+      }
+      for (ManagedTrade waiting : live) {
+        if (waiting.status() == TradeStatus.WAITING_FOR_ENTRY
+            && waiting.symbol().equals(p.symbol())
+            && Math.abs(p.size()) != waiting.filledContracts()) {
+          // Snapshots can straddle a fill. Pause until they agree without adopting extra exposure.
+          return "Delta shows %d %s contracts, but the waiting entry has %d filled."
+              .formatted(Math.abs(p.size()), p.symbol(), waiting.filledContracts());
+        }
       }
     }
     for (ManagedTrade t : live) {

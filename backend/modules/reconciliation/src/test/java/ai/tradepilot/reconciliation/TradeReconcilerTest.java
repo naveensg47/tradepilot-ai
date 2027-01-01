@@ -103,6 +103,104 @@ class TradeReconcilerTest {
                 clock));
   }
 
+  /** Another order under the entry's client id never opens the trade. */
+  @Test
+  void conflictingLookupCannotOpenWaitingEntry() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    ExchangeOrder other =
+        ExchangeOrder.basic(
+            999,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.BUY,
+            OrderType.LIMIT,
+            50,
+            0,
+            null,
+            OrderState.FILLED,
+            CREATED);
+    when(exchange.findOrder("tp-1"))
+        .thenReturn(Optional.of(other))
+        .thenReturn(Optional.of(entry(OrderState.FILLED, 0)));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopLoss()));
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(status.problem(USER)).isPresent();
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.OPEN);
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  /** When the client id keeps leading to another order, Delta's own id finds the entry. */
+  @Test
+  void aLastingConflictIsSettledFromTheOrderHistory() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    ExchangeOrder other =
+        ExchangeOrder.basic(
+            999,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.BUY,
+            OrderType.LIMIT,
+            50,
+            50,
+            null,
+            OrderState.CANCELLED,
+            CREATED);
+    when(exchange.findOrder("tp-1")).thenReturn(Optional.of(other));
+    when(exchange.getOrderHistory(any(), any())).thenReturn(List.of(other, filledEntry("0.50")));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopLoss()));
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.OPEN);
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  /** The entry itself wins over another order on the book with the same client id. */
+  @Test
+  void theEntryOnTheBookWinsOverAnOrderWithTheSameClientId() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    ExchangeOrder other =
+        ExchangeOrder.basic(
+            999,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            50,
+            50,
+            null,
+            OrderState.PENDING,
+            CREATED);
+    when(exchange.getOpenOrders()).thenReturn(List.of(other, entry(OrderState.OPEN, 50)));
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  /** Another order on the book under the entry's client id adds no fills to the trade. */
+  @Test
+  void conflictingBookOrderCannotInventPartialEntry() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    ExchangeOrder other =
+        ExchangeOrder.basic(
+            999,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.BUY,
+            OrderType.LIMIT,
+            50,
+            30,
+            null,
+            OrderState.OPEN,
+            CREATED);
+    when(exchange.getOpenOrders()).thenReturn(List.of(other));
+    reconciler.reconcile();
+    assertThat(trades.only().filledContracts()).isZero();
+    assertThat(status.problem(USER)).isPresent();
+  }
+
   @Test
   void aFilledEntryOpensTheTrade() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
@@ -420,6 +518,33 @@ class TradeReconcilerTest {
     reconciler.reconcile();
 
     assertThat(trades.only().exitPrice()).isEqualByComparingTo("94990");
+  }
+
+  /** A cancellation without details never hides the copy of the same exit that has its price. */
+  @Test
+  void incompleteDuplicateCannotHideAPricedExit() {
+    save(open());
+    ExchangeOrder sparse =
+        ExchangeOrder.basic(
+            888,
+            null,
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            50,
+            0,
+            null,
+            OrderState.CANCELLED,
+            CREATED.plusSeconds(900));
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(
+            List.of(sparse, exit(StopKind.STOP_LOSS, "94990", "0.60"), filledEntry("0.50")));
+    reconciler.reconcile();
+    ManagedTrade t = trades.only();
+    assertThat(t.exitPrice()).isEqualByComparingTo("94990");
+    assertThat(t.fees()).isEqualByComparingTo("1.10");
+    assertThat(t.exitReason()).isEqualTo(ExitReason.STOP_LOSS);
+    assertThat(t.note()).isNull();
   }
 
   /** R06: an exit returned twice by overlapping pages counts once, with its fee once. */
@@ -768,6 +893,21 @@ class TradeReconcilerTest {
     reconciler.reconcile();
 
     assertThat(status.problem(USER)).isEmpty();
+  }
+
+  @Test
+  void waitingEntryCannotExplainLargerExposure() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 30, null)));
+    when(exchange.getOpenOrders())
+        .thenReturn(List.of(entry(OrderState.OPEN, 30), stopLoss(888, 20)))
+        .thenReturn(List.of(entry(OrderState.OPEN, 20), stopLoss(888, 30)));
+    reconciler.reconcile();
+    assertThat(status.readyForEntry(USER)).isFalse();
+    assertThat(status.problem(USER))
+        .hasValueSatisfying(p -> assertThat(p).contains("BTCUSD", "30", "20"));
+    reconciler.reconcile();
+    assertThat(status.readyForEntry(USER)).isTrue();
   }
 
   @Test

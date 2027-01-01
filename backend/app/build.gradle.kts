@@ -26,6 +26,8 @@ dependencies {
     implementation(project(":modules:backtest"))
     implementation(project(":modules:notification"))
     implementation(project(":modules:journal"))
+    // Nifty 50 and Sensex suggestions on paper (ADR-0195).
+    implementation(project(":modules:indexes"))
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-actuator")

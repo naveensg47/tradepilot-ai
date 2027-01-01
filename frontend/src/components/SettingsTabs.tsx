@@ -1,6 +1,8 @@
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
+import { brokerOf } from '../lib/brokers'
 
-const TABS = [
+/** Settings of the Delta account. */
+const DELTA_TABS = [
   { to: '/settings/discipline', label: 'Discipline', hint: 'Limits & timing' },
   { to: '/settings/signals', label: 'Signals', hint: 'Signal preferences' },
   { to: '/settings/alerts', label: 'Alerts', hint: 'Notifications' },
@@ -10,14 +12,23 @@ const TABS = [
   { to: '/settings/security', label: 'Security', hint: 'Account access' },
 ] as const
 
-/** The sections of Settings, shown at the top of each settings page. */
+/** Settings of the Zerodha account; alerts and sign-in security use the same pages as Delta's. */
+const ZERODHA_TABS = [
+  { to: '/zerodha/settings', label: 'Connection', hint: 'Zerodha account' },
+  { to: '/zerodha/settings/alerts', label: 'Alerts', hint: 'Notifications' },
+  { to: '/zerodha/settings/security', label: 'Security', hint: 'Account access' },
+] as const
+
+/** The sections of the open broker account's Settings, shown at the top of each settings page. */
 export function SettingsTabs() {
+  const tabs = brokerOf(useLocation().pathname).id === 'zerodha' ? ZERODHA_TABS : DELTA_TABS
   return (
     <nav aria-label="Settings sections" className="settings-rail">
-      {TABS.map((tab) => (
+      {tabs.map((tab) => (
         <NavLink
           key={tab.to}
           to={tab.to}
+          end
           className={({ isActive }) =>
             `px-3 py-2 text-sm ${
               isActive
