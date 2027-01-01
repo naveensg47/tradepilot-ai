@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DecisionSummary, DecisionTrade } from '../api/insightsTypes'
-import { listResult, ownTradeLine, paperLine } from './decisionResult'
+import { listResult, notTradedLine, ownTradeLine, paperLine } from './decisionResult'
 
 /** Your closed trade: in at 96010, out at 96420.5. */
 const CLOSED: DecisionTrade = {
@@ -54,5 +54,33 @@ describe('decisionResult', () => {
     const unfilled = { ...CLOSED, status: 'EXPIRED', filledContracts: 0 } as const
     expect(listResult({ ...IDEA, trade: unfilled }, price)?.text).toBe(paper)
     expect(listResult({ ...IDEA, signalStatus: null }, price)).toBeNull()
+  })
+
+  it('says why an idea was not traded', () => {
+    const gold = { ...IDEA, symbol: 'XAUTUSD' }
+    const blocked = (...vetoes: string[]) =>
+      notTradedLine({ ...gold, check: { allowed: false, mode: 'EXCHANGE', vetoes } })
+    expect(blocked('ALREADY_IN_TRADE')).toBe('Not traded: already in a gold trade')
+    expect(blocked('ALREADY_IN_TRADE', 'LOW_SCORE')).toBe(
+      'Not traded: already in a gold trade; the score was below your minimum',
+    )
+    expect(blocked('SOMETHING_NEW')).toBe('Not traded: a safety rule stopped it')
+    const allowed = { allowed: true, vetoes: [] }
+    expect(notTradedLine({ ...gold, check: { ...allowed, mode: 'PAPER' } })).toBe(
+      'Not traded: practice only was on',
+    )
+    expect(notTradedLine({ ...gold, check: { ...allowed, mode: 'EXCHANGE' } })).toMatch(
+      /no order was placed$/,
+    )
+    const unfilled = { ...CLOSED, status: 'EXPIRED', filledContracts: 0 } as const
+    expect(notTradedLine({ ...gold, trade: unfilled })).toBe('Not traded: the order was not filled')
+  })
+
+  it('gives no reason for a traded, waiting, unrecorded or skipped idea', () => {
+    expect(notTradedLine({ ...IDEA, trade: CLOSED })).toBeNull()
+    const waiting = { ...CLOSED, status: 'WAITING_FOR_ENTRY', filledContracts: 0 } as const
+    expect(notTradedLine({ ...IDEA, trade: waiting })).toBeNull()
+    expect(notTradedLine(IDEA)).toBeNull()
+    expect(notTradedLine({ ...IDEA, outcome: 'SKIPPED' })).toBeNull()
   })
 })

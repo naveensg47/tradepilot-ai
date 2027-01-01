@@ -58,6 +58,7 @@ import ai.tradepilot.signal.flow.OrderFlowCheck;
 import ai.tradepilot.signal.levels.LevelCalculator;
 import ai.tradepilot.signal.pipeline.MarketHours;
 import ai.tradepilot.signal.pipeline.MarketHoursSettings;
+import ai.tradepilot.signal.style.TradeTypeSettings;
 import ai.tradepilot.signal.style.TradingStyleService;
 import ai.tradepilot.signal.style.TradingStyleSettings;
 import java.math.BigDecimal;
@@ -133,6 +134,20 @@ class AdoptedStrategyRunnerTest {
         new AdoptedStrategySettings(aiMustAgreeOnTestnet),
         exchange,
         Clock.fixed(Instant.parse("2026-12-07T10:00:05Z"), ZoneOffset.UTC));
+  }
+
+  @Test
+  void aStrategyOfATypeItsMarketDoesNotTakeStaysQuiet() {
+    runner = runner(false);
+    runner.useTradeTypes(
+        new TradeTypeSettings(true, List.of(), Map.of(BTC, List.of(TradingStyle.INTRADAY))));
+    Candle closed =
+        adopt(TradingStyle.SWING, lastSignal(true), StrategyInForce.single(emaCross(null, false)));
+
+    runner.onCandleClosed(new CandleClosedEvent(closed, closed.closeTime()));
+
+    verify(decisions, never()).save(any());
+    assertThat(runner.checks().getFirst().note()).contains("Swing trades are off");
   }
 
   @Test

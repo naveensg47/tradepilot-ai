@@ -374,6 +374,12 @@ tradepilot:
     trade-types:
       enabled: ${TRADEPILOT_TRADE_TYPES:true}
       allowed: [SCALP, INTRADAY, SWING]
+      # Markets with a shorter list (ADR-0193). Bitcoin takes no scalps: over 3 years of prices fees
+      # and slippage took more than a quarter of what each one risked, and scalps lost in every test.
+      # The list also holds for code setups and adopted strategies. Scalps back on:
+      # TRADEPILOT_BTC_TRADE_TYPES=SCALP,INTRADAY,SWING
+      allowed-by-symbol:
+        BTCUSD: ${TRADEPILOT_BTC_TRADE_TYPES:INTRADAY,SWING}
     ai-led:
       enabled: ${TRADEPILOT_AI_LED:true}
       symbols: [XAUTUSD, BTCUSD]

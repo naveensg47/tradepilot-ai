@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0193 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0195 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V86 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
@@ -42,6 +42,9 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | Claude | Running tests on Home: what is being tested, how far it is and when the answer comes, dates only (ADR-0194, no migration) | #365 |
+| 2027-01-01 | Claude | Bitcoin takes no scalps, only intraday and swing trades (ADR-0193, no migration) | #357 |
+| 2027-01-01 | Claude | AI Insights says why an idea was not traded (ADR-0020 amendment 2, no migration) | #352 |
 | 2026-12-31 | ChatGPT and Claude | An entry that ran out of time while it was prepared is no longer sent (no ADR, no migration) | #364 |
 | 2026-12-31 | ChatGPT and Claude | The price is checked against the stop and target once more right before an entry is sent (no ADR, no migration) | #363 |
 | 2026-12-31 | ChatGPT and Claude | A Delta answer without its list of positions or orders is no longer read as "none" (no ADR, no migration) | #362 |
