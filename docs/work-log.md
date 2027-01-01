@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0193 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0194 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V86 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
@@ -36,6 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
+- Claude: Bitcoin takes no scalps, only intraday and swing trades (ADR-0193, no migration), open (PR #357)
 - Claude: AI Insights says why an idea was not traded (ADR-0020 amendment 2, no migration), open (PR #352)
 
 ## Done (newest first)

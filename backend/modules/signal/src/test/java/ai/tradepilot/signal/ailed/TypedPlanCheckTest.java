@@ -24,6 +24,7 @@ import ai.tradepilot.signal.style.TradingStyleSettings;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -78,6 +79,17 @@ class TypedPlanCheckTest {
     assertThat(e)
         .isInstanceOfSatisfying(
             Evaluation.Rejected.class, r -> assertThat(r.detail()).contains("900 points away"));
+  }
+
+  @Test
+  void codesOwnScalpIsNotTradedWhereScalpsAreOff() {
+    Evaluation accepted = check(TradingStyle.SWING);
+    when(types.codePlanClosed("BTCUSD")).thenReturn(Optional.of("Scalp trades are off"));
+
+    assertThat(check.finishCodePlan(accepted, "BTCUSD", NOW, Timeframe.M5, 150))
+        .isInstanceOfSatisfying(
+            Evaluation.Rejected.class,
+            r -> assertThat(r.detail()).contains("Scalp trades are off"));
   }
 
   /** A long with a 900-point stop, TP1 800 points and TP3 1600 points away. */
