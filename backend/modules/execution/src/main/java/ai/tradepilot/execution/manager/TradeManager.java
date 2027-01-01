@@ -358,6 +358,26 @@ public class TradeManager {
     weekendReady.keySet().retainAll(openIds);
   }
 
+  private void cancelWaitingEntry(ManagedTrade t) {
+    ExchangeOrder reply = exchange.cancelOrder(t.symbol(), t.exchangeOrderId());
+    if (reply == null
+        || reply.exchangeOrderId() != t.exchangeOrderId()
+        || !t.symbol().equals(reply.symbol())) {
+      throw new IllegalStateException("Cancellation unconfirmed. Check the entry on Delta.");
+    }
+    if (reply.state() == OrderState.FILLED
+        || reply.filledSize() > 0
+        || reply.averageFillPrice() != null && reply.averageFillPrice().signum() > 0) {
+      throw new IllegalStateException(
+          "The entry filled in part or in full. Check the position on Delta before retrying.");
+    }
+    if (reply.state() != OrderState.CANCELLED
+        || reply.size() <= 0
+        || reply.unfilledSize() != reply.size()) {
+      throw new IllegalStateException("Cancellation unconfirmed. Check the entry on Delta.");
+    }
+  }
+
   /**
    * Closes a trade by hand: an open position at market, a waiting entry by cancelling it. Always
    * allowed, because it lowers risk.
@@ -377,7 +397,7 @@ public class TradeManager {
               .orElseThrow(() -> new NoSuchElementException("No such trade"));
       Instant now = clock.instant();
       if (t.status() == TradeStatus.WAITING_FOR_ENTRY && t.exchangeOrderId() != null) {
-        exchange.cancelOrder(t.symbol(), t.exchangeOrderId());
+        cancelWaitingEntry(t);
         trades.appendEvent(t.id(), TradeEventType.CANCELLED, "Entry order cancelled by hand.", now);
         log.info("Trade {} {}: waiting entry cancelled by hand", t.id(), t.symbol());
         return "The entry order was cancelled.";
@@ -417,7 +437,7 @@ public class TradeManager {
       }
       ManagedTrade t = held.get();
       if (t.status() == TradeStatus.WAITING_FOR_ENTRY && t.exchangeOrderId() != null) {
-        exchange.cancelOrder(t.symbol(), t.exchangeOrderId());
+        cancelWaitingEntry(t);
         trades.appendEvent(
             t.id(),
             TradeEventType.CANCELLED,

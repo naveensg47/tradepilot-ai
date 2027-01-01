@@ -586,8 +586,38 @@ class TradeManagerTest {
     verify(exchange, times(1)).placeOrder(any());
   }
 
+  private static ExchangeOrder cancelledEntry(long remaining) {
+    return new ExchangeOrder(
+        777,
+        null,
+        "BTCUSD",
+        OrderSide.BUY,
+        OrderType.LIMIT,
+        4,
+        remaining,
+        d("96000"),
+        OrderState.CANCELLED,
+        OPENED,
+        null,
+        null,
+        false,
+        null);
+  }
+
+  @Test
+  void manualCancelDoesNotConfirmFlatWhenOneContractFilled() {
+    ManagedTrade t = trades.insert(trade(TradeStatus.WAITING_FOR_ENTRY, 4)).orElseThrow();
+    trades.update(t.withExchangeOrderId(777, OPENED));
+    when(exchange.cancelOrder("BTCUSD", 777)).thenReturn(cancelledEntry(3));
+    assertThatThrownBy(() -> manager.closeByHand(USER, t.id()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("filled");
+    verify(exchange, never()).placeOrder(any());
+  }
+
   @Test
   void closingAWaitingEntryCancelsIt() {
+    when(exchange.cancelOrder("BTCUSD", 777)).thenReturn(cancelledEntry(4));
     ManagedTrade t = trades.insert(trade(TradeStatus.WAITING_FOR_ENTRY, 4)).orElseThrow();
     t = t.withExchangeOrderId(777, OPENED);
     trades.update(t);
@@ -615,6 +645,7 @@ class TradeManagerTest {
 
   @Test
   void theTrialsWaitingEntryIsCancelledToMakeRoom() {
+    when(exchange.cancelOrder("BTCUSD", 777)).thenReturn(cancelledEntry(4));
     plans.seeds.put(9L, trialSeed());
     ManagedTrade t = trades.insert(trade(TradeStatus.WAITING_FOR_ENTRY, 1)).orElseThrow();
     trades.update(t.withExchangeOrderId(777, OPENED));
