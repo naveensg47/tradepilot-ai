@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/t-close-cancel · Recover incomplete cancellations on full closes · no ADR or migration · in progress.
+- ChatGPT · backend/t-close-cancel · Recover incomplete cancellations on full closes · no ADR or migration · open (PR #379).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
