@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/panic-stop-confirmation · Verify stop coverage in emergency status · no ADR or migration · in progress.
+- ChatGPT · backend/panic-stop-confirmation · Verify stop coverage in emergency status · no ADR or migration · open (PR #371).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
