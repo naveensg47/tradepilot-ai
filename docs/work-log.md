@@ -36,7 +36,7 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: Nifty 50 and Sensex suggestions on paper, new module `indexes` (ADR-0195, V86), branch `claude/project-thread-poopyt`
+- Claude: Nifty 50 and Sensex suggestions on paper, new module `indexes` (ADR-0195, V86), open (PR #392)
 
 ## Done (newest first)
 
