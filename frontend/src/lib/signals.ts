@@ -41,6 +41,9 @@ export const STYLES: readonly TradingStyle[] = ['SCALP', 'INTRADAY', 'SWING']
 export function styleHint(style: TradingStyle, row: StyleRow): string {
   switch (style) {
     case 'SCALP':
+      if (row.scalpsOff) {
+        return 'Reads every 5 minutes, but trades are intraday or swing. No scalps here.'
+      }
       return row.scalpTargetPoints != null
         ? `Quick trades, minutes to an hour. Aims for ${points(row.scalpTargetPoints)} points first.`
         : 'Quick trades, minutes to an hour.'

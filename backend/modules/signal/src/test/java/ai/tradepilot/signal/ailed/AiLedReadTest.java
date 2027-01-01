@@ -231,7 +231,22 @@ class AiLedReadTest {
         .contains("SWING on 1h candles (normal range about 14 points): stop between 14 and 42")
         .contains("TP1 at least 6 points")
         .contains("about 3 points per round trip")
-        .doesNotContain("- stop between");
+        .doesNotContain("- stop between")
+        .doesNotContain("no SCALP on this market");
+  }
+
+  @Test
+  void theBriefSaysWhenAMarketTakesNoScalps() {
+    AiLedRead read = new AiLedRead(AiLedSettings.defaults(), () -> spent("0"));
+    var intraday = TradingStyleSettings.defaultSettings().profile(TradingStyle.INTRADAY);
+
+    String brief =
+        read.brief(
+            "BTCUSD",
+            List.of(new TradeTypes.Limits(TradingStyle.INTRADAY, intraday, Timeframe.M15, 250)),
+            null);
+
+    assertThat(brief).contains("no SCALP on this market").contains("INTRADAY on 15m candles");
   }
 
   /** A $5 budget with some spent. */

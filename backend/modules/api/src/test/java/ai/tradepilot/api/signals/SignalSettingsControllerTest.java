@@ -16,6 +16,7 @@ import ai.tradepilot.analysis.judge.claude.DailyAiBudget;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.signal.live.LiveAnalysisService;
 import ai.tradepilot.signal.style.StyleChoice;
+import ai.tradepilot.signal.style.TradeTypeSettings;
 import ai.tradepilot.signal.style.TradingStyleService;
 import ai.tradepilot.signal.style.TradingStyleSettings;
 import ai.tradepilot.signal.targetcheck.TargetCheck;
@@ -25,6 +26,7 @@ import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class SignalSettingsControllerTest {
 
   private static final UUID USER = UUID.fromString("00000000-0000-0000-0000-000000000001");
+  private static final TradeTypeSettings TYPES =
+      new TradeTypeSettings(
+          true, List.of(), Map.of("BTCUSD", List.of(TradingStyle.INTRADAY, TradingStyle.SWING)));
   private static final Principal PRINCIPAL = USER::toString;
   private static final Instant NOW = Instant.parse("2026-12-09T10:00:00Z");
 
@@ -59,7 +64,7 @@ class SignalSettingsControllerTest {
                 new BigDecimal("5"), new BigDecimal("1.20"), 30, new BigDecimal("0.0400")));
     mvc =
         MockMvcBuilders.standaloneSetup(
-                new SignalSettingsController(styles, targetCheck, budget, live))
+                new SignalSettingsController(styles, targetCheck, budget, live, TYPES))
             .build();
   }
 
@@ -75,6 +80,8 @@ class SignalSettingsControllerTest {
         .andExpect(jsonPath("$.instruments[1].timeframe").value("1h"))
         .andExpect(jsonPath("$.instruments[1].targetPoints").doesNotExist())
         .andExpect(jsonPath("$.instruments[1].scalpTargetPoints").value(10))
+        .andExpect(jsonPath("$.instruments[0].scalpsOff").isNotEmpty())
+        .andExpect(jsonPath("$.instruments[1].scalpsOff").isEmpty())
         .andExpect(jsonPath("$.aiDollarsPerDay").value(5));
   }
 
