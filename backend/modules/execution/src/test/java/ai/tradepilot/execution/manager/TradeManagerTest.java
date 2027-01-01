@@ -1033,6 +1033,26 @@ class TradeManagerTest {
   }
 
   @Test
+  void newsDeadlineClosesWithoutMarketQuote() {
+    BigDecimal target = d("98000");
+    plans.seeds.put(
+        9L,
+        new PlanSeed(
+            Timeframe.M1, target, null, null, null, null, target, ExitPlan.NEWS_FIRST_MOVE));
+    ManagedTrade t = save(1);
+    clock.set(OPENED.plus(Duration.ofHours(2)).minusSeconds(1));
+    manager.manageAll();
+    verify(exchange, never()).placeOrder(any());
+    clock.set(OPENED.plus(Duration.ofHours(2)));
+    when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 1, "97900"));
+    manager.manageAll();
+    manager.manageAll();
+    verify(exchange)
+        .placeOrder(argThat(o -> o.reduceOnly() && o.size() == 1 && o.side() == OrderSide.SELL));
+    assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.TIME_STOP);
+  }
+
+  @Test
   void anAdoptedStrategyMovesItsStopToTheExactEntryAtItsTrigger() {
     // Break-even at 1R: entry 96,000, stop 95,000, so the trigger is 97,000.
     plans.seeds.put(
