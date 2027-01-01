@@ -896,6 +896,21 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void waitingEntryCannotExplainLargerExposure() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 30, null)));
+    when(exchange.getOpenOrders())
+        .thenReturn(List.of(entry(OrderState.OPEN, 30), stopLoss(888, 20)))
+        .thenReturn(List.of(entry(OrderState.OPEN, 20), stopLoss(888, 30)));
+    reconciler.reconcile();
+    assertThat(status.readyForEntry(USER)).isFalse();
+    assertThat(status.problem(USER))
+        .hasValueSatisfying(p -> assertThat(p).contains("BTCUSD", "30", "20"));
+    reconciler.reconcile();
+    assertThat(status.readyForEntry(USER)).isTrue();
+  }
+
+  @Test
   void partialEntryNeedsEnoughStopContractsForAllFills() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
     when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 20, null)));

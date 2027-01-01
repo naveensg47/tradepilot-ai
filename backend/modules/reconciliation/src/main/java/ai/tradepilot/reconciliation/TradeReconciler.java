@@ -807,6 +807,15 @@ public class TradeReconciler implements ExchangeRecheck {
         return "Delta shows a %s position in the opposite direction to the app's trade."
             .formatted(p.symbol());
       }
+      for (ManagedTrade waiting : live) {
+        if (waiting.status() == TradeStatus.WAITING_FOR_ENTRY
+            && waiting.symbol().equals(p.symbol())
+            && Math.abs(p.size()) != waiting.filledContracts()) {
+          // Snapshots can straddle a fill. Pause until they agree without adopting extra exposure.
+          return "Delta shows %d %s contracts, but the waiting entry has %d filled."
+              .formatted(Math.abs(p.size()), p.symbol(), waiting.filledContracts());
+        }
+      }
     }
     for (ManagedTrade t : live) {
       if (t.userId().equals(user)
