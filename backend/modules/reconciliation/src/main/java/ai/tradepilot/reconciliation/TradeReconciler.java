@@ -1,6 +1,7 @@
 package ai.tradepilot.reconciliation;
 
 import ai.tradepilot.common.domain.ExchangeOrder;
+import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.StopKind;
 import ai.tradepilot.common.exchange.ExchangeGateway;
@@ -263,7 +264,23 @@ public class TradeReconciler implements ExchangeRecheck {
         return;
       }
       log.info("Trade {}: entry not filled by {}; cancelling", trade.id(), trade.entryExpiresAt());
-      exchange.cancelOrder(trade.symbol(), trade.exchangeOrderId());
+      ExchangeOrder cancelled = exchange.cancelOrder(trade.symbol(), trade.exchangeOrderId());
+      // Fills can arrive during cancellation. A matching terminal reply already establishes
+      // the final size, even if the next client-id lookup would fail.
+      long seen = Math.max(trade.filledContracts(), onBook.get().filledSize());
+      if (cancelled != null
+          && cancelled.exchangeOrderId() == trade.exchangeOrderId()
+          && trade.symbol().equals(cancelled.symbol())
+          && trade.direction().entrySide() == cancelled.side()
+          && !cancelled.reduceOnly()
+          && cancelled.size() == trade.contracts()
+          && cancelled.unfilledSize() >= 0
+          && cancelled.filledSize() >= seen
+          && (cancelled.state() == OrderState.CANCELLED
+              || (cancelled.state() == OrderState.FILLED && cancelled.unfilledSize() == 0))) {
+        applyEntry(trade, cancelled, true);
+        return;
+      }
       expired = true;
     }
     Optional<ExchangeOrder> order = exchange.findOrder(trade.clientOrderId());

@@ -120,6 +120,37 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void confirmedCancellationPreservesFillsWhenTheLookupEndpointIsDown() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    clock.set(CREATED.plus(Duration.ofHours(2)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(entry(OrderState.OPEN, 30)));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 25, null)));
+    when(exchange.cancelOrder("BTCUSD", 777L)).thenReturn(entry(OrderState.CANCELLED, 25));
+    when(exchange.findOrder("tp-1")).thenThrow(new IllegalStateException("offline"));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.OPEN);
+    assertThat(trades.only().filledContracts()).isEqualTo(25);
+    verify(exchange, never()).findOrder(any());
+  }
+
+  @Test
+  void staleCancelReplyCannotEraseAKnownPartialFill() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    clock.set(CREATED.plus(Duration.ofHours(2)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(entry(OrderState.OPEN, 30)));
+    when(exchange.cancelOrder("BTCUSD", 777L)).thenReturn(entry(OrderState.CANCELLED, 50));
+    when(exchange.findOrder("tp-1")).thenReturn(Optional.of(entry(OrderState.CANCELLED, 30)));
+
+    reconciler.reconcile();
+
+    verify(exchange).findOrder("tp-1");
+    assertThat(trades.only().filledContracts()).isEqualTo(20);
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.OPEN);
+  }
+
+  @Test
   void anUnfilledEntryIsCancelledAfterOneCandle() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
     clock.set(CREATED.plus(Duration.ofHours(2)));
