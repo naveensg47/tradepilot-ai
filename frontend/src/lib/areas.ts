@@ -72,6 +72,11 @@ export const AREAS: readonly Area[] = [
     tabs: STRATEGIES_TABS,
   },
   {
+    to: '/indexes',
+    label: 'Nifty & Sensex',
+    icon: 'M7 5h10M7 9h10M7 5h3a4 4 0 0 1 0 8H7l7 7',
+  },
+  {
     to: '/reports',
     label: 'Results',
     icon: 'M6 3h9l4 4v14H6zM14 3v5h5M9 17v-3M12 17v-6M15 17v-4',

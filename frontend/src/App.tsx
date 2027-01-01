@@ -51,6 +51,9 @@ const ReportsPage = lazy(() =>
 const OwnTradesPage = lazy(() =>
   import('./pages/OwnTradesPage').then((m) => ({ default: m.OwnTradesPage })),
 )
+const IndexesPage = lazy(() =>
+  import('./pages/IndexesPage').then((m) => ({ default: m.IndexesPage })),
+)
 const DayReplayPage = lazy(() =>
   import('./pages/DayReplayPage').then((m) => ({ default: m.DayReplayPage })),
 )
@@ -117,6 +120,7 @@ export default function App() {
         <Route path="review/:view?" element={<ReviewPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="my-trades" element={<OwnTradesPage />} />
+        <Route path="indexes" element={<IndexesPage />} />
         <Route path="replay" element={<DayReplayPage />} />
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
         <Route path="settings/signals" element={<SignalSettingsPage />} />
