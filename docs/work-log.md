@@ -26,7 +26,7 @@ your own PR.
 | ADR | 0200 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V88 |
 
-_Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
+_Checked against 68502f27: ADRs through 0197 and migration V86 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -34,8 +34,9 @@ migration fails on existing databases.
 
 ## In progress
 
-One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
+- ChatGPT · docs/release-baseline · Requirements baseline and integrated safety validation · no ADR or migration · validated offline, open (PR #395).
 
+One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 - Claude: scalp, intraday and swing paper trades in weekly Nifty and Sensex options, live candles (ADR-0198, V87), open (PR #396)
 - Claude: full Zerodha screens: Home, Charts, Options, Trades and Results (ADR-0199, no migration), open (PR #397)
 
@@ -43,6 +44,7 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | Claude | Nifty and Sensex trade type tabs, swing suggestions only (ADR-0197, no migration) | #394 |
 | 2027-01-01 | Claude | Swing, intraday and scalp tabs for Nifty and Sensex (ADR-0197, no migration) | #394 |
 | 2027-01-01 | ChatGPT and Claude | New trades wait while an order of an earlier trade is still open on the same market (no ADR, no migration) | #391 |
 | 2027-01-01 | ChatGPT and Claude | New trades wait while Delta holds more or fewer contracts than a waiting entry has filled (no ADR, no migration) | #390 |

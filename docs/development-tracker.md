@@ -1,5 +1,7 @@
 # Development tracker
 
+[Release baseline and acceptance criteria](release-baseline.md) · Current scope and milestone decisions. The tables below preserve historical delivery evidence.
+
 The single place that says where each requirement of the **TradePilot Illustrated Development
 Requirements** (Revision 1.0, 16 Dec 2026) stands. Update it in the same PR that changes a status.
 `docs/work-log.md` stays the place to claim ADR and Flyway numbers.
@@ -32,7 +34,7 @@ Owners: **R-thread** = the Claude thread "Build the development requirements roa
 | IR-08 | MEDIUM | Truthful setup grade | MERGED | R-thread, #115 backend, #116 frontend | none | Backend: risk, execution, api module tests; frontend: 224/224 vitest, tsc, oxlint, prettier | Grading-off stored as NULL (no migration; ADR-0064 amendment 1) | Grading off never shows A+; badge shows the actual risk |
 | IR-09 | LOW | Day-replay decimal contract | MERGED | R-thread | none | backend/replay-decimal-contract #126 | Sprint 00 B00-18; DayTradeJsonTest 2/2, ReportsFlowIT 2/2, backend 863/863 | Schema, types and fixtures agree |
 | IR-11 | MEDIUM | Truthful opening-bell status | IN PROGRESS | V-thread, wording merged in #119 | none | See #119 | Persisting each stage separately (detection, AI request, decision, veto, submit, fill) is a follow-up | Exhausted budget never shows "AI asked" |
-| IR-20 | LOW | Evidence consistency (work log vs migrations) | IN PROGRESS | V-thread updates the #113 rows | none | | V37-V40 burned | Work log matches `db/migration` |
+| IR-20 | LOW | Evidence consistency (work log vs migrations) | VALIDATED (see release baseline) | Release baseline | none | 68 distinct scripts through V86 | V37–40, V47–59 and V68 burned | Work log matches `db/migration` |
 | IR-16 | MEDIUM | Policy parity research/paper/exchange (Sprint 03) | MERGED (#146) | R-thread | R12 | | ADR-0083 matrix (documentation only; no rule changed). Owner choices listed: good day in research, swing trail in backtest/map replay, paper fees | Same data and costs compared |
 
 ## Roadmap packages (spec section 4)
@@ -61,7 +63,7 @@ or enable exchange trading.
 | R15 | Multi-timeframe market radar (1m/3m/5m) | MERGED (#150 backend, #153 radar card; ADR-0086, no migration) | R08 R11 | Scoped from the short description. Information only (no AI, no orders). 1m/5m loaded on demand from the analysis feed (not ingested); forming candles dropped; 3m built only from all three UTC-aligned minutes, skipped buckets listed; each setup once with its sizes; mixed sides flagged; `GET /api/v1/market/radar`. Panel is U03 |
 | R16 | Bounded AI and experiments | MERGED (#151; ADR-0087, no migration) | R15 R14 R11 R03 | Scoped from the short description (F04 F22 U06 unavailable). Existing bounds listed with where each is enforced (invalid answer -> AI_UNAVAILABLE, late -> STALE_DECISION 60 s, budget, prompt version, latency); new test pins that AI answers hold no risk/size field; new `GET /api/v1/reports/ai-baseline` compares AI stances with the code's own setup on the same closes (both scored, agreement, latency, prompt versions). Baseline is a replay, not shadow orders. Screen is U06 |
 | R17 | Replay and learning extensions | MERGED (#152; ADR-0088, V46) | R16 R03 R10 | Scoped from the short description (F15 F16 U09 unavailable). `day-replay?asOf=` hides candles not closed, later endings and hypothetical results; `day-replay/compare` lists hypothetical (to expiry, after costs) vs actual R per plan; learning proposals private, versioned, trigger-guarded, decided by the trader, never applied (IT pins only the API depends on them). Screen is U09 |
-| R18 | Terminal integration (U01-U15) | Last items in one PR (U08 split, U10 and U14 re-check); everything else merged (#238-#244) | R11 R13 R17 R02 | Tracked per screen in the U table |
+| R18 | Terminal integration (U01-U15) | MERGED (#238–244, #253) | R11 R13 R17 R02 | Tracked per screen in the U table |
 | R19 | Commercial expansion | DEFERRED (documented) | R18 | Readiness checklist in docs/validation/commercial-readiness.md: where the app stands on accounts, revocation, compliance and operations, and the order of work if Naveen decides to go ahead. Nothing built |
 
 ## Screen items (spec section 5, U01-U15)
@@ -70,33 +72,23 @@ or enable exchange trading.
 | --- | --- | --- | --- |
 | U01 | App shell | MERGED (#155) | Mode badge from the real trading mode (Practice only / Testnet orders / REAL MONEY / unknown), no hard-coded TESTNET; feed label "Prices live" |
 | U02 | Home | MERGED (#156) | Open result and balance from known values only; gold and BTC points never summed |
-| U03 | Markets / instrument | PR OPEN (#238 backend, #239; #153 radar card merged) | Entry sizes 1m/3m/5m and big-picture 15m/1h/4h/1D; quote strip with ask, bid, spread, mark, quote age, quote source and candle source (`GET /api/v1/market/candle-source`); "last candle still forming"; a size the server refuses is disabled with its reason; candles opening after now dropped. Overlays, indicators, volume, zoom, fullscreen already there |
+| U03 | Markets / instrument | MERGED (#153, #238, #239) | Entry sizes 1m/3m/5m and big-picture 15m/1h/4h/1D; quote strip with ask, bid, spread, mark, quote age, quote source and candle source (`GET /api/v1/market/candle-source`); "last candle still forming"; a size the server refuses is disabled with its reason; candles opening after now dropped. Overlays, indicators, volume, zoom, fullscreen already there |
 | U04 | Positions | MERGED (#157) | "3 of 5 contracts filled"; unknown close vs no fill told apart |
 | U05 | Autopilot | MERGED (#158) | Blocks split into data problem / trading stopped / your limits |
-| U06 | Insights / decision detail | PR OPEN (#240) | Filters: side, candle size, kind of no-trade (technical problem / AI chose not to trade / safety or market rule), exact reason. Technical failures marked "not the AI saying no". Detail: your account's order or "not known" (never guessed), how the read was made (candle, model, prompt version, answer time), paper tracker headed "if followed exactly", notes private. R16 AI vs baseline report stays on Reports (#159). Left: as-of chart already in CallReplay |
-| U07 | Strategies | PR OPEN (#241) | Ordered by the older months only; never-seen months decide pass/fail only (said on the page). Adopt needs a review step (months, never-seen sample with "small sample" under 30, worst dip, costs, checks). Backend still stores results sorted by never-seen months: follow-up if wanted. Equity curves, regime split, robustness already there |
-| U08 | Reports | PR OPEN (last split; #241, #141/#142, #144, #159 merged) | Source line, small-sample warning, fee waterfall (#241). Buys vs sells (always both rows) and by kind of market when the trade was decided (`analysis_run.regime`, "Not recorded" when missing, LEFT JOIN so no trade dropped); each row shows its trade count; counts and money reconcile with the totals (unit test), a split that does not add up says so. ADR-0055 amendment 1, no migration |
+| U06 | Insights / decision detail | MERGED (#240) | Filters: side, candle size, kind of no-trade (technical problem / AI chose not to trade / safety or market rule), exact reason. Technical failures marked "not the AI saying no". Detail: your account's order or "not known" (never guessed), how the read was made (candle, model, prompt version, answer time), paper tracker headed "if followed exactly", notes private. R16 AI vs baseline report stays on Reports (#159). Left: as-of chart already in CallReplay |
+| U07 | Strategies | MERGED (#241) | Ordered by the older months only; never-seen months decide pass/fail only (said on the page). Adopt needs a review step (months, never-seen sample with "small sample" under 30, worst dip, costs, checks). Backend still stores results sorted by never-seen months: follow-up if wanted. Equity curves, regime split, robustness already there |
+| U08 | Reports | MERGED (#141, #142, #144, #159, #241, #253) | Source line, small-sample warning, fee waterfall (#241). Buys vs sells (always both rows) and by kind of market when the trade was decided (`analysis_run.regime`, "Not recorded" when missing, LEFT JOIN so no trade dropped); each row shows its trade count; counts and money reconcile with the totals (unit test), a split that does not add up says so. ADR-0055 amendment 1, no migration |
 | U09 | Day replay | MERGED (#160) | Freeze "only what was known then" (asOf), actual vs if left to run, improvement ideas with Accept / Reject / Withdraw (nothing applied automatically) |
-| U10 | Discipline settings | PR OPEN (re-check done; #129/#130 R04 merged) | Re-checked: value in force, waiting value and when it applies, explicit Save, validation (range, whole numbers), stricter/looser rule matches the backend's `isTightening` (incl. 0 = off). Fixed: the form re-mounted on every server change, so a refetch (another screen, or a waiting change applying at midnight) silently wiped typed values and the save message. Now an untouched form takes the new values; typed edits are kept, checked against the new values, with a "limits changed" note and "Start again from the new values". Rows say what they are stricter/looser than. The server still decides every row from its own state, so a stale page cannot loosen a limit early |
+| U10 | Discipline settings | MERGED (#129, #130, #253) | Re-checked: value in force, waiting value and when it applies, explicit Save, validation (range, whole numbers), stricter/looser rule matches the backend's `isTightening` (incl. 0 = off). Fixed: the form re-mounted on every server change, so a refetch (another screen, or a waiting change applying at midnight) silently wiped typed values and the save message. Now an untouched form takes the new values; typed edits are kept, checked against the new values, with a "limits changed" note and "Start again from the new values". Rows say what they are stricter/looser than. The server still decides every row from its own state, so a stale page cannot loosen a limit early |
 | U11 | Signal settings | MERGED (#162 backend, #163 frontend) | Read-only `GET /api/v1/signals/policy`: AI read cadence per market and the configured standard-setup share (no assumed half) |
-| U12 | Alert / sleep / exchange / security settings | PR OPEN (#242; #147/#148 merged) | Refused key or token ("Problem with the key") told apart from an outage ("not a problem with your key, nothing was changed") and a set-up gap; titles in words, not colour only |
+| U12 | Alert / sleep / exchange / security settings | MERGED (#147, #148, #242) | Refused key or token ("Problem with the key") told apart from an outage ("not a problem with your key, nothing was changed") and a set-up gap; titles in words, not colour only |
 | U13 | Panic | MERGED (#161) | Unknown, never 0, when Delta is unreadable; "Confirmed" only from a clean Delta read after the press |
-| U14 | Login and session | PR OPEN (re-check done) | Re-checked: wrong password vs locked vs server down on sign-in; session generation fences sign-in, resume and refresh; logout/switch remounts with a fresh query cache. Fixed: a 5xx on refresh or `/me` counted as a refusal, so a backend restart signed the trader out and deleted the refresh token. Now only 400/401/403 sign out; an outage keeps the session and shows "Can't reach the server" with Try again. Tests: late answer after sign-out cannot sign in. ADR-0018 amendment 1 |
-| U15 | Cross-surface notifications | PR OPEN (#238 backend, #242; IR-06/07 #118 merged) | Settings › Alerts › Delivery, alert account only: last send, sends since start, last failure by kind (unreachable/refused), charts sent as text only. In memory since server start (ADR-0112). No link to a trade page: the server has no public address |
+| U14 | Login and session | MERGED (#253) | Re-checked: wrong password vs locked vs server down on sign-in; session generation fences sign-in, resume and refresh; logout/switch remounts with a fresh query cache. Fixed: a 5xx on refresh or `/me` counted as a refusal, so a backend restart signed the trader out and deleted the refresh token. Now only 400/401/403 sign out; an outage keeps the session and shows "Can't reach the server" with Try again. Tests: late answer after sign-out cannot sign in. ADR-0018 amendment 1 |
+| U15 | Cross-surface notifications | MERGED (#118, #238, #242) | Settings › Alerts › Delivery, alert account only: last send, sends since start, last failure by kind (unreachable/refused), charts sent as text only. In memory since server start (ADR-0112). No link to a trade page: the server has no public address |
 
-## Next executable action
+## Scope notes
 
-1. Merged 2026-12-17 with Naveen's go-ahead: #115/#116, #118, #120-#133, then R08-R12 (#136-#144).
-   Master after the last merge: backend 997/997 (Docker running), frontend 258/258 (vitest), tsc clean.
-2. R08-R12 cite Phase 6 IDs (H2 A4 M4 F01, M1 A7, H4 F10, D1 F11, A3 A12 F12) whose CSV is not
-   available; on 2026-12-17 Naveen said to carry on, so each was scoped from the requirement
-   document's short description and acceptance line, with the assumptions in its row and ADR.
-3. R13-R17 merged (#147-#153); R19 documented and deferred. R18: U01, U02, U04, U05, U09, U11,
-   U13 merged (#155-#163). 2026-12-21: the rest opened as #238 (backend, ADR-0112) then #239 (U03),
-   #240 (U06), #241 (U07/U08), #242 (U12/U15), #243 (plain language on Evidence, Forward, Shadow).
-   Merge #238 before #239 and #242. Remaining after these: U10 and U14 acceptance re-check, U08
-   per-side/per-regime tables (needs a backend split).
-   2026-12-21: those last three are in one PR (branch claude/project-thread-xfbc9x; ADR-0055 am. 1,
-   ADR-0018 am. 1, no migration). Once it merges, R18 is DONE.
-4. Migrations: V46 merged (#152); next free V47, ADR 0089. Durable Telegram receipts (IR-07) and a widened
-   setup-grade constraint (IR-08) are candidate follow-ups that need one.
+The original Phase 6 CSV for R08–R12 was unavailable. Those packages retain the short-description scope and ADR assumptions authorized on 2026-12-17. Their merge status does not establish every unstated CSV detail.
+
+R18 implementation landed through #253. Milestone 4 still requires UI acceptance. R19 remains deferred.
+For current ADR and migration allocations use [the work log](work-log.md#next-free-numbers).
