@@ -1191,10 +1191,24 @@ public class TradeManager {
     return order.state() == OrderState.FILLED || order.state() == OrderState.CANCELLED;
   }
 
+  private static boolean unclearCloseCancellation(ExchangeOrder o) {
+    return o.state() == OrderState.CANCELLED
+        && (o.size() <= 0
+            || o.unfilledSize() < 0
+            || o.unfilledSize() > o.size()
+            || (o.unfilledSize() == 0
+                && (o.averageFillPrice() == null || o.averageFillPrice().signum() <= 0)));
+  }
+
   /** Looks up a manager order whose answer was lost. */
   private void resolvePending(ManagedTrade t, TradeManagement m) {
     Instant now = clock.instant();
     Optional<ExchangeOrder> order = exchange.findOrder(m.pendingClientId());
+    // A cancellation with no usable quantity must pass the same book and position
+    // checks as a missing close. Otherwise it can look fully filled forever.
+    if (m.pendingKind() == PendingKind.EXIT) {
+      order = order.filter(o -> !unclearCloseCancellation(o));
+    }
     if (order.isEmpty()) {
       if (Duration.between(m.pendingSince(), now).compareTo(settings.pendingGiveUpAfter()) >= 0) {
         // A missing lookup alone cannot release the id for another close. Read the book
@@ -1339,6 +1353,9 @@ public class TradeManager {
 
   /** A terminal cancellation can still have reduced the position. Retry only what remains. */
   private void cancelledClose(ManagedTrade t, TradeManagement m, ExchangeOrder order) {
+    if (unclearCloseCancellation(order)) {
+      return; // Keep the pending id for lookup.
+    }
     long filled = order.filledSize();
     if (filled >= m.openContracts()) {
       return; // Let reconciliation confirm the flat position.
