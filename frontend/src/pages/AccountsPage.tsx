@@ -2,10 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link, useLocation, type Location } from 'react-router'
 import { fetchTradingMode } from '../api/autopilotApi'
-import { fetchIndexes, INDEXES_KEY } from '../api/indexesApi'
 import { useAuth } from '../auth/useAuth'
 import { BrokerMark } from '../components/BrokerMark'
 import { useAutopilotStatus } from '../hooks/useAutopilotStatus'
+import { useIndexTrades } from '../hooks/useIndexes'
 import { BROKERS, type Broker } from '../lib/brokers'
 import { describeMode } from '../lib/tradingMode'
 
@@ -102,15 +102,15 @@ function DeltaState() {
   )
 }
 
-/** That Zerodha is paper only, and how many suggestions are running. */
+/** That Zerodha is paper only, and how many paper trades are running. */
 function ZerodhaState() {
-  const indexes = useQuery({ queryKey: INDEXES_KEY, queryFn: fetchIndexes })
+  const trades = useIndexTrades()
   return (
     <>
       <span className="rounded-full border border-slate-500/50 bg-slate-500/15 px-3 py-0.5 text-xs font-semibold whitespace-nowrap text-slate-200">
         Paper only
       </span>
-      {openTrades(indexes.data?.suggestions.filter((s) => s.state === 'RUNNING').length)}
+      {openTrades(trades.data?.filter((t) => t.state === 'OPEN').length)}
     </>
   )
 }

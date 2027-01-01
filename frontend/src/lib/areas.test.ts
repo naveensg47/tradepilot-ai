@@ -21,8 +21,10 @@ describe('areaOf', () => {
 
   it.each([
     ['/zerodha', 'Home'],
-    ['/zerodha/intraday', 'Home'],
-    ['/zerodha/scalp', 'Home'],
+    ['/zerodha/charts', 'Charts'],
+    ['/zerodha/options', 'Options'],
+    ['/zerodha/trades', 'Trades'],
+    ['/zerodha/trades/scalp', 'Trades'],
     ['/zerodha/results', 'Results'],
     ['/zerodha/settings/alerts', 'Settings'],
   ])('puts %s under %s on Zerodha, where every address starts with its home', (path, label) => {
@@ -34,9 +36,12 @@ describe('areaOf', () => {
   })
 })
 
-describe('DELTA_AREAS', () => {
+describe.each([
+  ['Delta', DELTA_AREAS],
+  ['Zerodha', ZERODHA_AREAS],
+])('the menu of %s', (_, areas) => {
   it('lists every page once, so only one entry is ever lit', () => {
-    const pages = DELTA_AREAS.flatMap((a) => a.tabs?.map((t) => t.to) ?? [a.to])
+    const pages = areas.flatMap((a) => a.tabs?.map((t) => t.to) ?? [a.to])
     expect(new Set(pages).size).toBe(pages.length)
   })
 })

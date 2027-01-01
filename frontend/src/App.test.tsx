@@ -1022,7 +1022,7 @@ describe('App', () => {
       within(screen.getByRole('navigation', { name: 'Main' }))
         .getAllByRole('link')
         .map((link) => link.textContent)
-    expect(names()).toEqual(['Home', 'Results', 'Settings'])
+    expect(names()).toEqual(['Home', 'Charts', 'Options', 'Trades', 'Results', 'Settings'])
     expect(within(menu).getByRole('link', { current: 'page' })).toHaveTextContent('Home')
     expect(screen.getByText('Paper only')).toBeInTheDocument()
     // Delta's stop button and prices stay in the Delta account.
@@ -1039,27 +1039,28 @@ describe('App', () => {
     expect(names()).toContain('Autopilot')
   })
 
-  it('has a tab for each trade type in the Zerodha account and says why the short ones are empty', async () => {
-    renderAt('/zerodha', true)
+  it('has a tab for each trade type in the Zerodha account', async () => {
+    renderAt('/zerodha/trades', true)
     const user = userEvent.setup()
     const tabs = await screen.findByRole('navigation', { name: 'Trade type' })
-    expect(within(tabs).getByRole('link', { current: 'page' })).toHaveTextContent('Swing')
+    expect(within(tabs).getByRole('link', { current: 'page' })).toHaveTextContent('All')
 
-    for (const [tab, title] of [
-      ['Intraday', 'No intraday trades are suggested'],
-      ['Scalp', 'No scalp trades are suggested'],
-    ]) {
+    for (const tab of ['Scalp', 'Intraday', 'Swing']) {
       await user.click(
         within(screen.getByRole('navigation', { name: 'Trade type' })).getByRole('link', {
           name: tab,
         }),
       )
-      expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument()
+      expect(
+        within(screen.getByRole('navigation', { name: 'Trade type' })).getByRole('link', {
+          current: 'page',
+        }),
+      ).toHaveTextContent(tab)
       expect(
         within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
           current: 'page',
         }),
-      ).toHaveTextContent('Home')
+      ).toHaveTextContent('Trades')
     }
   })
 
