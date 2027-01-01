@@ -33,8 +33,6 @@ when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` 
 migration fails on existing databases.
 
 ## In progress
-- ChatGPT · backend/t-partial-cancel · Verify ambiguous partial exit quantities · no ADR or migration · open (PR #378).
-- ChatGPT · backend/t-close-cancel · Recover incomplete cancellations on full closes · no ADR or migration · open (PR #379).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
@@ -42,6 +40,8 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | ChatGPT and Claude | A close that Delta cancelled without saying how much it filled is sent again for what is left (no ADR, no migration) | #379 |
+| 2027-01-01 | ChatGPT and Claude | A part taken off at a target counts only once it is clear how much was sold; if Delta never says, the position size decides (no ADR, no migration) | #378 |
 | 2027-01-01 | ChatGPT and Claude | Cancelling a waiting entry says so only when nothing of it had filled (no ADR, no migration) | #377 |
 | 2027-01-01 | ChatGPT and Claude | Closing a trade by hand again sends a new order with its own id, never the old one (no ADR, no migration) | #376 |
 | 2027-01-01 | ChatGPT and Claude | A part sold at a target is counted even when Delta's answer was lost and only its order history shows it (no ADR, no migration) | #375 |
