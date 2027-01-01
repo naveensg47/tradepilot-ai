@@ -377,6 +377,15 @@ public class TradeReconciler implements ExchangeRecheck {
       }
       case FILLED -> open(trade, order, now, "Entry filled");
       case CANCELLED -> {
+        // An omitted unfilled_size decodes as zero. Without a fill price that is
+        // indistinguishable from a full fill. Keep the entry live for another lookup.
+        if (order.size() != trade.contracts()
+            || order.unfilledSize() < 0
+            || order.unfilledSize() > order.size()
+            || (order.unfilledSize() == 0
+                && (order.averageFillPrice() == null || order.averageFillPrice().signum() <= 0))) {
+          throw new IllegalStateException("Delta entry cancellation has no reliable fill quantity");
+        }
         if (order.filledSize() > 0) {
           open(trade, order, now, "Entry partly filled, rest cancelled");
         } else {

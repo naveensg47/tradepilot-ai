@@ -136,6 +136,32 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void incompleteCancelledLookupCannotInventAFullPosition() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    ExchangeOrder sparse =
+        ExchangeOrder.basic(
+            777,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.BUY,
+            OrderType.LIMIT,
+            50,
+            0,
+            null,
+            OrderState.CANCELLED,
+            CREATED);
+    when(exchange.findOrder("tp-1"))
+        .thenReturn(Optional.of(sparse))
+        .thenReturn(Optional.of(entry(OrderState.CANCELLED, 50)));
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(trades.only().filledContracts()).isZero();
+    assertThat(status.problem(USER)).isPresent();
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.CANCELLED);
+  }
+
+  @Test
   void aCancelReplyWithoutAFillPriceIsNotTakenAsAFill() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
     clock.set(CREATED.plus(Duration.ofHours(2)));
