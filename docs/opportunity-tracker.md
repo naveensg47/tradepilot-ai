@@ -1,5 +1,7 @@
 # Trading intelligence implementation tracker
 
+[Frozen release scope](release-baseline.md) governs remaining acceptance. Historical “Done” labels describe delivery, not validated trading advantage. Registered windows remain unchanged.
+
 ## Q · Order-flow gate and recovery · Done
 
 [Private historical comparison](../tools/decision-study/Q-flow.md) checks recorded vetoes against flat, matched signals and a single delayed price confirmation. ADR 0192 keeps live decision logic and prospective windows unchanged.
