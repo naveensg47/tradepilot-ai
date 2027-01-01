@@ -65,7 +65,7 @@ function Chain({ chain }: { chain: IndexOptionChain }) {
         {chain.at && ` at ${formatWhen(chain.at)}`}
         {chain.expiry && ` · options end ${tradingDay(chain.expiry)}`} · one lot is {chain.lotSize}{' '}
         units
-        {both != null && ` · a move of about ${indexPrice(both)} points is priced in until then`}
+        {both != null && ` · options expect a move of about ${indexPrice(both)} points until then`}
       </p>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section aria-label="Calls and puts" className="surface overflow-x-auto p-4">
@@ -154,7 +154,10 @@ function Chosen({ chain, pick }: { chain: IndexOptionChain; pick: Pick }) {
   const dayLoss = call ? strike?.callDayLoss : strike?.putDayLoss
   const usual = usualDayMove(chain.spot, chain.vix)
   return (
-    <section aria-label="Chosen option" className="surface space-y-3 p-4 text-sm">
+    <section
+      aria-label="Chosen option"
+      className="surface order-first space-y-3 p-4 text-sm lg:order-none"
+    >
       <h2 className="card-title">
         Buying one {indexPrice(pick.strike)} {call ? 'call' : 'put'}
       </h2>

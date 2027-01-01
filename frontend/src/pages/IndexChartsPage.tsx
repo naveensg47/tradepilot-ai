@@ -39,7 +39,7 @@ const LISTED = 12
 /**
  * Charts of the Zerodha account (/zerodha/charts, ADR-0199): candles of Nifty or Sensex with the
  * day's marks and the paper trades drawn in. Choosing a trade below the chart draws its entry, stop
- * and target.
+ * and target and shows its plan.
  */
 export function IndexChartsPage() {
   const now = useNow(5_000)
@@ -127,6 +127,7 @@ export function IndexChartsPage() {
           {all.data && trades.length === 0 && (
             <p className="text-sm text-slate-400">No {indexName(market)} trade yet.</p>
           )}
+          {shown && <Plan trade={shown} />}
           <ul className="divide-y divide-slate-800/80">
             {trades.slice(0, LISTED).map((t) => (
               <TradeRow
@@ -137,7 +138,6 @@ export function IndexChartsPage() {
               />
             ))}
           </ul>
-          {shown && <Plan trade={shown} />}
         </section>
         <section aria-label="Key prices" className="surface p-4">
           <h2 className="card-title mb-2">Key prices</h2>

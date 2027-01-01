@@ -30,7 +30,7 @@ export function BreadthCard() {
           <p className="mb-3 text-sm text-slate-300">
             {up} of {all.length} are up since the previous close.
           </p>
-          <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-1">
             <Moves title="Sectors" moves={data?.sectors ?? []} />
             <Moves title="Large shares" moves={data?.shares ?? []} />
           </div>

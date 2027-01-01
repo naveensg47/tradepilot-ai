@@ -11,7 +11,6 @@ import {
   tradingDay,
 } from '../../lib/indexes'
 import { moneyTone } from '../../lib/money'
-import { SideBadge } from '../SideBadge'
 import { TradeTypeBadge } from '../TradeTypeBadge'
 
 /**
@@ -32,7 +31,7 @@ export function TradeRow({
   const when = t.state === 'CLOSED' ? t.closedAt : t.openedAt
   const head = (
     <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left text-sm">
-      <SideBadge sell={t.side === 'SELL'} />
+      <DirectionBadge up={t.side === 'BUY'} />
       <span className="font-medium">{indexName(t.market)}</span>
       <TradeTypeBadge type={t.type} />
       <span className="text-slate-400">{t.legs.map(legName).join(' + ')}</span>
@@ -74,6 +73,23 @@ export function TradeRow({
         <Plan trade={t} />
       </details>
     </li>
+  )
+}
+
+/**
+ * Whether the trade earns when the index goes up or down. Not "Buy" or "Sell": a trade on a fall can
+ * be a bought put, and both words in one row would contradict each other.
+ */
+function DirectionBadge({ up }: { up: boolean }) {
+  return (
+    <span
+      title={up ? 'Earns when the index rises' : 'Earns when the index falls'}
+      className={`inline-block w-14 shrink-0 rounded-md py-0.5 text-center text-xs font-semibold ${
+        up ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'
+      }`}
+    >
+      {up ? 'Up' : 'Down'}
+    </span>
   )
 }
 
