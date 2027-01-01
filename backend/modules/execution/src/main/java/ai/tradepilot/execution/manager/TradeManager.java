@@ -359,6 +359,50 @@ public class TradeManager {
   }
 
   /**
+   * Cancels a waiting entry and makes sure nothing of it filled just before. Delta's answer is
+   * looked up once when it does not say so clearly.
+   *
+   * @throws IllegalStateException when a part had filled, or nobody can tell
+   */
+  private void cancelWaitingEntry(ManagedTrade t) {
+    ExchangeOrder order = exchange.cancelOrder(t.symbol(), t.exchangeOrderId());
+    if (!tellsFinalSize(t, order)) {
+      order = exchange.findOrder(t.clientOrderId()).orElse(null);
+    }
+    if (!tellsFinalSize(t, order)) {
+      throw new IllegalStateException(
+          "Delta did not confirm that the entry was cancelled. Look at the trade again in half a"
+              + " minute.");
+    }
+    if (order.filledSize() > 0) {
+      log.info(
+          "Trade {} {}: {} of {} contracts filled before the cancel",
+          t.id(),
+          t.symbol(),
+          order.filledSize(),
+          order.size());
+      throw new IllegalStateException(
+          "The entry had already filled, in part or in full. It shows as an open trade within half"
+              + " a minute; close it then.");
+    }
+  }
+
+  /**
+   * Whether an order is over and says how much of it filled. An unfilled size that Delta leaves out
+   * reads as zero, so a full fill only counts with its price.
+   */
+  private static boolean tellsFinalSize(ManagedTrade t, ExchangeOrder o) {
+    return o != null
+        && o.exchangeOrderId() == t.exchangeOrderId()
+        && (o.symbol() == null || t.symbol().equals(o.symbol()))
+        && terminal(o)
+        && o.size() > 0
+        && o.unfilledSize() >= 0
+        && o.unfilledSize() <= o.size()
+        && (o.unfilledSize() > 0 || o.averageFillPrice() != null);
+  }
+
+  /**
    * Closes a trade by hand: an open position at market, a waiting entry by cancelling it. Always
    * allowed, because it lowers risk.
    *
@@ -377,7 +421,7 @@ public class TradeManager {
               .orElseThrow(() -> new NoSuchElementException("No such trade"));
       Instant now = clock.instant();
       if (t.status() == TradeStatus.WAITING_FOR_ENTRY && t.exchangeOrderId() != null) {
-        exchange.cancelOrder(t.symbol(), t.exchangeOrderId());
+        cancelWaitingEntry(t);
         trades.appendEvent(t.id(), TradeEventType.CANCELLED, "Entry order cancelled by hand.", now);
         log.info("Trade {} {}: waiting entry cancelled by hand", t.id(), t.symbol());
         return "The entry order was cancelled.";
@@ -419,7 +463,7 @@ public class TradeManager {
       }
       ManagedTrade t = held.get();
       if (t.status() == TradeStatus.WAITING_FOR_ENTRY && t.exchangeOrderId() != null) {
-        exchange.cancelOrder(t.symbol(), t.exchangeOrderId());
+        cancelWaitingEntry(t);
         trades.appendEvent(
             t.id(),
             TradeEventType.CANCELLED,
