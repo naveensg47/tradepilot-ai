@@ -23,8 +23,8 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0195 (0151, 0156 and 0158 were not used; they stay unused) |
-| Flyway migration | V86 |
+| ADR | 0197 (0151, 0156 and 0158 were not used; they stay unused) |
+| Flyway migration | V87 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
 the number, never add a second row._
@@ -35,8 +35,9 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-- ChatGPT · backend/y-priced-history · Preserve priced exit evidence across overlapping history rows · no ADR or migration · open (PR #388).
-- ChatGPT · backend/y-entry-identity · Reject mismatched waiting entry orders · no ADR or migration · open (PR #389).
+
+- Claude: Nifty 50 and Sensex suggestions on paper, new module `indexes` (ADR-0195, V86), open (PR #392)
+- Claude: a separate workspace for each broker, chosen after sign-in (ADR-0196, no migration, builds on #392), open (PR #393)
 
 ## Done (newest first)
 

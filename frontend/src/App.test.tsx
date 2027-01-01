@@ -913,7 +913,7 @@ describe('App', () => {
     vi.unstubAllGlobals()
   })
 
-  it('has seven menu entries, and keeps the entry of an area lit on every page inside it', async () => {
+  it('has seven menu entries on Delta, and keeps the entry of an area lit on every page inside it', async () => {
     renderAt('/review/journal', true)
     const menu = await screen.findByRole('navigation', { name: 'Main' })
     const names = within(menu)
@@ -972,13 +972,15 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('Evaluation month'), { target: { value: '2026-07' } })
     expect(screen.getByText(/2026-05 and 2026-06/)).toBeVisible()
   })
-  it('sends a signed-out user to sign in, then back to the page they asked for', async () => {
+  it('sends a signed-out user to sign in, then to the account choice and back to their page', async () => {
     renderAt('/insights', false)
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Email'), 'naveen@example.com')
     await user.type(screen.getByLabelText('Password'), 'correct horse battery')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
 
+    expect(await screen.findByRole('heading', { name: 'Which account?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Go back to the page you were on' }))
     expect(await screen.findByRole('heading', { name: 'AI Insights' })).toBeInTheDocument()
     expect(await screen.findByText('Buy')).toBeInTheDocument()
     expect(await screen.findByRole('status', { name: 'Market closed' })).toHaveTextContent(
@@ -998,6 +1000,50 @@ describe('App', () => {
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Account' }))
     expect(screen.getByText('naveen@example.com')).toBeInTheDocument()
+  })
+
+  it('opens the panic page straight after sign-in, without the account choice', async () => {
+    renderAt('/panic', false)
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Email'), 'naveen@example.com')
+    await user.type(screen.getByLabelText('Password'), 'correct horse battery')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(screen.queryByLabelText('Email')).not.toBeInTheDocument())
+    expect(screen.queryByText('Which account?')).not.toBeInTheDocument()
+  })
+
+  it('opens a separate workspace for Zerodha and switches back to Delta', async () => {
+    renderAt('/accounts', true)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('link', { name: /^Zerodha/ }))
+
+    const menu = await screen.findByRole('navigation', { name: 'Main' })
+    const names = () =>
+      within(screen.getByRole('navigation', { name: 'Main' }))
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    expect(names()).toEqual(['Home', 'Results', 'Settings'])
+    expect(within(menu).getByRole('link', { current: 'page' })).toHaveTextContent('Home')
+    expect(screen.getByText('Paper only')).toBeInTheDocument()
+    // Delta's stop button and prices stay in the Delta account.
+    expect(screen.queryByRole('button', { name: /stop everything/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/67,000/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Broker account: Zerodha/ }))
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Broker accounts' })).getByRole('link', {
+        name: /Delta Exchange/,
+      }),
+    )
+    expect(await screen.findByRole('button', { name: /stop everything/i })).toBeInTheDocument()
+    expect(names()).toContain('Autopilot')
+  })
+
+  it('opens the old Nifty and Sensex address in the Zerodha account', async () => {
+    renderAt('/indexes', true)
+    expect(
+      await screen.findByRole('button', { name: /^Broker account: Zerodha/ }),
+    ).toBeInTheDocument()
   })
 
   it('says why a sign-in failed', async () => {

@@ -22,7 +22,7 @@ function renderPage(auth: Partial<AuthState>) {
       <MemoryRouter initialEntries={['/login']}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/markets" element={<p>Markets page</p>} />
+          <Route path="/accounts" element={<p>Account choice</p>} />
         </Routes>
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -53,7 +53,7 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(auth.completeSignIn).toHaveBeenCalledWith('ch-1', '123456')
-    expect(await screen.findByText('Markets page')).toBeTruthy()
+    expect(await screen.findByText('Account choice')).toBeTruthy()
   })
 
   it('goes back to the password when the code step timed out', async () => {

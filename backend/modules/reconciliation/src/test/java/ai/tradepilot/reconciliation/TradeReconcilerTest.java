@@ -471,6 +471,33 @@ class TradeReconcilerTest {
     assertThat(trades.only().exitPrice()).isEqualByComparingTo("94990");
   }
 
+  /** A cancellation without details never hides the copy of the same exit that has its price. */
+  @Test
+  void incompleteDuplicateCannotHideAPricedExit() {
+    save(open());
+    ExchangeOrder sparse =
+        ExchangeOrder.basic(
+            888,
+            null,
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            50,
+            0,
+            null,
+            OrderState.CANCELLED,
+            CREATED.plusSeconds(900));
+    when(exchange.getOrderHistory(any(), any()))
+        .thenReturn(
+            List.of(sparse, exit(StopKind.STOP_LOSS, "94990", "0.60"), filledEntry("0.50")));
+    reconciler.reconcile();
+    ManagedTrade t = trades.only();
+    assertThat(t.exitPrice()).isEqualByComparingTo("94990");
+    assertThat(t.fees()).isEqualByComparingTo("1.10");
+    assertThat(t.exitReason()).isEqualTo(ExitReason.STOP_LOSS);
+    assertThat(t.note()).isNull();
+  }
+
   /** R06: an exit returned twice by overlapping pages counts once, with its fee once. */
   @Test
   void anExitSeenTwiceCountsOnce() {
