@@ -43,6 +43,10 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | ChatGPT and Claude | New trades wait while an order of an earlier trade is still open on the same market (no ADR, no migration) | #391 |
+| 2027-01-01 | ChatGPT and Claude | New trades wait while Delta holds more or fewer contracts than a waiting entry has filled (no ADR, no migration) | #390 |
+| 2027-01-01 | ChatGPT and Claude | A waiting entry is followed by Delta's own order id, so another order with the same client id cannot open it (no ADR, no migration) | #389 |
+| 2027-01-01 | ChatGPT and Claude | An exit keeps its real price when Delta's history also shows the same order without details (no ADR, no migration) | #388 |
 | 2027-01-01 | ChatGPT and Claude | A waiting entry that Delta lists without its unfilled size is looked up, not counted as filled (no ADR, no migration) | #387 |
 | 2027-01-01 | ChatGPT and Claude | A put-back stop also stays when a returning stop turns out smaller after its price was moved (no ADR, no migration) | #386 |
 | 2027-01-01 | ChatGPT and Claude | A cancelled entry without a clear filled size is looked up again; if it stays unclear, the position size decides (no ADR, no migration) | #385 |
