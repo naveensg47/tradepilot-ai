@@ -3,6 +3,7 @@ package ai.tradepilot.indexes;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ai.tradepilot.common.domain.HardDay;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -10,6 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.DoubleUnaryOperator;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,8 @@ class IndexPastDaysTest {
   private static final LocalDate TUESDAY = MONDAY.plusDays(1);
   private static final LocalDate WEDNESDAY = MONDAY.plusDays(2);
   private static final DoubleUnaryOperator RISING = m -> 25_000 + m;
+
+  private static final LocalDate CRASH = LocalDate.of(2020, 3, 23);
 
   private final List<Candle> minutes = new ArrayList<>();
   private final List<Candle> days = new ArrayList<>();
@@ -130,6 +134,27 @@ class IndexPastDaysTest {
   }
 
   @Test
+  void theHardestDayOfAllIsReplayedFromTheArchiveWithItsHolidaysAndHalt() {
+    IndexPastDays past = past(RISING, m -> 25_375);
+    assertThat(past.hardest("NIFTY50"))
+        .isSortedAccordingTo(Comparator.comparingDouble(HardDay::rangePct).reversed())
+        .hasSizeGreaterThan(new HardDayArchive().days("NIFTY50").size());
+    assertThat(past.hardest("NIFTY50"))
+        .anySatisfy(d -> {
+          assertThat(d.day()).isEqualTo(CRASH);
+          assertThat(d.movePct()).isCloseTo(-13, org.assertj.core.data.Offset.offset(0.5));
+        });
+    assertThat(new HardDayArchive().days("SENSEX")).isEmpty();
+
+    PastTape tape = past.load("NIFTY50", CRASH);
+    assertThat(tape.vix().getLast().close()).isEqualTo(67.1);
+    assertThat(tape.today()).noneMatch(c -> c.start().equals(at(CRASH, LocalTime.of(10, 20))));
+    List<PaperTrade> trades = past.rules(tape);
+    assertThat(trades).isNotEmpty();
+    assertThat(trades).noneMatch(t -> halted(t.openedAt()));
+  }
+
+  @Test
   void offersOnlyDaysThatAreOver() {
     IndexPastDays past = past(RISING, m -> 25_375);
     assertThat(past.days()).startsWith(TUESDAY, MONDAY, Fixtures.FRIDAY).doesNotContain(WEDNESDAY);
@@ -186,6 +211,12 @@ class IndexPastDaysTest {
     IndexCandles feed =
         new IndexCandles() {
           @Override
+          public List<Candle> longest(String symbol, CandleInterval interval) {
+            Instant start = CRASH.atStartOfDay(TradingDays.INDIA).toInstant();
+            return List.of(new Candle(start, 67.1, 72, 67.1, 72));
+          }
+
+          @Override
           public List<Candle> candles(String symbol, CandleInterval interval) {
             return daily;
           }
@@ -203,7 +234,8 @@ class IndexPastDaysTest {
         Fixtures.settings(),
         PaperFixtures.options(),
         Clock.fixed(at(WEDNESDAY, LocalTime.of(8, 0)), ZoneOffset.UTC),
-        adopted);
+        adopted,
+        new HardDayArchive());
   }
 
   /** Adds a day; the price depends on the minute since 9:15. */
@@ -223,5 +255,11 @@ class IndexPastDaysTest {
 
   private static Instant at(LocalDate day, LocalTime time) {
     return day.atTime(time).atZone(TradingDays.INDIA).toInstant();
+  }
+
+  /** Whether trading was halted: from the third minute after the last price to the next price. */
+  private static boolean halted(Instant at) {
+    return at.isAfter(at(CRASH, LocalTime.of(10, 2)))
+        && at.isBefore(at(CRASH, LocalTime.of(10, 42)));
   }
 }
