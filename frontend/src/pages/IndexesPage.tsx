@@ -1,15 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchIndexes, INDEXES_KEY } from '../api/indexesApi'
 import type { Indexes, IndexMarket, IndexSuggestion } from '../api/indexesTypes'
+import { PageTabs } from '../components/PageTabs'
 import { SideBadge } from '../components/SideBadge'
 import { WorkspaceTitle } from '../components/Workspace'
+import { ZERODHA_TRADE_TABS } from '../lib/areas'
 import { formatWhen } from '../lib/format'
 import { indexPrice, openPoints, rupees, signedIndexPoints, tradingDay } from '../lib/indexes'
 import { moneyTone } from '../lib/money'
 
 /**
  * Home of the Zerodha account (/zerodha, ADR-0196). Nifty and Sensex (ADR-0195): suggested trades with entry, stop-loss and target, followed
- * on paper. There is no order button on purpose: nothing here reaches a broker.
+ * on paper. These are the swing trades; the shorter types have their own tabs (ADR-0197). There is no order button on purpose: nothing here reaches a broker.
  */
 export function IndexesPage() {
   const indexes = useQuery({
@@ -20,6 +22,7 @@ export function IndexesPage() {
   return (
     <div className="max-w-5xl space-y-5">
       <WorkspaceTitle area="Zerodha" title="Nifty & Sensex" />
+      <PageTabs label="Trade type" tabs={ZERODHA_TRADE_TABS} />
       <p className="text-sm text-slate-400">
         Followed on paper. No order is placed and no money is used.
       </p>
@@ -85,6 +88,16 @@ function Content({ indexes }: { indexes: Indexes }) {
             month&rsquo;s futures. Futures trade a little above or below the index, so use the
             distances in points, not the prices. Futures can lose more than the money set aside for
             them, and the price can open beyond the stop.
+          </p>
+        </details>
+        <details>
+          <summary className="cursor-pointer text-slate-200">Why not weekly options?</summary>
+          <p className="mt-2">
+            Buying an option on the same days and keeping it until it expired did no better. On real
+            Nifty prices from 2017 to 2020 it won 32 in 100 trades and lost about 5% of the
+            option&rsquo;s price per trade. That was only 73 trades, so it is not certain. The most
+            you can lose is the price paid, but that whole price is often lost, because the option
+            loses value every day.
           </p>
         </details>
       </section>
