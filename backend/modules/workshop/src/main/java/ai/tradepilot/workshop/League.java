@@ -1,6 +1,7 @@
 package ai.tradepilot.workshop;
 
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.common.strategy.LuckTest;
 import java.time.Clock;
 import java.time.Instant;
@@ -110,7 +111,8 @@ public class League implements DisposableBean {
   /** Plays every member up to now, in the background so it never holds up a trading job. */
   @Scheduled(
       initialDelayString = "${tradepilot.workshop.league-first:PT3M}",
-      fixedDelayString = "${tradepilot.workshop.league-every:PT30M}")
+      fixedDelayString = "${tradepilot.workshop.league-every:PT30M}",
+      scheduler = SlowJobs.SCHEDULER)
   public void refresh() {
     if (settings.enabled() && running.compareAndSet(false, true)) {
       executor.execute(() -> {
