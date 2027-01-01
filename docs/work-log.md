@@ -34,9 +34,9 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/x-stop-size · Recheck explicit stop quantities after edits · no ADR or migration · open (PR #386).
-
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
+- ChatGPT · backend/x-stop-size · Recheck explicit stop quantities after edits · no ADR or migration · open (PR #386).
+- ChatGPT · backend/x-entry-size · Prevent missing book quantities becoming phantom fills · no ADR or migration · open (PR #387).
 
 ## Done (newest first)
 
