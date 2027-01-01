@@ -89,8 +89,11 @@ export function leagueNews(league: StrategyLeague): string {
   if (proven.length) {
     return `${count} Proven so far: ${proven.map((r) => r.card.name).join(', ')}.`
   }
-  return ahead
-    ? `${count} ${ahead} ${ahead === 1 ? 'is' : 'are'} in profit after enough trades, but none has beaten luck yet.`
+  if (ahead) {
+    return `${count} ${ahead} ${ahead === 1 ? 'is' : 'are'} in profit after enough trades, but none has beaten luck yet.`
+  }
+  return league.rows.some((r) => r.level === 'BEHIND')
+    ? `${count} None is in profit after enough trades.`
     : `${count} None has enough trades yet to say anything.`
 }
 
