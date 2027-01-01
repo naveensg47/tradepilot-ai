@@ -3,8 +3,21 @@ import { WorkspaceTitle } from '../components/Workspace'
 
 /** What the Zerodha account can do today, in the order a trader would ask. */
 const PARTS = [
-  { name: 'Suggested trades on paper', state: 'Working', note: 'From free daily prices.' },
-  { name: 'Live prices', state: 'Not yet', note: 'Needs the Kite plan, ₹500 a month.' },
+  {
+    name: 'Index prices and charts',
+    state: 'Working',
+    note: 'Free prices, about a minute apart. They can be late; each page shows how old they are.',
+  },
+  {
+    name: 'Paper trades',
+    state: 'Working',
+    note: 'Option prices in them are worked out, not real quotes.',
+  },
+  {
+    name: 'Real option prices, second by second',
+    state: 'Not yet',
+    note: 'Needs the Kite plan, ₹500 a month.',
+  },
   {
     name: 'Balance and positions',
     state: 'Not yet',

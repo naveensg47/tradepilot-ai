@@ -803,6 +803,31 @@ tradepilot:
     premium-pct-per-year: 5
     # Weekday holidays in 2027, NSE circular FAOP78112. Add the next year's list every December.
     holidays: [2027-01-26, 2027-03-10, 2027-03-22, 2027-03-26, 2027-04-14, 2027-04-15, 2027-04-19, 2027-05-17, 2027-06-16, 2027-10-29]
+  # Sector indexes and large shares shown beside Nifty and Sensex (ADR-0199). To look at only.
+  index-breadth:
+    url-template: https://query1.finance.yahoo.com/v8/finance/spark?symbols={symbols}&range=1d&interval=5m
+    max-age: 60s
+    sectors:
+      - { name: Banks, feed-symbol: "^NSEBANK" }
+      - { name: IT, feed-symbol: "^CNXIT" }
+      - { name: Cars, feed-symbol: "^CNXAUTO" }
+      - { name: Medicines, feed-symbol: "^CNXPHARMA" }
+      - { name: Daily goods, feed-symbol: "^CNXFMCG" }
+      - { name: Metals, feed-symbol: "^CNXMETAL" }
+      - { name: Energy, feed-symbol: "^CNXENERGY" }
+      - { name: Property, feed-symbol: "^CNXREALTY" }
+    # Large shares that are in both indexes. Check the list when the exchanges change their members.
+    shares:
+      - { name: HDFC Bank, feed-symbol: HDFCBANK.NS }
+      - { name: ICICI Bank, feed-symbol: ICICIBANK.NS }
+      - { name: Reliance, feed-symbol: RELIANCE.NS }
+      - { name: Infosys, feed-symbol: INFY.NS }
+      - { name: Bharti Airtel, feed-symbol: BHARTIARTL.NS }
+      - { name: Larsen & Toubro, feed-symbol: LT.NS }
+      - { name: ITC, feed-symbol: ITC.NS }
+      - { name: TCS, feed-symbol: TCS.NS }
+      - { name: Axis Bank, feed-symbol: AXISBANK.NS }
+      - { name: State Bank, feed-symbol: SBIN.NS }
   # Nifty and Sensex live candles and paper trades in weekly options (ADR-0198). No order is placed.
   index-options:
     enabled: ${TRADEPILOT_INDEX_OPTIONS_ENABLED:true}

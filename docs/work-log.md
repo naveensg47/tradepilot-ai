@@ -37,7 +37,7 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
 - Claude: scalp, intraday and swing paper trades in weekly Nifty and Sensex options, live candles (ADR-0198, V87), open (PR #396)
-- Claude: full Zerodha screens (ADR-0199, no migration), in progress
+- Claude: full Zerodha screens: Home, Charts, Options, Trades and Results (ADR-0199, no migration), open (PR #397)
 
 ## Done (newest first)
 
