@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/y-priced-history · Preserve priced exit evidence across overlapping history rows · no ADR or migration · in progress.
+- ChatGPT · backend/y-priced-history · Preserve priced exit evidence across overlapping history rows · no ADR or migration · open (PR #388).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
