@@ -414,6 +414,21 @@ class StopRestorerTest {
   }
 
   @Test
+  void smallerEditedStopCannotDisplaceFullProtection() {
+    open(Direction.LONG);
+    pass();
+    pass();
+    put(stop(888, null, OrderSide.SELL, 4));
+    doAnswer(i -> put(stop(888, null, OrderSide.SELL, 1)))
+        .when(exchange)
+        .editStopPrice(any(), eq(888L), any());
+    List<ExchangeOrder> snapshot = pass();
+    assertThat(openOrders()).anyMatch(o -> o.size() == 4);
+    assertThat(snapshot).anyMatch(o -> o.exchangeOrderId() == 888 && o.size() == 1);
+    verify(exchange, never()).cancelOrder(any(), anyLong());
+  }
+
+  @Test
   void whenTheFirstStopShowsUpAgainOnlyItStays() {
     open(Direction.LONG);
     pass();
