@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/u-history-recovery · Settle history-only partial cancellations by confirmed position · no ADR or migration · in progress.
+- ChatGPT · backend/u-history-recovery · Settle history-only partial cancellations by confirmed position · no ADR or migration · open (PR #380).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
