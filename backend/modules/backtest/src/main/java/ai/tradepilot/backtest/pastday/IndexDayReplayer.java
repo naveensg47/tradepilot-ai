@@ -5,6 +5,7 @@ import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.pasttest.PastQuestion;
 import ai.tradepilot.analysis.pasttest.PastReadJudge;
 import ai.tradepilot.common.domain.Direction;
+import ai.tradepilot.common.domain.HardDay;
 import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.indexes.DayPlan;
 import ai.tradepilot.indexes.IndexPastDays;
@@ -42,6 +43,10 @@ class IndexDayReplayer implements DayReplayer {
       "The strategies were chosen with prices that include this day, so their result here can look"
           + " better than it will be.";
 
+  private static final String OLD =
+      "An old day is traded by the built-in rules with today's lot size and expiry weekday. India VIX"
+          + " stays at its morning value, so options would have moved more than shown here.";
+
   private final IndexPastDays days;
   private final PastReadJudge judge;
 
@@ -61,6 +66,18 @@ class IndexDayReplayer implements DayReplayer {
     return days.markets().stream()
         .map(m -> new DayMarket(m.key(), m.name(), "ZERODHA", known))
         .toList();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<HardDay> hardest(String market) {
+    return days.hardest(market);
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public HardDays.Stakes stakes(UUID userId) {
+    return null;
   }
 
   /** {@inheritDoc} */
@@ -85,6 +102,9 @@ class IndexDayReplayer implements DayReplayer {
             .map(t -> trade(t, t.by() == null ? t.type().strategy() : t.by().name()))
             .toList();
     List<String> notes = new ArrayList<>(List.of(ESTIMATED));
+    if (days.archived(market, day)) {
+      notes.add(OLD);
+    }
     if (day.isBefore(RULES_CHOSEN)) {
       notes.add(HINDSIGHT);
     } else if (played.stream().anyMatch(t -> t.by() != null)) {

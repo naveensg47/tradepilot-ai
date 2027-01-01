@@ -1,6 +1,7 @@
 package ai.tradepilot.backtest.pastday;
 
 import ai.tradepilot.analysis.pasttest.PastQuestion;
+import ai.tradepilot.common.domain.HardDay;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -17,6 +18,24 @@ interface DayReplayer {
    * @return the markets with their days
    */
   List<DayMarket> markets();
+
+  /**
+   * The days that hurt most, for the worst-day test (ADR-0204). They can be replayed like the
+   * listed days, however old they are.
+   *
+   * @param market key of the market
+   * @return the hardest first
+   * @throws IllegalArgumentException for an unknown market
+   */
+  List<HardDay> hardest(String market);
+
+  /**
+   * What the account puts at risk.
+   *
+   * @param userId whose account
+   * @return its limits, or {@code null} when trades have a fixed size
+   */
+  HardDays.Stakes stakes(UUID userId);
 
   /**
    * @param market key of the market

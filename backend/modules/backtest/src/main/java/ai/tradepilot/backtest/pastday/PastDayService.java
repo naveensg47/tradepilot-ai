@@ -86,6 +86,23 @@ public class PastDayService {
   }
 
   /**
+   * The hardest days of a market (ADR-0204).
+   *
+   * @param userId whose account
+   * @param market key of the market
+   * @return the days and the account's limits
+   * @throws IllegalArgumentException for an unknown market
+   */
+  public HardDays hardest(UUID userId, String market) {
+    for (DayReplayer r : replayers) {
+      if (find(r, market) != null) {
+        return new HardDays(r.hardest(market), r.stakes(userId));
+      }
+    }
+    throw new IllegalArgumentException("Unknown market: " + market);
+  }
+
+  /**
    * The replayer of a market, after checking that the day can be picked.
    *
    * @param market key of the market
@@ -99,7 +116,8 @@ public class PastDayService {
       if (found == null) {
         continue;
       }
-      if (!found.days().contains(day)) {
+      if (!found.days().contains(day)
+          && r.hardest(market).stream().noneMatch(h -> h.day().equals(day))) {
         throw new IllegalArgumentException("Pick one of the listed days.");
       }
       return r;
