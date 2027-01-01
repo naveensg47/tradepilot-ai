@@ -319,6 +319,30 @@ class StopRestorerTest {
   }
 
   @Test
+  void rejectedCleanupKeepsTheOrphanVisibleToReconciliation() {
+    ManagedTrade t = open(Direction.LONG);
+    pass();
+    pass();
+    trades.update(t.withStatus(TradeStatus.CLOSED, null, clock.instant()));
+    positions.clear();
+    doThrow(new ExchangeRejectedException("cancel refused", "forbidden"))
+        .when(exchange)
+        .cancelOrder(any(), anyLong());
+    assertThat(pass()).hasSize(1).containsExactlyElementsOf(openOrders());
+  }
+
+  @Test
+  void pendingCancellationKeepsTheOrphanVisibleToReconciliation() {
+    ManagedTrade t = open(Direction.LONG);
+    pass();
+    pass();
+    trades.update(t.withStatus(TradeStatus.CLOSED, null, clock.instant()));
+    positions.clear();
+    doAnswer(i -> orders.get(i.<Long>getArgument(1))).when(exchange).cancelOrder(any(), anyLong());
+    assertThat(pass()).hasSize(1).containsExactlyElementsOf(openOrders());
+  }
+
+  @Test
   void aStopLeftBehindByAClosedTradeIsCancelled() {
     ManagedTrade t = open(Direction.LONG);
     pass();
