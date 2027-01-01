@@ -529,7 +529,7 @@ class TradeManagerTest {
     when(exchange.placeOrder(any())).thenReturn(filled("tm1-" + t.id(), 2, "97005"));
     when(exchange.getOpenOrders()).thenReturn(List.of(stopLeg(801L), stopLeg(802L)));
     when(exchange.editStopPrice(any(), eq(801L), any()))
-        .thenThrow(new ExchangeRejectedException("no change", "bad_request", null));
+        .thenThrow(new ExchangeRejectedException("no change", "bad_request"));
 
     manager.manageAll();
 
