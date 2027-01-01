@@ -34,39 +34,12 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/recover-visible-entry · Recover visible entries after a lost placement reply · no ADR or migration · open (PR #366).
-- ChatGPT · backend/pending-close-recovery · Prevent duplicate closes after an empty lookup · no ADR or migration · open (PR #367).
-- ChatGPT · backend/entry-cancel-recovery · Recover terminal cancel replies during lookup outages · no ADR or migration · open (PR #368).
-- ChatGPT · backend/entry-fill-regression · Preserve known fills during inconsistent exchange reads · no ADR or migration · open (PR #369).
-- ChatGPT · backend/panic-stop-retention · Keep protective orders until the first confirmed flat read · no ADR or migration · open (PR #370).
-- ChatGPT · backend/panic-stop-confirmation · Verify stop coverage in emergency status · no ADR or migration · open (PR #371).
-- ChatGPT · backend/stop-coverage · Pause entries when stop quantity leaves contracts exposed · no ADR or migration · open (PR #372).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/recover-visible-entry · Recover visible entries after a lost placement reply · no ADR or migration · open (PR #366).
-- ChatGPT · backend/pending-close-recovery · Prevent duplicate closes after an empty lookup · no ADR or migration · open (PR #367).
-- ChatGPT · backend/entry-cancel-recovery · Recover terminal cancel replies during lookup outages · no ADR or migration · open (PR #368).
-- ChatGPT · backend/entry-fill-regression · Preserve known fills during inconsistent exchange reads · no ADR or migration · open (PR #369).
-- ChatGPT · backend/recover-visible-entry · Recover visible entries after a lost placement reply · no ADR or migration · open (PR #366).
-- ChatGPT · backend/pending-close-recovery · Prevent duplicate closes after an empty lookup · no ADR or migration · open (PR #367).
-- ChatGPT · backend/entry-cancel-recovery · Recover terminal cancel replies during lookup outages · no ADR or migration · open (PR #368).
-- ChatGPT · backend/recover-visible-entry · Recover visible entries after a lost placement reply · no ADR or migration · open (PR #366).
-- ChatGPT · backend/pending-close-recovery · Prevent duplicate closes after an empty lookup · no ADR or migration · open (PR #367).
-- ChatGPT · backend/entry-cancel-recovery · Recover terminal cancel replies during lookup outages · no ADR or migration · open (PR #368).
-- ChatGPT · backend/entry-fill-regression · Preserve known fills during inconsistent exchange reads · no ADR or migration · open (PR #369).
-- ChatGPT · backend/panic-stop-retention · Keep protective orders until the first confirmed flat read · no ADR or migration · open (PR #370).
-- ChatGPT · backend/panic-stop-confirmation · Verify stop coverage in emergency status · no ADR or migration · open (PR #371).
-- ChatGPT · backend/stop-coverage · Pause entries when stop quantity leaves contracts exposed · no ADR or migration · open (PR #372).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- ChatGPT · backend/pending-close-recovery · Prevent duplicate closes after an empty lookup · no ADR or migration · open (PR #367).
-- ChatGPT · backend/entry-cancel-recovery · Recover terminal cancel replies during lookup outages · no ADR or migration · open (PR #368).
-- ChatGPT · backend/entry-fill-regression · Preserve known fills during inconsistent exchange reads · no ADR or migration · open (PR #369).
-- ChatGPT · backend/panic-stop-retention · Keep protective orders until the first confirmed flat read · no ADR or migration · open (PR #370).
-- ChatGPT · backend/panic-stop-confirmation · Verify stop coverage in emergency status · no ADR or migration · open (PR #371).
-- ChatGPT · backend/stop-coverage · Pause entries when stop quantity leaves contracts exposed · no ADR or migration · open (PR #372).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
@@ -74,6 +47,8 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | ChatGPT and Claude | New trades wait when the stop-loss on Delta covers only part of a trade (no ADR, no migration) | #372 |
+| 2027-01-01 | ChatGPT and Claude | The panic button says a stop was left in place only when it covers the whole position (no ADR, no migration) | #371 |
 | 2027-01-01 | ChatGPT and Claude | The panic button keeps the stop-loss until Delta shows the position closed, then removes it (no ADR, no migration) | #370 |
 | 2027-01-01 | ChatGPT and Claude | An answer from Delta that shows fewer fills than already seen is not believed (no ADR, no migration) | #369 |
 | 2027-01-01 | ChatGPT and Claude | When Delta confirms a cancelled entry, the contracts already bought or sold are kept even if the next lookup fails (no ADR, no migration) | #368 |
