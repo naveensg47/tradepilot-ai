@@ -268,13 +268,16 @@ public class TradeReconciler implements ExchangeRecheck {
 
   /** Follows an entry order resting on the book; cancels it once it has waited too long. */
   private void followEntry(ManagedTrade trade, List<ExchangeOrder> openOrders) {
-    Optional<ExchangeOrder> onBook =
+    // Delta's own id decides; an order that only shares the client id comes second.
+    Optional<ExchangeOrder> listed =
         openOrders.stream()
             .filter(o ->
                 trade.clientOrderId().equals(o.clientOrderId())
                     || Objects.equals(trade.exchangeOrderId(), o.exchangeOrderId()))
-            .findFirst();
-    onBook.ifPresent(o -> verifyEntryIdentity(trade, o));
+            .min(
+                Comparator.comparing(
+                    o -> !Objects.equals(trade.exchangeOrderId(), o.exchangeOrderId())));
+    Optional<ExchangeOrder> onBook = listed.filter(o -> isEntryOf(trade, o));
     boolean resting = onBook.isPresent();
     Instant now = clock.instant();
     boolean expired = false;
@@ -310,7 +313,11 @@ public class TradeReconciler implements ExchangeRecheck {
       }
       expired = true;
     }
-    Optional<ExchangeOrder> order = exchange.findOrder(trade.clientOrderId());
+    Optional<ExchangeOrder> order =
+        listed.isPresent() && !resting ? listed : exchange.findOrder(trade.clientOrderId());
+    if (order.isPresent() && !isEntryOf(trade, order.get())) {
+      order = Optional.of(entryFromHistory(trade));
+    }
     if (order.isEmpty()) {
       if (resting && sized.isEmpty()) {
         throw new IllegalStateException("Cannot verify the resting entry quantity");
@@ -318,7 +325,6 @@ public class TradeReconciler implements ExchangeRecheck {
       log.warn("Trade {}: entry order {} not found on Delta", trade.id(), trade.clientOrderId());
       return;
     }
-    verifyEntryIdentity(trade, order.get());
     // Cumulative fills cannot decrease. Include fills first observed during this same pass.
     long knownFilled =
         Math.max(trade.filledContracts(), sized.map(ExchangeOrder::filledSize).orElse(0L));
@@ -339,14 +345,29 @@ public class TradeReconciler implements ExchangeRecheck {
     applyEntry(trade, found, expired);
   }
 
-  private static void verifyEntryIdentity(ManagedTrade trade, ExchangeOrder order) {
-    if (!Objects.equals(trade.exchangeOrderId(), order.exchangeOrderId())
-        || (order.clientOrderId() != null && !trade.clientOrderId().equals(order.clientOrderId()))
-        || (order.symbol() != null && !trade.symbol().equals(order.symbol()))
-        || order.side() != trade.direction().entrySide()
-        || order.reduceOnly()) {
-      throw new IllegalStateException("Delta returned a conflicting order for the waiting entry");
-    }
+  /** Whether an order is this trade's entry. A name Delta leaves out is no conflict. */
+  private static boolean isEntryOf(ManagedTrade trade, ExchangeOrder order) {
+    return Objects.equals(trade.exchangeOrderId(), order.exchangeOrderId())
+        && (order.clientOrderId() == null || trade.clientOrderId().equals(order.clientOrderId()))
+        && (order.symbol() == null || trade.symbol().equals(order.symbol()))
+        && order.side() == trade.direction().entrySide()
+        && !order.reduceOnly();
+  }
+
+  /**
+   * Finds the entry by Delta's own order id when the client id leads to another order. Without this
+   * way out, a lasting conflict would keep new trades paused for good.
+   *
+   * @throws IllegalStateException when the finished orders do not show it either
+   */
+  private ExchangeOrder entryFromHistory(ManagedTrade trade) {
+    return distinct(
+            exchange.getOrderHistory(trade.symbol(), trade.createdAt().minus(HISTORY_SLACK)))
+        .stream()
+        .filter(o -> isEntryOf(trade, o))
+        .findFirst()
+        .orElseThrow(() ->
+            new IllegalStateException("Delta returned a conflicting order for the waiting entry"));
   }
 
   private static boolean hasRestingSize(ManagedTrade trade, ExchangeOrder order) {

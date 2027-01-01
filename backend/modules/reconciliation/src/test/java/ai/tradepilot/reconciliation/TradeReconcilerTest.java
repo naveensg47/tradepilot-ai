@@ -103,6 +103,7 @@ class TradeReconcilerTest {
                 clock));
   }
 
+  /** Another order under the entry's client id never opens the trade. */
   @Test
   void conflictingLookupCannotOpenWaitingEntry() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
@@ -131,6 +132,54 @@ class TradeReconcilerTest {
     assertThat(status.problem(USER)).isEmpty();
   }
 
+  /** When the client id keeps leading to another order, Delta's own id finds the entry. */
+  @Test
+  void aLastingConflictIsSettledFromTheOrderHistory() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    ExchangeOrder other =
+        ExchangeOrder.basic(
+            999,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.BUY,
+            OrderType.LIMIT,
+            50,
+            50,
+            null,
+            OrderState.CANCELLED,
+            CREATED);
+    when(exchange.findOrder("tp-1")).thenReturn(Optional.of(other));
+    when(exchange.getOrderHistory(any(), any())).thenReturn(List.of(other, filledEntry("0.50")));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopLoss()));
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.OPEN);
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  /** The entry itself wins over another order on the book with the same client id. */
+  @Test
+  void theEntryOnTheBookWinsOverAnOrderWithTheSameClientId() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    ExchangeOrder other =
+        ExchangeOrder.basic(
+            999,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.SELL,
+            OrderType.MARKET,
+            50,
+            50,
+            null,
+            OrderState.PENDING,
+            CREATED);
+    when(exchange.getOpenOrders()).thenReturn(List.of(other, entry(OrderState.OPEN, 50)));
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  /** Another order on the book under the entry's client id adds no fills to the trade. */
   @Test
   void conflictingBookOrderCannotInventPartialEntry() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
