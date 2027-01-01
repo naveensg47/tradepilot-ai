@@ -802,7 +802,8 @@ tradepilot:
     # Estimate: futures cost more than the index and lose that premium until they expire.
     premium-pct-per-year: 5
     # Weekday holidays in 2027, NSE circular FAOP78112. Add the next year's list every December.
-    holidays: [2027-01-26, 2027-03-10, 2027-03-22, 2027-03-26, 2027-04-14, 2027-04-15, 2027-04-19, 2027-05-17, 2027-06-16, 2027-10-29]
+    # The last quarter of 2026 is for replayed days (ADR-0200): weekdays without prices in the feed.
+    holidays: [2026-10-02, 2026-10-20, 2026-11-10, 2026-11-24, 2026-12-25, 2027-01-26, 2027-03-10, 2027-03-22, 2027-03-26, 2027-04-14, 2027-04-15, 2027-04-19, 2027-05-17, 2027-06-16, 2027-10-29]
   # Sector indexes and large shares shown beside Nifty and Sensex (ADR-0199). To look at only.
   index-breadth:
     url-template: https://query1.finance.yahoo.com/v8/finance/spark?symbols={symbols}&range=1d&interval=5m
