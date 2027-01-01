@@ -1252,10 +1252,6 @@ public class TradeManager {
         && !confirmedPartial(found)
         && Duration.between(m.pendingSince(), now).compareTo(settings.pendingGiveUpAfter()) >= 0) {
       found = partialHistory(t, m).orElse(found);
-      if (terminal(found) && !confirmedPartial(found)) {
-        settleByPosition(t, m, found, now);
-        return;
-      }
     }
     resolveKnownOrder(t, m, found, now);
   }
@@ -1332,6 +1328,10 @@ public class TradeManager {
     if (m.pendingKind() == PendingKind.PARTIAL || m.pendingKind() == PendingKind.PARTIAL2) {
       if (confirmedPartial(o)) {
         finishPartial(t, m, o, now);
+      } else if (Duration.between(m.pendingSince(), now).compareTo(settings.pendingGiveUpAfter())
+          >= 0) {
+        // A terminal reply may be available only in order history.
+        settleByPosition(t, m, o, now);
       }
     } else if (o.state() == OrderState.CANCELLED) {
       cancelledClose(t, m, o);
