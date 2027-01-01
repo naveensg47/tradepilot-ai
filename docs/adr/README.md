@@ -193,3 +193,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0188](0188-strategy-effectiveness.md) | Strategy record isolation and offline sizing comparison | Proposed |
 | [0193](0193-no-bitcoin-scalps.md) | Bitcoin takes no scalps: costs take over a quarter of what each one risks | Proposed |
 | [0194](0194-running-tests-on-home.md) | Running tests on Home, dates and progress only | Accepted |
+| [0195](0195-nifty-and-sensex-suggestions-on-paper.md) | Nifty 50 and Sensex suggestions, on paper | Proposed |

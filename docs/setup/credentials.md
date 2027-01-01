@@ -26,6 +26,7 @@ A variable set in the real environment (or in IntelliJ's run configuration) over
 | Phase 4 | Encryption key for stored secrets (you generate it, no sign-up) | No: without it two-step sign-in and saving the Delta key in Settings are off, the rest runs | `TRADEPILOT_ENCRYPTION_KEY` (old name `TRADEPILOT_2FA_KEY` still works) |
 | Sprint 01 | Exchange owner: your own app account id (no sign-up) | Yes, to send exchange orders or close them with the panic button. Without it everything stays paper | `TRADEPILOT_TRADING_EXCHANGE_OWNER_ID` |
 | ADR-0109 | Delta India **real account** API key (real money) | Only to trade your real account. Saved in Settings › Exchange › Real account, or in `.env` | `DELTA_LIVE_API_KEY`, `DELTA_LIVE_API_SECRET` (optional `TRADEPILOT_TRADING_LIVE_ENABLED=false` to forbid real money on a server) |
+| ADR-0195 | Zerodha Kite Connect key (Rs 500 a month) | **Not yet**: Nifty and Sensex suggestions run on free prices. Nothing reads it today | `KITE_API_KEY`, `KITE_API_SECRET` (later) |
 
 ## 1. Local database (Phase 0)
 Nothing to sign up for. `docker compose up -d` creates database `tradepilot` with user and password
@@ -343,6 +344,24 @@ Before you switch:
 To forbid real money on a server whatever is chosen, set `TRADEPILOT_TRADING_LIVE_ENABLED=false`.
 Defaults for the real hosts: `DELTA_LIVE_BASE_URL=https://api.india.delta.exchange`,
 `DELTA_LIVE_WS_URL=wss://socket.india.delta.exchange`. Keep `DELTA_BASE_URL` on the testnet host.
+
+## 11. Zerodha Kite Connect (not needed yet, ADR-0195)
+The Nifty and Sensex suggestions use free prices and place no orders, so **do not buy this yet**. It is
+needed for live prices during the day (Rs 500 a month) and later for orders. Nothing in the app reads
+these keys today. When the time comes:
+
+1. The account holder signs up at https://developers.kite.trade/signup with their own email.
+2. They choose the paid **Connect** plan (the free Personal plan has no prices), then **My Apps >
+   Create New App**, and enter their Zerodha Client ID and the redirect URL `http://127.0.0.1:8080/`
+   (the final address comes with the app's Kite sign-in).
+3. Kite shows an **API key** and an **API secret**. They go into `.env` on your Mac as `KITE_API_KEY` and
+   `KITE_API_SECRET`, never into chat or Git.
+4. Access ends every morning. **The account holder signs in themselves on Zerodha's own page** each
+   trading day. Their password, PIN and one-time codes never go into the app, chat or `.env`.
+5. Orders (not prices) also need a fixed internet address registered with Zerodha. It may be shared
+   only with a spouse, dependent children and dependent parents, so a brother, sister or a parent who is
+   not dependent is not covered. See
+   https://support.zerodha.com/category/trading-and-markets/general-kite/kite-api/articles/static-ip.
 
 ## Coming in later phases (details added when needed)
 - **AWS** credentials, KMS key and Secrets Manager (deployment and user key encryption).

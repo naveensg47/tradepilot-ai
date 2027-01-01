@@ -13,6 +13,7 @@ describe('areaOf', () => {
     ['/review/missed', 'Autopilot'],
     ['/review/lab', 'Strategies'],
     ['/review/decisions', 'Strategies'],
+    ['/indexes', 'Nifty & Sensex'],
     ['/my-trades', 'Results'],
     ['/settings/discipline', 'Settings'],
   ])('puts %s under %s', (path, label) => {

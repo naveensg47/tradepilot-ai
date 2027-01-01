@@ -55,6 +55,26 @@ public class ContextHttp {
             .header("User-Agent", USER_AGENT)
             .GET();
     headers.forEach(request::header);
+    return send(url, request);
+  }
+
+  /**
+   * Fetches a URL under another client name. {@link #get} adds a name given in its headers next to
+   * the app's own, and a feed that sees both may refuse the call; here only the given one is sent.
+   *
+   * @param url absolute http(s) URL
+   * @param agent the only User-Agent sent
+   * @return the response body
+   * @throws FeedException on a network error, a timeout or a non-2xx status
+   */
+  public byte[] getAs(String url, String agent) {
+    return send(
+        url,
+        HttpRequest.newBuilder(URI.create(url)).timeout(TIMEOUT).header("User-Agent", agent).GET());
+  }
+
+  /** Sends a request and returns the body of a 2xx answer. */
+  private byte[] send(String url, HttpRequest.Builder request) {
     try {
       HttpResponse<byte[]> response =
           client.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());

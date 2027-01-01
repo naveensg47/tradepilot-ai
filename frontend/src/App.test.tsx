@@ -913,7 +913,7 @@ describe('App', () => {
     vi.unstubAllGlobals()
   })
 
-  it('has seven menu entries, and keeps the entry of an area lit on every page inside it', async () => {
+  it('has eight menu entries, and keeps the entry of an area lit on every page inside it', async () => {
     renderAt('/review/journal', true)
     const menu = await screen.findByRole('navigation', { name: 'Main' })
     const names = within(menu)
@@ -925,6 +925,7 @@ describe('App', () => {
       'Charts',
       'Autopilot',
       'Strategies',
+      'Nifty & Sensex',
       'Results',
       'Settings',
     ])
