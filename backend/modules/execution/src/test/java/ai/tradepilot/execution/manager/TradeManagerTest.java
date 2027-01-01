@@ -616,6 +616,21 @@ class TradeManagerTest {
   }
 
   @Test
+  void aCancelReplyWithoutAnUnfilledSizeIsLookedUp() {
+    ManagedTrade t = trades.insert(trade(TradeStatus.WAITING_FOR_ENTRY, 4)).orElseThrow();
+    trades.update(t.withExchangeOrderId(777, OPENED));
+    when(exchange.cancelOrder("BTCUSD", 777)).thenReturn(cancelledEntry(0));
+    when(exchange.findOrder(t.clientOrderId()))
+        .thenReturn(Optional.empty())
+        .thenReturn(Optional.of(cancelledEntry(4)));
+
+    assertThatThrownBy(() -> manager.closeByHand(USER, t.id()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("did not confirm");
+    assertThat(manager.closeByHand(USER, t.id())).contains("cancelled");
+  }
+
+  @Test
   void closingAWaitingEntryCancelsIt() {
     when(exchange.cancelOrder("BTCUSD", 777)).thenReturn(cancelledEntry(4));
     ManagedTrade t = trades.insert(trade(TradeStatus.WAITING_FOR_ENTRY, 4)).orElseThrow();
