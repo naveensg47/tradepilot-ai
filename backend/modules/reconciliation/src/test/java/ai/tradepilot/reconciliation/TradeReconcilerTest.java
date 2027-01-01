@@ -264,6 +264,32 @@ class TradeReconcilerTest {
     assertThat(trades.events(t.id())).filteredOn(e -> e.type() == TradeEventType.FILLED).hasSize(1);
   }
 
+  @Test
+  void sparseRestingEntryCannotInventFillsOrBlockExpiry() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    ExchangeOrder sparse =
+        ExchangeOrder.basic(
+            777,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.BUY,
+            OrderType.LIMIT,
+            50,
+            0,
+            null,
+            OrderState.OPEN,
+            CREATED);
+    when(exchange.getOpenOrders()).thenReturn(List.of(sparse));
+    when(exchange.findOrder("tp-1")).thenReturn(Optional.of(entry(OrderState.OPEN, 50)));
+    reconciler.reconcile();
+    assertThat(trades.only().filledContracts()).isZero();
+    clock.set(CREATED.plus(Duration.ofHours(2)));
+    when(exchange.cancelOrder("BTCUSD", 777L)).thenReturn(entry(OrderState.CANCELLED, 50));
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.EXPIRED);
+    assertThat(trades.only().filledContracts()).isZero();
+  }
+
   /** R05: part of a resting entry filled is recorded once; the trade still waits for the rest. */
   @Test
   void aPartlyFilledRestingEntryRecordsItsExposureOnce() {

@@ -277,16 +277,20 @@ public class TradeReconciler implements ExchangeRecheck {
     boolean resting = onBook.isPresent();
     Instant now = clock.instant();
     boolean expired = false;
-    if (resting) {
-      notePartialFill(trade, onBook.get(), now);
-      if (now.isBefore(trade.entryExpiresAt())) {
-        return;
-      }
+    // A missing unfilled_size decodes as zero. A working order cannot establish
+    // a full fill. Look it up, but still cancel a visible order at expiry.
+    Optional<ExchangeOrder> sized = onBook.filter(o -> hasRestingSize(trade, o));
+    sized.ifPresent(o -> notePartialFill(trade, o, now));
+    if (sized.isPresent() && now.isBefore(trade.entryExpiresAt())) {
+      return;
+    }
+    if (resting && !now.isBefore(trade.entryExpiresAt())) {
       log.info("Trade {}: entry not filled by {}; cancelling", trade.id(), trade.entryExpiresAt());
       ExchangeOrder cancelled = exchange.cancelOrder(trade.symbol(), trade.exchangeOrderId());
       // Fills can arrive during cancellation. A matching terminal reply already establishes
       // the final size, even if the next client-id lookup would fail.
-      long seen = Math.max(trade.filledContracts(), onBook.get().filledSize());
+      long seen =
+          Math.max(trade.filledContracts(), sized.map(ExchangeOrder::filledSize).orElse(0L));
       if (cancelled != null
           && cancelled.exchangeOrderId() == trade.exchangeOrderId()
           && trade.symbol().equals(cancelled.symbol())
@@ -307,12 +311,15 @@ public class TradeReconciler implements ExchangeRecheck {
     }
     Optional<ExchangeOrder> order = exchange.findOrder(trade.clientOrderId());
     if (order.isEmpty()) {
+      if (resting && sized.isEmpty()) {
+        throw new IllegalStateException("Cannot verify the resting entry quantity");
+      }
       log.warn("Trade {}: entry order {} not found on Delta", trade.id(), trade.clientOrderId());
       return;
     }
     // Cumulative fills cannot decrease. Include fills first observed during this same pass.
     long knownFilled =
-        Math.max(trade.filledContracts(), onBook.map(ExchangeOrder::filledSize).orElse(0L));
+        Math.max(trade.filledContracts(), sized.map(ExchangeOrder::filledSize).orElse(0L));
     if (order.get().filledSize() < knownFilled) {
       // Keep the entry live and block new entries through the existing incomplete-pass guard.
       throw new IllegalStateException(
@@ -335,12 +342,21 @@ public class TradeReconciler implements ExchangeRecheck {
     applyEntry(trade, found, expired);
   }
 
+  private static boolean hasRestingSize(ManagedTrade trade, ExchangeOrder order) {
+    return order.size() == trade.contracts()
+        && order.unfilledSize() > 0
+        && order.unfilledSize() <= order.size();
+  }
+
   /**
    * Records part of a resting entry as filled, once per new fill (R05): the trade keeps waiting for
    * the rest, but the contracts already held show on the trades page and in the ledger. The entry's
    * bracket already protects them on the exchange.
    */
   private void notePartialFill(ManagedTrade trade, ExchangeOrder order, Instant now) {
+    if (!hasRestingSize(trade, order)) {
+      throw new IllegalStateException("Cannot verify the resting entry quantity");
+    }
     long filled = order.filledSize();
     if (filled <= trade.filledContracts()) {
       return;
