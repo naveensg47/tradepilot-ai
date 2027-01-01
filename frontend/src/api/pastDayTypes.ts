@@ -8,6 +8,20 @@ export interface PastDayMarket {
   days: string[]
 }
 
+/** One of the hardest days of a market (ADR-0204). Percentages compare with the day before. */
+export interface HardDay {
+  day: string
+  movePct: number
+  rangePct: number
+  story: string | null
+}
+
+/** The hardest days first, and what the account puts at risk; null when trades have a fixed size. */
+export interface HardDays {
+  days: HardDay[]
+  stakes: { riskPct: number; dailyLossPct: number } | null
+}
+
 /** One 5 minute candle. */
 export interface PastDayCandle {
   start: string
