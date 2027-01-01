@@ -104,6 +104,55 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void conflictingLookupCannotOpenWaitingEntry() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    ExchangeOrder other =
+        ExchangeOrder.basic(
+            999,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.BUY,
+            OrderType.LIMIT,
+            50,
+            0,
+            null,
+            OrderState.FILLED,
+            CREATED);
+    when(exchange.findOrder("tp-1"))
+        .thenReturn(Optional.of(other))
+        .thenReturn(Optional.of(entry(OrderState.FILLED, 0)));
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(stopLoss()));
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    assertThat(status.problem(USER)).isPresent();
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.OPEN);
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  @Test
+  void conflictingBookOrderCannotInventPartialEntry() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    ExchangeOrder other =
+        ExchangeOrder.basic(
+            999,
+            "tp-1",
+            "BTCUSD",
+            OrderSide.BUY,
+            OrderType.LIMIT,
+            50,
+            30,
+            null,
+            OrderState.OPEN,
+            CREATED);
+    when(exchange.getOpenOrders()).thenReturn(List.of(other));
+    reconciler.reconcile();
+    assertThat(trades.only().filledContracts()).isZero();
+    assertThat(status.problem(USER)).isPresent();
+  }
+
+  @Test
   void aFilledEntryOpensTheTrade() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
     when(exchange.findOrder("tp-1")).thenReturn(Optional.of(entry(OrderState.FILLED, 0)));

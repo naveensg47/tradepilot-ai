@@ -274,6 +274,7 @@ public class TradeReconciler implements ExchangeRecheck {
                 trade.clientOrderId().equals(o.clientOrderId())
                     || Objects.equals(trade.exchangeOrderId(), o.exchangeOrderId()))
             .findFirst();
+    onBook.ifPresent(o -> verifyEntryIdentity(trade, o));
     boolean resting = onBook.isPresent();
     Instant now = clock.instant();
     boolean expired = false;
@@ -317,6 +318,7 @@ public class TradeReconciler implements ExchangeRecheck {
       log.warn("Trade {}: entry order {} not found on Delta", trade.id(), trade.clientOrderId());
       return;
     }
+    verifyEntryIdentity(trade, order.get());
     // Cumulative fills cannot decrease. Include fills first observed during this same pass.
     long knownFilled =
         Math.max(trade.filledContracts(), sized.map(ExchangeOrder::filledSize).orElse(0L));
@@ -329,17 +331,22 @@ public class TradeReconciler implements ExchangeRecheck {
     if ((found.state() == OrderState.OPEN || found.state() == OrderState.PENDING)
         && found.filledSize() > knownFilled) {
       // The lookup can be newer than the book, including during cancellation.
-      if (!Objects.equals(trade.exchangeOrderId(), found.exchangeOrderId())
-          || (found.symbol() != null && !trade.symbol().equals(found.symbol()))
-          || found.side() != trade.direction().entrySide()
-          || found.reduceOnly()
-          || found.size() != trade.contracts()
-          || found.unfilledSize() <= 0) {
+      if (found.size() != trade.contracts() || found.unfilledSize() <= 0) {
         throw new IllegalStateException("Cannot verify partial entry from Delta lookup");
       }
       notePartialFill(trade, found, now);
     }
     applyEntry(trade, found, expired);
+  }
+
+  private static void verifyEntryIdentity(ManagedTrade trade, ExchangeOrder order) {
+    if (!Objects.equals(trade.exchangeOrderId(), order.exchangeOrderId())
+        || (order.clientOrderId() != null && !trade.clientOrderId().equals(order.clientOrderId()))
+        || (order.symbol() != null && !trade.symbol().equals(order.symbol()))
+        || order.side() != trade.direction().entrySide()
+        || order.reduceOnly()) {
+      throw new IllegalStateException("Delta returned a conflicting order for the waiting entry");
+    }
   }
 
   private static boolean hasRestingSize(ManagedTrade trade, ExchangeOrder order) {
