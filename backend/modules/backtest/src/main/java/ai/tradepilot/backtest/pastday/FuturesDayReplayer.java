@@ -17,8 +17,8 @@ import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.marketdata.MarketDataProperties;
 import ai.tradepilot.signal.basis.StrategyName;
-import ai.tradepilot.signal.multiday.MultiDayBreakouts;
 import ai.tradepilot.signal.multiday.MultiDayReplay;
+import ai.tradepilot.signal.multiday.MultiDayRepository;
 import ai.tradepilot.signal.multiday.MultiDaySettings;
 import ai.tradepilot.signal.pipeline.MarketHours;
 import ai.tradepilot.signal.style.TradeTypeSettings;
@@ -66,7 +66,7 @@ class FuturesDayReplayer implements DayReplayer {
   private final PastMarketLoader loader;
   private final AdoptedStrategyRepository adopted;
   private final ResearchInputs inputs;
-  private final MultiDayBreakouts multiDay;
+  private final MultiDayRepository multiDay;
   private final MultiDaySettings multiDaySettings;
   private final TradeTypeSettings types;
   private final MarketHours hours;
@@ -83,7 +83,8 @@ class FuturesDayReplayer implements DayReplayer {
    * @param loader loads past candles and costs
    * @param adopted the strategies in use
    * @param inputs candles, costs and limits of strategy replays
-   * @param multiDay tells whether the 5-day breakout rule is switched on
+   * @param multiDay stored switch of the 5-day breakout rule; read from here because the live
+   *     rule's own class can reach the exchange, which nothing in research may
    * @param multiDaySettings its numbers
    * @param types kinds of trade each market takes
    * @param hours when each market can be traded
@@ -95,7 +96,7 @@ class FuturesDayReplayer implements DayReplayer {
       PastMarketLoader loader,
       AdoptedStrategyRepository adopted,
       ResearchInputs inputs,
-      MultiDayBreakouts multiDay,
+      MultiDayRepository multiDay,
       MultiDaySettings multiDaySettings,
       TradeTypeSettings types,
       MarketHours hours,
@@ -229,7 +230,8 @@ class FuturesDayReplayer implements DayReplayer {
 
   /** Trades the 5-day breakout rule would have opened on the day, one after the other. */
   private List<DayTrade> breakouts(String symbol, LocalDate day) {
-    if (!multiDay.enabled() || !multiDaySettings.symbols().contains(symbol)) {
+    if (!multiDay.findEnabled().orElse(multiDaySettings.enabled())
+        || !multiDaySettings.symbols().contains(symbol)) {
       return List.of();
     }
     PastMarket market = market(symbol);

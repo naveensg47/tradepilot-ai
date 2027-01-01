@@ -33,6 +33,15 @@ class IndexDayReplayer implements DayReplayer {
       "Option prices are estimated from the index and India VIX, one lot per trade, charges"
           + " included. Real prices will differ.";
 
+  /**
+   * The rules were chosen on prices up to the end of 2026 (ADR-0198), so only later days are new.
+   */
+  private static final LocalDate RULES_CHOSEN = LocalDate.of(2027, 1, 1);
+
+  private static final String HINDSIGHT =
+      "The strategies were chosen with prices that include this day, so their result here can look"
+          + " better than it will be.";
+
   private final IndexPastDays days;
   private final PastReadJudge judge;
 
@@ -74,7 +83,10 @@ class IndexDayReplayer implements DayReplayer {
         days.rules(days.load(market, day)).stream()
             .map(t -> trade(t, t.type().strategy()))
             .toList();
-    return new DayResult(trades, List.of(), List.of(ESTIMATED));
+    return new DayResult(
+        trades,
+        List.of(),
+        day.isBefore(RULES_CHOSEN) ? List.of(ESTIMATED, HINDSIGHT) : List.of(ESTIMATED));
   }
 
   /** {@inheritDoc} */
