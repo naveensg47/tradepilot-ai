@@ -49,4 +49,4 @@ Back on: `TRADEPILOT_BTC_TRADE_TYPES=SCALP,INTRADAY,SWING`.
 
 - Fewer Bitcoin trades, and longer ones. "Scalp to swing" (ADR-0121) no longer applies to Bitcoin.
 - The forward tests compare trades inside the same period, so none needs a new rule. With fewer Bitcoin trades, the sizing test (ADR-0189, from 1 January, 150 trades per market needed) and the exit test (ADR-0182, from 4 January) may have too few for a Bitcoin answer. The entry test (ADR-0176) began on 31 December, so it spans the change. The price-only tests (ADR-0177, ADR-0178) are not affected.
-- Merge before 1 January 00:00 UTC to keep the change out of the sizing and exit tests' periods.
+- Merged on 1 January 2027, after the sizing test's period began at 00:00 UTC. Bitcoin scalps opened between then and the app's next restart still count in that test. The exit test starts on 4 January, after the merge; it stays clear of the change if the app is restarted before then.
