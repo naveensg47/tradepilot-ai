@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/temp · Requirements baseline and integrated safety validation · no ADR or migration · in progress.
+- ChatGPT · docs/release-baseline · Requirements baseline and integrated safety validation · no ADR or migration · in progress.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
