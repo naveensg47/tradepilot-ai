@@ -10,6 +10,7 @@ import ai.tradepilot.common.domain.TradingStyle;
 import ai.tradepilot.common.strategy.AdoptedStrategies;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.common.strategy.StrategyInForce;
+import ai.tradepilot.signal.style.TradeTypeSettings;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -19,6 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +47,7 @@ public class AdoptionService implements AdoptedStrategies {
   private final StrategyTrialRepository trials;
   private final TrialSettings trial;
   private final Clock clock;
+  private TradeTypeSettings tradeTypes = TradeTypeSettings.defaults();
 
   /**
    * @param adopted adoption storage
@@ -67,6 +70,25 @@ public class AdoptionService implements AdoptedStrategies {
     this.trials = trials;
     this.trial = trial;
     this.clock = clock;
+  }
+
+  /**
+   * Leaves out trade types a market does not take (ADR-0193).
+   *
+   * @param settings the types each market takes
+   */
+  @Autowired(required = false)
+  public void useTradeTypes(TradeTypeSettings settings) {
+    this.tradeTypes = settings == null ? TradeTypeSettings.defaults() : settings;
+  }
+
+  /** Refuses a strategy of a trade type its market does not take. */
+  private void refuseClosedType(String symbol, TradingStyle style) {
+    tradeTypes
+        .closedReason(symbol, style)
+        .ifPresent(why -> {
+          throw new IllegalStateException(why + " So it cannot be adopted.");
+        });
   }
 
   /**
@@ -108,6 +130,7 @@ public class AdoptionService implements AdoptedStrategies {
             .findFirst()
             .orElseThrow(() ->
                 new IllegalArgumentException("No strategy " + candidateId + " in that search"));
+    refuseClosedType(candidate.symbol(), candidate.style());
     if (candidate.verdict() == Verdict.FAILED) {
       throw new IllegalStateException(
           "This strategy lost money on the months it had not seen, so it cannot be adopted.");
@@ -175,6 +198,7 @@ public class AdoptionService implements AdoptedStrategies {
             .findFirst()
             .orElseThrow(() ->
                 new IllegalArgumentException("No playbook " + playbookId + " in that search"));
+    refuseClosedType(playbook.symbol(), playbook.style());
     if (playbook.verdict() == Verdict.FAILED) {
       throw new IllegalStateException(
           "This playbook lost money on the months it had not seen, so it cannot be adopted.");
