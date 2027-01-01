@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class YahooIndexPrices implements IndexPrices {
 
   /** Yahoo answered this general name on 2027-01-01 and refused longer ones (HTTP 429). */
-  private static final String AGENT = "Mozilla/5.0";
+  static final String AGENT = "Mozilla/5.0";
 
   private final ContextHttp http;
   private final IndexSettings settings;
