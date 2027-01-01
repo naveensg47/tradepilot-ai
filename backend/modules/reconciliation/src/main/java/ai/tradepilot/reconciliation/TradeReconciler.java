@@ -380,7 +380,8 @@ public class TradeReconciler implements ExchangeRecheck {
 
   /**
    * Each order once (R06): overlapping history pages can return the same order twice, which would
-   * count its fill and fee twice. Keeps the copy with the most filled, in the original order.
+   * count its fill and fee twice. Prefers a priced fill over a sparse cancellation, then the
+   * largest fill.
    *
    * @param history orders as Delta returned them, newest first
    * @return the same orders without repeats
@@ -388,9 +389,30 @@ public class TradeReconciler implements ExchangeRecheck {
   static List<ExchangeOrder> distinct(List<ExchangeOrder> history) {
     LinkedHashMap<Long, ExchangeOrder> byId = new LinkedHashMap<>();
     for (ExchangeOrder o : history) {
-      byId.merge(o.exchangeOrderId(), o, (a, b) -> b.filledSize() > a.filledSize() ? b : a);
+      byId.merge(o.exchangeOrderId(), o, TradeReconciler::betterSnapshot);
     }
     return List.copyOf(byId.values());
+  }
+
+  private static ExchangeOrder betterSnapshot(ExchangeOrder first, ExchangeOrder next) {
+    // An omitted unfilled_size on a cancellation can look like a full fill.
+    if (unpricedCancellation(first) && pricedFill(next)) {
+      return next;
+    }
+    if (unpricedCancellation(next) && pricedFill(first)) {
+      return first;
+    }
+    return next.filledSize() > first.filledSize() ? next : first;
+  }
+
+  private static boolean unpricedCancellation(ExchangeOrder order) {
+    return order.state() == OrderState.CANCELLED && order.averageFillPrice() == null;
+  }
+
+  private static boolean pricedFill(ExchangeOrder order) {
+    return order.filledSize() > 0
+        && order.averageFillPrice() != null
+        && order.averageFillPrice().signum() > 0;
   }
 
   /** Applies what the exchange reports about an entry order. */
