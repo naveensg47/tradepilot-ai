@@ -394,6 +394,7 @@ public class TradeReconciler implements ExchangeRecheck {
     return List.copyOf(byId.values());
   }
 
+  /** The copy of one order that says more about its fill. */
   private static ExchangeOrder betterSnapshot(ExchangeOrder first, ExchangeOrder next) {
     // An omitted unfilled_size on a cancellation can look like a full fill.
     if (unpricedCancellation(first) && pricedFill(next)) {
@@ -405,10 +406,12 @@ public class TradeReconciler implements ExchangeRecheck {
     return next.filledSize() > first.filledSize() ? next : first;
   }
 
+  /** Whether a cancellation has no fill price, so its filled size cannot be trusted. */
   private static boolean unpricedCancellation(ExchangeOrder order) {
     return order.state() == OrderState.CANCELLED && order.averageFillPrice() == null;
   }
 
+  /** Whether the copy shows contracts filled at a real price. */
   private static boolean pricedFill(ExchangeOrder order) {
     return order.filledSize() > 0
         && order.averageFillPrice() != null

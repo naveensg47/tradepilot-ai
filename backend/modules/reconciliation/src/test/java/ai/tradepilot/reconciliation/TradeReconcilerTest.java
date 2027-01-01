@@ -422,7 +422,7 @@ class TradeReconcilerTest {
     assertThat(trades.only().exitPrice()).isEqualByComparingTo("94990");
   }
 
-  /** R06: an exit returned twice by overlapping pages counts once, with its fee once. */
+  /** A cancellation without details never hides the copy of the same exit that has its price. */
   @Test
   void incompleteDuplicateCannotHideAPricedExit() {
     save(open());
@@ -449,6 +449,7 @@ class TradeReconcilerTest {
     assertThat(t.note()).isNull();
   }
 
+  /** R06: an exit returned twice by overlapping pages counts once, with its fee once. */
   @Test
   void anExitSeenTwiceCountsOnce() {
     save(open());
