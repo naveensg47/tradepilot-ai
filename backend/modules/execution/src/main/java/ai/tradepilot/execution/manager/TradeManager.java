@@ -534,6 +534,10 @@ public class TradeManager {
     }
     Optional<BigDecimal> live = realMarket.priceFor(t);
     if (live.isEmpty()) {
+      // Fixed plans expire by time alone. Standard plans need a quote to check target 1 first.
+      if (m.plan().fixed() && timeStopReached(m, clock.instant())) {
+        exit(t, m, ExitReason.TIME_STOP, "The strategy's time limit was reached.");
+      }
       return;
     }
     BigDecimal price = live.get();
