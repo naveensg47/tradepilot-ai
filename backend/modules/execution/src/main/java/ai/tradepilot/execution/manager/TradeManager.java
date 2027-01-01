@@ -385,12 +385,14 @@ public class TradeManager {
       if (t.status() != TradeStatus.OPEN) {
         throw new IllegalStateException("Only an open trade or a waiting entry can be closed.");
       }
-      TradeManagement m = planFor(t).withAttemptsReset(now);
+      TradeManagement m = planFor(t);
       if (m.stage() == ManagementStage.EXITING && m.hasPending()) {
         return "The trade is already being closed.";
       }
-      plans.save(m);
-      exit(t, m, ExitReason.MANUAL, "Closed by hand.");
+      if (settings.maxExitAttempts() <= 0) {
+        throw new IllegalStateException("Closing attempts are disabled.");
+      }
+      sendExit(t, m, ExitReason.MANUAL, "Closed by hand.");
       return "A market order to close the trade was sent to Delta.";
     });
   }
@@ -483,11 +485,7 @@ public class TradeManager {
       return;
     }
     if (m.stage() == ManagementStage.EXITING) {
-      if (m.exitAttempts() < settings.maxExitAttempts()) {
-        exit(t, m, m.exitReason(), "Trying again to close the trade.");
-      } else {
-        giveUpExit(t, m);
-      }
+      exit(t, m, m.exitReason(), "Trying again to close the trade.");
       return;
     }
     Optional<BigDecimal> live = realMarket.priceFor(t);
@@ -1088,10 +1086,19 @@ public class TradeManager {
 
   /** Closes the remaining position at market. Saved first, so a lost answer is looked up. */
   private void exit(ManagedTrade t, TradeManagement m, ExitReason reason, String why) {
-    if (m.exitAttempts() >= settings.maxExitAttempts()) {
+    // Keep a lifetime sequence for Delta IDs. Only an explicit manual close can
+    // start another batch after the configured number of attempts.
+    int limit = settings.maxExitAttempts();
+    boolean manualRetry = reason == ExitReason.MANUAL && m.stage() == ManagementStage.EXITING;
+    if (limit <= 0
+        || (m.exitAttempts() >= limit && (!manualRetry || m.exitAttempts() % limit == 0))) {
       giveUpExit(t, m);
       return;
     }
+    sendExit(t, m, reason, why);
+  }
+
+  private void sendExit(ManagedTrade t, TradeManagement m, ExitReason reason, String why) {
     Instant now = clock.instant();
     m = m.exiting(reason, now);
     String cid = EXIT_PREFIX + t.id() + (m.exitAttempts() > 1 ? "-" + m.exitAttempts() : "");

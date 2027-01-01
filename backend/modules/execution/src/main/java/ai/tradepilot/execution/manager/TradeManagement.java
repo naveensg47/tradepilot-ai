@@ -543,36 +543,4 @@ public record TradeManagement(
         runnerSince,
         runnerTarget);
   }
-
-  /**
-   * Returns a copy with the closing attempts counted from zero again (a close by hand).
-   *
-   * @param now when
-   * @return the copy
-   */
-  public TradeManagement withAttemptsReset(Instant now) {
-    return new TradeManagement(
-        tradeId,
-        timeframe,
-        target1,
-        target2,
-        atr,
-        plan,
-        stage,
-        stopNow,
-        openContracts,
-        bestPrice,
-        partialContracts,
-        target1HitAt,
-        target2HitAt,
-        timeStopAt,
-        pendingClientId,
-        pendingKind,
-        pendingSince,
-        exitReason,
-        0,
-        now,
-        runnerSince,
-        runnerTarget);
-  }
 }
