@@ -33,7 +33,7 @@ when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` 
 migration fails on existing databases.
 
 ## In progress
-
+- ChatGPT · backend/t-partial-cancel · Verify ambiguous partial exit quantities · no ADR or migration · open (PR #378).
 - ChatGPT · backend/t-close-cancel · Recover incomplete cancellations on full closes · no ADR or migration · open (PR #379).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
