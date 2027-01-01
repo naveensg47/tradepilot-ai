@@ -136,6 +136,31 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void aCancelReplyWithoutAFillPriceIsNotTakenAsAFill() {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    clock.set(CREATED.plus(Duration.ofHours(2)));
+    when(exchange.getOpenOrders()).thenReturn(List.of(entry(OrderState.OPEN, 50)));
+    when(exchange.cancelOrder("BTCUSD", 777L))
+        .thenReturn(
+            ExchangeOrder.basic(
+                777,
+                "tp-1",
+                "BTCUSD",
+                OrderSide.BUY,
+                OrderType.LIMIT,
+                50,
+                0,
+                null,
+                OrderState.CANCELLED,
+                CREATED));
+    when(exchange.findOrder("tp-1")).thenReturn(Optional.of(entry(OrderState.CANCELLED, 50)));
+
+    reconciler.reconcile();
+
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.EXPIRED);
+  }
+
+  @Test
   void staleCancelReplyCannotEraseAKnownPartialFill() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
     clock.set(CREATED.plus(Duration.ofHours(2)));

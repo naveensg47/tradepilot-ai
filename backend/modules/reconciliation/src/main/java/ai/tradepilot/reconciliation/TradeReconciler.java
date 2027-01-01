@@ -276,6 +276,9 @@ public class TradeReconciler implements ExchangeRecheck {
           && cancelled.size() == trade.contracts()
           && cancelled.unfilledSize() >= 0
           && cancelled.filledSize() >= seen
+          // Without a fill price the reply is incomplete: a left-out unfilled size reads as zero,
+          // which would look like a full fill.
+          && (cancelled.filledSize() == 0 || cancelled.averageFillPrice() != null)
           && (cancelled.state() == OrderState.CANCELLED
               || (cancelled.state() == OrderState.FILLED && cancelled.unfilledSize() == 0))) {
         applyEntry(trade, cancelled, true);
