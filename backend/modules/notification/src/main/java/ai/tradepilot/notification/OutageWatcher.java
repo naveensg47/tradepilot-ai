@@ -1,5 +1,6 @@
 package ai.tradepilot.notification;
 
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.execution.autopilot.TradingAccountService;
 import ai.tradepilot.execution.awake.ComputerSleep;
 import ai.tradepilot.execution.awake.SleepMonitor;
@@ -93,6 +94,7 @@ public class OutageWatcher {
 
   /** Scheduled entry point; never throws, so the schedule keeps running. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.alerts.outage-initial-delay:60s}",
       fixedDelayString = "${tradepilot.alerts.outage-every:15s}")
   public void run() {

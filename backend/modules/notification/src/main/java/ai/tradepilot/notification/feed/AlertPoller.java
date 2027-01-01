@@ -1,5 +1,6 @@
 package ai.tradepilot.notification.feed;
 
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.notification.Alert;
 import ai.tradepilot.notification.AlertDeliveryException;
 import ai.tradepilot.notification.AlertService;
@@ -93,6 +94,7 @@ public class AlertPoller {
 
   /** Scheduled entry point; never throws, so the schedule keeps running. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.alerts.poll-initial-delay:20s}",
       fixedDelayString = "${tradepilot.alerts.poll-every:5s}")
   @SchedulerLock(name = "alert-poller", lockAtMostFor = "PT2M")

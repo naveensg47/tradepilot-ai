@@ -2,6 +2,7 @@ package ai.tradepilot.tracker;
 
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.marketdata.CandleFeed;
 import ai.tradepilot.marketdata.live.ConditionalOnLivePricesEnabled;
 import ai.tradepilot.signal.decision.SignalTracking;
@@ -59,7 +60,7 @@ public class SignalRechecker {
   }
 
   /** Scores the next few ideas; a failure ends the pass and is tried again on the next one. */
-  @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT1M")
+  @Scheduled(scheduler = SlowJobs.SCHEDULER, initialDelayString = "PT1M", fixedDelayString = "PT1M")
   public void run() {
     try {
       int corrected = 0;

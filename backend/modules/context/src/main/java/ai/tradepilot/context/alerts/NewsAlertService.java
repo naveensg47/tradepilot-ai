@@ -1,5 +1,6 @@
 package ai.tradepilot.context.alerts;
 
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.context.http.ContextHttp;
 import ai.tradepilot.context.http.FeedException;
 import ai.tradepilot.context.impact.NewsImpactService;
@@ -77,6 +78,7 @@ public class NewsAlertService implements MarketInput {
 
   /** Reads this week's calendar again; every 30 minutes, first shortly after startup. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.context.news-alerts.initial-delay:15s}",
       fixedDelayString = "${tradepilot.context.news-alerts.refresh-every:30m}")
   public void refresh() {

@@ -2,6 +2,7 @@ package ai.tradepilot.tracker;
 
 import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Timeframe;
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.marketdata.CandleFeed;
 import ai.tradepilot.marketdata.live.ConditionalOnLivePricesEnabled;
 import ai.tradepilot.marketdata.live.RealMarketPriceEvent;
@@ -99,7 +100,10 @@ public class SignalTracker {
   }
 
   /** Replays the gap of every signal that has one; what fails is tried again on the next pass. */
-  @Scheduled(initialDelayString = "PT5S", fixedDelayString = "PT10S")
+  @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
+      initialDelayString = "PT5S",
+      fixedDelayString = "PT10S")
   public void catchUp() {
     for (TrackedSignal signal : signalsBehind()) {
       try {

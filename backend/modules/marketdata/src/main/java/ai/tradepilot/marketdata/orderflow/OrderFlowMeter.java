@@ -2,6 +2,7 @@ package ai.tradepilot.marketdata.orderflow;
 
 import ai.tradepilot.common.domain.TakerTrade;
 import ai.tradepilot.common.exchange.RecentTradesSource;
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.marketdata.orderflow.OrderFlowReading.Control;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -61,6 +62,7 @@ public class OrderFlowMeter {
 
   /** Reads the tape of every instrument; a failure is logged and the next poll tries again. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       fixedDelayString = "${tradepilot.marketdata.order-flow.poll-every:3s}",
       initialDelayString = "${tradepilot.marketdata.order-flow.poll-every:3s}")
   public void poll() {

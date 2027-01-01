@@ -1,5 +1,6 @@
 package ai.tradepilot.context.macro;
 
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.context.http.ContextHttp;
 import ai.tradepilot.context.http.FeedException;
 import ai.tradepilot.context.inputs.MarketInput;
@@ -54,6 +55,7 @@ public class MacroService implements MarketInput {
 
   /** Reads every market again; every 5 minutes by default, first shortly after startup. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.context.macro.initial-delay:20s}",
       fixedDelayString = "${tradepilot.context.macro.refresh-every:5m}")
   public void refresh() {
