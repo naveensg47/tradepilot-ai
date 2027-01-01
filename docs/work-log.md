@@ -35,13 +35,13 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-- ChatGPT · backend/x-stop-size · Recheck explicit stop quantities after edits · no ADR or migration · open (PR #386).
-- ChatGPT · backend/x-entry-size · Prevent missing book quantities becoming phantom fills · no ADR or migration · open (PR #387).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | ChatGPT and Claude | A waiting entry that Delta lists without its unfilled size is looked up, not counted as filled (no ADR, no migration) | #387 |
+| 2027-01-01 | ChatGPT and Claude | A put-back stop also stays when a returning stop turns out smaller after its price was moved (no ADR, no migration) | #386 |
 | 2027-01-01 | ChatGPT and Claude | A cancelled entry without a clear filled size is looked up again; if it stays unclear, the position size decides (no ADR, no migration) | #385 |
 | 2027-01-01 | ChatGPT and Claude | Contracts of a waiting entry that filled are recorded also when only the order lookup shows them (no ADR, no migration) | #384 |
 | 2027-01-01 | ChatGPT and Claude | A put-back stop counts as gone only once Delta confirms its cancellation (no ADR, no migration) | #383 |
