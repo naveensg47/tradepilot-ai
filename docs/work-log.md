@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/r-partial-history · Recover missed partial exit fills from order history · no ADR or migration · in progress.
+- ChatGPT · backend/r-partial-history · Recover missed partial exit fills from order history · no ADR or migration · open (PR #375).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
