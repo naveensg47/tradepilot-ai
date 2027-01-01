@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0202 (0151, 0156 and 0158 were not used; they stay unused) |
-| Flyway migration | V88 |
+| ADR | 0203 (0151, 0156 and 0158 were not used; they stay unused) |
+| Flyway migration | V90 |
 
-_Checked against 8ca33487: ADRs through 0199 (0200 is claimed by PR #398, 0201 by the slow jobs PR) and migration V87 are in use. Keep one row per item: change
+_ADRs through 0200 and migration V88 are in use; 0201 and V89 are claimed by the strategy tools for every account, 0202 by PR #399. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -35,15 +35,16 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-- Claude: slow AI answers and news sites no longer hold up the watch over trades; orders without a size stay readable (ADR-0201, no migration), open (PR #399)
+- Claude: slow AI answers and news sites no longer hold up the watch over trades; orders without a size stay readable (ADR-0202, no migration), open (PR #399)
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
-| 2027-01-01 | Claude | Full Zerodha screens: Home, Charts, Options, Trades and Results (ADR-0199, no migration) | #397 |
-| 2027-01-01 | Claude | Scalp, intraday and swing paper trades in weekly Nifty and Sensex options, live candles (ADR-0198, V87) | #396 |
+| 2027-01-01 | Claude | Let the strategies and the AI trade a past day (ADR-0200, V88) | #398 |
 | 2027-01-01 | ChatGPT | Requirements baseline and integrated safety validation (no ADR, no migration) | #395 |
+| 2027-01-01 | Claude | Full Zerodha screens: Home, Charts, Options, Trades and Results (ADR-0199, no migration) | #397 |
+| 2027-01-01 | Claude | Scalp, intraday and swing paper trades in weekly Nifty and Sensex options (ADR-0198, V87) | #396 |
 | 2027-01-01 | Claude | Nifty and Sensex trade type tabs, swing suggestions only (ADR-0197, no migration) | #394 |
 | 2027-01-01 | Claude | Swing, intraday and scalp tabs for Nifty and Sensex (ADR-0197, no migration) | #394 |
 | 2027-01-01 | ChatGPT and Claude | New trades wait while an order of an earlier trade is still open on the same market (no ADR, no migration) | #391 |

@@ -108,9 +108,15 @@ public class ClaudePastReadJudge implements PastReadJudge {
 
   /** {@inheritDoc} */
   @Override
+  public InstructionVersion indexDayVersion() {
+    return prompts.indexDayVersion();
+  }
+
+  /** {@inheritDoc} */
+  @Override
   public BigDecimal worstCost(String tag, PastQuestion question) {
     long input =
-        (prompts.systemPrompt(tag).length() + prompts.userMessage(tag, question.request()).length())
+        (prompts.systemPrompt(tag).length() + prompts.userMessage(tag, question).length())
                 / CHARS_PER_TOKEN
             + SCHEMA_TOKENS;
     BigDecimal inputEquivalent = CACHE_WRITE.multiply(BigDecimal.valueOf(input));
@@ -176,7 +182,7 @@ public class ClaudePastReadJudge implements PastReadJudge {
                       .model(settings.model())
                       .maxTokens(settings.maxTokens())
                       .systemOfTextBlockParams(List.of(system))
-                      .addUserMessage(prompts.userMessage(tag, q.request()))
+                      .addUserMessage(prompts.userMessage(tag, q))
                       .outputConfig(output)
                       .build())
               .build());

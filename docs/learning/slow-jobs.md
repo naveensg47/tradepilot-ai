@@ -17,4 +17,4 @@ outsiders gets its own threads, so it can only hold up its own kind.
    waits for others.
 3. Remove `scheduler = SlowJobs.SCHEDULER` from one job and run `SlowJobsTest`.
 
-Why we chose this: [ADR-0201](../adr/0201-slow-jobs-on-their-own-threads.md).
+Why we chose this: [ADR-0202](../adr/0202-slow-jobs-on-their-own-threads.md).

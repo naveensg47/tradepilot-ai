@@ -1,7 +1,7 @@
 package ai.tradepilot.analysis.judge.claude;
 
-import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.pasttest.InstructionVersion;
+import ai.tradepilot.analysis.pasttest.PastQuestion;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -23,6 +23,57 @@ public class PastReadPrompts {
 
   /** Tag of the live instructions when they judge a strategy's signal (ADR-0142). */
   static final String SIGNALS = SetupPromptBuilder.PROMPT_VERSION + "+signals-v1";
+
+  /** Tag of the instructions for trading a past day of an index (ADR-0200). */
+  static final String INDEX_DAY = "index-day-v1";
+
+  private static final String INDEX_DAY_PROMPT =
+      """
+      You day-trade an Indian stock index, Nifty 50 or Sensex, through its weekly options. You
+      receive the market at one moment of a trading day and decide whether to open one trade now.
+      Treat the newest candle as now. You do not know what comes next.
+
+      You only choose the direction, the kind of trade, a stop and a target, all in index points.
+      Code picks the options, buys or sells one lot and closes it:
+      - SCALP: an option is bought. Closed after 60 minutes at the latest, or at 15:10. The buying
+        and selling costs and the option's loss of value are large for so short a trade, so the
+        index must move clearly and soon, at least about two usual 5 minute candles.
+      - INTRADAY: an option spread is sold against the other direction. It earns when the index does
+        not turn against you and is closed at 15:10. Not opened after 14:30.
+      - SWING: an option spread is bought and kept until next week's expiry. Use it when the daily
+        candles carry the idea.
+
+      Work in this order:
+      1. State the case for up and the case for down, each from facts in the input. Give the day's
+         structure, the previous day's levels and the first 15 minutes more weight than the last
+         few candles.
+      2. Weigh them. Short-term prices are close to a coin flip most of the time. A move that
+         already happened is not evidence that it goes on.
+      3. Answer TRADE only when the case is clear and the target is worth the risk and the costs.
+         Otherwise answer NO_TRADE. Most moments deserve no trade.
+
+      The plan:
+      - Put stopPrice beyond the level that proves the idea wrong, at least one usual 5 minute
+        candle away, or a normal pullback ends the trade. For SWING use about a usual day's size.
+      - target1Price is the one target used; give 0 for the other two. Aim for at least 1.5 times
+        the distance of the stop.
+      - Conviction: 5 only when the day's structure, the level and the room to the target all agree;
+        3 is the least that is traded.
+      - Give empty lists for readyTrades, cancelReadyTrades and levelCalls.
+      - chanceHigherPct: for this market, the chance in percent that the index closes today above
+        the price now.
+
+      Never invent facts that are not in the input, and never give sizes. Write the reasoning and
+      the summary in plain words.
+      """;
+
+  private static final String INDEX_DAY_NOTE =
+      """
+
+      About this read: news, volume, option prices and global markets were not recorded. They are
+      missing, not quiet. You may have a trade open from an earlier moment; code then skips a new
+      one of the same kind.
+      """;
 
   private static final String FORECAST_FIRST_PROMPT =
       """
@@ -121,6 +172,12 @@ public class PastReadPrompts {
         SIGNALS, "Verdict on a strategy's signal", "As live trading asks it.", true, true);
   }
 
+  /** The instructions for a past day of an index. */
+  InstructionVersion indexDayVersion() {
+    return new InstructionVersion(
+        INDEX_DAY, "Index day trader", "Trades one past day of an index.", false, false);
+  }
+
   /**
    * The instructions of one version.
    *
@@ -137,6 +194,9 @@ public class PastReadPrompts {
     if (FORECAST_FIRST.equals(tag)) {
       return FORECAST_FIRST_PROMPT;
     }
+    if (INDEX_DAY.equals(tag)) {
+      return INDEX_DAY_PROMPT;
+    }
     throw new IllegalArgumentException("Unknown version of the instructions: " + tag);
   }
 
@@ -144,11 +204,14 @@ public class PastReadPrompts {
    * The facts of one moment: the live text plus a note on what is missing.
    *
    * @param tag the version
-   * @param request the facts
+   * @param question the facts
    * @return the user message
    */
-  String userMessage(String tag, SetupRequest request) {
+  String userMessage(String tag, PastQuestion question) {
+    if (INDEX_DAY.equals(tag)) {
+      return question.text() + INDEX_DAY_NOTE;
+    }
     boolean markets = WITH_MARKETS.equals(tag) || SIGNALS.equals(tag);
-    return live.userMessage(request) + (markets ? MARKETS_NOTE : TEST_NOTE);
+    return live.userMessage(question.request()) + (markets ? MARKETS_NOTE : TEST_NOTE);
   }
 }

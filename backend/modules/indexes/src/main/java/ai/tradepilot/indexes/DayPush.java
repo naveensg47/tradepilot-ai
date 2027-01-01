@@ -12,7 +12,9 @@ final class DayPush {
   private static final int BREAK_CANDLES = 6;
   private static final int FAST = 9;
   private static final int SLOW = 21;
-  private static final int RANGE_CANDLES = 20;
+
+  /** Candles over which the usual size is averaged. */
+  static final int RANGE_CANDLES = 20;
 
   private DayPush() {}
 

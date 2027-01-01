@@ -4,10 +4,13 @@ import ai.tradepilot.analysis.judge.SetupJudgement;
 import ai.tradepilot.analysis.judge.SetupRequest;
 import ai.tradepilot.analysis.setup.Bars;
 import ai.tradepilot.backtest.research.engine.CostModel;
+import ai.tradepilot.common.domain.Candle;
 import ai.tradepilot.common.domain.Instrument;
+import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.signal.decision.Evaluation;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -19,11 +22,11 @@ import java.util.Optional;
  * @param costs fees, spread, slippage and funding
  * @param reader rebuilds reads and checks plans
  */
-record PastMarket(
+public record PastMarket(
     Instrument instrument, PastCandles candles, Bars bars, CostModel costs, PastReader reader) {
 
   /** The market's symbol. */
-  String symbol() {
+  public String symbol() {
     return instrument.symbol();
   }
 
@@ -33,7 +36,7 @@ record PastMarket(
    * @param at the close
    * @return the facts, or empty when too few candles are stored
    */
-  Optional<SetupRequest> read(Instant at) {
+  public Optional<SetupRequest> read(Instant at) {
     return reader.read(this, at);
   }
 
@@ -68,7 +71,19 @@ record PastMarket(
    * @param atr the 5 minute range at the read
    * @return accepted with the stop and targets that would be traded, or refused
    */
-  Evaluation check(SetupJudgement judgement, BigDecimal entry, Instant at, double atr) {
+  public Evaluation check(SetupJudgement judgement, BigDecimal entry, Instant at, double atr) {
     return reader.check(this, judgement, entry, at, atr);
+  }
+
+  /**
+   * The newest candles that had closed by a past moment.
+   *
+   * @param frame candle size
+   * @param at the moment
+   * @param limit most candles
+   * @return oldest first
+   */
+  public List<Candle> known(Timeframe frame, Instant at, int limit) {
+    return candles.at(at).findLatest(symbol(), frame, at, limit);
   }
 }

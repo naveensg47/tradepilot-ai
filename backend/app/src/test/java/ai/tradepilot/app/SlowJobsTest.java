@@ -21,7 +21,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
-/** Jobs that wait for outside answers must not hold up the watch over open trades (ADR-0201). */
+/** Jobs that wait for outside answers must not hold up the watch over open trades (ADR-0202). */
 class SlowJobsTest {
 
   /**
@@ -39,6 +39,7 @@ class SlowJobsTest {
           "LatencyWatchdog.evaluate",
           "NewsAlertService.check",
           "NewsMoveTrader.prepare",
+          "PastDayAi.wake",
           "ResultChecker.run",
           "SleepMonitor.beat",
           "TradeManager.run",

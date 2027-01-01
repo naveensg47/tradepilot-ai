@@ -9,16 +9,18 @@ import java.time.Duration;
  * Careful on purpose: when one candle holds both, the stop counts. It is a ruler for comparing
  * entries, not the account: the real trade manager takes part profit and moves the stop.
  */
-final class TradeFollower {
+public final class TradeFollower {
 
   /** How a followed trade ended. */
-  enum End {
+  public enum End {
     /** The first target came first. */
     TARGET,
     /** The stop came first. */
     STOP,
     /** Neither came in time; closed at the market. */
-    TIME
+    TIME,
+    /** Still running when the candles end; valued at the last price. */
+    OPEN
   }
 
   /**
@@ -29,6 +31,16 @@ final class TradeFollower {
    */
   record Result(End end, double netR) {}
 
+  /**
+   * A followed trade with its end, for showing it on a chart (ADR-0200).
+   *
+   * @param end how it ended, {@link End#OPEN} when it still runs
+   * @param netR result after costs, in multiples of the risk
+   * @param exit price it ended at, or the last known one
+   * @param at close of the candle it ended in, epoch seconds
+   */
+  public record Followed(End end, double netR, double exit, long at) {}
+
   private final Bars bars;
   private final CostModel costs;
   private final long maxHoldSeconds;
@@ -38,7 +50,7 @@ final class TradeFollower {
    * @param costs fees, spread, slippage and funding
    * @param maxHold longest a trade is held
    */
-  TradeFollower(Bars bars, CostModel costs, Duration maxHold) {
+  public TradeFollower(Bars bars, CostModel costs, Duration maxHold) {
     this.bars = bars;
     this.costs = costs;
     this.maxHoldSeconds = maxHold.toSeconds();
@@ -65,6 +77,33 @@ final class TradeFollower {
       double reward,
       boolean insideCandle,
       double atr) {
+    Followed f = followToNow(index, sign, entry, risk, reward, insideCandle, atr);
+    return f == null || f.end() == End.OPEN ? null : new Result(f.end(), f.netR());
+  }
+
+  /**
+   * Follows a trade like {@link #follow}, but values one that still runs at the last price.
+   *
+   * @param index the candle of the entry
+   * @param sign 1 for a buy, -1 for a sell
+   * @param entry entry price
+   * @param risk points from the entry to the stop
+   * @param reward points from the entry to the target
+   * @param insideCandle {@code true} when the entry came somewhere inside its candle
+   * @param atr normal candle range, for slippage at the stop
+   * @return what became of it, or {@code null} when there is no candle at the entry
+   */
+  public Followed followToNow(
+      int index,
+      int sign,
+      double entry,
+      double risk,
+      double reward,
+      boolean insideCandle,
+      double atr) {
+    if (index >= bars.size()) {
+      return null;
+    }
     double stop = entry - sign * risk;
     double target = entry + sign * reward;
     long entered = bars.openTime(index);
@@ -86,11 +125,13 @@ final class TradeFollower {
             End.TIME, sign, entry, bars.close(i), risk, entered, bars.closeTime(i), false);
       }
     }
-    return null;
+    int last = bars.size() - 1;
+    return result(
+        End.OPEN, sign, entry, bars.close(last), risk, entered, bars.closeTime(last), false);
   }
 
   /** Takes the costs off; only a target is a waiting (maker) order. */
-  private Result result(
+  private Followed result(
       End end,
       int sign,
       double entry,
@@ -106,6 +147,6 @@ final class TradeFollower {
             - costs.fee(exit, maker)
             - (maker ? 0 : costs.marketFillCost())
             - costs.funding().paid(sign, from, to, entry);
-    return new Result(end, points / risk);
+    return new Followed(end, points / risk, exit, to);
   }
 }

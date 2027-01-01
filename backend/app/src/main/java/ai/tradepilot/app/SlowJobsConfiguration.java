@@ -7,7 +7,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 /**
  * Gives jobs that wait for outside answers their own threads, away from the one that watches open
- * trades (ADR-0201).
+ * trades (ADR-0202).
  */
 @Configuration(proxyBeanMethods = false)
 public class SlowJobsConfiguration {

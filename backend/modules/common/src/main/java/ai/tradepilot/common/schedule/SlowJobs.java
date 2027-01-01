@@ -1,7 +1,7 @@
 package ai.tradepilot.common.schedule;
 
 /**
- * The scheduler for repeated jobs that may take long (ADR-0201).
+ * The scheduler for repeated jobs that may take long (ADR-0202).
  *
  * <p>All jobs with a fixed delay share one thread unless they name another scheduler. That thread
  * watches stops and targets, compares the trades with Delta and checks that prices still arrive, so
