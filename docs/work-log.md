@@ -33,17 +33,17 @@ when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` 
 migration fails on existing databases.
 
 ## In progress
-- ChatGPT · backend/v-stop-handoff · Keep restored protection until returning stops cover the position · no ADR or migration · open (PR #382).
-- ChatGPT · backend/v-stop-cancel · Keep unconfirmed stop cancellations visible to reconciliation · no ADR or migration · open (PR #383).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-- ChatGPT · backend/w-lookup-fill · Record lookup-only partial entry fills · no ADR or migration · open (PR #384).
-- ChatGPT · backend/w-entry-cancel · Prevent phantom fills from incomplete entry cancellations · no ADR or migration · open (PR #385).
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | ChatGPT and Claude | A cancelled entry without a clear filled size is looked up again; if it stays unclear, the position size decides (no ADR, no migration) | #385 |
+| 2027-01-01 | ChatGPT and Claude | Contracts of a waiting entry that filled are recorded also when only the order lookup shows them (no ADR, no migration) | #384 |
+| 2027-01-01 | ChatGPT and Claude | A put-back stop counts as gone only once Delta confirms its cancellation (no ADR, no migration) | #383 |
+| 2027-01-01 | ChatGPT and Claude | A put-back stop stays until the returning stops cover the whole trade (no ADR, no migration) | #382 |
 | 2027-01-01 | ChatGPT and Claude | News trades and the sideways trial close at their time limit even when no price arrives (no ADR, no migration) | #381 |
 | 2027-01-01 | ChatGPT and Claude | A part sold at a target is also settled by the position size when only Delta's order history shows the order (no ADR, no migration) | #380 |
 | 2027-01-01 | ChatGPT and Claude | A close that Delta cancelled without saying how much it filled is sent again for what is left (no ADR, no migration) | #379 |
