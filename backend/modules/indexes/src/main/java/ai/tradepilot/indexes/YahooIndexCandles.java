@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,6 +28,9 @@ public class YahooIndexCandles implements IndexCandles {
 
   /** Pause after a failed read, so a feed that refuses us is not pressed harder. */
   private static final Duration PAUSE = Duration.ofMinutes(1);
+
+  /** Longest period of one minute candles the feed gives in one answer. */
+  private static final Duration PART = Duration.ofDays(7);
 
   private final ContextHttp http;
   private final IndexOptionSettings settings;
@@ -65,6 +69,29 @@ public class YahooIndexCandles implements IndexCandles {
       throw new IllegalStateException("No candles of " + feedSymbol + " could be read");
     }
     return answer.candles();
+  }
+
+  /** {@inheritDoc} */
+  @Override
+  public List<Candle> past(String feedSymbol, Instant from, Instant to) {
+    List<Candle> all = new ArrayList<>();
+    for (Instant start = from; start.isBefore(to); start = start.plus(PART)) {
+      Instant end = start.plus(PART).isBefore(to) ? start.plus(PART) : to;
+      String url =
+          settings
+              .urlTemplate()
+              .replace("{symbol}", URLEncoder.encode(feedSymbol, StandardCharsets.UTF_8))
+              .replace("{interval}", CandleInterval.M1.code())
+              .replace(
+                  "range={range}",
+                  "period1=%d&period2=%d".formatted(start.getEpochSecond(), end.getEpochSecond()));
+      // The feed adds its newest price to every answer, however old the period is.
+      Instant first = start;
+      parse(http.getAs(url, YahooIndexPrices.AGENT), CandleInterval.M1).stream()
+          .filter(c -> !c.start().isBefore(first) && c.start().isBefore(end))
+          .forEach(all::add);
+    }
+    return List.copyOf(all);
   }
 
   /** Asks the feed; after a failure the older candles stay, and their times show their age. */
