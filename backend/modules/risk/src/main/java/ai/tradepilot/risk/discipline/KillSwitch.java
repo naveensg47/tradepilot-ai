@@ -194,25 +194,34 @@ public class KillSwitch {
       failures.add("Final check interrupted. Check the exchange now.");
       return;
     }
-    confirm(snapshot(), closed, cancelled, failures);
+    Snapshot last = snapshot();
+    if (cancelKeptWhenClosed(kept, last, cancelled, failures)) {
+      // The position only read flat after the pause; look again so the summary is about now.
+      last = snapshot();
+    }
+    confirm(last, closed, cancelled, failures);
   }
 
   /**
-   * Cancels the reduce-only orders kept for a symbol once the first check reads that symbol flat.
-   * An accepted close is not proof of a fill, so a symbol still listed keeps its stop; the final
-   * check then reports either the open position (stop kept) or the leftover order. One attempt
-   * each, never a loop.
+   * Cancels the reduce-only orders kept for a symbol once a check reads that symbol flat. An
+   * accepted close is not proof of a fill, so a symbol still listed keeps its stop, and the summary
+   * reports it. Each order is tried once, after the first check or after the final one.
+   *
+   * @param kept the orders still kept; those tried here are removed
+   * @return whether any cancel was tried
    */
-  private void cancelKeptWhenClosed(
-      List<ExchangeOrder> kept, Snapshot first, List<String> cancelled, List<String> failures) {
-    if (first.positions() == null) {
-      return;
+  private boolean cancelKeptWhenClosed(
+      List<ExchangeOrder> kept, Snapshot seen, List<String> cancelled, List<String> failures) {
+    if (seen.positions() == null) {
+      return false;
     }
-    for (ExchangeOrder o : kept) {
-      if (first.positions().stream().noneMatch(p -> p.symbol().equals(o.symbol()))) {
-        cancelOne(o, cancelled, failures);
-      }
-    }
+    List<ExchangeOrder> flat =
+        kept.stream()
+            .filter(o -> seen.positions().stream().noneMatch(p -> p.symbol().equals(o.symbol())))
+            .toList();
+    flat.forEach(o -> cancelOne(o, cancelled, failures));
+    kept.removeAll(flat);
+    return !flat.isEmpty();
   }
 
   /** Open orders and open positions as the exchange reports them; a part is null if unreadable. */
@@ -375,7 +384,7 @@ public class KillSwitch {
       orders = exchange.getOpenOrders();
     } catch (RuntimeException e) {
       failures.add("Could not read open orders: " + plain(e));
-      return List.of();
+      return new ArrayList<>();
     }
     List<ExchangeOrder> kept = new ArrayList<>();
     for (ExchangeOrder o : orders) {
