@@ -162,6 +162,43 @@ class TradeReconcilerTest {
   }
 
   @Test
+  void anEntryThatNeverTellsItsFillIsSettledByThePosition() {
+    settleUnclearEntry(List.of(new Position("BTCUSD", 20, null)));
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.OPEN);
+    assertThat(trades.only().filledContracts()).isEqualTo(20);
+  }
+
+  @Test
+  void anEntryThatNeverTellsItsFillEndsWhenThereIsNoPosition() {
+    settleUnclearEntry(List.of());
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.CANCELLED);
+    assertThat(status.problem(USER)).isEmpty();
+  }
+
+  /** Two passes over a cancelled entry that leaves out its unfilled size. */
+  private void settleUnclearEntry(List<Position> positions) {
+    save(trade(TradeStatus.WAITING_FOR_ENTRY));
+    when(exchange.getPositions()).thenReturn(positions);
+    when(exchange.findOrder("tp-1"))
+        .thenReturn(
+            Optional.of(
+                ExchangeOrder.basic(
+                    777,
+                    "tp-1",
+                    "BTCUSD",
+                    OrderSide.BUY,
+                    OrderType.LIMIT,
+                    50,
+                    0,
+                    null,
+                    OrderState.CANCELLED,
+                    CREATED)));
+    reconciler.reconcile();
+    assertThat(trades.only().status()).isEqualTo(TradeStatus.WAITING_FOR_ENTRY);
+    reconciler.reconcile();
+  }
+
+  @Test
   void aCancelReplyWithoutAFillPriceIsNotTakenAsAFill() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));
     clock.set(CREATED.plus(Duration.ofHours(2)));

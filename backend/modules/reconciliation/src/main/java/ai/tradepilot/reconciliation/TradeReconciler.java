@@ -27,6 +27,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -82,6 +83,9 @@ public class TradeReconciler implements ExchangeRecheck {
   private final TradeLock lock;
   private final StopRestorer stops;
   private int failedReads;
+
+  /** Cancelled entries whose filled size was unclear on the last pass. */
+  private final Set<Long> unclearEntries = new HashSet<>();
 
   /**
    * @param exchange the trading venue
@@ -145,6 +149,7 @@ public class TradeReconciler implements ExchangeRecheck {
         trades.findLive().stream()
             .filter(t -> exchangeAccount.filter(t.userId()::equals).isPresent())
             .toList();
+    unclearEntries.retainAll(live.stream().map(ManagedTrade::id).toList());
     Set<UUID> users = new LinkedHashSet<>();
     exchangeAccount.ifPresent(users::add);
     live.forEach(t -> users.add(t.userId()));
@@ -377,14 +382,9 @@ public class TradeReconciler implements ExchangeRecheck {
       }
       case FILLED -> open(trade, order, now, "Entry filled");
       case CANCELLED -> {
-        // An omitted unfilled_size decodes as zero. Without a fill price that is
-        // indistinguishable from a full fill. Keep the entry live for another lookup.
-        if (order.size() != trade.contracts()
-            || order.unfilledSize() < 0
-            || order.unfilledSize() > order.size()
-            || (order.unfilledSize() == 0
-                && (order.averageFillPrice() == null || order.averageFillPrice().signum() <= 0))) {
-          throw new IllegalStateException("Delta entry cancellation has no reliable fill quantity");
+        if (unclear(trade, order)) {
+          settleEntry(trade, order, expired);
+          return;
         }
         if (order.filledSize() > 0) {
           open(trade, order, now, "Entry partly filled, rest cancelled");
@@ -404,6 +404,69 @@ public class TradeReconciler implements ExchangeRecheck {
       }
       default -> log.warn("Trade {}: Delta reports order state {}", trade.id(), order.state());
     }
+  }
+
+  /**
+   * Whether a cancelled entry does not say how much of it filled. An unfilled size that Delta
+   * leaves out reads as zero, which without a fill price looks like a full fill.
+   */
+  private static boolean unclear(ManagedTrade trade, ExchangeOrder order) {
+    return order.size() != trade.contracts()
+        || order.unfilledSize() < 0
+        || order.unfilledSize() > order.size()
+        || (order.unfilledSize() == 0
+            && (order.averageFillPrice() == null || order.averageFillPrice().signum() <= 0));
+  }
+
+  /**
+   * Ends a cancelled entry whose filled size stays unclear. The first time the pass stops here and
+   * new trades wait; the next time the position says what filled, because an entry left waiting
+   * would pause the account for good. Only one trade per market can be live, so the position is
+   * this trade's.
+   */
+  private void settleEntry(ManagedTrade trade, ExchangeOrder order, boolean expired) {
+    if (unclearEntries.add(trade.id())) {
+      throw new IllegalStateException("Delta entry cancellation has no reliable fill quantity");
+    }
+    Optional<Position> position =
+        exchange.getPositions().stream()
+            .filter(p -> trade.symbol().equals(p.symbol()) && p.isOpen())
+            .findFirst();
+    long held = position.map(Position::size).orElse(0L) * trade.direction().sign();
+    if (held < 0 || held > trade.contracts()) {
+      throw new IllegalStateException("Position does not match the cancelled entry");
+    }
+    // Contracts seen filled before may have been stopped out since; the close finds them.
+    long filled = Math.max(held, trade.filledContracts());
+    log.warn(
+        "Trade {} {}: entry cancelled without a fill size; {} of {} contracts by the position",
+        trade.id(),
+        trade.symbol(),
+        filled,
+        trade.contracts());
+    BigDecimal price =
+        position
+            .map(Position::entryPrice)
+            .filter(p -> p.signum() > 0)
+            .orElse(trade.entryPrice() != null ? trade.entryPrice() : trade.plannedEntry());
+    applyEntry(
+        trade,
+        new ExchangeOrder(
+            order.exchangeOrderId(),
+            trade.clientOrderId(),
+            trade.symbol(),
+            trade.direction().entrySide(),
+            order.type(),
+            trade.contracts(),
+            trade.contracts() - filled,
+            order.limitPrice(),
+            OrderState.CANCELLED,
+            order.createdAt(),
+            filled > 0 ? price : null,
+            order.commission(),
+            false,
+            null),
+        expired || !clock.instant().isBefore(trade.entryExpiresAt()));
   }
 
   /** Marks the entry filled: the position is open and its bracket protects it. */
