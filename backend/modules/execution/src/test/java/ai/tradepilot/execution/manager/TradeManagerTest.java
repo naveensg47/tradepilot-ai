@@ -437,6 +437,25 @@ class TradeManagerTest {
   }
 
   @Test
+  void lostCloseOfAPositionThatShrankIsSentAgainForTheRest() {
+    ManagedTrade t = save(4);
+    when(exchange.placeOrder(any())).thenThrow(new IllegalStateException("lost reply"));
+    manager.closeByHand(USER, t.id());
+    clock.set(OPENED.plus(Duration.ofMinutes(4)));
+    when(exchange.findOrder(any())).thenReturn(Optional.empty());
+    when(exchange.getPositions())
+        .thenReturn(List.of(new ai.tradepilot.common.domain.Position("BTCUSD", 1, null)));
+
+    manager.manageAll();
+    manager.manageAll();
+
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange, times(2)).placeOrder(sent.capture());
+    assertThat(sent.getValue().size()).isEqualTo(1);
+    assertThat(sent.getValue().reduceOnly()).isTrue();
+  }
+
+  @Test
   void lostCloseRetriesOnlyAfterSuccessfulReadsConfirmTheOriginalPositionRemains() {
     ManagedTrade t = save(4);
     String cid = "tmx-" + t.id();

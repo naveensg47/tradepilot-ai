@@ -6,6 +6,7 @@ import ai.tradepilot.common.domain.ExchangeOrder;
 import ai.tradepilot.common.domain.OrderRequest;
 import ai.tradepilot.common.domain.OrderState;
 import ai.tradepilot.common.domain.OrderType;
+import ai.tradepilot.common.domain.Position;
 import ai.tradepilot.common.domain.StopKind;
 import ai.tradepilot.common.domain.Timeframe;
 import ai.tradepilot.common.domain.TradingStyle;
@@ -1127,12 +1128,22 @@ public class TradeManager {
             .anyMatch(o -> m.pendingClientId().equals(o.clientOrderId()))) {
           return;
         }
-        if (m.pendingKind() == PendingKind.EXIT
-            && exchange.getPositions().stream()
-                .noneMatch(p ->
-                    t.symbol().equals(p.symbol())
-                        && p.size() == t.direction().sign() * m.openContracts())) {
-          return; // Flat or changed position: leave the pending close for reconciliation.
+        if (m.pendingKind() == PendingKind.EXIT) {
+          long held =
+              exchange.getPositions().stream()
+                      .filter(p -> t.symbol().equals(p.symbol()))
+                      .mapToLong(Position::size)
+                      .sum()
+                  * t.direction().sign();
+          if (held <= 0) {
+            return; // Flat or reversed: reconciliation closes the trade or reports the difference.
+          }
+          if (held < m.openContracts()) {
+            // Part of it is gone already. The rest must still be closed, so keep trying with that.
+            log.warn("Trade {}: {} of {} contracts left to close", t.id(), held, m.openContracts());
+            plans.save(m.withPartial(m.openContracts() - held, now));
+            return;
+          }
         }
         log.warn("Trade {}: pending order {} not found on Delta", t.id(), m.pendingClientId());
         plans.save(m.withoutPending(now));
