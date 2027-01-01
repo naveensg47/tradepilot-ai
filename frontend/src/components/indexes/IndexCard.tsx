@@ -53,13 +53,16 @@ export function IndexCard({ state: s, now }: { state: IndexState; now: number })
         <DayTrace candles={candles.data?.candles ?? []} previousClose={s.previousClose} />
       </Link>
       <p className="text-sm">
-        <span className={`font-semibold ${TONES[read.tone]}`}>{read.title}.</span>{' '}
+        <span className={`font-semibold ${TONES[read.tone]}`}>
+          {!s.open && s.last != null && 'At the close: '}
+          {read.title}.
+        </span>{' '}
         <span className="text-slate-400">{read.text}</span>
       </p>
       <dl className="quote-stats">
         <Stat label="Day’s range" value={`${indexPrice(s.dayLow)} – ${indexPrice(s.dayHigh)}`} />
         <Stat
-          label="Yesterday"
+          label="Day before"
           value={`${indexPrice(s.previousLow)} – ${indexPrice(s.previousHigh)}`}
         />
         <Stat

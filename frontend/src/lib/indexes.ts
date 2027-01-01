@@ -97,33 +97,33 @@ export function usualDayMove(price: number | null, vix: number | null): number |
 export function dayRead(s: IndexState): { title: string; text: string; tone: 'up' | 'down' | '' } {
   const { last, previousHigh, previousLow, openingHigh, openingLow } = s
   if (last == null || previousHigh == null || previousLow == null) {
-    return { title: 'Not enough prices yet', text: 'Waiting for today’s first prices.', tone: '' }
+    return { title: 'Not enough prices yet', text: 'Waiting for the day’s first prices.', tone: '' }
   }
   if (last > previousHigh) {
     return {
-      title: 'Above yesterday’s high',
-      text: 'Buyers are stronger than yesterday. A fall back below that price would undo it.',
+      title: 'Above the previous day’s high',
+      text: 'Buyers are stronger than the day before. A fall back below that price would undo it.',
       tone: 'up',
     }
   }
   if (last < previousLow) {
     return {
-      title: 'Below yesterday’s low',
-      text: 'Sellers are stronger than yesterday. A rise back above that price would undo it.',
+      title: 'Below the previous day’s low',
+      text: 'Sellers are stronger than the day before. A rise back above that price would undo it.',
       tone: 'down',
     }
   }
   if (openingHigh != null && last > openingHigh) {
     return {
       title: 'Above the first 15 minutes',
-      text: 'Buyers lead today, but yesterday’s high is still overhead.',
+      text: 'Buyers lead the day, but the previous day’s high is still overhead.',
       tone: 'up',
     }
   }
   if (openingLow != null && last < openingLow) {
     return {
       title: 'Below the first 15 minutes',
-      text: 'Sellers lead today, but yesterday’s low is still below.',
+      text: 'Sellers lead the day, but the previous day’s low is still below.',
       tone: 'down',
     }
   }
@@ -138,13 +138,13 @@ export function dayRead(s: IndexState): { title: string; text: string; tone: 'up
 export function indexLevels(s: IndexState | undefined): ChartLevel[] {
   if (!s) return []
   const marks: [number | null, string, string][] = [
-    [s.previousHigh, 'Yesterday high', 'The last trading day’s highest price.'],
-    [s.previousLow, 'Yesterday low', 'The last trading day’s lowest price.'],
-    [s.previousClose, 'Yesterday close', 'Above it the day is up, below it down.'],
+    [s.previousHigh, 'Previous day high', 'The last trading day’s highest price.'],
+    [s.previousLow, 'Previous day low', 'The last trading day’s lowest price.'],
+    [s.previousClose, 'Previous close', 'Above it the day is up, below it down.'],
     [s.openingHigh, 'First 15 min high', 'Highest price of the first 15 minutes.'],
     [s.openingLow, 'First 15 min low', 'Lowest price of the first 15 minutes.'],
-    [s.dayHigh, 'Today high', 'Today’s highest price so far.'],
-    [s.dayLow, 'Today low', 'Today’s lowest price so far.'],
+    [s.dayHigh, 'Day high', 'The day’s highest price so far.'],
+    [s.dayLow, 'Day low', 'The day’s lowest price so far.'],
     [s.average50, '50-day average', 'Above it the longer trend is up, below it down.'],
   ]
   const seen = new Set<number>()
@@ -222,6 +222,11 @@ export const DAILY_AIM: Record<TradeType, string> = {
   SCALP: '10 to 20',
   INTRADAY: 'about 10',
   SWING: '2 to 5',
+}
+
+/** How many of some ended trades were won, for example "9 of 17 won". */
+export function wonOf(t: IndexTally): string {
+  return t.trades ? `${t.won} of ${t.trades} won` : 'No trade ended yet'
 }
 
 /** Ended trades added up. */

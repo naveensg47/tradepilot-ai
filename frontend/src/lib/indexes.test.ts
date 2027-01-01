@@ -48,8 +48,8 @@ describe('minutesLate', () => {
 
 describe('dayRead', () => {
   it.each<[string, Partial<IndexState>, string]>([
-    ['above everything', { last: 25500 }, 'Above yesterday’s high'],
-    ['below everything', { last: 25000 }, 'Below yesterday’s low'],
+    ['above everything', { last: 25500 }, 'Above the previous day’s high'],
+    ['below everything', { last: 25000 }, 'Below the previous day’s low'],
     ['above the opening range', { last: 25350 }, 'Above the first 15 minutes'],
     ['below the opening range', { last: 25220 }, 'Below the first 15 minutes'],
     ['inside it', { last: 25275 }, 'In the middle'],
@@ -62,7 +62,9 @@ describe('dayRead', () => {
 describe('indexLevels', () => {
   it('draws two marks at one price once and leaves out unknown ones', () => {
     const levels = indexLevels(indexState({ dayHigh: 25400, average50: null }))
-    expect(levels.filter((l) => l.price === 25400).map((l) => l.title)).toEqual(['Yesterday high'])
+    expect(levels.filter((l) => l.price === 25400).map((l) => l.title)).toEqual([
+      'Previous day high',
+    ])
     expect(levels.map((l) => l.title)).not.toContain('50-day average')
   })
 })

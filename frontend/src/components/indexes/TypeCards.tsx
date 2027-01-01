@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import type { IndexSummary } from '../../api/indexesTypes'
-import { addTallies, DAILY_AIM, signedRupees } from '../../lib/indexes'
+import { addTallies, DAILY_AIM, signedRupees, wonOf } from '../../lib/indexes'
 import { moneyTone } from '../../lib/money'
 import { TRADE_TYPE_LABELS, TRADE_TYPES } from '../../lib/tradeTypes'
 
@@ -27,7 +27,8 @@ export function TypeCards({ summary }: { summary: IndexSummary }) {
               </span>
             </span>
             <span className="block text-sm text-slate-300">
-              {today.trades} ended today, {today.won} won{open > 0 && `, ${open} running`}
+              {today.trades ? `${wonOf(today)} today` : 'None ended today'}
+              {open > 0 && `, ${open} running`}
             </span>
             <span className="block text-xs text-slate-400">
               {names.length ? names.join(', ') : 'No rule in use'} · you aim for {DAILY_AIM[type]} a

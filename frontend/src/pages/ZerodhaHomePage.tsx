@@ -8,7 +8,7 @@ import { WorkspaceTitle } from '../components/Workspace'
 import { useIndexStates, useIndexSummary, useRecentIndexTrades } from '../hooks/useIndexes'
 import { useNow } from '../hooks/useNow'
 import { formatWhen } from '../lib/format'
-import { addTallies, oneBet, openNow, signedRupees } from '../lib/indexes'
+import { addTallies, oneBet, openNow, signedRupees, wonOf } from '../lib/indexes'
 import { moneyTone } from '../lib/money'
 
 /** Ended trades shown at the bottom. */
@@ -47,10 +47,10 @@ export function ZerodhaHomePage() {
 
       <dl className="surface metric-strip grid grid-cols-2 gap-y-4 lg:grid-cols-4">
         <Metric
-          label="Today on paper"
+          label="Today on paper, after charges"
           value={signedRupees(today?.netRupees)}
           tone={moneyTone(today?.netRupees)}
-          hint={today && `${today.won} of ${today.trades} won, after charges`}
+          hint={today && wonOf(today)}
         />
         <Metric
           label="Running now"
@@ -65,10 +65,10 @@ export function ZerodhaHomePage() {
           }
         />
         <Metric
-          label="Since the start"
+          label="Since the start, after charges"
           value={signedRupees(total?.netRupees)}
           tone={moneyTone(total?.netRupees)}
-          hint={total && `${total.won} of ${total.trades} won, after charges`}
+          hint={total && wonOf(total)}
         />
         <Metric
           label="India VIX"
@@ -99,29 +99,27 @@ export function ZerodhaHomePage() {
       {summary.isError && !summary.data && <LoadError what="the results" />}
       {summary.data && <TypeCards summary={summary.data} />}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <section aria-label="Paper trades" className="surface home-panel p-4">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="card-title">Paper trades</h2>
-            <Link to="/zerodha/trades" className="text-sm text-sky-300 hover:underline">
-              All trades →
-            </Link>
-          </div>
-          {trades.isPending && <p className="text-sm text-slate-400">Loading…</p>}
-          {trades.isError && !trades.data && <LoadError what="the trades" />}
-          {trades.data && live.length + ended.length === 0 && (
-            <p className="text-sm text-slate-400">
-              No trade yet. The app looks for trades while the market is open.
-            </p>
-          )}
-          <ul className="divide-y divide-slate-800/80">
-            {[...live, ...ended].map((t) => (
-              <TradeRow key={t.id} trade={t} />
-            ))}
-          </ul>
-        </section>
-        <BreadthCard />
-      </div>
+      <section aria-label="Paper trades" className="surface home-panel p-4">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="card-title">Paper trades</h2>
+          <Link to="/zerodha/trades" className="text-sm text-sky-300 hover:underline">
+            All trades →
+          </Link>
+        </div>
+        {trades.isPending && <p className="text-sm text-slate-400">Loading…</p>}
+        {trades.isError && !trades.data && <LoadError what="the trades" />}
+        {trades.data && live.length + ended.length === 0 && (
+          <p className="text-sm text-slate-400">
+            No trade yet. The app looks for trades while the market is open.
+          </p>
+        )}
+        <ul className="divide-y divide-slate-800/80">
+          {[...live, ...ended].map((t) => (
+            <TradeRow key={t.id} trade={t} />
+          ))}
+        </ul>
+      </section>
+      <BreadthCard />
     </div>
   )
 }

@@ -119,7 +119,7 @@ describe('Zerodha Home', () => {
     show(<ZerodhaHomePage />)
     expect(await screen.findByRole('region', { name: 'Nifty 50' })).toHaveTextContent('25,275')
     expect(await screen.findByRole('region', { name: 'Sensex' })).toHaveTextContent('82,228')
-    expect(await screen.findByText('1 of 3 won, after charges')).toBeInTheDocument()
+    expect(await screen.findByText('1 of 3 won')).toBeInTheDocument()
     expect(screen.getByText('1 trade, if ended now')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Scalp trades' })).toHaveTextContent(
       'you aim for 10 to 20 a day',
@@ -142,7 +142,7 @@ describe('Zerodha Charts', () => {
     show(<IndexChartsPage />)
     const chart = await screen.findByTestId('chart')
     await screen.findByText('Breakout scalp.')
-    expect(chart).toHaveTextContent('Entry (scalp), Stop-loss, Target, Yesterday high')
+    expect(chart).toHaveTextContent('Entry (scalp), Stop-loss, Target, Previous day high')
     fireEvent.click(screen.getByRole('button', { name: 'Key prices' }))
     expect(chart).toHaveTextContent(/^Entry \(scalp\), Stop-loss, Target$/)
   })

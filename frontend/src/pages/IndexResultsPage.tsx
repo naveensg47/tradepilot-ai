@@ -166,7 +166,9 @@ function Table({
                 <td className="py-2 pl-3 text-right">
                   {sum.trades ? rupees(sum.chargesRupees) : '–'}
                 </td>
-                <td className={`py-2 pl-3 text-right font-semibold ${moneyTone(sum.netRupees)}`}>
+                <td
+                  className={`py-2 pl-3 text-right font-semibold whitespace-nowrap ${moneyTone(sum.netRupees)}`}
+                >
                   {sum.trades ? signedRupees(sum.netRupees) : '–'}
                 </td>
               </tr>

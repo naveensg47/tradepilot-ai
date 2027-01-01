@@ -16,7 +16,7 @@ indexes and shares, but no volume for an index and no option prices.
    price older than three minutes is called late.
 3. **Say what is worked out.** Option prices come from the index and VIX (ADR-0198). The pages and every
    trade with such a price say so until Kite supplies real ones.
-4. **Describe, don't predict.** Home says where the price is against yesterday's range and the first 15
+4. **Describe, don't predict.** Home says where the price is against the previous day's range and the first 15
    minutes, and how much of a usual day's move (from VIX) is used up. It does not say what comes next.
 5. **Show the past test beside the live result.** Each type's page and the results table carry what its rule
    did on past prices, also when that was a loss. The number of trades a day Naveen aims for is shown as a
