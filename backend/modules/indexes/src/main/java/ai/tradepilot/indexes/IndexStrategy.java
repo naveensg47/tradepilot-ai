@@ -150,7 +150,9 @@ public record IndexStrategy(
   /** What it holds and when it closes, in plain words. */
   private String exitWords() {
     String unit =
-        type == PaperType.SCALP ? "usual %s candles".formatted(candle.code()) : "usual days";
+        type == PaperType.SCALP
+            ? " times a usual %s candle".formatted(candle.code())
+            : " times a usual day's move";
     String latest =
         switch (type) {
           case SCALP -> "after %d minutes".formatted(holdMinutes);
@@ -159,15 +161,10 @@ public record IndexStrategy(
         };
     StringBuilder out = new StringBuilder(play.words()).append(". Closes ");
     if (stop > 0) {
-      out.append("after a move of ").append(plain(stop)).append(" ").append(unit);
-      out.append(" against it, ");
+      out.append("when the price goes ").append(plain(stop)).append(unit).append(" against it, ");
     }
     if (target > 0) {
-      out.append("after ")
-          .append(plain(target))
-          .append(" ")
-          .append(unit)
-          .append(" in its favour, ");
+      out.append("when it goes ").append(plain(target)).append(unit).append(" its way, ");
     }
     return out.append(stop > 0 || target > 0 ? "or " : "").append(latest).append(".").toString();
   }

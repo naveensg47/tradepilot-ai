@@ -60,6 +60,10 @@ class LeagueTest {
   @Test
   void aLoserLeavesAfterEnoughTradesAndStaysInTheTable() {
     play("Loser", 40, i -> -0.2);
+    // The account trades it, so it stays where the trader sees it.
+    assertThat(table().getFirst().level()).isEqualTo(Level.BEHIND);
+    workshop.regulars.clear();
+    league(START.plus(Duration.ofDays(100))).playAll(workshop);
     assertThat(table().getFirst().level()).isEqualTo(Level.OUT);
     // It doesn't come back by itself.
     league(START.plus(Duration.ofDays(200))).playAll(workshop);

@@ -95,7 +95,7 @@ public class StrategyWorkshopController {
    * @param account key of the account
    */
   @PostMapping("/strategies/search")
-  @ResponseStatus(HttpStatus.ACCEPTED)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
   public void search(@PathVariable String account) {
     if (!finder.start(searching(account))) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "A search is already running.");
@@ -151,6 +151,7 @@ public class StrategyWorkshopController {
         a.stake(),
         League.ENOUGH_TRADES,
         League.MAX_LUCK_PCT,
+        a.searches(),
         league.table(a).stream().map(r -> row(r, trading)).toList());
   }
 
@@ -306,6 +307,7 @@ public class StrategyWorkshopController {
    * @param stake the money everyone starts with
    * @param enoughTrades fewest trades before a result counts
    * @param maxLuckPct how often luck may look as good
+   * @param picks whether a member can be put to use from here
    * @param rows best first
    */
   public record LeagueView(
@@ -313,6 +315,7 @@ public class StrategyWorkshopController {
       StrategyAccount.Stake stake,
       int enoughTrades,
       double maxLuckPct,
+      boolean picks,
       List<RowDto> rows) {}
 
   /**

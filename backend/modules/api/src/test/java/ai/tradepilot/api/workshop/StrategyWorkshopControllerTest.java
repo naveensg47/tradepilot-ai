@@ -83,7 +83,7 @@ class StrategyWorkshopControllerTest {
   void startsOneSearchAtATime() throws Exception {
     when(finder.start(zerodha)).thenReturn(true, false);
     web.perform(post("/api/v1/accounts/zerodha/strategies/search"))
-        .andExpect(status().isAccepted());
+        .andExpect(status().isNoContent());
     web.perform(post("/api/v1/accounts/zerodha/strategies/search"))
         .andExpect(status().isConflict());
   }

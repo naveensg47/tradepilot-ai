@@ -6,9 +6,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -22,8 +24,9 @@ import org.springframework.stereotype.Service;
 /**
  * The strategy league (ADR-0201): in each account every member trades on paper with the same money,
  * only on prices that came after it joined. A member moves up by results on enough trades that luck
- * would rarely give, never by a few wins; one that loses over enough trades leaves. It places no
- * order, and a place in the table changes nothing in use.
+ * would rarely give, never by a few wins; one that loses over enough trades leaves, unless the
+ * account trades it: then it stays at the bottom for the trader to see. The league places no order
+ * and changes nothing in use.
  */
 @Service
 public class League implements DisposableBean {
@@ -53,6 +56,8 @@ public class League implements DisposableBean {
     AHEAD,
     /** Too few trades to say anything. */
     STARTING,
+    /** No profit after enough trades, but the account trades it, so it stays. */
+    BEHIND,
     /** It left. */
     OUT
   }
@@ -120,9 +125,13 @@ public class League implements DisposableBean {
 
   /** Brings one account's league up to date. */
   void playAll(StrategyAccount account) {
+    Set<String> inUse = new HashSet<>();
     try {
       Instant now = clock.instant();
-      account.regulars().forEach(card -> store.join(account.key(), card, now));
+      for (StrategyCard card : account.regulars()) {
+        store.join(account.key(), card, now);
+        inUse.add(card.id());
+      }
       offer(account, account.hopefuls(), now);
     } catch (RuntimeException e) {
       log.warn("{}: no strategies added to the league: {}", account.key(), e.getMessage());
@@ -132,7 +141,7 @@ public class League implements DisposableBean {
         continue;
       }
       try {
-        play(account, member);
+        play(account, member, inUse.contains(member.card().id()));
       } catch (RuntimeException e) {
         // Nothing is lost: the next round plays from the same moment.
         log.warn("{} not played in the league: {}", member.card().name(), e.getMessage());
@@ -141,22 +150,21 @@ public class League implements DisposableBean {
   }
 
   /** Adds a member's new trades, and lets it go when it lost over enough of them. */
-  private void play(StrategyAccount account, LeagueMember member) {
+  private void play(StrategyAccount account, LeagueMember member, boolean inUse) {
     List<PlayedTrade> known = member.trades();
     Instant after = known.isEmpty() ? member.joinedAt() : known.getLast().closedAt();
     List<PlayedTrade> added =
         account.playSince(member.card(), member.joinedAt()).stream()
             .filter(t -> !t.openedAt().isBefore(after))
             .toList();
-    if (added.isEmpty()) {
-      return;
+    if (!added.isEmpty()) {
+      store.add(member.id(), added);
     }
-    store.add(member.id(), added);
     List<PlayedTrade> all = new ArrayList<>(known);
     all.addAll(added);
     Slice result = Slice.of(all);
     log.debug("{} has {} league trades", member.card().name(), result.trades());
-    if (result.trades() >= ENOUGH_TRADES && result.total() <= 0) {
+    if (!inUse && result.trades() >= ENOUGH_TRADES && result.total() <= 0) {
       store.leave(member.id(), clock.instant());
       log.info(
           "{} leaves the {} league: no profit after {} trades",
@@ -261,9 +269,9 @@ public class League implements DisposableBean {
             ? Level.OUT
             : result.trades() < ENOUGH_TRADES
                 ? Level.STARTING
-                : result.total() > 0 && luckPct != null && luckPct <= MAX_LUCK_PCT
-                    ? Level.PROVEN
-                    : Level.AHEAD;
+                : result.total() <= 0
+                    ? Level.BEHIND
+                    : luckPct != null && luckPct <= MAX_LUCK_PCT ? Level.PROVEN : Level.AHEAD;
     return new Row(
         member,
         level,
