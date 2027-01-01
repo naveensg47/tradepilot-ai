@@ -1,5 +1,7 @@
 package ai.tradepilot.backtest.research.engine;
 
+import ai.tradepilot.common.strategy.TimedResult;
+
 /**
  * One trade of a research replay (ADR-0030).
  *
@@ -20,7 +22,8 @@ public record SimulatedTrade(
     double exitPrice,
     double r,
     Exit reason,
-    double costR) {
+    double costR)
+    implements TimedResult {
 
   /** How a research trade ended. */
   public enum Exit {

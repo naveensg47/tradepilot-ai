@@ -8,6 +8,7 @@ dependencies {
     api(project(":modules:common"))
     api(project(":modules:signal"))
     implementation(project(":modules:analysis"))
+    implementation(project(":modules:workshop"))
     implementation(project(":modules:risk"))
     implementation(project(":modules:execution"))
     implementation(project(":modules:marketdata"))

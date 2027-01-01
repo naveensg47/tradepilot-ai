@@ -2,6 +2,7 @@ package ai.tradepilot.backtest.research.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ai.tradepilot.common.strategy.LuckTest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;

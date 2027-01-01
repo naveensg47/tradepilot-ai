@@ -8,30 +8,33 @@ import java.util.Optional;
 /** Lengths of candle the free feed serves, and how far back it goes for each. */
 public enum CandleInterval {
   /** One minute, the last five days. */
-  M1("1m", "5d", Duration.ofMinutes(1), Duration.ofSeconds(20)),
+  M1("1m", "5d", "5d", Duration.ofMinutes(1), Duration.ofSeconds(20)),
   /** Five minutes, the last month. */
-  M5("5m", "1mo", Duration.ofMinutes(5), Duration.ofSeconds(30)),
+  M5("5m", "1mo", "60d", Duration.ofMinutes(5), Duration.ofSeconds(30)),
   /** Fifteen minutes, the last month. */
-  M15("15m", "1mo", Duration.ofMinutes(15), Duration.ofMinutes(1)),
+  M15("15m", "1mo", "60d", Duration.ofMinutes(15), Duration.ofMinutes(1)),
   /** One hour, the last half year. */
-  H1("1h", "6mo", Duration.ofHours(1), Duration.ofMinutes(1)),
+  H1("1h", "6mo", "730d", Duration.ofHours(1), Duration.ofMinutes(1)),
   /** One day, the last two years. */
-  D1("1d", "2y", Duration.ofDays(1), Duration.ofMinutes(5));
+  D1("1d", "2y", "10y", Duration.ofDays(1), Duration.ofMinutes(5));
 
   private final String code;
   private final String range;
+  private final String longest;
   private final Duration length;
   private final Duration keep;
 
   /**
    * @param code name in the feed and in the API
    * @param range how far back is asked for
+   * @param longest the most the feed has
    * @param length length of a candle
    * @param keep how long an answer is used before the feed is asked again
    */
-  CandleInterval(String code, String range, Duration length, Duration keep) {
+  CandleInterval(String code, String range, String longest, Duration length, Duration keep) {
     this.code = code;
     this.range = range;
+    this.longest = longest;
     this.length = length;
     this.keep = keep;
   }
@@ -54,6 +57,11 @@ public enum CandleInterval {
   /** How far back the feed is asked. */
   String range() {
     return range;
+  }
+
+  /** The most the feed has, for tests on past prices (ADR-0201). */
+  String longest() {
+    return longest;
   }
 
   /** Length of one candle. */

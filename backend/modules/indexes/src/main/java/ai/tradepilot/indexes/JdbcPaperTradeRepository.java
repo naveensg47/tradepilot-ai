@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-/** PostgreSQL implementation; owns table {@code index_paper_trade} (Flyway V87). */
+/** PostgreSQL implementation; owns table {@code index_paper_trade} (Flyway V87, V89). */
 @Repository
 public class JdbcPaperTradeRepository implements PaperTradeRepository {
 
@@ -35,9 +35,10 @@ public class JdbcPaperTradeRepository implements PaperTradeRepository {
             """
             INSERT INTO index_paper_trade (market, type, side, reason, signal_at, opened_at,
                 close_by, units, entry_index, stop_index, target_index, legs, max_loss, checked_to,
-                gross, charges)
+                gross, charges, strategy_id, strategy_name)
             VALUES (:market, :type, :side, :reason, :signalAt, :openedAt, :closeBy, :units, :entry,
-                :stop, :target, :legs::jsonb, :maxLoss, :checkedTo, :gross, :charges)
+                :stop, :target, :legs::jsonb, :maxLoss, :checkedTo, :gross, :charges,
+                :strategyId, :strategyName)
             ON CONFLICT (market, type, signal_at) DO NOTHING RETURNING *
             """)
         .param("market", t.market())
@@ -56,6 +57,8 @@ public class JdbcPaperTradeRepository implements PaperTradeRepository {
         .param("checkedTo", utc(t.checkedTo()))
         .param("gross", t.gross())
         .param("charges", t.charges())
+        .param("strategyId", t.by() == null ? null : t.by().id())
+        .param("strategyName", t.by() == null ? null : t.by().name())
         .query(this::row)
         .optional();
   }
@@ -105,6 +108,7 @@ public class JdbcPaperTradeRepository implements PaperTradeRepository {
   /** Maps one row. */
   private PaperTrade row(ResultSet rs, int n) throws SQLException {
     String why = rs.getString("exit_reason");
+    String strategy = rs.getString("strategy_id");
     return new PaperTrade(
         rs.getLong("id"),
         rs.getString("market"),
@@ -125,7 +129,8 @@ public class JdbcPaperTradeRepository implements PaperTradeRepository {
         rs.getBigDecimal("exit_index"),
         why == null ? null : PaperTrade.ExitReason.valueOf(why),
         rs.getBigDecimal("gross"),
-        rs.getBigDecimal("charges"));
+        rs.getBigDecimal("charges"),
+        strategy == null ? null : new PaperTrade.By(strategy, rs.getString("strategy_name")));
   }
 
   /** A moment as the driver wants it, or null. */
