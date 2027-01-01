@@ -23,7 +23,7 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0198 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0200 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V87 |
 
 _Checked on 2026-12-29: ADRs up to 0175 (0174: ChatGPT, PR #315) and migration V83 are in use. Keep one row per item: change
@@ -36,12 +36,13 @@ migration fails on existing databases.
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 
-- Claude: swing, intraday and scalp tabs for Nifty and Sensex (ADR-0197, no migration), open (PR #394)
+- Claude: full Zerodha screens: Home, Charts, Options, Trades and Results (ADR-0199, no migration), open (PR #TBD)
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-01 | Claude | Swing, intraday and scalp tabs for Nifty and Sensex (ADR-0197, no migration) | #394 |
 | 2027-01-01 | ChatGPT and Claude | New trades wait while an order of an earlier trade is still open on the same market (no ADR, no migration) | #391 |
 | 2027-01-01 | ChatGPT and Claude | New trades wait while Delta holds more or fewer contracts than a waiting entry has filled (no ADR, no migration) | #390 |
 | 2027-01-01 | ChatGPT and Claude | A waiting entry is followed by Delta's own order id, so another order with the same client id cannot open it (no ADR, no migration) | #389 |
