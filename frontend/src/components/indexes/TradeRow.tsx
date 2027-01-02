@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import type { IndexTrade } from '../../api/indexesTypes'
 import { formatWhen } from '../../lib/format'
 import {
@@ -71,6 +72,14 @@ export function TradeRow({
           {head}
         </summary>
         <Plan trade={t} />
+        {t.state === 'CLOSED' && (
+          <Link
+            to={`/zerodha/trades/${t.id}`}
+            className="mb-4 ml-2 inline-block text-sm text-sky-300 hover:underline"
+          >
+            Play it back
+          </Link>
+        )}
       </details>
     </li>
   )

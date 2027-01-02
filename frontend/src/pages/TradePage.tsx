@@ -5,6 +5,7 @@ import { fetchTrade } from '../api/autopilotApi'
 import type { Trade } from '../api/autopilotTypes'
 import { ApiError } from '../api/http'
 import { fetchTradeNotes } from '../api/journalApi'
+import { fetchTradeFilm } from '../api/tradeFilmApi'
 import { CandleChart } from '../components/CandleChart'
 import { RealMoneyBadge } from '../components/RealMoneyBadge'
 import { RunningTradeCard } from '../components/RunningTradeCard'
@@ -12,7 +13,7 @@ import { SetupGradeBadge } from '../components/SetupGradeBadge'
 import { SideBadge } from '../components/SideBadge'
 import { StrategyLine } from '../components/StrategyLine'
 import { TimeframeTabs } from '../components/TimeframeTabs'
-import { TradeDayChart } from '../components/TradeDayChart'
+import { TradeFilmPlayer } from '../components/TradeFilmPlayer'
 import { TradeOpinionNote } from '../components/TradeOpinionNote'
 import { TradeNoteEditor } from '../components/TradeNoteEditor'
 import { TradeReviewNote } from '../components/TradeReviewNote'
@@ -32,6 +33,7 @@ import { liveTradesLevels, liveTradeZone } from '../lib/liveTrade'
 import { closedPoints, formatSignedUsd, moneyTone } from '../lib/money'
 import { pointsTone, signedPoints } from '../lib/scorecard'
 import { TRADE_NOTES_KEY } from '../lib/tradeNotes'
+import { filmedTrade } from '../lib/tradeFilm'
 import { contractsLine, finishedMoney, isRunning, tradeResult } from '../lib/trades'
 
 /** A running trade is read again this often, as on the charts. */
@@ -90,10 +92,8 @@ export function TradePage() {
           ) : (
             <FinishedTrade trade={trade} now={now} />
           )}
-          <section aria-label="What happened" className="surface p-5">
-            <h2 className="card-title">What happened</h2>
-            <TradeSteps id={trade.id} now={now} />
-          </section>
+          {/* A finished trade that opened shows its steps in the film. */}
+          {(isRunning(trade) || !trade.openedAt) && <Steps id={trade.id} now={now} />}
           <TradeNote id={trade.id} />
         </>
       )}
@@ -198,11 +198,7 @@ function FinishedTrade({ trade: t, now }: { trade: Trade; now: number }) {
         </p>
       </section>
       {/* Without a fill there is nothing to mark on a chart. */}
-      {t.openedAt && (
-        <section aria-label="Chart" className="surface p-4">
-          <TradeDayChart trade={t} />
-        </section>
-      )}
+      {t.openedAt && <Film trade={t} now={now} />}
       <section aria-label="Why it was taken" className="surface space-y-2 p-5">
         <h2 className="card-title">Why it was taken</h2>
         <StrategyLine strategy={t.strategy} reason explain />
@@ -221,6 +217,61 @@ function FinishedTrade({ trade: t, now }: { trade: Trade; now: number }) {
         </section>
       )}
     </>
+  )
+}
+
+/** The trade's steps as a plain list. */
+function Steps({ id, now }: { id: number; now: number }) {
+  return (
+    <section aria-label="What happened" className="surface p-5">
+      <h2 className="card-title">What happened</h2>
+      <TradeSteps id={id} now={now} />
+    </section>
+  )
+}
+
+/** The finished trade candle by candle (ADR-0206); without its prices, the steps alone. */
+function Film({ trade: t, now }: { trade: Trade; now: number }) {
+  const tick = useInstruments()[t.symbol]?.tickSize
+  const film = useQuery({
+    queryKey: ['autopilot', 'trade', t.id, 'film'],
+    queryFn: () => fetchTradeFilm(t.id),
+    staleTime: 300_000,
+    retry: (count, error) => !(error instanceof ApiError) && count < 2,
+  })
+  const money = finishedMoney(t)
+  const result = money.value === null ? 'Exit' : formatSignedUsd(money.value)
+  const filmed = useMemo(() => filmedTrade(t, result), [t, result])
+  if (film.isPending) {
+    return (
+      <section aria-label="Playback" className="surface p-4">
+        <p className="text-sm text-slate-400">Loading the prices of this trade…</p>
+      </section>
+    )
+  }
+  if (!film.data?.candles.length || !filmed) {
+    return (
+      <>
+        <section aria-label="Playback" className="surface p-4">
+          <p className="text-sm text-slate-400">
+            The prices of this trade are not available now, so it cannot be played back.
+          </p>
+        </section>
+        <Steps id={t.id} now={now} />
+      </>
+    )
+  }
+  return (
+    <section aria-label="Playback" className="surface p-4">
+      <TradeFilmPlayer
+        film={film.data}
+        steps={film.data.steps}
+        trade={filmed}
+        title={assetName(t.symbol)}
+        tickSize={tick}
+        digits={filmed.entry < 10_000 ? 1 : 0}
+      />
+    </section>
   )
 }
 
