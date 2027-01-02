@@ -11,6 +11,7 @@ import { fetchVenue, VENUE_KEY } from '../api/venueApi'
 import { MarketPulse } from '../components/MarketPulse'
 import { PracticeCard } from '../components/pastday/PracticeCard'
 import { EarnersCard } from '../components/EarnersCard'
+import { FormingCard } from '../components/FormingCard'
 import { GamePlanCard } from '../components/GamePlanCard'
 import { RightNow, type Alert } from '../components/RightNow'
 import { RunningTestsCard } from '../components/RunningTestsCard'
@@ -233,6 +234,13 @@ export function HomePage() {
         />
       </dl>
 
+      <FormingCard
+        now={now}
+        venue={venue.data?.venue}
+        active={exposureUnknown ? null : active}
+        priceOf={priceOf}
+        tickOf={(symbol) => instruments[symbol]?.tickSize}
+      />
       <EarnersCard
         now={now}
         venue={venue.data?.venue}

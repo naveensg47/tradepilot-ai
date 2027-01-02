@@ -293,6 +293,7 @@ Every source stores a `Decision` and publishes `SignalCreatedEvent`. From there 
 | `backtest.research.adopt` | `StrategyTrialService` | Works out the practice trades every hour from real candles, and ends the trial after 3 days unless they lost 2R or more (ADR-0148) |
 | `signal.multiday` | `MultiDayBreakouts`, `MultiDayRule` | The multi-day trend rule on 1 hour candles, testnet only (ADR-0145) |
 | `signal.hours` | `HourPlan`, `HourTrader`, `HourPractice` | Rules at a fixed New York time: gold at the nightly pause with testnet orders, two Bitcoin rules in practice; `GET/PUT /api/v1/autopilot/hour-trades` (ADR-0209) |
+| `signal.forming`, `StrategyProbe` (`signal.adopted`) | `FormingTrades`, `FormingTrade` | The next start price, stop and target of the trend rule and every strategy in use, found by asking the live rule with the running candle closed on paper; looks only (ADR-0210) |
 | `signal.rangetrial` | `RangeTrial`, `RangeTrialRule` | The sideways trial on 15 minute candles, one contract, parks itself at -3R (ADR-0146). `execution.manager.TrialMakesWay` ends its trade when another one is ready on its market (ADR-0173) |
 | `signal.newsmove` | `NewsMoveTrader`, `NewsMoveRule` | Gold's first move after big news, on a timer thread of its own; passes only the news pause (ADR-0168) |
 | `signal.tradeopinion` | `TradeOpinionService`, `TradeOpinionFacts` | Asks the AI for its opinion on running trades a fixed rule took without it. Writes only to `trade_opinion`, which nothing that trades reads (ADR-0175) |
@@ -380,6 +381,8 @@ All need a signed-in user.
 | GET | `/api/v1/autopilot/exchange` | Live from Delta: wallet balance, positions, open orders including bracket legs; `error` in plain words when unreadable |
 | GET / PUT | `/api/v1/discipline` | Settings, limits and pending changes. PUT answers `200` (applied now) or `202` (looser, applies at reset); `400` outside the bounds |
 | GET | `/api/v1/calendar/impact` | What each kind of US news did to bitcoin and gold since 2024, in percent (ADR-0167) |
+| GET | `/api/v1/calendar/outlook` | Coming jobs and core inflation news: forecast, last number, and what a result on either side usually did (ADR-0210) |
+| GET | `/api/v1/autopilot/forming` | Trades forming now, nearest first (ADR-0210) |
 | GET / PUT | `/api/v1/autopilot/news-move` | News trades: the switch, results and what was seen at the newest releases (ADR-0168) |
 | GET / POST | `/api/v1/calendar/events` | Upcoming events; add one (title, time, impact) |
 | DELETE | `/api/v1/calendar/events/{id}` | Removes an event; `409` while its blackout is running |

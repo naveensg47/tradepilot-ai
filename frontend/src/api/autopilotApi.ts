@@ -5,6 +5,7 @@ import type {
   AutopilotStatus,
   CalendarEvent,
   NewsImpact,
+  NewsOutlook,
   CloseTradeResult,
   DisciplineSettingsResponse,
   ExchangeAccount,
@@ -81,6 +82,11 @@ export function fetchCalendarEvents(days = 14): Promise<CalendarEvent[]> {
 /** What each kind of US news did to bitcoin and gold since 2024, the biggest mover first. */
 export function fetchNewsImpact(): Promise<NewsImpact[]> {
   return getAuthJson<NewsImpact[]>('/api/v1/calendar/impact')
+}
+
+/** Coming news with a forecast, and what a result above or below it usually did to prices. */
+export function fetchNewsOutlook(): Promise<NewsOutlook[]> {
+  return getAuthJson<NewsOutlook[]>('/api/v1/calendar/outlook')
 }
 
 /**

@@ -1,8 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { fetchCalendarEvents, fetchNewsImpact } from '../api/autopilotApi'
-import type { ImpactLevel, MarketImpact, NewsImpact, PastRelease } from '../api/autopilotTypes'
+import { fetchCalendarEvents, fetchNewsImpact, fetchNewsOutlook } from '../api/autopilotApi'
+import type {
+  ImpactLevel,
+  MarketImpact,
+  NewsImpact,
+  NewsOutlook,
+  PastRelease,
+} from '../api/autopilotTypes'
 import { useNow } from '../hooks/useNow'
 import { useSharedLivePrices } from '../hooks/useSharedLivePrices'
 import { assetName } from '../lib/decisions'
@@ -17,6 +23,7 @@ import {
   type NewsGroup,
 } from '../lib/newsImpact'
 import { NewsMoveCard } from './NewsMoveCard'
+import { NewsSides } from './NewsSides'
 import { SectionHeader } from './SectionHeader'
 
 /** Past releases shown before "Show all". */
@@ -44,6 +51,11 @@ export function NewsPart() {
     queryFn: fetchNewsImpact,
     staleTime: Infinity,
   })
+  const outlook = useQuery({
+    queryKey: ['calendar', 'outlook'],
+    queryFn: fetchNewsOutlook,
+    refetchInterval: 10 * 60_000,
+  })
   const priceOf: PriceOf = (symbol) => Number(book[symbol]?.ticker?.lastPrice) || null
   const groups = groupNews(events.data ?? [], now)
   const past = new Map(impact.data?.map((k) => [k.kind, k]))
@@ -69,13 +81,15 @@ export function NewsPart() {
               key={g.key}
               group={g}
               past={g.kind ? past.get(g.kind) : undefined}
+              outlook={outlook.data?.find((o) => o.kind === g.kind && o.time === g.time)}
               priceOf={priceOf}
               now={now}
             />
           ))}
         </ul>
         <p className="text-xs text-slate-400">
-          The past shows how far prices usually move, not which way.{' '}
+          “Usually” is where the price stood 15 minutes after past releases, 2007 to 2025 for gold
+          and 2017 to 2025 for bitcoin. Before the result is out, nobody knows which side it lands.{' '}
           <a
             href={CALENDAR_ATTRIBUTION.url}
             target="_blank"
@@ -108,11 +122,13 @@ export function NewsPart() {
 function NewsRow({
   group: g,
   past,
+  outlook,
   priceOf,
   now,
 }: {
   group: NewsGroup
   past: NewsImpact | undefined
+  outlook: NewsOutlook | undefined
   priceOf: PriceOf
   now: number
 }) {
@@ -126,6 +142,7 @@ function NewsRow({
         </span>
       </div>
       {past && <p className="text-xs text-slate-400">{g.titles.join(' · ')}</p>}
+      {outlook && <NewsSides outlook={outlook} priceOf={priceOf} />}
       {past ? (
         <dl className="grid gap-3 sm:grid-cols-2">
           {past.markets.map((m) => (
