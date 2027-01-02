@@ -13,6 +13,7 @@ import { PracticeCard } from '../components/pastday/PracticeCard'
 import { EarnersCard } from '../components/EarnersCard'
 import { FormingCard } from '../components/FormingCard'
 import { GamePlanCard } from '../components/GamePlanCard'
+import { NewsNowCard } from '../components/NewsNowCard'
 import { RightNow, type Alert } from '../components/RightNow'
 import { RunningTestsCard } from '../components/RunningTestsCard'
 import { RealMoneyBadge } from '../components/RealMoneyBadge'
@@ -46,6 +47,8 @@ import { EXIT_REASON_LABELS, tradePath } from '../lib/trades'
 const ACTIVE: ReadonlySet<Trade['status']> = new Set(['WAITING_FOR_ENTRY', 'OPEN'])
 /** Closed trades shown at the bottom. */
 const RECENT_CLOSED = 5
+/** Markets whose closed hours matter here; bitcoin never closes. */
+const DELTA_MARKETS = ['XAUTUSD'] as const
 /** The most trades the backend sends at once. */
 const MOST_TRADES = 200
 
@@ -234,6 +237,7 @@ export function HomePage() {
         />
       </dl>
 
+      <NewsNowCard markets={DELTA_MARKETS} now={now} calendarLink="/autopilot/news" />
       <FormingCard
         now={now}
         venue={venue.data?.venue}
