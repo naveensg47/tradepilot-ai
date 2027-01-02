@@ -371,6 +371,33 @@ public class IndexPastDays {
   }
 
   /**
+   * What the options of a trade were worth, minute by minute (ADR-0213).
+   *
+   * @param tape the day's prices
+   * @param trade a trade opened on that day
+   * @return their estimated prices until the trade or the day ended
+   */
+  public OptionPath path(PastTape tape, PaperTrade trade) {
+    return priced(tape).path(tape, trade);
+  }
+
+  /**
+   * The day's calls and puts, every five minutes (ADR-0213).
+   *
+   * @param tape the day's prices
+   * @return the nearest expiry, and on an expiry day also the next one
+   */
+  public List<PastChain> chains(PastTape tape) {
+    return priced(tape).chains(tape);
+  }
+
+  /** Prices options with the calendar of the day's own time. */
+  private PastOptions priced(PastTape tape) {
+    boolean old = archived(tape.market().key(), tape.day());
+    return new PastOptions(options, new TradingDays(only(tape.market(), old).holidays()));
+  }
+
+  /**
    * When the day's trading started.
    *
    * @param day the day

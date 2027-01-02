@@ -1,5 +1,6 @@
 package ai.tradepilot.api.pastday;
 
+import ai.tradepilot.backtest.pastday.DayChain;
 import ai.tradepilot.backtest.pastday.DayMarket;
 import ai.tradepilot.backtest.pastday.DayResult;
 import ai.tradepilot.backtest.pastday.HardDays;
@@ -104,6 +105,18 @@ public class PastDayController {
   public PastDayView day(
       Principal principal, @PathVariable String market, @PathVariable LocalDate day) {
     return answer(() -> days.view(user(principal), market, day));
+  }
+
+  /**
+   * The calls and puts of a day (ADR-0213). The screen shows them only up to its clock's time.
+   *
+   * @param market key of the market
+   * @param day the day
+   * @return estimated prices through the day
+   */
+  @GetMapping("/{market}/{day}/options")
+  public DayChain options(@PathVariable String market, @PathVariable LocalDate day) {
+    return answer(() -> days.chain(market, day));
   }
 
   /**

@@ -19,6 +19,7 @@ import java.time.Instant;
  * @param ended why it ended, {@code OPEN} while it still runs
  * @param money result after costs, in the market's currency
  * @param risk money it could lose
+ * @param options the options it was made of, or {@code null} for a trade in the market itself
  */
 public record DayTrade(
     String type,
@@ -33,7 +34,29 @@ public record DayTrade(
     Double exit,
     String ended,
     BigDecimal money,
-    BigDecimal risk) {
+    BigDecimal risk,
+    DayOptions options) {
+
+  /** A trade in the market itself, without options. */
+  public DayTrade(
+      String type,
+      String strategy,
+      String side,
+      String reason,
+      Instant openedAt,
+      double entry,
+      Double stop,
+      Double target,
+      Instant closedAt,
+      Double exit,
+      String ended,
+      BigDecimal money,
+      BigDecimal risk) {
+    this(
+        type, strategy, side, reason, openedAt, entry, stop, target, closedAt, exit, ended, money,
+        risk, null);
+  }
+
   /**
    * The same trade with another reason for its end.
    *
@@ -43,6 +66,6 @@ public record DayTrade(
   DayTrade endedBy(String why) {
     return new DayTrade(
         type, strategy, side, reason, openedAt, entry, stop, target, closedAt, exit, why, money,
-        risk);
+        risk, options);
   }
 }

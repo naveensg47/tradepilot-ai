@@ -64,14 +64,6 @@ export interface PastDayMoment {
   money?: number
 }
 
-/** A trader's result at a moment. */
-export interface PastDayScore {
-  money: number
-  ended: number
-  won: number
-  running: number
-}
-
 /** A result in the day's currency, with its sign. */
 export function dayMoney(value: number, currency: 'USD' | 'INR'): string {
   return currency === 'INR' ? signedRupees(value) : formatSignedUsd(value)
@@ -107,26 +99,6 @@ export function openedBy(trades: readonly PastDayTrade[], clock: number): PastDa
 /** Whether a trade's end may be shown: it had ended, or the whole day is over. */
 export function endKnown(trade: PastDayTrade, clock: number, closes: number): boolean {
   return clock >= closes || (trade.closedAt != null && seconds(trade.closedAt) <= clock)
-}
-
-/** A trader's result at a moment: ended trades only, and everything once the day is over. */
-export function scoreAt(
-  trades: readonly PastDayTrade[],
-  clock: number,
-  closes: number,
-): PastDayScore {
-  const score: PastDayScore = { money: 0, ended: 0, won: 0, running: 0 }
-  for (const t of openedBy(trades, clock)) {
-    const known = endKnown(t, clock, closes)
-    if (known) score.money += t.money
-    if (known && t.ended !== 'OPEN') {
-      score.ended += 1
-      score.won += t.money > 0 ? 1 : 0
-    } else {
-      score.running += 1
-    }
-  }
-  return score
 }
 
 /** A trade in a few words, for example "Scalp buy". */
@@ -184,14 +156,6 @@ export function dayZone(t: PastDayTrade | undefined, bars: readonly Bar[]): Plan
   return from === undefined
     ? null
     : { from, entry: t.entry, stop: t.stop, target1: t.target, lastTarget: t.target }
-}
-
-/** The trade whose lines are drawn: the newest one still running at the moment. */
-export function runningTrade(
-  trades: readonly PastDayTrade[],
-  clock: number,
-): PastDayTrade | undefined {
-  return openedBy(trades, clock).findLast((t) => t.closedAt == null || seconds(t.closedAt) > clock)
 }
 
 /** What the AI decided, in plain words. */

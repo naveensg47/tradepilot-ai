@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PastDayTrade } from '../api/pastDayTypes'
 import type { Bar } from './candles'
-import { closedBars, dayMarkers, endKnown, momentsOf, runningTrade, scoreAt } from './pastDay'
+import { closedBars, dayMarkers, endKnown, momentsOf } from './pastDay'
 
 const T0 = Date.parse('2026-12-30T03:45:00Z') / 1000
 const iso = (minute: number) => new Date((T0 + minute * 60) * 1000).toISOString()
@@ -37,24 +37,14 @@ const bars: Bar[] = Array.from({ length: 75 }, (_, i) => ({
 
 describe('a past day at a moment', () => {
   const won = trade(10, 40, 50)
-  const lost = trade(50, 70, -30)
   const swing = trade(300, 2000, 200)
-  const open = trade(310, null, -5)
-  const trades = [won, lost, swing, open]
 
   it('hides the candle that had not closed', () => {
     expect(closedBars(bars, at(9))).toHaveLength(1)
     expect(closedBars(bars, at(10))).toHaveLength(2)
   })
 
-  it('counts a result only once the trade had ended', () => {
-    expect(scoreAt(trades, at(39), CLOSES)).toEqual({ money: 0, ended: 0, won: 0, running: 1 })
-    expect(scoreAt(trades, at(60), CLOSES)).toEqual({ money: 50, ended: 1, won: 1, running: 1 })
-    expect(scoreAt(trades, at(320), CLOSES)).toEqual({ money: 20, ended: 2, won: 1, running: 2 })
-  })
-
-  it('shows later ends and running trades when the day is over', () => {
-    expect(scoreAt(trades, CLOSES, CLOSES)).toEqual({ money: 215, ended: 3, won: 2, running: 1 })
+  it('tells a later end only when the day is over', () => {
     expect(endKnown(swing, CLOSES - 1, CLOSES)).toBe(false)
     expect(endKnown(swing, CLOSES, CLOSES)).toBe(true)
   })
@@ -67,8 +57,6 @@ describe('a past day at a moment', () => {
       [at(10), 'Scalp'],
       [at(35), '+₹50'],
     ])
-    expect(runningTrade(trades, at(45))).toBeUndefined()
-    expect(runningTrade(trades, at(55))).toBe(lost)
   })
 
   it('tells what the AI said, did and could not do, in order', () => {

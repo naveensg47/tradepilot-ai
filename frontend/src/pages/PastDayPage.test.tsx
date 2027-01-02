@@ -3,7 +3,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api/pastDayApi'
-import type { PastDay, PastDayAi, PastDayMarket, PastDayTrade } from '../api/pastDayTypes'
+import type {
+  PastDay,
+  PastDayAi,
+  PastDayChains,
+  PastDayMarket,
+  PastDayTrade,
+} from '../api/pastDayTypes'
 import { PastDayPage } from './PastDayPage'
 
 // The chart library draws on a canvas, which the test browser does not have.
@@ -36,6 +42,22 @@ const TRADE: PastDayTrade = {
   ended: 'STOP',
   money: -1830,
   risk: 9000,
+  options: {
+    units: 65,
+    legs: [
+      {
+        side: 'BUY',
+        kind: 'PE',
+        strike: 25_000,
+        expiry: '2027-01-05',
+        entry: 100,
+        last: 72,
+        prices: [100, 120, 72],
+      },
+    ],
+    minutes: [60, 70, 90],
+    money: [-60, 1240, -1830],
+  },
 }
 
 const DAY: PastDay = {
@@ -69,6 +91,24 @@ const AI: PastDayAi = {
   result: null,
 }
 
+const CHAINS: PastDayChains = {
+  lot: 65,
+  estimated: true,
+  chains: [
+    {
+      expiry: '2027-01-05',
+      strikes: [24_950, 25_000, 25_050],
+      before: { at: iso(-1000), spot: 25_000, calls: [150, 120, 90], puts: [70, 90, 110] },
+      steps: [5, 70, 375].map((m, i) => ({
+        at: iso(m),
+        spot: 25_000,
+        calls: [150 + i, 120 + i, 90 + i],
+        puts: [70, 90 + 9 * i, 110],
+      })),
+    },
+  ],
+}
+
 function show(account: 'DELTA' | 'ZERODHA' = 'ZERODHA', at = '/') {
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -84,6 +124,7 @@ describe('PastDayPage', () => {
     vi.spyOn(api, 'fetchPastDayMarkets').mockResolvedValue([BTC, NIFTY])
     vi.spyOn(api, 'fetchPastDay').mockResolvedValue(DAY)
     vi.spyOn(api, 'fetchPastDayAi').mockResolvedValue(AI)
+    vi.spyOn(api, 'fetchPastDayOptions').mockResolvedValue(CHAINS)
     vi.spyOn(api, 'fetchPractice').mockResolvedValue({
       today: TODAY,
       streak: 0,
@@ -96,17 +137,33 @@ describe('PastDayPage', () => {
   it('starts without giving the day away and shows all when asked', async () => {
     show()
     expect(await screen.findByTestId('chart')).toHaveTextContent('6')
-    expect(screen.getByText('No trade yet.')).toBeInTheDocument()
+    expect(screen.getByText('No open trade right now.')).toBeInTheDocument()
     expect(screen.queryByText('−₹1,830')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Next event' }))
-    const trades = screen.getByRole('region', { name: 'Trades so far' })
-    expect(within(trades).getByText('Running')).toBeInTheDocument()
-    expect(within(trades).queryByText(/25,180/)).not.toBeInTheDocument()
+    const open = screen.getByRole('region', { name: 'Open trades' })
+    expect(open).toHaveTextContent('Bought 25,000 PE5 Jan65 units at ₹100.00')
+    expect(open).toHaveTextContent('−₹60')
+    expect(open).not.toHaveTextContent('72.00')
+    // The option it holds is marked in the chain.
+    const chain = await screen.findByRole('region', { name: 'Option chain' })
+    expect(within(chain).getByRole('button', { name: '25,000 PE, bought' })).toHaveTextContent(
+      '90.0',
+    )
+    expect(chain).toHaveTextContent('Estimated')
+
+    fireEvent.change(screen.getByRole('slider'), { target: { value: String(OPENS / 1000 + 4260) } })
+    expect(open).toHaveTextContent('₹120.00 +20.00%')
+    expect(screen.getByRole('region', { name: 'Strategies so far' })).toHaveTextContent('+₹1,240')
+    expect(within(chain).getByRole('button', { name: '25,000 PE, bought' })).toHaveTextContent(
+      '99.0+10%',
+    )
 
     fireEvent.click(screen.getByRole('button', { name: 'Show the result' }))
     expect(screen.getByTestId('chart')).toHaveTextContent('75')
-    expect(within(trades).getByText('Stopped out')).toBeInTheDocument()
+    const closed = screen.getByRole('region', { name: 'Closed trades' })
+    expect(within(closed).getByText('Stopped out')).toBeInTheDocument()
+    expect(closed).toHaveTextContent('₹72.00 −28.00%')
     expect(screen.getByRole('region', { name: 'Strategies so far' })).toHaveTextContent('−₹1,830')
   })
 
@@ -179,6 +236,7 @@ describe('PastDayPage', () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Show the result' }))
     expect(await screen.findByRole('region', { name: 'The AI so far' })).toHaveTextContent('+₹700')
+    fireEvent.click(screen.getByRole('button', { name: 'What happened' }))
     expect(screen.getByText('The AI stays out')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Every hour' })).not.toBeInTheDocument()
   })

@@ -95,11 +95,19 @@ class IndexDayReplayer implements DayReplayer {
 
   /** {@inheritDoc} */
   @Override
+  public DayChain chain(String market, LocalDate day) {
+    PastTape tape = days.load(market, day);
+    return new DayChain(tape.market().lotSize(), true, days.chains(tape));
+  }
+
+  /** {@inheritDoc} */
+  @Override
   public DayResult rules(UUID userId, String market, LocalDate day) {
-    List<PaperTrade> played = days.rules(days.load(market, day));
+    PastTape tape = days.load(market, day);
+    List<PaperTrade> played = days.rules(tape);
     List<DayTrade> trades =
         played.stream()
-            .map(t -> trade(t, t.by() == null ? t.type().strategy() : t.by().name()))
+            .map(t -> trade(tape, t, t.by() == null ? t.type().strategy() : t.by().name()))
             .toList();
     List<String> notes = new ArrayList<>(List.of(ESTIMATED));
     if (days.archived(market, day)) {
@@ -164,7 +172,7 @@ class IndexDayReplayer implements DayReplayer {
     played.refused().forEach((plan, why) -> missed.add(missed(plan, why)));
     missed.sort(Comparator.comparing(DayResult.Missed::at));
     return new DayResult(
-        played.trades().stream().map(t -> trade(t, "The AI's own plan")).toList(),
+        played.trades().stream().map(t -> trade(tape, t, "The AI's own plan")).toList(),
         missed,
         List.of(ESTIMATED, "The AI did not see news, volume or option prices."));
   }
@@ -184,11 +192,12 @@ class IndexDayReplayer implements DayReplayer {
                     Words.OWN_REASON,
                     o.closeAt()))
             .toList();
-    IndexPastDays.Played played = days.plans(days.load(market, day), plans);
+    PastTape tape = days.load(market, day);
+    IndexPastDays.Played played = days.plans(tape, plans);
     List<DayResult.Missed> missed = new ArrayList<>();
     played.refused().forEach((plan, why) -> missed.add(missed(plan, why)));
     return new DayResult(
-        played.trades().stream().map(t -> trade(t, Words.OWN_TRADE)).toList(),
+        played.trades().stream().map(t -> trade(tape, t, Words.OWN_TRADE)).toList(),
         missed,
         List.of(ESTIMATED));
   }
@@ -212,7 +221,7 @@ class IndexDayReplayer implements DayReplayer {
   }
 
   /** A paper trade for the screen. */
-  private static DayTrade trade(PaperTrade t, String strategy) {
+  private DayTrade trade(PastTape tape, PaperTrade t, String strategy) {
     return new DayTrade(
         t.type().name(),
         strategy,
@@ -226,7 +235,8 @@ class IndexDayReplayer implements DayReplayer {
         number(t.exitIndex()),
         t.open() ? "OPEN" : t.exitReason().name(),
         t.net(),
-        t.maxLoss());
+        t.maxLoss(),
+        DayOptions.of(t, days.path(tape, t), IndexPastDays.open(tape.day())));
   }
 
   private static Double number(BigDecimal value) {

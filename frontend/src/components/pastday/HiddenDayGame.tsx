@@ -18,6 +18,7 @@ import type {
   PastDayResult,
 } from '../../api/pastDayTypes'
 import { useReplayClock } from '../../hooks/useReplayClock'
+import { deskTotals, positionsAt } from '../../lib/dayDesk'
 import { clockText, seconds, SPEEDS, type Speed } from '../../lib/dayReplay'
 import {
   closedByHand,
@@ -41,17 +42,16 @@ import {
   dayPrice,
   dayZone,
   momentsOf,
-  openedBy,
   pastDayBars,
-  runningTrade,
-  scoreAt,
   TRADER_NAMES,
   type Trader,
 } from '../../lib/pastDay'
 import { TRADE_TYPE_LABELS } from '../../lib/tradeTypes'
 import { CandleChart } from '../CandleChart'
 import { AiPart } from './AiPart'
-import { Feed, ScoreCard, Trades } from './DayParts'
+import { DeskSummary } from './DeskSummary'
+import { Feed } from './Feed'
+import { Positions, tradeKey } from './Positions'
 
 /** Playback starts this long after the open, so there are candles to judge by. */
 const WARM_UP_SECONDS = 30 * 60
@@ -234,7 +234,11 @@ export function Board({
   // The others stay hidden until the end, or they would play the user's hand.
   const who: Trader = over && results[shown] ? shown : 'OWN'
   const trades = results[who]?.trades ?? []
-  const running = runningTrade(trades, clock)
+  const standing = (w: Trader) => positionsAt(results[w]?.trades ?? [], bars, clock, opens, closes)
+  const positions = standing(who)
+  // The trade drawn on the chart: the one picked, else the newest that still runs.
+  const [picked, setPicked] = useState<string | null>(null)
+  const onChart = positions.find((p) => tradeKey(p) === picked) ?? positions.findLast((p) => p.open)
   const moments = [
     ...(own ? momentsOf('OWN', own, currency) : []),
     ...(over ? momentsOf('RULES', past.rules, currency) : []),
@@ -249,7 +253,7 @@ export function Board({
     () => (shift === 0 ? bars : bars.map((b) => ({ ...b, time: b.time + shift }))),
     [bars, shift],
   )
-  const plan = dayZone(running, bars)
+  const plan = dayZone(onChart?.trade, bars)
   const rivals = (['OWN', 'RULES', 'AI'] as const).filter(
     (w) => w === 'OWN' || (over && results[w]),
   )
@@ -260,18 +264,13 @@ export function Board({
         {over && <Verdict day={day} past={past} own={own} ai={aiResult} after={after} />}
         <div className="grid gap-3 sm:grid-cols-3">
           {rivals.map((w) => (
-            <ScoreCard
-              key={w}
-              who={w}
-              score={scoreAt(results[w]?.trades ?? [], clock, closes)}
-              currency={currency}
-            />
+            <DeskSummary key={w} who={w} totals={deskTotals(standing(w))} currency={currency} />
           ))}
         </div>
         <div className="overflow-hidden surface">
           <CandleChart
             bars={drawnBars}
-            levels={dayLines(running)}
+            levels={dayLines(onChart?.trade)}
             markers={dayMarkers(trades, bars, clock, currency).map((m) => ({
               ...m,
               time: m.time + shift,
@@ -362,13 +361,16 @@ export function Board({
             </button>
           </p>
         )}
-        <Trades
-          who={who}
-          trades={openedBy(trades, clock)}
-          clock={clock}
-          closes={closes}
+        <Positions
+          positions={positions}
+          selected={onChart ? tradeKey(onChart) : null}
+          onSelect={setPicked}
+          over={over}
+          market={past.market.name}
           zone={zone}
+          closes={closes}
           currency={currency}
+          hideDates={!over}
         />
         {ai.data && (
           <AiPart

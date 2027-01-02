@@ -155,6 +155,58 @@ class IndexPastDaysTest {
   }
 
   @Test
+  void theOptionsOfATradeMoveMinuteByMinuteAndEndAtItsResult() {
+    IndexPastDays past = past(RISING, m -> 25_375);
+    PastTape tape = past.load("NIFTY50", MONDAY);
+    for (PaperTrade trade : past.rules(tape)) {
+      List<OptionPath.Minute> path = past.path(tape, trade).minutes();
+
+      assertThat(path).isSortedAccordingTo(Comparator.comparing(OptionPath.Minute::at));
+      assertThat(path.getFirst().at()).isEqualTo(trade.openedAt());
+      assertThat(path).allSatisfy(p -> assertThat(p.prices()).hasSameSizeAs(trade.legs()));
+      if (trade.type() == PaperType.SWING) {
+        assertThat(path.getLast().at()).isEqualTo(at(MONDAY, TradingDays.CLOSE));
+      } else {
+        assertThat(path.getLast().at()).isEqualTo(trade.closedAt());
+        assertThat(path.getLast().net()).isEqualByComparingTo(trade.net());
+      }
+    }
+  }
+
+  @Test
+  void aPathHoldsNothingOfWhatCameLater() {
+    PaperTrade bought = swing(played(RISING, m -> 25_375));
+    IndexPastDays calm = past(RISING, m -> 25_375);
+    OptionPath before = calm.path(calm.load("NIFTY50", MONDAY), bought);
+    IndexPastDays crash = past(RISING, m -> 20_000);
+
+    assertThat(crash.path(crash.load("NIFTY50", MONDAY), bought)).isEqualTo(before);
+  }
+
+  @Test
+  void theChainFollowsTheDayAndOnAnExpiryDayShowsTheNextWeekToo() {
+    IndexPastDays past = past(RISING, m -> 25_375);
+    List<PastChain> monday = past.chains(past.load("NIFTY50", MONDAY));
+    assertThat(monday).hasSize(1);
+    PastChain chain = monday.getFirst();
+    assertThat(chain.expiry()).isEqualTo(TUESDAY);
+    assertThat(chain.steps()).hasSize(75);
+    assertThat(chain.before().at()).isEqualTo(at(Fixtures.FRIDAY, TradingDays.CLOSE));
+    int middle = chain.strikes().indexOf(25_200);
+    PastChain.Step open = chain.steps().getFirst();
+    PastChain.Step close = chain.steps().getLast();
+    assertThat(open.at()).isEqualTo(at(MONDAY, LocalTime.of(9, 20)));
+    assertThat(close.calls().get(middle)).isGreaterThan(open.calls().get(middle));
+    assertThat(close.puts().get(middle)).isLessThan(open.puts().get(middle));
+
+    List<PastChain> tuesday = past.chains(past.load("NIFTY50", TUESDAY));
+    assertThat(tuesday).extracting(PastChain::expiry).containsExactly(TUESDAY, TUESDAY.plusDays(7));
+    // At the end of the expiry day only the worth at the strike is left.
+    PastChain.Step end = tuesday.getFirst().steps().getLast();
+    assertThat(end.calls().get(tuesday.getFirst().strikes().indexOf(25_300))).isEqualTo(75);
+  }
+
+  @Test
   void offersOnlyDaysThatAreOver() {
     IndexPastDays past = past(RISING, m -> 25_375);
     assertThat(past.days()).startsWith(TUESDAY, MONDAY, Fixtures.FRIDAY).doesNotContain(WEDNESDAY);
