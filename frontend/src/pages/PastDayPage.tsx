@@ -2,19 +2,28 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ApiError } from '../api/http'
-import { fetchPastDay, fetchPastDayAi, fetchPastDayMarkets } from '../api/pastDayApi'
+import {
+  fetchPastDay,
+  fetchPastDayAi,
+  fetchPastDayMarkets,
+  fetchPastDayOptions,
+} from '../api/pastDayApi'
 import type { PastDay, PastDayAi, PastDayMarket } from '../api/pastDayTypes'
 import { CandleChart } from '../components/CandleChart'
 import { PageTabs } from '../components/PageTabs'
 import { WorkspaceTitle } from '../components/Workspace'
 import { AiPart } from '../components/pastday/AiPart'
-import { Feed, ScoreCard, Trades } from '../components/pastday/DayParts'
+import { DayChain } from '../components/pastday/DayChain'
+import { DeskSummary } from '../components/pastday/DeskSummary'
+import { Feed } from '../components/pastday/Feed'
 import { HardestDays } from '../components/pastday/HardestDays'
 import { HiddenDayGame } from '../components/pastday/HiddenDayGame'
+import { Positions, tradeKey } from '../components/pastday/Positions'
 import { PracticeCard } from '../components/pastday/PracticeCard'
 import { PracticeGame } from '../components/pastday/PracticeGame'
 import { useReplayClock } from '../hooks/useReplayClock'
 import { CHARTS_TABS, ZERODHA_CHARTS_TABS } from '../lib/areas'
+import { deskTotals, positionsAt } from '../lib/dayDesk'
 import { clockText, seconds, SPEEDS } from '../lib/dayReplay'
 import { yearLabel } from '../lib/hardDays'
 import {
@@ -25,11 +34,7 @@ import {
   dayMarkers,
   dayZone,
   momentsOf,
-  openedBy,
   pastDayBars,
-  runningTrade,
-  scoreAt,
-  TRADER_NAMES,
   type Trader,
 } from '../lib/pastDay'
 
@@ -211,7 +216,10 @@ export function PastDayPage({ account }: { account: PastDayMarket['account'] }) 
   )
 }
 
-/** The chart, the playback controls, the score and everything that happened so far. */
+/**
+ * The day as a live trading screen (ADR-0213): each trader's money, the chart with its controls, open
+ * and closed trades, and beside them the option chain and everything that happened so far.
+ */
 function Player({ past, day, ai }: { past: PastDay; day: string; ai: PastDayAi | undefined }) {
   const { zone, currency } = past.chart
   const opens = seconds(past.chart.opens)
@@ -229,7 +237,21 @@ function Player({ past, day, ai }: { past: PastDay; day: string; ai: PastDayAi |
   const all = useMemo(() => pastDayBars(past), [past])
   const count = closedBars(all, clock).length
   const bars = useMemo(() => all.slice(0, count), [all, count])
-  const running = runningTrade(drawn, clock)
+  const rulesNow = positionsAt(past.rules.trades, bars, clock, opens, closes)
+  const aiNow = aiTrades && positionsAt(aiTrades.trades, bars, clock, opens, closes)
+  const positions = who === 'AI' && aiNow ? aiNow : rulesNow
+  // The trade drawn on the chart: the one picked, else the newest that still runs.
+  const [picked, setPicked] = useState<string | null>(null)
+  const onChart = positions.find((p) => tradeKey(p) === picked) ?? positions.findLast((p) => p.open)
+  const withOptions = currency === 'INR'
+  const options = useQuery({
+    queryKey: ['past-day', past.market.key, day, 'options'],
+    queryFn: () => fetchPastDayOptions(past.market.key, day),
+    enabled: withOptions,
+    staleTime: Infinity,
+    retry: false,
+  })
+  const [side, setSide] = useState<'OPTIONS' | 'FEED'>('OPTIONS')
   const moments = useMemo(
     () =>
       [
@@ -242,28 +264,34 @@ function Player({ past, day, ai }: { past: PastDay; day: string; ai: PastDayAi |
   const over = clock >= closes
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_23rem]">
       <div className="min-w-0 space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <ScoreCard
-            who="RULES"
-            score={scoreAt(past.rules.trades, clock, closes)}
-            currency={currency}
-          />
-          {aiTrades && (
-            <ScoreCard
+        <div className="grid items-start gap-3 md:grid-cols-2">
+          {aiNow ? (
+            <DeskSummary
               who="AI"
-              score={scoreAt(aiTrades.trades, clock, closes)}
+              totals={deskTotals(aiNow)}
               currency={currency}
+              selected={who === 'AI'}
+              onSelect={() => setShown('AI')}
             />
+          ) : (
+            ai && <AiPart market={past.market.key} day={day} ai={ai} />
           )}
+          <DeskSummary
+            who="RULES"
+            totals={deskTotals(rulesNow)}
+            currency={currency}
+            selected={who === 'RULES'}
+            onSelect={aiNow ? () => setShown('RULES') : undefined}
+          />
         </div>
         <div className="overflow-hidden surface">
           <CandleChart
             bars={bars}
-            levels={dayLines(running)}
+            levels={dayLines(onChart?.trade)}
             markers={dayMarkers(drawn, bars, clock, currency)}
-            zone={dayZone(running, bars)}
+            zone={dayZone(onChart?.trade, bars)}
             resetKey={`${past.market.key}-${day}`}
             title={`${past.market.name} · 5m · ${dayLabel(day)}`}
             heightClass="h-[26rem]"
@@ -306,15 +334,6 @@ function Player({ past, day, ai }: { past: PastDay; day: string; ai: PastDayAi |
           >
             Show the result
           </button>
-          {aiTrades && (
-            <div role="group" aria-label="Trades on the chart" className="segments">
-              {(['AI', 'RULES'] as const).map((w) => (
-                <button key={w} type="button" aria-pressed={w === who} onClick={() => setShown(w)}>
-                  {TRADER_NAMES[w]}
-                </button>
-              ))}
-            </div>
-          )}
           <span aria-label="Time of day" className="ml-auto text-lg text-white tabular-nums">
             {over ? 'Day over' : clockText(clock, zone)}{' '}
             {!over && <span className="text-xs text-slate-400">IST</span>}
@@ -330,15 +349,17 @@ function Player({ past, day, ai }: { past: PastDay; day: string; ai: PastDayAi |
             className="w-full accent-sky-500"
           />
         </div>
-        {ai && <AiPart market={past.market.key} day={day} ai={ai} />}
-        <Trades
-          who={who}
-          trades={openedBy(drawn, clock)}
-          clock={clock}
-          closes={closes}
+        <Positions
+          positions={positions}
+          selected={onChart ? tradeKey(onChart) : null}
+          onSelect={setPicked}
+          over={over}
+          market={past.market.name}
           zone={zone}
+          closes={closes}
           currency={currency}
         />
+        {aiNow && ai && <AiPart market={past.market.key} day={day} ai={ai} />}
         <ul className="list-disc space-y-1 pl-5 text-xs text-slate-400">
           {[...new Set([...past.rules.notes, ...(aiTrades?.notes ?? [])])].map((n) => (
             <li key={n}>{n}</li>
@@ -346,7 +367,35 @@ function Player({ past, day, ai }: { past: PastDay; day: string; ai: PastDayAi |
           <li>One day shows how the trading works. It says little about whether it earns money.</li>
         </ul>
       </div>
-      <Feed moments={moments.filter((m) => m.at <= clock)} zone={zone} />
+      <div className="min-w-0 space-y-3 self-start">
+        {withOptions && (
+          <div role="group" aria-label="Beside the chart" className="segments w-fit">
+            <button
+              type="button"
+              aria-pressed={side === 'OPTIONS'}
+              onClick={() => setSide('OPTIONS')}
+            >
+              Option chain
+            </button>
+            <button type="button" aria-pressed={side === 'FEED'} onClick={() => setSide('FEED')}>
+              What happened
+            </button>
+          </div>
+        )}
+        {withOptions && side === 'OPTIONS' ? (
+          <section aria-label="Option chain" className="surface p-4">
+            {options.data ? (
+              <DayChain chains={options.data} positions={positions} clock={clock} zone={zone} />
+            ) : (
+              <p className="text-sm text-slate-400">
+                {options.isError ? 'The option prices could not be loaded.' : 'Loading…'}
+              </p>
+            )}
+          </section>
+        ) : (
+          <Feed moments={moments.filter((m) => m.at <= clock)} zone={zone} />
+        )}
+      </div>
     </div>
   )
 }

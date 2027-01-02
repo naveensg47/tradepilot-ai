@@ -3,6 +3,7 @@ import type {
   HardDays,
   PastDay,
   PastDayAi,
+  PastDayChains,
   PastDayGame,
   PastDayMarket,
   PastDayOrder,
@@ -21,6 +22,11 @@ export function fetchPastDayMarkets(): Promise<PastDayMarket[]> {
 /** A past day with the trades of the strategies. It costs nothing. */
 export function fetchPastDay(market: string, day: string): Promise<PastDay> {
   return getAuthJson<PastDay>(`${API}/${market}/${day}`)
+}
+
+/** The calls and puts of a past day, for a market traded with options (ADR-0213). */
+export function fetchPastDayOptions(market: string, day: string): Promise<PastDayChains> {
+  return getAuthJson<PastDayChains>(`${API}/${market}/${day}/options`)
 }
 
 /** The days a market moved most, for the worst-day test (ADR-0204). */

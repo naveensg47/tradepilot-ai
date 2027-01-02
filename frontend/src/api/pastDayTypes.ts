@@ -34,6 +34,53 @@ export interface PastDayCandle {
 /** Why a replayed trade ended; OPEN while it still runs today. */
 export type PastDayEnd = 'TARGET' | 'STOP' | 'BREAK_EVEN' | 'TIME' | 'EXPIRY' | 'HAND' | 'OPEN'
 
+/** One option of a replayed trade (ADR-0213). Prices are per unit, estimated. */
+export interface PastDayOptionLeg {
+  /** What was done with it at the start. */
+  side: 'BUY' | 'SELL'
+  /** CE is a call, PE a put. */
+  kind: 'CE' | 'PE'
+  strike: number
+  expiry: string
+  entry: number
+  last: number
+  /** One price for each of the trade's `minutes`. */
+  prices: number[]
+}
+
+/** The options of a replayed trade, and how they moved until it or the day ended. */
+export interface PastDayOptions {
+  units: number
+  legs: PastDayOptionLeg[]
+  /** Minutes since the day's trading started. */
+  minutes: number[]
+  /** Result after charges at each of the minutes. */
+  money: number[]
+}
+
+/** All calls and puts at one moment, in the order of the strikes. */
+export interface PastDayChainStep {
+  at: string
+  spot: number
+  calls: number[]
+  puts: number[]
+}
+
+/** One expiry of a past day's options; `before` is the end of the day before. */
+export interface PastDayChain {
+  expiry: string
+  strikes: number[]
+  before: PastDayChainStep | null
+  steps: PastDayChainStep[]
+}
+
+/** The options of a past day, nearest expiry first. */
+export interface PastDayChains {
+  lot: number
+  estimated: boolean
+  chains: PastDayChain[]
+}
+
 /** One trade of a replayed day. */
 export interface PastDayTrade {
   type: TradeType
@@ -49,6 +96,8 @@ export interface PastDayTrade {
   ended: PastDayEnd
   money: number
   risk: number
+  /** Its options; null for a trade in the market itself. */
+  options?: PastDayOptions | null
 }
 
 /** A trade that was wanted but not taken. */
