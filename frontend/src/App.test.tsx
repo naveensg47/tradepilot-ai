@@ -1,3 +1,4 @@
+import { requestEvidence } from './lib/decisionResult'
 import { ExecutionStrip } from './components/ExecutionStrip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
@@ -850,6 +851,18 @@ function api(url: string, init?: RequestInit): Response {
         reopensAt: '2026-12-13T23:00:00Z',
       },
     ])
+  if (url === '/api/v1/insights/decisions/6')
+    return ok({
+      ...DETAIL,
+      summary: SKIPPED,
+      regimeReason: SKIPPED.headline,
+      ai: null,
+      promptVersion: null,
+      judgement: null,
+      plan: null,
+      tracker: [],
+      checklist: null,
+    } satisfies DecisionDetail)
   if (url.startsWith('/api/v1/insights/decisions/7')) return ok(DETAIL)
   if (url.startsWith('/api/v1/insights/decisions')) return ok([SIGNAL, SKIPPED])
   if (url.startsWith('/api/v1/market/instruments'))
@@ -1088,6 +1101,14 @@ describe('App', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Email or password is not right.')
   })
 
+  it('traces a declined read without claiming a model call or a fill', async () => {
+    renderAt('/insights/6', true)
+    const trace = await screen.findByLabelText('How this read was made')
+    expect(trace).toHaveTextContent(/Read #6 .*AI not asked$/)
+    expect(screen.getByRole('region', { name: 'Why no trade' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Your account' })).toBeNull()
+  })
+
   it('explains one decision with code-computed levels rounded to the tick', async () => {
     renderAt('/insights/7', true)
     expect(
@@ -1120,6 +1141,9 @@ describe('App', () => {
     // The technical record is still there, folded under Details.
     expect(screen.getByText(/Details for learning/)).toBeInTheDocument()
     expect(screen.getByText('Why (from Claude)')).toBeInTheDocument()
+    expect(screen.getByLabelText('How this read was made')).toHaveTextContent(
+      /Read #7 .*AI asked.*setup-judge-v1/,
+    )
     expect(screen.getByText('Price pulled back to EMA 20 and held.')).toBeInTheDocument()
     expect(
       screen.getByText('Levels and size (computed by code, not by the AI)'),
@@ -1520,4 +1544,18 @@ it('withholds distances on stale quotes and warns without asserting a fill', () 
   rerender(<ExecutionStrip trade={{ ...trade, status: 'WAITING_FOR_ENTRY' }} last={95000} />)
   expect(screen.getByText('Waiting for entry')).toBeInTheDocument()
   expect(screen.queryByText(/verify execution/)).not.toBeInTheDocument()
+})
+
+it('keeps a suggested read distinct from a blocked request and a provider error', () => {
+  const declined = { ...DETAIL, summary: { ...SIGNAL, skipReason: 'AI_UNAVAILABLE' } }
+  expect(requestEvidence({ ...declined, ai: null, skipDetail: 'AI_BUDGET_EXHAUSTED: limit' })).toBe(
+    'The app did not send the AI request',
+  )
+  expect(requestEvidence({ ...declined, skipDetail: 'AI_ERROR: Claude API error 400' })).toBe(
+    'Claude refused the AI request',
+  )
+  expect(requestEvidence({ ...declined, skipDetail: 'AI_UNREACHABLE: timeout' })).toContain(
+    'no usable answer',
+  )
+  expect(requestEvidence({ ...DETAIL, ai: null })).toBe('AI not asked')
 })

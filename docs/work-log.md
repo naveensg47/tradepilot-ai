@@ -34,8 +34,6 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/m3-admission · FIN-04 FIN-06 FIN-07 strategy and admission acceptance · no ADR or migration · open (PR #408).
-
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 - Claude: news on either side of the forecast, "Trades forming now" on Home (ADR-0210, no migration), open
 
@@ -43,6 +41,8 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-03 | ChatGPT and Claude | AI Insights says whether the AI was really asked; Reports warns when fees are missing or the rows do not add up (no ADR, no migration) | #409 |
+| 2027-01-03 | ChatGPT and Claude | Tests only: the AI and adopted strategies meet the same costs, sizes and limits, for buys and sells on both markets (no ADR, no migration) | #408 |
 | 2027-01-02 | Claude | Gold trades at the nightly pause, two Bitcoin rules in practice (ADR-0209, V92) | #407 |
 | 2027-01-02 | Claude | The trend rule joins missed moves, and "What earns" on Home (ADR-0208, no migration) | #406 |
 | 2027-01-02 | Claude | Multi-day Bitcoin trades at weekends and on holidays (ADR-0207, no migration) | #405 |

@@ -49,6 +49,12 @@ The existing [development tracker](development-tracker.md) supplies item-level d
 
 Keep A6 sealed until 8 March 2027 IST, B2/B5 until 4 May UTC, F6 until 10 May UTC and K until 8 July UTC (ADR-0194). The calendar does not prove sample sufficiency. No new experiment or interim outcome review is part of either milestone.
 
+## Milestone 3 — decision history and result attribution
+
+**FIN-05 · historical settings unavailable.** On master 7e01a24e plus these UI changes, App.test.tsx opens synthetic decision 7 (signal) and 6 (chaotic regime skip). Follow candle and decision time → decision ID, reason and strategy where recorded → instructions version and AI call evidence → account section for the order and separate practice outcome. The skipped decision shows the rule explanation without an account fill. Opening-bell suggestions alone prove no request. A local budget block, provider rejection and failed attempt are distinct. Duration covers the recorded attempt only. The detail response supplies neither a complete effective settings revision nor every request and execution timestamp. Never substitute current settings or infer end-to-end latency.
+
+**FIN-08 · limited comparison.** Use the same selected account and period for closed Delta trades. Reconcile instrument counts and net totals, plus wins for side and market regime. Instrument rows supply a rounded rate rather than a win count. These checks cannot detect offsetting attribution errors. Flag incomplete fees, missing splits and unrecorded regimes. No strategy or session split in this response. The separate what-if session results use calls in R and cannot substitute for filled trades. Do not pool practice, replay or fixed-rule results with AI calls to claim an advantage. Leave registered outcomes sealed until the Milestone 5 maturity check. No promotion on insufficient or negative evidence.
+
 ## Milestone 2 — integrated safety acceptance
 
 ### Tested boundaries

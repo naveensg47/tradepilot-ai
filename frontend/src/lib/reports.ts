@@ -29,7 +29,7 @@ export function headline(report: PerformanceReport): string {
   if (report.trades === 0) return 'No closed trades in this period yet.'
   const verdict = report.expectancy > 0 ? 'made' : 'lost'
   const per = Math.abs(report.expectancy).toFixed(2)
-  return `${report.trades} ${report.trades === 1 ? 'trade' : 'trades'}, ${verdict} $${per} per trade on average after fees.`
+  return `${report.trades} ${report.trades === 1 ? 'trade' : 'trades'}, ${verdict} $${per} per trade on average after ${report.feesUnknown === 0 ? 'fees' : 'recorded fees'}.`
 }
 
 /**
@@ -82,7 +82,12 @@ export function provenanceLine(report: PerformanceReport): string {
   const since = report.since ? ` since ${formatDay(report.since)}` : ''
   return (
     `From ${report.trades} closed trade${report.trades === 1 ? '' : 's'} the autopilot sent to Delta${since}, ` +
-    'after fees. Open trades count once they close; practice (paper) trades are not in here.'
+    (report.feesUnknown === 0
+      ? 'after fees. '
+      : report.feesUnknown == null
+        ? 'Fee coverage unavailable. '
+        : 'Some fees are missing. ') +
+    'Open trades count once they close; practice (paper) trades are not in here.'
   )
 }
 
@@ -116,17 +121,27 @@ export function feeWaterfall(
   report: PerformanceReport,
 ): { steps: FeeStep[]; note: string | null } | null {
   if (report.trades === 0) return null
-  const unknown = report.feesUnknown ?? 0
+  const unknown = report.feesUnknown
   return {
     steps: [
-      { label: 'Before fees', value: report.netPnl + report.fees, kind: 'gross' },
-      { label: 'Fees paid', value: -report.fees, kind: 'fees' },
-      { label: 'After fees', value: report.netPnl, kind: 'net' },
+      {
+        label: unknown === 0 ? 'Before fees' : 'Before recorded fees',
+        value: report.netPnl + report.fees,
+        kind: 'gross',
+      },
+      { label: unknown === 0 ? 'Fees paid' : 'Recorded fees', value: -report.fees, kind: 'fees' },
+      {
+        label: unknown === 0 ? 'After fees' : 'After recorded fees',
+        value: report.netPnl,
+        kind: 'net',
+      },
     ],
     note:
-      unknown > 0
-        ? `Fees of ${unknown} trade${unknown === 1 ? ' are' : 's are'} not known yet, so only the known fees are taken off here.`
-        : null,
+      unknown == null
+        ? 'Fee coverage unavailable.'
+        : unknown > 0
+          ? `Fees of ${unknown} trade${unknown === 1 ? ' are' : 's are'} not known yet, so only the known fees are taken off here.`
+          : null,
   }
 }
 
@@ -161,12 +176,58 @@ export function marketKindLabel(key: string): string {
 }
 
 /**
- * Whether a group table's trade counts add up to the report's total. The server always builds them
- * that way; a mismatch means the page shows a warning rather than numbers that do not reconcile.
+ * Whether a group table adds up to the report: trades, wins and net result. A mismatch means the
+ * page shows a warning rather than numbers that do not reconcile.
  *
  * @param lines the group rows
- * @param total the report's closed trades
+ * @param report the report's totals
  */
-export function groupsReconcile(lines: readonly GroupLine[], total: number): boolean {
-  return lines.reduce((sum, line) => sum + line.trades, 0) === total
+export function groupsReconcile(
+  lines: readonly GroupLine[],
+  report: Pick<PerformanceReport, 'trades' | 'wins' | 'netPnl'>,
+): boolean {
+  return (
+    lines.every(
+      (line) => Number.isSafeInteger(line.wins) && line.wins >= 0 && line.wins <= line.trades,
+    ) &&
+    lines.reduce((sum, line) => sum + line.wins, 0) === report.wins &&
+    totalsReconcile(lines, report)
+  )
+}
+
+/**
+ * Whether rows add up to the report's trades and net result. It compares the amounts before they
+ * are rounded for display and allows only the noise of adding decimals.
+ *
+ * @param lines the rows, each with its own key
+ * @param report the report's totals
+ */
+export function totalsReconcile(
+  lines: readonly Pick<GroupLine, 'key' | 'trades' | 'netPnl'>[],
+  report: Pick<PerformanceReport, 'trades' | 'netPnl'>,
+): boolean {
+  const keys = new Set<string>()
+  let trades = 0,
+    net = 0,
+    magnitude = 0
+  for (const line of lines) {
+    if (
+      !line.key ||
+      keys.has(line.key) ||
+      !Number.isSafeInteger(line.trades) ||
+      line.trades < 0 ||
+      !Number.isFinite(line.netPnl)
+    )
+      return false
+    keys.add(line.key)
+    trades += line.trades
+    net += line.netPnl
+    magnitude += Math.abs(line.netPnl)
+  }
+  return (
+    trades === report.trades &&
+    Number.isFinite(report.netPnl) &&
+    Number.isFinite(magnitude) &&
+    Math.abs(net - report.netPnl) <= Number.EPSILON * Math.max(1, magnitude) * (lines.length + 1)
+  )
 }
