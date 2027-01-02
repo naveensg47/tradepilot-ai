@@ -43,6 +43,7 @@ import { RunningTradeCard } from '../components/RunningTradeCard'
 import { TradeSteps } from '../components/TradeSteps'
 import { useLiveTrades } from '../hooks/useLiveTrades'
 import { MultiDayCard } from '../components/MultiDayCard'
+import { HourTradesCard } from '../components/HourTradesCard'
 import { RangeTrialCard } from '../components/RangeTrialCard'
 import { TradeTypeBadge } from '../components/TradeTypeBadge'
 import { StrategyLine } from '../components/StrategyLine'
@@ -75,6 +76,7 @@ export function PositionsPage() {
       <TradesSection />
       <TradeLessonsCard />
       <MultiDayCard />
+      <HourTradesCard />
       <RangeTrialCard />
       <OnDeltaSection />
     </div>
