@@ -119,7 +119,7 @@ Stop here for owner review. Remaining acceptance is FIN-04–08 (intelligence), 
 
 ## Milestone 3 — strategy, recovery and admission
 
-Validated against 8ca33486 plus the test changes. Offline Gradle build with test tasks forced, provider credentials removed from test environments and Delta smoke/channel probes excluded. Fresh XML across 17 projects recorded 2,024 tests, zero failures, errors or skips. Synthetic fixtures only for the comparisons below.
+Validated against 7e01a24e through #407 plus the test changes. Offline Gradle build with test tasks forced, provider credentials removed from test environments and Delta smoke/channel probes excluded. The first run on this revision failed during StrategyTrialIT teardown when a risk profile referenced the temporary account. Isolated that fixture with transactional rollback. Fresh XML across 17 modules (1,979 tests) and the rerun app suite (154) recorded zero failures, errors or skips. Final incremental build passed. Synthetic fixtures only for the comparisons below.
 
 | Gate | Trace and boundary |
 | --- | --- |
