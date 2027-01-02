@@ -180,7 +180,7 @@ function WeekendPauseSwitch() {
         onChange={(enabled) => save.mutate(enabled)}
       >
         Applies to every market, {pause.data.window.replace('America/New_York', 'New York time')}.
-        Open trades are still managed.
+        Open trades are still managed. Multi-day Bitcoin trades on the testnet may still start.
       </Switch>
       {save.error && (
         <p role="alert" className="text-sm text-rose-300">

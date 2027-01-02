@@ -16,7 +16,7 @@ const ON: MultiDay = {
       sellBelow: 3540,
       note: 'Still waiting for one of these prices.',
     },
-    { symbol: 'BTCUSD', buyAbove: null, sellBelow: null, note: null },
+    { symbol: 'BTCUSD', buyAbove: null, sellBelow: null, startsInPauses: true, note: null },
   ],
 }
 
@@ -42,6 +42,9 @@ describe('MultiDayCard (ADR-0130)', () => {
     expect(screen.getByText('First check at the next full hour.')).toBeInTheDocument()
     expect(screen.getByText('testnet only')).toBeInTheDocument()
     expect(screen.getByText(/Only one runs at a time/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Bitcoin trades may also start at weekends and on holidays/),
+    ).toBeInTheDocument()
   })
 
   it('switches off and says a running trade goes on', async () => {
