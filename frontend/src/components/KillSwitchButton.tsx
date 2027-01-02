@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { pressKillSwitch } from '../api/autopilotApi'
 import type { KillSummary } from '../api/autopilotTypes'
 import { ApiError } from '../api/http'
@@ -11,6 +11,20 @@ import { ApiError } from '../api/http'
  */
 export function KillSwitchButton() {
   const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const dismiss = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    const node = dialog.current
+    const opener = trigger.current
+    if (!open || !node) return
+    node.showModal()
+    dismiss.current?.focus()
+    return () => {
+      node.close()
+      opener?.focus()
+    }
+  }, [open])
   const queryClient = useQueryClient()
   const kill = useMutation({
     mutationFn: pressKillSwitch,
@@ -20,29 +34,33 @@ export function KillSwitchButton() {
   /** Closes the dialog and forgets the last result. */
   const close = () => {
     setOpen(false)
-    kill.reset()
+    if (!kill.isPending) kill.reset()
   }
 
   return (
     <>
       <button
         type="button"
+        ref={trigger}
         onClick={() => setOpen(true)}
         className="rounded-md bg-rose-600 px-3 py-1 text-sm font-semibold whitespace-nowrap text-white hover:bg-rose-500"
       >
         Stop everything
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="kill-title"
-            className="w-full max-w-md space-y-4 rounded-xl border border-rose-500/40 bg-slate-900 p-5"
-          >
-            <h2 id="kill-title" className="text-lg font-semibold">
-              Stop everything?
-            </h2>
+        <dialog
+          ref={dialog}
+          onCancel={(event) => {
+            event.preventDefault()
+            close()
+          }}
+          aria-labelledby="kill-title"
+          className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md space-y-4 overflow-y-auto text-slate-100 backdrop:bg-black/60 rounded-xl border border-rose-500/40 bg-slate-900 p-5"
+        >
+          <h2 id="kill-title" className="text-lg font-semibold">
+            Stop everything?
+          </h2>
+          <div aria-live="polite">
             {kill.data ? (
               <KillResult summary={kill.data} />
             ) : (
@@ -51,36 +69,37 @@ export function KillSwitchButton() {
                 exchange positions and cancel orders. Check the result before resuming.
               </p>
             )}
-            {kill.error && (
-              <p role="alert" className="text-sm text-rose-300">
-                Could not reach the server
-                {kill.error instanceof ApiError && kill.error.detail
-                  ? `: ${kill.error.detail}`
-                  : '.'}{' '}
-                Try again.
-              </p>
-            )}
-            <div className="flex justify-end gap-2">
+          </div>
+          {kill.error && (
+            <p role="alert" className="text-sm text-rose-300">
+              Could not reach the server
+              {kill.error instanceof ApiError && kill.error.detail
+                ? `: ${kill.error.detail}`
+                : '.'}{' '}
+              Stop unconfirmed. Check the exchange before retrying.
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              ref={dismiss}
+              onClick={close}
+              className="rounded-md border border-slate-700 px-3 py-1.5 text-sm hover:border-slate-500"
+            >
+              {kill.isPending ? 'Hide while stopping' : kill.data ? 'Close' : 'Cancel'}
+            </button>
+            {!kill.data && (
               <button
                 type="button"
-                onClick={close}
-                className="rounded-md border border-slate-700 px-3 py-1.5 text-sm hover:border-slate-500"
+                disabled={kill.isPending}
+                onClick={() => kill.mutate()}
+                className="rounded-md bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-60"
               >
-                {kill.data ? 'Close' : 'Cancel'}
+                {kill.isPending ? 'Stopping…' : 'Yes, stop everything'}
               </button>
-              {!kill.data && (
-                <button
-                  type="button"
-                  disabled={kill.isPending}
-                  onClick={() => kill.mutate()}
-                  className="rounded-md bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-60"
-                >
-                  {kill.isPending ? 'Stopping…' : 'Yes, stop everything'}
-                </button>
-              )}
-            </div>
+            )}
           </div>
-        </div>
+        </dialog>
       )}
     </>
   )

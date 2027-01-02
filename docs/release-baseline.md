@@ -132,3 +132,24 @@ Validated against 7e01a24e through #407 plus the test changes. Offline Gradle bu
 | FIN-04 · policy verified, rollback limited | AdoptionServiceTest covers candidate type rejection and actor/reason on replacement. StrategyHealthServiceTest separates insufficient evidence (default minimum 8 in 90 days), a pinned manual choice, a qualified replacement and suggestion only with adaptation off. StrategyTrialServiceTest covers the default three-day trial and loss extension. A trial ending permits normal checks, without certifying an edge. Recovery requires retiring the pick and re-adopting an eligible retained candidate through normal checks. No guaranteed restore, universal ranking or complete refusal history. |
 | FIN-06 · keep inactive | ShadowRetestTest and RecoveryReplayTest exercise the closed-bar break proxy, confirmation, chase limit, missing bars and last eligible bar. Verify next-open entry, stop beyond the level by a quarter ATR, level-based target and remaining room after stressed costs. This cannot establish original thesis validity or current account risk. No execution authority. |
 | FIN-07 · shared checks verified | BracketOrderPlacerTest pairs equivalent AI and adopted plans on BTC and XAUT, long and short, including fees, tax, stop slippage, quantity and outward testnet protection. PreTradeGateTest exercises limits, duplicate admission, stale data and reconciliation. OrderFlowCheckTest isolates opposing pressure by market. Balanced or absent flow can pass. These checks do not establish depth, spread, funding or realized fills. AdoptedStrategyRunnerTest covers playbook, enabled style, trial and venue-dependent AI agreement. Fixed-rule exemptions are outside this comparison. |
+
+## Milestone 4 — FIN-09 owner walkthrough
+
+**Engineering checks passed. Owner acceptance pending.** Base 82b7cb38 plus the FIN-09 frontend changes. Format, lint, TypeScript and production bundle passed. Vitest passed 759 tests in 142 files. Before the fixes, four interrupted holds still called the mocked stop endpoint and two keyboard focus assertions failed. The new checks also cover hiding and reopening a pending stop.
+
+Headless Chrome loaded the production bundle with intercepted synthetic requests. At 375 and 1440 pixels, 18 routes each covered Home, Accounts, Markets, instrument, Positions, trade, Autopilot, decision, Strategies, Reports, Replay, six settings pages and Panic. Missing responses exercised degraded screens. Charts rendered with synthetic candles, stale quotes were marked for verification and sign-out cleared the refresh token. At 320, 375, 768, 1024 and 1440 pixels, Home showed one disconnected-feed warning. The emergency dialog opened on Cancel, kept Tab from reaching the workspace and returned focus on Escape. No confirmation was submitted in Chrome. These checks do not certify exchange protection, every overlay, physical touch or screen-reader behavior.
+
+### Naveen’s acceptance steps
+
+Repeat on a phone and a desktop using an isolated fixture environment. Leave actual controls unchanged. Record device, browser, revision and pass or issue for each row. Use simulated failures only. Do not press Panic or confirm a stop on a connected account.
+
+| Scope | What to verify on both devices |
+| --- | --- |
+| U01, U14 · workspace and identity | Identify broker and practice, testnet, real or unknown mode before acting. Switch broker and back. Sign out and sign in as a different fixture user. No prior positions, alerts or private notes should persist. Use keyboard navigation, Skip to workspace, More where present and Escape. |
+| U02–04 · Home, charts and positions | Check separate BTC and gold units, missing balances, stale prices and a disconnected stream. Change candle size, inspect a candle and compare overlays with entry, filled size, protective stop quantity and targets. Distinguish partial fills, absent protection and unknown exchange state. |
+| U05–07 · decisions and strategies | Follow a block to its data or risk reason, then a signal and a skip. Check model evidence, account outcome and practice result separately. Review a candidate and back out before adoption. |
+| U08–09 · results and replay | Verify account and period, incomplete fees and small samples. Rewind before an event. Future evidence should disappear. Distinguish the actual exit from the simulated path. |
+| U10–12, U15 · settings and delivery | Compare effective and pending limits, signal policy, sleep, exchange and security states. Inspect delivery failures and read-only alerts in the correct account. Do not save or send. |
+| U13 · emergency | Open Stop everything, check initial Cancel focus, Tab and dismiss. In mocks only, interrupt a hold, verify no submission and check that an unreadable account stays unknown. A fresh post-action check is required for confirmed closure. |
+
+Owner decision pending. Record exceptions before FIN-10. This walkthrough grants no live trading approval.
