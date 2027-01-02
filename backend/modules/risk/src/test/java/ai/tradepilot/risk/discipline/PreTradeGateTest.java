@@ -30,6 +30,40 @@ class PreTradeGateTest extends DisciplineFixture {
     gate = new PreTradeGate(engine, ledger, watchdog, DisciplineProperties.defaults(), clock);
   }
 
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.CsvSource({
+    "BTCUSD,LONG",
+    "BTCUSD,SHORT",
+    "XAUTUSD,LONG",
+    "XAUTUSD,SHORT"
+  })
+  void sharedGateRechecksLimitsForScoredPlans(String symbol, Direction side) {
+    // Both AI and adopted plans carry a checklist. Neither is a score-exempt fixed rule.
+    var plan =
+        new PreTradeRequest(
+            symbol,
+            side,
+            90,
+            NOW.minusSeconds(10),
+            new BigDecimal("0.5"),
+            SetupQuality.UNGRADED,
+            false);
+    var accepted = gate.check(USER, plan);
+    assertThat(accepted.allowed()).isTrue();
+    assertThat(accepted.allowedRiskPct()).isEqualByComparingTo("0.5");
+    ledger.open.add(symbol);
+    assertThat(gate.check(USER, plan).vetoes())
+        .extracting(Veto::code)
+        .contains(VetoCode.ALREADY_IN_TRADE);
+    ledger.open.clear();
+    when(watchdog.lastTickAge(symbol)).thenReturn(Duration.ofSeconds(9));
+    assertThat(gate.check(USER, plan).vetoes())
+        .extracting(Veto::code)
+        .contains(VetoCode.NO_LIVE_PRICE);
+    syncProblems.put(USER, "Unverified position");
+    assertThat(gate.fence(USER, plan, accepted.allowedRiskPct())).isPresent();
+  }
+
   @Test
   void goodSignalOnAQuietDayPasses() {
     PreTradeVerdict v = gate.check(USER, request(75, 10));
