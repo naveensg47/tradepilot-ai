@@ -142,3 +142,21 @@ export interface PastDayGame {
   rules: PastDayGameScore
   ai: PastDayGameScore | null
 }
+
+/** A practice round (ADR-0205); stars and money are null until it is finished. */
+export interface PracticeRound {
+  on: string
+  market: string
+  day: string
+  stars: number | null
+  money: number | null
+  currency: 'USD' | 'INR' | null
+}
+
+/** Where the practice stands; rounds are newest first. */
+export interface Practice {
+  today: string
+  streak: number
+  best: number
+  rounds: PracticeRound[]
+}

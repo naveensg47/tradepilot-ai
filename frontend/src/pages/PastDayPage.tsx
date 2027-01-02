@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { ApiError } from '../api/http'
 import { fetchPastDay, fetchPastDayAi, fetchPastDayMarkets } from '../api/pastDayApi'
 import type { PastDay, PastDayAi, PastDayMarket } from '../api/pastDayTypes'
@@ -10,6 +11,8 @@ import { AiPart } from '../components/pastday/AiPart'
 import { Feed, ScoreCard, Trades } from '../components/pastday/DayParts'
 import { HardestDays } from '../components/pastday/HardestDays'
 import { HiddenDayGame } from '../components/pastday/HiddenDayGame'
+import { PracticeCard } from '../components/pastday/PracticeCard'
+import { PracticeGame } from '../components/pastday/PracticeGame'
 import { useReplayClock } from '../hooks/useReplayClock'
 import { CHARTS_TABS, ZERODHA_CHARTS_TABS } from '../lib/areas'
 import { clockText, seconds, SPEEDS } from '../lib/dayReplay'
@@ -73,6 +76,9 @@ export function PastDayPage({ account }: { account: PastDayMarket['account'] }) 
   })
   const own = (markets.data ?? []).filter((m) => m.account === account)
   const [mode, setMode] = useState<keyof typeof MODES>('WATCH')
+  // Today's practice round has an address of its own, for the card on Home (ADR-0205).
+  const [params, setParams] = useSearchParams()
+  const practising = params.has('practice')
   const [key, setKey] = useState<string | null>(null)
   const [chosenDay, setChosenDay] = useState<string | null>(null)
   const market = own.find((m) => m.key === key) ?? own[0]
@@ -81,7 +87,7 @@ export function PastDayPage({ account }: { account: PastDayMarket['account'] }) 
   const old = hardDay && hardDay.market === market?.key ? hardDay.day : null
   const choices = old && !market?.days.includes(old) ? [...market!.days, old] : market?.days
   const day = choices?.find((d) => d === chosenDay) ?? choices?.[0] ?? null
-  const watching = mode === 'WATCH'
+  const watching = mode === 'WATCH' && !practising
   const past = useQuery({
     queryKey: ['past-day', market?.key, day],
     queryFn: () => fetchPastDay(market!.key, day!),
@@ -110,29 +116,42 @@ export function PastDayPage({ account }: { account: PastDayMarket['account'] }) 
       <PageTabs label="Charts" tabs={account === 'DELTA' ? CHARTS_TABS : ZERODHA_CHARTS_TABS} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="max-w-2xl text-sm text-slate-400">
-          {MODES[mode].about} Nothing here is a real order or counts in your results.
+          {practising
+            ? 'Your practice for today: one past day, without being told which one. Trade it as if it were live.'
+            : MODES[mode].about}{' '}
+          Nothing here is a real order or counts in your results.
         </p>
         {market && day && (
           <div className="flex flex-wrap items-center gap-3">
             <div role="group" aria-label="What to do" className="segments">
               {(Object.keys(MODES) as (keyof typeof MODES)[]).map((m) => (
-                <button key={m} type="button" aria-pressed={m === mode} onClick={() => setMode(m)}>
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={m === mode && !practising}
+                  onClick={() => {
+                    setMode(m)
+                    setParams({})
+                  }}
+                >
                   {MODES[m].name}
                 </button>
               ))}
             </div>
-            <div role="group" aria-label="Market" className="segments">
-              {own.map((m) => (
-                <button
-                  key={m.key}
-                  type="button"
-                  aria-pressed={m === market}
-                  onClick={() => setKey(m.key)}
-                >
-                  {m.name}
-                </button>
-              ))}
-            </div>
+            {!practising && (
+              <div role="group" aria-label="Market" className="segments">
+                {own.map((m) => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    aria-pressed={m === market}
+                    onClick={() => setKey(m.key)}
+                  >
+                    {m.name}
+                  </button>
+                ))}
+              </div>
+            )}
             {watching && (
               <label className="flex items-center gap-2 text-xs text-slate-400">
                 Day
@@ -152,10 +171,14 @@ export function PastDayPage({ account }: { account: PastDayMarket['account'] }) 
           </div>
         )}
       </div>
-      {mode === 'PLAY' && market && (
-        <HiddenDayGame key={market.key} market={market} markets={own} />
+      {practising && market && <PracticeGame account={account} markets={own} />}
+      {mode === 'PLAY' && !practising && market && (
+        <>
+          <PracticeCard account={account} />
+          <HiddenDayGame key={market.key} market={market} markets={own} />
+        </>
       )}
-      {mode === 'HARDEST' && market && (
+      {mode === 'HARDEST' && !practising && market && (
         <HardestDays
           key={market.key}
           market={market}

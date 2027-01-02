@@ -18,6 +18,7 @@ const NIFTY: PastDayMarket = {
   days: ['2026-12-31', '2026-12-30'],
 }
 const BTC: PastDayMarket = { ...NIFTY, key: 'BTCUSD', name: 'Bitcoin', account: 'DELTA' }
+const TODAY = '2027-01-05'
 const OPENS = Date.parse('2026-12-31T03:45:00Z')
 const iso = (minute: number) => new Date(OPENS + minute * 60_000).toISOString()
 
@@ -68,10 +69,10 @@ const AI: PastDayAi = {
   result: null,
 }
 
-function show(account: 'DELTA' | 'ZERODHA' = 'ZERODHA') {
+function show(account: 'DELTA' | 'ZERODHA' = 'ZERODHA', at = '/') {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[at]}>
         <PastDayPage account={account} />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -83,6 +84,12 @@ describe('PastDayPage', () => {
     vi.spyOn(api, 'fetchPastDayMarkets').mockResolvedValue([BTC, NIFTY])
     vi.spyOn(api, 'fetchPastDay').mockResolvedValue(DAY)
     vi.spyOn(api, 'fetchPastDayAi').mockResolvedValue(AI)
+    vi.spyOn(api, 'fetchPractice').mockResolvedValue({
+      today: TODAY,
+      streak: 0,
+      best: 0,
+      rounds: [],
+    })
   })
   afterEach(() => vi.restoreAllMocks())
 
@@ -226,6 +233,35 @@ describe('PastDayPage', () => {
     expect(await screen.findByRole('region', { name: 'Your record' })).toHaveTextContent(
       'on 1 of 1 day',
     )
+  })
+
+  it('plays today’s practice round and shows its stars at the end', async () => {
+    const round = { on: TODAY, market: 'NIFTY50', day: '2026-12-30' }
+    vi.spyOn(api, 'fetchGames').mockResolvedValue([])
+    vi.spyOn(api, 'startPractice').mockResolvedValue({
+      ...round,
+      stars: null,
+      money: null,
+      currency: null,
+    })
+    vi.spyOn(api, 'finishGame').mockImplementation(() => {
+      vi.mocked(api.fetchPractice).mockResolvedValue({
+        today: TODAY,
+        streak: 3,
+        best: 3,
+        rounds: [{ ...round, stars: 2, money: 900, currency: 'INR' }],
+      })
+      return Promise.resolve([])
+    })
+    show('ZERODHA', '/?practice')
+    expect(await screen.findByRole('button', { name: 'Buy' })).toBeInTheDocument()
+    expect(screen.queryByText(/30 Dec/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Market' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'End the day' }))
+    expect(await screen.findByRole('img', { name: '2 of 3 stars' })).toBeInTheDocument()
+    expect(screen.getByText(/3 days in a row/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Result' })).toBeInTheDocument()
   })
 
   it('shows the server’s reason when a day cannot be loaded', async () => {

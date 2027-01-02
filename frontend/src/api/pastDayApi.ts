@@ -7,6 +7,8 @@ import type {
   PastDayMarket,
   PastDayOrder,
   PastDayResult,
+  Practice,
+  PracticeRound,
 } from './pastDayTypes'
 
 const API = '/api/v1/past-days'
@@ -83,4 +85,17 @@ export function finishGame(
 /** Every finished game, newest first. */
 export function fetchGames(): Promise<PastDayGame[]> {
   return getAuthJson<PastDayGame[]>(`${API}/games`)
+}
+
+/** The user's practice on an account: streak and newest rounds (ADR-0205). */
+export function fetchPractice(account: PastDayMarket['account']): Promise<Practice> {
+  return getAuthJson<Practice>(`${API}/practice?account=${account}`)
+}
+
+/** Starts today's practice round, or returns the one already started. */
+export function startPractice(account: PastDayMarket['account']): Promise<PracticeRound> {
+  return requestJson<PracticeRound>(`${API}/practice?account=${account}`, {
+    method: 'POST',
+    auth: true,
+  })
 }

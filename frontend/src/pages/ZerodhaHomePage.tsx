@@ -4,6 +4,7 @@ import { IndexCard } from '../components/indexes/IndexCard'
 import { LoadError, Notice } from '../components/indexes/Notice'
 import { TradeRow } from '../components/indexes/TradeRow'
 import { TypeCards } from '../components/indexes/TypeCards'
+import { PracticeCard } from '../components/pastday/PracticeCard'
 import { WorkspaceTitle } from '../components/Workspace'
 import { useIndexStates, useIndexSummary, useRecentIndexTrades } from '../hooks/useIndexes'
 import { useNow } from '../hooks/useNow'
@@ -76,6 +77,8 @@ export function ZerodhaHomePage() {
           hint="Higher means bigger moves and dearer options"
         />
       </dl>
+
+      <PracticeCard account="ZERODHA" />
 
       {oneBet(live) && (
         <Notice>
