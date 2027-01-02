@@ -479,6 +479,7 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | V88 | `past_day_ai` | The AI's answers about a past day it was asked to trade, and what they cost; counts in the daily AI cap, apart from every trade record (ADR-0200). |
 | V89 | `workshop_search`, `workshop_adoption`, `workshop_league_member`, `workshop_league_trade`, `index_candle` | Strategy tools of every account: searches, strategies in use, the league and its trades; and the Nifty, Sensex and VIX candles the free feed forgets (ADR-0201). |
 | V90 | `past_day_game` | Finished games on hidden past days: the user's orders and the results of the user, the strategies and the AI (ADR-0203). |
+| V91 | `practice_round` | The hidden past day picked for each account and day; its result is the `past_day_game` of that day (ADR-0205). |
 
 **Migration rules.** V37 to V40, V47 to V59 and V68 were never used and must stay unused. Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 
