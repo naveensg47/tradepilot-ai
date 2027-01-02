@@ -24,8 +24,13 @@ describe('reports', () => {
 
   it('checks that a split adds up to the total', () => {
     const line = { key: 'LONG', trades: 3, wins: 1, winRatePct: 33.3, netPnl: 1, expectancy: 0.33 }
-    expect(groupsReconcile([line, { ...line, key: 'SHORT', trades: 2 }], 5)).toBe(true)
-    expect(groupsReconcile([line], 5)).toBe(false)
+    const rows = [line, { ...line, key: 'SHORT', trades: 2 }]
+    const total = { trades: 5, wins: 2, netPnl: 2 }
+    expect(groupsReconcile(rows, total)).toBe(true)
+    expect(groupsReconcile([line], total)).toBe(false)
+    expect(groupsReconcile(rows, { ...total, wins: 1 })).toBe(false)
+    expect(groupsReconcile(rows, { ...total, netPnl: 2.01 })).toBe(false)
+    expect(groupsReconcile([line, { ...line, trades: 2 }], total)).toBe(false)
   })
 
   it('labels the profit factor in plain words', () => {
@@ -46,10 +51,10 @@ describe('reports', () => {
     expect(headline({ trades: 0 } as PerformanceReport)).toBe(
       'No closed trades in this period yet.',
     )
-    expect(headline({ trades: 5, expectancy: 4 } as PerformanceReport)).toBe(
+    expect(headline({ trades: 5, expectancy: 4, feesUnknown: 0 } as PerformanceReport)).toBe(
       '5 trades, made $4.00 per trade on average after fees.',
     )
-    expect(headline({ trades: 1, expectancy: -2.5 } as PerformanceReport)).toBe(
+    expect(headline({ trades: 1, expectancy: -2.5, feesUnknown: 0 } as PerformanceReport)).toBe(
       '1 trade, lost $2.50 per trade on average after fees.',
     )
   })
@@ -78,6 +83,10 @@ describe('report provenance and fees (U08)', () => {
   } as unknown as PerformanceReport
 
   it('names the source and warns on a small sample', () => {
+    expect(provenanceLine({ ...base, feesUnknown: 1 })).toContain('Some fees are missing')
+    expect(provenanceLine({ ...base, feesUnknown: undefined })).toContain(
+      'Fee coverage unavailable',
+    )
     expect(provenanceLine(base)).toMatch(/^From 12 closed trades the autopilot sent to Delta/)
     expect(sampleWarning(12)).toMatch(/Small sample: 12 trades/)
     expect(sampleWarning(40)).toBeNull()

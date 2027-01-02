@@ -24,6 +24,7 @@ import { formatSignedUsd, moneyTone, wonCount, wonShare } from '../lib/money'
 import {
   feeWaterfall,
   groupsReconcile,
+  totalsReconcile,
   marketKindLabel,
   provenanceLine,
   sideLabel,
@@ -66,7 +67,7 @@ export function ReportsPage() {
       <WorkspaceTitle area="Results" title="Reports" />
       <PageTabs label="Results" tabs={RESULTS_TABS} />
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-sm text-slate-400">The autopilot's closed trades, after fees.</p>
+        <p className="text-sm text-slate-400">The autopilot's closed trades.</p>
         <div
           role="tablist"
           aria-label="Period"
@@ -139,7 +140,7 @@ function Performance({ report, period }: { report: PerformanceReport; period: st
           tone={moneyTone(report.expectancy)}
           note={
             report.expectancyR == null
-              ? 'Expectancy, after fees'
+              ? 'Expectancy after recorded fees'
               : `${report.expectancyR > 0 ? '+' : ''}${report.expectancyR.toFixed(2)}R of the risk taken`
           }
         />
@@ -175,12 +176,14 @@ function Performance({ report, period }: { report: PerformanceReport; period: st
           note={`Longest: ${report.longestWinStreak} wins, ${report.longestLossStreak} losses`}
         />
         <Tile
-          label="Fees paid"
+          label={report.feesUnknown === 0 ? 'Fees paid' : 'Recorded fees'}
           value={formatSignedUsd(-report.fees)}
           note={
-            (report.feesUnknown ?? 0) > 0
-              ? `Not known for ${report.feesUnknown} trade${report.feesUnknown === 1 ? '' : 's'}`
-              : 'Already in every number'
+            report.feesUnknown == null
+              ? 'Coverage unavailable'
+              : report.feesUnknown > 0
+                ? `Not known for ${report.feesUnknown} trade${report.feesUnknown === 1 ? '' : 's'}`
+                : 'Already in every number'
           }
         />
       </section>
@@ -188,26 +191,38 @@ function Performance({ report, period }: { report: PerformanceReport; period: st
       {report.equityCurve.length > 1 && (
         <ResultCurve points={report.equityCurve} up={report.netPnl >= 0} opens />
       )}
-      {report.bySymbol.length > 0 && <BySymbol report={report} />}
-      {report.trades > 0 && report.bySide && (
+      {report.bySymbol.length > 0 ? (
+        <BySymbol report={report} />
+      ) : (
+        report.trades > 0 && (
+          <p className="text-sm text-slate-400">Instrument breakdown unavailable.</p>
+        )
+      )}
+      {report.trades > 0 && !report.bySide?.length && (
+        <p className="text-sm text-slate-400">Side breakdown unavailable.</p>
+      )}
+      {report.trades > 0 && report.bySide?.length ? (
         <GroupTable
           title="Buys vs sells"
           column="Side"
           lines={report.bySide}
-          total={report.trades}
+          report={report}
           label={sideLabel}
         />
+      ) : null}
+      {report.trades > 0 && !report.byMarketKind?.length && (
+        <p className="text-sm text-slate-400">Market kind breakdown unavailable.</p>
       )}
-      {report.trades > 0 && report.byMarketKind && (
+      {report.trades > 0 && report.byMarketKind?.length ? (
         <GroupTable
           title="By kind of market"
           column="Market when the trade was taken"
           lines={report.byMarketKind}
-          total={report.trades}
+          report={report}
           label={marketKindLabel}
           note="The kind of market the app saw when it decided each trade."
         />
-      )}
+      ) : null}
       <Discipline report={report} />
     </>
   )
@@ -280,6 +295,15 @@ function BySymbol({ report }: { report: PerformanceReport }) {
       className="rounded-lg border border-slate-800 bg-slate-900 p-4"
     >
       <h2 className="mb-2 text-sm font-semibold text-slate-300">By instrument</h2>
+      {!totalsReconcile(
+        report.bySymbol.map((row) => ({ ...row, key: row.symbol })),
+        report,
+      ) && (
+        <p className="mb-2 text-xs text-amber-300">
+          Instrument counts or net results disagree with the total. Do not compare these
+          instruments.
+        </p>
+      )}
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-slate-500">
           <tr>
@@ -319,14 +343,14 @@ function GroupTable({
   title,
   column,
   lines,
-  total,
+  report,
   label,
   note,
 }: {
   title: string
   column: string
   lines: GroupLine[]
-  total: number
+  report: PerformanceReport
   label: (key: string) => string
   note?: string
 }) {
@@ -334,10 +358,10 @@ function GroupTable({
     <section aria-label={title} className="rounded-lg border border-slate-800 bg-slate-900 p-4">
       <h2 className="mb-1 text-sm font-semibold text-slate-300">{title}</h2>
       {note && <p className="mb-2 text-xs text-slate-400">{note}</p>}
-      {!groupsReconcile(lines, total) && (
+      {!groupsReconcile(lines, report) && (
         <p className="mb-2 text-xs text-amber-300">
-          These rows do not add up to the {total} trades above. Reload the page; if it stays, the
-          numbers here are not reliable.
+          These rows do not add up to the {report.trades} trades, wins or net result above. Do not
+          compare these groups.
         </p>
       )}
       <table className="w-full text-sm">
@@ -356,10 +380,10 @@ function GroupTable({
               <td className="py-1.5">{label(line.key)}</td>
               <td className="py-1.5 text-right">{line.trades}</td>
               <td className="py-1.5 text-right">
-                {line.winRatePct == null ? '–' : `${Math.round(line.winRatePct)}%`}
+                {line.winRatePct == null ? 'Not recorded' : `${Math.round(line.winRatePct)}%`}
               </td>
               <td className={`py-1.5 text-right ${moneyTone(line.expectancy)}`}>
-                {line.expectancy == null ? '–' : formatSignedUsd(line.expectancy)}
+                {line.expectancy == null ? 'Not recorded' : formatSignedUsd(line.expectancy)}
               </td>
               <td className={`py-1.5 text-right ${moneyTone(line.netPnl)}`}>
                 {line.trades === 0 ? '–' : formatSignedUsd(line.netPnl)}

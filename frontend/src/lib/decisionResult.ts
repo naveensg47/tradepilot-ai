@@ -1,4 +1,4 @@
-import type { DecisionSummary, DecisionTrade } from '../api/insightsTypes'
+import type { DecisionDetail, DecisionSummary, DecisionTrade } from '../api/insightsTypes'
 import { assetName, plainResult, type ResultTone } from './decisions'
 import { TRADE_STATUS_LABELS, tradeResult } from './trades'
 
@@ -113,4 +113,19 @@ export function notTradedLine(d: DecisionSummary): string | null {
  */
 export function listResult(d: DecisionSummary, price: PriceFormat): ResultLine | null {
   return d.trade && d.trade.filledContracts > 0 ? ownTradeLine(d.trade, price) : paperLine(d, price)
+}
+
+export function requestEvidence({
+  summary,
+  ai,
+  skipDetail,
+}: Pick<DecisionDetail, 'summary' | 'ai' | 'skipDetail'>) {
+  if (summary.skipReason === 'AI_UNAVAILABLE') {
+    if (!ai && /^(AI_DISABLED|AI_REQUEST_BLOCKED|AI_BUDGET_EXHAUSTED):/.test(skipDetail ?? ''))
+      return 'AI request blocked before sending'
+    if (/^AI_ERROR: Claude API error [0-9]{3}/.test(skipDetail ?? ''))
+      return 'AI request rejected by provider'
+    return ai ? 'AI attempt recorded, no usable decision' : 'AI unavailable, request unconfirmed'
+  }
+  return ai ? 'AI call recorded' : 'No AI call recorded'
 }

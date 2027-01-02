@@ -316,6 +316,7 @@ describe('ReportsPage', () => {
     renderPage()
 
     expect(await screen.findByText('40%')).toBeTruthy()
+    expect(screen.getByText(/Instrument counts or net results disagree/)).toBeTruthy()
     expect(screen.getByText('1.67')).toBeTruthy()
     expect(screen.getByText('Healthy')).toBeTruthy()
     expect(screen.getByText('2 losses in a row')).toBeTruthy()
@@ -352,6 +353,7 @@ describe('ReportsPage', () => {
     renderPage()
 
     const sides = await screen.findByRole('region', { name: 'Buys vs sells' })
+    expect(screen.getByText('Market kind breakdown unavailable.')).toBeTruthy()
     expect(within(sides).getByText(/do not add up to the 5 trades/)).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'By kind of market' })).toBeNull()
   })

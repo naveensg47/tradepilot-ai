@@ -5,7 +5,7 @@ import { durationText } from '../lib/decisionTiming'
 import { ApiError } from '../api/http'
 import { fetchDecision } from '../api/insightsApi'
 import { NO_TRADE_KIND_LABEL, NO_TRADE_KIND_TEXT, noTradeKind } from '../lib/decisionFilters'
-import { notTradedLine, paperLine } from '../lib/decisionResult'
+import { requestEvidence, notTradedLine, paperLine } from '../lib/decisionResult'
 import { isRunning, tradeHeadline, tradePath, tradeResult } from '../lib/trades'
 import { isRealMoney } from '../lib/venue'
 import type {
@@ -277,10 +277,6 @@ function AccountSection({
   )
 }
 
-/**
- * How the read was made, in one plain line outside the details (U06): the candle it read, the AI
- * model, the instructions (prompt) version and how long the AI took. Unknown parts are named.
- */
 function HowMade({ detail }: { detail: DecisionDetail }) {
   const { summary, ai, promptVersion } = detail
   const candle = new Date(Date.parse(summary.candleOpenTime)).toLocaleTimeString([], {
@@ -293,9 +289,14 @@ function HowMade({ detail }: { detail: DecisionDetail }) {
       : null
   return (
     <p aria-label="How this read was made" className="text-xs text-slate-500">
-      Read the {summary.timeframe} candle of {candle} · {ai ? `AI ${ai.model}` : 'AI not asked'}
-      {promptVersion ? ` · instructions ${promptVersion}` : ''}
-      {ai ? ` · answered in ${took ?? 'unknown time'}` : ''}
+      Decision #{summary.id} · {summary.timeframe} candle at {candle} · {requestEvidence(detail)}
+      {ai && (
+        <>
+          {' '}
+          · {ai.model} · duration {took ?? 'unknown'}
+        </>
+      )}
+      {' · '}Instructions {promptVersion ?? 'not recorded'} · Settings version unavailable
     </p>
   )
 }
