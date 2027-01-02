@@ -8,11 +8,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ai.tradepilot.context.alerts.NewsAlertService;
+import ai.tradepilot.context.alerts.NewsOutlook;
 import ai.tradepilot.context.calendar.EconomicEvent;
 import ai.tradepilot.context.calendar.EventCalendar;
 import ai.tradepilot.context.calendar.EventImpact;
 import ai.tradepilot.context.impact.NewsImpactService;
 import ai.tradepilot.context.impact.NewsKind;
+import ai.tradepilot.context.impact.NewsSurpriseService;
 import ai.tradepilot.risk.discipline.DisciplineEngine;
 import java.time.Clock;
 import java.time.Instant;
@@ -28,11 +31,13 @@ class CalendarControllerTest {
   private static final Instant NOW = Instant.parse("2026-12-28T06:00:00Z");
 
   private final EventCalendar calendar = mock(EventCalendar.class);
+  private final NewsAlertService alerts = mock(NewsAlertService.class);
   private final MockMvc mvc =
       MockMvcBuilders.standaloneSetup(
               new CalendarController(
                   calendar,
                   new NewsImpactService(),
+                  alerts,
                   mock(DisciplineEngine.class),
                   Clock.fixed(NOW, ZoneOffset.UTC)))
           .build();
@@ -57,6 +62,27 @@ class CalendarControllerTest {
         .andExpect(jsonPath("$[0].level").value("BIG"))
         .andExpect(jsonPath("$[0].markets", hasSize(2)))
         .andExpect(jsonPath("$[0].releases[0].symbol").isNotEmpty());
+  }
+
+  @Test
+  void saysWhatEitherSideOfTheForecastDid() throws Exception {
+    when(alerts.outlook(NOW))
+        .thenReturn(
+            List.of(
+                new NewsOutlook(
+                    "Core CPI m/m",
+                    NOW.plusSeconds(3600),
+                    "0.3%",
+                    "0.2%",
+                    new NewsSurpriseService().of("Core CPI m/m"))));
+
+    mvc.perform(get("/api/v1/calendar/outlook"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].kind").value("CPI"))
+        .andExpect(jsonPath("$[0].forecast").value("0.3%"))
+        .andExpect(jsonPath("$[0].sides", hasSize(4)))
+        .andExpect(jsonPath("$[0].sides[0].symbol").value("BTCUSD"))
+        .andExpect(jsonPath("$[0].sides[0].usual").value("DOWN"));
   }
 
   /** A feed event an hour away. */

@@ -4,6 +4,7 @@ import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.context.http.ContextHttp;
 import ai.tradepilot.context.http.FeedException;
 import ai.tradepilot.context.impact.NewsImpactService;
+import ai.tradepilot.context.impact.NewsSurpriseService;
 import ai.tradepilot.context.inputs.MarketInput;
 import java.time.Clock;
 import java.time.Instant;
@@ -21,6 +22,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
@@ -49,6 +51,7 @@ public class NewsAlertService implements MarketInput {
   private final JsonMapper json;
   private final WeekCalendarStore store;
   private final NewsImpactService impact;
+  private final NewsSurpriseService surprises;
   private final Clock clock;
   private final AtomicReference<List<WeekEvent>> week = new AtomicReference<>(List.of());
   private final Set<String> alerted = ConcurrentHashMap.newKeySet();
@@ -59,6 +62,7 @@ public class NewsAlertService implements MarketInput {
    * @param json JSON reader
    * @param store puts the week into the event calendar
    * @param impact what each kind of news did in the past
+   * @param surprises which way prices went when a result beat or missed its forecast
    * @param clock time source
    */
   public NewsAlertService(
@@ -67,12 +71,14 @@ public class NewsAlertService implements MarketInput {
       JsonMapper json,
       WeekCalendarStore store,
       NewsImpactService impact,
+      NewsSurpriseService surprises,
       Clock clock) {
     this.http = http;
     this.settings = settings;
     this.json = json;
     this.store = store;
     this.impact = impact;
+    this.surprises = surprises;
     this.clock = clock;
   }
 
@@ -140,6 +146,23 @@ public class NewsAlertService implements MarketInput {
         .toList();
   }
 
+  /**
+   * The coming releases whose results were compared with their forecasts before.
+   *
+   * @param now the time
+   * @return them with both sides of the forecast, soonest first
+   */
+  public List<NewsOutlook> outlook(Instant now) {
+    return week.get().stream()
+        .filter(e -> e.country().equals("USD") && e.time().isAfter(now))
+        .map(e ->
+            new NewsOutlook(
+                e.title(), e.time(), e.forecast(), e.previous(), surprises.of(e.title())))
+        .filter(o -> !o.effects().isEmpty())
+        .sorted(Comparator.comparing(NewsOutlook::time))
+        .toList();
+  }
+
   /** {@inheritDoc} */
   @Override
   public String name() {
@@ -163,6 +186,20 @@ public class NewsAlertService implements MarketInput {
     }
     lines.addAll(past);
     List<WeekEvent> later = later(now);
+    Stream.concat(alerts(now).stream().map(NewsAlert::event), later.stream())
+        .filter(e -> e.country().equals("USD"))
+        .forEach(e -> {
+          String sides = surprises.line(e.title(), symbol);
+          if (!sides.isEmpty()) {
+            lines.add(
+                "- what the result did to this market before, "
+                    + e.label()
+                    + ": "
+                    + sides
+                    + ". The result is unknown until the release: plan both sides, do not enter"
+                    + " ahead of it on this");
+          }
+        });
     if (!later.isEmpty()) {
       lines.add(
           "- high-impact releases later (UTC): "

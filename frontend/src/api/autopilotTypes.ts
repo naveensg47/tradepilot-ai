@@ -274,6 +274,32 @@ export interface NewsImpact {
   releases: PastRelease[]
 }
 
+/** What a result on one side of the forecast did to one market, 15 minutes later (ADR-0210). */
+export interface NewsSide {
+  symbol: string
+  /** Whether the result came out above or below the forecast. */
+  side: 'ABOVE' | 'BELOW'
+  /** Where the price usually stood after 15 minutes. */
+  usual: 'UP' | 'DOWN' | 'UNCLEAR'
+  /** Past releases on this side. */
+  releases: number
+  /** Of those, how many left the price higher after 15 minutes. */
+  up15: number
+  /** The middle move after 15 minutes in percent, negative for lower. */
+  middle15: number
+}
+
+/** GET /api/v1/calendar/outlook: a coming release with what either result usually does. */
+export interface NewsOutlook {
+  title: string
+  time: string
+  /** Matches CalendarEvent.kind. */
+  kind: string
+  forecast: string | null
+  previous: string | null
+  sides: NewsSide[]
+}
+
 /** Where the autopilot sends trades the rules allowed (Phase 2c, ADR-0024). */
 export type TradingMode = 'PAPER' | 'EXCHANGE'
 
