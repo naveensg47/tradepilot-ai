@@ -63,6 +63,9 @@ const IndexChartsPage = lazy(() =>
 const IndexOptionsPage = lazy(() =>
   import('./pages/IndexOptionsPage').then((m) => ({ default: m.IndexOptionsPage })),
 )
+const IndexTradePage = lazy(() =>
+  import('./pages/IndexTradePage').then((m) => ({ default: m.IndexTradePage })),
+)
 const IndexTradesPage = lazy(() =>
   import('./pages/IndexTradesPage').then((m) => ({ default: m.IndexTradesPage })),
 )
@@ -151,6 +154,7 @@ export default function App() {
         <Route path="trades/scalp" element={<IndexTradesPage type="SCALP" />} />
         <Route path="trades/intraday" element={<IndexTradesPage type="INTRADAY" />} />
         <Route path="trades/swing" element={<IndexTradesPage type="SWING" />} />
+        <Route path="trades/:tradeId" element={<IndexTradePage />} />
         <Route
           path="strategies"
           element={<AccountStrategiesPage broker={ZERODHA} tabs={ZERODHA_STRATEGY_TABS} />}

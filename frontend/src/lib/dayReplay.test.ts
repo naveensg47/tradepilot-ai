@@ -25,8 +25,8 @@ describe('day replay playback', () => {
     const frame = frameAt(day, bars, FROM + 30 * 60)
     expect(frame.bars).toHaveLength(30)
     expect(frame.bars[0]).toBe(bars[0])
-    // The chart shows IST: the first candle (00:01 IST) is drawn at 00:01 "UTC".
-    expect(bars[0].time).toBe(Date.parse('2026-12-14T00:01:00Z') / 1000)
+    // Real time: the chart itself turns it into India time (ADR-0172).
+    expect(bars[0].time).toBe(day.candles[0].time)
     expect(frame.current).toBe(-1)
   })
 

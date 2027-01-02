@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0206 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0207 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V92 |
 
-_ADRs through 0205 and migrations through V91 are in use. Keep one row per item: change
+_ADRs through 0206 and migrations through V91 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -35,12 +35,13 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-- Claude: morning practice, one hidden day every day (ADR-0205, V91), open (PR #403)
+- Claude: trade film, a finished trade played back (ADR-0206, no migration), open (PR #404)
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-02 | Claude | Morning practice, one hidden day every day (ADR-0205, V91) | #403 |
 | 2027-01-01 | Claude | Worst-day test, the hardest days replayed (ADR-0204, no migration) | #402 |
 | 2027-01-01 | Claude | You against the AI on a hidden past day (ADR-0203, V90) | #400 |
 | 2027-01-01 | Claude | Strategy tools for every account, and the strategy league (ADR-0201, V89) | #401 |

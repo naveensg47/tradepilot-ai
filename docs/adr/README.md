@@ -204,3 +204,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0203](0203-you-against-the-ai.md) | You against the AI on a hidden past day | Accepted |
 | [0204](0204-worst-day-test.md) | The worst-day test | Accepted |
 | [0205](0205-morning-practice.md) | Morning practice, one hidden day every day | Accepted |
+| [0206](0206-trade-film.md) | Trade film, a finished trade played back candle by candle | Accepted |

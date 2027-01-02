@@ -5,6 +5,7 @@ import ai.tradepilot.indexes.IndexOptionSettings;
 import ai.tradepilot.indexes.IndexSettings;
 import ai.tradepilot.indexes.IndexSuggestion;
 import ai.tradepilot.indexes.IndexSuggestionRepository;
+import ai.tradepilot.indexes.IndexTradeFilms;
 import ai.tradepilot.indexes.OptionLeg;
 import ai.tradepilot.indexes.PaperTrade;
 import ai.tradepilot.indexes.PaperTradeRepository;
@@ -26,10 +27,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Nifty and Sensex paper trades and their results in rupees (ADR-0198): the option trades and the
@@ -54,6 +58,7 @@ public class IndexPaperTradeController {
   private final IndexSettings indexes;
   private final IndexOptionSettings settings;
   private final StrategyShelf shelf;
+  private final IndexTradeFilms films;
   private final Clock clock;
 
   /**
@@ -62,6 +67,7 @@ public class IndexPaperTradeController {
    * @param indexes whether new futures suggestions are made
    * @param settings whether new option trades are opened
    * @param shelf strategies the trader picked (ADR-0201)
+   * @param films candles around an ended trade (ADR-0206)
    * @param clock time source
    */
   public IndexPaperTradeController(
@@ -70,12 +76,14 @@ public class IndexPaperTradeController {
       IndexSettings indexes,
       IndexOptionSettings settings,
       StrategyShelf shelf,
+      IndexTradeFilms films,
       Clock clock) {
     this.trades = trades;
     this.suggestions = suggestions;
     this.indexes = indexes;
     this.settings = settings;
     this.shelf = shelf;
+    this.films = films;
     this.clock = clock;
   }
 
@@ -144,6 +152,42 @@ public class IndexPaperTradeController {
               return new DayDto(e.getKey(), r.trades(), r.won(), r.netRupees());
             })
             .toList());
+  }
+
+  /**
+   * An ended paper trade with the candles around it, to play it back (ADR-0206).
+   *
+   * @param id for example {@code P12} or {@code F7}
+   * @return the trade and its candles
+   * @throws ResponseStatusException 404 for an unknown trade, 409 while it is running
+   */
+  @GetMapping("/trades/{id}/film")
+  public FilmDto film(@PathVariable String id) {
+    TradeDto trade =
+        all(Instant.EPOCH, clock.instant().plusSeconds(60)).stream()
+            .filter(t -> t.id().equals(id))
+            .findFirst()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such trade"));
+    if (trade.closedAt() == null) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "A trade can be played back once it has ended.");
+    }
+    String feed =
+        indexes.markets().stream()
+            .filter(m -> m.key().equals(trade.market()))
+            .map(IndexSettings.Market::feedSymbol)
+            .findFirst()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such index"));
+    IndexTradeFilms.Film film = films.around(id, feed, trade.openedAt(), trade.closedAt());
+    return new FilmDto(
+        trade,
+        film.from(),
+        film.length().toSeconds(),
+        film.candles().stream()
+            .map(c ->
+                new FilmBar(c.start().getEpochSecond(), c.open(), c.high(), c.low(), c.close()))
+            .toList(),
+        film.shortened() ? "Shorter candles of this time are no longer available." : null);
   }
 
   /** Strategies the trader picked: those in use, and older ones that traded. */
@@ -299,6 +343,21 @@ public class IndexPaperTradeController {
         s.stopPoints().multiply(units),
         true);
   }
+
+  /**
+   * A trade to play back.
+   *
+   * @param trade the trade
+   * @param from where the film starts; earlier candles are only the background
+   * @param candleSeconds length of a candle
+   * @param candles candles of the index, oldest first
+   * @param note what to know about the prices, or {@code null}
+   */
+  public record FilmDto(
+      TradeDto trade, Instant from, long candleSeconds, List<FilmBar> candles, String note) {}
+
+  /** One candle; {@code time} is its start in seconds since 1970. */
+  public record FilmBar(long time, double open, double high, double low, double close) {}
 
   /**
    * One paper trade; money in rupees.
