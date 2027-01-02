@@ -33,7 +33,7 @@ public interface PastDayGameRepository {
   /**
    * @param userId who played
    * @param market key of the market
-   * @return days already played
+   * @return days already played, and days a practice round has shown (ADR-0205)
    */
   Set<LocalDate> played(UUID userId, String market);
 }
