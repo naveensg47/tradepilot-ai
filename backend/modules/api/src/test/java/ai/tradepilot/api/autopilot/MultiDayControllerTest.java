@@ -35,7 +35,7 @@ class MultiDayControllerTest {
         .thenReturn(
             List.of(
                 new MultiDayBreakouts.Market(
-                    "XAUTUSD", new BigDecimal("3650"), new BigDecimal("3540"), "Inside.")));
+                    "XAUTUSD", new BigDecimal("3650"), new BigDecimal("3540"), true, "Inside.")));
 
     mvc.perform(get(URL))
         .andExpect(status().isOk())
@@ -44,6 +44,7 @@ class MultiDayControllerTest {
         .andExpect(jsonPath("$.markets[0].symbol").value("XAUTUSD"))
         .andExpect(jsonPath("$.markets[0].buyAbove").value(3650))
         .andExpect(jsonPath("$.markets[0].sellBelow").value(3540))
+        .andExpect(jsonPath("$.markets[0].startsInPauses").value(true))
         .andExpect(jsonPath("$.markets[0].note").value("Inside."));
   }
 

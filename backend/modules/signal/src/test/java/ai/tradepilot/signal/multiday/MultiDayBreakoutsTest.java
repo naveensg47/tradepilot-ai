@@ -66,19 +66,23 @@ class MultiDayBreakoutsTest {
                 new BigDecimal("0.001"),
                 true));
     when(decisions.save(any())).thenAnswer(c -> c.getArgument(0));
-    breakouts =
-        new MultiDayBreakouts(
-            repository,
-            SETTINGS,
-            candles,
-            instruments,
-            exchange,
-            hours,
-            new PositionSizer(),
-            SignalSettings.defaults(),
-            decisions,
-            published::add,
-            Clock.fixed(stored.getLast().closeTime().plusSeconds(4), ZoneOffset.UTC));
+    breakouts = breakouts(SETTINGS);
+  }
+
+  /** The service with these settings, right after the newest candle closed. */
+  private MultiDayBreakouts breakouts(MultiDaySettings settings) {
+    return new MultiDayBreakouts(
+        repository,
+        settings,
+        candles,
+        instruments,
+        exchange,
+        hours,
+        new PositionSizer(),
+        SignalSettings.defaults(),
+        decisions,
+        published::add,
+        Clock.fixed(stored.getLast().closeTime().plusSeconds(4), ZoneOffset.UTC));
   }
 
   @Test
@@ -126,6 +130,40 @@ class MultiDayBreakoutsTest {
   }
 
   @Test
+  void waitsDuringAPauseUnlessTheMarketIsListed() {
+    when(hours.closedReason(any(), any())).thenReturn(Optional.of("Weekend pause"));
+    close(false);
+    assertBlocked("Weekend pause");
+
+    breakouts = breakouts(startingInPauses(SYMBOL));
+    assertThat(breakouts.markets().getFirst().startsInPauses()).isTrue();
+    close(false);
+    assertThat(signal()).isPresent();
+  }
+
+  @Test
+  void listingOneMarketDoesNotOpenAnother() {
+    when(hours.closedReason(any(), any())).thenReturn(Optional.of("Weekend pause"));
+    breakouts = breakouts(startingInPauses("OTHER"));
+    close(false);
+    assertBlocked("Weekend pause");
+  }
+
+  @Test
+  void everyOtherCheckStillHoldsDuringAPause() {
+    when(hours.closedReason(any(), any())).thenReturn(Optional.of("Weekend pause"));
+    breakouts = breakouts(startingInPauses(SYMBOL));
+    when(exchange.isTestnet()).thenReturn(false);
+    close(false);
+    assertBlocked("only run on the testnet");
+
+    when(exchange.isTestnet()).thenReturn(true);
+    when(repository.marketTaken(SYMBOL)).thenReturn(true);
+    close(false);
+    assertBlocked("another trade is running");
+  }
+
+  @Test
   void waitsWhileAnotherTradeRunsOnTheMarket() {
     when(repository.marketTaken(SYMBOL)).thenReturn(true);
     close(false);
@@ -158,6 +196,11 @@ class MultiDayBreakoutsTest {
     assertThat(market.buyAbove()).isEqualByComparingTo("106");
     assertThat(market.sellBelow()).isEqualByComparingTo("95");
     assertThat(market.note()).isNull();
+  }
+
+  /** The tested numbers, with one market that may also start during a pause. */
+  private static MultiDaySettings startingInPauses(String symbol) {
+    return new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null, List.of(symbol));
   }
 
   /** Announces the newest candle. */
