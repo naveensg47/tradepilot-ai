@@ -37,6 +37,8 @@ migration fails on existing databases.
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 - Claude: gold trades at the nightly pause, two Bitcoin rules in practice (ADR-0209, V92), open
 
+- ChatGPT · frontend/m3-evidence · FIN-05 FIN-08 decision provenance and attribution · no ADR or migration · in progress.
+
 ## Done (newest first)
 
 | Date | Who | What | PRs |
