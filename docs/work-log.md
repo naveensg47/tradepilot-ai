@@ -34,7 +34,7 @@ migration fails on existing databases.
 
 ## In progress
 
-- ChatGPT · backend/m3-admission · FIN-04 FIN-06 FIN-07 strategy and admission acceptance · no ADR or migration · in progress.
+- ChatGPT · backend/m3-admission · FIN-04 FIN-06 FIN-07 strategy and admission acceptance · no ADR or migration · open (PR #408).
 
 - ChatGPT · docs/release-baseline · Requirements baseline and integrated safety validation · no ADR or migration · validated offline, open (PR #395).
 
