@@ -1,6 +1,7 @@
 package ai.tradepilot.api.indexes;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -8,10 +9,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.indexes.Candle;
 import ai.tradepilot.indexes.IndexOptionSettings;
 import ai.tradepilot.indexes.IndexSettings;
 import ai.tradepilot.indexes.IndexSuggestion;
 import ai.tradepilot.indexes.IndexSuggestionRepository;
+import ai.tradepilot.indexes.IndexTradeFilms;
 import ai.tradepilot.indexes.OptionLeg;
 import ai.tradepilot.indexes.PaperTrade;
 import ai.tradepilot.indexes.PaperTradeRepository;
@@ -22,6 +25,7 @@ import ai.tradepilot.workshop.StrategyCard;
 import ai.tradepilot.workshop.StrategyShelf;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -40,6 +44,7 @@ class IndexPaperTradeControllerTest {
   private static final Instant NOW = Instant.parse("2027-01-04T10:30:00Z");
 
   private final StrategyShelf shelf = mock(StrategyShelf.class);
+  private final IndexTradeFilms films = mock(IndexTradeFilms.class);
   private MockMvc web;
 
   @BeforeEach
@@ -74,7 +79,13 @@ class IndexPaperTradeControllerTest {
     web =
         MockMvcBuilders.standaloneSetup(
                 new IndexPaperTradeController(
-                    trades, suggestions, indexes, options, shelf, Clock.fixed(NOW, ZoneOffset.UTC)))
+                    trades,
+                    suggestions,
+                    indexes,
+                    options,
+                    shelf,
+                    films,
+                    Clock.fixed(NOW, ZoneOffset.UTC)))
             .build();
   }
 
@@ -94,6 +105,25 @@ class IndexPaperTradeControllerTest {
         .andExpect(jsonPath("$[2].netRupees").value(-14300));
     web.perform(get("/api/v1/indexes/trades").param("type", "SWING"))
         .andExpect(jsonPath("$.length()").value(1));
+  }
+
+  @Test
+  void playsBackAnEndedTradeOnly() throws Exception {
+    when(films.around(eq("P1"), any(), any(), eq(NOW.minusSeconds(3600))))
+        .thenReturn(
+            new IndexTradeFilms.Film(
+                NOW.minusSeconds(9000),
+                Duration.ofMinutes(5),
+                List.of(new Candle(NOW.minusSeconds(9000), 1, 3, 1, 2)),
+                true));
+    web.perform(get("/api/v1/indexes/trades/P1/film"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.trade.id").value("P1"))
+        .andExpect(jsonPath("$.candleSeconds").value(300))
+        .andExpect(jsonPath("$.candles[0].high").value(3.0))
+        .andExpect(jsonPath("$.note").isNotEmpty());
+    web.perform(get("/api/v1/indexes/trades/P2/film")).andExpect(status().isConflict());
+    web.perform(get("/api/v1/indexes/trades/P9/film")).andExpect(status().isNotFound());
   }
 
   @Test
