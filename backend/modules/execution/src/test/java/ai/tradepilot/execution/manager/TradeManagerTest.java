@@ -1032,6 +1032,27 @@ class TradeManagerTest {
     assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.TIME_STOP);
   }
 
+  /** ADR-0209: gold's night return ends after 35 minutes, also while time stops are off. */
+  @Test
+  void aGoldNightReturnIsClosedAfter35Minutes() {
+    BigDecimal target = d("98000");
+    plans.seeds.put(
+        9L,
+        new PlanSeed(
+            Timeframe.M1, target, null, null, null, null, target, ExitPlan.GOLD_NIGHT_RETURN));
+    ManagedTrade t = save(1);
+    price("97900");
+    clock.set(OPENED.plus(Duration.ofMinutes(35)).minusSeconds(1));
+    manager.manageAll();
+    verify(exchange, never()).placeOrder(any());
+
+    clock.set(OPENED.plus(Duration.ofMinutes(35)));
+    when(exchange.placeOrder(any())).thenReturn(filled("tmx-" + t.id(), 1, "97900"));
+    manager.manageAll();
+
+    assertThat(plans.rows.get(t.id()).exitReason()).isEqualTo(ExitReason.TIME_STOP);
+  }
+
   @Test
   void newsDeadlineClosesWithoutMarketQuote() {
     BigDecimal target = d("98000");

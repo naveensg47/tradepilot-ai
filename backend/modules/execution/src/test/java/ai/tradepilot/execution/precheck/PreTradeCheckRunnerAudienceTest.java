@@ -139,6 +139,19 @@ class PreTradeCheckRunnerAudienceTest {
             argThat(r -> r.newsTrade() && r.requestedRiskPct().compareTo(BigDecimal.ONE) == 0));
   }
 
+  /** ADR-0209: gold's night return risks at most 1% too, but waits out news like other trades. */
+  @Test
+  void goldsNightReturnIsKeptSmallAndHasNoOtherException() {
+    when(accounts.modeOf(any())).thenReturn(TradingMode.EXCHANGE);
+    runner(id -> Optional.empty())
+        .onSignalCreated(new SignalCreatedEvent(signal(17L, SetupType.GOLD_NIGHT_RETURN)));
+
+    verify(gate)
+        .check(
+            eq(OWNER),
+            argThat(r -> !r.newsTrade() && r.requestedRiskPct().compareTo(BigDecimal.ONE) == 0));
+  }
+
   /**
    * ADR-0173: only the sideways trial's trade is in the way, so it ends and the gate runs again.
    */
