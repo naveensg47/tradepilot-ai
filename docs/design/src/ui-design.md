@@ -10,7 +10,7 @@ date: "Version 1.4 · 1 January 2027"
 | Field | Value |
 |---|---|
 | Document | UI sitemap, navigation flows and page wireframes |
-| Version | 1.4 (pages as built on 1 January 2027, up to ADR-0205) |
+| Version | 1.4 (pages as built on 2 January 2027, up to ADR-0206) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation), ADR-0014 (autonomous trading), ADR-0015 (regime, tilt, debrief, shadow mode) and ADR-0020 (checklist score, latency watchdog, panic button, sleep mode, what-if report) in `docs/adr/` |
@@ -57,6 +57,7 @@ After signing in, the user chooses a broker account at `/accounts` (ADR-0196). E
 | Charts, Trade a past day | `/zerodha/past-day`, and `/past-day` for Delta | A closed day played on the chart as if live, traded by the strategies and, after its cost is shown and accepted, by the AI (ADR-0200). "You against the AI": the user trades a hidden day and sees at the end how the others did, with a record of all days (ADR-0203). "Hardest days": the days the market moved most and what the strategies would have done to the account on each (ADR-0204). `?practice` opens today's practice round; a card on both Home pages shows its stars and the row of days (ADR-0205) |
 | Options | `/zerodha/options?market=` | Calls and puts near the price for the next expiry; for the chosen one the cost of a lot, the loss per day and the break-even. Marked as worked out until Kite is connected |
 | Trades | `/zerodha/trades` and `/scalp`, `/intraday`, `/swing` below it | Running and ended paper trades; per type the rule, its test on past prices and its result (ADR-0197) |
+| Trade film | `/zerodha/trades/:id`, and `/positions/:id` for Delta | A finished trade played back candle by candle, with what the app thought and did at each step (ADR-0206) |
 | Strategies | `/zerodha/strategies` | Per trade type and index the strategy in use and those found on past prices, with their checks; search again, use one, go back (ADR-0201) |
 | Strategies, League | `/zerodha/strategies/league`, and `/strategies/league` for Delta | Every strategy on paper with equal money, only on prices after it joined; moves up after 30 trades in profit (ADR-0201) |
 | Results | `/zerodha/results` | Result after charges over 7 days, 30 days or all: curve, per trade type, per index, per day, in rupees |
