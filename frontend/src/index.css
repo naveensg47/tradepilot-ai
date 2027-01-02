@@ -515,7 +515,7 @@
   }
   .nav-list {
     position: static;
-    max-height: none;
+    max-height: calc(100dvh - var(--bar) - var(--bottom-bar));
     padding-top: 12px;
   }
   #workspace {
@@ -635,16 +635,6 @@
     position: absolute;
     bottom: 7px;
     left: 16px;
-  }
-}
-@media (max-width: 920px) {
-  .terminal-bar [role='status'] {
-    display: none;
-  }
-}
-@media (min-width: 921px) {
-  .rail [role='status'] {
-    display: none;
   }
 }
 @media (max-width: 359px) {

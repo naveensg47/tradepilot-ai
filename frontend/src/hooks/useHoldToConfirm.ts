@@ -9,6 +9,7 @@ export interface HoldToConfirm {
   /** Spread these on the button: pointer and keyboard (Space or Enter) both work. */
   handlers: {
     onPointerDown: (e: React.PointerEvent) => void
+    onBlur: () => void
     onPointerUp: () => void
     onPointerLeave: () => void
     onPointerCancel: () => void
@@ -55,6 +56,16 @@ export function useHoldToConfirm(
     setProgress(0)
   }, [stopTimer])
 
+  // A key release outside the button may never reach us. Never resume a suspended hold.
+  useEffect(() => {
+    window.addEventListener('blur', cancel)
+    document.addEventListener('visibilitychange', cancel)
+    return () => {
+      window.removeEventListener('blur', cancel)
+      document.removeEventListener('visibilitychange', cancel)
+    }
+  }, [cancel])
+
   const start = useCallback(() => {
     if (disabled || frame.current != null) return
     startedAt.current = performance.now()
@@ -82,10 +93,12 @@ export function useHoldToConfirm(
       onPointerDown: (e) => {
         if (e.button === 0) start()
       },
+      onBlur: cancel,
       onPointerUp: cancel,
       onPointerLeave: cancel,
       onPointerCancel: cancel,
       onKeyDown: (e) => {
+        if (e.key === 'Escape') cancel()
         if (isHoldKey(e.key)) {
           e.preventDefault()
           if (!e.repeat) start()

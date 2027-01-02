@@ -955,7 +955,11 @@ describe('App', () => {
     const more = within(bar).getByRole('button', { name: 'More' })
     fireEvent.click(more)
     expect(more).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.keyDown(more, { key: 'Escape' })
+    const strategies = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+      name: 'Strategies',
+    })
+    expect(strategies).toHaveFocus()
+    fireEvent.keyDown(strategies, { key: 'Escape' })
     expect(more).toHaveAttribute('aria-expanded', 'false')
     expect(more).toHaveFocus()
   })
@@ -1413,6 +1417,43 @@ describe('App', () => {
     expect(
       await screen.findByText('A market order to close the trade was sent to Delta.'),
     ).toBeInTheDocument()
+  })
+
+  it('starts emergency confirmation on Cancel and restores the trigger on dismissal', async () => {
+    renderAt('/markets', true)
+    const user = userEvent.setup()
+    const trigger = await screen.findByRole('button', { name: 'Stop everything' })
+    await user.click(trigger)
+    const cancel = within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })
+    expect(cancel).toHaveFocus()
+    await user.click(cancel)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('keeps the same pending stop when hidden and reopened', async () => {
+    let finish!: (response: Response) => void
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve
+    })
+    const press = vi.fn(() => pending)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+        String(input) === '/api/v1/autopilot/kill' ? press() : api(String(input), init),
+      ),
+    )
+    renderAt('/markets', true)
+    const user = userEvent.setup()
+    const trigger = await screen.findByRole('button', { name: 'Stop everything' })
+    await user.click(trigger)
+    await user.click(screen.getByRole('button', { name: 'Yes, stop everything' }))
+    await user.click(screen.getByRole('button', { name: 'Hide while stopping' }))
+    await user.click(trigger)
+    expect(screen.getByRole('button', { name: 'Stopping…' })).toBeDisabled()
+    finish(new Response(JSON.stringify(KILLED)))
+    expect(await screen.findByText('Autopilot stopped.')).toBeInTheDocument()
+    expect(press).toHaveBeenCalledTimes(1)
   })
 
   it('asks before the kill switch and then says what it closed', async () => {

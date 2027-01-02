@@ -108,6 +108,29 @@ describe('PanicPage', () => {
     )
   })
 
+  it.each(['blur', 'window', 'visibility', 'escape'])(
+    'cancels an interrupted keyboard hold on %s',
+    async (reason) => {
+      const kill = vi.spyOn(api, 'pressKillSwitch').mockRejectedValue(new Error('unexpected press'))
+      renderPage()
+      const button = screen.getByRole('button', { name: /hold for 2 seconds/i })
+      button.focus()
+      fireEvent.keyDown(button, { key: ' ' })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(800)
+      })
+      expect(screen.getByText('Keep holding…')).toBeTruthy()
+      if (reason === 'blur') fireEvent.blur(button)
+      if (reason === 'window') fireEvent(window, new Event('blur'))
+      if (reason === 'visibility') fireEvent(document, new Event('visibilitychange'))
+      if (reason === 'escape') fireEvent.keyDown(button, { key: 'Escape' })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2100)
+      })
+      expect(kill).not.toHaveBeenCalled()
+    },
+  )
+
   it('does nothing on a short tap and closes everything after a 2-second hold', async () => {
     const kill = vi.spyOn(api, 'pressKillSwitch').mockResolvedValue({
       killedAt: '2026-12-14T10:00:05Z',

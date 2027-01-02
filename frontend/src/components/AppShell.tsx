@@ -1,4 +1,4 @@
-import { Suspense, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { areaOf, BOTTOM_BAR_AREAS } from '../lib/areas'
@@ -51,6 +51,10 @@ export function AppShell({
   const area = areaOf(useLocation().pathname, areas)
   // Below the lg breakpoint the rest of the menu is a sheet above the bottom bar (ADR-0166).
   const [menuOpen, setMenuOpen] = useState(false)
+  const firstExtra = useRef<HTMLAnchorElement>(null)
+  useEffect(() => {
+    if (menuOpen) firstExtra.current?.focus()
+  }, [menuOpen])
   return (
     <div
       data-broker={broker.id}
@@ -78,7 +82,7 @@ export function AppShell({
         <BrokerSwitcher current={broker} />
         {bar}
         <div className="ml-auto flex min-w-0 items-center gap-2 xl:gap-4">
-          {feed && <span className="hidden md:inline-flex">{feed}</span>}
+          {feed && <span className="hidden lg:inline-flex">{feed}</span>}
           {actions}
           <AccountMenu
             email={user?.email ?? ''}
@@ -87,6 +91,9 @@ export function AppShell({
           />
         </div>
       </header>
+      {feed && (
+        <div className="flex justify-center border-b border-slate-800 py-1 lg:hidden">{feed}</div>
+      )}
       <div className="flex flex-1">
         {menuOpen && (
           <div
@@ -105,6 +112,7 @@ export function AppShell({
               // On a small screen the first ones are in the bottom bar already.
               <li key={item.to} className={i < BOTTOM_BAR_AREAS ? 'hidden lg:block' : undefined}>
                 <Link
+                  ref={i === BOTTOM_BAR_AREAS ? firstExtra : undefined}
                   to={item.to}
                   aria-current={item === area ? 'page' : undefined}
                   onClick={() => setMenuOpen(false)}
@@ -117,7 +125,6 @@ export function AppShell({
             ))}
             <li className="mt-4 space-y-2 border-t border-slate-800 pt-3 xl:hidden">
               <p className="break-all px-3 text-xs text-slate-400">Signed in as {user?.email}</p>
-              {feed}
             </li>
             <li className="pt-2 sm:hidden">
               <button
