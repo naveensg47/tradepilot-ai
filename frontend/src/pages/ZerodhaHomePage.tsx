@@ -4,6 +4,7 @@ import { IndexCard } from '../components/indexes/IndexCard'
 import { LoadError, Notice } from '../components/indexes/Notice'
 import { TradeRow } from '../components/indexes/TradeRow'
 import { TypeCards } from '../components/indexes/TypeCards'
+import { NewsNowCard } from '../components/NewsNowCard'
 import { PracticeCard } from '../components/pastday/PracticeCard'
 import { WorkspaceTitle } from '../components/Workspace'
 import { useIndexStates, useIndexSummary, useRecentIndexTrades } from '../hooks/useIndexes'
@@ -11,6 +12,9 @@ import { useNow } from '../hooks/useNow'
 import { formatWhen } from '../lib/format'
 import { addTallies, oneBet, openNow, signedRupees, wonOf } from '../lib/indexes'
 import { moneyTone } from '../lib/money'
+
+/** The indexes the news card tells about. */
+const INDEX_MARKETS = ['NIFTY50', 'SENSEX'] as const
 
 /** Ended trades shown at the bottom. */
 const RECENT = 6
@@ -78,6 +82,7 @@ export function ZerodhaHomePage() {
         />
       </dl>
 
+      <NewsNowCard markets={INDEX_MARKETS} now={now} />
       <PracticeCard account="ZERODHA" />
 
       {oneBet(live) && (
