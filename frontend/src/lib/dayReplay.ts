@@ -59,36 +59,12 @@ export function seconds(iso: string): number {
 }
 
 /**
- * Seconds to add to a UTC time so the chart, which labels times as UTC, shows the trader's clock
- * (IST is +19,800). Taken at the start of the day; India has no daylight saving.
- *
- * @param day the day
- */
-export function displayOffset(day: DayReplay): number {
-  const from = new Date(day.from)
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: day.zone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-  }).formatToParts(from)
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0)
-  const local = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'))
-  return Math.round((local - from.getTime()) / 1000)
-}
-
-/**
- * The day's candles as chart bars in the trader's clock (see {@link displayOffset}), made once per
+ * The day's candles as chart bars (the chart itself shows India time, ADR-0172), made once per
  * day so every frame can hand the chart a prefix of the same objects (the chart then appends
  * instead of redrawing).
  */
 export function toReplayBars(day: DayReplay): Bar[] {
-  const offset = displayOffset(day)
-  return day.candles.map((c) => ({ ...c, time: c.time + offset, volume: 0 }))
+  return day.candles.map((c) => ({ ...c, volume: 0 }))
 }
 
 /** Length of one candle in seconds: 60 for 1m, 300 for 5m. */
@@ -128,14 +104,12 @@ export function nextMoment(day: DayReplay, clock: number): number | null {
  * What the chart shows at a moment.
  *
  * @param day the day
- * @param bars {@link toReplayBars} of the day (in the trader's clock)
+ * @param bars {@link toReplayBars} of the day
  * @param clock seconds since 1970
  */
 export function frameAt(day: DayReplay, bars: Bar[], clock: number): ReplayFrame {
   const step = candleSeconds(day)
-  // Bars, markers and zones are in the trader's clock; the clock and the events are real time.
-  const offset = displayOffset(day)
-  const shown = bars.slice(0, countAtOrBefore(bars, clock + offset))
+  const shown = bars.slice(0, countAtOrBefore(bars, clock))
   const plansById = new Map(day.plans.map((v) => [v.plan.id, v.plan]))
   const open = day.trades.filter((t) => isOpenAt(t, clock))
   const firedPlans = new Set(open.map((t) => t.planId).filter((id) => id != null))
@@ -153,7 +127,7 @@ export function frameAt(day: DayReplay, bars: Bar[], clock: number): ReplayFrame
     levels.push(...tradeLines(t, plan))
     if (plan && t.entryPrice) {
       zone = {
-        from: floorTo(seconds(t.openedAt!), step) + offset,
+        from: floorTo(seconds(t.openedAt!), step),
         entry: Number(t.entryPrice),
         stop: Number(t.stopPrice),
         target1: plan.target1,
@@ -168,7 +142,7 @@ export function frameAt(day: DayReplay, bars: Bar[], clock: number): ReplayFrame
     const at = seconds(e.at)
     if (at <= clock) {
       current = i
-      markers.push(marker(e, floorTo(at, step) + offset, day.trades))
+      markers.push(marker(e, floorTo(at, step), day.trades))
     }
   })
   return { bars: shown, levels, markers, zone, current }
