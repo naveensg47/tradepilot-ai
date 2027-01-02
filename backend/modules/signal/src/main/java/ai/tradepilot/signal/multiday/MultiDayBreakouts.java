@@ -28,10 +28,12 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -42,10 +44,11 @@ import org.springframework.stereotype.Service;
 /**
  * Watches for multi-day breakouts and sends them on as signals (ADR-0130, ADR-0145).
  *
- * <p>Each closed 1 hour candle is checked against the rule. A breakout becomes a stored decision
- * and a {@link SignalCreatedEvent}, so it goes through the same door as the AI's trades: the
- * discipline gate, sizing from the wallet, the kill switch and one trade per market. The AI is not
- * asked.
+ * <p>Each closed 1 hour candle is checked against the rule. A breakout of the last day that started
+ * no trade, mostly because the app was off, is joined late when its move still runs (ADR-0208). A
+ * breakout becomes a stored decision and a {@link SignalCreatedEvent}, so it goes through the same
+ * door as the AI's trades: the discipline gate, sizing from the wallet, the kill switch and one
+ * trade per market. The AI is not asked.
  *
  * <p>Only on the testnet: with the real account in use nothing is sent. The rule's edge is small
  * and unproven, so real money would need its own decision.
@@ -205,24 +208,49 @@ public class MultiDayBreakouts {
   private void check(Candle newest) {
     String symbol = newest.symbol();
     List<Candle> history =
-        candles.findLatest(symbol, FRAME, newest.closeTime(), settings.candlesNeeded());
+        candles.findLatest(
+            symbol, FRAME, newest.closeTime(), settings.candlesNeeded() + settings.joinHours());
     if (history.size() < settings.candlesNeeded()
         || !history.getLast().openTime().equals(newest.openTime())) {
       note(symbol, "Not enough price history yet.");
       return;
     }
     Optional<Direction> direction = MultiDayRule.breakout(history, settings);
+    boolean late = direction.isEmpty();
+    if (late) {
+      direction = missed(symbol, history);
+    }
     if (direction.isEmpty()) {
       note(symbol, "Still waiting for one of these prices.");
       return;
     }
     Optional<String> blocker = blocker(newest);
     if (blocker.isPresent()) {
-      note(symbol, "The price broke out, but no trade started: " + blocker.get());
+      note(
+          symbol,
+          (late ? "A move from the last day can still be joined" : "The price broke out")
+              + ", but no trade started: "
+              + blocker.get());
       log.info("Multi-day breakout {} {} skipped: {}", symbol, direction.get(), blocker.get());
       return;
     }
-    send(newest, direction.get(), MultiDayRule.dayRange(history, settings));
+    send(newest, direction.get(), MultiDayRule.dayRange(history, settings), late);
+  }
+
+  /**
+   * A breakout of the last hours that started no trade, mostly because the app was off, and whose
+   * move can still be joined (ADR-0208). One that was already sent on is never sent again.
+   */
+  private Optional<Direction> missed(String symbol, List<Candle> history) {
+    if (settings.joinHours() == 0) {
+      return Optional.empty();
+    }
+    Instant handled =
+        Stream.of(repository.lastSignal(symbol), repository.lastClosed(symbol))
+            .flatMap(Optional::stream)
+            .max(Comparator.naturalOrder())
+            .orElse(null);
+    return MultiDayRule.missed(history, settings, handled);
   }
 
   /** Why a breakout may not become a trade now, or empty. */
@@ -255,7 +283,7 @@ public class MultiDayBreakouts {
   }
 
   /** Stores the decision and publishes its signal. */
-  private void send(Candle candle, Direction direction, BigDecimal dayRange) {
+  private void send(Candle candle, Direction direction, BigDecimal dayRange, boolean late) {
     Instrument instrument = instruments.get(candle.symbol());
     TradeLevels levels =
         MultiDayRule.levels(direction, candle.close(), dayRange, instrument.tickSize(), settings);
@@ -280,10 +308,15 @@ public class MultiDayBreakouts {
                 SignalTracking.created(),
                 null)
             .withHorizon(new TradeHorizon(TradingStyle.SWING, FRAME, null));
-    Decision stored = decisions.save(decision(candle, direction, signal));
-    note(candle.symbol(), "The price broke out and a trade was passed on to the safety checks.");
+    Decision stored = decisions.save(decision(candle, direction, signal, late));
+    note(
+        candle.symbol(),
+        late
+            ? "A move missed in the last day was joined late; the trade was passed on to the safety checks."
+            : "The price broke out and a trade was passed on to the safety checks.");
     log.info(
-        "MULTI-DAY BREAKOUT -> signal #{} {} {}: entry {} stop {} target {}",
+        "MULTI-DAY BREAKOUT{} -> signal #{} {} {}: entry {} stop {} target {}",
+        late ? " (joined late)" : "",
         stored.id(),
         stored.symbol(),
         direction,
@@ -298,7 +331,7 @@ public class MultiDayBreakouts {
    * The stored decision. As for a fired ready trade, its candle key is this moment minus one candle
    * and never a candle boundary, so it cannot take the place of a candle's own AI decision.
    */
-  private Decision decision(Candle candle, Direction direction, TradeSignal signal) {
+  private Decision decision(Candle candle, Direction direction, TradeSignal signal, boolean late) {
     Instant now = clock.instant();
     Instant key = now.truncatedTo(ChronoUnit.SECONDS).minus(FRAME.duration());
     if (FRAME.floor(key).equals(key)) {
@@ -306,9 +339,12 @@ public class MultiDayBreakouts {
     }
     String edge = direction == Direction.LONG ? "high" : "low";
     String reason =
-        "The price closed beyond its 5-day %s, in the direction of its %d-day trend. The plan is to ride that move, with the stop %s times a usual day's range away and the target %s times as far as the stop."
+        "The price closed beyond its 5-day %s%s, in the direction of its %d-day trend. The plan is to ride that move, with the stop %s times a usual day's range away and the target %s times as far as the stop."
             .formatted(
                 edge,
+                late
+                    ? " within the last day and no trade started then, so this joins the move late"
+                    : "",
                 settings.trendDays(),
                 settings.stopRanges().stripTrailingZeros().toPlainString(),
                 settings.targetShare().stripTrailingZeros().toPlainString());

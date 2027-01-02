@@ -44,4 +44,12 @@ public interface MultiDayRepository {
    * @return the time, or empty when there was none
    */
   Optional<Instant> lastClosed(String symbol);
+
+  /**
+   * When the rule last sent a trade of a market to the safety checks, whatever became of it.
+   *
+   * @param symbol instrument
+   * @return the time, or empty when it never did
+   */
+  Optional<Instant> lastSignal(String symbol);
 }

@@ -87,6 +87,47 @@ class MultiDayRuleTest {
     assertThat(levels.stop()).isEqualByComparingTo("96"); // 10.1234 to the nearest 0.5 is 10.
   }
 
+  @Test
+  void joinsAMissedBreakoutWhileItsMoveStillRuns() {
+    assertThat(after(candle(1201, 105, 107, 103, 104))).contains(Direction.LONG);
+    // The stop (about 10 points) was touched, then the price came back.
+    assertThat(after(candle(1201, 105, 106, 95, 104))).isEmpty();
+    // The target (about 20 points) was reached.
+    assertThat(after(candle(1201, 105, 126, 103, 106))).isEmpty();
+    // More than half a stop behind the breakout price.
+    assertThat(after(candle(1201, 105, 106, 99, 100))).isEmpty();
+  }
+
+  @Test
+  void joinsNothingOlderThanADayOrAlreadyDealtWith() {
+    List<Candle> candles = brokenOut();
+    Candle breakout = candles.getLast();
+    for (int hour = 1; hour <= 24; hour++) {
+      candles.add(candle(1200 + hour, 105, 105.5, 104, 105));
+    }
+    assertThat(MultiDayRule.missed(candles, SETTINGS, null)).contains(Direction.LONG);
+    assertThat(MultiDayRule.missed(candles, SETTINGS, breakout.openTime()))
+        .contains(Direction.LONG);
+    assertThat(MultiDayRule.missed(candles, SETTINGS, breakout.closeTime())).isEmpty();
+
+    candles.add(candle(1225, 105, 105.5, 104, 105));
+    assertThat(MultiDayRule.missed(candles, SETTINGS, null)).isEmpty();
+  }
+
+  /** Quiet candles and a breakout to 105.5. */
+  private static List<Candle> brokenOut() {
+    List<Candle> candles = quiet();
+    candles.add(candle(candles.size(), 100, 106, 99, 105.5));
+    return candles;
+  }
+
+  /** What can be joined when this candle follows a missed breakout. */
+  private static Optional<Direction> after(Candle next) {
+    List<Candle> candles = brokenOut();
+    candles.add(next);
+    return MultiDayRule.missed(candles, SETTINGS, null);
+  }
+
   /** The breakout of one more candle after the quiet ones. */
   private static Optional<Direction> with(double open, double high, double low, double close) {
     List<Candle> candles = quiet();
