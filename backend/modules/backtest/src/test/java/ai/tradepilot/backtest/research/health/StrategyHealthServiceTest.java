@@ -72,6 +72,28 @@ class StrategyHealthServiceTest {
   }
 
   @Test
+  void suggestionOnlyNeverReplacesOrRetiresEvenWithPassingAlternative() {
+    when(adopted.active(USER)).thenReturn(List.of(strategy(SetupFamily.EMA_CROSS, "1", "100")));
+    when(inputs.labelled(anyString(), any(), anyInt(), any())).thenReturn(history(CANDLES));
+    var alternative = search(Verdict.HELD_UP);
+    when(searches.runNow(eq(USER), any())).thenReturn(alternative);
+    var suggestions =
+        new StrategyHealthService(
+            adopted,
+            adoption,
+            searches,
+            inputs,
+            checks,
+            new HealthSettings(true, "0 0 7 * * *", "Asia/Kolkata", 90, 8, false, 1),
+            clock);
+    var decision = suggestions.check(USER).getFirst();
+    assertThat(decision.action()).isEqualTo(HealthAction.SUGGESTED);
+    assertThat(decision.searchId()).isEqualTo(77L);
+    verify(adoption, never()).adopt(any(), anyLong(), anyString(), any(), anyString());
+    verify(adoption, never()).retire(any(), anyLong(), any(), anyString());
+  }
+
+  @Test
   void aStrategyWithTooFewSignalsIsLeftAlone() {
     AdoptedStrategy a = strategy(SetupFamily.EMA_CROSS, "1", "100");
     when(adopted.active(USER)).thenReturn(List.of(a));
