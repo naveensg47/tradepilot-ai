@@ -20,19 +20,20 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** Integration test: Flyway V79 and the stored trials of new strategies (ADR-0148). */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest
 @Import(PostgresTestContainer.class)
+@Transactional // Keep the temporary active account invisible to scheduled risk checks.
 class StrategyTrialIT {
 
   private static final String SYMBOL = "TRIALUSD";
@@ -55,14 +56,6 @@ class StrategyTrialIT {
         .param("id", user)
         .param("email", user + "@trial.example.com")
         .update();
-  }
-
-  /** Leaves the database as other tests expect it. */
-  @AfterEach
-  void cleanUp() {
-    jdbc.sql("DELETE FROM alert_cursor WHERE source LIKE 'TRIALS_EXTENDED:%'").update();
-    jdbc.sql("DELETE FROM adopted_strategy WHERE symbol = 'TRIALUSD'").update();
-    jdbc.sql("DELETE FROM app_user WHERE id = :u").param("u", user).update();
   }
 
   @Test

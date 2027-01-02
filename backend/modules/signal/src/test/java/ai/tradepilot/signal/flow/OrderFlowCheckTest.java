@@ -28,17 +28,32 @@ class OrderFlowCheckTest {
   private final OrderFlowCheck check = new OrderFlowCheck(new OrderFlowCheckSettings(true), meter);
 
   private void tape(int buys, int sells) {
+    tape("XAUTUSD", buys, sells);
+  }
+
+  private void tape(String symbol, int buys, int sells) {
     List<TakerTrade> trades = new ArrayList<>();
     for (int i = 0; i < buys + sells; i++) {
       trades.add(
           new TakerTrade(
-              "XAUTUSD",
+              symbol,
               new BigDecimal("2650"),
               BigDecimal.TEN,
               i < buys ? Side.BUY : Side.SELL,
               NOW.minusSeconds(i)));
     }
-    meter.record("XAUTUSD", trades);
+    meter.record(symbol, trades);
+  }
+
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.CsvSource({"BTCUSD,XAUTUSD", "XAUTUSD,BTCUSD"})
+  void opposingTapesAreScopedToTheEntryMarket(String buying, String selling) {
+    tape(buying, 25, 5);
+    tape(selling, 5, 25);
+    assertThat(check.against(buying, Direction.LONG)).isEmpty();
+    assertThat(check.against(buying, Direction.SHORT)).isPresent();
+    assertThat(check.against(selling, Direction.SHORT)).isEmpty();
+    assertThat(check.against(selling, Direction.LONG)).isPresent();
   }
 
   @Test

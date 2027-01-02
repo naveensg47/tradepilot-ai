@@ -60,6 +60,107 @@ class BracketOrderPlacerTest {
   private final ai.tradepilot.risk.discipline.ExchangeSyncStatus sync =
       mock(ai.tradepilot.risk.discipline.ExchangeSyncStatus.class);
 
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.CsvSource({
+    "BTCUSD,LONG,false", "BTCUSD,SHORT,false", "BTCUSD,LONG,true", "BTCUSD,SHORT,true",
+    "XAUTUSD,LONG,false", "XAUTUSD,SHORT,false", "XAUTUSD,LONG,true", "XAUTUSD,SHORT,true"
+  })
+  void equivalentAiAndAdoptedPlansUseTheSameCostBudget(
+      String symbol, Direction side, boolean adopted) {
+    boolean btc = symbol.equals("BTCUSD");
+    BigDecimal entry = bd(btc ? "96000" : "3000");
+    BigDecimal distance = bd(btc ? "1000" : "10");
+    BigDecimal step = distance.multiply(BigDecimal.valueOf(side.sign()));
+    BigDecimal stop = entry.subtract(step);
+    BigDecimal target = entry.add(step.multiply(bd("3")));
+    var levels =
+        new TradeLevels(
+            entry,
+            stop,
+            entry.add(step),
+            entry.add(step.multiply(bd("2"))),
+            target,
+            distance,
+            bd("3"),
+            null);
+    var signal =
+        new TradeSignal(
+            side,
+            SetupType.TREND_PULLBACK,
+            4,
+            levels,
+            null,
+            bd("10000"),
+            SignalTracking.created(),
+            null);
+    if (adopted)
+      signal =
+          signal.withStrategy(
+              new ai.tradepilot.signal.decision.StrategyPlan(5L, "test", BigDecimal.ZERO, 12));
+    var decision =
+        new Decision(
+            9L,
+            symbol,
+            Timeframe.H1,
+            CANDLE,
+            NOW,
+            entry,
+            null,
+            null,
+            null,
+            null,
+            DecisionOutcome.SIGNAL,
+            null,
+            null,
+            null,
+            null,
+            null,
+            signal);
+    when(exchange.getInstrument(symbol))
+        .thenReturn(new Instrument(27, symbol, "perpetual_futures", bd("0.1"), bd("0.001"), true));
+    when(exchange.placeOrder(any()))
+        .thenAnswer(i -> {
+          OrderRequest r = i.getArgument(0);
+          return ExchangeOrder.basic(
+              777,
+              r.clientOrderId(),
+              symbol,
+              r.side(),
+              r.type(),
+              r.size(),
+              r.size(),
+              entry,
+              OrderState.OPEN,
+              NOW);
+        });
+    var costs =
+        new TradingCosts(
+            bd("18"),
+            java.util.Map.of(
+                "BTCUSD",
+                new TradingCosts.SymbolCost(bd("0.05"), bd("10")),
+                "XAUTUSD",
+                new TradingCosts.SymbolCost(bd("0.01"), bd("0.3"))));
+    var trade =
+        realMarketPlacer(null, costs).place(decision, 41, USER, bd("0.5"), FIVE).orElseThrow();
+    // Synthetic contract multiplier 0.001. 50 USD divided by loss including tax and stop slippage.
+    long quantity = btc ? 44 : 4542;
+    assertThat(trade.contracts()).isEqualTo(quantity);
+    ArgumentCaptor<OrderRequest> sent = ArgumentCaptor.forClass(OrderRequest.class);
+    verify(exchange).placeOrder(sent.capture());
+    var order = sent.getValue();
+    assertThat(order.size()).isEqualTo(quantity);
+    assertThat(order.side()).isEqualTo(side.entrySide());
+    assertThat(trade.stopPrice()).isEqualByComparingTo(stop);
+    assertThat(trade.takeProfitPrice()).isEqualByComparingTo(target);
+    // ADR-0113 puts both testnet backstops 0.15% farther out, rounded to the tick.
+    boolean buy = side == Direction.LONG;
+    assertThat(order.stopLossPrice())
+        .isEqualByComparingTo(btc ? (buy ? "94857.5" : "97145.5") : (buy ? "2985.5" : "3014.6"));
+    assertThat(order.takeProfitPrice())
+        .isEqualByComparingTo(btc ? (buy ? "99148.5" : "92860.5") : (buy ? "3034.6" : "2965.5"));
+  }
+
   @Test
   void noPlacementBeforeCleanReconciliation() {
     when(sync.readyForEntry(USER)).thenReturn(false);

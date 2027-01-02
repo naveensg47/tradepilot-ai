@@ -116,3 +116,13 @@ npm run build
 ```
 
 Stop here for owner review. Remaining acceptance is FIN-04–08 (intelligence), FIN-09 (usability) and FIN-10 plus mature evidence (deployment decision). No automatic follow-on development.
+
+## Milestone 3 — strategy, recovery and admission
+
+Validated against 7e01a24e through #407 plus the test changes. Offline Gradle build with test tasks forced, provider credentials removed from test environments and Delta smoke/channel probes excluded. The first run on this revision failed during StrategyTrialIT teardown when a risk profile referenced the temporary account. Isolated that fixture with transactional rollback. Fresh XML across 17 modules (1,979 tests) and the rerun app suite (154) recorded zero failures, errors or skips. Final incremental build passed. Synthetic fixtures only for the comparisons below.
+
+| Gate | Trace and boundary |
+| --- | --- |
+| FIN-04 · policy verified, rollback limited | AdoptionServiceTest covers candidate type rejection and actor/reason on replacement. StrategyHealthServiceTest separates insufficient evidence (default minimum 8 in 90 days), a pinned manual choice, a qualified replacement and suggestion only with adaptation off. StrategyTrialServiceTest covers the default three-day trial and loss extension. A trial ending permits normal checks, without certifying an edge. Recovery requires retiring the pick and re-adopting an eligible retained candidate through normal checks. No guaranteed restore, universal ranking or complete refusal history. |
+| FIN-06 · keep inactive | ShadowRetestTest and RecoveryReplayTest exercise the closed-bar break proxy, confirmation, chase limit, missing bars and last eligible bar. Verify next-open entry, stop beyond the level by a quarter ATR, level-based target and remaining room after stressed costs. This cannot establish original thesis validity or current account risk. No execution authority. |
+| FIN-07 · shared checks verified | BracketOrderPlacerTest pairs equivalent AI and adopted plans on BTC and XAUT, long and short, including fees, tax, stop slippage, quantity and outward testnet protection. PreTradeGateTest exercises limits, duplicate admission, stale data and reconciliation. OrderFlowCheckTest isolates opposing pressure by market. Balanced or absent flow can pass. These checks do not establish depth, spread, funding or realized fills. AdoptedStrategyRunnerTest covers playbook, enabled style, trial and venue-dependent AI agreement. Fixed-rule exemptions are outside this comparison. |

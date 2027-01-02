@@ -23,6 +23,29 @@ class RecoveryReplayTest {
   }
 
   @Test
+  void shadowEntryUsesRevisedLevelsAndRejectsInsufficientRoomAfterCosts() {
+    var tracking = run(bars().subList(0, 6));
+    assertThat(tracking.price()).isEqualTo(3002);
+    assertThat(tracking.stop()).isEqualTo(2999);
+    assertThat(tracking.level() + tracking.side() * tracking.watch().target()).isEqualTo(3010);
+    var expensive = new Watch(1, 900, "NO_SETUP", "RANGING", -1, 10, 4, 5);
+    var veto = RecoveryReplay.replay(expensive, bars(), ForwardModel.costs("XAUTUSD"));
+    assertThat(veto.state()).isEqualTo("COST_OR_LATE");
+    assertThat(veto.entry()).isNull();
+    assertThat(veto.net()).isNull();
+  }
+
+  @Test
+  void breakOnLastEligibleBarStillNeedsAFullConfirmation() {
+    var path = bars();
+    for (int i = 3; i < 5; i++) path.set(i, new Bar(i * 300L, 2999, 3000, 2998, 2999));
+    assertThat(run(path.subList(0, 7)).state()).isEqualTo("CONFIRMING");
+    var confirmed = run(path.subList(0, 8));
+    assertThat(confirmed.entry()).isEqualTo(2100);
+    assertThat(confirmed.net()).isNull();
+  }
+
+  @Test
   void confirmsBeforeEntryAndDoesNotPeek() {
     var b = bars();
     assertThat(run(b.subList(0, 3)).state()).isEqualTo("WATCHING");
