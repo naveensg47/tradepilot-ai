@@ -5,6 +5,7 @@ import ai.tradepilot.backtest.research.adopt.StrategyTrial.Practice;
 import ai.tradepilot.backtest.research.engine.SimulatedTrade;
 import ai.tradepilot.backtest.research.search.ResearchInputs;
 import ai.tradepilot.backtest.research.search.StrategyReplay;
+import ai.tradepilot.common.schedule.SlowJobs;
 import ai.tradepilot.common.strategy.AdoptedStrategy;
 import ai.tradepilot.common.strategy.StrategyNickname;
 import ai.tradepilot.risk.discipline.DisciplineSettings;
@@ -82,6 +83,7 @@ public class StrategyTrialService {
 
   /** Every hour: replays the strategies on trial and starts those whose days are over. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.research.trial.first-check:PT2M}",
       fixedDelayString = "${tradepilot.research.trial.check-every:PT1H}")
   public void checkAll() {

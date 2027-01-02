@@ -28,7 +28,7 @@ SELECT row_to_json(snapshot) FROM (
         CASE WHEN s.adopted_strategy_id IS NOT NULL THEN
             CASE WHEN ad.id IS NOT NULL AND ad.symbol=t.symbol THEN 'ADOPTED' ELSE 'UNKNOWN' END
           WHEN s.strategy_candidate IS NOT NULL THEN 'UNKNOWN'
-          WHEN s.setup_type IN ('RANGE_TRIAL','MULTI_DAY_BREAKOUT','NEWS_FIRST_MOVE') THEN 'FIXED'
+          WHEN s.setup_type IN ('RANGE_TRIAL','MULTI_DAY_BREAKOUT','NEWS_FIRST_MOVE','GOLD_NIGHT_RETURN') THEN 'FIXED'
           WHEN s.setup_type IS NULL OR s.setup_type='NONE' THEN 'UNKNOWN'
           WHEN ready.id IS NOT NULL THEN CASE
             WHEN ready.direction=t.direction AND ready.symbol=t.symbol AND src.symbol=t.symbol

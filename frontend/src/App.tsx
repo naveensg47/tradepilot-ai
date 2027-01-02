@@ -4,6 +4,8 @@ import { RequireAuth } from './auth/RequireAuth'
 import { DeltaShell } from './components/DeltaShell'
 import { ZerodhaShell } from './components/ZerodhaShell'
 import { LivePricesProvider } from './hooks/LivePricesProvider'
+import { STRATEGIES_TABS, ZERODHA_STRATEGY_TABS } from './lib/areas'
+import { DELTA, ZERODHA } from './lib/brokers'
 import { LoginPage } from './pages/LoginPage'
 
 // Pages load on first visit (code splitting). The chart library is the largest dependency, so the
@@ -61,6 +63,9 @@ const IndexChartsPage = lazy(() =>
 const IndexOptionsPage = lazy(() =>
   import('./pages/IndexOptionsPage').then((m) => ({ default: m.IndexOptionsPage })),
 )
+const IndexTradePage = lazy(() =>
+  import('./pages/IndexTradePage').then((m) => ({ default: m.IndexTradePage })),
+)
 const IndexTradesPage = lazy(() =>
   import('./pages/IndexTradesPage').then((m) => ({ default: m.IndexTradesPage })),
 )
@@ -70,8 +75,15 @@ const IndexResultsPage = lazy(() =>
 const ZerodhaSettingsPage = lazy(() =>
   import('./pages/ZerodhaSettingsPage').then((m) => ({ default: m.ZerodhaSettingsPage })),
 )
+const AccountStrategiesPage = lazy(() =>
+  import('./pages/AccountStrategiesPage').then((m) => ({ default: m.AccountStrategiesPage })),
+)
+const LeaguePage = lazy(() => import('./pages/LeaguePage').then((m) => ({ default: m.LeaguePage })))
 const AccountsPage = lazy(() =>
   import('./pages/AccountsPage').then((m) => ({ default: m.AccountsPage })),
+)
+const PastDayPage = lazy(() =>
+  import('./pages/PastDayPage').then((m) => ({ default: m.PastDayPage })),
 )
 const DayReplayPage = lazy(() =>
   import('./pages/DayReplayPage').then((m) => ({ default: m.DayReplayPage })),
@@ -136,11 +148,21 @@ export default function App() {
       >
         <Route index element={<ZerodhaHomePage />} />
         <Route path="charts" element={<IndexChartsPage />} />
+        <Route path="past-day" element={<PastDayPage account="ZERODHA" />} />
         <Route path="options" element={<IndexOptionsPage />} />
         <Route path="trades" element={<IndexTradesPage />} />
         <Route path="trades/scalp" element={<IndexTradesPage type="SCALP" />} />
         <Route path="trades/intraday" element={<IndexTradesPage type="INTRADAY" />} />
         <Route path="trades/swing" element={<IndexTradesPage type="SWING" />} />
+        <Route path="trades/:tradeId" element={<IndexTradePage />} />
+        <Route
+          path="strategies"
+          element={<AccountStrategiesPage broker={ZERODHA} tabs={ZERODHA_STRATEGY_TABS} />}
+        />
+        <Route
+          path="strategies/league"
+          element={<LeaguePage broker={ZERODHA} tabs={ZERODHA_STRATEGY_TABS} />}
+        />
         <Route path="results" element={<IndexResultsPage />} />
         <Route path="settings" element={<ZerodhaSettingsPage />} />
         <Route path="settings/alerts" element={<AlertSettingsPage />} />
@@ -166,11 +188,16 @@ export default function App() {
           <Route path=":decisionId" element={<DecisionDetailPanel />} />
         </Route>
         <Route path="strategies" element={<StrategiesPage />} />
+        <Route
+          path="strategies/league"
+          element={<LeaguePage broker={DELTA} tabs={STRATEGIES_TABS} />}
+        />
         <Route path="review/:view?" element={<ReviewPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="my-trades" element={<OwnTradesPage />} />
         <Route path="indexes" element={<Navigate to="/zerodha" replace />} />
         <Route path="replay" element={<DayReplayPage />} />
+        <Route path="past-day" element={<PastDayPage account="DELTA" />} />
         <Route path="settings/discipline" element={<DisciplineSettingsPage />} />
         <Route path="settings/signals" element={<SignalSettingsPage />} />
         <Route path="settings/alerts" element={<AlertSettingsPage />} />

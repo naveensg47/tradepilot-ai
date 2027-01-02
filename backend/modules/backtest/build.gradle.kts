@@ -8,10 +8,13 @@ dependencies {
     api(project(":modules:common"))
     api(project(":modules:signal"))
     implementation(project(":modules:analysis"))
+    implementation(project(":modules:workshop"))
     implementation(project(":modules:risk"))
     implementation(project(":modules:execution"))
     implementation(project(":modules:marketdata"))
     implementation(project(":modules:context"))
+    // Replays of past days cover Nifty and Sensex too (ADR-0200).
+    implementation(project(":modules:indexes"))
     implementation("org.springframework.boot:spring-boot")
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     implementation("org.springframework:spring-context")

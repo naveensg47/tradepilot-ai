@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../api/autopilotApi'
@@ -7,7 +7,7 @@ import type { Trade } from '../api/autopilotTypes'
 import { ApiError } from '../api/http'
 import * as journalApi from '../api/journalApi'
 import * as marketApi from '../api/marketApi'
-import * as reportsApi from '../api/reportsApi'
+import * as filmApi from '../api/tradeFilmApi'
 import * as reviewApi from '../api/tradeReviewApi'
 import { LivePricesContext } from '../hooks/livePricesContext'
 import { TradePage } from './TradePage'
@@ -63,7 +63,7 @@ describe('TradePage (ADR-0171)', () => {
   beforeEach(() => {
     vi.spyOn(marketApi, 'fetchInstruments').mockResolvedValue([])
     vi.spyOn(marketApi, 'fetchCandles').mockResolvedValue([])
-    vi.spyOn(reportsApi, 'fetchDayReplay').mockReturnValue(new Promise(() => {}))
+    vi.spyOn(filmApi, 'fetchTradeFilm').mockRejectedValue(new ApiError(409, 'no film'))
     vi.spyOn(journalApi, 'fetchTradeNotes').mockResolvedValue([])
     vi.spyOn(reviewApi, 'fetchTradeReviews').mockReturnValue(new Promise(() => {}))
   })
@@ -79,10 +79,41 @@ describe('TradePage (ADR-0171)', () => {
       await screen.findByRole('heading', { name: 'Bitcoin trade #45', level: 1 }),
     ).toBeInTheDocument()
     expect(screen.getByText('+$5.00')).toBeInTheDocument()
-    expect(screen.getByText(/Entry filled/)).toBeInTheDocument()
+    expect(await screen.findByText(/Entry filled/)).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Save note' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Close trade' })).not.toBeInTheDocument()
     expect(spy).toHaveBeenCalledWith(45)
+  })
+
+  it('plays a finished trade back with what the app was thinking', async () => {
+    vi.spyOn(api, 'fetchTrade').mockResolvedValue({ trade: CLOSED, events: [] })
+    const open0 = Date.parse('2026-12-20T09:55:00Z') / 1000
+    vi.mocked(filmApi.fetchTradeFilm).mockResolvedValue({
+      from: '2026-12-20T09:58:00Z',
+      candleSeconds: 300,
+      note: null,
+      candles: Array.from({ length: 16 }, (_, i) => ({
+        time: open0 + 300 * i,
+        open: 100,
+        high: 101,
+        low: 99,
+        close: 100.5,
+      })),
+      steps: [
+        { at: '2026-12-20T09:59:00Z', kind: 'READ', code: 'LONG', text: 'Buyers hold support.' },
+        { at: '2026-12-20T10:01:00Z', kind: 'TRADE', code: 'FILLED', text: 'at 100' },
+        { at: '2026-12-20T10:30:00Z', kind: 'READ', code: 'SHORT', text: 'Turning down.' },
+      ],
+    })
+    open('/positions/45')
+    fireEvent.click(await screen.findByRole('button', { name: 'Play it back' }))
+    expect(screen.getByText('Buyers hold support.')).toBeInTheDocument()
+    expect(screen.getByText('Not in the trade yet')).toBeInTheDocument()
+    expect(screen.queryByText('Turning down.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next step' }))
+    expect(screen.getByText('+0.5 points')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next step' }))
+    expect(screen.getByText(/would sell, against this trade/)).toBeInTheDocument()
   })
 
   it('shows a running trade with its live chart and the button to close it', async () => {

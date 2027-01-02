@@ -122,6 +122,7 @@ public class JdbcTradeManagementRepository implements TradeManagementRepository 
       case MULTI_DAY_BREAKOUT -> ExitPlan.MULTI_DAY;
       case RANGE_TRIAL -> ExitPlan.RANGE_TRIAL;
       case NEWS_FIRST_MOVE -> ExitPlan.NEWS_FIRST_MOVE;
+      case GOLD_NIGHT_RETURN -> ExitPlan.GOLD_NIGHT_RETURN;
       default -> null;
     };
   }

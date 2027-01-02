@@ -4,9 +4,15 @@ import type { MultiDayMarket } from '../api/multiDayTypes'
 import { useInstruments } from '../hooks/useInstruments'
 import { assetName } from '../lib/decisions'
 import { formatPriceToTick } from '../lib/format'
+import { MULTI_DAY_KEY } from '../lib/strategyKeys'
 
-/** Query key of the multi-day breakouts. */
-const MULTI_DAY_KEY = ['autopilot', 'multi-day'] as const
+/** Says which markets may also start a trade at weekends and on holidays (ADR-0207); empty for none. */
+function weekendLine(markets: readonly MultiDayMarket[]): string {
+  const names = markets.filter((m) => m.startsInPauses).map((m) => assetName(m.symbol))
+  return names.length === 0
+    ? ''
+    : `${names.join(' and ')} trades may also start at weekends and on holidays. `
+}
 
 /**
  * Multi-day breakouts on the Trades page (ADR-0130, ADR-0145): a switch, the prices each market waits for and
@@ -50,7 +56,9 @@ export function MultiDayCard() {
         target or the stop is reached, usually about three days.
         {view?.maxOpen === 1 &&
           ' Only one runs at a time, so the other market stays free for other trades.'}{' '}
-        They are listed with your other trades as &ldquo;5-day breakout&rdquo;.
+        {weekendLine(view?.markets ?? [])}A start missed because the app was off is joined up to a
+        day later, if the move still runs. They are listed with your other trades as &ldquo;5-day
+        breakout&rdquo;.
       </p>
       {save.error && (
         <p role="alert" className="text-sm text-rose-300">

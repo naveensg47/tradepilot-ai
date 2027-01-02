@@ -325,7 +325,13 @@ export type ManagementStage = 'INITIAL' | 'BREAK_EVEN' | 'SECURED' | 'TRAILING' 
  * for a news trade, closed after two hours at the latest (ADR-0168).
  */
 export type ExitPlan =
-  'STANDARD' | 'FIXED' | 'FIXED_BREAK_EVEN' | 'MULTI_DAY' | 'RANGE_TRIAL' | 'NEWS_FIRST_MOVE'
+  | 'STANDARD'
+  | 'FIXED'
+  | 'FIXED_BREAK_EVEN'
+  | 'MULTI_DAY'
+  | 'RANGE_TRIAL'
+  | 'NEWS_FIRST_MOVE'
+  | 'GOLD_NIGHT_RETURN'
 
 /** The trade manager's plan for an open trade. Prices are decimal strings. */
 export interface TradePlan {

@@ -96,6 +96,7 @@ class MultiDayBreakoutsIT {
     assertThat(configured.rangeDays()).isEqualTo(14);
     assertThat(configured.stopRanges()).isEqualByComparingTo("1");
     assertThat(configured.targetShare()).isEqualByComparingTo("2");
+    assertThat(configured.joinHours()).isEqualTo(24);
   }
 
   @Test
@@ -108,7 +109,9 @@ class MultiDayBreakoutsIT {
 
   @Test
   void aBreakoutIsStoredNamedAndManagedAsAMultiDayTrade() {
+    assertThat(repository.lastSignal(SYMBOL)).isEmpty();
     Decision signal = breakout();
+    assertThat(repository.lastSignal(SYMBOL)).contains(signal.decidedAt());
 
     Decision stored = decisions.findById(signal.id()).orElseThrow();
     assertThat(stored.signal().setupType()).isEqualTo(SetupType.MULTI_DAY_BREAKOUT);
@@ -139,7 +142,8 @@ class MultiDayBreakoutsIT {
 
   /** Stores quiet candles and a breakout, runs the rule on them and returns its signal. */
   private Decision breakout() {
-    MultiDaySettings settings = new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null);
+    MultiDaySettings settings =
+        new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null, null, 24);
     List<Candle> history = new ArrayList<>();
     for (int hour = 0; hour < settings.candlesNeeded() - 1; hour++) {
       history.add(candle(hour, "105", "95", "100"));

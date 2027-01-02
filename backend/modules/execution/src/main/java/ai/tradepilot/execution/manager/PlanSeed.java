@@ -17,8 +17,8 @@ import java.math.BigDecimal;
  *     order was moved to the exchange's price (ADR-0034) target 1 moves by the same amount
  * @param target2 the signal's second target, {@code null} when unknown (ADR-0041)
  * @param fixedRulePlan the exit plan of a fixed rule's trade ({@link ExitPlan#MULTI_DAY}, ADR-0130,
- *     or {@link ExitPlan#RANGE_TRIAL}, ADR-0146, or {@link ExitPlan#NEWS_FIRST_MOVE}, ADR-0168),
- *     {@code null} for every other trade
+ *     or {@link ExitPlan#RANGE_TRIAL}, ADR-0146, or {@link ExitPlan#NEWS_FIRST_MOVE}, ADR-0168, or
+ *     {@link ExitPlan#GOLD_NIGHT_RETURN}, ADR-0209), {@code null} for every other trade
  */
 public record PlanSeed(
     Timeframe timeframe,

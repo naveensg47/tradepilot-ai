@@ -30,6 +30,10 @@ public enum SetupType {
   RANGE_TRIAL,
   /** The first move after the biggest US news, joined by a fixed rule, not the AI (ADR-0168). */
   NEWS_FIRST_MOVE,
+  /**
+   * Gold coming back when the world's gold market opens again, a fixed rule, not the AI (ADR-0209).
+   */
+  GOLD_NIGHT_RETURN,
   /** No setup. */
   NONE;
 
@@ -37,10 +41,13 @@ public enum SetupType {
    * Whether a fixed rule makes these trades without asking the AI, so they say nothing about how
    * good the AI's calls are.
    *
-   * @return {@code true} for {@link #MULTI_DAY_BREAKOUT}, {@link #RANGE_TRIAL} and {@link
-   *     #NEWS_FIRST_MOVE}
+   * @return {@code true} for {@link #MULTI_DAY_BREAKOUT}, {@link #RANGE_TRIAL}, {@link
+   *     #NEWS_FIRST_MOVE} and {@link #GOLD_NIGHT_RETURN}
    */
   public boolean byFixedRule() {
-    return this == MULTI_DAY_BREAKOUT || this == RANGE_TRIAL || this == NEWS_FIRST_MOVE;
+    return this == MULTI_DAY_BREAKOUT
+        || this == RANGE_TRIAL
+        || this == NEWS_FIRST_MOVE
+        || this == GOLD_NIGHT_RETURN;
   }
 }

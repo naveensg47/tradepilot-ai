@@ -72,6 +72,11 @@ export interface CandleChartProps {
   /** How many of the newest candles are in view when a chart opens; older ones are a scroll away. */
   visibleBars?: number
   /**
+   * For playing a past day (ADR-0200): keep room for this many candles and fill it from the left;
+   * once full, the view follows the newest candle. The jump buttons, which name the date, are left out.
+   */
+  frame?: number
+  /**
    * When set, a click on the chart gives the price under the pointer here instead of selecting a
    * candle, for drawing your own level (ADR-0111).
    */
@@ -153,6 +158,7 @@ export function CandleChart({
   heightClass = 'h-[clamp(26rem,62vh,44rem)]',
   title,
   visibleBars = 120,
+  frame,
   onPickPrice,
   sync,
 }: CandleChartProps) {
@@ -392,6 +398,20 @@ export function CandleChart({
     drawnRef.current = bars
   }, [bars, visibleBars, labelled, planned])
 
+  // A replay's frame stays still while candles fill it, instead of zooming in on the first few.
+  const count = bars.length
+  useEffect(() => {
+    if (frame === undefined) {
+      return
+    }
+    const size = roomForNames(containerRef.current) ? frame : Math.min(frame, PHONE_BARS)
+    const end = Math.max(count, size)
+    chartRef.current?.timeScale().setVisibleLogicalRange({
+      from: end - size,
+      to: end + rightGap(containerRef.current, labelled, planned),
+    })
+  }, [frame, count, labelled, planned, resetKey])
+
   // Volume pane on or off.
   useEffect(() => {
     volumeRef.current?.applyOptions({ visible: showVolume })
@@ -473,7 +493,7 @@ export function CandleChart({
   const decimals = tickSize && Number(tickSize) > 0 ? tickDecimals(tickSize) : 2
   return (
     <>
-      {notes.length > 0 && (
+      {notes.length > 0 && frame === undefined && (
         <nav
           aria-label="Jump to execution candle"
           className="flex items-center gap-2 overflow-x-auto pb-2 text-xs whitespace-nowrap"

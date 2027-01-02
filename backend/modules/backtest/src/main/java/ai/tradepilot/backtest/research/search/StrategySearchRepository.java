@@ -62,6 +62,14 @@ public interface StrategySearchRepository {
   Optional<StrategySearchRun> find(UUID userId, long id);
 
   /**
+   * The newest finished search of any user, with its result: the app serves one trader, and the
+   * strategy league (ADR-0201) has no signed-in user.
+   *
+   * @return the search, or empty before the first
+   */
+  Optional<StrategySearchRun> newestDone();
+
+  /**
    * The newest searches, without results.
    *
    * @param userId owner

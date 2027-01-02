@@ -198,3 +198,13 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0197](0197-trade-types-for-nifty-and-sensex.md) | Swing, intraday and scalp for Nifty and Sensex | Accepted |
 | [0198](0198-index-option-paper-trades.md) | Scalp, intraday and swing paper trades in weekly options | Accepted |
 | [0199](0199-zerodha-trading-screens.md) | Zerodha trading screens on free prices | Accepted |
+| [0200](0200-trade-a-past-day.md) | Let the strategies and the AI trade a past day | Accepted |
+| [0201](0201-strategy-tools-for-every-account.md) | The same strategy tools for every broker account, and a strategy league | Accepted |
+| [0202](0202-slow-jobs-on-their-own-threads.md) | Jobs that wait for outside answers get their own threads | Accepted |
+| [0203](0203-you-against-the-ai.md) | You against the AI on a hidden past day | Accepted |
+| [0204](0204-worst-day-test.md) | The worst-day test | Accepted |
+| [0205](0205-morning-practice.md) | Morning practice, one hidden day every day | Accepted |
+| [0206](0206-trade-film.md) | Trade film, a finished trade played back candle by candle | Accepted |
+| [0207](0207-multi-day-bitcoin-trades-in-pauses.md) | Multi-day Bitcoin trades may start at weekends and on holidays | Accepted |
+| [0208](0208-join-missed-trend-moves-and-show-what-earns.md) | The trend rule joins moves it missed, and Home shows what earns first | Accepted |
+| [0209](0209-trades-at-fixed-hours.md) | Gold trades at the nightly pause, and two Bitcoin rules practise at the US open | Accepted |

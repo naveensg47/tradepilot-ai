@@ -1,9 +1,16 @@
 package ai.tradepilot.indexes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import ai.tradepilot.context.http.ContextHttp;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -29,5 +36,33 @@ class YahooIndexCandlesTest {
     assertThat(candles.getLast().high()).isEqualTo(109);
     assertThat(candles.getLast().low()).isEqualTo(101);
     assertThat(candles.getLast().close()).isEqualTo(108);
+  }
+
+  @Test
+  void aPastPeriodIsReadInPartsWithoutTheNewestPriceTheFeedAdds() {
+    Instant from = Instant.parse("2026-12-07T00:00:00Z");
+    Instant to = from.plus(Duration.ofDays(10));
+    List<String> asked = new ArrayList<>();
+    ContextHttp http = mock(ContextHttp.class);
+    when(http.getAs(any(), any()))
+        .thenAnswer(call -> {
+          asked.add(call.getArgument(0));
+          // A price inside the first part, and today's newest one.
+          return """
+          {"chart":{"result":[{"timestamp":[1796618700,1799034900],
+          "indicators":{"quote":[{"open":[100,103],"high":[105,104],
+          "low":[99,102],"close":[102,104]}]}}]}}
+          """
+              .getBytes(StandardCharsets.UTF_8);
+        });
+    YahooIndexCandles feed =
+        new YahooIndexCandles(
+            http, PaperFixtures.options(), JsonMapper.builder().build(), Clock.systemUTC());
+
+    assertThat(feed.past("^NSEI", from, to)).extracting(Candle::close).containsExactly(102.0);
+    assertThat(asked)
+        .containsExactly(
+            "https://feed.test/%5ENSEI?interval=1m&period1=1796601600&period2=1797206400",
+            "https://feed.test/%5ENSEI?interval=1m&period1=1797206400&period2=1797465600");
   }
 }

@@ -115,12 +115,17 @@ public class JdbcAiSpendHistory implements AiSpendHistory {
   /** {@inheritDoc} */
   @Override
   public BigDecimal pastTestDollarsSince(Instant since) {
-    // A group still being answered counts at the most it can cost (ADR-0137).
+    // What is still being answered counts at the most it can cost (ADR-0137, ADR-0200).
     return jdbc.sql(
             """
-            SELECT coalesce(sum(coalesce(cost_usd, reserved_usd)), 0)
-              FROM ai_test_batch
-             WHERE sent_at >= :since
+            SELECT coalesce(sum(usd), 0)
+              FROM (SELECT coalesce(cost_usd, reserved_usd) AS usd
+                      FROM ai_test_batch
+                     WHERE sent_at >= :since
+                    UNION ALL
+                    SELECT coalesce(cost_usd, reserved_usd)
+                      FROM past_day_ai
+                     WHERE sent_at >= :since) AS past
             """)
         .param("since", since.atOffset(ZoneOffset.UTC))
         .query(BigDecimal.class)

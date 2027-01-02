@@ -5,6 +5,8 @@ import ai.tradepilot.common.domain.Direction;
 import ai.tradepilot.signal.levels.TradeLevels;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,6 +21,9 @@ final class MultiDayRule {
 
   /** Decimals kept in the average day range. */
   private static final int RANGE_SCALE = 4;
+
+  /** A missed move is joined at most this share of the stop distance away from its breakout. */
+  private static final BigDecimal JOIN_WITHIN = new BigDecimal("0.5");
 
   private MultiDayRule() {}
 
@@ -67,6 +72,61 @@ final class MultiDayRule {
             close.compareTo(r.high()) > 0
                 ? Direction.LONG
                 : close.compareTo(r.low()) < 0 ? Direction.SHORT : null);
+  }
+
+  /**
+   * The newest breakout of the last hours that started no trade and whose move can still be joined
+   * (ADR-0208): its own stop and target were not touched since, and the newest close is at most
+   * half a stop away from its price, on either side.
+   *
+   * @param candles 1 hour candles, oldest first; the last one just closed without a breakout
+   * @param settings the rule's numbers
+   * @param handled when the rule last sent or ended a trade; a breakout up to then is done with. Or
+   *     {@code null} when it never did
+   * @return the direction to join, or empty when there is nothing to join
+   */
+  static Optional<Direction> missed(
+      List<Candle> candles, MultiDaySettings settings, Instant handled) {
+    Candle newest = candles.getLast();
+    Instant oldest = newest.openTime().minus(Duration.ofHours(settings.joinHours()));
+    for (int i = candles.size() - 2; i >= 0; i--) {
+      Candle candle = candles.get(i);
+      if (candle.openTime().isBefore(oldest)
+          || (handled != null && handled.isAfter(candle.openTime()))) {
+        return Optional.empty();
+      }
+      List<Candle> known = candles.subList(0, i + 1);
+      Optional<Direction> direction = breakout(known, settings);
+      if (direction.isPresent()) {
+        // Only the newest one counts: an older move was already followed by this one.
+        List<Candle> since = candles.subList(i + 1, candles.size());
+        return direction.filter(d ->
+            stillRunning(
+                d,
+                candle.close(),
+                dayRange(known, settings).multiply(settings.stopRanges()),
+                since,
+                settings));
+      }
+    }
+    return Optional.empty();
+  }
+
+  /** Whether a trade of the missed breakout would still be open, with the price near its entry. */
+  private static boolean stillRunning(
+      Direction direction,
+      BigDecimal entry,
+      BigDecimal risk,
+      List<Candle> since,
+      MultiDaySettings settings) {
+    BigDecimal reward = risk.multiply(settings.targetShare());
+    BigDecimal up = highest(since).subtract(entry);
+    BigDecimal down = entry.subtract(lowest(since));
+    boolean buy = direction == Direction.LONG;
+    boolean ended =
+        (buy ? down : up).compareTo(risk) >= 0 || (buy ? up : down).compareTo(reward) >= 0;
+    BigDecimal away = since.getLast().close().subtract(entry).abs();
+    return !ended && away.compareTo(risk.multiply(JOIN_WITHIN)) <= 0;
   }
 
   /**

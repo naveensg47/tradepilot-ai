@@ -92,4 +92,18 @@ public class JdbcMultiDayRepository implements MultiDayRepository {
         .optional()
         .map(OffsetDateTime::toInstant);
   }
+
+  /** {@inheritDoc} */
+  @Override
+  public Optional<Instant> lastSignal(String symbol) {
+    return jdbc.sql(
+            "SELECT r.decided_at FROM analysis_run r JOIN signal s ON s.analysis_run_id = r.id"
+                + " WHERE s.setup_type = :type AND r.symbol = :symbol"
+                + " ORDER BY r.decided_at DESC LIMIT 1")
+        .param("type", SetupType.MULTI_DAY_BREAKOUT.name())
+        .param("symbol", symbol)
+        .query(OffsetDateTime.class)
+        .optional()
+        .map(OffsetDateTime::toInstant);
+  }
 }

@@ -50,7 +50,19 @@ class IndexSuggestionIT {
     assertThat(settings.markets())
         .extracting(IndexSettings.Market::lotSize)
         .containsExactly(65, 25);
-    assertThat(settings.holidays()).hasSize(10).contains(LocalDate.of(2027, 1, 26));
+    assertThat(settings.holidays())
+        .filteredOn(d -> d.getYear() == 2027)
+        .hasSize(10)
+        .contains(LocalDate.of(2027, 1, 26));
+    // Only the last quarter of 2026, which replayed days reach back into (ADR-0200).
+    assertThat(settings.holidays())
+        .filteredOn(d -> d.getYear() != 2027)
+        .containsExactlyInAnyOrder(
+            LocalDate.of(2026, 10, 2),
+            LocalDate.of(2026, 10, 20),
+            LocalDate.of(2026, 11, 10),
+            LocalDate.of(2026, 11, 24),
+            LocalDate.of(2026, 12, 25));
   }
 
   @Test

@@ -895,6 +895,43 @@ class TradeReconcilerTest {
     assertThat(status.problem(USER)).isEmpty();
   }
 
+  /** A stop on the book with a size but no unfilled size still guards that size, and no more. */
+  @Test
+  void aStopWithoutAnUnfilledSizeCountsWithItsFullSize() {
+    save(open());
+    when(exchange.getPositions()).thenReturn(List.of(new Position("BTCUSD", 50, null)));
+    when(exchange.getOpenOrders())
+        .thenReturn(List.of(unsizedStop(50)))
+        .thenReturn(List.of(unsizedStop(20)));
+
+    reconciler.reconcile();
+    assertThat(status.problem(USER)).isEmpty();
+
+    reconciler.reconcile();
+    assertThat(status.problem(USER))
+        .hasValueSatisfying(p -> assertThat(p).contains("no stop-loss"));
+  }
+
+  /** A working stop for this many contracts whose unfilled size Delta left out. */
+  private static ExchangeOrder unsizedStop(long size) {
+    ExchangeOrder s = stopLoss(888, size);
+    return new ExchangeOrder(
+        s.exchangeOrderId(),
+        s.clientOrderId(),
+        s.symbol(),
+        s.side(),
+        s.type(),
+        size,
+        0,
+        s.limitPrice(),
+        s.state(),
+        s.createdAt(),
+        s.averageFillPrice(),
+        s.commission(),
+        s.reduceOnly(),
+        s.stopKind());
+  }
+
   @Test
   void waitingEntryCannotExplainLargerExposure() {
     save(trade(TradeStatus.WAITING_FOR_ENTRY));

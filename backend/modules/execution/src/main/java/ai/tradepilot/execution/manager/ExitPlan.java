@@ -30,13 +30,18 @@ public enum ExitPlan {
    */
   RANGE_TRIAL,
   /** As {@link #RANGE_TRIAL}, closed after {@link #NEWS_LIMIT}: a news trade (ADR-0168). */
-  NEWS_FIRST_MOVE;
+  NEWS_FIRST_MOVE,
+  /** As {@link #RANGE_TRIAL}, closed after {@link #NIGHT_LIMIT}: gold's night return (ADR-0209). */
+  GOLD_NIGHT_RETURN;
 
   /** Longest a sideways trial trade runs. */
   static final Duration RANGE_TRIAL_LIMIT = Duration.ofHours(24);
 
   /** Longest a news trade runs. */
   static final Duration NEWS_LIMIT = Duration.ofHours(2);
+
+  /** Longest a gold night return runs: from 17:55 to 18:30 New York time. */
+  static final Duration NIGHT_LIMIT = Duration.ofMinutes(35);
 
   /**
    * How long a trade may run at most, also while time stops are off (ADR-0116).
@@ -47,6 +52,7 @@ public enum ExitPlan {
     return switch (this) {
       case RANGE_TRIAL -> RANGE_TRIAL_LIMIT;
       case NEWS_FIRST_MOVE -> NEWS_LIMIT;
+      case GOLD_NIGHT_RETURN -> NIGHT_LIMIT;
       default -> null;
     };
   }

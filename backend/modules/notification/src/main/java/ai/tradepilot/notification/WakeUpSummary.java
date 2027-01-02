@@ -1,5 +1,6 @@
 package ai.tradepilot.notification;
 
+import ai.tradepilot.common.schedule.SlowJobs;
 import java.time.Clock;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -41,6 +42,7 @@ public class WakeUpSummary {
 
   /** Scheduled entry point; never throws, so the schedule keeps running. */
   @Scheduled(
+      scheduler = SlowJobs.SCHEDULER,
       initialDelayString = "${tradepilot.alerts.wake-check-every:60s}",
       fixedDelayString = "${tradepilot.alerts.wake-check-every:60s}")
   public void run() {

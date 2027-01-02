@@ -25,6 +25,7 @@ describe('areaOf', () => {
     ['/zerodha/options', 'Options'],
     ['/zerodha/trades', 'Trades'],
     ['/zerodha/trades/scalp', 'Trades'],
+    ['/zerodha/strategies/league', 'Strategies'],
     ['/zerodha/results', 'Results'],
     ['/zerodha/settings/alerts', 'Settings'],
   ])('puts %s under %s on Zerodha, where every address starts with its home', (path, label) => {

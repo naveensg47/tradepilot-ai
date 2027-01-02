@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0200 (0151, 0156 and 0158 were not used; they stay unused) |
-| Flyway migration | V88 |
+| ADR | 0210 (0151, 0156 and 0158 were not used; they stay unused) |
+| Flyway migration | V93 |
 
-_Checked against 68502f27: ADRs through 0197 and migration V86 are in use. Keep one row per item: change
+_ADRs through 0209 and migrations through V92 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -36,16 +36,25 @@ migration fails on existing databases.
 
 - ChatGPT · backend/m3-admission · FIN-04 FIN-06 FIN-07 strategy and admission acceptance · no ADR or migration · open (PR #408).
 
-- ChatGPT · docs/release-baseline · Requirements baseline and integrated safety validation · no ADR or migration · validated offline, open (PR #395).
-
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-- Claude: scalp, intraday and swing paper trades in weekly Nifty and Sensex options, live candles (ADR-0198, V87), open (PR #396)
-- Claude: full Zerodha screens: Home, Charts, Options, Trades and Results (ADR-0199, no migration), open (PR #397)
+- Claude: gold trades at the nightly pause, two Bitcoin rules in practice (ADR-0209, V92), open
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-02 | Claude | The trend rule joins missed moves, and "What earns" on Home (ADR-0208, no migration) | #406 |
+| 2027-01-02 | Claude | Multi-day Bitcoin trades at weekends and on holidays (ADR-0207, no migration) | #405 |
+| 2027-01-02 | Claude | Trade film, a finished trade played back (ADR-0206, no migration) | #404 |
+| 2027-01-02 | Claude | Morning practice, one hidden day every day (ADR-0205, V91) | #403 |
+| 2027-01-01 | Claude | Worst-day test, the hardest days replayed (ADR-0204, no migration) | #402 |
+| 2027-01-01 | Claude | You against the AI on a hidden past day (ADR-0203, V90) | #400 |
+| 2027-01-01 | Claude | Strategy tools for every account, and the strategy league (ADR-0201, V89) | #401 |
+| 2027-01-01 | Claude | Slow AI answers and news sites no longer hold up the watch over trades; orders without a size stay readable (ADR-0202, no migration) | #399 |
+| 2027-01-01 | Claude | Let the strategies and the AI trade a past day (ADR-0200, V88) | #398 |
+| 2027-01-01 | ChatGPT | Requirements baseline and integrated safety validation (no ADR, no migration) | #395 |
+| 2027-01-01 | Claude | Full Zerodha screens: Home, Charts, Options, Trades and Results (ADR-0199, no migration) | #397 |
+| 2027-01-01 | Claude | Scalp, intraday and swing paper trades in weekly Nifty and Sensex options (ADR-0198, V87) | #396 |
 | 2027-01-01 | Claude | Nifty and Sensex trade type tabs, swing suggestions only (ADR-0197, no migration) | #394 |
 | 2027-01-01 | Claude | Swing, intraday and scalp tabs for Nifty and Sensex (ADR-0197, no migration) | #394 |
 | 2027-01-01 | ChatGPT and Claude | New trades wait while an order of an earlier trade is still open on the same market (no ADR, no migration) | #391 |

@@ -10,7 +10,7 @@ date: "Version 1.4 · 1 January 2027"
 | Field | Value |
 |---|---|
 | Document | UI sitemap, navigation flows and page wireframes |
-| Version | 1.4 (pages as built on 1 January 2027, up to ADR-0199) |
+| Version | 1.4 (pages as built on 2 January 2027, up to ADR-0206) |
 | Owner | Naveen |
 | Status | Draft for review |
 | Companion documents | Architecture and HLD: `TradePilot-Architecture-HLD.docx`; Technical Design: `TradePilot-Technical-Design.docx`; decisions ADR-0011 (navigation), ADR-0014 (autonomous trading), ADR-0015 (regime, tilt, debrief, shadow mode) and ADR-0020 (checklist score, latency watchdog, panic button, sleep mode, what-if report) in `docs/adr/` |
@@ -54,8 +54,12 @@ After signing in, the user chooses a broker account at `/accounts` (ADR-0196). E
 |---|---|---|
 | Home | `/zerodha` | Market open or closed, paper result today, running and in total, India VIX; Nifty and Sensex with their day, who leads and the usual move; each trade type today; paper trades; sectors and large shares (ADR-0199) |
 | Charts | `/zerodha/charts?market=` | Candles of 1m, 5m, 15m, 1h and 1 day with the day's key prices and the paper trades drawn in; the chosen trade's plan |
+| Charts, Trade a past day | `/zerodha/past-day`, and `/past-day` for Delta | A closed day played on the chart as if live, traded by the strategies and, after its cost is shown and accepted, by the AI (ADR-0200). "You against the AI": the user trades a hidden day and sees at the end how the others did, with a record of all days (ADR-0203). "Hardest days": the days the market moved most and what the strategies would have done to the account on each (ADR-0204). `?practice` opens today's practice round; a card on both Home pages shows its stars and the row of days (ADR-0205) |
 | Options | `/zerodha/options?market=` | Calls and puts near the price for the next expiry; for the chosen one the cost of a lot, the loss per day and the break-even. Marked as worked out until Kite is connected |
 | Trades | `/zerodha/trades` and `/scalp`, `/intraday`, `/swing` below it | Running and ended paper trades; per type the rule, its test on past prices and its result (ADR-0197) |
+| Trade film | `/zerodha/trades/:id`, and `/positions/:id` for Delta | A finished trade played back candle by candle, with what the app thought and did at each step (ADR-0206) |
+| Strategies | `/zerodha/strategies` | Per trade type and index the strategy in use and those found on past prices, with their checks; search again, use one, go back (ADR-0201) |
+| Strategies, League | `/zerodha/strategies/league`, and `/strategies/league` for Delta | Every strategy on paper with equal money, only on prices after it joined; moves up after 30 trades in profit (ADR-0201) |
 | Results | `/zerodha/results` | Result after charges over 7 days, 30 days or all: curve, per trade type, per index, per day, in rupees |
 | Settings | `/zerodha/settings` and `/alerts`, `/security` below it | What works without a Zerodha connection and what one would add; the Nifty and Sensex alert; sign-in security |
 
@@ -63,8 +67,8 @@ The next table is the Delta account's menu, in its order. The page inventory bel
 
 | Menu | Route | What it shows today |
 |---|---|---|
-| Home | `/` | One panel first: the true state, what runs now, what comes next, what needs a look; then today's numbers, prices, waiting trades, last trades, the morning plan and the tests that are running with their answer dates (ADR-0042, ADR-0123, ADR-0162, ADR-0194) |
-| Trades | `/positions`, `/review/journal` | Open and finished trades by type, each with its strategy, reason, result, the AI's opinion on trades of a fixed rule (ADR-0175) and what the AI learned; cards for the multi-day trades and the sideways trial with a switch each. Journal: every closed trade in full (ADR-0114, ADR-0129, ADR-0135, ADR-0145, ADR-0146) |
+| Home | `/` | One panel first: the true state, what runs now, what comes next, what needs a look; then today's numbers, what earns (the two tested rules with what they wait for and what they made, ADR-0208), prices, waiting trades, last trades, the morning plan and the tests that are running with their answer dates (ADR-0042, ADR-0123, ADR-0162, ADR-0194) |
+| Trades | `/positions`, `/review/journal` | Open and finished trades by type, each with its strategy, reason, result, the AI's opinion on trades of a fixed rule (ADR-0175) and what the AI learned; cards for the multi-day trades, the trades at fixed hours (ADR-0209) and the sideways trial with a switch each. Journal: every closed trade in full (ADR-0114, ADR-0129, ADR-0135, ADR-0145, ADR-0146) |
 | Charts | `/markets`, `/markets/:symbol`, `/markets/side-by-side`, `/replay` | Live prices; the chart with trades, levels, the AI's plan and "Ask the AI"; Bitcoin and gold side by side; any past day played again (ADR-0066, ADR-0124 to ADR-0126) |
 | Autopilot | `/autopilot`, `/autopilot/ideas`, `/autopilot/news`, `/insights`, `/review/missed`, `/autopilot/setup` | Now: status, limits used, "Why no trades?", morning report. Ideas: the AI's ideas on paper and what the rules said. News: this week's US news, each with how far the same news moved bitcoin and gold before (ADR-0167), and the news trades with their switch (ADR-0168). AI Insights: every decision with its reason. Missed: plans that were not taken. Setup: test account or real money, where orders go, second looks (ADR-0134, ADR-0165) |
 | Strategies | `/strategies`, `/review/decisions`, `/review/lab` | One tab each for Scalp, Intraday and Swing: the strategy in use per market, its trial, its own trade record, found strategies and how earlier picks did afterwards (ADR-0136, ADR-0139, ADR-0147, ADR-0148); "Test the AI" (ADR-0137). Practice record: AI calls next to paper results. Strategy lab: past comparisons |

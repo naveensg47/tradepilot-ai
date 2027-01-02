@@ -1,27 +1,37 @@
 package ai.tradepilot.api.indexes;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ai.tradepilot.common.domain.TradingStyle;
+import ai.tradepilot.indexes.Candle;
 import ai.tradepilot.indexes.IndexOptionSettings;
 import ai.tradepilot.indexes.IndexSettings;
 import ai.tradepilot.indexes.IndexSuggestion;
 import ai.tradepilot.indexes.IndexSuggestionRepository;
+import ai.tradepilot.indexes.IndexTradeFilms;
 import ai.tradepilot.indexes.OptionLeg;
 import ai.tradepilot.indexes.PaperTrade;
 import ai.tradepilot.indexes.PaperTradeRepository;
 import ai.tradepilot.indexes.PaperType;
 import ai.tradepilot.indexes.Side;
+import ai.tradepilot.workshop.Adoption;
+import ai.tradepilot.workshop.StrategyCard;
+import ai.tradepilot.workshop.StrategyShelf;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,6 +43,8 @@ class IndexPaperTradeControllerTest {
   private static final LocalDate MONDAY = LocalDate.of(2027, 1, 4);
   private static final Instant NOW = Instant.parse("2027-01-04T10:30:00Z");
 
+  private final StrategyShelf shelf = mock(StrategyShelf.class);
+  private final IndexTradeFilms films = mock(IndexTradeFilms.class);
   private MockMvc web;
 
   @BeforeEach
@@ -41,6 +53,8 @@ class IndexPaperTradeControllerTest {
     IndexSuggestionRepository suggestions = mock(IndexSuggestionRepository.class);
     IndexSettings indexes = mock(IndexSettings.class);
     IndexOptionSettings options = mock(IndexOptionSettings.class);
+    when(indexes.markets())
+        .thenReturn(List.of(new IndexSettings.Market("NIFTY50", "Nifty 50", "^NSEI", 65)));
     when(options.enabled()).thenReturn(true);
     when(trades.between(any(), any()))
         .thenReturn(List.of(scalp(2, null, "0"), scalp(1, NOW.minusSeconds(3600), "1000")));
@@ -65,7 +79,13 @@ class IndexPaperTradeControllerTest {
     web =
         MockMvcBuilders.standaloneSetup(
                 new IndexPaperTradeController(
-                    trades, suggestions, indexes, options, Clock.fixed(NOW, ZoneOffset.UTC)))
+                    trades,
+                    suggestions,
+                    indexes,
+                    options,
+                    shelf,
+                    films,
+                    Clock.fixed(NOW, ZoneOffset.UTC)))
             .build();
   }
 
@@ -88,6 +108,25 @@ class IndexPaperTradeControllerTest {
   }
 
   @Test
+  void playsBackAnEndedTradeOnly() throws Exception {
+    when(films.around(eq("P1"), any(), any(), eq(NOW.minusSeconds(3600))))
+        .thenReturn(
+            new IndexTradeFilms.Film(
+                NOW.minusSeconds(9000),
+                Duration.ofMinutes(5),
+                List.of(new Candle(NOW.minusSeconds(9000), 1, 3, 1, 2)),
+                true));
+    web.perform(get("/api/v1/indexes/trades/P1/film"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.trade.id").value("P1"))
+        .andExpect(jsonPath("$.candleSeconds").value(300))
+        .andExpect(jsonPath("$.candles[0].high").value(3.0))
+        .andExpect(jsonPath("$.note").isNotEmpty());
+    web.perform(get("/api/v1/indexes/trades/P2/film")).andExpect(status().isConflict());
+    web.perform(get("/api/v1/indexes/trades/P9/film")).andExpect(status().isNotFound());
+  }
+
+  @Test
   void addsUpOnlyEndedTrades() throws Exception {
     web.perform(get("/api/v1/indexes/summary"))
         .andExpect(status().isOk())
@@ -102,6 +141,23 @@ class IndexPaperTradeControllerTest {
         .andExpect(jsonPath("$.types[3].today.trades").value(0))
         .andExpect(jsonPath("$.days[0].day").value("2026-12-31"))
         .andExpect(jsonPath("$.days[1].netRupees").value(940));
+  }
+
+  @Test
+  void showsAPickedStrategyInPlaceOfTheBuiltInRule() throws Exception {
+    StrategyCard card =
+        StrategyCard.of(
+            "NIFTY50", TradingStyle.SCALP, "Breakout", "5m", "In.", "Out.", Map.of("a", "1"));
+    Adoption used = new Adoption(1, "zerodha", card, "Promising, not proven.", NOW, null);
+    when(shelf.history("zerodha")).thenReturn(List.of(used));
+    when(shelf.inUse("zerodha", "NIFTY50", TradingStyle.SCALP)).thenReturn(Optional.of(used));
+    web.perform(get("/api/v1/indexes/summary"))
+        .andExpect(jsonPath("$.types.length()").value(5))
+        .andExpect(jsonPath("$.types[0].on").value(false))
+        .andExpect(jsonPath("$.types[1].on").value(true))
+        .andExpect(jsonPath("$.types[3].strategy").value(card.name()))
+        .andExpect(jsonPath("$.types[3].on").value(true))
+        .andExpect(jsonPath("$.types[3].pastTest").value("Promising, not proven."));
   }
 
   /** A scalp, running or ended. */

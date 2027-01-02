@@ -3,6 +3,10 @@
 plugins { id("tradepilot.java-conventions") }
 
 dependencies {
+    // Strategy tools shared by every account, and the entry rules Bitcoin and gold are searched with
+    // (ADR-0201). Neither can place an order.
+    api(project(":modules:workshop"))
+    implementation(project(":modules:analysis"))
     // Only for reading a public price feed over HTTP.
     implementation(project(":modules:context"))
     implementation("org.springframework.boot:spring-boot")

@@ -31,6 +31,9 @@ include(
 // Phase 3a: backtests and strategy versions (ADR-0027).
 include("modules:backtest")
 
+// Strategy tools shared by every broker account (ADR-0201).
+include("modules:workshop")
+
 // Nifty 50 and Sensex suggestions on paper (ADR-0195).
 include("modules:indexes")
 

@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 
 /** Loads one market's past for a test (ADR-0137): missing candles, costs and funding included. */
 @Component
-class PastMarketLoader {
+public class PastMarketLoader {
 
   private static final Logger log = LoggerFactory.getLogger(PastMarketLoader.class);
 
@@ -65,7 +65,21 @@ class PastMarketLoader {
    * @param progress told what is being loaded, in plain words
    * @return the market up to now
    */
-  PastMarket load(String symbol, Instant firstMoment, Consumer<String> progress) {
+  public PastMarket load(String symbol, Instant firstMoment, Consumer<String> progress) {
+    return load(symbol, firstMoment, clock.instant(), progress);
+  }
+
+  /**
+   * Loads a stretch of a market's past, so an old day does not need everything since in memory.
+   *
+   * @param symbol the market
+   * @param firstMoment the earliest moment that will be asked about
+   * @param until the end of the stretch
+   * @param progress told what is being loaded, in plain words
+   * @return the market up to {@code until}
+   */
+  public PastMarket load(
+      String symbol, Instant firstMoment, Instant until, Consumer<String> progress) {
     Instant now = clock.instant();
     // One day more than the level facts look back, so the first moment has them in full.
     int warmUp = Math.max(WARM_UP_DAYS, reader.levelDays() + 1);
@@ -74,7 +88,7 @@ class PastMarketLoader {
     Map<Timeframe, List<Candle>> loaded = new EnumMap<>(Timeframe.class);
     for (Timeframe frame : reader.frames()) {
       backfill.ensure(symbol, frame, days, 0, progress);
-      loaded.put(frame, candles.findRange(symbol, frame, from, now));
+      loaded.put(frame, candles.findRange(symbol, frame, from, until));
     }
     log.info(
         "Past market {} loaded from {}: {} five-minute candles",
@@ -83,7 +97,7 @@ class PastMarketLoader {
         loaded.get(Timeframe.M5).size());
     return new PastMarket(
         instruments.get(symbol),
-        new PastCandles(symbol, loaded, now),
+        new PastCandles(symbol, loaded, until),
         Bars.of(symbol, Timeframe.M5, loaded.get(Timeframe.M5)),
         inputs.costs(symbol, days, progress),
         reader);

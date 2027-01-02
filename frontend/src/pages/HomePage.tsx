@@ -9,6 +9,8 @@ import { fetchReadyTrades } from '../api/insightsApi'
 import { fetchSizeByResults } from '../api/sizeByResultsApi'
 import { fetchVenue, VENUE_KEY } from '../api/venueApi'
 import { MarketPulse } from '../components/MarketPulse'
+import { PracticeCard } from '../components/pastday/PracticeCard'
+import { EarnersCard } from '../components/EarnersCard'
 import { GamePlanCard } from '../components/GamePlanCard'
 import { RightNow, type Alert } from '../components/RightNow'
 import { RunningTestsCard } from '../components/RunningTestsCard'
@@ -231,6 +233,14 @@ export function HomePage() {
         />
       </dl>
 
+      <EarnersCard
+        now={now}
+        venue={venue.data?.venue}
+        active={exposureUnknown ? null : active}
+        priceOf={priceOf}
+        tickOf={(symbol) => instruments[symbol]?.tickSize}
+      />
+      <PracticeCard account="DELTA" />
       <MarketPulse now={now} />
 
       {plans.length > 0 && (
