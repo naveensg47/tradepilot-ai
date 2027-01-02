@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0210 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0211 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V93 |
 
-_ADRs through 0209 and migrations through V92 are in use. Keep one row per item: change
+_ADRs through 0210 and migrations through V92 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -35,7 +35,7 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-- Claude: gold trades at the nightly pause, two Bitcoin rules in practice (ADR-0209, V92), open
+- Claude: news on either side of the forecast, "Trades forming now" on Home (ADR-0210, no migration), open
 
 ## Done (newest first)
 
@@ -43,6 +43,7 @@ One line per open PR. Remove the line in the next PR after it merges and add it 
 | --- | --- | --- | --- |
 | 2027-01-03 | ChatGPT and Claude | AI Insights says whether the AI was really asked; Reports warns when fees are missing or the rows do not add up (no ADR, no migration) | #409 |
 | 2027-01-03 | ChatGPT and Claude | Tests only: the AI and adopted strategies meet the same costs, sizes and limits, for buys and sells on both markets (no ADR, no migration) | #408 |
+| 2027-01-02 | Claude | Gold trades at the nightly pause, two Bitcoin rules in practice (ADR-0209, V92) | #407 |
 | 2027-01-02 | Claude | The trend rule joins missed moves, and "What earns" on Home (ADR-0208, no migration) | #406 |
 | 2027-01-02 | Claude | Multi-day Bitcoin trades at weekends and on holidays (ADR-0207, no migration) | #405 |
 | 2027-01-02 | Claude | Trade film, a finished trade played back (ADR-0206, no migration) | #404 |

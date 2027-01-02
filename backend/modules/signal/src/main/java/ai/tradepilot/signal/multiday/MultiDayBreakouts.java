@@ -182,6 +182,57 @@ public class MultiDayBreakouts {
   }
 
   /**
+   * The trades that would start at a market's two start prices.
+   *
+   * @param buy entry, stop and target of a buy at the upper price
+   * @param sell the same of a sell at the lower price
+   */
+  public record StartPlans(TradeLevels buy, TradeLevels sell) {}
+
+  /**
+   * Both trades a market may start next, worked out as if it broke out right at its start price.
+   *
+   * @param symbol one of the followed markets
+   * @return the trades, or empty with too few candles or when the rule does not follow the market
+   */
+  public Optional<StartPlans> plans(String symbol) {
+    if (!settings.symbols().contains(symbol)) {
+      return Optional.empty();
+    }
+    List<Candle> history =
+        candles.findLatest(symbol, FRAME, clock.instant(), settings.candlesNeeded());
+    if (history.size() < settings.candlesNeeded()) {
+      return Optional.empty();
+    }
+    BigDecimal dayRange = MultiDayRule.dayRange(history, settings);
+    BigDecimal tick = instruments.get(symbol).tickSize();
+    return MultiDayRule.range(history, settings)
+        .map(r ->
+            new StartPlans(
+                MultiDayRule.levels(Direction.LONG, r.high(), dayRange, tick, settings),
+                MultiDayRule.levels(Direction.SHORT, r.low(), dayRange, tick, settings)));
+  }
+
+  /**
+   * The followed markets.
+   *
+   * @return their symbols
+   */
+  public List<String> symbols() {
+    return settings.symbols();
+  }
+
+  /**
+   * Whether a market's trades may start while other trading pauses, at weekends and on holidays.
+   *
+   * @param symbol one of the followed markets
+   * @return true when they may
+   */
+  public boolean startsInPauses(String symbol) {
+    return settings.startsInPauses(symbol);
+  }
+
+  /**
    * Checks the rule when a 1 hour candle closes, on its own thread like the AI's reads. A close
    * seen late (the computer slept) starts nothing, because its price is old.
    *

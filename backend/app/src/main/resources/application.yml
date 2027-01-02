@@ -760,7 +760,7 @@ tradepilot:
       impacts: [High]
       alert-before: 30m
       released-for: 45m
-      look-ahead: 6h
+      look-ahead: 24h
   # Backtests (ADR-0027): replay stored candles through the live rules with a simulated broker.
   # Fees are Delta India's published futures rates; check them on delta.exchange/fees and adjust.
   backtest:
