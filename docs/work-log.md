@@ -33,7 +33,7 @@ when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` 
 migration fails on existing databases.
 
 ## In progress
-- ChatGPT · frontend/fin09 · FIN-09 responsive and keyboard acceptance · no ADR or migration · in progress.
+- ChatGPT · frontend/fin09 · FIN-09 responsive and keyboard acceptance · no ADR or migration · open (PR #413).
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
 - Claude: news on either side of the forecast, "Trades forming now" on Home (ADR-0210, no migration), open
