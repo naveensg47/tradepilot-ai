@@ -45,6 +45,18 @@ interface DayReplayer {
   DayChart chart(String market, LocalDate day);
 
   /**
+   * The options that could be traded on the day (ADR-0213).
+   *
+   * @param market key of the market
+   * @param day the day
+   * @return calls and puts through the day
+   * @throws IllegalArgumentException for a market without options
+   */
+  default DayChain chain(String market, LocalDate day) {
+    throw new IllegalArgumentException("This market is traded without options.");
+  }
+
+  /**
    * Lets the strategies trade the day.
    *
    * @param userId whose strategies

@@ -107,8 +107,7 @@ final class OptionDesk {
   }
 
   /** Estimated worth of an option at a moment. */
-  private double value(
-      int strike, boolean call, LocalDate expiry, double spot, double vix, Instant at) {
+  double value(int strike, boolean call, LocalDate expiry, double spot, double vix, Instant at) {
     LocalDate day = at.atZone(TradingDays.INDIA).toLocalDate();
     double years =
         OptionPricer.years(tradingDays.between(day, expiry), IndexMarketData.minuteOf(at));

@@ -86,6 +86,19 @@ public class PastDayService {
   }
 
   /**
+   * The options of a day (ADR-0213).
+   *
+   * @param market key of the market
+   * @param day the day
+   * @return calls and puts through the day
+   * @throws IllegalArgumentException for an unknown market or day, or a market without options
+   * @throws IllegalStateException when its prices cannot be loaded
+   */
+  public DayChain chain(String market, LocalDate day) {
+    return replayer(market, day).chain(market, day);
+  }
+
+  /**
    * The hardest days of a market (ADR-0204).
    *
    * @param userId whose account
