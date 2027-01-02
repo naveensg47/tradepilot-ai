@@ -118,9 +118,15 @@ public class MultiDayBreakouts {
    * @param symbol instrument
    * @param buyAbove an hourly close above this starts a buy; {@code null} with too few candles
    * @param sellBelow an hourly close below this starts a sell; {@code null} with too few candles
+   * @param startsInPauses whether a trade may also start at weekends and on holidays
    * @param note what the newest check found, or {@code null} before the first one
    */
-  public record Market(String symbol, BigDecimal buyAbove, BigDecimal sellBelow, String note) {}
+  public record Market(
+      String symbol,
+      BigDecimal buyAbove,
+      BigDecimal sellBelow,
+      boolean startsInPauses,
+      String note) {}
 
   /**
    * Whether new multi-day trades may start.
@@ -166,6 +172,7 @@ public class MultiDayBreakouts {
               symbol,
               range.map(MultiDayRule.Range::high).orElse(null),
               range.map(MultiDayRule.Range::low).orElse(null),
+              settings.startsInPauses(symbol),
               notes.get(symbol));
         })
         .toList();
@@ -227,9 +234,12 @@ public class MultiDayBreakouts {
     if (!exchange.isTestnet()) {
       return Optional.of("they only run on the testnet account.");
     }
-    Optional<String> closed = marketHours.closedReason(symbol, clock.instant());
-    if (closed.isPresent()) {
-      return closed;
+    // The rule was tested with weekend starts, so Bitcoin's are not paused (ADR-0207).
+    if (!settings.startsInPauses(symbol)) {
+      Optional<String> closed = marketHours.closedReason(symbol, clock.instant());
+      if (closed.isPresent()) {
+        return closed;
+      }
     }
     if (repository.marketTaken(symbol)) {
       return Optional.of("another trade is running on this market.");

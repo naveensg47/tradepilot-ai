@@ -39,7 +39,9 @@ public class MultiDayController {
         breakouts.enabled(),
         breakouts.maxOpen(),
         breakouts.markets().stream()
-            .map(m -> new MarketView(m.symbol(), m.buyAbove(), m.sellBelow(), m.note()))
+            .map(m ->
+                new MarketView(
+                    m.symbol(), m.buyAbove(), m.sellBelow(), m.startsInPauses(), m.note()))
             .toList());
   }
 
@@ -81,7 +83,13 @@ public class MultiDayController {
    * @param symbol instrument
    * @param buyAbove an hourly close above this starts a buy; {@code null} with too little history
    * @param sellBelow an hourly close below this starts a sell; {@code null} with too little history
+   * @param startsInPauses whether a trade may also start at weekends and on holidays
    * @param note what the newest hourly check found; {@code null} before the first one
    */
-  public record MarketView(String symbol, BigDecimal buyAbove, BigDecimal sellBelow, String note) {}
+  public record MarketView(
+      String symbol,
+      BigDecimal buyAbove,
+      BigDecimal sellBelow,
+      boolean startsInPauses,
+      String note) {}
 }

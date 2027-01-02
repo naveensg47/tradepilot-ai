@@ -5,6 +5,8 @@ export interface MultiDayMarket {
   buyAbove: number | null
   /** An hourly close below this starts a sell; null with too little history. */
   sellBelow: number | null
+  /** Whether a trade may also start at weekends and on holidays (ADR-0207); missing on an older server. */
+  startsInPauses?: boolean
   /** What the newest hourly check found; null before the first one. */
   note: string | null
 }

@@ -291,7 +291,8 @@ class FuturesDayReplayer implements DayReplayer {
     List<DayTrade> out = new ArrayList<>();
     Instant first = Timeframe.H1.floor(start(day)).plus(Timeframe.H1.duration());
     for (Instant at = first; at.isBefore(end); at = at.plus(Timeframe.H1.duration())) {
-      if (!open(symbol, at) || (!out.isEmpty() && !OneAtATime.ended(out.getLast(), at))) {
+      boolean paused = !multiDaySettings.startsInPauses(symbol) && !open(symbol, at);
+      if (paused || (!out.isEmpty() && !OneAtATime.ended(out.getLast(), at))) {
         continue;
       }
       List<Candle> known = market.known(Timeframe.H1, at, multiDaySettings.candlesNeeded());

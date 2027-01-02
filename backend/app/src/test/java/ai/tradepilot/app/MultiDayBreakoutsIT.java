@@ -139,7 +139,8 @@ class MultiDayBreakoutsIT {
 
   /** Stores quiet candles and a breakout, runs the rule on them and returns its signal. */
   private Decision breakout() {
-    MultiDaySettings settings = new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null);
+    MultiDaySettings settings =
+        new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null, null);
     List<Candle> history = new ArrayList<>();
     for (int hour = 0; hour < settings.candlesNeeded() - 1; hour++) {
       history.add(candle(hour, "105", "95", "100"));

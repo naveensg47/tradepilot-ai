@@ -28,6 +28,8 @@ trend and aims twice as far as its stop.
   safety check can be forgotten, because there is only one door.
 - **One position per market.** An exchange nets all contracts of a market in one account. Two plans on
   one market need two accounts, or one has to wait.
+- **Run what you tested.** The rule was tested at all hours, but the app paused it at weekends, so the live
+  results were those of another rule. Bitcoin may now start in a pause (ADR-0207); gold may not.
 - **Pure rule, thin service.** `MultiDayRule` has no I/O, so it can be tested with made-up candles and
   replayed on years of real ones.
 
@@ -36,6 +38,7 @@ trend and aims twice as far as its stop.
   breakout is not traded; `MultiDayBreakoutsIT` follows one from candles to its exit plan.
 - `GET /api/v1/autopilot/multi-day` shows which prices each market waits for. They include the trend: while
   the 50-day average is above the 5-day high, a buy waits for the average.
+- `TRADEPILOT_MULTI_DAY_IN_PAUSES` lists the markets that may start at weekends and on holidays.
 - In the log look for `MULTI-DAY BREAKOUT`.
 - `TRADEPILOT_MULTI_DAY_ENABLED` sets the start value of the switch; `TRADEPILOT_MULTI_DAY_MAX_OPEN=1`
   allows only one at a time.
