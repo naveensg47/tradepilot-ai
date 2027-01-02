@@ -23,10 +23,10 @@ your own PR.
 
 | Item | Next free |
 | --- | --- |
-| ADR | 0208 (0151, 0156 and 0158 were not used; they stay unused) |
+| ADR | 0209 (0151, 0156 and 0158 were not used; they stay unused) |
 | Flyway migration | V92 |
 
-_ADRs through 0207 and migrations through V91 are in use. Keep one row per item: change
+_ADRs through 0208 and migrations through V91 are in use. Keep one row per item: change
 the number, never add a second row._
 **Burned, never reuse:** V37–V40 (Sprint 01, no migration shipped), V47–V59 (reserved, skipped
 when V60 shipped) and V68 (reserved, never used). Flyway runs with `outOfOrder` off, so a lower number than the newest applied
@@ -35,12 +35,13 @@ migration fails on existing databases.
 ## In progress
 
 One line per open PR. Remove the line in the next PR after it merges and add it to *Done*.
-- Claude: multi-day Bitcoin trades at weekends and on holidays (ADR-0207, no migration), open
+- Claude: the trend rule joins missed moves, and "What earns" on Home (ADR-0208, no migration), open
 
 ## Done (newest first)
 
 | Date | Who | What | PRs |
 | --- | --- | --- | --- |
+| 2027-01-02 | Claude | Multi-day Bitcoin trades at weekends and on holidays (ADR-0207, no migration) | #405 |
 | 2027-01-02 | Claude | Trade film, a finished trade played back (ADR-0206, no migration) | #404 |
 | 2027-01-02 | Claude | Morning practice, one hidden day every day (ADR-0205, V91) | #403 |
 | 2027-01-01 | Claude | Worst-day test, the hardest days replayed (ADR-0204, no migration) | #402 |

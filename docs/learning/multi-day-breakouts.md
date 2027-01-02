@@ -30,6 +30,8 @@ trend and aims twice as far as its stop.
   one market need two accounts, or one has to wait.
 - **Run what you tested.** The rule was tested at all hours, but the app paused it at weekends, so the live
   results were those of another rule. Bitcoin may now start in a pause (ADR-0207); gold may not.
+- **Find the biggest leak first.** Being off at the breakout cost more than any change to the rule could gain,
+  so the rule now joins a missed move up to a day later (ADR-0208).
 - **Pure rule, thin service.** `MultiDayRule` has no I/O, so it can be tested with made-up candles and
   replayed on years of real ones.
 
@@ -39,6 +41,7 @@ trend and aims twice as far as its stop.
 - `GET /api/v1/autopilot/multi-day` shows which prices each market waits for. They include the trend: while
   the 50-day average is above the 5-day high, a buy waits for the average.
 - `TRADEPILOT_MULTI_DAY_IN_PAUSES` lists the markets that may start at weekends and on holidays.
-- In the log look for `MULTI-DAY BREAKOUT`.
+- In the log look for `MULTI-DAY BREAKOUT`; a late one says `(joined late)`. `TRADEPILOT_MULTI_DAY_JOIN_HOURS=0`
+  switches late joins off.
 - `TRADEPILOT_MULTI_DAY_ENABLED` sets the start value of the switch; `TRADEPILOT_MULTI_DAY_MAX_OPEN=1`
   allows only one at a time.

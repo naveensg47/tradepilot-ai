@@ -28,6 +28,7 @@ import ai.tradepilot.signal.pipeline.MarketHours;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,6 +55,7 @@ class MultiDayBreakoutsTest {
     when(candles.findLatest(any(), any(), any(), anyInt())).thenAnswer(c -> List.copyOf(stored));
     when(repository.findEnabled()).thenReturn(Optional.empty());
     when(repository.lastClosed(SYMBOL)).thenReturn(Optional.empty());
+    when(repository.lastSignal(SYMBOL)).thenReturn(Optional.empty());
     when(exchange.isTestnet()).thenReturn(true);
     when(hours.closedReason(any(), any())).thenReturn(Optional.empty());
     when(instruments.get(SYMBOL))
@@ -190,6 +192,34 @@ class MultiDayBreakoutsTest {
   }
 
   @Test
+  void joinsAMoveMissedWhileTheAppWasOffButOnlyOnce() {
+    Instant missed = stored.getLast().closeTime();
+    stored.add(candle(stored.size(), 105, 106, 103, 104));
+    breakouts = breakouts(SETTINGS);
+    close(false);
+
+    Decision d = signal().orElseThrow();
+    assertThat(d.signal().direction()).isEqualTo(Direction.LONG);
+    assertThat(d.signal().levels().entry()).isEqualByComparingTo("104");
+    assertThat(d.judgement().summary()).contains("joins the move late");
+    assertThat(breakouts.markets().getFirst().note()).contains("joined late");
+
+    published.clear();
+    when(repository.lastSignal(SYMBOL)).thenReturn(Optional.of(missed.plusSeconds(4)));
+    close(false);
+    assertBlocked("Still waiting");
+  }
+
+  @Test
+  void theChecksHoldForALateJoinToo() {
+    stored.add(candle(stored.size(), 105, 106, 103, 104));
+    breakouts = breakouts(SETTINGS);
+    when(repository.marketTaken(SYMBOL)).thenReturn(true);
+    close(false);
+    assertBlocked("another trade is running");
+  }
+
+  @Test
   void saysWhichPricesAMarketWaitsFor() {
     MultiDayBreakouts.Market market = breakouts.markets().getFirst();
     assertThat(market.symbol()).isEqualTo(SYMBOL);
@@ -200,7 +230,7 @@ class MultiDayBreakoutsTest {
 
   /** The tested numbers, with one market that may also start during a pause. */
   private static MultiDaySettings startingInPauses(String symbol) {
-    return new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null, List.of(symbol));
+    return new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null, List.of(symbol), 24);
   }
 
   /** Announces the newest candle. */

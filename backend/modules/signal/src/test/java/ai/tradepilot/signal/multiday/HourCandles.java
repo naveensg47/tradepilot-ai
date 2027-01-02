@@ -16,7 +16,7 @@ final class HourCandles {
 
   /** The tested rule with its default numbers, on one instrument. */
   static final MultiDaySettings SETTINGS =
-      new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null, null);
+      new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null, null, 24);
 
   private HourCandles() {}
 

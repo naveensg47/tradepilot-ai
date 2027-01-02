@@ -206,3 +206,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0205](0205-morning-practice.md) | Morning practice, one hidden day every day | Accepted |
 | [0206](0206-trade-film.md) | Trade film, a finished trade played back candle by candle | Accepted |
 | [0207](0207-multi-day-bitcoin-trades-in-pauses.md) | Multi-day Bitcoin trades may start at weekends and on holidays | Accepted |
+| [0208](0208-join-missed-trend-moves-and-show-what-earns.md) | The trend rule joins moves it missed, and Home shows what earns first | Accepted |

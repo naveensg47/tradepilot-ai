@@ -5,8 +5,8 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Settings under {@code tradepilot.multi-day} (ADR-0130, ADR-0145, ADR-0207). The rule's numbers
- * are the ones tested on past prices; changing them starts a different, untested rule.
+ * Settings under {@code tradepilot.multi-day} (ADR-0130, ADR-0145, ADR-0207, ADR-0208). The rule's
+ * numbers are the ones tested on past prices; changing them starts a different, untested rule.
  *
  * @param enabled the starting state of the switch, until the trader changes it on the Trades page
  * @param symbols instruments followed
@@ -21,6 +21,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param targetShare distance of the target, as a multiple of the stop distance
  * @param startsInPauses instruments whose trades may also start during the weekend pause and the
  *     holiday guard. Only for markets that really trade then: never gold, whose real market is shut
+ * @param joinHours how many hours after a breakout that started no trade, for example because the
+ *     app was off, its move may still be joined; 0 for never
  */
 @ConfigurationProperties("tradepilot.multi-day")
 public record MultiDaySettings(
@@ -32,7 +34,8 @@ public record MultiDaySettings(
     int rangeDays,
     BigDecimal stopRanges,
     BigDecimal targetShare,
-    List<String> startsInPauses) {
+    List<String> startsInPauses,
+    int joinHours) {
 
   /** Hours in a day, the window of one day range. */
   static final int DAY = 24;
@@ -52,10 +55,11 @@ public record MultiDaySettings(
         || trendDays < 1
         || rangeDays < 1
         || stopRanges.signum() <= 0
-        || targetShare.signum() <= 0) {
+        || targetShare.signum() <= 0
+        || joinHours < 0) {
       throw new IllegalArgumentException(
           "tradepilot.multi-day needs positive max-open, lookback-hours, trend-days, range-days,"
-              + " stop-ranges and target-share");
+              + " stop-ranges and target-share, and join-hours of 0 or more");
     }
   }
 
