@@ -110,6 +110,21 @@ public class NewsService {
         headlines(symbol), fearGreed.forSymbol(symbol).orElse(null), upcomingEvents());
   }
 
+  /**
+   * Every headline of every feed since a moment, whatever it is about.
+   *
+   * @param from the moment
+   * @return headlines, newest first
+   */
+  public List<NewsHeadline> since(Instant from) {
+    Instant newest = clock.instant().plus(CLOCK_SKEW);
+    return byFeed.values().stream()
+        .flatMap(List::stream)
+        .filter(h -> !h.publishedAt().isBefore(from) && !h.publishedAt().isAfter(newest))
+        .sorted(Comparator.comparing(NewsHeadline::publishedAt).reversed())
+        .toList();
+  }
+
   /** High-impact events within the event horizon; a calendar failure only means none. */
   List<UpcomingEvent> upcomingEvents() {
     Instant now = clock.instant();
