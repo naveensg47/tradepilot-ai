@@ -15,6 +15,8 @@ import ai.tradepilot.backtest.pastday.PastDayRun;
 import ai.tradepilot.backtest.pastday.PastDayRun.Status;
 import ai.tradepilot.backtest.pastday.PastDayService;
 import ai.tradepilot.backtest.pastday.PlayerOrder;
+import ai.tradepilot.backtest.pastday.PracticeRepository;
+import ai.tradepilot.backtest.pastday.PracticeRound;
 import ai.tradepilot.common.domain.TradingStyle;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -43,6 +45,7 @@ class PastDayIT {
   @Autowired private PastDayRepository runs;
   @Autowired private PastDayService days;
   @Autowired private PastDayGameRepository games;
+  @Autowired private PracticeRepository practice;
   @Autowired private AiSpendHistory spending;
   @Autowired private JdbcClient jdbc;
 
@@ -50,6 +53,7 @@ class PastDayIT {
   @AfterEach
   void cleanUp() {
     jdbc.sql("DELETE FROM past_day_ai").update();
+    jdbc.sql("DELETE FROM practice_round").update();
     jdbc.sql("DELETE FROM past_day_game").update();
     jdbc.sql("DELETE FROM app_user WHERE email = 'past-day@example.com'").update();
   }
@@ -115,6 +119,25 @@ class PastDayIT {
 
     games.settle(game, new Score(new BigDecimal("-7"), 2, 0));
     assertThat(games.games(user).getFirst().ai().money()).isEqualByComparingTo("-7");
+  }
+
+  @Test
+  void aPracticeRoundKeepsItsDayAndTakesItsResultFromTheGame() {
+    UUID user = user();
+    LocalDate today = DAY.plusDays(1);
+    PracticeRound round = new PracticeRound(user, "DELTA", today, "BTCUSD", DAY, null);
+    practice.add(round, AT);
+    practice.add(new PracticeRound(user, "DELTA", today, "XAUTUSD", DAY, null), AT);
+    assertThat(practice.rounds(user, "DELTA")).containsExactly(round);
+    assertThat(practice.rounds(user, "ZERODHA")).isEmpty();
+    assertThat(games.played(user, "BTCUSD")).as("not offered as another game").contains(DAY);
+
+    Score won = new Score(new BigDecimal("42.5"), 1, 1);
+    Score lost = new Score(new BigDecimal("-10"), 2, 0);
+    games.add(new PastDayGame(user, "BTCUSD", DAY, "USD", List.of(), won, lost, null, AT));
+    PracticeRound done = practice.rounds(user, "DELTA").getFirst();
+    assertThat(done.result()).isEqualTo(new PracticeRound.Result("USD", won, lost));
+    assertThat(done.result().stars()).isEqualTo(3);
   }
 
   private UUID user() {

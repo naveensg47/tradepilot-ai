@@ -10,7 +10,10 @@ import ai.tradepilot.backtest.pastday.PastDayGames;
 import ai.tradepilot.backtest.pastday.PastDayService;
 import ai.tradepilot.backtest.pastday.PastDayView;
 import ai.tradepilot.backtest.pastday.PlayerOrder;
+import ai.tradepilot.backtest.pastday.PracticeRound;
+import ai.tradepilot.backtest.pastday.PracticeRounds;
 import ai.tradepilot.common.exchange.ExchangeException;
+import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
@@ -24,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -37,19 +41,26 @@ public class PastDayController {
 
   private static final Logger log = LoggerFactory.getLogger(PastDayController.class);
 
+  /** Practice rounds sent to the screen. */
+  private static final int ROUNDS_SHOWN = 14;
+
   private final PastDayService days;
   private final PastDayAi ai;
   private final PastDayGames games;
+  private final PracticeRounds practice;
 
   /**
    * @param days plays the days
    * @param ai lets the AI trade them
    * @param games the user's own games on hidden days
+   * @param practice the daily practice
    */
-  public PastDayController(PastDayService days, PastDayAi ai, PastDayGames games) {
+  public PastDayController(
+      PastDayService days, PastDayAi ai, PastDayGames games, PracticeRounds practice) {
     this.days = days;
     this.ai = ai;
     this.games = games;
+    this.practice = practice;
   }
 
   /**
@@ -201,6 +212,72 @@ public class PastDayController {
   @GetMapping("/games")
   public List<GameView> games(Principal principal) {
     return answer(() -> GameView.of(games.games(user(principal))));
+  }
+
+  /**
+   * A practice round for the screen.
+   *
+   * @param on the day it was started on
+   * @param market key of the market
+   * @param day the past day, which the screen hides until the round is finished
+   * @param stars 1 to 3, or {@code null} while it is not finished
+   * @param money the user's result, or {@code null} while it is not finished
+   * @param currency currency of the result
+   */
+  public record RoundView(
+      LocalDate on,
+      String market,
+      LocalDate day,
+      Integer stars,
+      BigDecimal money,
+      String currency) {
+
+    private static RoundView of(PracticeRound r) {
+      PracticeRound.Result result = r.result();
+      return result == null
+          ? new RoundView(r.on(), r.market(), r.day(), null, null, null)
+          : new RoundView(
+              r.on(), r.market(), r.day(), result.stars(), result.own().money(), result.currency());
+    }
+  }
+
+  /**
+   * Where the practice stands.
+   *
+   * @param today today in India
+   * @param streak days in a row with a finished round
+   * @param best the longest such row ever
+   * @param rounds the newest rounds, newest first
+   */
+  public record PracticeView(LocalDate today, int streak, int best, List<RoundView> rounds) {}
+
+  /**
+   * The user's practice (ADR-0205). Fast enough for the home page: no prices are loaded.
+   *
+   * @param principal the signed-in user
+   * @param account {@code DELTA} or {@code ZERODHA}
+   * @return streak and newest rounds
+   */
+  @GetMapping("/practice")
+  public PracticeView practice(Principal principal, @RequestParam String account) {
+    PracticeRounds.Standing s = practice.standing(user(principal), account);
+    return new PracticeView(
+        s.on(),
+        s.streak(),
+        s.best(),
+        s.rounds().stream().limit(ROUNDS_SHOWN).map(RoundView::of).toList());
+  }
+
+  /**
+   * Starts today's round, or returns the one already started.
+   *
+   * @param principal the signed-in user
+   * @param account {@code DELTA} or {@code ZERODHA}
+   * @return the round
+   */
+  @PostMapping("/practice")
+  public RoundView startPractice(Principal principal, @RequestParam String account) {
+    return answer(() -> RoundView.of(practice.start(user(principal), account)));
   }
 
   /**

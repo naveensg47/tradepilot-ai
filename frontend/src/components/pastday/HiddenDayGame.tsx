@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../../api/http'
 import type { TradeType } from '../../api/autopilotTypes'
 import {
@@ -18,7 +18,7 @@ import type {
   PastDayResult,
 } from '../../api/pastDayTypes'
 import { useReplayClock } from '../../hooks/useReplayClock'
-import { clockText, seconds, SPEEDS } from '../../lib/dayReplay'
+import { clockText, seconds, SPEEDS, type Speed } from '../../lib/dayReplay'
 import {
   closedByHand,
   ENOUGH_DAYS,
@@ -60,6 +60,7 @@ const WARM_UP_SECONDS = 30 * 60
 const FRAME = 144
 
 const GAMES = ['past-day', 'games'] as const
+const PRACTICE = ['past-day', 'practice'] as const
 
 /** The server's explanation when it gave one. */
 function errorText(error: unknown, otherwise: string): string {
@@ -98,31 +99,68 @@ export function HiddenDayGame({
   return (
     <div className="space-y-4">
       {problem ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200"
-        >
-          {errorText(problem, 'The hidden day could not be loaded. Try again in a minute.')}
-        </p>
+        <LoadProblem error={problem} />
       ) : past.data && day ? (
         <Board
           key={`${market.key}-${round}`}
           past={past.data}
           day={day}
-          onNext={() => setRound((r) => r + 1)}
+          after={
+            <button
+              type="button"
+              onClick={() => setRound((r) => r + 1)}
+              className="rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
+            >
+              Play another day
+            </button>
+          }
         />
       ) : (
-        <p className="surface p-4 text-sm text-slate-400">
-          Picking a day and loading its prices. The first time can take up to half a minute.
-        </p>
+        <PickingDay />
       )}
       <GameRecord markets={markets} />
     </div>
   )
 }
 
-/** One game: the chart, the order ticket and, when the day is over, the result. */
-function Board({ past, day, onNext }: { past: PastDay; day: string; onNext: () => void }) {
+/** Why a hidden day is not there. */
+export function LoadProblem({ error }: { error: unknown }) {
+  return (
+    <p
+      role="alert"
+      className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200"
+    >
+      {errorText(error, 'The hidden day could not be loaded. Try again in a minute.')}
+    </p>
+  )
+}
+
+/** Shown while the server picks a day and loads it. */
+export function PickingDay() {
+  return (
+    <p className="surface p-4 text-sm text-slate-400">
+      Picking a day and loading its prices. The first time can take up to half a minute.
+    </p>
+  )
+}
+
+/**
+ * One game: the chart, the order ticket and, when the day is over, the result.
+ *
+ * @param after shown with the result once the day is over
+ * @param speed playback speed to start with
+ */
+export function Board({
+  past,
+  day,
+  after,
+  speed: startSpeed = 60,
+}: {
+  past: PastDay
+  day: string
+  after: ReactNode
+  speed?: Speed
+}) {
   const client = useQueryClient()
   const { zone, currency } = past.chart
   const key = past.market.key
@@ -131,7 +169,7 @@ function Board({ past, day, onNext }: { past: PastDay; day: string; onNext: () =
   const { clock, playing, speed, play, pause, seek, setSpeed } = useReplayClock(
     opens + WARM_UP_SECONDS,
     closes,
-    60,
+    startSpeed,
   )
   const over = clock >= closes
   const [orders, setOrders] = useState<PastDayOrder[]>([])
@@ -147,7 +185,11 @@ function Board({ past, day, onNext }: { past: PastDay; day: string; onNext: () =
   })
   const finish = useMutation({
     mutationFn: () => finishGame(key, day, orders),
-    onSuccess: (games) => client.setQueryData(GAMES, games),
+    onSuccess: (games) => {
+      client.setQueryData(GAMES, games)
+      // The day may have been today's practice round (ADR-0205).
+      void client.invalidateQueries({ queryKey: PRACTICE })
+    },
   })
   const ai = useQuery({
     queryKey: aiKey(key, day),
@@ -215,7 +257,7 @@ function Board({ past, day, onNext }: { past: PastDay; day: string; onNext: () =
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-4">
-        {over && <Verdict day={day} past={past} own={own} ai={aiResult} onNext={onNext} />}
+        {over && <Verdict day={day} past={past} own={own} ai={aiResult} after={after} />}
         <div className="grid gap-3 sm:grid-cols-3">
           {rivals.map((w) => (
             <ScoreCard
@@ -500,13 +542,13 @@ function Verdict({
   past,
   own,
   ai,
-  onNext,
+  after,
 }: {
   day: string
   past: PastDay
   own: PastDayResult | null
   ai: PastDayResult | null
-  onNext: () => void
+  after: ReactNode
 }) {
   const sum = (r: PastDayResult | null) => (r?.trades ?? []).reduce((a, t) => a + t.money, 0)
   const mine = sum(own)
@@ -536,19 +578,13 @@ function Verdict({
             .join(' ')}
         </p>
       </div>
-      <button
-        type="button"
-        onClick={onNext}
-        className="rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500"
-      >
-        Play another day
-      </button>
+      {after}
     </section>
   )
 }
 
 /** The score over all finished days of the account's markets. */
-function GameRecord({ markets }: { markets: readonly PastDayMarket[] }) {
+export function GameRecord({ markets }: { markets: readonly PastDayMarket[] }) {
   const games = useQuery({ queryKey: GAMES, queryFn: fetchGames })
   const names = new Map(markets.map((m) => [m.key, m.name]))
   const list: readonly PastDayGame[] = (games.data ?? []).filter((g) => names.has(g.market))

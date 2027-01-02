@@ -94,7 +94,12 @@ public class JdbcPastDayGameRepository implements PastDayGameRepository {
   /** {@inheritDoc} */
   @Override
   public Set<LocalDate> played(UUID userId, String market) {
-    return jdbc.sql("SELECT day FROM past_day_game WHERE user_id = :user AND market = :market")
+    return jdbc.sql(
+            """
+            SELECT day FROM past_day_game WHERE user_id = :user AND market = :market
+            UNION
+            SELECT day FROM practice_round WHERE user_id = :user AND market = :market
+            """)
         .param("user", userId)
         .param("market", market)
         .query(LocalDate.class)
