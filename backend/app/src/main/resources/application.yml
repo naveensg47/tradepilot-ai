@@ -889,6 +889,15 @@ tradepilot:
     look-every: 20s
     park-at-r: 3
     review-after: 10
+  # Trades at fixed hours (ADR-0209), without the AI. Gold's night return places testnet orders, at
+  # most 1% risk, and parks itself after losing park-at-r times what a trade risks; the switch on the
+  # Trades page overrides "enabled". The two bitcoin rules only practise on real prices. Practice
+  # counts from counted-from, because the rules were chosen on earlier prices.
+  hour-trades:
+    enabled: ${TRADEPILOT_HOUR_TRADES_ENABLED:true}
+    counted-from: 2027-01-04
+    park-at-r: 3
+    review-after: 30
   # Replay any past day on the chart (ADR-0066): days run midnight to midnight in this zone; the
   # first replay of a day fetches its real-market 1-minute candles (as the map replay does).
   day-replay:
