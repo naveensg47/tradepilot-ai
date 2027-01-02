@@ -706,10 +706,26 @@ tradepilot:
         # Gold's macro drivers (ADR-0035): crude oil, the dollar, US yields and the Fed.
         - name: Google News macro
           url: https://news.google.com/rss/search?q=(crude+oil+OR+dollar+index+OR+treasury+yields+OR+federal+reserve)+when:1d&hl=en-US&gl=US&ceid=US:en
+        # News nobody had on a calendar that moves markets (ADR-0212), three days back for weekends.
+        - name: Google News shocks
+          url: https://news.google.com/rss/search?q=(oil+OR+gold+OR+stocks+OR+bitcoin+OR+markets)+(war+OR+attack+OR+strikes+OR+missile+OR+ceasefire+OR+tariffs+OR+sanctions)+when:3d&hl=en-US&gl=US&ceid=US:en
       # A headline belongs to an instrument when it contains one of these words (whole words).
       keywords:
         BTCUSD: [bitcoin, btc, crypto, cryptocurrency, fed, federal reserve, powell]
         XAUTUSD: [gold, bullion, xau, precious metals, crude, oil, opec, dollar, dxy, yields, treasury, fed, federal reserve, powell, inflation, cpi]
+    # Big stories (ADR-0212): the word most publishers share names the story. Shock words let a
+    # headline in; common words can never be the name.
+    news-stories:
+      min-publishers: 4
+      max-age: 96h
+      for-ai: 2
+      shock-words: [war, wars, attack, attacks, attacked, strike, strikes, airstrikes, missile, missiles, invasion, ceasefire, truce, retaliation, retaliates, sanctions, tariff, tariffs, assassination, coup, default, bankruptcy, collapse, hack, hacked, emergency, pandemic, earthquake]
+      common-words: [market, markets, stock, stocks, share, shares, price, prices, gold, silver, crude, brent, bitcoin, crypto, ether, ethereum, dollar, yields, bond, bonds, trade, trading, trader, traders, investor, investors, wall, street, futures, rally, rallies, rise, rises, rising, fall, falls, falling, drop, drops, jump, jumps, surge, surges, slide, slides, slip, slips, gain, gains, loss, losses, high, higher, lower, record, week, weekend, monday, tuesday, wednesday, thursday, friday, saturday, sunday, today, live, news, latest, update, updates, outlook, analysis, what, when, where, will, would, could, after, before, amid, over, into, from, with, that, this, than, have, been, says, said, more, most, near, below, above, ahead, back, global, world, international, economy, economic, impact, fears, risk, risks, tensions, trump, president, january, february, march, april, june, july, august, september, october, november, december, percent, million, billion, safe, haven, demand, supply, here, their, they, your, about, against, know, next, first, year, years, just, does, open, opens, close, closes, energy, conflict, military, middle, east]
+    # How the markets that kept trading moved while another was shut (ADR-0212). Yahoo, no key.
+    world-prices:
+      enabled: true
+      url-template: https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?interval=1h&range=7d
+      keep: 5m
     # Crypto Fear and Greed Index by alternative.me (free, no key, attribution shown in the UI).
     fear-greed:
       enabled: true

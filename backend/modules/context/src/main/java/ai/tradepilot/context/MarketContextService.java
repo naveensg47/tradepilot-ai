@@ -2,16 +2,21 @@ package ai.tradepilot.context;
 
 import ai.tradepilot.common.domain.DerivativesStats;
 import ai.tradepilot.common.domain.MarketNews;
+import ai.tradepilot.common.domain.NewsHeadline;
 import ai.tradepilot.common.exchange.ExchangeException;
 import ai.tradepilot.common.exchange.RealMarketStatsSource;
 import ai.tradepilot.context.inputs.MarketInputs;
 import ai.tradepilot.context.news.NewsService;
+import ai.tradepilot.context.stories.NewsStories;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +41,7 @@ public class MarketContextService {
   private final RealMarketStatsSource realMarket;
   private final NewsService news;
   private final MarketInputs inputs;
+  private final NewsStories stories;
   private final Clock clock;
   private final Map<String, Cached> cache = new ConcurrentHashMap<>();
 
@@ -45,21 +51,27 @@ public class MarketContextService {
    * @param clock time source for cache expiry
    */
   public MarketContextService(RealMarketStatsSource realMarket, NewsService news, Clock clock) {
-    this(realMarket, news, null, clock);
+    this(realMarket, news, null, null, clock);
   }
 
   /**
    * @param realMarket source of derivatives statistics
    * @param news headlines, Fear and Greed and upcoming events
    * @param inputs live market inputs (ADR-0047), or {@code null} for none
+   * @param stories big stories of the last days (ADR-0212), or {@code null} for none
    * @param clock time source for cache expiry
    */
   @Autowired
   public MarketContextService(
-      RealMarketStatsSource realMarket, NewsService news, MarketInputs inputs, Clock clock) {
+      RealMarketStatsSource realMarket,
+      NewsService news,
+      MarketInputs inputs,
+      NewsStories stories,
+      Clock clock) {
     this.realMarket = realMarket;
     this.news = news;
     this.inputs = inputs;
+    this.stories = stories;
     this.clock = clock;
   }
 
@@ -109,19 +121,36 @@ public class MarketContextService {
   }
 
   /**
-   * Returns the news around one instrument now. Never fails: on any error the decision is made
-   * without news, and the prompt says so.
+   * Returns the news around one instrument now, with the big stories of the last days among the
+   * headlines: a war that broke out on Saturday still matters on Monday. Never fails: on any error
+   * the decision is made without news, and the prompt says so.
    *
    * @param symbol instrument symbol
    * @return headlines, Fear and Greed and upcoming events, possibly empty
    */
   public MarketNews news(String symbol) {
     try {
-      return news.forSymbol(symbol);
+      return withStories(news.forSymbol(symbol));
     } catch (RuntimeException e) {
       log.warn("News for {} unavailable: {}", symbol, e.getMessage());
       return MarketNews.none();
     }
+  }
+
+  /** Puts the big stories between the headlines, newest first. */
+  private MarketNews withStories(MarketNews own) {
+    if (stories == null) {
+      return own;
+    }
+    List<NewsHeadline> big = stories.forAi();
+    List<NewsHeadline> all =
+        Stream.concat(
+                big.stream(),
+                own.headlines().stream()
+                    .filter(h -> big.stream().noneMatch(b -> h.title().startsWith(b.title()))))
+            .sorted(Comparator.comparing(NewsHeadline::publishedAt).reversed())
+            .toList();
+    return new MarketNews(all, own.fearGreed(), own.upcomingEvents());
   }
 
   /** One cache entry. */

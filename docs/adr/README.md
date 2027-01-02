@@ -209,3 +209,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0208](0208-join-missed-trend-moves-and-show-what-earns.md) | The trend rule joins moves it missed, and Home shows what earns first | Accepted |
 | [0209](0209-trades-at-fixed-hours.md) | Gold trades at the nightly pause, and two Bitcoin rules practise at the US open | Accepted |
 | [0210](0210-news-both-ways-and-trades-forming-now.md) | What news does on either side of the forecast, and "Trades forming now" on Home | Accepted |
+| [0212](0212-news-while-a-market-is-closed.md) | News now on Home: due soon, big stories, and where a shut market may open | Accepted |

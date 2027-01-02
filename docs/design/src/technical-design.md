@@ -315,6 +315,7 @@ How a trade ends is stored as its exit plan (`trade_management.exit_plan`): `STA
 |---|---|
 | `LatencyWatchdog` | Feed lag from every `TickerUpdatedEvent` (timer `tradepilot.feed.lag`); `HEALTHY` or `DEGRADED` when p95 lag over the window > `max-lag-p95`, no tick for `max-silence`, exchange time ahead of ours by > `max-clock-ahead`, or too many slow order acks per hour; healthy again only after `recover-after`; publishes `FeedHealthChangedEvent` |
 | `ChecklistScorer` | Nine weighted checks (trend 20, reward-to-risk 15, AI conviction 15, volume, RSI room, funding, open interest, event clear 10 each, news n/a until Phase 3); score = passed weight / applicable weight x 100, rounded down |
+| `NewsStories` (`context.stories`), `ClosedMarketNews`, `WorldPrices`, `ClosedMarketSource` (`context.closed`) | Big stories, found by counting publishers, for Home and every AI read; what other markets did while one was shut. `GoldClosed` (`signal`) and `IndexesClosed` (`indexes`) tell which markets are shut (ADR-0212) |
 | `WeekCalendarStore` (`context.alerts`), `NewsImpactService`, `NewsKind` (`context.impact`) | This week's Forex Factory releases into `economic_event` without a key; HIGH, which pauses new trades, only for news that was a big mover in the past or was never measured and is marked high. The past moves are two files in the module's resources, made by `tools/news-impact` (ADR-0167) |
 | `EventCalendar` / `JdbcEventCalendar` (`context.calendar`) | Manual economic events; the port an automatic provider implements in Phase 3 |
 
@@ -382,6 +383,7 @@ All need a signed-in user.
 | GET / PUT | `/api/v1/discipline` | Settings, limits and pending changes. PUT answers `200` (applied now) or `202` (looser, applies at reset); `400` outside the bounds |
 | GET | `/api/v1/calendar/impact` | What each kind of US news did to bitcoin and gold since 2024, in percent (ADR-0167) |
 | GET | `/api/v1/calendar/outlook` | Coming jobs and core inflation news: forecast, last number, and what a result on either side usually did (ADR-0210) |
+| GET | `/api/v1/market/closed-news?markets=` | Big stories, and for each shut market the moves elsewhere and the likely opening (ADR-0212) |
 | GET | `/api/v1/autopilot/forming` | Trades forming now, nearest first (ADR-0210) |
 | GET / PUT | `/api/v1/autopilot/news-move` | News trades: the switch, results and what was seen at the newest releases (ADR-0168) |
 | GET / POST | `/api/v1/calendar/events` | Upcoming events; add one (title, time, impact) |
