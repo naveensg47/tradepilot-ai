@@ -25,4 +25,4 @@ public record NewsAlertSettings(
     @DefaultValue("High") List<String> impacts,
     @DefaultValue("30m") Duration alertBefore,
     @DefaultValue("45m") Duration releasedFor,
-    @DefaultValue("6h") Duration lookAhead) {}
+    @DefaultValue("24h") Duration lookAhead) {}

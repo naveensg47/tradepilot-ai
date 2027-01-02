@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 
 import ai.tradepilot.context.http.ContextHttp;
 import ai.tradepilot.context.impact.NewsImpactService;
+import ai.tradepilot.context.impact.NewsSurpriseService;
+import ai.tradepilot.context.impact.SurpriseEffect;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -58,6 +60,7 @@ class NewsAlertServiceTest {
             JsonMapper.builder().build(),
             store,
             new NewsImpactService(),
+            new NewsSurpriseService(),
             Clock.fixed(Instant.parse("2026-12-11T13:20:00Z"), ZoneOffset.UTC));
     when(http.get(anyString(), anyMap())).thenReturn(WEEK.getBytes(StandardCharsets.UTF_8));
     service.refresh();
@@ -87,6 +90,34 @@ class NewsAlertServiceTest {
     assertThat(lines.get(2))
         .isEqualTo(
             "- high-impact releases later (UTC): Fri 15:00 USD Retail Sales m/m (previous 0.4%)");
+  }
+
+  @Test
+  void tellsBothSidesOfAForecastThatWasMeasured() {
+    String jobs =
+        """
+        [{"title":"Non-Farm Employment Change","country":"USD","date":"2026-12-11T20:00:00-05:00",
+          "impact":"High","forecast":"160K","previous":"228K"},
+         {"title":"Unemployment Rate","country":"USD","date":"2026-12-11T20:00:00-05:00",
+          "impact":"High","forecast":"4.2%","previous":"4.1%"}]
+        """;
+    when(http.get(anyString(), anyMap())).thenReturn(jobs.getBytes(StandardCharsets.UTF_8));
+    service.refresh();
+    Instant now = Instant.parse("2026-12-11T20:00:00Z");
+
+    assertThat(service.lines("XAUTUSD", now))
+        .filteredOn(l -> l.startsWith("- what the result did"))
+        .singleElement()
+        .asString()
+        .contains("forecast 160K", "above forecast: higher after 15 min in", "below forecast:");
+    NewsOutlook outlook = service.outlook(now).getFirst();
+    assertThat(service.outlook(now)).hasSize(1);
+    assertThat(outlook.forecast()).isEqualTo("160K");
+    assertThat(outlook.effects())
+        .filteredOn(e -> e.symbol().equals("XAUTUSD"))
+        .extracting(SurpriseEffect::usual)
+        .containsExactly(SurpriseEffect.Usual.DOWN, SurpriseEffect.Usual.UP);
+    assertThat(service.outlook(Instant.parse("2026-12-12T01:00:00Z"))).isEmpty();
   }
 
   @Test
