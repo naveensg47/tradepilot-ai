@@ -216,7 +216,7 @@ public class ExchangeTradeLedger implements TradeLedger {
                 + " JOIN signal s ON s.analysis_run_id = t.decision_id"
                 + " WHERE t.user_id = :user AND t.venue = :venue AND t.symbol = :symbol"
                 + " AND t.status = 'CLOSED' AND t.pnl IS NOT NULL AND t.risk_amount > 0"
-                + " AND s.setup_type NOT IN ('MULTI_DAY_BREAKOUT', 'RANGE_TRIAL', 'NEWS_FIRST_MOVE')"
+                + " AND s.setup_type NOT IN ('MULTI_DAY_BREAKOUT', 'RANGE_TRIAL', 'NEWS_FIRST_MOVE', 'GOLD_NIGHT_RETURN')"
                 + " ORDER BY t.closed_at DESC, t.id DESC LIMIT :limit")
         .param("user", userId)
         .param("venue", venues.current().name())

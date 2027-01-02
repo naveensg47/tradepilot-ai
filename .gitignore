@@ -24,3 +24,6 @@ dist/
 
 # Redis snapshot files from running redis-server locally
 *.rdb
+
+# Compiled Python files of the tools
+__pycache__/

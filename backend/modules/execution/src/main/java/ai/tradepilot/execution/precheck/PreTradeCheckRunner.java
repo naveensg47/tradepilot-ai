@@ -19,6 +19,7 @@ import ai.tradepilot.signal.SignalSettings;
 import ai.tradepilot.signal.decision.Decision;
 import ai.tradepilot.signal.decision.SignalCreatedEvent;
 import ai.tradepilot.signal.decision.TradeSignal;
+import ai.tradepilot.signal.hours.HourTrader;
 import ai.tradepilot.signal.newsmove.NewsMoveRule;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -172,7 +173,7 @@ public class PreTradeCheckRunner {
             s.direction(),
             score,
             d.candleOpenTime().plus(d.timeframe().duration()),
-            newsTrade ? signals.riskPct().min(NewsMoveRule.MAX_RISK_PCT) : signals.riskPct(),
+            signals.riskPct().min(mostRisk(s.setupType())),
             graded,
             fixedRule,
             s.horizon() == null ? null : s.horizon().style(),
@@ -247,14 +248,25 @@ public class PreTradeCheckRunner {
     return gate.check(userId, request);
   }
 
+  /** The most a kind of trade may risk, percent; no limit of its own for most (100). */
+  private static BigDecimal mostRisk(SetupType setup) {
+    return switch (setup) {
+      case NEWS_FIRST_MOVE -> NewsMoveRule.MAX_RISK_PCT;
+      case GOLD_NIGHT_RETURN -> HourTrader.MAX_RISK_PCT;
+      case null, default -> BigDecimal.valueOf(100);
+    };
+  }
+
   /** Runs and stores one account's check, and sends the order when allowed in exchange mode. */
   private void check(Decision d, PreTradeRequest request, DisciplineProfile account) {
     TradingMode mode = accounts.modeOf(account.userId());
     SetupType setup = d.signal().setupType();
     if (mode == TradingMode.PAPER
-        && (setup == SetupType.RANGE_TRIAL || setup == SetupType.NEWS_FIRST_MOVE)) {
-      // Both are judged on real testnet orders: a paper trade has the usual size, and it cannot
-      // show how fast an order fills right after news.
+        && (setup == SetupType.RANGE_TRIAL
+            || setup == SetupType.NEWS_FIRST_MOVE
+            || setup == SetupType.GOLD_NIGHT_RETURN)) {
+      // They are judged on real testnet orders: a paper trade has the usual size, and it cannot
+      // show how fast an order fills.
       log.info("Decision {} {}: {} makes no paper trades", d.id(), d.symbol(), setup);
       return;
     }

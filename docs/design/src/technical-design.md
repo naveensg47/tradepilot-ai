@@ -292,6 +292,7 @@ Every source stores a `Decision` and publishes `SignalCreatedEvent`. From there 
 | `signal.adopted` | `AdoptedStrategyRunner`, `StrategyTrades` | Checks up to three places per market on each strategy's own candle size (ADR-0136). Stores `MARKET_TAKEN` when a trade runs there and `ON_TRIAL` while a new strategy practises. The AI is asked only on the real account (ADR-0143) |
 | `backtest.research.adopt` | `StrategyTrialService` | Works out the practice trades every hour from real candles, and ends the trial after 3 days unless they lost 2R or more (ADR-0148) |
 | `signal.multiday` | `MultiDayBreakouts`, `MultiDayRule` | The multi-day trend rule on 1 hour candles, testnet only (ADR-0145) |
+| `signal.hours` | `HourPlan`, `HourTrader`, `HourPractice` | Rules at a fixed New York time: gold at the nightly pause with testnet orders, two Bitcoin rules in practice; `GET/PUT /api/v1/autopilot/hour-trades` (ADR-0209) |
 | `signal.rangetrial` | `RangeTrial`, `RangeTrialRule` | The sideways trial on 15 minute candles, one contract, parks itself at -3R (ADR-0146). `execution.manager.TrialMakesWay` ends its trade when another one is ready on its market (ADR-0173) |
 | `signal.newsmove` | `NewsMoveTrader`, `NewsMoveRule` | Gold's first move after big news, on a timer thread of its own; passes only the news pause (ADR-0168) |
 | `signal.tradeopinion` | `TradeOpinionService`, `TradeOpinionFacts` | Asks the AI for its opinion on running trades a fixed rule took without it. Writes only to `trade_opinion`, which nothing that trades reads (ADR-0175) |
@@ -480,6 +481,7 @@ In development, Vite (port 5173) proxies `/api` to the backend on port 8080, so 
 | V89 | `workshop_search`, `workshop_adoption`, `workshop_league_member`, `workshop_league_trade`, `index_candle` | Strategy tools of every account: searches, strategies in use, the league and its trades; and the Nifty, Sensex and VIX candles the free feed forgets (ADR-0201). |
 | V90 | `past_day_game` | Finished games on hidden past days: the user's orders and the results of the user, the strategies and the AI (ADR-0203). |
 | V91 | `practice_round` | The hidden past day picked for each account and day; its result is the `past_day_game` of that day (ADR-0205). |
+| V92 | `hour_trade_switch` | The switch of the gold orders at the nightly pause (ADR-0209). |
 
 **Migration rules.** V37 to V40, V47 to V59 and V68 were never used and must stay unused. Migrations live in `backend/app/src/main/resources/db/migration`, are named `V<n>__<description>.sql`, run automatically at startup through Flyway, and are never edited once merged; a change is a new migration. Every table gets a comment explaining why it exists. Planned tables are listed in the HLD data model.
 
@@ -518,6 +520,7 @@ Configuration lives in `backend/app/src/main/resources/application.yml`. Secrets
 | `tradepilot.signal.adopted.ai-must-agree-on-testnet` (ADR-0143) | false | `TRADEPILOT_STRATEGIES_NEED_AI` |
 | `tradepilot.signal.strategies-lead.enabled` (ADR-0144) | on | `TRADEPILOT_STRATEGIES_LEAD` |
 | `tradepilot.range-trial.enabled` (ADR-0146) | on | `TRADEPILOT_RANGE_TRIAL_ENABLED` |
+| `tradepilot.hour-trades.enabled` (ADR-0209) | on | `TRADEPILOT_HOUR_TRADES_ENABLED` |
 | `tradepilot.news-move.enabled` (ADR-0168) | on | `TRADEPILOT_NEWS_MOVE_ENABLED` |
 | `tradepilot.research.trial.days` (ADR-0148) | 3 (0 switches trials off) | `TRADEPILOT_STRATEGY_TRIAL_DAYS` |
 | `tradepilot.discipline.results-size.enabled` (ADR-0138) | on | `TRADEPILOT_SIZE_BY_RESULTS` |

@@ -207,3 +207,4 @@ consequences. They are short and never edited after acceptance; a later ADR supe
 | [0206](0206-trade-film.md) | Trade film, a finished trade played back candle by candle | Accepted |
 | [0207](0207-multi-day-bitcoin-trades-in-pauses.md) | Multi-day Bitcoin trades may start at weekends and on holidays | Accepted |
 | [0208](0208-join-missed-trend-moves-and-show-what-earns.md) | The trend rule joins moves it missed, and Home shows what earns first | Accepted |
+| [0209](0209-trades-at-fixed-hours.md) | Gold trades at the nightly pause, and two Bitcoin rules practise at the US open | Accepted |

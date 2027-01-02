@@ -76,6 +76,11 @@ public record StrategyName(String name, String meaning) {
               "News first move",
               "Gold jumps in the first 5 seconds after Fed, inflation or jobs news, and the trade"
                   + " goes with it. It ends after 2 hours at the latest.");
+      case GOLD_NIGHT_RETURN ->
+          new StrategyName(
+              "Gold night return",
+              "Gold drifts while the world's gold market pauses for an hour, and the trade goes back"
+                  + " the other way as it opens again. It ends after 35 minutes at the latest.");
       case NONE -> null;
     };
   }
