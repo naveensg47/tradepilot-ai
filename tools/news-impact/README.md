@@ -18,3 +18,8 @@ python3 tools/news-impact/measure.py /tmp/news-prices
 
 About 130 MB of prices from Binance's public archive, no key. Gold is PAXG, a token backed by one
 ounce of gold, because Delta's own gold prices do not go back three years.
+
+`news-surprise.csv` next to those two files is not made by `measure.py` (ADR-0210). It counts where prices stood after
+results above and below the forecast: gold 2007 to April 2025, bitcoin August 2017 to
+April 2025. The forecasts came from a
+public research data set and are not kept here.
