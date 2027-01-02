@@ -228,6 +228,19 @@ class MultiDayBreakoutsTest {
     assertThat(market.note()).isNull();
   }
 
+  @Test
+  void worksOutTheTradesOfBothStartPrices() {
+    MultiDayBreakouts.StartPlans plans = breakouts.plans(SYMBOL).orElseThrow();
+    assertThat(plans.buy().entry()).isEqualByComparingTo("106");
+    assertThat(plans.sell().entry()).isEqualByComparingTo("95");
+    BigDecimal risk = plans.buy().entry().subtract(plans.buy().stop());
+    assertThat(risk).isPositive();
+    assertThat(plans.buy().target3().subtract(plans.buy().entry()))
+        .isEqualByComparingTo(risk.multiply(BigDecimal.TWO));
+    assertThat(plans.sell().stop().subtract(plans.sell().entry())).isEqualByComparingTo(risk);
+    assertThat(breakouts.plans("OTHER")).isEmpty();
+  }
+
   /** The tested numbers, with one market that may also start during a pause. */
   private static MultiDaySettings startingInPauses(String symbol) {
     return new MultiDaySettings(true, List.of(SYMBOL), 0, 0, 0, 0, null, null, List.of(symbol), 24);

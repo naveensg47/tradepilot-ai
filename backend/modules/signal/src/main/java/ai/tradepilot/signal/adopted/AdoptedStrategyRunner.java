@@ -377,8 +377,19 @@ public class AdoptedStrategyRunner {
 
   /** The strategy's entry rule on the newest candle: 1 buy, -1 sell, 0 nothing. */
   private static byte signal(AdoptedStrategy strategy, Reading reading) {
-    Candle closed = reading.closed();
-    Bars bars = Bars.of(closed.symbol(), closed.timeframe(), reading.history());
+    return signal(strategy, reading.history());
+  }
+
+  /**
+   * The strategy's entry rule on the newest of these candles.
+   *
+   * @param strategy the strategy
+   * @param history candles of its own size, oldest first
+   * @return 1 buy, -1 sell, 0 nothing
+   */
+  static byte signal(AdoptedStrategy strategy, List<Candle> history) {
+    Candle closed = history.getLast();
+    Bars bars = Bars.of(closed.symbol(), closed.timeframe(), history);
     byte[] signals =
         SetupRules.signals(strategy.family(), strategy.params(), new IndicatorCache(bars));
     return signals[signals.length - 1];
@@ -701,7 +712,7 @@ public class AdoptedStrategyRunner {
   }
 
   /** {@code true} when a direction follows the trend label (a long in an uptrend). */
-  private static boolean withTrend(Direction direction, MarketRegime regime) {
+  static boolean withTrend(Direction direction, MarketRegime regime) {
     return direction == Direction.LONG
         ? regime == MarketRegime.TRENDING_UP
         : regime == MarketRegime.TRENDING_DOWN;
