@@ -380,10 +380,10 @@ function GroupTable({
               <td className="py-1.5">{label(line.key)}</td>
               <td className="py-1.5 text-right">{line.trades}</td>
               <td className="py-1.5 text-right">
-                {line.winRatePct == null ? 'Not recorded' : `${Math.round(line.winRatePct)}%`}
+                {line.winRatePct == null ? '–' : `${Math.round(line.winRatePct)}%`}
               </td>
               <td className={`py-1.5 text-right ${moneyTone(line.expectancy)}`}>
-                {line.expectancy == null ? 'Not recorded' : formatSignedUsd(line.expectancy)}
+                {line.expectancy == null ? '–' : formatSignedUsd(line.expectancy)}
               </td>
               <td className={`py-1.5 text-right ${moneyTone(line.netPnl)}`}>
                 {line.trades === 0 ? '–' : formatSignedUsd(line.netPnl)}

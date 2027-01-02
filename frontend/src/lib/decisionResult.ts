@@ -115,6 +115,12 @@ export function listResult(d: DecisionSummary, price: PriceFormat): ResultLine |
   return d.trade && d.trade.filledContracts > 0 ? ownTradeLine(d.trade, price) : paperLine(d, price)
 }
 
+/**
+ * Whether the AI was asked for a read, in plain words. A request the app stopped itself, one that
+ * Claude refused and one that failed on the way are different things.
+ *
+ * @param detail the read, its recorded AI call and why it was skipped
+ */
 export function requestEvidence({
   summary,
   ai,
@@ -122,10 +128,10 @@ export function requestEvidence({
 }: Pick<DecisionDetail, 'summary' | 'ai' | 'skipDetail'>) {
   if (summary.skipReason === 'AI_UNAVAILABLE') {
     if (!ai && /^(AI_DISABLED|AI_REQUEST_BLOCKED|AI_BUDGET_EXHAUSTED):/.test(skipDetail ?? ''))
-      return 'AI request blocked before sending'
+      return 'The app did not send the AI request'
     if (/^AI_ERROR: Claude API error [0-9]{3}/.test(skipDetail ?? ''))
-      return 'AI request rejected by provider'
-    return ai ? 'AI attempt recorded, no usable decision' : 'AI unavailable, request unconfirmed'
+      return 'Claude refused the AI request'
+    return ai ? 'AI asked, but no usable answer' : 'AI not available'
   }
-  return ai ? 'AI call recorded' : 'No AI call recorded'
+  return ai ? 'AI asked' : 'AI not asked'
 }

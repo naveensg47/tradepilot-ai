@@ -277,6 +277,10 @@ function AccountSection({
   )
 }
 
+/**
+ * How the read was made, in one plain line outside the details (U06): its number, the candle it
+ * read, whether the AI was asked, the model, how long it took and the instructions version.
+ */
 function HowMade({ detail }: { detail: DecisionDetail }) {
   const { summary, ai, promptVersion } = detail
   const candle = new Date(Date.parse(summary.candleOpenTime)).toLocaleTimeString([], {
@@ -289,14 +293,9 @@ function HowMade({ detail }: { detail: DecisionDetail }) {
       : null
   return (
     <p aria-label="How this read was made" className="text-xs text-slate-500">
-      Decision #{summary.id} · {summary.timeframe} candle at {candle} · {requestEvidence(detail)}
-      {ai && (
-        <>
-          {' '}
-          · {ai.model} · duration {took ?? 'unknown'}
-        </>
-      )}
-      {' · '}Instructions {promptVersion ?? 'not recorded'} · Settings version unavailable
+      Read #{summary.id} · {summary.timeframe} candle of {candle} · {requestEvidence(detail)}
+      {ai ? ` · ${ai.model} · took ${took ?? 'unknown time'}` : ''}
+      {ai || promptVersion ? ` · instructions ${promptVersion ?? 'not recorded'}` : ''}
     </p>
   )
 }

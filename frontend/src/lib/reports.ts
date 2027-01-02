@@ -175,6 +175,13 @@ export function marketKindLabel(key: string): string {
   return MARKET_KIND_LABELS[key] ?? key
 }
 
+/**
+ * Whether a group table adds up to the report: trades, wins and net result. A mismatch means the
+ * page shows a warning rather than numbers that do not reconcile.
+ *
+ * @param lines the group rows
+ * @param report the report's totals
+ */
 export function groupsReconcile(
   lines: readonly GroupLine[],
   report: Pick<PerformanceReport, 'trades' | 'wins' | 'netPnl'>,
@@ -188,7 +195,13 @@ export function groupsReconcile(
   )
 }
 
-// Compare raw net amounts before display rounding. Allow only floating point summation noise.
+/**
+ * Whether rows add up to the report's trades and net result. It compares the amounts before they
+ * are rounded for display and allows only the noise of adding decimals.
+ *
+ * @param lines the rows, each with its own key
+ * @param report the report's totals
+ */
 export function totalsReconcile(
   lines: readonly Pick<GroupLine, 'key' | 'trades' | 'netPnl'>[],
   report: Pick<PerformanceReport, 'trades' | 'netPnl'>,

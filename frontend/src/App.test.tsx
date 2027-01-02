@@ -1104,9 +1104,7 @@ describe('App', () => {
   it('traces a declined read without claiming a model call or a fill', async () => {
     renderAt('/insights/6', true)
     const trace = await screen.findByLabelText('How this read was made')
-    expect(trace).toHaveTextContent(
-      /Decision #6 .*No AI call recorded.*Instructions not recorded.*Settings version unavailable/,
-    )
+    expect(trace).toHaveTextContent(/Read #6 .*AI not asked$/)
     expect(screen.getByRole('region', { name: 'Why no trade' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Your account' })).toBeNull()
   })
@@ -1144,7 +1142,7 @@ describe('App', () => {
     expect(screen.getByText(/Details for learning/)).toBeInTheDocument()
     expect(screen.getByText('Why (from Claude)')).toBeInTheDocument()
     expect(screen.getByLabelText('How this read was made')).toHaveTextContent(
-      /Decision #7 .*AI call recorded.*setup-judge-v1.*Settings version unavailable/,
+      /Read #7 .*AI asked.*setup-judge-v1/,
     )
     expect(screen.getByText('Price pulled back to EMA 20 and held.')).toBeInTheDocument()
     expect(
@@ -1551,13 +1549,13 @@ it('withholds distances on stale quotes and warns without asserting a fill', () 
 it('keeps a suggested read distinct from a blocked request and a provider error', () => {
   const declined = { ...DETAIL, summary: { ...SIGNAL, skipReason: 'AI_UNAVAILABLE' } }
   expect(requestEvidence({ ...declined, ai: null, skipDetail: 'AI_BUDGET_EXHAUSTED: limit' })).toBe(
-    'AI request blocked before sending',
+    'The app did not send the AI request',
   )
   expect(requestEvidence({ ...declined, skipDetail: 'AI_ERROR: Claude API error 400' })).toBe(
-    'AI request rejected by provider',
+    'Claude refused the AI request',
   )
   expect(requestEvidence({ ...declined, skipDetail: 'AI_UNREACHABLE: timeout' })).toContain(
-    'no usable decision',
+    'no usable answer',
   )
-  expect(requestEvidence({ ...DETAIL, ai: null })).toBe('No AI call recorded')
+  expect(requestEvidence({ ...DETAIL, ai: null })).toBe('AI not asked')
 })
