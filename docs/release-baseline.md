@@ -135,7 +135,7 @@ Validated against 7e01a24e through #407 plus the test changes. Offline Gradle bu
 
 ## Milestone 4 — FIN-09 owner walkthrough
 
-**Engineering checks passed. Owner acceptance pending.** Base 82b7cb38 plus the FIN-09 frontend changes. Format, lint, TypeScript and production bundle passed. Vitest passed 759 tests in 142 files. Before the fixes, four interrupted holds still called the mocked stop endpoint and two keyboard focus assertions failed. The new checks also cover hiding and reopening a pending stop.
+**Engineering checks passed. Owner acceptance pending.** Base 4f352a54 plus the FIN-09 frontend changes. Format, lint, TypeScript and production bundle passed. Vitest passed 763 tests in 143 files. Before the fixes, four interrupted holds still called the mocked stop endpoint and two keyboard focus assertions failed. The new checks also cover hiding and reopening a pending stop.
 
 Headless Chrome loaded the production bundle with intercepted synthetic requests. At 375 and 1440 pixels, 18 routes each covered Home, Accounts, Markets, instrument, Positions, trade, Autopilot, decision, Strategies, Reports, Replay, six settings pages and Panic. Missing responses exercised degraded screens. Charts rendered with synthetic candles, stale quotes were marked for verification and sign-out cleared the refresh token. At 320, 375, 768, 1024 and 1440 pixels, Home showed one disconnected-feed warning. The emergency dialog opened on Cancel, kept Tab from reaching the workspace and returned focus on Escape. No confirmation was submitted in Chrome. These checks do not certify exchange protection, every overlay, physical touch or screen-reader behavior.
 
